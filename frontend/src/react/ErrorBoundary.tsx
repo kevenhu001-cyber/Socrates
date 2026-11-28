@@ -1,4 +1,4 @@
-import { Button as UiButton } from './ui/Button';
+import { RecoveryButton } from './ui/RecoveryButton';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { i18n } from '../ui/legacyI18n.ts';
 
@@ -33,13 +33,13 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="error-boundary-fallback" style={{ padding: 16, color: 'hsl(0 60% 50%)' }}>
           <p>
             {i18n('error.generic', 'Something went wrong.')}{' '}
-            <UiButton
-              type="submit"
+            <RecoveryButton
+              type="button"
               className="text-btn"
               onClick={() => this.setState({ hasError: false, error: null })}
             >
               {i18n('error.retry', 'Try again')}
-            </UiButton>
+            </RecoveryButton>
           </p>
         </div>
       );
