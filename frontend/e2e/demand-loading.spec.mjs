@@ -126,6 +126,7 @@ test('signed-in home visit keeps answer, settings and render vendors deferred', 
   for (const id of [
     'src/react/settings/SettingsPage.tsx',
     'src/react/settings/GeneralSettingsPane.tsx',
+    'src/react/auth/AuthGate.tsx',
     'src/react/tool-run/AssistantTurn.tsx',
     'src/exam/index.ts',
     'src/chat/turn/streaming.ts',
@@ -283,6 +284,36 @@ test('search replays the latest query when Fuse arrives without another server r
     await expect(page.locator('#cmdKResults .cmd-k-row')).toHaveCount(1);
     await expect(page.locator('#cmdKResults')).toContainText('Particle physics');
     expect(searches).toBe(1);
+  } finally {
+    release();
+  }
+});
+
+test('auth surface loads on demand and preserves deep-link state during loading', async ({ page }) => {
+  await mockAuthedApp(page);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let requested = false;
+  await page.route('**/' + chunkOf('src/react/auth/AuthGate.tsx'), async (route) => {
+    requested = true;
+    await gate;
+    await route.continue();
+  });
+  try {
+    await gotoAndSettle(page, '/');
+    await login(page);
+    expect(requested).toBe(false);
+    await page.evaluate(() => {
+      window.__socratesTestState.actions.showGate();
+      window.__socratesTestState.actions.showAuthSignin();
+    });
+    await expect.poll(() => requested).toBe(true);
+    await expect(page.locator('#authGate')).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(page.locator('#authSigninEmail')).toBeVisible();
+    await expect(page.locator('#authGate')).not.toHaveAttribute('aria-busy', 'true');
+    await page.locator('#authRegisterTab').click();
+    await expect(page.locator('#authRegisterView')).toBeVisible();
   } finally {
     release();
   }

@@ -1,5 +1,9 @@
 import { writeFileSync, readFileSync } from 'node:fs';
-import { library } from '../src/react/intelligent-ui/openui/library';
+// This Node-only generator imports the real UI catalog; register the same
+// scoped CSS-module adapter as the Node tests before evaluating that catalog.
+import '../test/sdk-css-loader.mjs';
+
+const { library } = await import('../src/react/intelligent-ui/openui/library');
 
 // Model signatures come from the exact component library. No React enters the server.
 const spec = library.toSpec();

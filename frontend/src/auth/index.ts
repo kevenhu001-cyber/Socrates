@@ -10,6 +10,7 @@
    callback stays with the application lifecycle because it coordinates
    session teardown before returning the user to this gate. */
 
+import { requestAuthGateMount } from './gateLoader.ts';
 import { notifyEmbeddedAuthExpired } from '../native/mobileWebSessionBridge.ts';
 import { requestReactCompatibilityMount } from '../app/reactCompatibilityMount.ts';
 import { offerBrowserLoginHandoff } from '../native/browserLoginHandoff.ts';
@@ -74,6 +75,7 @@ export function showGate(root?: AuthRoot): void {
   } catch (e) {
     reportSwallow(e, 'auth/index.showGate.bootState');
   }
+  if (typeof document !== 'undefined' && r === document) requestAuthGateMount();
   setGateVisible(r, false);
   /* A normal browser reaches the auth gate during first paint and during
    * local login flows.  Only tell the native shell that its cookie expired

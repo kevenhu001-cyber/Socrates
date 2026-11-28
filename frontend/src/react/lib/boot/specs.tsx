@@ -20,7 +20,6 @@ import { mountBasicComposer, releaseBasicComposer } from '../../ui/composerRecov
    entry chunk; they still mount during the boot registry pass, just a
    tick later. RN sidebar and transcript hosts are reserved while their
    rendering trees load, independently of authentication/config requests. */
-import { hydrateRecentsFilterChips } from '../../sidebar/RecentsFilterChips';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import {
@@ -255,7 +254,10 @@ export function mountRegistryList(): MountSpec[] {
     {
       hostId: 'recentsFilterChips',
       label: 'recents-filter-chips',
-      mount: () => hydrateRecentsFilterChips(),
+      mount: () =>
+        retryImport(() => import('../../sidebar/RecentsFilterChips')).then((module) =>
+          module.hydrateRecentsFilterChips(),
+        ),
     },
     content('mistakesPanel', 'mistakes-panel', () =>
       import('../../tutor/MistakeBookPanel').then((m) => m.MistakeBookPanel),
