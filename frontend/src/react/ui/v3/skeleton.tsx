@@ -1,6 +1,7 @@
+import type { ComponentPropsWithRef } from 'react';
 import { cn } from 'cn';
 
-function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
+export function Skeleton({ className, ...props }: ComponentPropsWithRef<'div'>) {
   return (
     <div
       data-slot="skeleton"
@@ -9,5 +10,3 @@ function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
     />
   );
 }
-
-export { Skeleton };
