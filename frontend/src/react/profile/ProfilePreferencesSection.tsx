@@ -1,7 +1,7 @@
 import { Label as ShadcnLabel } from '../ui/shadcn/label';
-import { Textarea as ShadcnTextarea } from '../ui/v3';
+import { Textarea as ShadcnTextarea } from '../ui/v3/textarea';
 import { ToggleGroup, ToggleGroupItem } from '../ui/shadcn/toggle-group';
-import { Switch } from '../ui/v3';
+import { Switch } from '../ui/v3/switch';
 import { Field, FieldLabel } from '../ui/shadcn/field';
 import { useCallback, useRef } from 'react';
 import { cn } from 'cn';
