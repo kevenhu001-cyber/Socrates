@@ -4,10 +4,12 @@ import { applyLegacyI18n } from '../../ui/legacyI18n.ts';
 import { AuthGate } from './AuthGate';
 
 let gateRoot: OwnedRootHandle | null = null;
+let gateHost: HTMLElement | null = null;
 
 /**
  * Mounts the auth gate once. `flushSync` keeps the complete React surface
- * available before URL-route handlers can switch to a deep auth view.
+ * available as soon as the on-demand chunk resolves. URL-route handlers
+ * write to the auth UI store even before the first mount.
  *
  * The initial translation pass still uses the app's legacy i18n adapter, so
  * replay it after React has mounted the elements that carry translation keys.
@@ -15,11 +17,14 @@ let gateRoot: OwnedRootHandle | null = null;
 export function mountAuthGate(): OwnedRootHandle | null {
   const host = document.getElementById('authGate');
   if (!host) return null;
+  if (gateHost !== host) unmountAuthGate();
   if (!gateRoot) {
     flushSync(() => {
       gateRoot = mountOwnedRoot(host, 'auth-gate', <AuthGate />);
     });
   }
+  gateHost = host;
+  host.dataset.authGateReady = 'true';
   applyLegacyI18n();
   return gateRoot;
 }
@@ -27,5 +32,7 @@ export function mountAuthGate(): OwnedRootHandle | null {
 export function unmountAuthGate(): void {
   const root = gateRoot;
   gateRoot = null;
+  if (gateHost) delete gateHost.dataset.authGateReady;
+  gateHost = null;
   if (root) root.destroy();
 }
