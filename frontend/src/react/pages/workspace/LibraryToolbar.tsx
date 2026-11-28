@@ -1,5 +1,5 @@
 import { Button } from '../../ui/shadcn/button';
-import { Menu } from '../../ui/v3';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
 import { t as translate } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';

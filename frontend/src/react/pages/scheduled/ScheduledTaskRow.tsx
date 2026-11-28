@@ -1,6 +1,6 @@
 import { Button as UiButton } from '../../ui/Button';
 import { Ellipsis, Pause, Play, Trash2 } from 'lucide-react';
-import { Menu } from '../../ui/v3';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { ScheduledTask } from './types';
 import { formatScheduledTime, scheduledStatusLabel, scheduledText } from './scheduled.copy';
 

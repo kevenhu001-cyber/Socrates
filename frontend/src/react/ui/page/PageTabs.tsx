@@ -1,5 +1,5 @@
 import { LayoutGrid, List } from 'lucide-react';
-import { SegmentedControl } from '../v3';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { cn } from 'cn';
 
 export interface PageTabItem<T extends string> {

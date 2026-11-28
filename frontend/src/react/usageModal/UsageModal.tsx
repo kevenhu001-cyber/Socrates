@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
-import { SegmentedControl } from '../ui/v3';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
 import { DialogFrame } from '../dialog/DialogFrame';

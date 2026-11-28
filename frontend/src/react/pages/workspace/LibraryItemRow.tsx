@@ -1,10 +1,10 @@
-import { Input as ShadcnInput } from '../../ui/v3';
+import { Input as ShadcnInput } from '../../ui/v3/input';
 import { Label as ShadcnLabel } from '../../ui/shadcn/label';
-import { Checkbox } from '../../ui/v3';
+import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
 import { Download } from 'lucide-react';
 import { Icon } from '../../../legacy/Icon';
-import { Menu } from '../../ui/v3';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { LibraryDisplayItem } from './library.types';
 import { getFileTypeCategory, fileTypeGlyph } from './libraryFileTypes';

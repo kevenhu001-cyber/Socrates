@@ -1,4 +1,4 @@
-import { Badge } from '../ui/v3';
+import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/shadcn/button';
 import { useSyncExternalStore } from 'react';
 import {

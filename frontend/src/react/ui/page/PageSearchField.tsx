@@ -1,5 +1,5 @@
 import { Icon } from '../../../legacy/Icon';
-import { Input } from '../v3';
+import { Input } from '../v3/input';
 import { Label } from '../shadcn/label';
 import { cn } from 'cn';
 

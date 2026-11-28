@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { CheckIcon } from 'lucide-react';
-import { Button } from '../ui/v3';
+import { Button } from '../ui/v3/button';
 import { getAvailablePresets } from '../../config/tonePresets.ts';
 import type { SettingsLabel } from './settings.types';
 
