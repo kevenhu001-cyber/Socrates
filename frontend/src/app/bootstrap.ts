@@ -1,5 +1,4 @@
 import { bootstrapReactCompatibilityRuntime } from '../react/bootstrap.tsx';
-import { mountAuthGate } from '../react/auth/authGateHost.tsx';
 import { bootstrapOutbox } from '../session/mutationOutbox.ts';
 import { installExtensions } from '../extensions/index.ts';
 
@@ -25,8 +24,6 @@ export function bootstrapApp(options: BootstrapOptions) {
   options.syncSidebarForMode();
   options.loadTonePreset();
   options.loadMemories();
-  /* Mount the auth surface before URL routes can switch to a deep auth view. */
-  mountAuthGate();
   /* P0.1 A4 — replay message edits/deletes that never reached the server
      (the user edited while offline, closed the tab, and came back). Runs
      once here for a cold start and then on every `online` event. */
