@@ -12,9 +12,9 @@ import {
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
 import { Button } from '../ui/shadcn/button';
-import { Input } from '../ui/shadcn/input';
+import { Input } from '../ui/v3/input';
 import { Label } from '../ui/shadcn/label';
-import { NativeSelect, NativeSelectOption } from '../ui/shadcn/native-select';
+import { NativeSelect, NativeSelectOption } from '../ui/v3/native-select';
 import { Textarea } from '../ui/v3/textarea';
 import { FoundationDialog, FoundationDialogTitle } from '../dialog/FoundationDialog';
 import { i18n } from '../../ui/legacyI18n.ts';
