@@ -43,8 +43,8 @@
     "parity:update": "node scripts/parity-audit.mjs --update",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test:unit": "tsx --tsconfig tsconfig.test.json --test test/*.test.mjs",
-    "test:coverage": "tsx --tsconfig tsconfig.test.json --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='test/**' --test-coverage-exclude='src/vendor-files/**' --test-coverage-exclude='e2e/**' test/*.test.mjs",
+    "test:unit": "tsx --tsconfig tsconfig.test.json --import ./test/sdk-css-loader.mjs --test test/*.test.mjs",
+    "test:coverage": "tsx --tsconfig tsconfig.test.json --import ./test/sdk-css-loader.mjs --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='test/**' --test-coverage-exclude='src/vendor-files/**' --test-coverage-exclude='e2e/**' test/*.test.mjs",
     "test:smoke": "playwright test --config=playwright.config.mjs",
     "test:e2e:smoke": "npm run test:smoke -- --project=smoke",
     "test:e2e:regression": "npm run test:smoke -- --project=regression",
@@ -74,7 +74,7 @@
     "generate:openui": "tsx scripts/generate-openui-prompt.mts",
     "lint:shadcn": "node scripts/check-shadcn-adoption.mjs",
     "test:fast": "node ../scripts/run-affected-tests.mjs",
-    "test:one": "tsx --tsconfig tsconfig.test.json --test"
+    "test:one": "tsx --tsconfig tsconfig.test.json --import ./test/sdk-css-loader.mjs --test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
