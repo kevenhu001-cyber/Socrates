@@ -1,4 +1,4 @@
-import { Field, FieldGroup, FieldLabel } from '../ui/shadcn/field';
+import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { Checkbox } from '../ui/v3/checkbox';
 import { Button as UiButton } from '../ui/shadcn/button';

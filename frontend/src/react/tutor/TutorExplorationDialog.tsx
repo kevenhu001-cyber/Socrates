@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../ui/shadcn/button';
 import { Input } from '../ui/v3/input';
-import { Label } from '../ui/shadcn/label';
+import { Label } from '../ui/v3/form';
 
 export interface TutorExplorationDialogProps {
   isZh: boolean;

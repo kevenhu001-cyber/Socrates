@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FieldGroup } from '../ui/shadcn/field';
+import { FieldGroup } from '../ui/v3/form';
 import { Switch } from '../ui/v3/switch';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
