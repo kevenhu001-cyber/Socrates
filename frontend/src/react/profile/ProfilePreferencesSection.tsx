@@ -1,6 +1,8 @@
-import { Label as ShadcnLabel } from '../ui/v3';
-import { SegmentedControl, Switch, Textarea as ShadcnTextarea } from '../ui/v3';
-import { Field, FieldLabel } from '../ui/v3';
+import { Label as ShadcnLabel } from '../ui/v3/form';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Switch } from '../ui/v3/switch';
+import { Textarea as ShadcnTextarea } from '../ui/v3/textarea';
+import { Field, FieldLabel } from '../ui/v3/form';
 import { useCallback, useRef } from 'react';
 import { SectionCard } from '../ui/page/SectionCard';
 import type { ProfileDispatch, ProfileSnapshot } from './types';

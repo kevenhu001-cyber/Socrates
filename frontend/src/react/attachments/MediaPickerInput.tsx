@@ -1,4 +1,4 @@
-import { Input } from '../ui/v3';
+import { Input } from '../ui/v3/input';
 
 export function MediaPickerInput({
   id,

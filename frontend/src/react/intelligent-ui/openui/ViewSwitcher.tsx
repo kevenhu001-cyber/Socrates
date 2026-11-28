@@ -2,7 +2,7 @@ import { defineComponent } from '@openuidev/react-lang';
 import { useState } from 'react';
 import { z } from 'zod/v4';
 import { MathText } from '../../rn/useInlineMath';
-import { SegmentedControl } from '../../ui/v3';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { children } from './style';
 
 export const ViewSwitcher = defineComponent({

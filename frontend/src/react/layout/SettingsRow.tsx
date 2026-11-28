@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
-import { Label } from '../ui/v3';
+import { Label } from '../ui/v3/form';
 
 export interface SettingsRowProps {
   htmlFor?: string;

@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Input } from '../ui/v3';
+import { Input } from '../ui/v3/input';
 import { Button } from '../ui/shadcn/button';
 import { PageTabs } from '../ui/page/PageTabs';
 import { cn } from 'cn';

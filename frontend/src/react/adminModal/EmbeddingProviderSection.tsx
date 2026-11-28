@@ -1,5 +1,5 @@
-import { Field, FieldGroup, FieldLabel } from '../ui/v3';
-import { Input as ShadcnInput } from '../ui/v3';
+import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
+import { Input as ShadcnInput } from '../ui/v3/input';
 import { Button as UiButton } from '../ui/shadcn/button';
 import { t } from '../../i18n/index';
 import { SectionCard } from '../ui/page/SectionCard';

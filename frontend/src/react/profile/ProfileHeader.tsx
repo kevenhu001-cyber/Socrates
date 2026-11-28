@@ -1,6 +1,6 @@
 import { profileText } from './profileText';
-import { Label } from '../ui/v3';
-import { Input as ShadcnInput } from '../ui/v3';
+import { Label } from '../ui/v3/form';
+import { Input as ShadcnInput } from '../ui/v3/input';
 import {
   useCallback,
   useEffect,

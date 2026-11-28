@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { Alert } from '../../ui/v3';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '../../ui/shadcn/button';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
 import { useMemo, useState } from 'react';

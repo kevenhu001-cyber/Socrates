@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { FieldGroup } from '../ui/v3';
-import { Switch } from '../ui/v3';
+import { FieldGroup } from '../ui/v3/form';
+import { Switch } from '../ui/v3/switch';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';

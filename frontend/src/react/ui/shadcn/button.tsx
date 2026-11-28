@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import {
   Button as AppsSdkButton,
   type ButtonProps as AppsSdkButtonProps,
-} from '@openai/apps-sdk-ui/components/Button';
+} from '../v3/button';
 
 /* Retained strictly for non-button link styling (e.g. BrowserLoginDialog, ProfileAccountSections)
  * until those surfaces migrate to Apps SDK UI ButtonLink. */

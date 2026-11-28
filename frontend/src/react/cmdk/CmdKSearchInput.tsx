@@ -1,4 +1,4 @@
-import { Input as ShadcnInput } from '../ui/v3';
+import { Input as ShadcnInput } from '../ui/v3/input';
 import { t } from './text';
 import { Icon } from '../../legacy/Icon';
 import type { KeyboardEvent, Ref } from 'react';

@@ -7,8 +7,8 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { Button } from '../ui/shadcn/button';
-import { Input } from '../ui/v3';
-import { Label } from '../ui/v3';
+import { Input } from '../ui/v3/input';
+import { Label } from '../ui/v3/form';
 import { AuthCard } from '../ui/page/AuthCard';
 import { Icon } from '../../legacy/Icon';
 import {

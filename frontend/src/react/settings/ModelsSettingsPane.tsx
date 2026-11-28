@@ -1,4 +1,4 @@
-import { Switch } from '../ui/v3';
+import { Switch } from '../ui/v3/switch';
 import { SettingsRow } from '../layout/SettingsRow';
 import { useProviderListState } from './useProviderListState';
 import { useProviderConfigStore } from '../../config/providerConfig.store';

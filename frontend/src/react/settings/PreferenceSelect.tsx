@@ -1,5 +1,5 @@
 import { SettingsRow } from '../layout/SettingsRow';
-import { Select } from '../ui/v3';
+import { Select } from '@openai/apps-sdk-ui/components/Select';
 
 /** A labelled, keyboard-navigable preference; labels remain localized while
  * only the stable option value is persisted by its owning service. */
