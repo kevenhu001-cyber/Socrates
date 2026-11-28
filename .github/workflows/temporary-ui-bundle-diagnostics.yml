@@ -1,0 +1,69 @@
+name: Temporary UI bundle diagnostics
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.event.pull_request.head.ref == 'refactor/ui-v3-phase-2' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/wasm-bindgen
+            ~/.cargo/bin/wasm-bindgen-test-runner
+            ~/.cargo/bin/wasm2es6js
+            tools-rust/target
+          key: ${{ runner.os }}-${{ runner.arch }}-rust-wasm-v1-${{ hashFiles('tools-rust/Cargo.lock') }}-wasm-bindgen-0.2.126
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-rust-wasm-v1-
+      - name: Install
+        working-directory: frontend
+        run: npm ci --include=dev --prefer-offline --no-audit --no-fund
+      - name: Inspect SDK import boundaries
+        working-directory: frontend
+        run: |
+          cd node_modules/@openai/apps-sdk-ui
+          cat package.json
+          grep -R -nE 'from ["\x27](lodash|radix-ui|.*Markdown|.*CodeBlock|.*Icon)' dist/es/components/{Button,AppsSDKUIProvider,Input,Textarea,Badge,Checkbox,Switch} dist/es/lib dist/es/hooks | head -150 || true
+      - name: Build WASM
+        working-directory: frontend
+        run: |
+          rm -f ../tools-rust/.cargo/config.toml
+          rustup target add wasm32-unknown-unknown
+          if ! wasm-bindgen --version 2>/dev/null | grep -qx 'wasm-bindgen 0.2.126'; then
+            cargo install wasm-bindgen-cli --version 0.2.126 --locked
+          fi
+          npm run build:wasm
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+      - name: Report actual eager dependency graph
+        working-directory: frontend
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const g=JSON.parse(fs.readFileSync('dist/.vite/entry-graph.json','utf8'));
+          console.log('METRICS '+JSON.stringify(g.metrics));
+          const eager=new Set(g.chunks.filter(c=>c.eager).map(c=>c.file));
+          const retained=g.modules.filter(m=>eager.has(m.chunk));
+          for(const c of g.chunks.filter(c=>c.eager).sort((a,b)=>b.gzipBytes-a.gzipBytes).slice(0,20)){
+            console.log('CHUNK '+c.gzipBytes+' '+c.file);
+            for(const m of retained.filter(m=>m.chunk===c.file).sort((a,b)=>b.renderedBytes-a.renderedBytes).slice(0,8))console.log('MODULE '+m.renderedBytes+' '+m.id+' PATH '+(m.staticPath||[]).join(' -> '));
+          }
+          JS
+      - run: node scripts/check-bundle-size.mjs
