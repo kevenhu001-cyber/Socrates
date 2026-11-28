@@ -159,7 +159,7 @@ jobs:
 
       - name: Agent UI unit tests
         run: |
-          node --import tsx --test \
+          node --import tsx --import ./test/sdk-css-loader.mjs --test \
             test/agentSteps.test.mjs \
             test/agentMode.test.mjs \
             test/toolRuntime.test.mjs \
