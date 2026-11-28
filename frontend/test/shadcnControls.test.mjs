@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { Button } from '../src/react/ui/Button.tsx';
 import { NativeControl } from '../src/react/ui/NativeControl.tsx';
-import { NativeSelect } from '../src/react/ui/shadcn/native-select.tsx';
+import { NativeSelect } from '../src/react/ui/v3/native-select.tsx';
 import { Button as ShadcnButton } from '../src/react/ui/shadcn/button.tsx';
 
 function render(component) {
