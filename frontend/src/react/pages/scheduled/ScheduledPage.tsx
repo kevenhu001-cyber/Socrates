@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '../../ui/shadcn/tabs';
-import { Alert } from '../../ui/v3';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '../../ui/shadcn/button';
 import { cn } from 'cn';
 import { createRootSlot } from '../../lib/boot/ownedRoot';

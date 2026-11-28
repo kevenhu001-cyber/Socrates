@@ -1,5 +1,5 @@
 import React from 'react';
-import { Skeleton } from '../../ui/v3';
+import { Skeleton } from '../../ui/v3/skeleton';
 import { cn } from 'cn';
 import { PageShell } from '../../layout/PageShell';
 import { i18n } from './workspaceUi';

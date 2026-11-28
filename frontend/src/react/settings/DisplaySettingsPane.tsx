@@ -1,5 +1,5 @@
 import { PageTabs } from '../ui/page/PageTabs';
-import { Switch } from '../ui/v3';
+import { Switch } from '../ui/v3/switch';
 import { Label as ShadcnLabel } from '../ui/shadcn/label';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/shadcn/button';

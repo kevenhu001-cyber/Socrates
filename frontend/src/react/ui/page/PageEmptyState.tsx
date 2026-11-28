@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { EmptyMessage } from '../v3';
+import { EmptyMessage } from '@openai/apps-sdk-ui/components/EmptyMessage';
 import { cn } from 'cn';
 
 /** PageEmptyState — the shared empty state for a standard page body. */

@@ -1,4 +1,4 @@
-import { RadioGroup } from '../ui/v3';
+import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import type { ShareVisibility } from '../../legacy/shareState.ts';
 import { shareText } from './shareText';
 
