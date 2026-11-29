@@ -546,12 +546,6 @@
   height: var(--ui-control-desktop);
 }
 
-#appShell .library-toolbar-divider {
-  width: 1px;
-  height: 20px;
-  background: var(--ui-border-subtle);
-}
-
 #appShell .library-file-icon {
   display: grid;
   place-items: center;

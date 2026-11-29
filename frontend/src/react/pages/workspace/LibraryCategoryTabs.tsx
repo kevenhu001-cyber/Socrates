@@ -19,6 +19,7 @@ export function LibraryCategoryTabs({ chip, onChipChange, dispatch }: LibraryCat
 
   return (
     <PageTabs
+      className="library-category-tabs"
       value={chip}
       ariaLabel={i18n('sidebar.library.title', '资料库')}
       items={categories}

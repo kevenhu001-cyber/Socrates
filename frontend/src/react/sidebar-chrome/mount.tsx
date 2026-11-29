@@ -9,28 +9,40 @@ import { createRootSlot } from '../lib/boot/ownedRoot';
 import { SidebarHeader } from './SidebarHeader';
 import { SidebarFooter } from './SidebarFooter';
 import { RecentsHeader } from './RecentsHeader';
+import { SidebarRail } from './SidebarRail';
 
 const rootSlot = createRootSlot('sidebar-chrome');
-let portalHosts: { footer: HTMLElement; recents: HTMLElement | null } | null = null;
+let portalHosts: {
+  footer: HTMLElement;
+  recents: HTMLElement | null;
+  rail: HTMLElement | null;
+} | null = null;
 
 export function mountSidebarChrome(): void {
   const headHost = document.getElementById('sidebarHeader');
   const footHost = document.getElementById('sidebarUserRow');
   const recentsHost = document.querySelector<HTMLElement>('#recentsPanel .recents-header');
+  const railHost = document.getElementById('sidebarRail');
   if (!headHost || !footHost) {
     rootSlot.destroy();
     portalHosts = null;
     return;
   }
-  if (portalHosts && (portalHosts.footer !== footHost || portalHosts.recents !== recentsHost))
+  if (
+    portalHosts &&
+    (portalHosts.footer !== footHost ||
+      portalHosts.recents !== recentsHost ||
+      portalHosts.rail !== railHost)
+  )
     rootSlot.destroy();
-  portalHosts = { footer: footHost, recents: recentsHost };
+  portalHosts = { footer: footHost, recents: recentsHost, rail: railHost };
   rootSlot.mount(
     headHost,
     <>
       <SidebarHeader />
       {createPortal(<SidebarFooter />, footHost)}
       {recentsHost ? createPortal(<RecentsHeader />, recentsHost) : null}
+      {railHost ? createPortal(<SidebarRail />, railHost) : null}
     </>,
     () => {
       // Portals append, so remove fallback markup only on the first mount.

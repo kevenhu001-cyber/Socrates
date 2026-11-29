@@ -155,9 +155,10 @@ for (const size of ['desktop', 'mobile']) {
     await expect(metric).toContainText('2');
     const send = page.locator('#composerPrimaryBtn');
     const editor = page.locator('#composerRoot .rich-composer-editor');
-    /* 2026-11-26 reference: an empty draft shows the blue voice disc; a draft
-       swaps it for the send arrow on the same action fill. */
-    await expect(send).toHaveAttribute('data-voice', 'true');
+    /* 2026-11-29 reference: an empty draft shows the muted send arrow (the
+       11-26 voice disc is retired); a draft enables it on the action fill. */
+    await expect(send).toHaveAttribute('data-voice', 'false');
+    await expect(send).toBeDisabled();
     await editor.fill('Help me refine this plan.');
     await expect(send).toBeEnabled();
     await expect(send).toHaveAttribute('data-voice', 'false');

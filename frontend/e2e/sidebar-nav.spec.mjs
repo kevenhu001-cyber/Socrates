@@ -184,7 +184,8 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  await page.locator('#navPlugins').click();
+  /* 2026-11-29 reference: phone destinations live in the drawer's icon rail. */
+  await page.locator('.sidebar-rail-btn[data-rail="plugins"]').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);

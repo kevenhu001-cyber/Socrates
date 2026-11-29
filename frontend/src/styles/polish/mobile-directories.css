@@ -149,56 +149,138 @@
     stroke-linejoin: round;
   }
 
-  body.workspace-active #appShell .library-toolbar {
+  /* 资料库 — 2026-11-29 ChatGPT 「全部」 reference (920px shots of a 393px
+     screen, docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): everything
+     under the header sits in one column inset ≈47px each side on a 393px
+     phone (12vw, 16–48px); the header row keeps the drawer toggle at the
+     screen edge while its "+" disc closes the column. */
+  html body.workspace-active #appShell .main-page .ui-page-frame.library-directory {
+    --library-inset: clamp(16px, 12vw, 48px);
+    padding-top: 0;
+    padding-inline: var(--library-inset);
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] {
+    gap: 0;
+  }
+  body.workspace-active #appShell .library-directory .ui-page-header[data-page-header-variant] {
     gap: var(--ui-space-sm);
+    min-height: 48px;
+    margin: 0 0 14px calc(8px - var(--library-inset));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  body.workspace-active #appShell .library-directory .ui-page-header .ui-page-heading h1 {
+    font-size: var(--ui-font-size-xl);
+    font-weight: var(--ui-font-weight-medium);
+    line-height: 28px;
+  }
+  body.workspace-active #appShell .library-directory .ui-page-header .ui-page-actions {
+    align-self: center;
   }
 
-  body.workspace-active #appShell .library-toolbar .library-search-pill {
-    flex: 1 0 100%;
+  body.workspace-active #appShell .library-directory .library-search-pill {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    margin: 0;
+    padding: 0 var(--ui-space-md);
+    gap: var(--ui-space-sm);
+    border: 1px solid color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
   }
 
-  body.workspace-active #appShell .library-toolbar-controls {
+  /* Range tabs: bare 36px pills, 4px apart, selected #272727. Socrates has
+     five, one more than the reference: the strip bleeds to both screen edges
+     and scrolls sideways instead of clipping at the column. */
+  body.workspace-active #appShell .library-directory .library-category-tabs.ui-page-tabs {
     display: flex;
-    align-items: center;
-    gap: var(--ui-space-sm);
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--ui-space-xs);
+    width: auto;
+    max-width: none;
+    margin: 12px calc(-1 * var(--library-inset)) 0;
+    padding: 0 var(--library-inset);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--library-inset);
+    scrollbar-width: none;
   }
-  body.workspace-active #appShell .library-tool-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    padding: 0;
-  }
-  body.workspace-active #appShell .library-toolbar-divider {
-    width: 1px;
-    height: 20px;
-    background: var(--ui-border-default);
-  }
-  body.workspace-active #appShell .library-desktop-table-head {
-    display: block;
-    padding: 0 0 6px;
-    border-bottom: 1px solid var(--ui-border-subtle);
-    font-size: var(--ui-font-size-xs);
-    font-weight: var(--ui-font-weight-regular);
-    color: var(--ui-text-tertiary);
-  }
-  body.workspace-active #appShell .library-desktop-table-head > :not(:first-child) {
+  body.workspace-active #appShell .library-directory .library-category-tabs::-webkit-scrollbar {
     display: none;
   }
-  body.workspace-active #appShell .library-row {
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-category-tabs
+    [data-slot='toggle-group-item'] {
+    flex: 0 0 auto;
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0 15px;
+    border-radius: var(--ui-radius-pill);
+    font-size: var(--ui-font-size-base-medium);
+    white-space: nowrap;
+  }
+
+  /* Controls row: the grid/list pair left-aligned in the column (active one
+     a filled 36px disc), the file-type filter quiet at the row's far end. */
+  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    margin: 28px 0 0;
+  }
+  body.workspace-active #appShell .library-directory .library-view-switcher {
+    gap: 0;
+    margin-inline-start: 0;
+  }
+  body.workspace-active #appShell .library-directory .library-tool-btn {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    margin-inline-start: auto;
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    color: var(--ui-text-secondary);
+  }
+
+  /* Content below the controls. */
+  body.workspace-active #appShell .library-directory .library-list.ui-collection {
+    margin-top: 28px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  body.workspace-active #appShell .library-directory .library-desktop-table-head {
+    display: none;
+  }
+  body.workspace-active #appShell .library-list .ui-collection-body > * + * {
+    border-top: 0;
+  }
+
+  /* List view (reference 2): 40×30 thumbnail, 16px title over a gray date,
+     the owner chip, then ⋯; a hairline under every row. */
+  body.workspace-active #appShell .library-directory .library-row {
     position: relative;
     display: grid;
-    grid-template-columns: 32px minmax(0, 1fr) var(--ui-control-touch);
+    grid-template-columns: 40px minmax(0, 1fr) 20px 56px;
     align-items: center;
     gap: 12px;
-    min-height: 60px;
-    padding: 8px 0;
+    min-height: 62px;
+    margin: 0 4px;
+    padding: 8px 0 8px 14px;
     border: 0;
     border-bottom: 1px solid var(--ui-border-subtle);
     border-radius: 0;
     background: transparent;
   }
-  body.workspace-active #appShell .library-row .library-checkbox-label {
+  body.workspace-active #appShell .library-directory .library-row:hover {
+    background: transparent;
+  }
+  body.workspace-active #appShell .library-directory .library-row .library-checkbox-label {
     position: absolute;
     left: 0;
     top: 50%;
@@ -206,38 +288,38 @@
     z-index: 1;
     display: grid;
     place-items: center;
-    width: var(--ui-control-sm);
-    height: var(--ui-control-sm);
+    width: var(--ui-control-xs);
+    height: var(--ui-control-xs);
     margin: 0;
-    border-radius: var(--ui-radius-control);
+    border-radius: var(--ui-radius-xs);
     opacity: 0;
   }
-  body.workspace-active #appShell .library-row-selected .library-checkbox-label,
-  body.workspace-active #appShell .library-checkbox-label:focus-within {
+  body.workspace-active #appShell .library-directory .library-row-selected .library-checkbox-label,
+  body.workspace-active #appShell .library-directory .library-checkbox-label:focus-within {
     opacity: 1;
     background: var(--ui-bg-surface);
   }
-  body.workspace-active #appShell .library-row .library-file-icon {
+  body.workspace-active #appShell .library-directory .library-row .library-file-icon {
     grid-column: 1;
-    width: var(--ui-control-sm);
-    min-width: var(--ui-control-sm);
-    height: var(--ui-control-sm);
-    padding: 6px;
-    border: 1px solid var(--ui-border-strong);
-    border-radius: var(--ui-radius-control);
-    background: var(--ui-bg-surface);
+    width: 40px;
+    min-width: 40px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-bg-selected);
     color: var(--ui-file-color, var(--ui-text-primary));
   }
-  body.workspace-active #appShell .library-file-icon svg {
-    width: 20px;
-    height: 20px;
+  body.workspace-active #appShell .library-directory .library-file-icon svg {
+    width: 16px;
+    height: 16px;
   }
-  body.workspace-active #appShell .library-row .workspace-row-copy {
+  body.workspace-active #appShell .library-directory .library-row .workspace-row-copy {
     grid-column: 2;
     min-width: 0;
     gap: 0;
   }
-  body.workspace-active #appShell .library-row .library-item-name {
+  body.workspace-active #appShell .library-directory .library-row .library-item-name {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -248,22 +330,36 @@
     font-weight: var(--ui-font-weight-regular);
     line-height: 22px;
   }
-  body.workspace-active #appShell .library-row .library-mobile-meta {
+  body.workspace-active #appShell .library-directory .library-row .library-mobile-meta {
     display: block;
-    margin-top: 2px;
-    font-size: var(--ui-font-size-xs);
-    line-height: 18px;
-    color: var(--ui-text-tertiary);
+    margin-top: 0;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 20px;
+    color: var(--ui-text-secondary);
   }
-  body.workspace-active #appShell .library-row .library-updated,
-  body.workspace-active #appShell .library-row .library-size {
+  body.workspace-active #appShell .library-directory .library-owner-chip {
+    display: grid;
+    grid-column: 3;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-avatar-bg);
+    color: white;
+    font-size: var(--ui-font-size-label);
+    line-height: 1;
+  }
+  body.workspace-active #appShell .library-directory .library-row .library-updated,
+  body.workspace-active #appShell .library-directory .library-row .library-size {
     display: none;
   }
-  body.workspace-active #appShell .library-row-actions {
-    display: block;
-    grid-column: 3;
+  body.workspace-active #appShell .library-directory .library-row-actions {
+    display: flex;
+    grid-column: 4;
+    justify-content: flex-end;
+    margin-inline-end: -6px;
   }
-  body.workspace-active #appShell .library-row-more-btn {
+  body.workspace-active #appShell .library-directory .library-row-more-btn {
     display: grid;
     place-items: center;
     width: var(--ui-control-touch);
@@ -274,67 +370,107 @@
     color: var(--ui-text-primary);
   }
 
-  /* The default phone library is a flat list
-     (`docs/ref/mobile-reference-2026-10-04.md`): keep the Page Kit card from
-     boxing it in; row and head geometry stay in this file above. */
-  body.workspace-active #appShell .library-list.ui-collection {
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-
-  body.workspace-active #appShell .library-list .ui-collection-head {
-    min-height: 0;
-    padding: 0 0 6px;
-    background: transparent;
-  }
-
-  body.workspace-active #appShell .library-list .ui-collection-body > * + * {
-    border-top: 0;
-  }
-
-  /* The view switch must change the visible layout on touch screens too. */
-  body.workspace-active #appShell .library-list.view-grid .library-desktop-table-head {
-    display: none;
-  }
-  body.workspace-active #appShell .library-list.view-grid .ui-collection-body {
+  /* Grid view (reference 1): one full-width rounded tile per item with a
+     preview sheet inside, caption centered under the tile. */
+  body.workspace-active #appShell .library-directory .library-list.view-grid .ui-collection-body {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ui-space-sm);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
   }
-  body.workspace-active #appShell .library-list.view-grid .library-row {
-    grid-template-columns: minmax(0, 1fr) var(--ui-control-touch);
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
-    gap: var(--ui-space-xs);
-    padding: var(--ui-space-md);
-    min-height: 104px;
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-lg);
-    background: var(--ui-bg-surface);
+    gap: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
-  body.workspace-active #appShell .library-list.view-grid .library-file-icon {
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-row
+    .library-file-icon {
     grid-column: 1;
     grid-row: 1;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    background: transparent;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 7 / 5;
     border: 0;
-    padding: var(--ui-space-xs);
-    color: var(--ui-file-color, var(--ui-text-primary));
+    border-radius: var(--ui-radius-bubble);
+    background: var(--ui-bg-selected);
   }
-  body.workspace-active #appShell .library-list.view-grid .workspace-row-copy {
-    grid-column: 1 / -1;
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-file-icon
+    svg {
+    width: 36px;
+    height: 36px;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-row
+    .workspace-row-copy {
+    grid-column: 1;
     grid-row: 2;
+    padding: 14px var(--ui-space-lg) 0;
+    text-align: center;
   }
-  body.workspace-active #appShell .library-list.view-grid .library-row-actions {
-    grid-column: 2;
-    grid-row: 1;
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-row
+    .library-item-name {
+    text-align: center;
   }
-  body.workspace-active #appShell .library-list.view-grid .library-checkbox-label {
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-owner-chip {
+    display: none;
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row-actions {
+    position: absolute;
+    top: var(--ui-space-sm);
+    right: var(--ui-space-sm);
+    grid-column: auto;
+    margin: 0;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-row
+    .library-checkbox-label {
     top: var(--ui-space-sm);
     left: var(--ui-space-sm);
     transform: none;
+  }
+
+  /* Empty library: the reference's 「从模板开始」 section grammar. */
+  body.workspace-active #appShell .library-directory .library-empty {
+    margin-top: 42px;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-label {
+    margin: 0 0 11px;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-card {
+    aspect-ratio: 7 / 5;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-title {
+    margin: 14px 0 0;
+    font-size: var(--ui-font-size-md);
+    line-height: 24px;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-desc {
+    margin: 2px 0 0;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
   }
 }
 
@@ -376,5 +512,124 @@
   }
   body.workspace-active #appShell .plugin-directory .plugin-directory-body {
     order: 4;
+  }
+}
+
+/* 2026-11-29 ChatGPT phone reference — 插件 page
+   (docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): 72px rows, a 36px
+   rounded-square tile with a hairline on the canvas, a 16px title, one line
+   of secondary description and a bare trailing glyph. */
+@media (max-width: 768px) {
+  /* UI v3 wraps page children in [data-page-shell-body]; let them take part
+     in the phone order above (search, installed, tabs, list). */
+  body.workspace-active #appShell .plugin-directory > [data-page-shell-body] {
+    display: contents;
+  }
+  body.workspace-active #appShell .plugin-directory > .ui-page-header {
+    order: 0;
+  }
+  /* Header primary action: the shared white 36px "+" disc
+     (app-pages.css .ui-page-primary-action) over the older 44px touch rule. */
+  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action {
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    flex: 0 0 var(--ui-control-desktop);
+    border: 0;
+    background: var(--ui-text-primary);
+    color: var(--ui-bg-page);
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action svg {
+    width: 20px;
+    height: 20px;
+  }
+  body.workspace-active #appShell .plugin-directory-row {
+    gap: 12px;
+    min-height: 72px;
+    padding: 8px 0;
+  }
+  body.workspace-active #appShell .plugin-directory-row .connector-icon {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    flex: 0 0 var(--ui-control-desktop);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    overflow: hidden;
+    --ui-connector-tile: transparent;
+  }
+  body.workspace-active #appShell .connector-tile-base {
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+  }
+  body.workspace-active #appShell .connector-tile-base img.connector-logo {
+    width: 22px;
+    height: 22px;
+    max-width: 22px;
+    max-height: 22px;
+  }
+  body.workspace-active #appShell .plugin-directory-card-title-row strong {
+    font-size: var(--ui-font-size-md);
+    line-height: 22px;
+    font-weight: var(--ui-font-weight-medium);
+  }
+  body.workspace-active #appShell .plugin-directory-card-desc {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
+  body.workspace-active #appShell .plugin-directory-icon-action {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-text-primary);
+  }
+  body.workspace-active #appShell .plugin-directory-icon-action svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* Reference order: search, range tabs, then the view controls. */
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .library-toolbar {
+    display: contents;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-header {
+    order: 0;
+  }
+  body.workspace-active #appShell .library-directory .library-search-pill {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-tabs {
+    order: 2;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+    order: 3;
+    margin-inline-start: 0;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    [data-page-shell-body]
+    > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
+    order: 4;
+  }
+  /* The SDK outline button draws its ring in ::before; the reference's
+     trailing row glyphs and header search are bare. */
+  body.workspace-active
+    #appShell
+    :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .plugin-directory .ui-page-toolbar-end {
+    margin-inline-start: 0;
   }
 }

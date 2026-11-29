@@ -65,16 +65,16 @@ test('a live turn force-enables the primary disc', () => {
   assert.equal(btn.disabled, false, 'Stop must always be reachable');
 });
 
-test('ending a turn leaves the empty-draft voice disc enabled', () => {
+test('ending a turn leaves React in charge of the primary disc', () => {
   const btn = mountSendBtn();
-  btn.dataset.voice = 'true';
+  btn.dataset.voice = 'false';
   btn.disabled = false;
 
   setChatStopState(true);
   setChatStopState(false);
 
-  /* React owns the return state: the empty primary is the voice disc, so the
-     legacy stop transition must not disable it. */
+  /* React owns the return state (a draft typed during the turn keeps the send
+     disc enabled), so the legacy stop transition must not disable it. */
   assert.equal(btn.disabled, false);
 });
 

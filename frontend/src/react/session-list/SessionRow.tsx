@@ -12,6 +12,7 @@ import { SessionRenameField, SessionTagPills } from './SessionRowDetails';
 import { SessionRowMenu } from './SessionRowMenu';
 import { useSessionRowActions } from './useSessionRowActions';
 import type { SessionRowMenuProps } from './types';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 
 export interface SessionRowProps {
   session: SessionItem;
@@ -95,8 +96,28 @@ function SessionRowControls({
     setRenaming,
     loadProjects,
   } = actions;
+  const phone = useMobileViewport();
+  const pinLabel = t(session.pinned ? 'session.ctxUnpin' : 'session.ctxPin');
   return (
-    <SessionRowActionMenu
+    <>
+      {phone ? (
+        /* 2026-11-29 phone reference: every recent row shows a pin toggle
+           beside ⋯. It drives the same pinned flag as the row menu. */
+        <UiButton
+          className="btn-icon recent-item-pin-toggle"
+          type="button"
+          aria-pressed={Boolean(session.pinned)}
+          aria-label={pinLabel}
+          title={pinLabel}
+          onClick={(event) => {
+            event.stopPropagation();
+            void update({ pinned: !session.pinned });
+          }}
+        >
+          <Icon name="pin" size={16} />
+        </UiButton>
+      ) : null}
+      <SessionRowActionMenu
       session={session}
       open={open}
       onOpenChange={onOpenChange}
@@ -130,7 +151,8 @@ function SessionRowControls({
         onDelete(session.id, event);
       }}
       onMoveToProject={loadProjects}
-    />
+      />
+    </>
   );
 }
 

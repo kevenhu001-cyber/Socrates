@@ -388,7 +388,9 @@
     width: 100%;
     max-width: none;
     --ui-card: var(--ui-bg-ask);
-    --composer-disabled-send-opacity: 0.86;
+    /* 2026-11-29 reference: the empty-draft send disc is the action blue at
+       ~45% over the #222 field (sampled #2d446e), not a near-solid disc. */
+    --composer-disabled-send-opacity: 0.45;
     --ui-ink-secondary: var(--ui-text-primary);
   }
   #appShell .composer-shell [data-composer-frame][data-layout='inline'] {

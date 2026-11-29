@@ -56,8 +56,12 @@
     --ui-fill: var(--ui-bg-segment);
     --ui-card: var(--ui-bg-field);
   }
+  /* 2026-11-29 reference (dark): track #1b1b1b, selected segment #222 —
+     one step lighter than the 11-26 estimate on both. */
   [data-mode='dark'] #appShell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-nav);
+    --ui-fill: var(--ui-bg-field);
+    --ui-card: var(--ui-bg-ask);
   }
   [data-mode='light'] #appShell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-secondary);
@@ -215,5 +219,22 @@
     )
     .topic-setup {
     scroll-padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 2026-11-29 phone reference: directory pages put their title beside the
+   drawer toggle in the page's own header row (PageHeader), so the chat top
+   bar would only repeat the toggle above it. Same pages as the desktop rule
+   in parity/topbar.css. */
+@media (max-width: 768px) {
+  html:is(
+      [data-main-view='libraryPanel'],
+      [data-main-view='spacesPanel'],
+      [data-main-view='pluginsPanel'],
+      [data-main-view='scheduledPanel']
+    )
+    #appShell
+    #topBar {
+    display: none;
   }
 }

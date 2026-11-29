@@ -9,7 +9,6 @@ import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';
 import { useMobileViewport } from './useMobileViewport.ts';
-import { closeSidebarOnMobile } from '../../sidebar/sidebar.service.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 
 function UserIdentityPill({ user, tier }: { user: ReturnType<typeof useUserInfo>; tier: string }) {
@@ -99,10 +98,14 @@ function AccountMenuItems({
   );
 }
 
-export function SidebarFooter() {
+/**
+ * The account menu (profile · personalization · settings · help · sign out).
+ * The desktop footer shows the full identity pill; the phone icon rail
+ * (2026-11-29 reference) shows only the avatar disc at the rail's foot.
+ */
+export function SidebarAccountMenu({ compact = false }: { compact?: boolean }) {
   useLocaleRefresh();
   const user = useUserInfo();
-  const isMobile = useMobileViewport();
   const [open, setOpen] = useState(false);
   const accountTrigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -118,54 +121,62 @@ export function SidebarFooter() {
     });
   };
   return (
-    <div className="sidebar-footer-account-wrap">
-      <div className="sidebar-footer-identity-row">
-        {isMobile ? (
-          <Button
-            type="button"
-            className="sidebar-mobile-new-chat"
-            title={label('新建会话', 'New chat')}
-            aria-label={label('新建会话', 'New chat')}
-            onClick={() => {
-              getLegacyActions().navigation.startNewChat();
-              closeSidebarOnMobile();
-            }}
-          >
-            <Icon name="new-chat" />
-            <span>{label('聊天', 'Chat')}</span>
-          </Button>
-        ) : null}
-        <DeferredMenu
-          open={open}
-          onOpenChange={setOpen}
-          above
-          className="sidebar-account-menu"
-          label={label('账户', 'Account')}
-          trigger={
-            <Button
-              ref={accountTrigger}
-              variant="ghost"
-              type="button"
-              className="sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0"
-              title={user.displayName}
-              aria-label={[user.displayName, tier].filter(Boolean).join(' · ')}
-            >
+    <DeferredMenu
+      open={open}
+      onOpenChange={setOpen}
+      above
+      className="sidebar-account-menu"
+      label={label('账户', 'Account')}
+      trigger={
+        <Button
+          ref={accountTrigger}
+          variant="ghost"
+          type="button"
+          className={
+            compact
+              ? 'sidebar-account-trigger sidebar-rail-account active:not-aria-[haspopup]:translate-y-0'
+              : 'sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0'
+          }
+          title={user.displayName}
+          aria-label={[user.displayName, tier].filter(Boolean).join(' · ')}
+        >
+          {compact ? (
+            <span className="user-avatar" aria-hidden="true">
+              {user.initials}
+            </span>
+          ) : (
+            <>
               <UserIdentityPill user={user} tier={tier} />
               <Icon name="chevronDown" className="sidebar-account-chevron" />
-            </Button>
-          }
-        >
-          {({ FoundationMenuItem }) => (
-            <AccountMenuItems
-              signedIn={user.isSignedIn}
-              accountTrigger={accountTrigger}
-              close={close}
-              navigate={navigate}
-              label={label}
-              FoundationMenuItem={FoundationMenuItem}
-            />
+            </>
           )}
-        </DeferredMenu>
+        </Button>
+      }
+    >
+      {({ FoundationMenuItem }) => (
+        <AccountMenuItems
+          signedIn={user.isSignedIn}
+          accountTrigger={accountTrigger}
+          close={close}
+          navigate={navigate}
+          label={label}
+          FoundationMenuItem={FoundationMenuItem}
+        />
+      )}
+    </DeferredMenu>
+  );
+}
+
+export function SidebarFooter() {
+  useLocaleRefresh();
+  const isMobile = useMobileViewport();
+  /* Phones carry the account in the icon rail and start a chat from the
+     panel's 新聊天 row, so the drawer footer stays empty there. */
+  if (isMobile) return null;
+  return (
+    <div className="sidebar-footer-account-wrap">
+      <div className="sidebar-footer-identity-row">
+        <SidebarAccountMenu />
       </div>
     </div>
   );

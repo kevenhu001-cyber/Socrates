@@ -938,3 +938,242 @@
     border-radius: var(--ui-radius-control);
   }
 }
+
+/* ─── 2026-11-29 ChatGPT phone reference: icon rail + panel ────────────────
+   docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md. The drawer is two
+   columns on the page canvas: a 50px rail (toggle · home · library ·
+   scheduled · plugins · more · account) and a ~276px panel (brand · search ·
+   ✕, 新聊天, 项目, 最近). Rows are 36px with 16px titles; the panel's
+   destination rows moved to the rail, so they are hidden here. */
+@media (max-width: 768px) {
+  #appShell #sidebar {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    width: var(--ui-drawer-phone);
+    min-width: var(--ui-drawer-phone);
+    background: var(--ui-bg-page);
+  }
+  [data-mode='dark'] #appShell #sidebar {
+    background: var(--ui-bg-page);
+  }
+  #appShell .sidebar-rail {
+    display: flex;
+    flex: 0 0 var(--ui-drawer-rail);
+    box-sizing: border-box;
+    width: var(--ui-drawer-rail);
+    padding-top: env(safe-area-inset-top, 0px);
+    border-inline-end: 1px solid var(--ui-sidebar-border);
+  }
+  #appShell .sidebar-rail-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    width: 100%;
+    padding: 6px 0 max(16px, env(safe-area-inset-bottom, 0px));
+  }
+  #appShell .sidebar-rail-spacer {
+    flex: 1 1 auto;
+  }
+  #appShell .sidebar-rail-btn {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+    box-shadow: none;
+  }
+  #appShell .sidebar-rail-btn:hover {
+    background: var(--ui-bg-hover);
+  }
+  #appShell .sidebar-rail-btn:active,
+  #appShell .sidebar-rail-btn[aria-haspopup][aria-expanded='true'] {
+    background: var(--ui-bg-selected);
+  }
+  #appShell .sidebar-rail-btn[data-active='true'] {
+    background: var(--ui-bg-selected);
+  }
+  /* The reference fills the selected glyph (solid house). */
+  #appShell .sidebar-rail-btn[data-active='true'] svg path {
+    fill: currentColor;
+  }
+  #appShell .sidebar-rail-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  #appShell .sidebar-rail-toggle {
+    margin-bottom: 0;
+  }
+  #appShell .sidebar-rail-account {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+  }
+  #appShell .sidebar-rail-account .user-avatar {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-avatar-teal, rgb(84 172 148));
+    color: var(--ui-text-on-accent, rgb(255 255 255));
+    font-size: var(--ui-font-size-xxs);
+    font-weight: var(--ui-font-weight-medium);
+    letter-spacing: 0;
+  }
+
+  /* Panel. */
+  #appShell .sidebar-inner {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 8px 0 12px;
+  }
+  #appShell #sidebarHeader {
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
+    padding-inline: 4px 0;
+  }
+  #appShell .sidebar-logo > span {
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-bold);
+    line-height: 28px;
+    letter-spacing: -0.01em;
+  }
+  #appShell #sidebarHeader .btn-icon {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+  }
+  #appShell #sidebarHeader .btn-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  #appShell .sidebar-nav-sep {
+    display: none;
+  }
+  #appShell #sidebarNav {
+    gap: 0;
+    padding-top: 0;
+    --nav-label-size: var(--ui-font-size-sm);
+  }
+  /* Destinations live in the rail. */
+  #appShell #sidebarNav .sidebar-nav-btn:not(#navNew):not(#navProjects) {
+    display: none;
+  }
+  #appShell #sidebarNav #navNew {
+    display: grid;
+    order: -1;
+    height: var(--ui-control-md);
+    min-height: var(--ui-control-md);
+    margin-bottom: 8px;
+  }
+  /* 项目: a section heading with its create action, as in the reference. */
+  #appShell #sidebarNav .sidebar-project-nav {
+    margin-top: 4px;
+  }
+  #appShell #sidebarNav #navProjects {
+    grid-template-columns: minmax(0, 1fr);
+    height: var(--ui-control-md);
+    min-height: var(--ui-control-md);
+    color: var(--ui-text-sidebar-section, var(--ui-text-primary));
+  }
+  /* The glyph's display is an inline style; take it out of the grid flow. */
+  #appShell #sidebarNav #navProjects [data-part='nav-glyph'] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #appShell .sidebar-project-create {
+    width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    border-radius: var(--ui-radius-pill);
+  }
+  #appShell .sidebar-project-create svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 最近 */
+  #appShell .recents-header {
+    height: var(--ui-control-md);
+    min-height: var(--ui-control-md);
+    margin-top: 20px;
+    padding: 0 0 0 4px;
+  }
+  #appShell .recents-title {
+    color: var(--ui-text-sidebar-section, var(--ui-text-primary));
+    font-size: var(--ui-font-size-sm);
+    font-weight: var(--ui-font-weight-regular);
+  }
+  #appShell .recents-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  #appShell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    color: var(--ui-text-primary);
+  }
+  #appShell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) svg {
+    width: 20px;
+    height: 20px;
+  }
+  #appShell .recent-item {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding-left: 4px;
+    font-size: var(--ui-font-size-sm);
+    background: transparent;
+  }
+  #appShell .recent-item-text {
+    font-size: var(--ui-font-size-sm);
+    line-height: 20px;
+  }
+  #appShell .recent-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  #appShell :is(.recent-item-overflow, .recent-item-pin-toggle) {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-sm);
+    min-width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    min-height: var(--ui-control-sm);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+  #appShell :is(.recent-item-overflow, .recent-item-pin-toggle) svg {
+    width: 16px;
+    height: 16px;
+  }
+  #appShell .recent-item-pin-toggle[aria-pressed='true'] svg path {
+    fill: currentColor;
+  }
+  /* The account lives at the rail's foot; the footer host stays empty. */
+  #appShell #sidebarFooter {
+    display: none;
+  }
+}

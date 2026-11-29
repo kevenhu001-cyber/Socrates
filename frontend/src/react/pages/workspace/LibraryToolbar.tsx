@@ -1,4 +1,5 @@
 import { Button } from '../../ui/v3/button';
+import { Icon } from '../../../legacy/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
 import { t as translate } from '../../../ui/legacyI18n.ts';
@@ -32,7 +33,11 @@ function LibraryNewAction() {
   return (
     <Menu modal={false}>
       <Menu.Trigger>
-        <Button className="library-new-pill">
+        <Button
+          className="library-new-pill ui-page-primary-action"
+          aria-label={i18n('library.new', '新建')}
+        >
+          <Icon name="plus" size={18} className="ui-page-primary-plus" />
           <span>{i18n('library.new', '新建')}</span>
           <ChevronDownIcon />
         </Button>
@@ -110,8 +115,6 @@ export function LibraryToolbar({
           onQuery={dispatch.filter}
         />
         <div className="ui-page-toolbar-end library-toolbar-controls">
-          <LibraryTypeFilter typeFilter={typeFilter} onTypeFilterChange={onTypeFilterChange} />
-          <div className="library-toolbar-divider" />
           <PageViewToggle
             className="library-view-switcher"
             value={viewMode}
@@ -122,6 +125,7 @@ export function LibraryToolbar({
             gridI18nKey="chrome.gridView"
             listI18nKey="chrome.listView"
           />
+          <LibraryTypeFilter typeFilter={typeFilter} onTypeFilterChange={onTypeFilterChange} />
         </div>
       </PageToolbar>
     </>

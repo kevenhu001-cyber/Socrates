@@ -56,7 +56,11 @@ async function openConnectedPluginDetail(page) {
   ) {
     await page.locator('#sidebarOpenBtn').click();
   }
-  await page.locator('#navPlugins').click();
+  /* 2026-11-29 reference: on phones the destinations live in the drawer's
+     icon rail; desktop keeps the nav row. */
+  const railPlugins = page.locator('.sidebar-rail-btn[data-rail="plugins"]');
+  if (await railPlugins.isVisible()) await railPlugins.click();
+  else await page.locator('#navPlugins').click();
   const entry = page.locator('[data-connector-id="github"] .plugin-directory-card-main');
   await entry.focus();
   await page.keyboard.press('Enter');
@@ -86,8 +90,9 @@ test('plugin directory search and card surfaces follow shared responsive tokens'
   await expect(row.locator('.connector-icon')).toHaveCSS('width', '40px');
   await expect(row.locator('.connector-icon')).toHaveCSS('height', '40px');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(search).toHaveCSS('height', '44px');
-  await expect(row.locator('.connector-icon')).toHaveCSS('width', '40px');
+  /* 2026-11-29 phone reference: 36px outlined search pill, 36px app tile. */
+  await expect(search).toHaveCSS('height', '36px');
+  await expect(row.locator('.connector-icon')).toHaveCSS('width', '36px');
   const overflow = await page
     .locator('.plugin-directory')
     .evaluate((node) => node.scrollWidth - node.clientWidth);

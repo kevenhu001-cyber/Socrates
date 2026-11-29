@@ -132,7 +132,7 @@ test('collapsing keeps a 52px icon rail with named buttons and reopens from it',
     expect(n.x).toBe(8);
   }
   // Labels are visually hidden, not removed: icons keep accessible names.
-  await expect(page.getByRole('button', { name: /文件/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '文件', exact: true })).toBeVisible();
 
   // Each visible nav button exposes its label via `aria-label`, and the
   // CSS rail-tooltip reads that same attribute (`content: attr(aria-label)`).
