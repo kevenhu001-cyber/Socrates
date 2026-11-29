@@ -12,7 +12,16 @@ import type { MorePopoverAction } from './types';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 
 const POPOVER_ID = 'moreNavPopover';
-const TRIGGER_ID = 'navMore';
+const TRIGGER_IDS = ['sidebarRailMore', 'navMore'] as const;
+
+/** The phone rail's 更多 replaces the drawer row; anchor to whichever shows. */
+function visibleTrigger(): HTMLElement | null {
+  for (const id of TRIGGER_IDS) {
+    const element = document.getElementById(id);
+    if (element && element.getClientRects().length > 0) return element;
+  }
+  return document.getElementById('navMore');
+}
 const GAP = 8;
 
 interface MenuItemSpec {
@@ -129,7 +138,7 @@ export function MorePopover() {
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
     const menu = menuRef.current;
-    const trigger = document.getElementById(TRIGGER_ID);
+    const trigger = visibleTrigger();
     if (!menu || !trigger) return undefined;
 
     const updatePosition = () => {
@@ -205,7 +214,7 @@ export function MorePopover() {
       aria-hidden={!isOpen}
       inert={!isOpen}
       aria-orientation="vertical"
-      aria-labelledby={TRIGGER_ID}
+      aria-labelledby="navMore"
       data-open={String(isOpen)}
       style={position}
     >

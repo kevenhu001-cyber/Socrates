@@ -596,6 +596,7 @@ export const en = {
   'sidebar.nav.newBadge': 'New',
   'sidebar.nav.exam': 'Exam',
   'sidebar.nav.incognito': 'Incognito chat',
+  'sidebar.rail.home': 'Home',
   'sidebar.nav.more': 'More',
   /* PR-A — More popover items */
   'sidebar.more.settings': 'API settings',

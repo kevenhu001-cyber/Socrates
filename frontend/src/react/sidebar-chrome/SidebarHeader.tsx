@@ -11,9 +11,11 @@ import { SidebarBrand, SidebarHeaderActions, SidebarIconAction } from '@socrates
 import type { TextStyle } from '@socrates/ui/primitives';
 
 const LOGO = { uri: '/logo.png' };
+/* 2026-11-29 phone reference: the drawer wordmark is an 18px bold title. */
 const MOBILE_BRAND_NAME = {
-  fontSize: 'var(--ui-font-size-xxl)',
-  lineHeight: '32px',
+  fontSize: 'var(--ui-font-size-lg)',
+  lineHeight: '28px',
+  fontWeight: 'var(--ui-font-weight-bold)',
 } as unknown as TextStyle;
 
 /** Host bindings for the shared sidebar brand and controls. */
@@ -74,7 +76,9 @@ export function SidebarHeader() {
         />
         <SidebarIconAction
           id="sidebarCloseBtn"
-          icon="panel"
+          /* 2026-11-29 phone reference: the drawer header closes with ✕; the
+             rail beside it owns the panel toggle glyph. */
+          icon={isMobile ? 'close' : 'panel'}
           label={closeSidebarLabel}
           i18nKey={closeSidebarKey}
           controls="sidebar"
