@@ -835,6 +835,8 @@ export const zh = {
   'library.columnSize': '大小',
   'library.emptyFiles': '你的资料库已就绪',
   'library.emptyFilesDesc': '上传文件，或在对话中添加附件。',
+  'library.emptyStartLabel': '从上传开始',
+  'library.ownerYou': '你',
   'library.emptyArtifacts': '暂无生成的内容',
   'library.emptyArtifactsDesc': 'AI 生成的文档和产物会显示在这里。',
   'library.preview.file': '文件',

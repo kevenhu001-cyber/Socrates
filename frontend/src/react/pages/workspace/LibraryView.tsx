@@ -17,7 +17,9 @@ function LibraryView({
   data: LibraryViewData;
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
 }>) {
-  const [chip, setChip] = useState<'recommend' | 'favorite' | 'folder' | 'images' | 'all'>('all');
+  const [chip, setChip] = useState<'recommend' | 'favorite' | 'folder' | 'images' | 'all'>(
+    'recommend',
+  );
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [typeFilter, setTypeFilter] = useState<string>('all');
 
@@ -96,7 +98,9 @@ function LibraryView({
           }
         />
       ) : (
-        <PageCollectionCard className={`ui-collection workspace-table library-list view-${viewMode}`}>
+        <PageCollectionCard
+          className={`ui-collection workspace-table library-list view-${viewMode}`}
+        >
           <div className="ui-collection-head workspace-table-head library-desktop-table-head">
             <span>{i18n('library.columnName', 'Name')}</span>
             <span>{i18n('library.columnModified', 'Modified')}</span>

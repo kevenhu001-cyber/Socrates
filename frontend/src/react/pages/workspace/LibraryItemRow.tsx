@@ -164,6 +164,9 @@ function LibraryItemRow({
           {libraryDate(item.uploadedAt || item.updatedAt)}
         </span>
       </div>
+      <span className="library-owner-chip" aria-hidden="true">
+        {i18n('library.ownerYou', '你')}
+      </span>
       <span className="library-updated">{libraryDate(item.uploadedAt || item.updatedAt)}</span>
       <span className="library-size">{fileSize(item)}</span>
       <span className="library-row-actions">

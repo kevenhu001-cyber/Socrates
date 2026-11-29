@@ -881,6 +881,8 @@ export const en = {
   'library.columnSize': 'Size',
   'library.emptyFiles': 'Your library is ready',
   'library.emptyFilesDesc': 'Upload a file or attach one in a chat.',
+  'library.emptyStartLabel': 'Start with an upload',
+  'library.ownerYou': 'You',
   'library.emptyArtifacts': 'No created items yet',
   'library.emptyArtifactsDesc': 'Generated documents and artifacts will appear here.',
   'library.preview.file': 'File',

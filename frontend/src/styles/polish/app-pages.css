@@ -160,10 +160,6 @@ html:not([data-main-view='settingsPage']) #appShell .main-page .ui-page-frame.pl
   font-variant-numeric: tabular-nums;
 }
 
-#appShell .library-toolbar-divider {
-  background: var(--ui-border-subtle);
-}
-
 /* Desktop grid; the compact touch grid is owned by mobile-directories.css. */
 @media (min-width: 769px) {
   #appShell .library-list.view-grid {
@@ -1080,7 +1076,18 @@ body.workspace-active #appShell .ui-page-card.project-card {
    the chat top bar is hidden), the primary action is a 36px white disc, the
    search is an outlined 36px pill and the range tabs are bare pills. */
 @media (max-width: 768px) {
-  #appShell .ui-page-frame:has([data-page-header-variant='default']) {
+  /* The own-header directories start at the top edge (header row centred
+     at y=24 like the reference); the generic phone frame padding-top would
+     otherwise out-rank a bare :has() rule and push the row 16px down. */
+  html:is(
+      [data-main-view='libraryPanel'],
+      [data-main-view='spacesPanel'],
+      [data-main-view='pluginsPanel'],
+      [data-main-view='scheduledPanel']
+    )
+    #appShell
+    .main-page
+    .ui-page-frame:has([data-page-header-variant='default']) {
     padding-top: 0;
   }
   #appShell .ui-page-header[data-page-header-variant='default'] {
@@ -1249,5 +1256,355 @@ body.workspace-active #appShell .ui-page-card.project-card {
   #appShell .ui-page-section-head h2 {
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-semibold);
+  }
+}
+
+/* ── 资料库 「全部」 — 2026-11-29 ChatGPT reference ─────────────────────
+   Shared look of the library tiles and the empty state at every width; the
+   phone geometry (column inset, rows, tile stack) is owned by
+   mobile-directories.css. Tiles are large 28px-radius #262626 cards holding a
+   lighter preview sheet, with the caption centered underneath. */
+#appShell .library-owner-chip {
+  display: none;
+}
+
+#appShell .library-list.view-grid .library-row .library-file-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bg-selected);
+  color: var(--ui-file-color, var(--ui-text-primary));
+}
+
+#appShell .library-list.view-grid .library-row .library-file-icon::before {
+  position: absolute;
+  inset: 15% 19% 0;
+  border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
+  background: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-bg-selected));
+  content: '';
+}
+
+#appShell .library-list.view-grid .library-row .library-file-icon svg {
+  position: relative;
+}
+
+#appShell .library-list.view-grid .library-row .library-mobile-meta {
+  color: var(--ui-text-secondary);
+}
+
+#appShell .library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+
+#appShell .library-empty-label {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-base-medium);
+  text-align: start;
+}
+
+#appShell .library-empty-card {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 32px 0 0;
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bg-selected);
+}
+
+#appShell .library-empty-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-space-md);
+  align-self: stretch;
+  width: 62%;
+  padding: 24px var(--ui-space-lg) var(--ui-space-xl);
+  border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
+  background: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-bg-selected));
+}
+
+#appShell .library-empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid color-mix(in srgb, var(--ui-text-primary) 35%, transparent);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-primary);
+}
+
+#appShell .library-empty-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  width: 100%;
+}
+
+#appShell .library-empty-lines i {
+  display: block;
+  width: 78%;
+  height: 6px;
+  border-radius: var(--ui-radius-pill);
+  background: color-mix(in srgb, var(--ui-text-primary) 16%, transparent);
+}
+
+#appShell .library-empty-lines i:nth-child(2) {
+  width: 62%;
+}
+
+#appShell .library-empty-upload {
+  height: var(--ui-control-desktop);
+  min-height: var(--ui-control-desktop);
+  margin-top: auto;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-primary);
+  color: var(--ui-bg-page);
+  font-size: var(--ui-font-size-base-medium);
+  font-weight: var(--ui-font-weight-medium);
+  box-shadow: none;
+}
+
+#appShell .library-empty-upload:hover {
+  background: color-mix(in srgb, var(--ui-text-primary) 88%, var(--ui-bg-page));
+}
+
+#appShell .library-empty-title {
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-regular);
+}
+
+#appShell .library-empty-desc {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-base-medium);
+}
+
+/* Desktop carries the phone structure in a centered 720px column: search,
+   bare range pills, grid/list toggle with the type filter at the far end,
+   then flat hairline rows or the tile grid. */
+@media (min-width: 769px) {
+  html body.workspace-active #appShell .main-page .ui-page-frame.library-directory {
+    max-width: 752px;
+    padding-inline: var(--ui-space-lg);
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] {
+    gap: 0;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .library-toolbar {
+    display: contents;
+  }
+  body.workspace-active #appShell .library-directory .ui-page-header {
+    order: 0;
+    margin-bottom: var(--ui-space-lg);
+  }
+  body.workspace-active #appShell .library-directory .ui-page-header h1 {
+    font-weight: var(--ui-font-weight-medium);
+  }
+  body.workspace-active #appShell .library-directory .library-search-pill {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    height: var(--ui-control-desktop);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+  }
+  body.workspace-active #appShell .library-directory .library-category-tabs.ui-page-tabs {
+    order: 2;
+    gap: var(--ui-space-xs);
+    width: auto;
+    margin-top: var(--ui-space-md);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    justify-content: flex-start;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-category-tabs
+    [data-slot='toggle-group-item'] {
+    height: var(--ui-control-desktop);
+    padding: 0 var(--ui-space-lg);
+    border-radius: var(--ui-radius-pill);
+    font-size: var(--ui-font-size-base-medium);
+  }
+  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+    order: 3;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    margin: var(--ui-space-xl) 0 0;
+  }
+  body.workspace-active #appShell .library-directory .library-tool-btn {
+    margin-inline-start: auto;
+    border-radius: var(--ui-radius-pill);
+    color: var(--ui-text-secondary);
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    [data-page-shell-body]
+    > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
+    order: 4;
+  }
+  body.workspace-active #appShell .library-directory .library-list.ui-collection,
+  body.workspace-active #appShell .library-directory .library-empty {
+    margin-top: var(--ui-space-xl);
+  }
+
+  /* Flat rows: no boxed card, a hairline under each row, the reference's
+     small rounded thumbnail. */
+  body.workspace-active #appShell .library-directory .ui-collection.library-list:not(.view-grid) {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .library-directory .library-list .workspace-table-head {
+    background: transparent;
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .ui-collection.library-list:not(.view-grid)
+    .library-row {
+    grid-template-columns: 24px 44px minmax(0, 1fr) 128px 80px var(--ui-control-desktop);
+    min-height: 60px;
+    padding: var(--ui-space-sm);
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .ui-collection.library-list:not(.view-grid)
+    .library-row
+    + .library-row {
+    border-top: 0;
+  }
+  body.workspace-active #appShell .library-directory .workspace-table-head {
+    grid-template-columns: 24px 44px minmax(0, 1fr) 128px 80px var(--ui-control-desktop);
+    padding: 0 var(--ui-space-sm);
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list:not(.view-grid)
+    .library-row
+    .library-file-icon {
+    width: 40px;
+    min-width: 40px;
+    height: 30px;
+    flex-basis: 40px;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-bg-selected);
+    color: var(--ui-file-color, var(--ui-text-primary));
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list:not(.view-grid)
+    .library-file-icon
+    svg {
+    width: 16px;
+    height: 16px;
+  }
+  body.workspace-active #appShell .library-directory .library-list .library-open-item {
+    font-size: var(--ui-font-size-base-medium);
+    font-weight: var(--ui-font-weight-regular);
+  }
+
+  /* Tile grid: three rounded tiles per row, caption underneath. */
+  body.workspace-active #appShell .library-directory .library-list.view-grid .ui-collection-body {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: var(--ui-space-xl) var(--ui-space-lg);
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row:hover {
+    background: transparent;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-row
+    .library-file-icon {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 7 / 5;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-file-icon
+    svg {
+    width: 32px;
+    height: 32px;
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .workspace-row-copy {
+    grid-column: 1;
+    grid-row: 2;
+    padding: var(--ui-space-md) var(--ui-space-sm) 0;
+    text-align: center;
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-open-item {
+    text-align: center;
+  }
+  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row-actions {
+    position: absolute;
+    top: var(--ui-space-sm);
+    right: var(--ui-space-sm);
+    grid-column: auto;
+    grid-row: auto;
+  }
+  body.workspace-active
+    #appShell
+    .library-directory
+    .library-list.view-grid
+    .library-checkbox-label {
+    position: absolute;
+    top: var(--ui-space-sm);
+    left: var(--ui-space-sm);
+  }
+
+  body.workspace-active #appShell .library-directory .library-empty-label {
+    margin: 0 0 var(--ui-space-md);
+  }
+  body.workspace-active #appShell .library-directory .library-empty-card {
+    height: 280px;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-sheet {
+    width: 46%;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-title {
+    margin: var(--ui-space-lg) 0 0;
+  }
+  body.workspace-active #appShell .library-directory .library-empty-desc {
+    margin: var(--ui-space-xs) 0 0;
   }
 }

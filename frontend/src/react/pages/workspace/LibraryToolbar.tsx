@@ -115,8 +115,6 @@ export function LibraryToolbar({
           onQuery={dispatch.filter}
         />
         <div className="ui-page-toolbar-end library-toolbar-controls">
-          <LibraryTypeFilter typeFilter={typeFilter} onTypeFilterChange={onTypeFilterChange} />
-          <div className="library-toolbar-divider" />
           <PageViewToggle
             className="library-view-switcher"
             value={viewMode}
@@ -127,6 +125,7 @@ export function LibraryToolbar({
             gridI18nKey="chrome.gridView"
             listI18nKey="chrome.listView"
           />
+          <LibraryTypeFilter typeFilter={typeFilter} onTypeFilterChange={onTypeFilterChange} />
         </div>
       </PageToolbar>
     </>
