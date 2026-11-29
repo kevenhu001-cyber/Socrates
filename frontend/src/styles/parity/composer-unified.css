@@ -83,7 +83,9 @@
   border-radius: var(--ui-radius-composer-desktop);
   background: var(--ui-bg-ask);
   box-shadow: none;
-  transition: box-shadow var(--ui-duration-fast) var(--ui-ease-out);
+  transition:
+    box-shadow var(--ui-duration-fast) var(--ui-ease-out),
+    background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
 #appShell .composer-shell [data-composer-slot='top'] {
   padding-inline: var(--ui-step-100);
@@ -394,7 +396,9 @@
     position: relative;
     max-width: 100%;
     margin-inline: auto;
-    transition: box-shadow var(--ui-duration-fast) var(--ui-ease-out);
+    transition:
+      box-shadow var(--ui-duration-fast) var(--ui-ease-out),
+      background-color var(--ui-duration-fast) var(--ui-ease-out);
     background: var(--ui-bg-ask);
     box-shadow: none;
   }

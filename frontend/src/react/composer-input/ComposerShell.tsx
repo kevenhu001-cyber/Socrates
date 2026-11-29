@@ -162,7 +162,6 @@ function useComposerVoiceState() {
 
 function usePrimaryClickHandler(
   streaming: boolean,
-  canSend: boolean,
   onStop: () => void,
   onPrimarySubmit: () => void,
 ) {
@@ -172,13 +171,18 @@ function usePrimaryClickHandler(
       onStop();
       return;
     }
-    if (!canSend || primaryClickGuard.current) return;
+    if (primaryClickGuard.current) return;
     primaryClickGuard.current = true;
-    const release = () => {
+    /* Release on a timer, not requestAnimationFrame: rAF pauses in a
+       background tab and around mobile keyboard/viewport work, which left the
+       guard set and the button ignoring clicks. */
+    window.setTimeout(() => {
       primaryClickGuard.current = false;
-    };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(release);
-    else setTimeout(release, 16);
+    }, 150);
+    /* A click while an IME candidate window is open must commit the
+       composition before the submit path serializes the editor document. */
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.isContentEditable) active.blur();
     onPrimarySubmit();
   };
 }
@@ -298,6 +302,8 @@ export function ComposerShell({
   /* Dictation owns the microphone while it runs; the primary stays a send
      control and cannot submit a half-transcribed turn. */
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);
+  const voiceAvailable = voicePhase === 'idle' && voiceUnavailable === null;
+  const primaryEnabled = streaming || canSend || voiceAvailable;
   const { primaryLabel, toolsLabel } = controlLabels(streaming);
   const appMode = useSyncExternalStore(subscribeAppMode, getAppMode, () => 'chat');
   const composerLabel =
@@ -308,7 +314,7 @@ export function ComposerShell({
       : surface === 'chat'
         ? i18n('chat.placeholder', 'Ask Socrates')
         : i18n('topic.inputPlaceholder', placeholder);
-  const handlePrimaryClick = usePrimaryClickHandler(streaming, canSend, onStop, onPrimarySubmit);
+  const handlePrimaryClick = usePrimaryClickHandler(streaming, onStop, onPrimarySubmit);
 
   useEffect(() => {
     const onLanguageChange = () => refreshLanguage();
@@ -326,18 +332,22 @@ export function ComposerShell({
 
   // The empty primary disc actually starts dictation; its hover label must
   // describe the same action as the committed accessible name.
-  const primaryIsVoice =
-    !streaming && !canSend && voicePhase === 'idle' && voiceUnavailable === null;
+  const primaryIsVoice = !streaming && !canSend && voiceAvailable;
   useControlTitles(toolsLabel, voiceLabel, primaryIsVoice ? voiceLabel : primaryLabel);
 
-  /* The React composer exposes readiness as `data-ready` on the disc, but two
-     older contracts still read the DOM classes: chat/turn/composer.ts uses
-     `#composerPrimaryBtn.active` when it decides `disabled` after a turn, and
-     the composer shell keys `#composerInputWrap.has-text` off having something
-     to send (draft *or* attachment). RN Web renders its own className, so the
-     web shell mirrors both from the committed tree, exactly like the titles
-     above. Without this the button stayed `disabled` after every turn and the
-     "has content" state never reached CSS. */
+  /* `setChatStopState` force-enables the stop button before React's streaming
+     snapshot commits. Mirror the committed enabled state after every render so
+     that write can never leave the disc disabled (voice disc) or enabled with
+     nothing to submit. */
+  useLayoutEffect(() => {
+    const button = anchor('composerPrimaryBtn') as HTMLButtonElement | null;
+    if (button) button.disabled = !(primaryEnabled || button.dataset.stop === '1');
+  });
+
+  /* Two older contracts still read the DOM classes: CSS keys the filled disc
+     off `.active`, and the shell keys `#composerInputWrap.has-text` off having
+     something to send (draft *or* attachment). RN Web renders its own
+     className, so the web shell mirrors both from the committed tree. */
   useLayoutEffect(() => {
     anchor('composerPrimaryBtn')?.classList.toggle('active', canSend);
     anchor('composerInputWrap')?.classList.toggle('has-text', canSend);

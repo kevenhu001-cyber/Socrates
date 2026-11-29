@@ -148,5 +148,5 @@ test('composer frame transitions cover focus feedback without geometry animation
   expect(t.property, 'no geometry property may transition').not.toMatch(
     /min-height|padding|border-radius/,
   );
-  expect(t.duration).toContain('0.3s');
+  expect(t.duration).toContain('0.15s');
 });

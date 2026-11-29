@@ -784,3 +784,34 @@ test('send button marks the sending beat, then settles on the stop state', async
   ).toHaveCount(1);
   expect(pageErrors).toEqual([]);
 });
+
+test('a finished turn leaves the empty voice disc enabled', async ({ page }) => {
+  await mockAuthedApp(page);
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: 'data: {"choices":[{"delta":{"content":"Finished."}}]}\n\n' + 'data: [DONE]\n\n',
+    }),
+  );
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.evaluate(() => {
+    window.__socratesTestState.patch({ session: { phase: 'chat' } });
+    window.__socratesTestState.patch({
+      session: { currentSessionId: '44444444-4444-4444-8444-444444444444' },
+    });
+    window.__testActivateMainView('chatView');
+  });
+
+  const chatInput = page.locator('#composerRoot .rich-composer-editor').first();
+  await chatInput.fill('A finished turn must leave the primary reachable.');
+  await page.locator('#composerPrimaryBtn').click();
+
+  const primary = page.locator('#composerPrimaryBtn');
+  await expect(primary).toHaveAttribute('data-stop', '0');
+  await expect(primary).toHaveAttribute('data-voice', 'true');
+  /* The stop transition used to write disabled from `.active` alone, which
+     disabled the empty-draft voice disc after every turn. */
+  await expect(primary).toBeEnabled();
+});

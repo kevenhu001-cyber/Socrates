@@ -58,6 +58,26 @@ test('Req 2.5/2.6: Stop present during a turn, gone after the turn ends', () => 
   assert.equal(btn.classList.contains('chat-stop'), false);
 });
 
+test('a live turn force-enables the primary disc', () => {
+  const btn = mountSendBtn();
+  btn.disabled = true;
+  setChatStopState(true);
+  assert.equal(btn.disabled, false, 'Stop must always be reachable');
+});
+
+test('ending a turn leaves the empty-draft voice disc enabled', () => {
+  const btn = mountSendBtn();
+  btn.dataset.voice = 'true';
+  btn.disabled = false;
+
+  setChatStopState(true);
+  setChatStopState(false);
+
+  /* React owns the return state: the empty primary is the voice disc, so the
+     legacy stop transition must not disable it. */
+  assert.equal(btn.disabled, false);
+});
+
 test('resend without a user message returns false and shows a toast', () => {
   document.body.innerHTML = '';
   setMessages([{ role: 'assistant', clientId: 'a1', content: 'no preceding user message' }]);

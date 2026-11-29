@@ -16,46 +16,38 @@ test('document identity shares serialization across notification and immediate s
   assert.equal(serializations, 2);
 });
 
-test('frame notifications coalesce and cancellation/destroy suppress stale work', () => {
-  const originalRaf = globalThis.requestAnimationFrame,
-    originalCancel = globalThis.cancelAnimationFrame;
-  const frames = new Map();
-  let next = 0,
-    calls = 0;
-  globalThis.requestAnimationFrame = (callback) => {
-    frames.set(++next, callback);
-    return next;
-  };
-  globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+test('draft notifications coalesce on the microtask queue', async () => {
+  let calls = 0;
   const editor = { isDestroyed: false };
-  const flush = () => {
-    const callbacks = [...frames.values()];
-    frames.clear();
-    callbacks.forEach((callback) => callback());
-  };
-  try {
-    scheduleComposerNotification(editor, () => {
-      calls += 100;
-    });
-    scheduleComposerNotification(editor, () => {
-      calls += 1;
-    });
-    flush();
-    assert.equal(calls, 1);
-    scheduleComposerNotification(editor, () => {
-      calls += 10;
-    });
-    cancelComposerNotification(editor);
-    flush();
-    assert.equal(calls, 1);
-    scheduleComposerNotification(editor, () => {
-      calls += 10;
-    });
-    editor.isDestroyed = true;
-    flush();
-    assert.equal(calls, 1);
-  } finally {
-    globalThis.requestAnimationFrame = originalRaf;
-    globalThis.cancelAnimationFrame = originalCancel;
-  }
+  scheduleComposerNotification(editor, () => {
+    calls += 100;
+  });
+  scheduleComposerNotification(editor, () => {
+    calls += 1;
+  });
+  await Promise.resolve();
+  assert.equal(calls, 1);
+
+  scheduleComposerNotification(editor, () => {
+    calls += 10;
+  });
+  cancelComposerNotification(editor);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+
+  scheduleComposerNotification(editor, () => {
+    calls += 10;
+  });
+  editor.isDestroyed = true;
+  await Promise.resolve();
+  assert.equal(calls, 1);
+});
+
+test('a draft notification lands before the next task can click Send', async () => {
+  const order = [];
+  const editor = { isDestroyed: false };
+  scheduleComposerNotification(editor, () => order.push('notify'));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  order.push('click');
+  assert.deepEqual(order, ['notify', 'click']);
 });
