@@ -37,21 +37,21 @@ export function RecentsHeader() {
         {/* 2026-11-29 phone reference: 最近 carries a filter and a new-chat
             action; the drawer header already owns search on phones. */}
         {isMobile ? null : (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="recents-filter-toggle"
-          aria-label={filterLabel}
-          title={filterLabel}
-          aria-expanded={filterOpen}
-          aria-controls="sidebarSearchRow"
-          onClick={() => {
-            flushSync(() => setSidebarSearchOpen(!filterOpen));
-            if (!filterOpen) document.getElementById('sidebarSearch')?.focus();
-          }}
-        >
-          <Icon name="search" />
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="recents-filter-toggle"
+            aria-label={filterLabel}
+            title={filterLabel}
+            aria-expanded={filterOpen}
+            aria-controls="sidebarSearchRow"
+            onClick={() => {
+              flushSync(() => setSidebarSearchOpen(!filterOpen));
+              if (!filterOpen) document.getElementById('sidebarSearch')?.focus();
+            }}
+          >
+            <Icon name="search" />
+          </Button>
         )}
         <DeferredMenu
           open={open}

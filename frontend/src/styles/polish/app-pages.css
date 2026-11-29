@@ -1106,7 +1106,9 @@ body.workspace-active #appShell .ui-page-card.project-card {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  #appShell .ui-page-header[data-page-header-variant='default'] :is(.ui-page-description, .ui-page-eyebrow) {
+  #appShell
+    .ui-page-header[data-page-header-variant='default']
+    :is(.ui-page-description, .ui-page-eyebrow) {
     display: none;
   }
   #appShell .ui-page-header[data-page-header-variant='default'] .ui-page-actions {
@@ -1205,7 +1207,8 @@ body.workspace-active #appShell .ui-page-card.project-card {
     font-weight: var(--ui-font-weight-regular);
   }
   #appShell [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active),
-  #appShell .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
+  #appShell
+    .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
     background: var(--ui-bg-selected);
     color: var(--ui-text-primary);
     box-shadow: none;

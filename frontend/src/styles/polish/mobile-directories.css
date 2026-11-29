@@ -479,12 +479,18 @@
     order: 3;
     margin-inline-start: 0;
   }
-  body.workspace-active #appShell .library-directory [data-page-shell-body] > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
+  body.workspace-active
+    #appShell
+    .library-directory
+    [data-page-shell-body]
+    > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
     order: 4;
   }
   /* The SDK outline button draws its ring in ::before; the reference's
      trailing row glyphs and header search are bare. */
-  body.workspace-active #appShell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+  body.workspace-active
+    #appShell
+    :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
     box-shadow: none;
   }
   body.workspace-active #appShell .plugin-directory .ui-page-toolbar-end {
