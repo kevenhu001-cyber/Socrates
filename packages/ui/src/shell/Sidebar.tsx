@@ -5,9 +5,9 @@
  * with the web host.
  *
  * Language: the marketing site's chrome (public.css nav pills, product.css
- * jump-nav). Rows are 36px with 12px corners; hover takes the 4% fill; the
- * current destination is a small white card (`card` + raised hairline
- * shadow), never a coloured bar or a dot.
+ * jump-nav). Rows are 36px with 10px corners; hover takes the shared fill;
+ * the current destination is the flat 8% ink wash (`--ui-bg-row-selected`),
+ * never a coloured bar, a card or a shadow.
  *
  * React DOM by design (ADR 0027). The desktop row height, phone 44px touch
  * rung and collapsed rail come from the shell CSS, not from inline geometry:
@@ -19,7 +19,7 @@
  * structural class hooks through `hostStyle`.
  */
 import type { CSSProperties, ReactNode } from 'react';
-import { uiControl, uiMotion, uiRadius, uiStep } from '@socrates/theme';
+import { uiMotion, uiRadius, uiStep } from '@socrates/theme';
 import { dataAttributes } from '../domProps';
 import { domClassName, domStyle, type ViewStyle } from '../domStyle';
 import { useUiTheme } from '../primitives/theme';
@@ -34,7 +34,7 @@ const styles: Record<string, ViewStyle> = {
     alignItems: 'center',
     gap: uiStep[75],
     minWidth: 0,
-    height: uiControl.row,
+    height: 'var(--sidebar-brand-height, 36px)',
     paddingLeft: uiStep[50] + 2,
     paddingRight: uiStep[50] + 2,
   },
@@ -48,9 +48,9 @@ const styles: Record<string, ViewStyle> = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    width: 32,
-    height: 32,
-    minWidth: 32,
+    width: 'var(--sidebar-icon-action-size, 32px)',
+    height: 'var(--sidebar-icon-action-size, 32px)',
+    minWidth: 'var(--sidebar-icon-action-size, 32px)',
     padding: 0,
     borderRadius: uiRadius.pill,
   },
@@ -59,8 +59,8 @@ const styles: Record<string, ViewStyle> = {
     flexShrink: 0,
   },
   glyph: {
-    width: 20,
-    height: 20,
+    width: 'var(--sidebar-glyph-size, 20px)',
+    height: 'var(--sidebar-glyph-size, 20px)',
     flexShrink: 0,
     display: 'flex',
     alignItems: 'center',
@@ -203,8 +203,6 @@ export interface SidebarIconActionProps {
   expanded?: boolean;
   controls?: string;
   visible?: boolean;
-  iconSize?: number;
-  controlSize?: number;
   backgroundVar?: string;
   hostStyle?: unknown;
   onPress: () => void;
@@ -218,8 +216,6 @@ export function SidebarIconAction({
   expanded,
   controls,
   visible = true,
-  iconSize = 20,
-  controlSize,
   backgroundVar,
   hostStyle,
   onPress,
@@ -245,9 +241,6 @@ export function SidebarIconAction({
         {
           /* Only ever forces `none`: when shown, the host's layout CSS decides. */
           ...(visible ? null : { display: 'none' }),
-          ...(controlSize
-            ? { width: controlSize, height: controlSize, minWidth: controlSize }
-            : null),
           backgroundColor: pressed
             ? colors.fillPressed
             : hovered
@@ -260,7 +253,7 @@ export function SidebarIconAction({
         },
       ])}
     >
-      <UiIcon name={icon} size={iconSize} color={colors.ink} />
+      <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.5} />
     </button>
   );
 }
@@ -287,19 +280,19 @@ export interface SidebarNavRowProps {
   /** The destination key, published as `data-nav`. */
   navKey: string;
   icon: UiGlyphName;
-  iconSize?: number;
-  iconStrokeWidth?: number;
   label: string;
   /** i18n key for the label and the collapsed rail's tooltip. */
   i18nKey?: string;
+  /** `action` rows (new chat, search, more) never look like a destination. */
+  variant?: 'destination' | 'action';
   /** A small outlined word after the label ("新"). */
   badge?: string;
   badgeI18nKey?: string;
   active: boolean;
   /** Rows that open a menu (更多) announce it. */
   menu?: { expanded: boolean; controls: string };
-  /** Web: `var(--ui-elevation-raised)` so the active theme decides the lift. */
-  activeShadow?: string;
+  /** Optional right-aligned slot (keyboard hint, status, chevron). */
+  trailing?: ReactNode;
   hostStyle?: unknown;
   badgeStyle?: unknown;
   labelStyle?: unknown;
@@ -316,15 +309,14 @@ export function SidebarNavRow({
   id,
   navKey,
   icon,
-  iconSize = 20,
-  iconStrokeWidth,
   label,
   i18nKey,
+  variant = 'destination',
   badge,
   badgeI18nKey,
   active,
   menu,
-  activeShadow,
+  trailing,
   hostStyle,
   badgeStyle,
   labelStyle,
@@ -334,7 +326,7 @@ export function SidebarNavRow({
   const { colors, fontFamily, typeScale } = useUiTheme();
   const { pressed, hovered, focused, handlers } = usePressFeedback();
   const statePaint = active
-    ? colors.card
+    ? 'var(--ui-bg-row-selected, transparent)'
     : pressed
       ? colors.fillPressed
       : hovered || focused || menu?.expanded
@@ -352,7 +344,7 @@ export function SidebarNavRow({
       aria-expanded={menu ? menu.expanded : undefined}
       aria-controls={menu ? menu.controls : undefined}
       onClick={onPress}
-      {...dataAttributes({ nav: navKey, i18nTitle: i18nKey })}
+      {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
       {...handlers}
       className={domClassName(hostStyle)}
       style={domStyle([
@@ -363,7 +355,6 @@ export function SidebarNavRow({
            implied current place (new chat on the empty home). */
         {
           backgroundColor: backgroundVar ? `var(${backgroundVar}, ${statePaint})` : statePaint,
-          ...(active ? { boxShadow: activeShadow ?? `0 0 0 1px ${colors.hairline}` } : null),
         },
         {
           transitionProperty: 'background-color',
@@ -372,7 +363,7 @@ export function SidebarNavRow({
       ])}
     >
       <div aria-hidden style={domStyle([styles.glyph])} {...dataAttributes({ part: 'nav-glyph' })}>
-        <UiIcon name={icon} size={iconSize} color={colors.ink} strokeWidth={iconStrokeWidth} />
+        <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.5} />
       </div>
       <div style={domStyle([styles.labelWrap])} {...dataAttributes({ part: 'nav-label' })}>
         <UiText
@@ -405,7 +396,43 @@ export function SidebarNavRow({
             {badge}
           </span>
         ) : null}
+        {trailing ? (
+          <span
+            aria-hidden
+            style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center' }}
+            {...dataAttributes({ part: 'nav-trailing' })}
+          >
+            {trailing}
+          </span>
+        ) : null}
       </div>
     </button>
+  );
+}
+
+/* ── Section header ──────────────────────────────────────────────────── */
+
+export function SidebarSectionLabel({
+  children,
+  i18nKey,
+  hostStyle,
+}: Readonly<{ children: ReactNode; i18nKey?: string; hostStyle?: unknown }>) {
+  return (
+    <div
+      className={domClassName(hostStyle)}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        fontSize: 'var(--ui-font-size-xs)',
+        lineHeight: '16px',
+        fontWeight: '500',
+        letterSpacing: 0,
+        textTransform: 'none',
+        color: 'var(--ui-text-tertiary)',
+      }}
+      {...dataAttributes({ part: 'sidebar-section-label', i18nKey })}
+    >
+      {children}
+    </div>
   );
 }

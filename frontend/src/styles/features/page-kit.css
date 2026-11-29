@@ -21,6 +21,16 @@
   padding: var(--ui-page-top-space) var(--ui-page-gutter) var(--ui-page-bottom-space);
 }
 
+/* Tailwind's max-w-* utilities sit in @layer utilities and lose to this
+   unlayered frame rule, so PageShell's width contract is expressed here. */
+.ui-page-frame[data-page-width='reading'] {
+  max-width: var(--ui-page-form-width);
+}
+
+.ui-page-frame[data-page-width='wide'] {
+  max-width: var(--ui-page-width);
+}
+
 /* ── Page header ─────────────────────────────────────────────────────── */
 
 .ui-page-header {
@@ -72,6 +82,23 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--ui-space-sm);
+}
+
+/* Desktop keeps the SDK's filled capsule, but at the page-control rung.
+   Phone replaces the primary action with the 36px "＋" disc in
+   polish/app-pages.css. The solid background is the page's inverse, so the
+   foreground follows the page colour instead of the SDK's always-white
+   inverse token. */
+#appShell .ui-page-actions .ui-page-primary-action,
+#appShell .ui-page-empty [data-ui-variant='default'] {
+  min-height: var(--ui-control-desktop);
+  color: var(--ui-bg-page);
+}
+
+/* EmptyMessage's action row zeroes the SDK gutter; restore it so a labelled
+   primary action is not a text-tight capsule. */
+#appShell .ui-page-empty [data-ui-variant='default'] {
+  padding-inline: var(--ui-space-md);
 }
 
 /* ── Toolbar ─────────────────────────────────────────────────────────── */

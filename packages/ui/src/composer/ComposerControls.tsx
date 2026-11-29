@@ -1,14 +1,12 @@
 /** Composer controls shared by the Web hosts. Keep IDs stable for the
  * editor, layout and streaming integrations. The host supplies the actions. */
 import type { ReactNode } from 'react';
-import { uiRadius } from '@socrates/theme';
+import { uiRadius, uiStep } from '@socrates/theme';
 import { dataAttributes } from '../domProps';
 import { useUiTheme } from '../primitives/theme';
 import { UiText } from '../primitives/UiText';
 import { UiIcon } from '../primitives/UiIcon';
 import { usePressFeedback } from '../primitives/UiButton';
-
-export const COMPOSER_CONTROL_SIZE = 36;
 
 export interface ComposerToolsControl {
   label: string;
@@ -127,8 +125,8 @@ function RoundControl({
       })}
       style={{
         display: 'flex',
-        width: COMPOSER_CONTROL_SIZE,
-        height: COMPOSER_CONTROL_SIZE,
+        width: 'var(--ui-composer-disc, 36px)',
+        height: 'var(--ui-composer-disc, 36px)',
         margin: 0,
         padding: 0,
         border: 0,
@@ -137,7 +135,7 @@ function RoundControl({
         justifyContent: 'center',
         color: 'inherit',
         cursor: disabled ? 'default' : 'pointer',
-        opacity: disabled ? 0.45 : 1,
+        opacity: disabled ? 'var(--ui-opacity-disabled, 0.45)' : 1,
         backgroundColor: disabled
           ? 'transparent'
           : filled
@@ -226,15 +224,15 @@ export function ComposerControls({
                   display: 'flex',
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: compact ? 4 : 6,
-                  height: COMPOSER_CONTROL_SIZE,
+                  gap: compact ? uiStep[50] : uiStep[50] + 2,
+                  height: 'var(--ui-composer-disc, 36px)',
                   margin: 0,
                   paddingTop: 0,
                   paddingBottom: 0,
-                  paddingLeft: compact ? 10 : 12,
-                  paddingRight: 10,
+                  paddingLeft: compact ? uiStep[100] - 2 : uiStep[100],
+                  paddingRight: uiStep[100] - 2,
                   borderRadius: uiRadius.pill,
-                  borderWidth: compact ? 0 : 1,
+                  borderWidth: 1,
                   borderStyle: 'solid',
                   borderColor:
                     effortPress.hovered || effort.expanded
@@ -261,17 +259,17 @@ export function ComposerControls({
                 )}
                 {effort.value ? (
                   <UiText
-                    variant={compact ? 'body' : 'labelSm'}
-                    tone={compact ? 'tertiary' : 'ink'}
+                    variant="labelSm"
+                    tone={compact ? 'secondary' : 'ink'}
                     numberOfLines={1}
-                    style={compact ? { lineHeight: '20px' } : undefined}
+                    style={compact ? { lineHeight: '18px' } : undefined}
                     aria-hidden
                     {...dataAttributes({ effortValue: '' })}
                   >
                     {effort.value}
                   </UiText>
                 ) : null}
-                <UiIcon name="chevron-down" size={compact ? 14 : 16} color={colors.inkTertiary} />
+                <UiIcon name="chevron-down" size={14} color={colors.inkTertiary} />
               </button>
             </div>
           ) : null}
@@ -285,8 +283,8 @@ export function ComposerControls({
               {...dataAttributes({ composerVoiceTimer: '' })}
               style={{
                 fontVariant: ['tabular-nums'],
-                paddingHorizontal: 8,
-                paddingVertical: 2,
+                paddingHorizontal: uiStep[75],
+                paddingVertical: uiStep[25],
                 borderRadius: uiRadius.pill,
                 backgroundColor: colors.fill,
               }}
@@ -340,8 +338,8 @@ export function ComposerControls({
             })}
             style={{
               display: 'flex',
-              width: COMPOSER_CONTROL_SIZE,
-              height: COMPOSER_CONTROL_SIZE,
+              width: 'var(--ui-composer-disc, 36px)',
+              height: 'var(--ui-composer-disc, 36px)',
               /* No margin shorthand here: the phone rail widens the gap
                  around this control so its hit slop meets the mic's instead
                  of overlapping it. */
@@ -358,7 +356,7 @@ export function ComposerControls({
               color: 'inherit',
               cursor: enabled ? 'pointer' : 'default',
               opacity: !enabled
-                ? 'var(--composer-disabled-send-opacity, 0.5)'
+                ? 'var(--ui-opacity-disabled, 0.45)'
                 : primaryPress.pressed || primary.sending
                   ? 0.78
                   : primaryPress.hovered

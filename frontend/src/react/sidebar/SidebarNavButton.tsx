@@ -59,18 +59,20 @@ export function SidebarNavButton({
       id={navButtonId(item.key)}
       navKey={item.key}
       icon={glyph}
-      iconSize={20}
-      iconStrokeWidth={1.5}
       label={label}
       i18nKey={item.i18nKey}
+      variant={
+        item.key === 'new' || item.key === 'search' || item.key === 'more'
+          ? 'action'
+          : 'destination'
+      }
       active={active}
       menu={
         item.key === 'more'
           ? { expanded: Boolean(expanded), controls: 'moreNavPopover' }
           : undefined
       }
-      activeShadow="none"
-      backgroundVar="--sidebar-nav-bg"
+      backgroundVar="--sidebar-row-bg"
       hostStyle={webClass('sidebar-nav-btn', active && 'active')}
       labelStyle={LABEL_STYLE}
       onPress={onClick}

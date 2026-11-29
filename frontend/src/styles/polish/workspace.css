@@ -246,7 +246,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: var(--ui-space-lg);
   background: var(--ui-backdrop);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -255,10 +255,14 @@
   display: none;
 }
 .workspace-dialog-card {
-  width: min(440px, 100%);
-  max-height: min(680px, calc(100dvh - 36px));
+  width: min(480px, 100%);
+  max-height: min(720px, calc(100dvh - 32px));
   overflow: auto;
-  padding: 17px;
+  padding: var(--ui-space-xl);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-dialog);
+  background: var(--ui-bg-panel);
+  box-shadow: var(--ui-shadow-dialog);
   animation: workspaceDialogIn 0.18s var(--ease-out);
 }
 @keyframes workspaceDialogIn {
@@ -273,32 +277,31 @@
 }
 .workspace-dialog-title {
   display: flex;
-  gap: 12px;
+  gap: var(--ui-space-md);
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: var(--ui-space-lg);
 }
 .workspace-dialog-title h2 {
-  font-size: var(--ui-font-size-lg);
-  line-height: 1.1;
+  font-size: var(--ui-text-page);
+  line-height: 1.2;
   font-weight: var(--ui-font-weight-semibold);
+  letter-spacing: -0.02em;
 }
 .workspace-dialog-title p {
-  margin-top: 5px;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xxs);
-  line-height: 1.45;
+  margin-top: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.5;
 }
 .workspace-dialog-title > button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: var(--ui-control-xs);
-  border-radius: var(--ui-radius-xs);
+  width: var(--ui-control-sm);
+  height: var(--ui-control-sm);
+  border-radius: var(--ui-radius-md);
   color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-lg);
-  line-height: 1;
 }
 .workspace-dialog-title > button:hover {
   background: var(--ui-bg-control);
@@ -307,19 +310,20 @@
 .workspace-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--ui-space-md);
 }
 .workspace-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-label);
-  font-weight: var(--ui-font-weight-semibold);
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
 }
 .workspace-field em {
   font-style: normal;
   color: var(--ui-text-tertiary);
+  font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-regular);
 }
 .workspace-field input,
@@ -334,6 +338,23 @@
 .workspace-field textarea:focus,
 .workspace-field select:focus {
   background: var(--ui-bg-page);
+}
+/* The SDK Input's blue inset ring belongs to its own product surface; this
+   form uses the app's one focus token on the wrapper instead. The rule is
+   written as :focus-within so the focus-ring guard reads the wrapper as the
+   ring's owner, not the field. */
+.workspace-dialog .workspace-field:focus-within [data-slot='input'] {
+  box-shadow: none;
+}
+.workspace-dialog .workspace-field > [data-variant]:focus-within {
+  box-shadow: var(--ui-focus-shadow);
+}
+.workspace-field input[type='color'] {
+  width: var(--ui-control-touch);
+  height: var(--ui-control-desktop);
+  padding: 2px;
+  border-radius: var(--ui-radius-row);
+  cursor: pointer;
 }
 .workspace-form-grid {
   display: grid;

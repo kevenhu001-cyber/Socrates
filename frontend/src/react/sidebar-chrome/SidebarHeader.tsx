@@ -36,7 +36,6 @@ export function SidebarHeader() {
   useDomTitle('sidebarCloseBtn', closeSidebarLabel);
   // Subscribe to the chrome bridge so the header re-renders on user change.
   useUserInfo();
-  const iconSize = 20;
 
   return (
     <WebUiTheme>
@@ -61,10 +60,8 @@ export function SidebarHeader() {
           i18nKey="sidebar.filterRecents"
           controls="sidebarSearch"
           expanded={searchOpen}
-          iconSize={iconSize}
-          controlSize={44}
           backgroundVar="--sidebar-search-button-bg"
-          hostStyle={webClass(isMobile && 'btn-icon', 'sidebar-search-btn')}
+          hostStyle={webClass('sidebar-search-btn')}
           onPress={() => {
             // Reveal and focus in the same tap so mobile browsers can open the keyboard.
             flushSync(() => setSidebarSearchOpen(!searchOpen));
@@ -80,8 +77,7 @@ export function SidebarHeader() {
           controls="sidebar"
           expanded={sidebarOpen}
           visible={!closeButtonHidden}
-          iconSize={iconSize}
-          hostStyle={webClass(isMobile && 'btn-icon')}
+          hostStyle={webClass('sidebar-close-btn')}
           onPress={() => {
             if (isMobile) dismissSidebarOnMobile();
             else toggleSidebar();

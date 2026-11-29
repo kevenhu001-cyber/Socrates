@@ -93,7 +93,7 @@ for (const mode of ['light', 'dark', 'mobile']) {
     });
     const submit = ui.getByRole('button', { name: '提交给导师', exact: true });
     await expect(submit).toHaveAttribute('data-slot', 'button');
-    await expect(submit).toHaveAttribute('data-variant', 'default');
+    await expect(submit).toHaveAttribute('data-ui-variant', 'default');
     expect(
       await submit.evaluate((element) => parseFloat(getComputedStyle(element).borderTopLeftRadius)),
     ).toBeGreaterThanOrEqual(20);
@@ -103,7 +103,9 @@ for (const mode of ['light', 'dark', 'mobile']) {
     const primaryColors = await ui
       .getByRole('button', { name: '提交给导师', exact: true })
       .evaluate((button) => ({
-        button: getComputedStyle(button).backgroundColor,
+        /* The SDK paints solid buttons through ::before, not the element's
+           own background-color. */
+        button: getComputedStyle(button, '::before').backgroundColor,
         input: getComputedStyle(button.closest('.intui-openui').querySelector('input'))
           .backgroundColor,
       }));

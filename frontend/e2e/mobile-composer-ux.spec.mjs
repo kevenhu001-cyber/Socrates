@@ -70,7 +70,7 @@ test('mobile Plugins shortcut opens the connector directory', async ({ page }) =
   await page.locator('#composerToolsBtn').click();
 
   const menu = page.locator('#composerToolsMenu');
-  const plugins = menu.getByRole('menuitem', { name: /^Plugins:/ });
+  const plugins = menu.getByRole('menuitem', { name: /^Plugins$/ });
   await expect(plugins).toBeVisible();
   await plugins.click();
   await expect(page.locator('#pluginsPanel')).toBeVisible();

@@ -73,7 +73,7 @@ for (const style of ['socrates', 'philosophy']) {
       await expect(section).toHaveCSS('border-bottom-width', '1px');
       const tones = settings.locator('#tonePresetOptions');
       const firstTone = tones.getByRole('radio').first();
-      await expect(firstTone).toHaveAttribute('data-variant', 'outline');
+      await expect(firstTone).toHaveAttribute('data-ui-variant', 'outline');
       expect(
         await firstTone.evaluate((node) => getComputedStyle(node, '::before').boxShadow),
       ).toContain('1px');

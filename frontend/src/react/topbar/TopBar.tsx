@@ -359,7 +359,7 @@ function ModeSwitch({
           compact={phone}
           narrow={phone && narrow}
           reducedMotion={reducedMotion}
-          thumbShadow={phone ? 'var(--ui-segment-thumb-shadow)' : 'var(--ui-elevation-raised)'}
+          thumbShadow="var(--ui-elevation-raised)"
           onSelect={(next) => {
             void toggleAppMode(next);
           }}

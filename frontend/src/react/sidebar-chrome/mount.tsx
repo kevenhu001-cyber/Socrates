@@ -19,7 +19,7 @@ let portalHosts: {
 export function mountSidebarChrome(): void {
   const headHost = document.getElementById('sidebarHeader');
   const footHost = document.getElementById('sidebarUserRow');
-  const recentsHost = document.querySelector<HTMLElement>('#recentsPanel .recents-header');
+  const recentsHost = document.querySelector<HTMLElement>('#sidebar .recents-top .recents-header');
   if (!headHost || !footHost) {
     rootSlot.destroy();
     portalHosts = null;

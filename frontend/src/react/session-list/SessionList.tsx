@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Icon } from '../../legacy/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/v3/button';
 import { getLegacyActions } from '../legacy/gateway.ts';
@@ -7,7 +6,6 @@ import { i18n } from '../../ui/legacyI18n.ts';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { setCurrentSessionId, useSessionListSnapshot } from './sessionList.store';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
-import { closeSidebarOnMobile } from '../../sidebar/sidebar.service.ts';
 import { detailCache } from '../../session/detailCache.ts';
 import { SessionListEmptyState } from './SessionListEmptyState';
 import { SessionTimeline } from './SessionTimeline';
@@ -160,20 +158,6 @@ export function SessionList() {
       {/* Sidebar text filtering only affects loaded rows. Avoid paging through
           the entire account in an attempt to satisfy a local search. */}
       <SessionListMore enabled={sidebarOpen && !searchQuery} />
-      <Button
-        variant="ghost"
-        size="touch"
-        className="recents-search-all"
-        onClick={() => {
-          closeSidebarOnMobile();
-          getLegacyActions().cmdK.openCmdK();
-        }}
-      >
-        <span data-i18n-key="sidebar.searchAllChats">
-          {i18n('sidebar.searchAllChats', 'Search all chats')}
-        </span>
-        <Icon name="chevronRight" />
-      </Button>
     </>
   );
 }

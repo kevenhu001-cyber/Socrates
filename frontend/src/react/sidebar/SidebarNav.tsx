@@ -12,6 +12,7 @@ import { useNavigationStore } from '../../sidebar/navigation.store';
 import { SidebarNavButton } from './SidebarNavButton';
 import { BUTTONS, NAV_ID } from './sidebarNav.items';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
+import { SidebarSectionLabel } from '@socrates/ui/shell';
 
 export function SidebarNav() {
   useLocaleRefresh();
@@ -49,13 +50,14 @@ export function SidebarNav() {
         if (button.key !== 'projects') return navigation;
         return (
           <div className="sidebar-project-nav" key={button.key}>
-            <div className="sidebar-project-heading" data-i18n-key="sidebar.nav.projects">
+            <SidebarSectionLabel hostStyle="sidebar-project-heading" i18nKey="sidebar.nav.projects">
               {i18n('sidebar.nav.projects', 'Projects')}
-            </div>
+            </SidebarSectionLabel>
             {navigation}
             <Button
               variant="ghost"
-              className="sidebar-project-create active:not-aria-[haspopup]:translate-y-0"
+              size="icon-sm"
+              className="sidebar-project-create"
               data-i18n-aria="projects.create"
               data-i18n-title="projects.create"
               aria-label={i18n('projects.create', 'Create project')}

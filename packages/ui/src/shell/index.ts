@@ -21,6 +21,7 @@ export {
   SidebarIconAction,
   SidebarHeaderActions,
   SidebarNavRow,
+  SidebarSectionLabel,
   type SidebarBrandProps,
   type SidebarIconActionProps,
   type SidebarNavRowProps,

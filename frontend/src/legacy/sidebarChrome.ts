@@ -6,6 +6,7 @@ import { dismissSidebarOnMobile, projectSidebarOpen } from '../sidebar/sidebar.s
 import { isMobileViewport } from '../sidebar/breakpoints.ts';
 import { setSidebarSearchOpen, toggleSidebarPanelView } from '../sidebar/sidebar.store.ts';
 import { renderRecents } from './recentsView.ts';
+import { trapFocus } from './modalA11y.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 /* Mobile viewport predicate lives in sidebar/breakpoints.ts so the drawer
@@ -81,5 +82,24 @@ export function initSidebarChrome() {
     }
     event.preventDefault();
     event.stopPropagation();
+  });
+
+  /* The phone drawer behaves like an overlay even though it is not a dialog.
+     Keep Tab inside it while open; click-opened drawers leave focus on the
+     opener, which is outside the panel. Menus and dialogs portaled out of the
+     sidebar keep their own focus management. */
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || event.defaultPrevented) return;
+    const drawer = sidebar ?? document.getElementById('sidebar');
+    if (
+      !drawer ||
+      !isMobileViewport() ||
+      drawer.classList.contains('collapsed') ||
+      drawer.classList.contains('ctx-menu-block')
+    )
+      return;
+    const active = document.activeElement;
+    if (active?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+    trapFocus(event, drawer);
   });
 }

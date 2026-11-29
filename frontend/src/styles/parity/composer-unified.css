@@ -52,18 +52,23 @@
   box-shadow: none;
   color: var(--foreground);
 }
-[data-mode='light'] #appShell .composer-shell [data-composer-frame]::before {
+/* One ring contract for both themes: transparent at rest in dark (the fill
+   is the edge), a hairline in light, and the same strong hairline on focus. */
+#appShell .composer-shell [data-composer-frame]::before {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid var(--ui-composer-border);
+  border: 1px solid transparent;
   border-radius: inherit;
   pointer-events: none;
+}
+[data-mode='light'] #appShell .composer-shell [data-composer-frame]::before {
+  border-color: var(--ui-composer-border);
 }
 [data-mode='light'] #appShell .composer-shell [data-composer-frame]:hover::before {
   border-color: var(--ui-border-default);
 }
-[data-mode='light'] #appShell .composer-shell [data-composer-frame][data-focused='true']::before {
+#appShell .composer-shell [data-composer-frame][data-focused='true']::before {
   border-color: var(--ui-border-strong);
 }
 /* Both themes use a quiet, flat composer surface. Keep functional gradients
@@ -107,19 +112,8 @@
 #appShell .composer-shell [data-composer-slot='trailing'] {
   display: flex;
   align-items: end;
-  gap: var(--ui-step-25);
+  gap: var(--ui-step-75);
   min-width: 0;
-}
-[data-mode='dark'] #appShell .composer-shell [data-composer-frame][data-layout='inline']::before {
-  display: none;
-}
-#appShell
-  .composer-shell
-  [data-composer-frame][data-layout='inline']:not([data-focused='true']):hover {
-  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
-}
-#appShell .composer-shell [data-composer-frame][data-layout='inline'][data-focused='true'] {
-  box-shadow: inset 0 0 0 1px var(--ui-hairline-strong);
 }
 @media (min-width: 769px) {
   /* ChatGPT-aligned desktop expansion: multiline drafts or active tool/plugin
@@ -378,8 +372,8 @@
   [data-composer-control='send']:not([data-ready='true']):not([data-stop='1']):not(
     [data-voice='true']
   ) {
-  border: 1px solid var(--ui-hairline);
-  opacity: 0.65;
+  border: 0;
+  opacity: var(--ui-opacity-disabled);
 }
 
 /* ── Phone: stable two-row composer, including the empty state ────────── */
@@ -388,10 +382,6 @@
     width: 100%;
     max-width: none;
     --ui-card: var(--ui-bg-ask);
-    /* 2026-11-29 reference: the empty-draft send disc is the action blue at
-       ~45% over the #222 field (sampled #2d446e), not a near-solid disc. */
-    --composer-disabled-send-opacity: 0.45;
-    --ui-ink-secondary: var(--ui-text-primary);
   }
   #appShell .composer-shell [data-composer-frame][data-layout='inline'] {
     border-radius: var(--ui-radius-composer-phone);
@@ -403,26 +393,6 @@
       background-color var(--ui-duration-fast) var(--ui-ease-out);
     background: var(--ui-bg-ask);
     box-shadow: none;
-  }
-  #appShell .composer-shell [data-composer-frame][data-layout='inline']::before {
-    content: '';
-    display: block;
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--ui-border-default);
-    border-radius: inherit;
-    pointer-events: none;
-  }
-  #appShell
-    .composer-shell
-    [data-composer-frame][data-layout='inline'][data-focused='true']::before {
-    border-color: var(--ui-border-strong);
-  }
-  #appShell .composer-shell [data-composer-frame][data-layout='inline'][data-focused='true'] {
-    box-shadow: none;
-  }
-  #appShell .composer-shell [data-composer-control='send']:disabled:not([data-stop='1']) {
-    border: 0;
   }
   #appShell .composer-shell [data-composer-slot='top'] {
     padding-inline: var(--ui-step-75);
@@ -454,11 +424,6 @@
        the existing normalized inset. Cap only the editable scroll area. */
     max-height: max(26px, min(220px, calc((100dvh - var(--keyboard-inset, 0px)) * 0.4)));
     font-size: var(--ui-font-size-md);
-  }
-  /* Add to the shared rail's 4px gap so the two 4px hit slop edges meet
-     without overlapping. The painted discs stay 36px. */
-  #appShell .composer-shell [data-composer-control='send'] {
-    margin-inline-start: var(--ui-step-50);
   }
   #appShell .composer-shell .composer-plugin-chips {
     flex-wrap: nowrap;

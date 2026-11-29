@@ -1,5 +1,3 @@
-import { flushSync } from 'react-dom';
-import { setSidebarSearchOpen, useSidebarStore } from '../../sidebar/sidebar.store';
 import { Separator as ShadcnSeparator } from '../ui/Separator';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
@@ -9,10 +7,9 @@ import { i18n } from '../../ui/legacyI18n.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { useSessionOrganization, type SessionOrganization } from '../../sidebar/organization.store';
 import { useMobileViewport } from './useMobileViewport.ts';
+import { SidebarSectionLabel } from '@socrates/ui/shell';
 
 export function RecentsHeader() {
-  const filterOpen = useSidebarStore((state) => state.searchOpen);
-  const filterLabel = i18n('sidebar.filterRecents', 'Filter recent chats');
   const isMobile = useMobileViewport();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -28,27 +25,10 @@ export function RecentsHeader() {
   };
   return (
     <>
-      <span className="recents-title" data-i18n-key="sidebar.recentSessions">
+      <SidebarSectionLabel hostStyle="recents-title" i18nKey="sidebar.recentSessions">
         {i18n('sidebar.recentSessions', 'Recents')}
-      </span>
+      </SidebarSectionLabel>
       <span className="recents-header-actions">
-        {isMobile ? null : (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="recents-filter-toggle"
-            aria-label={filterLabel}
-            title={filterLabel}
-            aria-expanded={filterOpen}
-            aria-controls="sidebarSearchRow"
-            onClick={() => {
-              flushSync(() => setSidebarSearchOpen(!filterOpen));
-              if (!filterOpen) document.getElementById('sidebarSearch')?.focus();
-            }}
-          >
-            <Icon name="search" />
-          </Button>
-        )}
         <DeferredMenu
           open={open}
           onOpenChange={setOpen}

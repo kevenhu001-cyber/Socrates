@@ -75,8 +75,8 @@ export function TopBarAction({
 }: TopBarActionProps) {
   const { colors } = useUiTheme();
   const { pressed: down, hovered, handlers } = usePressFeedback();
-  /* The reference header is a 48px strip of 32px controls. */
-  const size = touch ? uiControl.hit : 32;
+  /* One chrome rung per density; the host CSS can retune it per breakpoint. */
+  const size = touch ? 'var(--topbar-action-touch, 44px)' : 'var(--topbar-action-size, 32px)';
   return (
     <button
       type="button"
@@ -463,7 +463,7 @@ function Capsule({
         flexDirection: 'row',
         alignItems: 'center',
         gap: uiStep[75],
-        height: 28,
+        height: 'var(--ui-chip-height, 28px)',
         paddingLeft: uiStep[100] - 2,
         paddingRight: uiStep[100] - 2,
         borderRadius: uiRadius.pill,

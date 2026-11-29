@@ -44,11 +44,7 @@ export function PageShell({
 }: Readonly<PageShellProps>) {
   return (
     <PageFrame
-      className={cn(
-        'mx-auto flex w-full flex-col gap-5',
-        maxWidth === 'wide' ? 'max-w-[1040px]' : 'max-w-[860px]',
-        className,
-      )}
+      className={cn('mx-auto flex w-full flex-col gap-5', className)}
       aria-labelledby={titleId}
       aria-busy={ariaBusy}
       aria-live={ariaLive}

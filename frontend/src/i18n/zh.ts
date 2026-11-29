@@ -545,7 +545,7 @@ export const zh = {
   'home.explore.hint': '滑动探索',
   'sidebar.nav.kbd': 'Ctrl K',
   'sidebar.nav.new': '新聊天',
-  'sidebar.nav.library': '文件',
+  'sidebar.nav.library': '资料库',
   'sidebar.nav.allProjects': '全部项目',
   'sidebar.nav.projects': '项目',
   'sidebar.nav.scheduled': '定时任务',

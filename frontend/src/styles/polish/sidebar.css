@@ -36,6 +36,24 @@
 #appShell .recents-filter-chip-btn {
   border-radius: var(--ui-radius-pill);
 }
+/* The organize trigger is icon-only; without an explicit flex basis the
+   header title squeezes it below the 24px target floor. */
+#appShell .recents-header-actions > button {
+  flex: 0 0 auto;
+}
+#appShell .recents-head-btn {
+  width: var(--ui-control-sm);
+  min-width: var(--ui-control-sm);
+  height: var(--ui-control-sm);
+  min-height: var(--ui-control-sm);
+  padding: 0;
+  border-radius: var(--ui-radius-row);
+  color: var(--ui-text-secondary);
+}
+#appShell .recents-head-btn:hover {
+  background: var(--ui-fill);
+  color: var(--ui-text-primary);
+}
 
 /* ── Footer — hairline separation, compact identity row ── */
 #appShell .sidebar-account-static {
@@ -153,23 +171,47 @@
   }
 }
 
-#appShell .recents-search-all {
-  margin-top: 10px;
-}
-#appShell .recents-search-all button {
-  border: none;
-  background: transparent;
-  color: var(--ui-text-primary);
-  cursor: pointer;
-  font: inherit;
-  font-weight: var(--ui-font-weight-medium);
-  padding: 6px 0;
-}
-#appShell .recents-search-all button:hover {
-  text-decoration: underline;
+/* The no-results state keeps one text link to global search. The persistent
+   "search all chats" row below the list was removed: the sidebar already has
+   a dedicated Search chats destination. */
+#appShell .recents-search-all-hint {
+  margin-top: var(--ui-space-xs);
 }
 
 /* The API-settings gear is a footer control, not a topbar-only action. */
 #appShell #apiSettingsBtn {
   display: flex;
+}
+
+/* ── Sidebar scroll surface ──────────────────────────────────────────────
+   One thin scrollbar, invisible until the pointer is over the list. The
+   default track is a hard grey bar that reads as a second border. */
+#appShell .recents-panel {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+#appShell .recents-panel:hover {
+  scrollbar-color: color-mix(in srgb, var(--ui-text-tertiary) 35%, transparent) transparent;
+}
+#appShell .recents-panel::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+#appShell .recents-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+#appShell .recents-panel::-webkit-scrollbar-thumb {
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+}
+#appShell .recents-panel:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ui-text-tertiary) 35%, transparent);
+}
+
+/* One stroke inside the drawer and its menus. Legacy `Icon` carries a 1.75
+   presentation attribute; the transcript keeps that weight, the chrome does
+   not. CSS beats the attribute without touching the icon registry. */
+#appShell #sidebar svg,
+#appShell .anchored-menu svg {
+  stroke-width: var(--ui-icon-stroke);
 }

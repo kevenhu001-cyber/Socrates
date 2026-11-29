@@ -203,6 +203,7 @@ test('desktop idle composer keeps its edge controls circular and optically align
     };
     return {
       wrap: measure('#composerInputWrap'),
+      frame: measure('#composerInputWrap [data-composer-frame]'),
       attach: measure('#composerToolsBtn'),
       mic: measure('#composerMicBtn'),
       send: measure('#composerPrimaryBtn'),
@@ -212,21 +213,19 @@ test('desktop idle composer keeps its edge controls circular and optically align
   /* The inline capsule is one 52px row: 8px padding either side plus the
      36px control rail. The 16px top padding of the stacked sheet is gone. */
   expect(geometry.wrap?.height).toBe(52);
-  expect(geometry.wrap?.radius).toBe('24px');
-  /* The plus and the single idle voice action share one optical row. */
-  expect(geometry.attach?.width).toBe(36);
-  expect(geometry.attach?.height).toBe(36);
-  expect(geometry.attach?.radius).toBe('999px');
+  expect(geometry.frame?.radius).toBe('28px');
+  /* Plus, mic and the disabled send disc share one optical row. */
+  for (const control of [geometry.attach, geometry.mic, geometry.send]) {
+    expect(control?.width).toBe(36);
+    expect(control?.height).toBe(36);
+    expect(control?.radius).toBe('999px');
+  }
   expect(geometry.attach?.background).toBe('rgba(0, 0, 0, 0)');
-  expect(geometry.send?.width).toBe(36);
-  expect(geometry.send?.height).toBe(36);
-  expect(geometry.send?.radius).toBe('999px');
-  expect(geometry.mic).toBeNull();
-  await expect(page.locator('#composerPrimaryBtn')).toHaveAccessibleName('Voice input');
+  await expect(page.locator('#composerPrimaryBtn')).toHaveAccessibleName(/Send|发送/);
+  await expect(page.locator('#composerPrimaryBtn')).toBeDisabled();
   /* The tolerance covers fractional grid rounding within the shared row. */
-  expect(
-    Math.abs((geometry.attach?.centerY ?? 0) - (geometry.send?.centerY ?? 0)),
-  ).toBeLessThanOrEqual(2);
+  const centres = [geometry.attach, geometry.mic, geometry.send].map((c) => c?.centerY ?? 0);
+  expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(2);
 });
 
 test('mobile chat workbench keeps a focusable multiline composer without horizontal overflow', async ({
@@ -256,11 +255,10 @@ test('mobile chat workbench keeps a focusable multiline composer without horizon
   });
   await editor.focus();
   await expect(wrap).toHaveClass(/composer-focused/);
-  /* Focus expands the collapsed one-row capsule into the two-row card, so
-     the single-row height is measured against that focused state. */
+  /* The phone composer is a stable two-row card; focus does not resize it. */
   await page.waitForTimeout(120);
   const focusedIdleHeight = await wrap.evaluate((node) => node.getBoundingClientRect().height);
-  expect(focusedIdleHeight).toBeGreaterThan(initial.height);
+  expect(focusedIdleHeight).toBe(initial.height);
   /* The collapsed-row probe measures at the pill-inclusive editor width
      (~100px), so the single-line probe string must be short. */
   await editor.fill('Mobile');
@@ -298,7 +296,7 @@ test('mobile chat workbench keeps a focusable multiline composer without horizon
   expect(geometry.app.height).toBe(WORKBENCH_VIEWPORTS.mobile.height);
   expect(geometry.composer.width).toBeLessThanOrEqual(WORKBENCH_VIEWPORTS.mobile.width);
   expect(geometry.overflow).toBeLessThanOrEqual(0);
-  expect(mobileComposer.focusedHeight).toBeGreaterThanOrEqual(initial.height + 24);
+  expect(mobileComposer.focusedHeight).toBeGreaterThan(initial.height);
   expect(mobileComposer.fontSize).toBe(16);
   expect(mobileComposer.sendSize).toBe(36);
   expect(mobileComposer.attachSize).toBe(36);

@@ -48,11 +48,14 @@ for (const theme of ['light', 'dark']) {
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
       await expect(settings.locator('.settings-nav button').first()).toHaveCSS('font-size', '14px');
-      await expect(settings.locator('#settings-appearance')).toHaveCSS('font-size', '14px');
+      await expect(settings.locator('[data-settings-id="settings-appearance"]')).toHaveCSS(
+        'font-size',
+        '14px',
+      );
       await expect(page).toHaveURL(/\/settings$/);
       await expect(page.locator('#mainContent #settingsPage')).toBeVisible();
       if (width < 721) await settings.locator('[data-section="general"]').click();
-      const appearance = settings.locator('#settings-appearance');
+      const appearance = settings.locator('[data-settings-id="settings-appearance"]');
       await appearance.click();
       await page
         .getByRole('option', { name: theme === 'light' ? '深色' : '浅色', exact: true })
@@ -114,6 +117,12 @@ test('desktop directories share a title scale while their controls remain aligne
     const heading = page.locator(`${root} [data-page-title]`);
     await expect(heading).toBeVisible();
     await expect(heading).toHaveCSS('font-size', '24px');
+    const frameWidth = await page
+      .locator(root)
+      .evaluate((element) => element.getBoundingClientRect().width);
+    if (root === '.library-directory') expect(frameWidth).toBeCloseTo(752, 0);
+    if (root === '.projects-directory') expect(frameWidth).toBeCloseTo(1040, 0);
+    if (root === '.scheduled-directory') expect(frameWidth).toBeCloseTo(860, 0);
   }
   await page.screenshot({ path: 'test-results/global-directory.png' });
 });

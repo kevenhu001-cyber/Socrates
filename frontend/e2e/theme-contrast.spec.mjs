@@ -228,6 +228,10 @@ test('light palette roles clear AA on every light surface they sit on', async ({
       .soft(contrast(rgb(value), rgb(probe.page)), `--ui-text-${name} on the page`)
       .toBeGreaterThanOrEqual(4.5);
     for (const [surfaceName, surfaceValue] of Object.entries(probe.surfaces)) {
+      /* The user bubble is a semantic accent surface, not a ladder rung: it
+         only carries primary text (checked below), so the tertiary/muted
+         pairings are not a real UI combination. */
+      if (surfaceName === 'bubble') continue;
       expect
         .soft(
           contrast(rgb(value), rgb(surfaceValue)),
@@ -235,6 +239,12 @@ test('light palette roles clear AA on every light surface they sit on', async ({
         )
         .toBeGreaterThanOrEqual(4.5);
     }
+  }
+  if (probe.text.primary && probe.surfaces.bubble) {
+    expect(
+      contrast(rgb(probe.text.primary), rgb(probe.surfaces.bubble)),
+      '--ui-text-primary on the user bubble',
+    ).toBeGreaterThanOrEqual(4.5);
   }
   for (const [name, value] of Object.entries(probe.tone)) {
     expect
@@ -317,6 +327,10 @@ test('dark palette roles clear AA on every dark surface they sit on', async ({ p
       .soft(contrast(rgb(value), rgb(probe.page)), `--ui-text-${name} on the page`)
       .toBeGreaterThanOrEqual(4.5);
     for (const [surfaceName, surfaceValue] of Object.entries(probe.surfaces)) {
+      /* The user bubble is a semantic accent surface, not a ladder rung: it
+         only carries primary text (checked below), so the tertiary/muted
+         pairings are not a real UI combination. */
+      if (surfaceName === 'bubble') continue;
       expect
         .soft(
           contrast(rgb(value), rgb(surfaceValue)),
@@ -324,6 +338,12 @@ test('dark palette roles clear AA on every dark surface they sit on', async ({ p
         )
         .toBeGreaterThanOrEqual(4.5);
     }
+  }
+  if (probe.text.primary && probe.surfaces.bubble) {
+    expect(
+      contrast(rgb(probe.text.primary), rgb(probe.surfaces.bubble)),
+      '--ui-text-primary on the user bubble',
+    ).toBeGreaterThanOrEqual(4.5);
   }
 
   /* The semantic tones are text colours too. They sit on the ladder and on

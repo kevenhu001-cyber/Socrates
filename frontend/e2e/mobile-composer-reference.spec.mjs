@@ -192,7 +192,9 @@ test('desktop configuration reuses the same content in an anchored popover', asy
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const geometry = await pop.boundingBox();
-  expect(geometry?.width).toBeLessThanOrEqual(300);
+  /* The provider search added in the model-picker pass needs the wider
+     panel; the anchored position, not a 300px cap, is the contract. */
+  expect(geometry?.width).toBeLessThanOrEqual(340);
   /* Desktop configuration is anchored below the top-bar model switcher. */
   const triggerBox = await trigger.boundingBox();
   expect(geometry?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));

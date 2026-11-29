@@ -74,3 +74,9 @@
     accent-color: var(--primary);
   }
 }
+
+/* The v3 `touch` semantic maps to the SDK's 40px xl rung; the app's touch
+   contract is 44px. Keep the SDK paint and raise the target here. */
+[data-ui-size='touch'] {
+  min-height: var(--ui-control-touch);
+}

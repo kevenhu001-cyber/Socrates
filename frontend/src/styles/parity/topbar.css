@@ -17,32 +17,9 @@
 .top-bar-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-xs);
   flex-shrink: 0;
 }
-.toggle-sidebar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: var(--ui-control-sm);
-  border-radius: var(--ui-radius-row);
-  color: var(--ui-text-primary);
-  transition:
-    background-color var(--ui-duration-fast) var(--ui-ease-out),
-    color var(--ui-duration-fast) var(--ui-ease-out);
-  flex-shrink: 0;
-}
-#appShell .top-bar .toggle-sidebar:hover {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
-}
-.toggle-sidebar svg {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
 /* Admin pages do not expose conversation actions. */
 body.admin-active #topModelSwitcher,
 body.admin-active #findBtn,
@@ -201,14 +178,6 @@ html[data-main-view='settingsPage'] #appShell .top-bar {
     :is(.top-bar, .top-bar-left, .top-bar-right) {
     height: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
-  }
-  body:is(.plugins-active, .library-active, .projects-active, .scheduled-active)
-    #appShell
-    #sidebarOpenBtn {
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
   }
 }
 

@@ -45,6 +45,37 @@ test('mobile drawer search focuses immediately and Escape restores focus', async
   await expect(opener).toBeFocused();
 });
 
+test('mobile drawer traps Tab and Escape closes a click-opened drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  const drawer = page.locator('#sidebar');
+  const opener = page.locator('#sidebarOpenBtn');
+  const backdrop = page.locator('#sidebarBackdrop');
+
+  await expect(drawer).toHaveAttribute('inert', '');
+  await opener.click();
+  await expect(backdrop).toHaveClass(/show/);
+
+  /* A click-opened drawer leaves focus on the opener, outside the panel. */
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveAttribute('inert', '');
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  await expect(backdrop).toHaveClass(/show/);
+  await page.keyboard.press('Tab');
+  expect(
+    await page.evaluate(() => document.getElementById('sidebar')?.contains(document.activeElement)),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveAttribute('inert', '');
+  await expect(opener).toBeFocused();
+});
+
 test('mobile conversation home matches the compact dark reference layout', async ({ page }) => {
   await mockAuthedApp(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -97,8 +128,11 @@ test('mobile conversation home matches the compact dark reference layout', async
     };
   });
 
-  expect(geometry.left?.width).toBe(44);
-  expect(geometry.left?.height).toBe(44);
+  /* The drawer opener is a 40px painted chip on the phone header; its
+     pseudo-element hit slop reaches the 44px touch target without making
+     the visible glyph larger than the reference. */
+  expect(geometry.left?.width).toBe(40);
+  expect(geometry.left?.height).toBe(40);
   expect(geometry.composer?.width).toBeGreaterThanOrEqual(320);
   /* The current phone target is a stable two-row frame, including idle. */
   expect(geometry.composer?.height).toBe(86);
@@ -280,8 +314,9 @@ test('mobile conversation home matches the compact dark reference layout', async
     .poll(async () => (await composer.boundingBox())?.height ?? 0)
     .toBeGreaterThan(beforeFocus + 12);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
-  /* An empty draft has exactly one dictation entry point. */
-  await expect(composer.locator('#composerMicBtn')).toHaveCount(0);
+  /* The phone rail keeps one mic entry point beside Send. */
+  await expect(composer.locator('#composerMicBtn')).toHaveCount(1);
+  await expect(composer.locator('#composerMicBtn')).toBeVisible();
   await expect(composer.locator('[data-composer-control=send]')).toBeVisible();
   await expect(composer.locator('[data-composer-control=send]')).toHaveAttribute(
     'aria-label',
@@ -302,16 +337,18 @@ test('mobile conversation home matches the compact dark reference layout', async
   await expect(menu).toContainText('Create image');
   await expect(menu).toContainText('Web search');
   await expect(menu.locator('.composer-tools-disclosure')).toHaveCount(0);
-  /* The phone add-content menu is a full-width bottom sheet. */
+  /* The phone add-content menu is an inset bottom sheet, not edge-to-edge. */
   const viewport = page.viewportSize();
   await expect(menu).toHaveAttribute('data-menu-side', 'sheet');
-  await expect
-    .poll(async () => {
-      const box = await menu.boundingBox();
-      return box && [Math.round(box.width), Math.round(box.x), Math.round(box.y + box.height)];
-    })
-    .toEqual([viewport.width, 0, viewport.height]);
   const menuBox = await menu.boundingBox();
+  expect(menuBox).not.toBeNull();
+  expect(Math.round(menuBox?.x ?? 0)).toBeGreaterThanOrEqual(8);
+  expect(Math.round((menuBox?.x ?? 0) + (menuBox?.width ?? 0))).toBeLessThanOrEqual(
+    (viewport?.width ?? 390) - 8,
+  );
+  expect(Math.round((menuBox?.y ?? 0) + (menuBox?.height ?? 0))).toBeLessThanOrEqual(
+    viewport?.height ?? 844,
+  );
   expect(menuBox?.y ?? -1).toBeGreaterThanOrEqual(0);
 
   await page.screenshot({ path: 'test-results/mobile-home-reference-menu.png', fullPage: true });

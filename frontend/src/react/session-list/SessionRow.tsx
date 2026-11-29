@@ -48,7 +48,7 @@ function SessionRowActionMenu(props: Omit<SessionRowMenuProps, 'trigger'>) {
       {...props}
       trigger={
         <UiButton
-          className="btn-icon recent-item-overflow"
+          className="recent-item-overflow"
           type="button"
           title={t('session.moreActions')}
           aria-label={t('session.moreActions')}
@@ -104,7 +104,7 @@ function SessionRowControls({
         /* 2026-11-29 phone reference: every recent row shows a pin toggle
            beside ⋯. It drives the same pinned flag as the row menu. */
         <UiButton
-          className="btn-icon recent-item-pin-toggle"
+          className="recent-item-pin-toggle"
           type="button"
           aria-pressed={Boolean(session.pinned)}
           aria-label={pinLabel}
@@ -228,11 +228,10 @@ function SessionRowBase({
       menuOpen={actionsOpen}
       dragging={dragging}
       renaming={renaming}
-      activeShadow="var(--ui-elevation-raised)"
       parts={{
         ...PARTS,
         row: webClass(
-          'btn btn-ghost btn-touch recent-item',
+          'recent-item',
           isActive && 'active',
           session.pinned && 'pinned',
           actionsOpen && 'actions-open',

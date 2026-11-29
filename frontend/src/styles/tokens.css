@@ -53,7 +53,7 @@
      chatgpt-pinned ones moved up one step, and --ui-radius-control was
      decoupled from --ui-radius-row so a rounder control radius no longer
      drags the pinned 10px sidebar row along with it. The pinned rungs keep
-     their baseline values: composer capsule 24/28, sidebar row 10, and the
+     their baseline values: composer capsule 28, sidebar row 10, and the
      avatar/send discs at 50% (both outside this ladder). */
   --ui-radius-none: 0;
   --ui-radius-xs: 6px;
@@ -63,7 +63,7 @@
   --ui-radius-lg: var(--ui-radius-md);
   --ui-radius-xl: var(--ui-radius-md);
   --ui-radius-2xl: 16px;
-  --ui-radius-composer: 24px;
+  --ui-radius-composer: 28px;
   /* Desktop composer capsule (chatgpt.com: 28px on a 52px single row). */
   --ui-radius-composer-desktop: 28px;
   /* 2026-11-29 phone reference: the two-row question box measures a ~28px
@@ -110,6 +110,22 @@
   --ui-control-xs: 24px;
   --ui-control-badge: 20px;
   --ui-hit-area: 44px;
+  /* Composer discs (+ / mic / send) are one rung on both densities, and the
+     empty-draft disabled state is one opacity everywhere. */
+  --ui-composer-disc: 36px;
+  --ui-opacity-disabled: 0.45;
+  /* Read-only capsules (tutor stage, practice progress) are not controls and
+     must not borrow the control ladder. */
+  --ui-chip-height: 28px;
+
+  /* Icon ladder. One stroke for every chrome glyph: 20 nav, 18 action,
+     16 affordance, 14 signifier, 12 in-field clear. */
+  --ui-icon-nav: 20px;
+  --ui-icon-action: 18px;
+  --ui-icon-affordance: 16px;
+  --ui-icon-signifier: 14px;
+  --ui-icon-micro: 12px;
+  --ui-icon-stroke: 1.5px;
   --ui-sidebar-mobile: 254px;
   --ui-mobile-header: 56px;
   --ui-mobile-page-gutter: 16px;
@@ -260,6 +276,6 @@
 @media (max-width: 768px) {
   :root {
     /* Leave a tappable strip of the covered page outside the phone drawer. */
-    --ui-sidebar-mobile: min(88vw, clamp(14rem, 68vw, 20rem));
+    --ui-sidebar-mobile: min(88vw, clamp(16rem, 74vw, 20rem));
   }
 }

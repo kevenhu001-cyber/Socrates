@@ -164,7 +164,7 @@ for (const mode of ['dark', 'light']) {
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    await page.locator('.recents-search-all').click();
+    await page.locator('#navSearch').click();
     await expect(page.locator('#cmdKOverlay')).toBeVisible();
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
     await page.keyboard.press('Escape');

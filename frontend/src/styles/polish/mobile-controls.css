@@ -16,17 +16,12 @@
     max-width: var(--ui-sidebar-mobile);
   }
 
-  /* Sidebar header controls use 40px visuals, with the pseudo-element
-     extending their touch target to 48px. */
-  #appShell .sidebar-header .icon-btn,
-  #appShell .sidebar-header .btn-icon {
-    color: var(--muted-foreground);
-  }
-  #appShell .sidebar-header .icon-btn::before,
-  #appShell .sidebar-header .btn-icon::before {
-    content: '';
-    position: absolute;
-    inset: -4px;
+  /* Phone menus use the touch rung. The visual row stays 44; the shared
+     primitive owns the desktop 36px step. */
+  .anchored-menu [role='menuitem'],
+  #appShell .sidebar-account-menu :is(button, a),
+  #appShell .sidebar-more-item {
+    min-height: var(--ui-control-touch);
   }
 
   /* ── Sidebar nav rows — 48px pitch, matching the reference drawer ──

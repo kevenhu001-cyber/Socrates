@@ -8,7 +8,7 @@ import { sessionBridge } from '../store/index.ts';
 import { showToast } from './toast.js';
 import { openCheatsheet, closeCheatsheet } from './cheatsheet.js';
 import { toggleTheme } from '../displayPrefs.ts';
-import { toggleSidebar } from '../sidebar/sidebar.service.ts';
+import { dismissSidebarOnMobile, toggleSidebar } from '../sidebar/sidebar.service.ts';
 import { closeAccountPage, openNav } from '../sidebar/navigation.service.ts';
 import { openShareModal, closeShareModal } from './share.ts';
 /* closeUsageModal resolves via window.* — legacy/usage.ts is lazy-loaded and
@@ -80,7 +80,16 @@ function closeOpenModal(event: KeyboardEvent) {
   ];
 
   if (modalClosers.some(([id, close]) => closeVisibleOverlay(event, id, close))) return true;
-  if (event.defaultPrevented || isVisible('confirmOverlay') || !closeAccountPage()) return false;
+  if (event.defaultPrevented || isVisible('confirmOverlay')) return false;
+  /* The phone drawer's own Escape listener only sees events that originate
+     inside it. A click-opened drawer keeps focus on the opener, so dismiss it
+     here and restore focus to #sidebarOpenBtn. */
+  if (document.getElementById('sidebarBackdrop')?.classList.contains('show')) {
+    event.preventDefault();
+    dismissSidebarOnMobile();
+    return true;
+  }
+  if (!closeAccountPage()) return false;
   event.preventDefault();
   return true;
 }

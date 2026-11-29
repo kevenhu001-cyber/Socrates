@@ -14,7 +14,6 @@ html:not([data-main-view='settingsPage']) #appShell .main-page .ui-page-frame,
 #appShell .ui-page-frame {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--ui-page-width);
   margin-inline: auto;
   padding-top: var(--ui-page-top-space);
   padding-bottom: var(--ui-page-bottom-space);
@@ -42,15 +41,20 @@ html:not([data-main-view='settingsPage']) #appShell .main-page .ui-page-frame.pl
   margin-bottom: var(--ui-space-lg);
 }
 
-/* Projects keeps a compact search field beside its filter rail instead of
- * stretching the field across the whole page column. */
-#appShell .projects-directory .ui-page-search {
-  flex: 1 1 320px;
-  max-width: 480px;
-}
-
 #appShell .ui-page-toolbar .library-toolbar-controls {
   margin-inline-start: auto;
+}
+
+/* Projects uses the same full-width toolbar search as the other directory
+   pages; its filter rail stays at the far end. */
+@media (min-width: 769px) {
+  #appShell .projects-directory {
+    min-height: 100%;
+  }
+  #appShell .projects-directory [data-page-shell-body] {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 /* ── Library ────────────────────────────────────────────────────────── */
@@ -1186,6 +1190,9 @@ body.workspace-active #appShell .ui-page-card.project-card {
   }
   #appShell .ui-page-actions .ui-page-primary-action:hover {
     background: color-mix(in srgb, var(--ui-text-primary) 88%, var(--ui-bg-page));
+  }
+  #appShell .ui-page-empty [data-slot='button'] {
+    min-height: var(--ui-control-touch);
   }
 
   #appShell .ui-page-search {

@@ -17,7 +17,7 @@ export function PageSearchField({
 }) {
   return (
     <Label className={cn('ui-page-search', className)}>
-      <Icon name="search" size={18} />
+      <Icon name="search" size={16} />
       <Input
         type="search"
         value={query}

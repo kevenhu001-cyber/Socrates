@@ -249,17 +249,18 @@
          eye can find where navigation stops and history begins. -->
     <hr class="sidebar-nav-sep">
     <div id="moreNavPopoverRoot"></div>
-    <!-- React owns the unified search and sidebar panel selection. The search
-         box filters recents; the tutor-only buttons select Knowledge or
-         Mistakes. In Chat mode both icons are hidden, leaving the search row
-         above the session list. -->
-    <div class="sidebar-search-row" id="sidebarSearchRow"></div>
+    <!-- Section label + filter are a fixed shelf; only the list scrolls.
+         The search row also carries the tutor Knowledge / Mistakes toggles,
+         so it must stay above the tutor panel. -->
+    <div class="recents-top">
+      <div class="recents-header"></div>
+      <div class="sidebar-search-row" id="sidebarSearchRow"></div>
+    </div>
     <div class="knowledge-panel tutor-only" id="knowledgePanel">
       <div id="teachingPlanContent"></div>
       <div id="kbContent"></div>
     </div>
     <div class="recents-panel" id="recentsPanel">
-      <div class="recents-header"></div>
       <!-- P2.2 — tag filter chip row. "All" plus a few of the user's
            most-used tags. Renders inline; the active chip is highlighted. -->
       <div class="recents-filter-chips" id="recentsFilterChips"></div>

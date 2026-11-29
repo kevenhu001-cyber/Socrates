@@ -5,7 +5,6 @@
  */
 export {
   ComposerControls,
-  COMPOSER_CONTROL_SIZE,
   type ComposerControlsProps,
   type ComposerToolsControl,
   type ComposerEffortControl,

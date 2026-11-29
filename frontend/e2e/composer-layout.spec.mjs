@@ -1,8 +1,6 @@
 // e2e/composer-layout.spec.mjs — desktop composer geometry and the
-// web-search chip flow. RN-7: the question box is the site ask-box
-// (packages/ui/src/composer/ComposerFrame.tsx) — one white 24px sheet, two
-// storeys always: the editor on top, the control rail underneath, the 36px
-// controls inset 8px so they sit concentric with the corner.
+// web-search chip flow. The desktop capsule is one 52px row: the editor and
+// the 36px discs share a centre line, inset 8px inside the 28px corner.
 import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
@@ -56,7 +54,7 @@ function measure(page, wrapSel) {
       radius: parseFloat(getComputedStyle(frame).borderTopLeftRadius),
       shadow: getComputedStyle(frame).boxShadow,
       editor: box(wrap.querySelector('.rich-composer-editor')),
-      rail: box(wrap.querySelector('[data-composer-slot="rail"]')),
+      rail: box(wrap.querySelector('[data-composer-slot="trailing"]')),
       controls: controls.map((n) => ({ id: n.id || n.className, ...box(n), lines: lineCount(n) })),
       chip: wrap.querySelector('.composer-tool-chip')
         ? box(wrap.querySelector('.composer-tool-chip'))
@@ -66,14 +64,14 @@ function measure(page, wrapSel) {
   }, wrapSel);
 }
 
-/* Two storeys, controls concentric with the 24px corner. */
+/* One 52px capsule, controls concentric with the 28px corner. */
 function expectAskBox(m) {
-  expect(m.radius).toBe(24);
-  expect(m.shadow).not.toBe('none');
+  expect(m.radius).toBe(28);
   expect(Math.round(m.wrap.h)).toBe(Math.round(m.frame.h));
-  expect(m.editor.bottom).toBeLessThanOrEqual(m.rail.top + 1);
+  expect(Math.round(m.frame.h)).toBe(52);
   const centres = m.controls.map((c) => c.cy);
   expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.rail.cy - centres[0])).toBeLessThanOrEqual(1);
   const plus = m.controls.find((c) => c.id === 'composerToolsBtn');
   const send = m.controls.find((c) => c.id === 'composerPrimaryBtn');
   expect(Math.round(plus.h)).toBe(36);
@@ -83,10 +81,10 @@ function expectAskBox(m) {
   expect(Math.round(m.frame.bottom - send.bottom)).toBe(8);
 }
 
-const RESTING_HEIGHT = 94; // 16 + 26 (one line) + 8 + 36 (rail) + 8
+const RESTING_HEIGHT = 52;
 
 for (const lang of ['zh', 'en']) {
-  test(`landing composer is the two-storey ask-box with centred, unwrapped controls (${lang})`, async ({
+  test(`landing composer is the single-row capsule with centred, unwrapped controls (${lang})`, async ({
     page,
   }) => {
     await boot(page, { lang });

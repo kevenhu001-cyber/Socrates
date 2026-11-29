@@ -44,14 +44,14 @@ export function SessionListEmptyState({
           {t('session.clearSearch')}
         </a>{' '}
         {t('session.showAllHint')}
-        <div className="recents-search-all">
+        <div className="recents-search-all-hint">
           <Button
             variant="ghost"
             size="sm"
             type="button"
             onClick={() => getLegacyActions().cmdK.openCmdK()}
           >
-            {i18n('sidebar.searchAllHistory', 'Search all conversations')}
+            {i18n('sidebar.searchAllChats', 'Search all conversations')}
           </Button>
         </div>
       </>

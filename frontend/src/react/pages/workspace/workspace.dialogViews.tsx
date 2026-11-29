@@ -6,6 +6,7 @@ import { Input } from '../../ui/v3/input';
 import { Label } from '../../ui/v3/form';
 import { NativeSelect, NativeSelectOption } from '../../ui/v3/native-select';
 import { Textarea } from '../../ui/v3/textarea';
+import { Icon } from '../../../legacy/Icon';
 
 /**
  * The workspace dialogs' form surface. The binders in `workspace.dialogs.ts`
@@ -27,11 +28,11 @@ function DialogHeader({ title, subtitle }: { title: string; subtitle: string }) 
       <Button
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
         data-dialog-close
         aria-label={i18n('dialog.close', 'Close')}
       >
-        ×
+        <Icon name="close" size={16} />
       </Button>
     </div>
   );

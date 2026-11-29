@@ -7,6 +7,7 @@ import { useAllSessionMistakes } from '../tutor/useAllSessionMistakes';
 import { renderRecents, setRecentsSearch } from '../../legacy/recentsView.ts';
 import {
   setSidebarPanelView,
+  setSidebarSearchOpen,
   toggleSidebarPanelView,
   useSidebarStore,
 } from '../../sidebar/sidebar.store.ts';
@@ -48,6 +49,11 @@ export function SidebarSearchRow() {
     setRecentsSearch('');
     inputRef.current?.focus();
   };
+  const dismissSearch = () => {
+    setSidebarSearchOpen(false);
+    const trigger = document.getElementById('sidebarSearchBtn');
+    if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
+  };
   useEffect(() => {
     if (storeQuery === lastSentRef.current) return;
     lastSentRef.current = storeQuery;
@@ -77,11 +83,11 @@ export function SidebarSearchRow() {
             setRecentsSearch(next);
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' && draft) {
-              event.preventDefault();
-              event.stopPropagation();
-              clearSearch();
-            }
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (draft) clearSearch();
+            dismissSearch();
           }}
           onFocus={showRecents}
         />
@@ -90,7 +96,7 @@ export function SidebarSearchRow() {
             type="button"
             variant="ghost"
             size="icon-xs"
-            className="h-5 w-5 shrink-0 rounded-full p-0 text-muted-foreground hover:text-foreground"
+            className="h-6 w-6 shrink-0 rounded-full p-0 text-muted-foreground hover:text-foreground"
             aria-label={i18n('common.clear', 'Clear')}
             title={i18n('common.clear', 'Clear')}
             onMouseDown={(event) => event.preventDefault()}

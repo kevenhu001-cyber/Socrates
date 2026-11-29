@@ -28,7 +28,9 @@ test('SDK action variants preserve explicit submit and loading contracts', () =>
   const button = document.querySelector('button');
   assert.equal(button.type, 'submit');
   assert.equal(button.dataset.slot, 'button');
-  assert.equal(button.dataset.variant, 'destructive');
+  /* The SDK owns data-variant for its geometry; the wrapper's semantic
+     variant is published under data-ui-variant. */
+  assert.equal(button.dataset.uiVariant, 'destructive');
   assert.equal(button.getAttribute('aria-busy'), 'true');
   assert.equal(button.disabled, true);
 });

@@ -62,7 +62,7 @@
 
 .btn:disabled,
 .btn[aria-disabled='true'] {
-  opacity: 0.35;
+  opacity: var(--ui-opacity-disabled, 0.45);
   cursor: default;
   pointer-events: none;
 }
@@ -165,7 +165,7 @@
 
 .btn-icon:disabled,
 .btn-icon[aria-disabled='true'] {
-  opacity: 0.35;
+  opacity: var(--ui-opacity-disabled, 0.45);
   cursor: default;
   pointer-events: none;
 }

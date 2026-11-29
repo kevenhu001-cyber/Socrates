@@ -43,6 +43,10 @@
   text-align: left;
   color: var(--ui-text-secondary);
 }
+
+.settings-page .settings-index-identity {
+  font-size: var(--ui-font-size-sm);
+}
 .settings-page .settings-nav-item:hover {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
@@ -1267,6 +1271,10 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
 
 .settings-page .settings-general [data-slot='select-trigger']:hover {
   background: var(--ui-bg-hover);
+}
+
+.settings-page .settings-math-switch [role='switch'] {
+  min-height: 24px;
 }
 
 .settings-page .settings-math-switch [role='switch'][aria-checked='true'] {

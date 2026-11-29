@@ -461,13 +461,14 @@ test('sidebar search opens the same global search as the keyboard shortcut', asy
 
 test('desktop recent filtering stays distinct from global search', async ({ page }) => {
   const filter = page.locator('#sidebarSearch');
-  const trigger = page.getByRole('button', { name: 'Filter recent chats' });
-  await expect(filter).toBeHidden();
-  await trigger.click();
+  // The Recents shelf always carries its filter on desktop; the global
+  // search row is a different entry point.
+  await expect(filter).toBeVisible();
+  await filter.click();
   await expect(filter).toBeFocused();
+  await filter.fill('needle');
   await expect(page.locator('#cmdKInput')).toBeHidden();
-  await trigger.click();
-  await expect(filter).toBeHidden();
+  await filter.fill('');
 });
 
 test('More menu supports keyboard navigation and returns focus on dismissal', async ({ page }) => {

@@ -83,7 +83,7 @@ export function PageViewToggle({
         data-slot="toggle-group-item"
         data-i18n-aria={gridI18nKey}
       >
-        <LayoutGrid aria-hidden="true" size={15} />
+        <LayoutGrid aria-hidden="true" size={16} />
       </SegmentedControl.Option>
       <SegmentedControl.Option
         value="list"
@@ -91,7 +91,7 @@ export function PageViewToggle({
         data-slot="toggle-group-item"
         data-i18n-aria={listI18nKey}
       >
-        <List aria-hidden="true" size={15} />
+        <List aria-hidden="true" size={16} />
       </SegmentedControl.Option>
     </SegmentedControl>
   );

@@ -76,11 +76,13 @@
 .sidebar-more-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 7px 10px;
+  min-height: var(--ui-control-desktop);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--ui-radius-row);
   background: transparent;
-  border: none;
   color: var(--ui-text-secondary);
   font-size: inherit;
   font-family: var(--font-sans);
@@ -91,13 +93,13 @@
     color 0.18s var(--ease-out);
 }
 .sidebar-more-item:hover {
-  background: var(--ui-bg-control);
+  background: var(--ui-fill);
   color: var(--ui-text-primary);
 }
 
 .sidebar-more-item svg {
-  width: 14px;
-  height: 14px;
+  width: var(--ui-icon-affordance);
+  height: var(--ui-icon-affordance);
   flex-shrink: 0;
   color: var(--ui-text-secondary);
 }
@@ -168,10 +170,10 @@
 #appShell .recent-item-menu .recent-item-menu-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   width: 100%;
-  height: 38px;
-  padding: 0 12px;
+  height: var(--ui-control-desktop);
+  padding: 0 8px;
   border: 0;
   border-radius: var(--ui-radius-row);
   background: transparent;
@@ -183,7 +185,7 @@
   box-sizing: border-box;
 }
 #appShell .recent-item-menu .recent-item-menu-row:hover {
-  background: var(--accent);
+  background: var(--ui-fill);
 }
 #appShell .recent-item-menu .recent-item-del {
   color: var(--destructive);
@@ -195,19 +197,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
+  flex: 0 0 var(--ui-icon-affordance);
+  width: var(--ui-icon-affordance);
+  height: var(--ui-icon-affordance);
   color: var(--muted-foreground);
   overflow: hidden;
 }
 #appShell .recent-item-menu .recent-item-action-icon svg {
   display: block;
-  width: 18px;
-  height: 18px;
-  max-width: 18px;
-  max-height: 18px;
-  flex: 0 0 18px;
+  width: var(--ui-icon-affordance);
+  height: var(--ui-icon-affordance);
+  max-width: var(--ui-icon-affordance);
+  max-height: var(--ui-icon-affordance);
+  flex: 0 0 var(--ui-icon-affordance);
 }
 #appShell .recent-item-menu .recent-item-action-text {
   display: inline;
@@ -384,16 +386,16 @@
     background: var(--popover);
   }
   #appShell .recent-item-menu .recent-item-menu-row {
-    min-height: 40px;
-    height: 40px;
-    padding: 0 6px;
+    min-height: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    padding: 0 10px;
     font-size: var(--ui-font-size-sm);
   }
   #appShell .recent-item-menu .recent-item-action-icon,
   #appShell .recent-item-menu .recent-item-action-icon svg {
-    width: 18px;
-    height: 18px;
-    flex-basis: 18px;
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
+    flex-basis: var(--ui-icon-affordance);
   }
 }
 /* One size for the plan label everywhere on desktop: 12px, the same as
@@ -420,4 +422,10 @@
    polish/mobile-sidebar.css. Migrated from restore/chatgpt-v2.css. */
 #appShell .recents-filter-chips {
   display: none;
+}
+
+/* The More popover is portaled outside #sidebar; normalise its legacy glyph
+   stroke with the same chrome weight as the drawer. */
+.sidebar-more-popover svg {
+  stroke-width: var(--ui-icon-stroke);
 }

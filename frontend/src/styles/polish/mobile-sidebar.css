@@ -1,5 +1,4 @@
-.recent-item-glyph,
-.recents-search-all {
+.recent-item-glyph {
   display: none;
 }
 
@@ -90,7 +89,9 @@
     display: none;
   }
   #appShell #sidebar.collapsed {
-    transform: translateX(-100%);
+    /* Park one control step beyond the viewport edge so the closed drawer's
+       edge and shadow cannot peek through the page gutter. */
+    transform: translateX(calc(-100% - var(--ui-control-sm)));
     pointer-events: none;
   }
   #appShell .sidebar-backdrop {
@@ -147,9 +148,10 @@
     opacity: 1;
     transition: opacity var(--ui-duration-hover) ease;
   }
-  #appShell .recent-item-overflow svg {
-    width: 18px;
-    height: 18px;
+  #appShell .recent-item-overflow svg,
+  #appShell .recent-item-pin-toggle svg {
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
   }
 }
 
@@ -242,11 +244,11 @@
 @media (max-width: 768px) {
   /* Phones: the drawer is the grey sheet; rows keep the same 12 / white-card language. */
   #appShell #sidebar .recent-item {
-    border-radius: var(--ui-round-md);
+    border-radius: var(--ui-radius-sidebar-row);
   }
   #appShell #sidebar .recent-item.active,
   #appShell #sidebar .recent-item[aria-current='true'] {
-    background: var(--ui-bg-selected);
+    background: var(--ui-bg-row-selected);
     box-shadow: none;
   }
 }
@@ -428,7 +430,13 @@
     box-sizing: border-box;
     padding: 0 var(--ui-space-sm);
   }
+  /* The drawer's inner gutter already supplies the right inset; the shelf
+     only adds the label's extra 8px on the left. */
+  #appShell .recents-top {
+    padding: 0 0 0 var(--ui-space-sm);
+  }
   #appShell #sidebarHeader {
+    --sidebar-icon-action-size: var(--ui-control-md);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -458,33 +466,18 @@
   #appShell .cg-sidebar-caret {
     display: none;
   }
-  #appShell #sidebarHeader .btn-icon {
+  #appShell #sidebarHeader [data-sidebar-action] {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-touch);
-    min-width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    min-height: var(--ui-control-touch);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius-control);
-    background: transparent;
-    color: var(--foreground);
-    transition:
-      background-color var(--ui-duration-hover) ease,
-      color var(--ui-duration-hover) ease;
-  }
-  #appShell #sidebarHeader .btn-icon:hover {
-    background: var(--accent);
     color: var(--foreground);
   }
-  #appShell #sidebarHeader .btn-icon:active {
-    background: var(--ui-bg-selected);
+  #appShell #sidebarHeader [data-sidebar-action]::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
   }
-  #appShell #sidebarHeader .btn-icon svg {
-    width: 20px;
-    height: 20px;
+  #appShell #sidebarHeader [data-sidebar-action] svg {
+    width: var(--ui-icon-nav);
+    height: var(--ui-icon-nav);
   }
   #appShell #sidebarHeader #sidebarSearchBtn {
     --sidebar-search-button-bg: transparent;
@@ -528,7 +521,7 @@
     min-height: var(--ui-control-touch);
     height: var(--ui-control-touch);
     padding: 0 10px;
-    border-radius: var(--ui-radius-row);
+    border-radius: var(--ui-radius-sidebar-row);
     font-size: var(--nav-label-size);
     font-weight: var(--ui-font-weight-regular);
     line-height: 24px;
@@ -538,10 +531,10 @@
       color var(--ui-duration-hover) ease;
   }
   #appShell #sidebarNav .sidebar-nav-btn:hover {
-    background: var(--accent);
+    background: var(--ui-fill);
   }
   #appShell #sidebarNav .sidebar-nav-btn:active {
-    background: var(--ui-bg-selected);
+    background: var(--ui-fill-pressed);
   }
   #appShell #sidebarNav .nav-label {
     line-height: 24px;
@@ -558,11 +551,11 @@
   #appShell .sidebar-project-create {
     display: grid;
     place-items: center;
-    width: var(--ui-control-md);
-    height: var(--ui-control-md);
+    width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
     padding: 0;
     border: 0;
-    border-radius: var(--ui-radius-row);
+    border-radius: var(--ui-radius-sidebar-row);
     background: transparent;
     color: var(--foreground);
     cursor: pointer;
@@ -571,15 +564,15 @@
       color var(--ui-duration-hover) ease;
   }
   #appShell .sidebar-project-create svg {
-    width: 18px;
-    height: 18px;
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
   }
   #appShell .sidebar-project-create:hover {
     color: var(--foreground);
-    background: var(--accent);
+    background: var(--ui-fill);
   }
   #appShell .sidebar-project-create:active {
-    background: var(--ui-bg-selected);
+    background: var(--ui-fill-pressed);
   }
   #appShell #sidebarNav :is(#navImages, #navAssistants, #navSkills, #navExam) {
     display: none;
@@ -619,7 +612,7 @@
     height: var(--ui-control-sm);
     min-height: var(--ui-control-sm);
     margin-top: var(--ui-space-xs);
-    padding: 0 2px 0 10px;
+    padding: 0 0 0 var(--ui-space-sm);
   }
   #appShell .recents-title {
     font-size: var(--ui-font-size-xs);
@@ -641,7 +634,7 @@
     min-height: var(--ui-control-desktop);
     gap: var(--ui-space-xs);
     padding: 0 4px 0 10px;
-    border-radius: var(--ui-radius-row);
+    border-radius: var(--ui-radius-sidebar-row);
     font-size: var(--ui-mobile-font-nav);
     color: var(--ui-text-nav);
     transition:
@@ -649,10 +642,10 @@
       color var(--ui-duration-hover) ease;
   }
   #appShell .recent-item:hover {
-    background: var(--accent);
+    background: var(--ui-fill);
   }
   #appShell .recent-item:active {
-    background: var(--ui-bg-selected);
+    background: var(--ui-fill-pressed);
   }
   #appShell .recent-item-text {
     font-size: inherit;
@@ -663,38 +656,45 @@
   #appShell .recent-item-glyph {
     display: none;
   }
-  #appShell .recents-search-all {
-    display: inline-flex;
-    padding-inline: 4px;
-    color: var(--muted-foreground);
-    font-size: calc(15px * var(--app-type-scale));
-  }
-  #appShell .recent-item-overflow {
+  #appShell .recent-item-overflow,
+  #appShell .recent-item-pin-toggle {
+    position: relative;
     display: grid;
     place-items: center;
-    width: var(--ui-control-touch);
-    min-width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
+    width: var(--ui-control-md);
+    min-width: var(--ui-control-md);
+    height: var(--ui-control-md);
     padding: 0;
     border: 0;
-    border-radius: var(--ui-radius-control);
+    border-radius: var(--ui-radius-row);
     background: transparent;
     color: var(--ui-text-muted);
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell .recent-item-overflow:is(:hover, [aria-expanded='true']) {
-    background: var(--accent);
+  #appShell .recent-item-overflow::before,
+  #appShell .recent-item-pin-toggle::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+  #appShell .recent-item-overflow:is(:hover, [aria-expanded='true']),
+  #appShell .recent-item-pin-toggle:hover {
+    background: var(--ui-fill);
     color: var(--foreground);
   }
-  #appShell .recent-item-overflow:is(:active, .is-pressed) {
-    background: var(--ui-bg-selected);
+  #appShell .recent-item-overflow:is(:active, .is-pressed),
+  #appShell .recent-item-pin-toggle:active {
+    background: var(--ui-fill-pressed);
     color: var(--foreground);
   }
-  #appShell .recent-item.active,
+  #appShell .recent-item.active {
+    background: var(--ui-bg-row-selected);
+    box-shadow: none;
+  }
   #appShell .recent-item.actions-open {
-    background: var(--ui-bg-selected);
+    background: var(--ui-fill);
     box-shadow: none;
   }
   #appShell #sidebarFooter {
@@ -779,24 +779,19 @@
    desktop shell. The new-chat entry never looks like a selected destination. */
 @media (max-width: 768px) {
   #appShell #sidebarNav .sidebar-nav-btn {
-    --sidebar-nav-bg: transparent;
+    --sidebar-row-bg: transparent;
   }
   #appShell #sidebarNav .sidebar-nav-btn:is(.active, [aria-current='page']) {
-    --sidebar-nav-bg: var(--ui-bg-hover);
+    --sidebar-row-bg: var(--ui-bg-row-selected);
   }
   #appShell #sidebarNav #navNew.sidebar-nav-btn {
-    --sidebar-nav-bg: var(--ui-bg-control);
-    border: 1px solid var(--ui-border-default);
-    border-radius: var(--ui-radius-control);
     margin-bottom: var(--ui-space-xs);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible),
-  #appShell #sidebarNav #navNew.sidebar-nav-btn:is(:hover, :focus-visible) {
-    --sidebar-nav-bg: var(--ui-bg-hover);
+  #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible) {
+    --sidebar-row-bg: var(--ui-fill);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:active,
-  #appShell #sidebarNav #navNew.sidebar-nav-btn:active {
-    --sidebar-nav-bg: var(--ui-bg-selected);
+  #appShell #sidebarNav .sidebar-nav-btn:active {
+    --sidebar-row-bg: var(--ui-fill-pressed);
   }
 }
 
@@ -844,13 +839,16 @@
 }
 
 @media (max-width: 768px) {
-  /* Landing header actions are 44px tactile chips; in-conversation utilities
-     keep the unframed 40px treatment. Migrated from restore/chat-surface.css. */
-  body:not([data-conversation-active='true']) #appShell #sidebarOpenBtn {
-    width: var(--ui-hit-area);
-    min-width: var(--ui-hit-area);
-    height: var(--ui-hit-area);
-    min-height: var(--ui-hit-area);
+  /* The drawer button is the same 40px chip on the landing and in a
+     conversation; the 44px target comes from its hit slop, not from a
+     second painted size. */
+  #appShell #sidebarOpenBtn {
+    position: relative;
+  }
+  #appShell #sidebarOpenBtn::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
   }
 }
 

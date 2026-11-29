@@ -609,13 +609,25 @@ body[data-app-mode='tutor']
 body[data-app-mode='tutor'] #appShell #sidebar:has([data-sidebar-view='mistakes']) #mistakesPanel {
   display: flex;
 }
+body[data-app-mode='tutor']
+  #appShell
+  #sidebar:has([data-sidebar-view='knowledge'])
+  .recents-top
+  .recents-header,
+body[data-app-mode='tutor']
+  #appShell
+  #sidebar:has([data-sidebar-view='mistakes'])
+  .recents-top
+  .recents-header {
+  display: none;
+}
 
 .sidebar-project-nav {
   display: contents;
 }
 .sidebar-project-heading {
   grid-column: 1 / -1;
-  padding: var(--ui-space-sm) 10px var(--ui-space-xxs);
+  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xxs);
   color: var(--ui-text-muted);
   font-size: var(--ui-font-size-xs);
 }
@@ -841,9 +853,9 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     min-width: 0;
     height: var(--sidebar-row);
     padding: 0 10px;
-    border: 0;
+    border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-pill);
-    background: transparent;
+    background: var(--ui-bg-raised);
     transition:
       background-color var(--ui-duration-hover) ease,
       border-color var(--ui-duration-hover) ease;
@@ -856,6 +868,13 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   }
   #appShell #sidebar .sidebar-search svg {
     flex: 0 0 20px;
+  }
+  /* The SDK Input paints its own 1px inset ring around the field. The
+     sidebar row is the field's only frame; strip the inner box. */
+  #appShell #sidebar .sidebar-search > div[data-variant] {
+    box-shadow: none;
+    min-height: 0;
+    width: 100%;
   }
   #appShell #sidebarSearch {
     flex: 1 1 auto;
@@ -990,7 +1009,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     height: 16px;
   }
   #appShell #sidebar .recent-item.actions-open {
-    background: var(--accent);
+    background: var(--ui-fill);
   }
 
   /* ── Footer: account row + quick actions ─────────────────────────────── */
@@ -1030,23 +1049,28 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     align-items: stretch;
   }
 
-  #appShell #sidebarFooter .icon-btn {
+  #appShell #sidebarFooter .sidebar-footer-actions > button {
     display: inline-grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--ui-radius-md);
+    width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    min-width: var(--ui-control-sm);
+    border-radius: var(--ui-radius-control);
     color: var(--foreground);
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebarFooter .icon-btn:hover {
-    background: var(--accent);
+  #appShell #sidebarFooter .sidebar-footer-actions > button:hover {
+    background: var(--ui-fill);
     color: var(--foreground);
   }
+  #appShell #sidebarFooter .sidebar-footer-actions > button svg {
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
+  }
   [data-mode='light'] #sidebarCloseBtn,
-  [data-mode='light'] #sidebarFooter .icon-btn {
+  [data-mode='light'] #sidebarFooter .sidebar-footer-actions > button {
     color: var(--foreground);
   }
 
@@ -1059,8 +1083,16 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     width: var(--ui-control-desktop);
     height: var(--ui-control-desktop);
     padding: 0;
-    border-radius: var(--ui-radius-row);
+    border-radius: var(--ui-radius-sidebar-row);
     color: var(--ui-text-secondary);
+  }
+  #appShell .sidebar-project-create svg {
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
+  }
+  #appShell .sidebar-project-create:hover {
+    background: var(--ui-fill);
+    color: var(--ui-text-primary);
   }
   #appShell #sidebar.collapsed :is(.sidebar-project-heading, .sidebar-project-create) {
     display: none;
@@ -1101,6 +1133,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     padding: 0;
   }
   #appShell #sidebar.collapsed .sidebar-search-row,
+  #appShell #sidebar.collapsed .recents-top,
   #appShell #sidebar.collapsed .recents-panel,
   #appShell #sidebar.collapsed .knowledge-panel,
   #appShell #sidebar.collapsed .sidebar-footer-actions,
@@ -1225,11 +1258,12 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     scrollbar-width: thin;
   }
 }
-/* Recents header icons are a phone-drawer affordance; desktop keeps the
-   bare "Recents" label. */
-#appShell .recents-header-actions,
-#appShell .recents-filter-toggle {
-  display: none;
+/* One organize action per section header, aligned to the row's right edge. */
+#appShell .recents-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
+  flex: 0 0 auto;
 }
 
 /* ── Session-row ⋯ menu anchor (all widths) ─────────────────────────────
@@ -1421,10 +1455,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   #appShell #sidebar .recent-item:hover,
   #appShell #sidebar .recent-item:focus-within,
   #appShell #sidebarNav .sidebar-nav-btn:hover {
-    background: var(--ui-bg-hover);
+    background: var(--ui-fill);
   }
   #appShell #sidebarNav .sidebar-nav-btn {
-    --sidebar-nav-bg: transparent;
+    --sidebar-row-bg: transparent;
   }
   #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-glyph'] {
     flex: 0 0 var(--sidebar-glyph-size, 20px);
@@ -1442,11 +1476,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     flex: none;
   }
   #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible, [aria-expanded='true']) {
-    --sidebar-nav-bg: var(--ui-bg-hover);
+    --sidebar-row-bg: var(--ui-fill);
   }
   #appShell #sidebarNav .sidebar-nav-btn[aria-current='page'] {
-    --sidebar-nav-bg: color-mix(in srgb, var(--foreground) 8%, transparent);
-    background: var(--sidebar-nav-bg);
+    --sidebar-row-bg: var(--ui-bg-row-selected);
+    background: var(--sidebar-row-bg);
     box-shadow: none;
     color: var(--ui-ink);
   }
@@ -1537,7 +1571,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     padding: 2px 8px 8px;
   }
   #appShell #sidebarNav .sidebar-nav-btn {
-    border-radius: var(--ui-radius-row);
+    border-radius: var(--ui-radius-sidebar-row);
     transition:
       background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
@@ -1546,16 +1580,13 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   #appShell #sidebarNav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
-  #appShell #sidebar:not(.collapsed) #navNew.sidebar-nav-btn {
-    --sidebar-nav-bg: var(--ui-bg-control);
-    border: 1px solid var(--ui-border-default);
+  /* New chat is an action, not a destination: the same unpainted row as
+     search and the destinations, with a small breath before search. */
+  #appShell #sidebar #navNew.sidebar-nav-btn {
     margin-bottom: var(--ui-space-xs);
   }
-  #appShell #sidebar:not(.collapsed) #navNew.sidebar-nav-btn:is(:hover, :focus-visible) {
-    --sidebar-nav-bg: var(--ui-bg-hover);
-  }
   #appShell #sidebarNav .sidebar-nav-btn:active {
-    --sidebar-nav-bg: var(--ui-bg-selected);
+    --sidebar-row-bg: var(--ui-fill-pressed);
   }
   /* The desktop row look moved into react/sidebar/SidebarNavButton.tsx: the
      control ladder, the 10px --ui-radius-row and the ghost hover now live as
@@ -1563,21 +1594,6 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
      the phone drawer keep their structural rules below. */
   #appShell #sidebar .sidebar-nav-sep {
     display: none;
-  }
-
-  body[data-app-mode='chat'] #appShell #sidebar:not(.search-open) .sidebar-search-row {
-    display: none;
-  }
-
-  body[data-app-mode='chat'] #appShell .recents-header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-xxs);
-  }
-
-  #appShell .recents-filter-toggle {
-    display: inline-flex;
-    color: var(--ui-text-secondary);
   }
 
   #appShell #sidebar .sidebar-search-row {
@@ -1600,7 +1616,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       box-shadow var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1);
   }
   #appShell #sidebar .sidebar-search:hover {
-    border-color: transparent;
+    border-color: var(--ui-border-default);
     color: var(--foreground);
     box-shadow: none;
   }
@@ -1612,7 +1628,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
      around a text field. parity/sidebar.css owns that hairline for desktop;
      this layer only keeps the surface and the glyph emphasis. */
   #appShell #sidebar .sidebar-search:focus-within {
-    border-color: transparent;
+    border-color: var(--ui-border-strong);
     background: var(--ui-bg-surface);
     color: var(--foreground);
   }
@@ -1629,6 +1645,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   }
   #appShell #sidebarSearch {
     color: var(--foreground);
+    font-size: var(--ui-text-ui);
   }
   #appShell #sidebarSearch::placeholder {
     color: var(--ui-text-placeholder);
@@ -1645,7 +1662,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     /* 8px from the panel edge + 4px of its own = 12px from the rail edge,
        which is where the reference draws the group header — a shade left of
        the row icons it introduces. */
-    padding: 16px var(--ui-space-xs) 5px;
+    padding: 14px 0 2px var(--ui-space-sm);
   }
   #appShell #sidebar .recents-title {
     color: var(--ui-text-muted);
@@ -1658,12 +1675,17 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     line-height: 16px;
   }
   #appShell #sidebar .recents-empty {
-    padding: var(--ui-space-xl) var(--ui-space-sm);
-    color: var(--muted-foreground);
+    padding: 10px;
+    color: var(--ui-text-tertiary);
     font-size: var(--ui-font-size-xs);
-    line-height: var(--ui-text-ui-line);
+    line-height: 18px;
     text-align: start;
     text-wrap: pretty;
+  }
+  #appShell #sidebar .recents-empty a {
+    color: var(--ui-text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   #appShell #sidebar .recents-time-label {
     padding: 12px 8px 4px;
@@ -1694,14 +1716,13 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   }
   #appShell #sidebar .recent-item:hover,
   #appShell #sidebar .recent-item:focus-within {
-    background: var(--ui-bg-hover);
+    background: var(--ui-fill);
     color: var(--foreground);
   }
   #appShell #sidebar .recent-item.active,
   #appShell #sidebar .recent-item[aria-current='true'] {
-    background: var(--ui-bg-selected);
+    background: var(--ui-bg-row-selected);
     color: var(--foreground);
-    font-weight: var(--ui-font-weight-medium);
   }
   #appShell #sidebar .recent-item-actions {
     margin-inline-start: 4px;
@@ -1762,6 +1783,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   #appShell #sidebarUserRow .user-name {
     line-height: 16px;
   }
+  #appShell #sidebarUserRow .sidebar-account-chevron {
+    width: var(--ui-icon-signifier);
+    height: var(--ui-icon-signifier);
+  }
   #appShell #sidebarUserRow .user-plan {
     font-size: var(--ui-font-size-xxs);
     line-height: 14px;
@@ -1781,23 +1806,23 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     box-shadow: var(--ui-shadow-menu);
   }
   #appShell .sidebar-account-menu :is(button, a) {
-    min-height: 36px;
-    gap: 9px;
+    min-height: var(--ui-control-desktop);
+    gap: 8px;
     padding: 0 8px;
-    border-radius: var(--ui-radius-sm);
-    font-size: var(--ui-font-size-xs);
+    border-radius: var(--ui-radius-row);
+    font-size: var(--ui-text-ui);
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
   #appShell .sidebar-account-menu :is(button, a):hover {
-    background: var(--accent);
+    background: var(--ui-fill);
     color: var(--foreground);
   }
   #appShell .sidebar-account-menu svg {
-    width: 18px;
-    height: 18px;
-    flex-basis: 18px;
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
+    flex-basis: var(--ui-icon-affordance);
   }
   #appShell .sidebar-account-menu hr {
     margin: 5px 6px;
@@ -1853,4 +1878,15 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
 .logo-img {
   border-radius: var(--ui-radius-xs);
   flex-shrink: 0;
+}
+
+/* The section header and its filter are a fixed shelf; only the conversation
+   list scrolls beneath them. */
+#appShell #sidebar .recents-top {
+  flex: 0 0 auto;
+  padding: 0 8px;
+}
+#appShell #sidebar .recents-top .sidebar-search-row {
+  margin-inline: 0;
+  padding: 0 0 6px;
 }

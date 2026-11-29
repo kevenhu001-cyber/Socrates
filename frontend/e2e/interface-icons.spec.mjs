@@ -103,7 +103,6 @@ test('sidebar history and desktop footer use Apps SDK glyphs', async ({ page }) 
   await waitForAppShell(page);
   for (const selector of [
     '#recentsList .recent-item-glyph',
-    '#recentsList .recents-search-all svg',
     '#themeToggle .theme-sun',
     '#themeToggle .theme-moon',
     '#displayPrefsBtn svg',
@@ -225,7 +224,7 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('desktop workflows use the registered glyph renderer and a 20px footprint', async ({
+test('desktop workflows use the registered glyph renderer and an 18px footprint', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -248,8 +247,8 @@ test('desktop workflows use the registered glyph renderer and a 20px footprint',
     await expect(svg).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
     await expect(svg).toHaveAttribute('stroke', 'none');
     await expect(svg).toHaveAttribute('focusable', 'false');
-    await expect(svg).toHaveCSS('width', '20px');
-    await expect(svg).toHaveCSS('height', '20px');
+    await expect(svg).toHaveCSS('width', '18px');
+    await expect(svg).toHaveCSS('height', '18px');
   }
   for (const action of ['explore', 'analyze']) {
     const svg = menu.locator(`[data-composer-action="${action}"] .composer-tools-icon > svg`);

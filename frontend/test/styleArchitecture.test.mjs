@@ -246,9 +246,9 @@ test('sidebar history geometry and drawer paint stay in their canonical owners',
   assert.equal(historyGeometry.length, 1);
   assert.match(historyGeometry[0], /border-radius: var\(--ui-radius-(?:sidebar-)?row\)/);
   const drawerPaint = phone.slice(phone.indexOf('/* Phone navigation uses the same semantic'));
-  assert.match(drawerPaint, /--sidebar-nav-bg: var\(--ui-bg-hover\)/);
-  assert.match(drawerPaint, /--sidebar-nav-bg: var\(--ui-bg-selected\)/);
-  assert.doesNotMatch(drawerPaint, /--sidebar-nav-bg: rgb\(/);
+  assert.match(drawerPaint, /--sidebar-row-bg: var\(--ui-fill\)/);
+  assert.match(drawerPaint, /--sidebar-row-bg: var\(--ui-bg-row-selected\)/);
+  assert.doesNotMatch(drawerPaint, /--sidebar-row-bg: rgb\(/);
   assert.doesNotMatch(desktop + phone, /var\(--ui-bg-active\)/);
 });
 
@@ -261,7 +261,8 @@ test('header and transcript fades keep one paint recipe per surface', async () =
   assert.doesNotMatch(topbar, /background: linear-gradient\(/);
   assert.doesNotMatch(topbar, /\.top-bar::(?:before|after)\s*\{/);
   assert.doesNotMatch(topbar, /#pluginWorkspaceTabs\s*\{/);
-  assert.match(topbar, /\.top-bar \.toggle-sidebar:hover\s*\{/);
+  assert.doesNotMatch(topbar, /\.top-bar \.toggle-sidebar\b/);
+  assert.match(topbar, /\.top-bar-right\s*\{[\s\S]*?gap: var\(--ui-space-xs\)/);
   assert.doesNotMatch(await read('src/styles/polish/index.css'), /\.\/(?:topbar|transcript)\.css/);
   await assert.rejects(access(new URL('src/styles/polish/transcript.css', root)));
   for (const [css, token] of [

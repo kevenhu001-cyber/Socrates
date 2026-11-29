@@ -53,6 +53,8 @@ export function Button({
         data-slot="button"
         data-variant={variant}
         data-size={size}
+        data-ui-variant={variant}
+        data-ui-size={size}
         className={cn(className)}
         {...props}
       >
@@ -64,6 +66,9 @@ export function Button({
   const mappedVariant = VARIANT_MAP[variant];
   const mappedSize = SIZE_MAP[size];
 
+  /* The SDK Button owns data-variant/data-size. Overwriting them with the
+     wrapper's semantic names drops its geometry and paint tokens, so expose
+     the semantic pair under data-ui-* instead. */
   return (
     <AppsSdkButton
       type={type}
@@ -73,8 +78,8 @@ export function Button({
       uniform={mappedSize.uniform}
       pill={pill ?? mappedVariant.pill}
       data-slot="button"
-      data-variant={variant}
-      data-size={size}
+      data-ui-variant={variant}
+      data-ui-size={size}
       className={cn(variant === 'link' && 'underline-offset-4 hover:underline', className)}
       {...props}
     >
