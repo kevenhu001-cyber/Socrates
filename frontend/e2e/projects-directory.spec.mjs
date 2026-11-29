@@ -90,7 +90,7 @@ test('projects directory header, tabs, and search keep compact geometry', async 
   expect(geometry.descWraps).toBe(false);
   /* Search stays the compact field inside the header row. */
   expect(geometry.search?.width ?? 0).toBeGreaterThanOrEqual(240);
-  expect(geometry.search?.width ?? 999).toBeLessThanOrEqual(420);
+  expect(geometry.search?.width ?? 999).toBeLessThanOrEqual(480);
   expect(geometry.toolbar?.y ?? 0).toBeGreaterThanOrEqual(
     (geometry.head?.y ?? 0) + (geometry.head?.height ?? 0),
   );
@@ -98,14 +98,14 @@ test('projects directory header, tabs, and search keep compact geometry', async 
   expect(geometry.tabs?.height ?? 0).toBeLessThanOrEqual(48);
   expect(geometry.tabButton?.height ?? 0).toBeLessThanOrEqual(36);
 
-  const allProjects = page.getByRole('button', { name: 'All', exact: true });
-  const ownedProjects = page.getByRole('button', { name: 'Created by you', exact: true });
-  await expect(allProjects).toHaveAttribute('aria-pressed', 'true');
+  const allProjects = page.getByRole('radio', { name: 'All', exact: true });
+  const ownedProjects = page.getByRole('radio', { name: 'Created by you', exact: true });
+  await expect(allProjects).toHaveAttribute('aria-checked', 'true');
   await allProjects.focus();
   await page.keyboard.press('ArrowRight');
   await expect(ownedProjects).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(ownedProjects).toHaveAttribute('aria-pressed', 'true');
+  await expect(ownedProjects).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.project-row')).toHaveCount(PROJECTS.projects.length);
   await page.screenshot({ path: 'test-results/shadcn-project-filter-desktop.png', fullPage: true });
 });

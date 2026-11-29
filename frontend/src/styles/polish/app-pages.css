@@ -873,7 +873,7 @@ body.workspace-active #appShell .ui-page-card.project-card {
     scrollbar-width: none;
   }
 
-  #appShell .ui-page-tab[data-slot='toggle-group-item'],
+  #appShell [data-slot='toggle-group-item'],
   #appShell .ui-page-tab[data-slot='tabs-trigger'] {
     height: var(--ui-control-touch);
     padding-inline: var(--ui-space-md);

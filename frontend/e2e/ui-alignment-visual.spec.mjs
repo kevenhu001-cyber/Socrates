@@ -175,10 +175,10 @@ for (const [device, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
       await expect(library.locator('.library-row')).toHaveCount(2);
       const views = library.locator('.ui-page-view-toggle [data-slot="toggle-group-item"]');
       await views.nth(0).click();
-      await expect(views.nth(0)).toHaveAttribute('aria-pressed', 'true');
+      await expect(views.nth(0)).toHaveAttribute('aria-checked', 'true');
       await capturePage('library-grid', library);
       await views.nth(1).click();
-      await expect(views.nth(1)).toHaveAttribute('aria-pressed', 'true');
+      await expect(views.nth(1)).toHaveAttribute('aria-checked', 'true');
       await capturePage('library-list', library);
 
       await page.evaluate(() => window.__socratesLegacy.navigation.openNav('sites'));

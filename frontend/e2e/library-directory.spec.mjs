@@ -140,7 +140,7 @@ test('directory headings and actions align without occupying the phone app bar',
       window.__socratesTestState.actions.toggleSidebar();
   });
   await page.locator('.library-new-pill').click();
-  await expect(page.locator('.library-new-menu')).toBeInViewport();
+  await expect(page.getByRole('menu')).toBeInViewport();
   await page.locator('.library-new-pill').click();
   await expect(page.locator('.library-settings-btn')).toHaveCount(0);
 });
@@ -166,13 +166,13 @@ test('library filters and view mode use shadcn stateful controls', async ({ page
   const viewToggle = page.locator('.library-view-switcher.ui-page-view-toggle');
   const viewOptions = viewToggle.locator('[data-slot="toggle-group-item"]');
   await expect(viewOptions).toHaveCount(2);
-  await expect(viewToggle.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(viewToggle.locator('[aria-checked="true"]')).toHaveCount(1);
   const gridView = viewOptions.nth(0);
   const listView = viewOptions.nth(1);
-  await expect(listView).toHaveAttribute('aria-pressed', 'true');
+  await expect(listView).toHaveAttribute('aria-checked', 'true');
   await gridView.click();
-  await expect(gridView).toHaveAttribute('aria-pressed', 'true');
-  await expect(viewToggle.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(gridView).toHaveAttribute('aria-checked', 'true');
+  await expect(viewToggle.locator('[aria-checked="true"]')).toHaveCount(1);
   await expect(page.locator('.library-list')).toHaveClass(/view-grid/);
   await page.screenshot({
     path: 'test-results/shadcn-library-controls-desktop.png',
@@ -206,7 +206,7 @@ test('selection checkbox only appears on hover, selection or focus', async ({ pa
   );
   await page.mouse.move(720, 40);
   await expect(label).toHaveCSS('opacity', '0');
-  await csv.locator('.library-checkbox').focus();
+  await csv.locator('.library-checkbox [role="checkbox"]').focus();
   await expect(label).toHaveCSS('opacity', '1');
 });
 
@@ -280,7 +280,8 @@ test('phone library filters actual images and selects only visible rows', async 
   await page.screenshot({
     path: 'test-results/socrates-reference-mobile-library-list-390x769.png',
   });
-  await page.getByRole('tab', { name: 'Images' }).click();
+  await page.locator('.library-tool-btn').click();
+  await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
   await expect(page.locator('.library-row')).toHaveCount(1);
   await expect(page.locator('.library-row')).toContainText('grid_mapping.png');
   await page.locator('.library-row .library-checkbox').click();
@@ -321,10 +322,11 @@ test('file name opens the preview with keyboard and renaming stays in the action
   await expect(page.locator('.library-file-preview-text')).toHaveText('Preview content');
   await page.locator('.detail-close').click();
   await file.locator('.library-row-more-btn').click();
-  await expect(page.locator('.library-row-menu')).toBeVisible();
-  await expect(page.locator('.library-row-menu [data-icon-source="openai-apps-sdk"]')).toHaveCount(
-    2,
-  );
+  const rowMenu = page.getByRole('menu');
+  await expect(rowMenu).toBeVisible();
+  await expect(rowMenu.getByRole('menuitem', { name: /Rename/ })).toBeVisible();
+  await expect(rowMenu.getByRole('menuitem', { name: /Download original/ })).toBeVisible();
+  await expect(rowMenu.getByRole('menuitem', { name: /Delete/ })).toBeVisible();
 });
 
 test('phone file name is bounded by its own grid track', async ({ page }) => {

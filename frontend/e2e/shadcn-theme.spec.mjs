@@ -31,13 +31,13 @@ for (const style of ['socrates', 'philosophy']) {
       await page.locator('#apiSettingsBtn').click();
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
-      const appearance = settings.locator('#settings-appearance');
-      await expect(appearance).toHaveAttribute('data-slot', 'select-trigger');
-      await expect(appearance.locator('svg[data-icon-source="openai-apps-sdk"]')).toBeVisible();
-      await expect(settings.locator('.settings-nav input')).toHaveAttribute(
-        'data-slot',
-        'input-group-control',
-      );
+      const appearance = settings.locator('[data-slot="select-trigger"]').first();
+      await expect(appearance).toBeVisible();
+      await expect(appearance).toHaveAttribute('role', 'button');
+      await expect(appearance).toHaveAccessibleName('Theme');
+      await expect(appearance.locator('svg').first()).toBeVisible();
+      await expect(settings.locator('#settings-appearance')).toHaveValue(mode);
+      await expect(settings.locator('.settings-nav input')).toHaveAttribute('data-slot', 'input');
       await expect(settings.getByRole('button', { name: 'Close settings' })).toHaveAttribute(
         'data-slot',
         'button',
@@ -72,8 +72,12 @@ for (const style of ['socrates', 'philosophy']) {
       // card inset. The page padding is asserted on .settings-body above.
       await expect(section).toHaveCSS('border-bottom-width', '1px');
       const tones = settings.locator('#tonePresetOptions');
-      await expect(tones.getByRole('button').first()).toHaveCSS('border-width', '1px');
-      await expect(tones.getByRole('button', { pressed: true })).not.toHaveCSS(
+      const firstTone = tones.getByRole('radio').first();
+      await expect(firstTone).toHaveAttribute('data-variant', 'outline');
+      expect(
+        await firstTone.evaluate((node) => getComputedStyle(node, '::before').boxShadow),
+      ).toContain('1px');
+      await expect(tones.getByRole('radio', { checked: true })).not.toHaveCSS(
         'background-color',
         'rgba(0, 0, 0, 0)',
       );
@@ -112,13 +116,16 @@ test('display options support keyboard navigation and switches persist on mobile
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const settings = page.locator('#settingsPage');
   await settings.locator('.settings-nav [data-section="display"]').click();
-  const options = settings.locator('[data-slot="toggle-group"]').first().getByRole('button');
+  const options = settings
+    .locator('[data-slot="toggle-group"][aria-label="Text size"]')
+    .getByRole('radio');
   await options.first().focus();
   await page.keyboard.press('ArrowRight');
   await expect(options.nth(1)).toBeFocused();
   await page.keyboard.press('ArrowRight');
+  await expect(options.nth(2)).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(options.nth(2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(options.nth(2)).toHaveAttribute('aria-checked', 'true');
   const grid = settings.getByRole('switch');
   const before = await grid.isChecked();
   await grid.click();

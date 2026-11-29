@@ -114,7 +114,6 @@ export function LibraryToolbar({
           <div className="library-toolbar-divider" />
           <PageViewToggle
             className="library-view-switcher"
-            itemClassName="library-view-btn"
             value={viewMode}
             onChange={onViewModeChange}
             ariaLabel={i18n('library.viewMode', 'View mode')}

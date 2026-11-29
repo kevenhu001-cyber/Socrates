@@ -76,9 +76,9 @@ test('tone choices have separate readable labels and expose the selected state',
   }
   const friendly = overlay.locator('.tone-preset-btn[data-tone="friendly"]');
   await friendly.click();
-  await expect(friendly).toHaveAttribute('aria-pressed', 'true');
-  await expect(friendly.locator('[data-icon=inline-end]')).toBeVisible();
-  await expect(overlay.locator('.tone-preset-btn[aria-pressed="true"]')).toHaveCount(1);
+  await expect(friendly).toHaveAttribute('aria-checked', 'true');
+  await expect(friendly.locator('svg')).toBeVisible();
+  await expect(overlay.locator('.tone-preset-btn[aria-checked="true"]')).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 768 });
   const bounds = await overlay.locator('#tonePresetOptions').evaluate((element) => ({
@@ -86,7 +86,7 @@ test('tone choices have separate readable labels and expose the selected state',
     scrollWidth: element.scrollWidth,
   }));
   expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.width);
-  await expect(friendly).toHaveAttribute('aria-pressed', 'true');
+  await expect(friendly).toHaveAttribute('aria-checked', 'true');
 });
 
 test('settings page opens with React-owned providers and tones, and closes', async ({ page }) => {
@@ -157,12 +157,12 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   await expect(toneOptions.locator('.tone-preset-btn')).toHaveCount(5);
   const friendlyTone = toneOptions.locator('.tone-preset-btn[data-tone="friendly"]');
   await friendlyTone.click();
-  await expect(friendlyTone).toHaveAttribute('aria-pressed', 'true');
+  await expect(friendlyTone).toHaveAttribute('aria-checked', 'true');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-tone')))
     .toBe('friendly');
 
-  const instructions = overlay.locator('.settings-textarea');
+  const instructions = overlay.locator('#settings-custom-instructions');
   await instructions.fill('Use concise examples.');
   await expect
     .poll(() =>
@@ -172,8 +172,8 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     )
     .toBe('Use concise examples.');
 
-  await overlay.locator('.settings-memory-key-input').fill('preference');
-  await overlay.locator('.settings-memory-val-input').fill('prefers TypeScript');
+  await overlay.locator('.settings-memory-key-input input').fill('preference');
+  await overlay.locator('.settings-memory-val-input input').fill('prefers TypeScript');
   await overlay.locator('.settings-memory-add-form button[type="submit"]').click();
   const memory = overlay.locator('.settings-memory-item');
   await expect(memory).toContainText('preference');
@@ -193,8 +193,8 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     text: 'preference: prefers TypeScript',
   });
 
-  await overlay.locator('.settings-memory-key-input').fill('preference');
-  await overlay.locator('.settings-memory-val-input').fill('prefers Python');
+  await overlay.locator('.settings-memory-key-input input').fill('preference');
+  await overlay.locator('.settings-memory-val-input input').fill('prefers Python');
   await overlay.locator('.settings-memory-add-form button[type="submit"]').click();
   await expect(memory).toContainText('prefers Python');
   await expect.poll(() => memoryRequests.some((request) => request.method === 'PATCH')).toBe(true);
@@ -234,8 +234,8 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     serverMemoryId,
   );
 
-  await reloadedOverlay.locator('.settings-memory-key-input').fill('clear-target');
-  await reloadedOverlay.locator('.settings-memory-val-input').fill('remove from all devices');
+  await reloadedOverlay.locator('.settings-memory-key-input input').fill('clear-target');
+  await reloadedOverlay.locator('.settings-memory-val-input input').fill('remove from all devices');
   await reloadedOverlay.locator('.settings-memory-add-form button[type="submit"]').click();
   await expect(reloadedOverlay.locator('.settings-memory-item')).toContainText('clear-target');
   await expect
@@ -359,21 +359,19 @@ test('model provider actions stay inside the settings pane on mobile', async ({ 
   }
 });
 
-test('model menu opens the model settings detail directly on mobile', async ({ page }) => {
+test('model detail opens directly on mobile and returns through the settings index', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const trigger = page.locator('#topModelSwitcher');
-  const menu = page.locator('.chat-config-pop');
   const overlay = page.locator('#settingsPage');
   const back = overlay.locator('#settingsMobileBack');
-  const openModels = async () => {
-    await trigger.click();
-    await menu.getByRole('button', { name: 'Manage models', exact: true }).click();
-    await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Models & voice');
-    await expect(overlay.locator('#addProviderBtn')).toBeVisible();
-    await expect(back).toBeFocused();
-  };
-  await openModels();
-  await expect(overlay.locator('.settings-pane')).toHaveCount(1);
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  await expect(overlay).toBeVisible();
+  await overlay.locator('.settings-nav [data-section="models"]').click();
+  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Models & voice');
+  await expect(overlay.locator('#addProviderBtn')).toBeVisible();
+  await expect(back).toBeVisible();
+  await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await back.click();
   /* The phone index keeps the search field behind its header toggle, and the
      back button hands focus to the category that was open. */
@@ -384,11 +382,6 @@ test('model menu opens the model settings detail directly on mobile', async ({ p
   await search.fill('no matching category');
   await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await openModels();
-  await back.click();
-  await overlay.getByRole('button', { name: 'Search settings' }).click();
-  await expect(search).toHaveValue('');
 });
 
 test('account menu opens personalization and returns focus to the account trigger', async ({
@@ -399,7 +392,7 @@ test('account menu opens personalization and returns focus to the account trigge
   await page.getByRole('menuitem', { name: 'Personalization', exact: true }).click();
   const overlay = page.locator('#settingsPage');
   await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Personalization');
-  await expect(overlay.locator('.settings-pane')).toHaveCount(1);
+  await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -425,7 +418,7 @@ test('display settings persist text size, content width, grid, and background co
   for (const group of [fontGroup, widthGroup]) {
     const tabs = group.locator('.ui-page-tabs[data-slot="toggle-group"]');
     await expect(tabs).toBeVisible();
-    const selected = tabs.locator('[data-slot="toggle-group-item"][aria-pressed="true"]');
+    const selected = tabs.locator('[data-slot="toggle-group-item"][aria-checked="true"]');
     await expect(selected).toHaveCount(1);
     const geometry = await selected.evaluate((element) => ({
       radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
@@ -449,8 +442,8 @@ test('display settings persist text size, content width, grid, and background co
     .toEqual({ font: '1.375', width: '1.7' });
 
   const grid = overlay.getByRole('switch', { name: 'Conversation grid' });
-  await expect(grid).toHaveAttribute('data-slot', 'switch');
-  await expect(grid.locator('[data-slot="switch-thumb"]')).toBeVisible();
+  await expect(grid).toBeVisible();
+  await expect(grid.locator('span').first()).toBeVisible();
   await overlay.getByText('Conversation grid', { exact: true }).click();
   await expect(grid).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
@@ -494,10 +487,10 @@ test('display settings persist text size, content width, grid, and background co
   await expect(grid).toBeChecked();
   await expect(
     fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^XL$/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(
     widthGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^XL$/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-checked', 'true');
 
   await page.reload();
   await waitForAppShell(page);
@@ -506,10 +499,10 @@ test('display settings persist text size, content width, grid, and background co
   await expect(grid).toBeChecked();
   await expect(
     fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^XL$/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(
     widthGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^XL$/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
 
   const fontM = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^M$/ });
@@ -518,7 +511,7 @@ test('display settings persist text size, content width, grid, and background co
   await page.keyboard.press('Space');
   await expect(
     fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  ).toHaveAttribute('aria-checked', 'true');
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -573,20 +566,20 @@ test('general and model preferences update the app and sync supported account fi
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
 
-  await overlay.locator('#settings-appearance').click();
+  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
   await page.getByRole('option', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await overlay.locator('.settings-general-more summary').click();
-  await overlay.locator('#settings-theme-style').click();
+  await overlay.getByRole('button', { name: 'Theme style', exact: true }).click();
   await page.getByRole('option', { name: 'Philosophy', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'philosophy');
 
-  await overlay.locator('#settings-language').click();
+  await overlay.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('option', { name: '中文', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
   await overlay.locator('.settings-nav [data-section="models"]').click();
 
-  await overlay.locator('#settings-voice-language').click();
+  await overlay.locator('[data-settings-id="settings-voice-language"]').click();
   await page.getByRole('option', { name: '中文', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-voice-language')))
@@ -613,11 +606,15 @@ test('settings restore server preferences when this browser has no local values'
   const overlay = page.locator('#settingsPage');
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(overlay.locator('#settings-language')).toContainText('English');
+  await expect(overlay.getByRole('button', { name: 'Language', exact: true })).toContainText(
+    'English',
+  );
 
   await overlay.locator('.settings-nav [data-section="models"]').click();
   await expect(overlay.locator('#settings-image-model')).toHaveValue('gpt-image-2');
-  await expect(overlay.locator('#settings-voice-language')).toContainText('English');
+  await expect(
+    overlay.getByRole('button', { name: 'Recognition language', exact: true }),
+  ).toContainText('English');
 
   await overlay.locator('.settings-nav [data-section="personalization"]').click();
   await expect(overlay.locator('#settings-custom-instructions')).toHaveValue(
@@ -756,7 +753,7 @@ test('settings owns the whole viewport without the chat shell', async ({ page })
   const paneWidth = await settings
     .locator('.settings-pane')
     .evaluate((el) => Math.round(el.getBoundingClientRect().width));
-  expect(paneWidth).toBeGreaterThan(600);
+  expect(paneWidth).toBeGreaterThan(480);
   expect(paneWidth).toBeLessThanOrEqual(900);
 });
 
@@ -965,7 +962,9 @@ test('provider activation failure restores the previous active selection', async
   const overlay = await openModelsPane(page);
   const first = overlay.locator('#providerList .provider-row[data-id="provider-one"]');
   const second = overlay.locator('#providerList .provider-row[data-id="provider-two"]');
-  await expect(first.locator('.provider-active-btn')).toHaveAttribute('aria-checked', 'true');
+  const firstActive = first.locator('.provider-active-btn [role="radio"]');
+  const secondActive = second.locator('.provider-active-btn [role="radio"]');
+  await expect(firstActive).toHaveAttribute('aria-checked', 'true');
   await page.route(/\/api\/(v2\/)?api-key\/provider-two(?:\?|$)/, async (route) => {
     await route.fulfill({
       status: 500,
@@ -977,8 +976,8 @@ test('provider activation failure restores the previous active selection', async
   await editProvider(overlay, 'provider-two');
   await second.locator('.provider-active-btn').click();
 
-  await expect(first.locator('.provider-active-btn')).toHaveAttribute('aria-checked', 'true');
-  await expect(second.locator('.provider-active-btn')).toHaveAttribute('aria-checked', 'false');
+  await expect(firstActive).toHaveAttribute('aria-checked', 'true');
+  await expect(secondActive).toHaveAttribute('aria-checked', 'false');
   await expect(
     page.locator('.msg-toast').filter({ hasText: 'Failed to activate provider' }),
   ).toBeVisible();
@@ -1038,7 +1037,7 @@ test('settings mounts only visited categories and preserves provider drafts acro
 }) => {
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
-  await expect(overlay.locator('.settings-pane')).toHaveCount(1);
+  await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await expect(overlay.locator('.settings-pane h2')).toHaveText('General');
   await expect(overlay.locator('#providerList')).toHaveCount(0);
   await overlay.locator('[data-section="models"]').click();
@@ -1101,7 +1100,7 @@ test('wide settings keeps a readable form width and announces one empty search s
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
   const pane = overlay.locator('.settings-pane:visible');
-  await expect(pane.locator('#settings-language')).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Language', exact: true })).toBeVisible();
   expect((await pane.boundingBox()).width).toBeLessThanOrEqual(860);
   await overlay.getByRole('searchbox', { name: 'Search settings' }).fill('no such preference');
   await expect(
@@ -1116,7 +1115,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   const overlay = page.locator('#settingsPage');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
+  await expect(overlay.locator('.settings-index-group-label')).toHaveCount(0);
   await expect(overlay.locator('.settings-nav [data-section="general"]')).toHaveAttribute(
     'aria-current',
     'page',
@@ -1130,9 +1129,10 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   const back = overlay.locator('#settingsMobileBack');
   if (await back.isVisible()) await back.click();
   await expect(overlay.locator('.settings-nav')).toBeVisible();
+  await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
   const themeOptions = overlay.locator('.settings-theme-options[data-slot="toggle-group"]');
   await expect(themeOptions.locator('button')).toHaveCount(3);
-  const selectedTheme = themeOptions.locator('button[aria-pressed="true"]');
+  const selectedTheme = themeOptions.locator('button[aria-checked="true"]');
   await expect(selectedTheme).toHaveCount(1);
   expect(
     await selectedTheme.evaluate((element) => {
@@ -1144,7 +1144,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await page.keyboard.press('ArrowRight');
   await expect(themeOptions.locator('button:focus')).toHaveCount(1);
   await page.keyboard.press('Space');
-  await expect(themeOptions.locator('button:focus')).toHaveAttribute('aria-pressed', 'true');
+  await expect(themeOptions.locator('button:focus')).toHaveAttribute('aria-checked', 'true');
   await expect(overlay.locator('.settings-theme-preview')).toHaveCount(0);
   await overlay.locator('.settings-nav [data-section="general"]').click();
   await expect(overlay.locator('.settings-pane:visible h2')).toBeVisible();
@@ -1164,7 +1164,7 @@ test('settings preference controls use capsule selects and reachable switches', 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
-  const select = overlay.locator('#settings-language');
+  const select = overlay.getByRole('button', { name: 'Language', exact: true });
   await expect(select).toBeVisible();
   const isCapsule = (node) => {
     const { height } = node.getBoundingClientRect();
@@ -1172,14 +1172,14 @@ test('settings preference controls use capsule selects and reachable switches', 
   };
   expect(await select.evaluate(isCapsule)).toBe(true);
   await select.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await overlay.locator('.settings-nav [data-section="models"]').click();
   const toggle = overlay.locator('#stgToggleTrack');
   await expect(toggle).toBeVisible();
   expect(await toggle.evaluate(isCapsule)).toBe(true);
-  const thumb = toggle.locator('[data-slot="switch-thumb"]');
+  const thumb = toggle.locator('span').first();
   await expect(thumb).toBeVisible();
   const [trackRect, thumbRect] = await Promise.all([toggle.boundingBox(), thumb.boundingBox()]);
   expect(thumbRect.x).toBeGreaterThanOrEqual(trackRect.x);

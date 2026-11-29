@@ -27,6 +27,7 @@ export function PageTabs<T extends string>({
   return (
     <SegmentedControl
       className={cn('ui-page-tabs', className)}
+      data-slot="toggle-group"
       value={value}
       size="sm"
       pill
@@ -36,8 +37,8 @@ export function PageTabs<T extends string>({
       }}
     >
       {items.map((item) => (
-        <SegmentedControl.Option key={item.value} value={item.value}>
-          <span className="ui-page-tab">{item.label}</span>
+        <SegmentedControl.Option key={item.value} value={item.value} data-slot="toggle-group-item">
+          {item.label}
         </SegmentedControl.Option>
       ))}
     </SegmentedControl>
@@ -52,7 +53,6 @@ export function PageViewToggle({
   gridLabel,
   listLabel,
   className,
-  itemClassName,
   gridI18nKey,
   listI18nKey,
 }: {
@@ -62,13 +62,13 @@ export function PageViewToggle({
   gridLabel: string;
   listLabel: string;
   className?: string;
-  itemClassName?: string;
   gridI18nKey?: string;
   listI18nKey?: string;
 }) {
   return (
     <SegmentedControl
       className={cn('ui-page-tabs ui-page-view-toggle', className)}
+      data-slot="toggle-group"
       value={value}
       size="sm"
       pill
@@ -77,21 +77,21 @@ export function PageViewToggle({
         if (next === 'grid' || next === 'list') onChange(next);
       }}
     >
-      <SegmentedControl.Option value="grid" aria-label={gridLabel}>
-        <span
-          className={cn('ui-page-tab inline-flex items-center justify-center', itemClassName)}
-          data-i18n-aria={gridI18nKey}
-        >
-          <LayoutGrid aria-hidden="true" size={15} />
-        </span>
+      <SegmentedControl.Option
+        value="grid"
+        aria-label={gridLabel}
+        data-slot="toggle-group-item"
+        data-i18n-aria={gridI18nKey}
+      >
+        <LayoutGrid aria-hidden="true" size={15} />
       </SegmentedControl.Option>
-      <SegmentedControl.Option value="list" aria-label={listLabel}>
-        <span
-          className={cn('ui-page-tab inline-flex items-center justify-center', itemClassName)}
-          data-i18n-aria={listI18nKey}
-        >
-          <List aria-hidden="true" size={15} />
-        </span>
+      <SegmentedControl.Option
+        value="list"
+        aria-label={listLabel}
+        data-slot="toggle-group-item"
+        data-i18n-aria={listI18nKey}
+      >
+        <List aria-hidden="true" size={15} />
       </SegmentedControl.Option>
     </SegmentedControl>
   );

@@ -147,6 +147,11 @@ function setEffectiveThemeMode(mode: ThemeMode) {
   const html = document.documentElement;
   html.setAttribute('data-mode', mode);
   html.style.colorScheme = mode;
+  /* @openai/apps-sdk-ui keys its palette on data-theme="light|dark", but the
+     document's data-theme carries the visual style (socrates|philosophy).
+     Mirror the effective mode onto <body> so SDK controls and their portals
+     inherit the matching palette. */
+  if (document.body) document.body.setAttribute('data-theme', mode);
   syncMermaidTheme(mode);
   syncBrowserChromeColor(mode);
 }

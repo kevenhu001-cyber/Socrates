@@ -1205,7 +1205,7 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
   }
-  .settings-theme-options .ui-page-tab {
+  .settings-theme-options [data-slot='toggle-group-item'] {
     min-width: 0;
     padding-inline: var(--ui-space-xs);
     white-space: normal;
@@ -1269,11 +1269,11 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
   background: var(--ui-bg-hover);
 }
 
-.settings-page .settings-math-switch[aria-checked='true'] {
+.settings-page .settings-math-switch [role='switch'][aria-checked='true'] {
   background: var(--ui-toggle-confirmed);
 }
 
-.settings-page .settings-math-switch[aria-checked='true'] [data-slot='switch-thumb'] {
+.settings-page .settings-math-switch [role='switch'][aria-checked='true'] span {
   background: hsl(var(--always-white));
 }
 

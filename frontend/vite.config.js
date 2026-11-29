@@ -145,6 +145,43 @@ function createPdfjsRuntimeAssetsPlugin() {
   };
 }
 
+/* Vite 8/Rolldown can attach a lazy component's CSS to a shared chunk and
+   leave the dynamic import's preload deps empty, so the stylesheet is emitted
+   but never requested (the @openai/apps-sdk-ui v3 components are the current
+   case). Link every CSS asset the document does not reference yet using the
+   same non-blocking media=print swap as the app's own deferred slices, so the
+   cascade order is unchanged and no stylesheet can be silently orphaned. */
+function createDeferredCssLinksPlugin() {
+  return {
+    name: 'deferred-css-links',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const html = bundle['index.html'];
+      if (!html || html.type !== 'asset') return;
+      const source = String(html.source);
+      const linked = new Set(
+        [...source.matchAll(/href="\/?(assets\/[^"]+\.css)"/g)].map((match) => match[1]),
+      );
+      const missing = Object.values(bundle)
+        .filter(
+          (item) =>
+            item.type === 'asset' && item.fileName.endsWith('.css') && !linked.has(item.fileName),
+        )
+        .map((item) => item.fileName)
+        .sort();
+      if (!missing.length) return;
+      const links = missing
+        .map(
+          (file) =>
+            `<link rel="stylesheet" href="/${file}" media="print" onload="this.media='all'">`,
+        )
+        .join('\n');
+      html.source = source.replace('</head>', `${links}\n</head>`);
+    },
+  };
+}
+
 /* P_perf-strip-html-comments — index.html carries ~16 KB of developer
    documentation in HTML comments. The source keeps every one of them (they
    explain why the boot shell is shaped the way it is), but the shipped
@@ -241,6 +278,21 @@ export default defineConfig({
             if (decl.prop === 'src' && decl.value.includes('.woff')) {
               decl.value = decl.value.replace(/,\s*url\([^)]+\.woff\)\s*format\([^)]+\)/g, '');
             }
+          },
+        },
+        {
+          /* The UI SDK bundles its own KaTeX copy whose @font-face rules point
+             at cdn.openai.com, which our font-src 'self' CSP blocks. The app
+             ships the same faces locally with katex.min.css, so drop only the
+             remote declarations and keep the math CSS. */
+          postcssPlugin: 'strip-remote-katex-fonts',
+          AtRule(atRule) {
+            if (atRule.name !== 'font-face') return;
+            let remote = false;
+            atRule.walkDecls('src', (decl) => {
+              if (decl.value.includes('cdn.openai.com')) remote = true;
+            });
+            if (remote) atRule.remove();
           },
         },
       ],
@@ -536,6 +588,7 @@ export default defineConfig({
       forceAuthBypass: process.env.FORCE_LOCAL_AUTH_BYPASS === '1',
     }),
     createStripHtmlCommentsPlugin(),
+    createDeferredCssLinksPlugin(),
     createPdfjsRuntimeAssetsPlugin(),
     createPrecompressedAssetsPlugin(),
     createEntryGraphPlugin(),

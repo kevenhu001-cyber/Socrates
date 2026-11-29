@@ -168,8 +168,18 @@
   background: var(--ui-bg-panel);
 }
 
-.ui-page-tab[data-slot='toggle-group-item'],
+/* The app paints the selected option itself, so the SDK's sliding thumb would
+   double the highlight and its JS measurement runs before fonts settle. */
+.ui-page-tabs[data-slot='toggle-group'] > div:first-child {
+  display: none;
+}
+
+[data-slot='toggle-group-item'],
 .ui-page-tab[data-slot='tabs-trigger'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
   height: var(--ui-control-sm);
   min-height: 0;
   padding: 0 var(--ui-space-md);
@@ -182,13 +192,13 @@
   box-shadow: none;
 }
 
-.ui-page-tab[data-slot='toggle-group-item']:hover,
+[data-slot='toggle-group-item']:hover,
 .ui-page-tab[data-slot='tabs-trigger']:hover {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
 }
 
-.ui-page-tab[data-slot='toggle-group-item']:is([aria-pressed='true'], [data-state='on'], .active),
+[data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active),
 .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
   background: var(--ui-bg-segment-active);
   color: var(--ui-text-primary);
@@ -206,7 +216,7 @@
   background: transparent;
 }
 
-.ui-page-view-toggle .ui-page-tab[data-slot='toggle-group-item'] {
+.ui-page-view-toggle [data-slot='toggle-group-item'] {
   display: grid;
   place-items: center;
   width: var(--ui-control-desktop);
@@ -215,13 +225,13 @@
   color: var(--ui-text-primary);
 }
 
-.ui-page-view-toggle .ui-page-tab > svg {
+.ui-page-view-toggle [data-slot='toggle-group-item'] svg {
   width: 18px;
   height: 18px;
 }
 
 @media (max-width: 768px) {
-  .ui-page-view-toggle .ui-page-tab[data-slot='toggle-group-item'] {
+  .ui-page-view-toggle [data-slot='toggle-group-item'] {
     width: var(--ui-control-touch);
     height: var(--ui-control-touch);
   }
@@ -649,7 +659,7 @@
     min-height: var(--ui-control-touch);
   }
 
-  .ui-page-tab[data-slot='toggle-group-item'],
+  [data-slot='toggle-group-item'],
   .ui-page-tab[data-slot='tabs-trigger'] {
     min-height: var(--ui-control-touch);
     height: auto;

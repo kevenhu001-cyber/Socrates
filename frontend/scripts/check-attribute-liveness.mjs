@@ -76,6 +76,7 @@ const VENDOR_ATTRIBUTES = new Set([
   'data-press',
   'data-checked',
   'data-unchecked',
+  'data-radix-popper-content-wrapper',
 ]);
 
 function walk(dir, out = []) {

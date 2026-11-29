@@ -302,6 +302,18 @@
   display: none;
 }
 
+/* Radix portals SDK menus without a stacking rung; the settings sheet and
+   other fixed surfaces otherwise paint over the option list. Radix writes an
+   inline z-index: auto on the wrapper, so lift the portal span instead. */
+body > span:has(> [data-radix-popper-content-wrapper]) {
+  position: relative;
+  z-index: var(--ui-z-popover);
+}
+
+[data-radix-popper-content-wrapper] {
+  z-index: var(--ui-z-popover);
+}
+
 .cmd-k-modal {
   width: min(640px, 92vw);
   max-height: 60vh;

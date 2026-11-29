@@ -2,6 +2,10 @@ import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import type { ShareVisibility } from '../../legacy/shareState.ts';
 import { shareText } from './shareText';
 
+/* The SDK forwards unknown props to Radix but omits `orientation` from its
+   public type; a vertical group still needs Up/Down to move the selection. */
+const verticalKeyboard = { orientation: 'vertical' as const };
+
 export function ShareVisibilityOptions({
   visibility,
   onSelect,
@@ -30,10 +34,9 @@ export function ShareVisibilityOptions({
 
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="sr-only">
-        {shareText('share.visibilityLabel', 'Link visibility')}
-      </legend>
+      <legend className="sr-only">{shareText('share.visibilityLabel', 'Link visibility')}</legend>
       <RadioGroup
+        {...verticalKeyboard}
         direction="col"
         className="share-visibility flex flex-col gap-2"
         aria-label={shareText('share.visibilityLabel', 'Link visibility')}

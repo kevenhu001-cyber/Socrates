@@ -210,22 +210,22 @@ for (const mode of ['dark', 'light']) {
     expect(title.x + title.width / 2).toBeCloseTo(195, 0);
     await expect(settings.locator('.settings-index-identity')).toContainText('smoke@example.test');
     await expect(settings.locator('.settings-index-group')).toHaveCount(3);
-    const appearance = settings.getByRole('group', { name: '颜色模式' });
-    await expect(appearance.getByRole('button')).toHaveCount(3);
+    const appearance = settings.getByRole('radiogroup', { name: '颜色模式' });
+    await expect(appearance.getByRole('radio')).toHaveCount(3);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-settings.png`,
     });
     const nextMode = mode === 'light' ? 'dark' : 'light';
-    const nextTheme = appearance.getByRole('button', {
+    const nextTheme = appearance.getByRole('radio', {
       name: nextMode === 'light' ? '浅色' : '深色',
     });
     await nextTheme.click();
-    await expect(nextTheme).toHaveAttribute('aria-pressed', 'true');
+    await expect(nextTheme).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-mode', nextMode);
     await page.emulateMedia({ colorScheme: mode });
-    const systemTheme = appearance.getByRole('button', { name: '跟随系统' });
+    const systemTheme = appearance.getByRole('radio', { name: '跟随系统' });
     await systemTheme.click();
-    await expect(systemTheme).toHaveAttribute('aria-pressed', 'true');
+    await expect(systemTheme).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system');
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
     await settings.getByRole('button', { name: '搜索设置' }).click();
@@ -254,7 +254,9 @@ for (const mode of ['dark', 'light']) {
 
     await openNav(page, 'navLibrary');
     await expect(page.locator('.library-row')).toHaveCount(FILES.length);
-    const selectedView = page.locator('.library-view-btn[aria-pressed="true"]');
+    const selectedView = page.locator(
+      '.ui-page-view-toggle [data-slot="toggle-group-item"][aria-checked="true"]',
+    );
     expect(await selectedView.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('999px');
     const primary = page.locator('.library-new-pill');
     await expect(primary).toHaveAttribute('aria-expanded', 'false');
