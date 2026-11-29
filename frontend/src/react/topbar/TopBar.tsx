@@ -90,7 +90,7 @@ function anchor(id: string): HTMLElement | null {
 
 /* ── Left: sidebar toggle · model switcher · tutor pill · exam title ───── */
 
-function SidebarToggle({ conversationActive }: { conversationActive: boolean }) {
+function SidebarToggle() {
   const isOpen = useSidebarStore((snapshot) => snapshot.isOpen);
   const isMobile = useMobileViewport();
   const labelKey = isMobile
@@ -132,7 +132,7 @@ function SidebarToggle({ conversationActive }: { conversationActive: boolean }) 
       style={{ display: isMobile ? (isOpen ? 'none' : undefined) : 'none' }}
       onClick={() => toggleSidebar()}
     >
-      <Icon name={conversationActive ? 'menuCompact' : 'panel'} size={20} />
+      <Icon name="panel" size={20} />
       <span className="mobile-sidebar-status" aria-hidden="true" />
     </Button>
   );
@@ -282,7 +282,7 @@ function TopBarLeft({
 }) {
   return (
     <div className="top-bar-left">
-      <SidebarToggle conversationActive={conversationActive} />
+      <SidebarToggle />
       <WebUiTheme>
         <span className="mobile-newchat-btn" data-topbar-slot="new-chat">
           <TopBarAction
