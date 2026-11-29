@@ -77,7 +77,9 @@ for (const width of [320, 390, 430]) {
     await page.goto('/');
     await waitForAppShell(page);
     async function open(id, selector) {
-      await page.locator('#sidebarOpenBtn').tap();
+      /* Directory pages hide the chat top bar and carry the drawer toggle in
+         their own header row (2026-11-29 reference). */
+      await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().tap();
       /* 2026-11-29 reference: phone destinations live in the drawer's icon
          rail; 项目 stays a panel row. */
       const rail = {
@@ -145,7 +147,7 @@ for (const width of [320, 390, 430]) {
     await expect(task.locator('.task-inline-action').first()).toBeHidden();
     await capture('scheduled');
     await task.locator('.task-more-btn').tap();
-    const taskMenu = page.locator('.task-action-menu[role="menu"]');
+    const taskMenu = page.getByRole('menu');
     await expect(taskMenu).toBeInViewport();
     await expect(taskMenu.getByRole('menuitem')).toHaveCount(3);
     await page.keyboard.press('Escape');

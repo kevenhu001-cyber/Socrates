@@ -1090,6 +1090,18 @@ body.workspace-active #appShell .ui-page-card.project-card {
     .ui-page-frame:has([data-page-header-variant='default']) {
     padding-top: 0;
   }
+  /* …and the 36px "+" disc sits on the title's centre line, not the row top. */
+  html:is(
+      [data-main-view='libraryPanel'],
+      [data-main-view='spacesPanel'],
+      [data-main-view='pluginsPanel'],
+      [data-main-view='scheduledPanel']
+    )
+    #appShell
+    .ui-page-header[data-page-header-variant='default']
+    .ui-page-actions {
+    align-self: center;
+  }
   #appShell .ui-page-header[data-page-header-variant='default'] {
     display: flex;
     align-items: center;
