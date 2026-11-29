@@ -86,12 +86,21 @@ for (const theme of ['light', 'dark']) {
     });
     await expect(page.locator('#topModelSwitcher')).toBeHidden();
     await page.locator('#sidebarOpenBtn').click();
+    /* 2026-11-29 reference: a 50px icon rail plus the panel, 326px in all. */
     await expect
       .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).width))
-      .toBe(312);
+      .toBe(326);
     await expect
       .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
       .toBe(0);
+    const rail = await page
+      .locator('.sidebar-rail-btn[data-rail]:visible')
+      .evaluateAll((nodes) =>
+        nodes
+          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map((node) => node.dataset.rail),
+      );
+    expect(rail).toEqual(['home', 'library', 'scheduled', 'plugins', 'more']);
     const order = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) =>
@@ -99,16 +108,13 @@ for (const theme of ['light', 'dark']) {
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((node) => node.id),
       );
-    expect(order).toEqual([
-      'navProjects',
-      'navLibrary',
-      'navScheduled',
-      'navPlugins',
-      'navSites',
-      'navMore',
-    ]);
-    /* New chat and search are drawer chrome on a phone, not nav rows. */
-    await expect(page.locator('.sidebar-mobile-new-chat')).toBeInViewport();
+    /* The panel keeps 新聊天 and 项目; destinations live in the rail. */
+    expect(order).toEqual(['navNew', 'navProjects']);
+    /* The old bottom 「聊天」 pill duplicated 新聊天 and is gone; the avatar
+       moved from the panel's account row to the foot of the rail. */
+    await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
+    await expect(page.locator('#sidebarUserRow .user-avatar')).toHaveCount(0);
+    await expect(page.locator('.sidebar-rail .user-avatar')).toBeVisible();
     await expect(page.locator('#sidebarSearchBtn')).toBeVisible();
     const projects = await page.locator('#navProjects').boundingBox();
     const create = await page.locator('.sidebar-project-create').boundingBox();

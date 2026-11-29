@@ -20,7 +20,7 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
   const checkStacked = async () => {
     await expect(frame).toHaveAttribute('data-expanded', 'true');
     await expect(frame).toHaveCSS('height', '86px');
-    await expect(frame).toHaveCSS('border-radius', '32px');
+    await expect(frame).toHaveCSS('border-radius', '28px');
     const compact = await frame.boundingBox();
     const hostBox = await host.boundingBox();
     expect(compact.width).toBeLessThanOrEqual(hostBox.width + 1);
@@ -29,7 +29,9 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
     const [plus, action] = await Promise.all([tools.boundingBox(), primary.boundingBox()]);
     expect(editorBox.y + editorBox.height).toBeLessThan(plus.y);
     expect(plus.y).toBeCloseTo(action.y, 0);
-    await expect(mic).toHaveCount(0);
+    /* 2026-11-29 reference: the microphone stays beside the send disc on an
+       empty draft (the 11-26 voice disc that hid it is retired). */
+    await expect(mic).toBeVisible();
     return compact;
   };
 
@@ -51,7 +53,7 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
   await expect(editor).toBeFocused();
   await expect(host.locator('[data-composer-control=effort]')).toBeVisible();
   await expect(frame).toHaveCSS('height', '86px');
-  await expect(frame).toHaveCSS('border-radius', '32px');
+  await expect(frame).toHaveCSS('border-radius', '28px');
   const expanded = await frame.boundingBox();
   expect(mid.width).toBeCloseTo(compact.width, 0);
   expect(expanded.width).toBeCloseTo(compact.width, 0);
@@ -73,10 +75,11 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
   await editor.press('ControlOrMeta+a');
   await editor.press('Backspace');
   await expect(editor).toBeEmpty();
-  /* 2026-11-26 reference: an empty draft turns the primary into the blue voice
-     disc (waveform, starts dictation) instead of a disabled send arrow. */
-  await expect(primary).toHaveAttribute('data-voice', 'true');
-  await expect(primary).toBeEnabled();
+  /* 2026-11-29 reference: an empty draft shows the muted (disabled) send
+     arrow beside the microphone; the 11-26 voice disc is retired. */
+  await expect(primary).toHaveAttribute('data-voice', 'false');
+  await expect(primary).toBeDisabled();
+  await expect(mic).toBeVisible();
   await editor.evaluate((node) => node.blur());
   await checkStacked();
 
@@ -148,8 +151,12 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(page.locator('#mobileMode')).toHaveCount(0);
   await expect(page.locator('#topModeSwitch')).toBeHidden();
   await expect(composer.locator('#composerMicBtn')).toBeVisible();
-  await expect(composer.locator('#composerPrimaryBtn')).toHaveAttribute('aria-label', '语音输入');
-  await expect(composer.locator('#composerPrimaryBtn [data-ui-icon=waveform]')).toHaveCount(1);
+  /* 2026-11-29 reference: the empty primary is the muted send arrow; voice
+     input is the microphone beside it. */
+  await expect(composer.locator('#composerPrimaryBtn')).toHaveAttribute('aria-label', '发送');
+  await expect(composer.locator('#composerPrimaryBtn')).toBeDisabled();
+  await expect(composer.locator('#composerPrimaryBtn [data-ui-icon=waveform]')).toHaveCount(0);
+  await expect(composer.locator('#composerMicBtn')).toHaveAttribute('aria-label', '语音输入');
   await editor.click();
   await expect(composer).toHaveClass(/composer-focused/);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
@@ -227,7 +234,7 @@ for (const width of [320, 360, 430]) {
     const frame = host.locator('[data-composer-frame]');
     const editor = host.locator('.rich-composer-editor');
     await expect(frame).toHaveCSS('height', '86px');
-    await expect(frame).toHaveCSS('border-radius', '32px');
+    await expect(frame).toHaveCSS('border-radius', '28px');
     const idle = await frame.boundingBox();
     await editor.click();
     await expect(frame).toHaveCSS('height', '86px');

@@ -103,7 +103,8 @@ for (const mode of ['dark', 'light']) {
             .evaluate((el) => getComputedStyle(el).backgroundColor),
         ),
       )
-      .toEqual(mode === 'dark' ? [237, 237, 237] : [13, 13, 13]);
+      /* 11-26 / 11-29 references: a draft lights the send disc action blue. */
+      .toEqual(mode === 'dark' ? [59, 111, 214] : [61, 102, 192]);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-color-action.png`,
     });
@@ -113,16 +114,17 @@ for (const mode of ['dark', 'light']) {
     await expect
       .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
       .toBe(0);
-    expect(Math.round((await page.locator('#sidebar').boundingBox()).width)).toBe(312);
-    /* The Android reference uses a separate neutral drawer surface. */
+    /* 2026-11-29 reference: 50px icon rail + panel (326px), on the canvas. */
+    expect(Math.round((await page.locator('#sidebar').boundingBox()).width)).toBe(326);
     expect(
       rgbChannels(
         await page.locator('#sidebar').evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
-    ).toEqual(mode === 'dark' ? [33, 33, 33] : [245, 245, 245]);
-    expect(
-      await page.locator('#sidebar').evaluate((el) => getComputedStyle(el).boxShadow),
-    ).not.toBe('none');
+    ).toEqual(
+      rgbChannels(
+        await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor),
+      ),
+    );
     const searchRow = page.locator('#sidebarSearchRow');
     /* Phones commit the row with display: none so the recents list never
        resizes frame by frame while the drawer opens. */
@@ -132,57 +134,37 @@ for (const mode of ['dark', 'light']) {
     await expect(page.locator('#sidebarSearch')).toBeVisible();
     await page.locator('#sidebarSearchBtn').click();
     await expect(searchRow).toBeHidden();
-    const nav = page.locator('#sidebarNav');
-    const rows = nav.locator('.sidebar-nav-btn:visible');
-    const geometry = await rows.evaluateAll((nodes) =>
-      nodes.map((node) => ({
-        id: node.id,
-        height: node.getBoundingClientRect().height,
-        y: node.getBoundingClientRect().y,
-      })),
-    );
-    for (const row of geometry) expect(row.height).toBe(44);
-    const actualOrder = [...geometry].sort((a, b) => a.y - b.y).map((row) => row.id);
-    expect(actualOrder.indexOf('navLibrary')).toBeLessThan(actualOrder.indexOf('navScheduled'));
-    expect(actualOrder.indexOf('navScheduled')).toBeLessThan(actualOrder.indexOf('navPlugins'));
-    expect(actualOrder.filter((id) => id !== 'navSearch').slice(0, 4)).toEqual([
-      'navProjects',
-      'navLibrary',
-      'navScheduled',
-      'navPlugins',
+    const railOrder = await page
+      .locator('.sidebar-rail-btn[data-rail]:visible')
+      .evaluateAll((nodes) =>
+        nodes
+          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map((node) => ({ key: node.dataset.rail, w: node.getBoundingClientRect().width })),
+      );
+    expect(railOrder.map(({ key }) => key)).toEqual([
+      'home',
+      'library',
+      'scheduled',
+      'plugins',
+      'more',
     ]);
-    expect(actualOrder).not.toContain('navNew');
-    expect(actualOrder).toContain('navSearch');
-    expect(actualOrder).not.toContain('navImages');
-    expect(actualOrder).toEqual(geometry.map(({ id }) => id));
+    for (const { w } of railOrder) expect(w).toBe(36);
+    const panelRows = await page
+      .locator('#sidebarNav .sidebar-nav-btn:visible')
+      .evaluateAll((nodes) => nodes.map((node) => node.id));
+    expect(panelRows).toEqual(['navNew', 'navProjects']);
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
-    expect((await recent.boundingBox()).height).toBe(44);
+    expect((await recent.boundingBox()).height).toBe(36);
     await expect(recent.locator('.recent-item-glyph')).toBeHidden();
     await expect(page.locator('.sidebar-logo [data-part="brand-name"]')).toBeVisible();
     await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
-    const compose = page.locator('.sidebar-mobile-new-chat');
-    const account = page.locator('.sidebar-account-trigger');
-    await expect(compose).toBeInViewport();
+    /* The bottom 「聊天」 pill duplicated 新聊天 and is gone; the account
+       avatar sits at the foot of the rail. */
+    await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
+    await expect(page.locator('#sidebarUserRow .user-avatar')).toHaveCount(0);
+    const account = page.locator('.sidebar-rail .sidebar-account-trigger');
     await expect(account).toBeInViewport();
-    expect((await compose.boundingBox()).x).toBeLessThan((await account.boundingBox()).x);
-    expect(
-      rgbChannels(await compose.evaluate((el) => getComputedStyle(el).backgroundColor)),
-    ).toEqual([47, 99, 233]);
-    await expect(account.locator('.user-identity')).toBeHidden();
-    const searchButton = page.locator('#sidebarSearchBtn');
-    const searchBox = await searchButton.boundingBox();
-    expect(searchBox.width).toBe(44);
-    expect(searchBox.height).toBe(44);
-    expect(
-      await searchButton.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius)),
-    ).toBeGreaterThanOrEqual(22);
-    await expect(page.locator('.recents-search-all')).toBeInViewport();
-    /* The drawer account row uses the same 32px identity mark as the desktop
-       rail (parity/sidebar.css), not the 44px touch target. */
-    const avatar = await page.locator('#sidebarUserRow .user-avatar').boundingBox();
-    expect(avatar.width).toBe(32);
-    expect(avatar.height).toBe(32);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-drawer.png`,
     });
@@ -202,7 +184,7 @@ for (const mode of ['dark', 'light']) {
     await page.keyboard.press('Escape');
     await expect(page.locator('#cmdKOverlay')).toBeHidden();
     await page.locator('#sidebarOpenBtn').click();
-    await page.locator('#sidebarUserRow .sidebar-account-trigger').click();
+    await page.locator('.sidebar-rail .sidebar-account-trigger').click();
     await page.locator('.sidebar-account-menu').getByRole('menuitem', { name: '设置' }).click();
     const settings = page.locator('#settingsPage');
     await expect(settings).toBeVisible();
@@ -243,8 +225,9 @@ for (const mode of ['dark', 'light']) {
     await openNav(page, 'navPlugins');
     await expect(page.locator('.plugin-directory')).toBeVisible();
     await expect(page.locator('#topModelSwitcher')).toBeHidden();
+    /* 2026-11-29 reference: 36px outlined search pill. */
     expect((await page.locator('.plugin-directory-search').boundingBox()).height).toBeCloseTo(
-      44,
+      36,
       1,
     );
     await expect(page.locator('.plugin-directory-search input')).toHaveCSS('font-size', '16px');

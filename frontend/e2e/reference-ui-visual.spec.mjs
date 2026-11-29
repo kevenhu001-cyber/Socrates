@@ -250,9 +250,9 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
       rowIcon: box('.plugin-directory-row .workspace-row-icon'),
     };
   });
-  /* The 2026-11-23 page pass raised the phone directory search to the
-     44px touch rung; tabs/app icons stay at 40px. */
-  expect(pluginGeometry.search?.height).toBeCloseTo(44, 1);
+  /* 2026-11-29 reference: the phone directory search is a 36px outlined
+     pill and the plugin row tile is 36px; the installed strip stays 40px. */
+  expect(pluginGeometry.search?.height).toBeCloseTo(36, 1);
   expect(
     (pluginGeometry.installedLabel?.y ?? 0) + (pluginGeometry.installedLabel?.height ?? 0),
   ).toBeLessThanOrEqual(pluginGeometry.installedIcon?.y ?? 0);
@@ -261,7 +261,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     (pluginGeometry.installedIcon?.y ?? 0) + (pluginGeometry.installedIcon?.height ?? 0),
   );
   expect(pluginGeometry.tabs?.y).toBeLessThan(pluginGeometry.rowIcon?.y ?? 0);
-  expect(pluginGeometry.rowIcon?.width).toBeCloseTo(40, 1);
+  expect(pluginGeometry.rowIcon?.width).toBeCloseTo(36, 1);
   await page.evaluate(() => document.getElementById('navProjects')?.click());
   await expect(page.locator('.projects-directory')).toBeVisible();
   await expect(page.locator('.project-row').filter({ hasText: 'Socrates' })).toBeVisible();

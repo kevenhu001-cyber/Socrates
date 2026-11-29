@@ -785,7 +785,7 @@ test('send button marks the sending beat, then settles on the stop state', async
   expect(pageErrors).toEqual([]);
 });
 
-test('a finished turn leaves the empty voice disc enabled', async ({ page }) => {
+test('a finished turn returns the empty primary to the muted send disc', async ({ page }) => {
   await mockAuthedApp(page);
   await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) =>
     route.fulfill({
@@ -810,8 +810,13 @@ test('a finished turn leaves the empty voice disc enabled', async ({ page }) => 
 
   const primary = page.locator('#composerPrimaryBtn');
   await expect(primary).toHaveAttribute('data-stop', '0');
-  await expect(primary).toHaveAttribute('data-voice', 'true');
-  /* The stop transition used to write disabled from `.active` alone, which
-     disabled the empty-draft voice disc after every turn. */
+  /* 2026-11-29 reference: with nothing to send the primary is the muted send
+     arrow (disabled) and dictation lives on the always-visible microphone. */
+  await expect(primary).toHaveAttribute('data-voice', 'false');
+  await expect(primary).toBeDisabled();
+  await expect(page.locator('#composerMicBtn')).toBeEnabled();
+  /* A new draft must re-enable it: the stop transition must not leave a
+     stale disabled write behind. */
+  await chatInput.fill('Next turn.');
   await expect(primary).toBeEnabled();
 });

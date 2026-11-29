@@ -145,7 +145,8 @@ test('phone home header carries the incognito toggle; new-chat stays out of it',
 
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('#sidebar')).toBeVisible();
-  await page.locator('#navMore').click();
+  /* 2026-11-29 reference: the phone drawer's 更多 lives in the icon rail. */
+  await page.locator('#sidebarRailMore').click();
   const popover = page.locator('#moreNavPopover');
   await expect(popover).toBeVisible();
   const incognitoItem = popover.getByRole('menuitemcheckbox', { name: 'Incognito chat' });
@@ -181,13 +182,16 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   const primary = page.locator('#composerPrimaryBtn');
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
-  await expect(mic).toHaveCount(0);
+  /* 2026-11-29 reference: dictation lives on the always-visible microphone;
+     the empty primary is the muted (disabled) send arrow, not a voice disc. */
+  await expect(mic).toBeVisible();
   await expect(wrap.getByRole('button', { name: 'Voice input', exact: true })).toHaveCount(1);
-  await expect(primary).toHaveAttribute('aria-label', 'Voice input');
+  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
+  await expect(primary).toHaveAttribute('aria-label', 'Send');
   await expect(editor).toHaveCSS('text-align', 'left');
-  await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(1);
-  await expect(primary.locator('.icon-voice')).toHaveCount(0);
-  await expect(primary).toHaveAttribute('data-voice', 'true');
+  await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(0);
+  await expect(primary).toHaveAttribute('data-voice', 'false');
+  await expect(primary).toBeDisabled();
 
   await editor.click();
   const emptyCaret = await editor.evaluate((node) => {
@@ -225,9 +229,10 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   await editor.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
   await editor.press('Backspace');
   expect(await primary.evaluate((button) => button.dataset.ready === 'true')).toBe(false);
-  await expect(primary).toHaveAttribute('data-voice', 'true');
+  await expect(primary).toHaveAttribute('data-voice', 'false');
+  await expect(primary).toBeDisabled();
 
-  await primary.press('Enter');
+  await mic.press('Enter');
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(mic).toBeFocused();
   await expect(mic).toHaveAttribute('aria-pressed', 'true');
@@ -259,7 +264,7 @@ test('desktop dictation keeps the editor and shows the recording timer', async (
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
 
-  await wrap.locator('#composerPrimaryBtn').click();
+  await mic.click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(mic).toHaveAttribute('aria-label', 'Stop voice input');
   const timer = wrap.locator('[data-composer-voice-timer]');
@@ -286,15 +291,18 @@ test('the chat mic uses the same inline recording state', async ({ page }) => {
   const editor = page.locator('#composerRoot .rich-composer-editor');
   await expect(wrap).toBeVisible();
   const mic = wrap.locator('#composerMicBtn');
-  await expect(mic).toHaveCount(0);
+  /* 2026-11-29 reference: dictation lives on the always-visible microphone;
+     the empty primary is the muted (disabled) send arrow, not a voice disc. */
+  await expect(mic).toBeVisible();
   await expect(wrap.getByRole('button', { name: 'Voice input', exact: true })).toHaveCount(1);
-  await expect(primary).toHaveAttribute('aria-label', 'Voice input');
+  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
+  await expect(primary).toHaveAttribute('aria-label', 'Send');
   await expect(editor).toHaveCSS('text-align', 'left');
-  await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(1);
-  await expect(primary.locator('.icon-voice')).toHaveCount(0);
-  await expect(primary).toHaveAttribute('data-voice', 'true');
+  await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(0);
+  await expect(primary).toHaveAttribute('data-voice', 'false');
+  await expect(primary).toBeDisabled();
 
-  await wrap.locator('#composerPrimaryBtn').click();
+  await mic.click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(wrap).toHaveClass(/voice-recording-active/);
   await expect(wrap.locator('.composer-voice-spectrum')).toBeVisible();
@@ -315,7 +323,7 @@ test('canceling while transcribing discards the transcript and releases the mic'
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
 
-  await wrap.locator('#composerPrimaryBtn').click();
+  await mic.click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(mic).toHaveAttribute('aria-pressed', 'true');
 
@@ -328,7 +336,10 @@ test('canceling while transcribing discards the transcript and releases the mic'
   await expect(wrap).not.toHaveClass(/voice-recording-active/);
   await expect(editor).toHaveText('');
   await expect.poll(() => page.evaluate(() => window.__voiceTrackStopped)).toBe(true);
-  await expect(mic).toHaveCount(0);
-  await expect(wrap.locator('#composerPrimaryBtn')).toHaveAccessibleName('Voice input');
-  await expect(wrap.locator('#composerPrimaryBtn')).toBeFocused();
+  /* The microphone stays put and keeps focus; the primary is the muted send
+     arrow again. */
+  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
+  await expect(mic).toBeFocused();
+  await expect(wrap.locator('#composerPrimaryBtn')).toHaveAccessibleName('Send');
+  await expect(wrap.locator('#composerPrimaryBtn')).toBeDisabled();
 });
