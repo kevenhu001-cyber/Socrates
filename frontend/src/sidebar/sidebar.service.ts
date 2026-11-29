@@ -10,12 +10,9 @@ import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
 
 const RECENTS_FILTER_KEY = 'socrates-recents-filter';
 const SIDEBAR_SPATIAL_DURATION_MS = 200;
-const SIDEBAR_CONTENT_ENTER_MS = 160;
-const SIDEBAR_CONTENT_EXIT_MS = 150;
 const SIDEBAR_SPATIAL_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 let mainShiftAnimation: Animation | null = null;
-let sidebarRevealAnimation: Animation | null = null;
 
 function storedRecentsFilter(): string | null {
   try {
@@ -35,9 +32,7 @@ function prefersReducedMotion(): boolean {
 
 function cancelDesktopSidebarMotion(): void {
   mainShiftAnimation?.cancel();
-  sidebarRevealAnimation?.cancel();
   mainShiftAnimation = null;
-  sidebarRevealAnimation = null;
 }
 
 function mainSidebarInset(main: HTMLElement): number {
@@ -59,12 +54,7 @@ function visibleMainOffset(main: HTMLElement | null): number {
  * service only measures the old/new inset and visually carries the main
  * surface across that jump with a transform.
  */
-function animateDesktopSidebarMotion(
-  sidebar: HTMLElement,
-  main: HTMLElement,
-  beforeInset: number,
-  opening: boolean,
-): void {
+function animateDesktopSidebarMotion(main: HTMLElement, beforeInset: number): void {
   if (prefersReducedMotion() || typeof main.animate !== 'function') return;
 
   const afterInset = mainSidebarInset(main);
@@ -78,16 +68,6 @@ function animateDesktopSidebarMotion(
       },
     );
   }
-
-  /* The shell geometry commits once. The new rail/open content crossfades
-     in place, so the eye reads one layout change rather than a blank rail
-     appearing beside a still-moving main column. */
-  const inner = sidebar.querySelector<HTMLElement>('.sidebar-inner');
-  if (!inner || typeof inner.animate !== 'function') return;
-  sidebarRevealAnimation = inner.animate([{ opacity: 0 }, { opacity: 1 }], {
-    duration: opening ? SIDEBAR_CONTENT_ENTER_MS : SIDEBAR_CONTENT_EXIT_MS,
-    easing: SIDEBAR_SPATIAL_EASING,
-  });
 }
 
 export function hydrateRecentsFilterState(): void {
@@ -179,7 +159,7 @@ export function toggleSidebar(): void {
     !desktop && open && document.activeElement?.matches('#sidebarOpenBtn:focus-visible');
   projectSidebarOpen(open, { persist: true });
   if (desktop && main) {
-    animateDesktopSidebarMotion(sidebar, main, beforeInset, open);
+    animateDesktopSidebarMotion(main, beforeInset);
   } else if (keyboardOpening) {
     requestAnimationFrame(() => {
       if (isMobileViewport() && useSidebarStore.getState().isOpen) {

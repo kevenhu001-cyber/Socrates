@@ -104,8 +104,15 @@ export function ScheduledTaskRow({
               <Play size={15} aria-hidden="true" />
               {scheduledText('scheduled.runNow', 'Run now')}
             </Menu.Item>
-            <Menu.Item className="flex items-center gap-2" onSelect={() => onToggle(task.id, active)}>
-              {active ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+            <Menu.Item
+              className="flex items-center gap-2"
+              onSelect={() => onToggle(task.id, active)}
+            >
+              {active ? (
+                <Pause size={15} aria-hidden="true" />
+              ) : (
+                <Play size={15} aria-hidden="true" />
+              )}
               {active
                 ? scheduledText('scheduled.pause', 'Pause')
                 : scheduledText('scheduled.resume', 'Resume')}

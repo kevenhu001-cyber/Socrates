@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../../legacy/Icon';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button as UiButton } from '../ui/Button';
+import { Input } from '../ui/v3/input';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ChatProviderOption } from './types';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -83,81 +84,133 @@ export function ModelPickerPanel({
   onOpenSpeed,
   onOpenSettings,
 }: ModelPickerPanelProps) {
+  const [query, setQuery] = useState('');
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const search = query.trim().toLocaleLowerCase();
+  const matches = search
+    ? providers.filter((provider) =>
+        [providerName(provider), provider.model].some((value) =>
+          value?.toLocaleLowerCase().includes(search),
+        ),
+      )
+    : providers;
+  const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
+  const tabStop =
+    matches.find((provider) => provider.id === focusedId)?.id ??
+    matches.find((provider) => provider.id === initialId)?.id ??
+    matches[0]?.id;
+  const title = i18n('chatconfig.models', 'Models');
+  const searchLabel = i18n('chatconfig.searchModels', 'Search models');
+
+  const navigateModels = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
+    const current = options.findIndex((option) => option === event.target);
+    if (current < 0) return;
+    event.preventDefault();
+    const last = options.length - 1;
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? last
+          : event.key === 'ArrowDown'
+            ? Math.min(last, current + 1)
+            : Math.max(0, current - 1);
+    options[next]?.focus();
+  };
+
   return (
     <>
-      <div className="chat-config-section-label">{i18n('chatconfig.models', 'Models')}</div>
-      <div role="listbox" aria-label={i18n('chatconfig.models', 'Models')}>
-        {providers.length ? (
-          providers.map((provider, index) => {
+      <div className="chat-config-section-label">{title}</div>
+      {providers.length > 6 ? (
+        <div className="chat-config-search">
+          <Icon name="search" size={16} />
+          <Input
+            type="search"
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      ) : null}
+      <div className="chat-config-model-list">
+        <div role="listbox" aria-label={title} onKeyDown={navigateModels}>
+          {matches.map((provider) => {
             const name = providerName(provider);
             const hint = providerHint(provider);
+            const selected = activeId === provider.id;
             return (
               <UiButton
                 key={provider.id}
                 type="button"
                 className="chat-config-row chat-config-model-row press-tint"
                 role="option"
-                aria-selected={activeId === provider.id}
+                aria-selected={selected}
                 aria-label={hint ? `${name}. ${hint}` : name}
-                data-initial-focus={
-                  activeId === provider.id ||
-                  (index === 0 && !providers.some((p) => p.id === activeId))
-                    ? 'true'
-                    : undefined
-                }
+                tabIndex={provider.id === tabStop ? 0 : -1}
+                data-initial-focus={provider.id === initialId || undefined}
+                onFocus={() => setFocusedId(provider.id)}
                 onClick={() => onPickModel(provider.id)}
               >
                 <span className="chat-config-model-copy">
                   <strong>{name}</strong>
                   {hint ? <small>{hint}</small> : null}
                 </span>
-                {activeId === provider.id ? (
-                  <Icon name="check" size={18} className="chat-config-check" />
-                ) : null}
+                {selected ? <Icon name="check" size={18} className="chat-config-check" /> : null}
               </UiButton>
             );
-          })
-        ) : (
-          <div className="chat-config-empty">{i18n('chatconfig.noModels', 'No models yet.')}</div>
-        )}
+          })}
+        </div>
+        {!matches.length ? (
+          <div className="chat-config-empty" role="status">
+            {providers.length
+              ? i18n('chatconfig.noMatchingModels', 'No matching models.')
+              : i18n('chatconfig.noModels', 'No models yet.')}
+          </div>
+        ) : null}
+      </div>
+      <div className="chat-config-divider" />
+      <div className="chat-config-generation">
+        <UiButton
+          type="button"
+          className="chat-config-row chat-config-action-row press-tint"
+          onClick={onOpenEffort}
+        >
+          <span className="chat-config-row-lead" aria-hidden="true">
+            <Icon name="sliders" size={18} />
+          </span>
+          <span className="chat-config-row-copy">
+            <strong>{i18n('chatconfig.effort', 'Reasoning effort')}</strong>
+          </span>
+          <span className="chat-config-value">
+            {effortLabel(effort)}
+            <Icon name="chevronRight" size={16} />
+          </span>
+        </UiButton>
+        <UiButton
+          type="button"
+          className="chat-config-row chat-config-action-row press-tint"
+          onClick={onOpenSpeed}
+        >
+          <span className="chat-config-row-lead" aria-hidden="true">
+            <Icon name="clock" size={18} />
+          </span>
+          <span className="chat-config-row-copy">
+            <strong>{i18n('chatconfig.speed', 'Speed')}</strong>
+          </span>
+          <span className="chat-config-value">
+            {speedLabel(speed)}
+            <Icon name="chevronRight" size={16} />
+          </span>
+        </UiButton>
       </div>
       <div className="chat-config-divider" />
       <UiButton
         type="button"
         className="chat-config-row chat-config-action-row press-tint"
-        onClick={onOpenEffort}
-      >
-        <span className="chat-config-row-lead" aria-hidden="true">
-          <Icon name="sliders" size={18} />
-        </span>
-        <span className="chat-config-row-copy">
-          <strong>{i18n('chatconfig.effort', 'Reasoning effort')}</strong>
-        </span>
-        <span className="chat-config-value">
-          {effortLabel(effort)}
-          <Icon name="chevronRight" size={16} />
-        </span>
-      </UiButton>
-      <UiButton
-        type="button"
-        className="chat-config-row chat-config-action-row press-tint"
-        onClick={onOpenSpeed}
-      >
-        <span className="chat-config-row-lead" aria-hidden="true">
-          <Icon name="clock" size={18} />
-        </span>
-        <span className="chat-config-row-copy">
-          <strong>{i18n('chatconfig.speed', 'Speed')}</strong>
-        </span>
-        <span className="chat-config-value">
-          {speedLabel(speed)}
-          <Icon name="chevronRight" size={16} />
-        </span>
-      </UiButton>
-      <div className="chat-config-divider" />
-      <UiButton
-        type="button"
-        className="chat-config-row chat-config-action-row press-tint"
+        data-initial-focus={!providers.length || undefined}
         onClick={onOpenSettings}
       >
         <span className="chat-config-row-lead" aria-hidden="true">

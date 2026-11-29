@@ -221,11 +221,11 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-segment-active: var(--ui-bg-selected);
   --ui-shadow-control: 0 1px 2px rgb(0 0 0 / 24%), 0 0 0 1px rgb(255 255 255 / 6%);
   --ui-shadow-popover:
-    0 0 0 1px var(--geist-gray-alpha-200),
-    0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+    0 0 0 1px var(--geist-gray-alpha-200), 0 12px 32px -4px rgb(0 0 0 / 48%),
+    0 4px 12px -2px rgb(0 0 0 / 24%);
   --ui-shadow-dialog:
-    0 0 0 1px var(--geist-gray-alpha-200),
-    0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
+    0 0 0 1px var(--geist-gray-alpha-200), 0 24px 64px -8px rgb(0 0 0 / 60%),
+    0 8px 24px -4px rgb(0 0 0 / 28%);
   --ui-composer-border: var(--geist-gray-alpha-200);
   --ui-composer-shadow: none;
   --ui-bubble-shadow: none;

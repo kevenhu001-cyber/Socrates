@@ -36,10 +36,10 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
     'navSearch',
     'navPlugins',
     'navLibrary',
-    'navProjects',
     'navScheduled',
     'navSites',
     'navMore',
+    'navProjects',
   ]);
 
   for (const id of ['navExam', 'navImages', 'navAssistants', 'navSkills']) {
@@ -184,8 +184,7 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  /* 2026-11-29 reference: phone destinations live in the drawer's icon rail. */
-  await page.locator('.sidebar-rail-btn[data-rail="plugins"]').click();
+  await page.locator('#navPlugins').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
@@ -353,6 +352,7 @@ test('phone drawer keeps nav glyphs aligned and account menu in view', async ({ 
   expect(rows.map(({ id }) => id).sort()).toEqual([
     'navLibrary',
     'navMore',
+    'navNew',
     'navPlugins',
     'navProjects',
     'navScheduled',

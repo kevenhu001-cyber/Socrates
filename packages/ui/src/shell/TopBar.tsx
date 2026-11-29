@@ -155,9 +155,7 @@ export function TopBarModelSwitcher({
 }: TopBarModelSwitcherProps) {
   const { colors, fontFamily, typeScale } = useUiTheme();
   const { pressed, hovered, handlers } = usePressFeedback();
-  /* Desktop header hierarchy: 15px semibold brand paired with 14px muted model label,
-     mirroring ChatGPT's quiet primary+secondary lockup inside the 32px pill. */
-  const brandSize = Math.round(15 * typeScale * 10) / 10;
+  const brandSize = Math.round(13 * typeScale * 10) / 10;
   const brandLine = Math.round(22 * typeScale * 10) / 10;
   const modelSize = Math.round(14 * typeScale * 10) / 10;
   const showSettings = compact && !model;
@@ -165,6 +163,7 @@ export function TopBarModelSwitcher({
     <button
       type="button"
       id="topModelSwitcher"
+      className="press-tint"
       role="button"
       aria-label={accessibilityLabel}
       aria-haspopup="dialog"
@@ -196,11 +195,9 @@ export function TopBarModelSwitcher({
           borderRadius: uiRadius.pill,
           backgroundColor: pressed
             ? colors.fillPressed
-            : expanded
+            : expanded || hovered
               ? colors.fillHover
-              : hovered
-                ? colors.fill
-                : 'transparent',
+              : colors.fill,
           transitionProperty: 'background-color',
           transitionDuration: `${uiMotion.fast}ms`,
         },
@@ -219,9 +216,9 @@ export function TopBarModelSwitcher({
               fontFamily,
               fontSize: brandSize,
               lineHeight: `${brandLine}px`,
-              fontWeight: '600',
+              fontWeight: model ? '400' : '600',
               letterSpacing: -0.18,
-              color: colors.ink,
+              color: model ? colors.inkSecondary : colors.ink,
             },
             clamp(1),
           ])}
@@ -240,8 +237,8 @@ export function TopBarModelSwitcher({
             fontFamily,
             fontSize: modelSize,
             lineHeight: `${brandLine}px`,
-            fontWeight: '400',
-            color: compact ? colors.ink : colors.inkSecondary,
+            fontWeight: '600',
+            color: colors.ink,
           },
           clamp(1),
         ])}

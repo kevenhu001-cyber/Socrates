@@ -28,20 +28,23 @@ export function requestAuthGateMount(): void {
       reportSwallow(error, 'auth/gate.load');
       if (!host.isConnected || host.dataset.authGateReady === 'true') return;
       status.remove();
-      recoveries.set(host, showMountRecovery(
-        {
-          host,
-          spec: { hostId: 'authGate', label: 'auth-gate', mount: requestAuthGateMount },
-          error,
-          retry: () => {
-            requestAuthGateMount();
-            return undefined;
+      recoveries.set(
+        host,
+        showMountRecovery(
+          {
+            host,
+            spec: { hostId: 'authGate', label: 'auth-gate', mount: requestAuthGateMount },
+            error,
+            retry: () => {
+              requestAuthGateMount();
+              return undefined;
+            },
           },
-        },
-        i18n('error.generic', 'Something went wrong.'),
-        i18n('error.retry', 'Try again'),
-        'error.generic',
-      ));
+          i18n('error.generic', 'Something went wrong.'),
+          i18n('error.retry', 'Try again'),
+          'error.generic',
+        ),
+      );
     })
     .finally(() => {
       pending.delete(host);

@@ -586,6 +586,7 @@ export const en = {
   'sidebar.nav.kbd': '⌘K',
   'sidebar.nav.new': 'New chat',
   'sidebar.nav.library': 'Library',
+  'sidebar.nav.allProjects': 'All projects',
   'sidebar.nav.projects': 'Projects',
   'sidebar.nav.scheduled': 'Scheduled',
   'sidebar.nav.plugins': 'Plugins',
@@ -596,7 +597,6 @@ export const en = {
   'sidebar.nav.newBadge': 'New',
   'sidebar.nav.exam': 'Exam',
   'sidebar.nav.incognito': 'Incognito chat',
-  'sidebar.rail.home': 'Home',
   'sidebar.nav.more': 'More',
   /* PR-A — More popover items */
   'sidebar.more.settings': 'API settings',
@@ -734,7 +734,7 @@ export const en = {
   /* the session list heading. Keep the visible label
        aligned with the panel's actual contents instead of calling chat
        history "Tasks". */
-  'sidebar.recentSessions': 'Recents',
+  'sidebar.recentSessions': 'Conversations',
   'sidebar.new': 'New',
   'sidebar.mistakeBook': 'Mistake Book',
   'sidebar.all': 'All',
@@ -1167,6 +1167,8 @@ export const en = {
   'chatconfig.instantUnsupported': 'This model always reasons',
   'effort.low': 'Low',
   'chatconfig.title': 'Chat settings',
+  'chatconfig.searchModels': 'Search models',
+  'chatconfig.noMatchingModels': 'No matching models.',
   'chatconfig.models': 'Models',
   'chatconfig.model': 'Model',
   'chatconfig.backToModels': 'Back to model list',

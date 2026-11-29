@@ -80,14 +80,7 @@ for (const width of [320, 390, 430]) {
       /* Directory pages hide the chat top bar and carry the drawer toggle in
          their own header row (2026-11-29 reference). */
       await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().tap();
-      /* 2026-11-29 reference: phone destinations live in the drawer's icon
-         rail; 项目 stays a panel row. */
-      const rail = {
-        '#navLibrary': 'library',
-        '#navScheduled': 'scheduled',
-        '#navPlugins': 'plugins',
-      }[id];
-      await page.locator(rail ? `.sidebar-rail-btn[data-rail="${rail}"]` : id).tap();
+      await page.locator(id).tap();
       const frame = page.locator(selector);
       await assertFits(frame);
       return frame;

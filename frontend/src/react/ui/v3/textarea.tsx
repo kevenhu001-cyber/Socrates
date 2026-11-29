@@ -13,11 +13,6 @@ export type TextareaProps = Omit<ComponentPropsWithRef<'textarea'>, 'size'> & {
   maxRows?: number;
 };
 
-export function Textarea({
-  variant = 'outline',
-  size = 'md',
-  ref,
-  ...props
-}: TextareaProps) {
+export function Textarea({ variant = 'outline', size = 'md', ref, ...props }: TextareaProps) {
   return <AppsSdkTextarea variant={variant} size={size} ref={ref} {...props} />;
 }

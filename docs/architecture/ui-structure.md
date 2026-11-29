@@ -166,7 +166,7 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
   Creation / Settings / Profile / Admin / Exam 仍按计划逐步迁移，迁移时只把页面外观收进 Page Kit，
   不新建第二套控件或调色板。桌面目录页隐藏空的 topbar，手机保留 56px header；
   `#mainInner` 的聊天 `5vh` 上留白不再作用于目录页。
-- 桌面 sidebar / topbar / composer / transcript 的所有者位于 parity；移动目录密度遵循固定参考。
+- 桌面 sidebar / topbar / composer / transcript 的样式由 parity 持有。桌面侧栏折叠为图标窄栏，手机侧栏用单列抽屉展示导航、项目、对话和账户，样式由 `polish/mobile-sidebar.css` 持有。移动目录密度遵循固定参考。
 - 桌面主区域使用网格：顶部栏和聊天内容共用左列，工作台位于右列并跨两行；
   顶部栏的网格位置仍由 `parity/topbar.css` 持有。手机继续使用原有布局。
 - 语义按钮和表单从 `react/ui/v3/` 进入，按钮由 OpenAI Apps SDK UI 渲染。带专用几何的控件

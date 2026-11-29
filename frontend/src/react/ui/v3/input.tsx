@@ -1,5 +1,8 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
-import { Input as AppsSdkInput, type InputProps as AppsSdkInputProps } from '@openai/apps-sdk-ui/components/Input';
+import {
+  Input as AppsSdkInput,
+  type InputProps as AppsSdkInputProps,
+} from '@openai/apps-sdk-ui/components/Input';
 
 export type InputProps = Omit<ComponentPropsWithRef<'input'>, 'size'> & {
   variant?: AppsSdkInputProps['variant'];
@@ -23,6 +26,13 @@ export function Input({
     return <input data-slot="input" type={type} hidden={hidden} ref={ref} {...props} />;
   }
   return (
-    <AppsSdkInput data-slot="input" type={type} variant={variant} size={size} ref={ref} {...props} />
+    <AppsSdkInput
+      data-slot="input"
+      type={type}
+      variant={variant}
+      size={size}
+      ref={ref}
+      {...props}
+    />
   );
 }

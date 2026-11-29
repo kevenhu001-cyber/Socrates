@@ -1,31 +1,3 @@
-@media (max-width: 768px) {
-  .sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    z-index: var(--ui-z-panel);
-    background: var(--ui-bg-page);
-    box-shadow: none;
-    transform: translateX(0);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .sidebar.collapsed {
-    width: 18rem;
-    min-width: 18rem;
-    transform: translateX(-100%);
-    box-shadow: none;
-  }
-  .sidebar.collapsed .sidebar-inner {
-    opacity: 0;
-    transition: opacity 0.1s var(--ease-out);
-  }
-  .sidebar .sidebar-inner {
-    opacity: 1;
-    transition: opacity 0.25s var(--ease-out);
-  }
-}
-
 .recent-item-glyph,
 .recents-search-all {
   display: none;
@@ -77,17 +49,6 @@
 }
 
 @media (max-width: 768px) {
-  body:not([data-conversation-active='true']):not(.workspace-active):not(.admin-active):not(
-      .exam-active
-    )
-    #appShell
-    .sidebar-nav-btn[data-nav='new'] {
-    background: transparent;
-    color: var(--foreground);
-  }
-}
-
-@media (max-width: 768px) {
   #appShell .nav-kbd {
     display: none;
   }
@@ -113,18 +74,23 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar {
+  #appShell #sidebar {
     position: fixed;
+    width: var(--ui-sidebar-mobile);
+    min-width: 0;
     inset: 0 auto 0 0;
     border-start-end-radius: 0;
     border-end-end-radius: 0;
     border-right: 1px solid var(--ui-sidebar-border);
-    transform: translateX(0);
+    transform: none;
     transition: transform var(--ui-duration-drawer) var(--ui-ease-out);
     z-index: var(--ui-z-drawer);
   }
-  #appShell .sidebar.collapsed {
-    transform: translateX(calc(-100% - var(--ui-control-sm)));
+  #appShell #sidebarResizeHandle {
+    display: none;
+  }
+  #appShell #sidebar.collapsed {
+    transform: translateX(-100%);
     pointer-events: none;
   }
   #appShell .sidebar-backdrop {
@@ -413,8 +379,7 @@
   #appShell #navAssistants,
   #appShell #navSites,
   #appShell #navExam,
-  #appShell #navSkills,
-  #appShell .sidebar-nav-btn[data-nav='new'] {
+  #appShell #navSkills {
     display: none;
   }
 }
@@ -459,25 +424,22 @@
     --ui-elevation-raised: none;
     background: var(--ui-sidebar-drawer);
   }
-  [data-mode='dark'] #appShell #sidebar {
-    background: var(--ui-sidebar-drawer);
-  }
   #appShell .sidebar-inner {
     box-sizing: border-box;
-    padding: 0 clamp(14px, 5.6vw, 24px);
+    padding: 0 var(--ui-space-sm);
   }
   #appShell #sidebarHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: calc(var(--ui-control-touch) + 28px + env(safe-area-inset-top, 0px));
+    min-height: calc(var(--ui-control-touch) + 12px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 0 0;
   }
   #appShell .sidebar-logo {
     display: flex;
     align-items: center;
     padding: 0 4px;
-    gap: 4px;
+    gap: 8px;
     min-width: 0;
   }
   #appShell .sidebar-logo-img {
@@ -549,9 +511,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--ui-step-25);
-    padding: 0;
-    /* Shared row typography and glyph footprint. */
-    --nav-label-size: var(--ui-mobile-font-nav);
+    padding: 2px 0;
+    flex-shrink: 1;
+    max-height: 60dvh;
+    overflow: auto;
+    scrollbar-width: thin;
+    --nav-label-size: var(--ui-font-size-sm);
     --sidebar-glyph-size: 20px;
   }
   #appShell #sidebarNav .sidebar-nav-btn {
@@ -562,7 +527,7 @@
     width: 100%;
     min-height: var(--ui-control-touch);
     height: var(--ui-control-touch);
-    padding: 0 4px;
+    padding: 0 10px;
     border-radius: var(--ui-radius-row);
     font-size: var(--nav-label-size);
     font-weight: var(--ui-font-weight-regular);
@@ -616,7 +581,7 @@
   #appShell .sidebar-project-create:active {
     background: var(--ui-bg-selected);
   }
-  #appShell #sidebarNav :is(#navNew, #navImages, #navAssistants, #navSkills, #navExam) {
+  #appShell #sidebarNav :is(#navImages, #navAssistants, #navSkills, #navExam) {
     display: none;
   }
   :root #appShell #sidebarNav #navSites {
@@ -653,8 +618,8 @@
     justify-content: space-between;
     height: var(--ui-control-sm);
     min-height: var(--ui-control-sm);
-    margin-top: 0;
-    padding: 0 4px 0 10px;
+    margin-top: var(--ui-space-xs);
+    padding: 0 2px 0 10px;
   }
   #appShell .recents-title {
     font-size: var(--ui-font-size-xs);
@@ -667,19 +632,15 @@
     color: var(--foreground);
   }
   #appShell .sidebar-nav-sep {
-    display: block;
-    height: 1px;
-    margin: 18px 4px 12px;
-    border: 0;
-    background: var(--ui-sidebar-border);
+    display: none;
   }
   #appShell .recent-item {
     display: flex;
     align-items: center;
-    height: var(--ui-control-touch);
-    min-height: var(--ui-control-touch);
-    gap: var(--ui-space-sm);
-    padding: 0 0 0 4px;
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    gap: var(--ui-space-xs);
+    padding: 0 4px 0 10px;
     border-radius: var(--ui-radius-row);
     font-size: var(--ui-mobile-font-nav);
     color: var(--ui-text-nav);
@@ -738,7 +699,7 @@
   }
   #appShell #sidebarFooter {
     flex: 0 0 auto;
-    padding: 14px 4px max(20px, env(safe-area-inset-bottom, 0px));
+    padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0px));
     border-top: 0;
     gap: 0;
   }
@@ -765,20 +726,13 @@
   }
   #appShell #sidebarUserRow .sidebar-account-trigger {
     display: flex;
-    flex: 0 0 46px;
-    justify-content: center;
-    gap: 0;
-    width: 46px;
-    height: 46px;
-    min-width: 46px;
-    padding: 0;
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-pill);
-    background: color-mix(in srgb, var(--foreground) 5%, transparent);
-  }
-  #appShell #sidebarUserRow .sidebar-account-trigger .user-identity,
-  #appShell #sidebarUserRow .sidebar-account-chevron {
-    display: none;
+    justify-content: flex-start;
+    gap: var(--ui-space-sm);
+    width: 100%;
+    min-height: var(--ui-control-touch);
+    padding: 4px var(--ui-space-sm);
+    border-radius: var(--ui-radius-row);
+    background: transparent;
   }
   #appShell #sidebarUserRow .sidebar-account-trigger:hover,
   #appShell #sidebarUserRow .sidebar-account-trigger[aria-expanded='true'] {
@@ -789,35 +743,6 @@
     width: var(--ui-control-sm);
     height: var(--ui-control-sm);
     font-size: var(--ui-font-size-xs);
-  }
-  #appShell .sidebar-mobile-new-chat {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 46px;
-    padding: 0 20px;
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-ink);
-    color: var(--ui-on-ink);
-    font-size: calc(16px * var(--app-type-scale));
-    font-weight: var(--ui-font-weight-medium);
-    letter-spacing: -0.01em;
-    border: none;
-    transition: opacity var(--ui-duration-hover) ease;
-    cursor: pointer;
-  }
-  #appShell .sidebar-mobile-new-chat:hover {
-    opacity: 0.92;
-  }
-  #appShell .sidebar-mobile-new-chat:active {
-    opacity: 0.85;
-  }
-  #appShell .sidebar-mobile-new-chat svg {
-    width: 22px;
-    height: 22px;
-    stroke-width: 2;
-    color: inherit;
   }
   /* Reference account lockup: name 15px, plan 13px. */
   #appShell #sidebarUserRow .user-name {
@@ -860,7 +785,10 @@
     --sidebar-nav-bg: var(--ui-bg-hover);
   }
   #appShell #sidebarNav #navNew.sidebar-nav-btn {
-    --sidebar-nav-bg: transparent;
+    --sidebar-nav-bg: var(--ui-bg-control);
+    border: 1px solid var(--ui-border-default);
+    border-radius: var(--ui-radius-control);
+    margin-bottom: var(--ui-space-xs);
   }
   #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible),
   #appShell #sidebarNav #navNew.sidebar-nav-btn:is(:hover, :focus-visible) {
@@ -876,7 +804,7 @@
    the phone drawer relied on the global .01ms blanket instead, which still
    commits a transition on every frame of the slide. Same explicit cut here. */
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
-  #appShell .sidebar,
+  #appShell #sidebar,
   #appShell .sidebar-backdrop {
     transition: none;
   }
@@ -885,11 +813,6 @@
 /* Phone drawer geometry and the recents row menu. Migrated from the retired
    restore/fixes.css on 2026-11-26. */
 @media (max-width: 768px) {
-  #appShell .sidebar {
-    width: var(--ui-sidebar-mobile);
-    min-width: var(--ui-sidebar-mobile);
-  }
-
   #appShell .recent-item.actions-open {
     position: relative;
     z-index: var(--ui-z-popover, 200);
@@ -936,244 +859,5 @@
   #appShell #sidebarSearch {
     font-size: max(16px, var(--ui-font-size-md));
     border-radius: var(--ui-radius-control);
-  }
-}
-
-/* ─── 2026-11-29 ChatGPT phone reference: icon rail + panel ────────────────
-   docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md. The drawer is two
-   columns on the page canvas: a 50px rail (toggle · home · library ·
-   scheduled · plugins · more · account) and a ~276px panel (brand · search ·
-   ✕, 新聊天, 项目, 最近). Rows are 36px with 16px titles; the panel's
-   destination rows moved to the rail, so they are hidden here. */
-@media (max-width: 768px) {
-  #appShell #sidebar {
-    display: flex;
-    flex-direction: row;
-    align-items: stretch;
-    width: var(--ui-drawer-phone);
-    min-width: var(--ui-drawer-phone);
-    background: var(--ui-bg-page);
-  }
-  [data-mode='dark'] #appShell #sidebar {
-    background: var(--ui-bg-page);
-  }
-  #appShell .sidebar-rail {
-    display: flex;
-    flex: 0 0 var(--ui-drawer-rail);
-    box-sizing: border-box;
-    width: var(--ui-drawer-rail);
-    padding-top: env(safe-area-inset-top, 0px);
-    border-inline-end: 1px solid var(--ui-sidebar-border);
-  }
-  #appShell .sidebar-rail-nav {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 15px;
-    width: 100%;
-    padding: 6px 0 max(16px, env(safe-area-inset-bottom, 0px));
-  }
-  #appShell .sidebar-rail-spacer {
-    flex: 1 1 auto;
-  }
-  #appShell .sidebar-rail-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: transparent;
-    color: var(--ui-text-primary);
-    box-shadow: none;
-  }
-  #appShell .sidebar-rail-btn:hover {
-    background: var(--ui-bg-hover);
-  }
-  #appShell .sidebar-rail-btn:active,
-  #appShell .sidebar-rail-btn[aria-haspopup][aria-expanded='true'] {
-    background: var(--ui-bg-selected);
-  }
-  #appShell .sidebar-rail-btn[data-active='true'] {
-    background: var(--ui-bg-selected);
-  }
-  /* The reference fills the selected glyph (solid house). */
-  #appShell .sidebar-rail-btn[data-active='true'] svg path {
-    fill: currentColor;
-  }
-  #appShell .sidebar-rail-btn svg {
-    width: 20px;
-    height: 20px;
-  }
-  #appShell .sidebar-rail-toggle {
-    margin-bottom: 0;
-  }
-  #appShell .sidebar-rail-account {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: transparent;
-  }
-  #appShell .sidebar-rail-account .user-avatar {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-avatar-teal, rgb(84 172 148));
-    color: var(--ui-text-on-accent, rgb(255 255 255));
-    font-size: var(--ui-font-size-xxs);
-    font-weight: var(--ui-font-weight-medium);
-    letter-spacing: 0;
-  }
-
-  /* Panel. */
-  #appShell .sidebar-inner {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 0 8px 0 12px;
-  }
-  #appShell #sidebarHeader {
-    min-height: calc(48px + env(safe-area-inset-top, 0px));
-    padding-inline: 4px 0;
-  }
-  #appShell .sidebar-logo > span {
-    font-size: var(--ui-font-size-lg);
-    font-weight: var(--ui-font-weight-bold);
-    line-height: 28px;
-    letter-spacing: -0.01em;
-  }
-  #appShell #sidebarHeader .btn-icon {
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-  }
-  #appShell #sidebarHeader .btn-icon svg {
-    width: 22px;
-    height: 22px;
-  }
-  #appShell .sidebar-nav-sep {
-    display: none;
-  }
-  #appShell #sidebarNav {
-    gap: 0;
-    padding-top: 0;
-    --nav-label-size: var(--ui-font-size-sm);
-  }
-  /* Destinations live in the rail. */
-  #appShell #sidebarNav .sidebar-nav-btn:not(#navNew):not(#navProjects) {
-    display: none;
-  }
-  #appShell #sidebarNav #navNew {
-    display: grid;
-    order: -1;
-    height: var(--ui-control-md);
-    min-height: var(--ui-control-md);
-    margin-bottom: 8px;
-  }
-  /* 项目: a section heading with its create action, as in the reference. */
-  #appShell #sidebarNav .sidebar-project-nav {
-    margin-top: 4px;
-  }
-  #appShell #sidebarNav #navProjects {
-    grid-template-columns: minmax(0, 1fr);
-    height: var(--ui-control-md);
-    min-height: var(--ui-control-md);
-    color: var(--ui-text-sidebar-section, var(--ui-text-primary));
-  }
-  /* The glyph's display is an inline style; take it out of the grid flow. */
-  #appShell #sidebarNav #navProjects [data-part='nav-glyph'] {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  #appShell .sidebar-project-create {
-    width: var(--ui-control-sm);
-    height: var(--ui-control-sm);
-    border-radius: var(--ui-radius-pill);
-  }
-  #appShell .sidebar-project-create svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  /* 最近 */
-  #appShell .recents-header {
-    height: var(--ui-control-md);
-    min-height: var(--ui-control-md);
-    margin-top: 20px;
-    padding: 0 0 0 4px;
-  }
-  #appShell .recents-title {
-    color: var(--ui-text-sidebar-section, var(--ui-text-primary));
-    font-size: var(--ui-font-size-sm);
-    font-weight: var(--ui-font-weight-regular);
-  }
-  #appShell .recents-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0;
-  }
-  #appShell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-sm);
-    height: var(--ui-control-sm);
-    padding: 0;
-    border-radius: var(--ui-radius-pill);
-    color: var(--ui-text-primary);
-  }
-  #appShell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) svg {
-    width: 20px;
-    height: 20px;
-  }
-  #appShell .recent-item {
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    padding-left: 4px;
-    font-size: var(--ui-font-size-sm);
-    background: transparent;
-  }
-  #appShell .recent-item-text {
-    font-size: var(--ui-font-size-sm);
-    line-height: 20px;
-  }
-  #appShell .recent-item-actions {
-    display: flex;
-    align-items: center;
-    gap: 0;
-  }
-  #appShell :is(.recent-item-overflow, .recent-item-pin-toggle) {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-sm);
-    min-width: var(--ui-control-sm);
-    height: var(--ui-control-sm);
-    min-height: var(--ui-control-sm);
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: transparent;
-    color: var(--ui-text-primary);
-  }
-  #appShell :is(.recent-item-overflow, .recent-item-pin-toggle) svg {
-    width: 16px;
-    height: 16px;
-  }
-  #appShell .recent-item-pin-toggle[aria-pressed='true'] svg path {
-    fill: currentColor;
-  }
-  /* The account lives at the rail's foot; the footer host stays empty. */
-  #appShell #sidebarFooter {
-    display: none;
   }
 }

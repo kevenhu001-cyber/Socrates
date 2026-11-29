@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import {
@@ -18,11 +18,13 @@ import {
   useChatConfigurationSnapshot,
 } from './chatConfiguration.bridge';
 import { EffortPanel, ModelPickerPanel, SpeedPanel } from './ChatConfigurationPanels';
-import type { ChatConfigurationAnchor } from './types';
+import type {
+  ChatConfigurationAnchor,
+  ChatConfigurationSnapshot,
+  ChatConfigurationView,
+} from './types';
 import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 import { restingRect } from '../lib/restingRect';
-
-type View = 'main' | 'effort' | 'speed';
 
 /* Measure the live trigger and the current panel in the same layout pass.
  * Fixed positioning uses layout-viewport coordinates, including the visual
@@ -38,19 +40,17 @@ function popoverStyle(
   const w = viewport?.width ?? window.innerWidth;
   const h = viewport?.height ?? window.innerHeight;
   const gap = 8;
-  /* Phones use the same 12px side margin as the composer tools card; desktop
-     keeps ChatGPT's 300px model picker. Both read as one menu, not a settings
-     list. */
   const mobile = w <= 768;
   const edge = mobile ? 12 : gap;
-  const width = mobile ? Math.max(0, w - 24) : Math.max(0, Math.min(300, w - 2 * gap));
+  const width = mobile ? Math.max(0, w - 24) : Math.max(0, Math.min(336, w - 2 * gap));
   const above = Math.max(0, anchor.top - y - 2 * gap);
   const below = Math.max(0, y + h - anchor.bottom - 2 * gap);
   const composer = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
-  const naturalHeight = Math.max(
-    menu.offsetHeight,
-    menu.scrollHeight + menu.offsetHeight - menu.clientHeight,
-  );
+  const modelList = menu.querySelector('.chat-config-model-list');
+  const clippedModels = modelList ? modelList.scrollHeight - modelList.clientHeight : 0;
+  const naturalHeight =
+    Math.max(menu.offsetHeight, menu.scrollHeight + menu.offsetHeight - menu.clientHeight) +
+    clippedModels;
   const opensAbove = composer
     ? above >= Math.min(naturalHeight, 120) || above >= below
     : below < naturalHeight && above > below;
@@ -67,20 +67,21 @@ function popoverStyle(
     bottom: 'auto',
     width,
     maxHeight,
-    transformOrigin: opensAbove ? 'bottom right' : 'top left',
   };
 }
 
 export function ChatConfiguration() {
   const snapshot = useChatConfigurationSnapshot();
+  return snapshot.open ? (
+    <ConfigurationPopover key={snapshot.revision} snapshot={snapshot} />
+  ) : null;
+}
+
+function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapshot }) {
   const popRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>('main');
+  const [view, setView] = useState<ChatConfigurationView>(snapshot.initialView);
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
   useLayoutEffect(() => {
-    if (!snapshot.open) {
-      setPosition({ visibility: 'hidden' });
-      return;
-    }
     const menu = popRef.current;
     if (!menu) return;
     let frame = 0;
@@ -123,40 +124,16 @@ export function ChatConfiguration() {
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.open, snapshot.triggerId, snapshot.anchorRect, view]);
-  /* what the active model supports, as the
-     server published it. A stored preference the model cannot satisfy (an
-     Instant that the model cannot honour) is shown as the level that is
-     actually in effect, so the picker never claims something the request
-     will not ask for. */
-  const activeCapabilities = useMemo(() => {
-    const active = snapshot.providers.find((provider) => provider.id === snapshot.activeId);
-    return active?.capabilities ?? null;
-  }, [snapshot.providers, snapshot.activeId]);
-  const effectiveEffort = resolveEffectiveEffort(snapshot.effort, activeCapabilities);
-  /* Selections commit immediately (menu semantics), so the rendered state is
-     local — the bridge snapshot only refreshes on the next open. */
-  const [effort, setEffort] = useState<ReasoningEffort>(effectiveEffort);
+  }, [snapshot.triggerId, snapshot.anchorRect, view]);
+  const activeCapabilities = snapshot.providers.find(
+    (provider) => provider.id === snapshot.activeId,
+  )?.capabilities;
+  const [effort, setEffort] = useState<ReasoningEffort>(() =>
+    resolveEffectiveEffort(snapshot.effort, activeCapabilities),
+  );
   const [speed, setSpeed] = useState<ResponseSpeed>(snapshot.speed);
 
   useEffect(() => {
-    if (!snapshot.open) return;
-    /* The caller decides the landing panel: the top-bar switcher opens the
-       model list, the composer effort pill opens effort directly. */
-    setView(snapshot.initialView);
-    setEffort(effectiveEffort);
-    setSpeed(snapshot.speed);
-  }, [
-    snapshot.open,
-    snapshot.revision,
-    snapshot.initialView,
-    snapshot.triggerId,
-    effectiveEffort,
-    snapshot.speed,
-  ]);
-
-  useEffect(() => {
-    if (!snapshot.open) return;
     const frame = window.requestAnimationFrame(() => {
       // A pointer-opened menu must not take focus away from the active IME.
       // Keyboard-opened menus still receive the normal initial focus.
@@ -166,10 +143,9 @@ export function ChatConfiguration() {
       target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [snapshot.open, view]);
+  }, [view]);
 
   useEffect(() => {
-    if (!snapshot.open) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (popRef.current?.contains(target)) return;
@@ -180,10 +156,8 @@ export function ChatConfiguration() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
-      setView((current) => {
-        if (current === 'main') closeChatConfiguration();
-        return 'main';
-      });
+      if (view === 'main') closeChatConfiguration();
+      else setView('main');
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -191,9 +165,7 @@ export function ChatConfiguration() {
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [snapshot.open]);
-
-  if (!snapshot.open) return null;
+  }, [view]);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     setEffort(nextEffort);

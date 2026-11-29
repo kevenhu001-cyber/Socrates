@@ -112,9 +112,6 @@
   --ui-hit-area: 44px;
   --ui-sidebar-mobile: 254px;
   --ui-mobile-header: 56px;
-  /* 2026-11-29 phone drawer: 50px icon rail + 276px panel (326 of 393). */
-  --ui-drawer-rail: 50px;
-  --ui-drawer-phone: min(326px, 86vw);
   --ui-mobile-page-gutter: 16px;
   /* Phone type steps measured off the ChatGPT phone reference (390px wide) by
      CJK glyph advance, calibrated against the 16px user bubble: drawer nav,
@@ -263,6 +260,6 @@
 @media (max-width: 768px) {
   :root {
     /* Leave a tappable strip of the covered page outside the phone drawer. */
-    --ui-sidebar-mobile: min(420px, 90vw);
+    --ui-sidebar-mobile: min(88vw, clamp(14rem, 68vw, 20rem));
   }
 }

@@ -248,8 +248,8 @@ export const executeWebFetch: ToolExecutor = async (
       });
       return { result };
     }
-    const reason = (page?.reason) || 'fetch_failed';
-    const errorCode = (page?.code) || 'web_fetch_failed';
+    const reason = page?.reason || 'fetch_failed';
+    const errorCode = page?.code || 'web_fetch_failed';
     return failEmit(ctx, call, errorCode, true, reason, '无法抓取该网页。');
   }
 
@@ -288,8 +288,8 @@ export const executeWebFetch: ToolExecutor = async (
         ...(page.pageCount ? { pageCount: page.pageCount } : {}),
       });
     } else {
-      const reason = (page?.reason) || 'fetch_failed';
-      const code = (page?.code) || 'web_fetch_failed';
+      const reason = page?.reason || 'fetch_failed';
+      const code = page?.code || 'web_fetch_failed';
       blocks.push(`${prefix}[url: ${url}]\n[error: ${code} — ${reason}]`);
       summary.push({ url, ok: false, error: code, reason });
     }

@@ -23,12 +23,6 @@ export const BUTTONS: NavButtonSpec[] = [
   { key: 'plugins', label: 'Plugins', i18nKey: 'sidebar.nav.plugins', icon: sidebarIcons.plugins },
   { key: 'library', label: 'Library', i18nKey: 'sidebar.nav.library', icon: sidebarIcons.library },
   {
-    key: 'projects',
-    label: 'Projects',
-    i18nKey: 'sidebar.nav.projects',
-    icon: sidebarIcons.projects,
-  },
-  {
     key: 'scheduled',
     label: 'Scheduled',
     i18nKey: 'sidebar.nav.scheduled',
@@ -49,6 +43,12 @@ export const BUTTONS: NavButtonSpec[] = [
   },
   { key: 'exam', label: 'Exam', i18nKey: 'sidebar.nav.exam', icon: sidebarIcons.exam },
   { key: 'more', label: 'More', i18nKey: 'sidebar.nav.more', icon: sidebarIcons.more },
+  {
+    key: 'projects',
+    label: 'All projects',
+    i18nKey: 'sidebar.nav.allProjects',
+    icon: sidebarIcons.projects,
+  },
 ];
 
 export function navButtonId(key: NavButtonSpec['key']): string {

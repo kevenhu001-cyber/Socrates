@@ -672,7 +672,15 @@ function main() {
     const testArgs = affected.frontend.map((t) => `test/${t}`);
     const res = spawnSync(
       'npx',
-      ['tsx', '--tsconfig', 'tsconfig.test.json', '--import', './test/sdk-css-loader.mjs', '--test', ...testArgs],
+      [
+        'tsx',
+        '--tsconfig',
+        'tsconfig.test.json',
+        '--import',
+        './test/sdk-css-loader.mjs',
+        '--test',
+        ...testArgs,
+      ],
       { stdio: 'inherit', cwd: frontendDir, shell: true },
     );
     if (res.status !== 0) {

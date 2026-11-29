@@ -145,8 +145,7 @@ test('phone home header carries the incognito toggle; new-chat stays out of it',
 
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('#sidebar')).toBeVisible();
-  /* 2026-11-29 reference: the phone drawer's 更多 lives in the icon rail. */
-  await page.locator('#sidebarRailMore').click();
+  await page.locator('#navMore').click();
   const popover = page.locator('#moreNavPopover');
   await expect(popover).toBeVisible();
   const incognitoItem = popover.getByRole('menuitemcheckbox', { name: 'Incognito chat' });

@@ -48,7 +48,9 @@ function mountRoot(
     root: mountedRoot,
     render: (nextContent) => {
       if (roots.get(host)?.handle === handle)
-        mountedRoot.render(createElement(AppsSDKUIProvider, { linkComponent: 'a', children: nextContent }));
+        mountedRoot.render(
+          createElement(AppsSDKUIProvider, { linkComponent: 'a', children: nextContent }),
+        );
     },
     destroy: () => {
       // A stale handle must never release a newer root on the same host.

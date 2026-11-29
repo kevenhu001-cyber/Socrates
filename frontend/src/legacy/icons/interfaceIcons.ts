@@ -28,7 +28,11 @@ const GLYPHS = {
   // Two-line conversation menu from the supplied phone reference.
   menuCompact: [path('M4 8h16'), path('M4 16h11')],
   // Phone drawer rail home (2026-11-29 reference): pitched roof, rounded base.
-  home: [path('M4.5 10.2 12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-5.5h-5v5.5H6A1.5 1.5 0 0 1 4.5 19Z')],
+  home: [
+    path(
+      'M4.5 10.2 12 4l7.5 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-3.5v-5.5h-5v5.5H6A1.5 1.5 0 0 1 4.5 19Z',
+    ),
+  ],
   knowledge: [
     circle(6, 6, 2.5),
     circle(18, 8, 2.5),

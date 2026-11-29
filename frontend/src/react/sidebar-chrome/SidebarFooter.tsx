@@ -8,7 +8,6 @@ import { getCurrentLang } from '../../ui/legacyI18n.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';
-import { useMobileViewport } from './useMobileViewport.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 
 function UserIdentityPill({ user, tier }: { user: ReturnType<typeof useUserInfo>; tier: string }) {
@@ -100,10 +99,9 @@ function AccountMenuItems({
 
 /**
  * The account menu (profile · personalization · settings · help · sign out).
- * The desktop footer shows the full identity pill; the phone icon rail
- * (2026-11-29 reference) shows only the avatar disc at the rail's foot.
+ * Both the desktop sidebar and the phone drawer show the account identity.
  */
-export function SidebarAccountMenu({ compact = false }: { compact?: boolean }) {
+function SidebarAccountMenu() {
   useLocaleRefresh();
   const user = useUserInfo();
   const [open, setOpen] = useState(false);
@@ -132,24 +130,12 @@ export function SidebarAccountMenu({ compact = false }: { compact?: boolean }) {
           ref={accountTrigger}
           variant="ghost"
           type="button"
-          className={
-            compact
-              ? 'sidebar-account-trigger sidebar-rail-account active:not-aria-[haspopup]:translate-y-0'
-              : 'sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0'
-          }
+          className="sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0"
           title={user.displayName}
           aria-label={[user.displayName, tier].filter(Boolean).join(' · ')}
         >
-          {compact ? (
-            <span className="user-avatar" aria-hidden="true">
-              {user.initials}
-            </span>
-          ) : (
-            <>
-              <UserIdentityPill user={user} tier={tier} />
-              <Icon name="chevronDown" className="sidebar-account-chevron" />
-            </>
-          )}
+          <UserIdentityPill user={user} tier={tier} />
+          <Icon name="chevronDown" className="sidebar-account-chevron" />
         </Button>
       }
     >
@@ -168,11 +154,6 @@ export function SidebarAccountMenu({ compact = false }: { compact?: boolean }) {
 }
 
 export function SidebarFooter() {
-  useLocaleRefresh();
-  const isMobile = useMobileViewport();
-  /* Phones carry the account in the icon rail and start a chat from the
-     panel's 新聊天 row, so the drawer footer stays empty there. */
-  if (isMobile) return null;
   return (
     <div className="sidebar-footer-account-wrap">
       <div className="sidebar-footer-identity-row">

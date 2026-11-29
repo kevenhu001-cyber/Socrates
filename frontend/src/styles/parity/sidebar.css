@@ -29,12 +29,10 @@ body.sidebar-resizing .sidebar {
 .sidebar-inner {
   min-width: 0;
   width: 100%;
-  opacity: 1;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  transition: opacity 0.25s var(--ease-out);
   position: relative;
   z-index: 1;
 }
@@ -93,10 +91,6 @@ body.sidebar-resizing {
 .sidebar.collapsed .sidebar-resize-handle {
   opacity: 0;
   pointer-events: none;
-}
-.sidebar.collapsed .sidebar-inner {
-  opacity: 0;
-  transition: opacity 0.1s var(--ease-out);
 }
 .sidebar-header {
   display: flex;
@@ -619,8 +613,11 @@ body[data-app-mode='tutor'] #appShell #sidebar:has([data-sidebar-view='mistakes'
 .sidebar-project-nav {
   display: contents;
 }
-.sidebar-project-create {
-  display: none;
+.sidebar-project-heading {
+  grid-column: 1 / -1;
+  padding: var(--ui-space-sm) 10px var(--ui-space-xxs);
+  color: var(--ui-text-muted);
+  font-size: var(--ui-font-size-xs);
 }
 
 .sidebar-more-popover[data-open='false'] {
@@ -645,7 +642,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   #appShell {
     --sidebar-rail: 52px;
     --sidebar-row: 36px;
-    --sidebar-duration: 200ms;
   }
 
   /* ── Column ──────────────────────────────────────────────────────────── */
@@ -678,7 +674,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     text-rendering: optimizeLegibility;
     transform: none;
     box-shadow: none;
-    transition: width var(--sidebar-duration) var(--ui-ease-out);
   }
   #appShell #sidebar .sidebar-inner {
     display: flex;
@@ -1055,6 +1050,22 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     color: var(--foreground);
   }
 
+  #appShell #sidebar:not(.collapsed) .sidebar-project-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ui-control-desktop);
+    align-items: center;
+  }
+  #appShell .sidebar-project-create {
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    padding: 0;
+    border-radius: var(--ui-radius-row);
+    color: var(--ui-text-secondary);
+  }
+  #appShell #sidebar.collapsed :is(.sidebar-project-heading, .sidebar-project-create) {
+    display: none;
+  }
+
   /* ── Collapsed: 52px icon rail ───────────────────────────────────────── */
   #appShell #sidebar.collapsed {
     width: var(--sidebar-rail);
@@ -1161,11 +1172,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   /* The rail owns the toggle; the top-bar opener is never needed here. */
   #appShell #sidebarOpenBtn {
     display: none;
-  }
-
-  /* Main column follows the sidebar edge. */
-  #appShell #sidebar ~ .main {
-    transition: padding-left var(--sidebar-duration) var(--ui-ease-out);
   }
 }
 
@@ -1539,6 +1545,14 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   }
   #appShell #sidebarNav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
+  }
+  #appShell #sidebar:not(.collapsed) #navNew.sidebar-nav-btn {
+    --sidebar-nav-bg: var(--ui-bg-control);
+    border: 1px solid var(--ui-border-default);
+    margin-bottom: var(--ui-space-xs);
+  }
+  #appShell #sidebar:not(.collapsed) #navNew.sidebar-nav-btn:is(:hover, :focus-visible) {
+    --sidebar-nav-bg: var(--ui-bg-hover);
   }
   #appShell #sidebarNav .sidebar-nav-btn:active {
     --sidebar-nav-bg: var(--ui-bg-selected);

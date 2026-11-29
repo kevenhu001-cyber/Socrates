@@ -56,11 +56,7 @@ async function openConnectedPluginDetail(page) {
   ) {
     await page.locator('#sidebarOpenBtn').click();
   }
-  /* 2026-11-29 reference: on phones the destinations live in the drawer's
-     icon rail; desktop keeps the nav row. */
-  const railPlugins = page.locator('.sidebar-rail-btn[data-rail="plugins"]');
-  if (await railPlugins.isVisible()) await railPlugins.click();
-  else await page.locator('#navPlugins').click();
+  await page.locator('#navPlugins').click();
   const entry = page.locator('[data-connector-id="github"] .plugin-directory-card-main');
   await entry.focus();
   await page.keyboard.press('Enter');

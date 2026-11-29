@@ -103,8 +103,7 @@ function calculatePreset(
 ): WorkerReply {
   const state = card.state;
   const preset = card.program.presets?.[request.index];
-  if (state?.revision !== request.revision || !preset)
-    return { ...reply, type: 'cancelled' };
+  if (state?.revision !== request.revision || !preset) return { ...reply, type: 'cancelled' };
   const runtime = state.runtime;
   runtime.resetBudget();
   const values = Object.fromEntries(

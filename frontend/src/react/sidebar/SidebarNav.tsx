@@ -6,6 +6,7 @@ import { WebUiTheme, useLocaleRefresh } from '../rn/WebUiTheme';
 
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
+import { closeSidebarOnMobile } from '../../sidebar/sidebar.service';
 import { openNav } from '../../sidebar/navigation.service';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { SidebarNavButton } from './SidebarNavButton';
@@ -29,8 +30,13 @@ export function SidebarNav() {
             expanded={button.key === 'more' ? moreOpen : undefined}
             onClick={() => {
               if (button.key === 'new') {
-                getLegacyActions().navigation.startNewChat();
+                void getLegacyActions()
+                  .navigation.startNewChat()
+                  .then((started) => {
+                    if (started) closeSidebarOnMobile();
+                  });
               } else if (button.key === 'search') {
+                closeSidebarOnMobile();
                 getLegacyActions().cmdK.openCmdK();
               } else if (button.key === 'skills') {
                 getLegacyActions().navigation.openPromptTemplatesModal();
@@ -43,6 +49,9 @@ export function SidebarNav() {
         if (button.key !== 'projects') return navigation;
         return (
           <div className="sidebar-project-nav" key={button.key}>
+            <div className="sidebar-project-heading" data-i18n-key="sidebar.nav.projects">
+              {i18n('sidebar.nav.projects', 'Projects')}
+            </div>
             {navigation}
             <Button
               variant="ghost"

@@ -289,10 +289,14 @@ test('search replays the latest query when Fuse arrives without another server r
   }
 });
 
-test('auth surface loads on demand and preserves deep-link state during loading', async ({ page }) => {
+test('auth surface loads on demand and preserves deep-link state during loading', async ({
+  page,
+}) => {
   await mockAuthedApp(page);
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   let requested = false;
   await page.route('**/' + chunkOf('src/react/auth/AuthGate.tsx'), async (route) => {
     requested = true;

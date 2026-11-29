@@ -118,39 +118,39 @@ function SessionRowControls({
         </UiButton>
       ) : null}
       <SessionRowActionMenu
-      session={session}
-      open={open}
-      onOpenChange={onOpenChange}
-      projects={projects}
-      loadingProjects={loadingProjects}
-      projectError={projectError}
-      saveError={error}
-      saving={saving}
-      onClose={closeMenu}
-      onBack={resetProjects}
-      onChooseProject={(projectId) => void update({ projectId })}
-      onRename={(event) => {
-        closeMenu();
-        event.stopPropagation();
-        setRenaming(true);
-      }}
-      onTag={(event) => {
-        closeMenu();
-        onTag(session.id, event);
-      }}
-      onPin={() => {
-        closeMenu();
-        void update({ pinned: !session.pinned });
-      }}
-      onArchive={(event) => {
-        closeMenu();
-        onArchive(session.id, event);
-      }}
-      onDelete={(event) => {
-        closeMenu();
-        onDelete(session.id, event);
-      }}
-      onMoveToProject={loadProjects}
+        session={session}
+        open={open}
+        onOpenChange={onOpenChange}
+        projects={projects}
+        loadingProjects={loadingProjects}
+        projectError={projectError}
+        saveError={error}
+        saving={saving}
+        onClose={closeMenu}
+        onBack={resetProjects}
+        onChooseProject={(projectId) => void update({ projectId })}
+        onRename={(event) => {
+          closeMenu();
+          event.stopPropagation();
+          setRenaming(true);
+        }}
+        onTag={(event) => {
+          closeMenu();
+          onTag(session.id, event);
+        }}
+        onPin={() => {
+          closeMenu();
+          void update({ pinned: !session.pinned });
+        }}
+        onArchive={(event) => {
+          closeMenu();
+          onArchive(session.id, event);
+        }}
+        onDelete={(event) => {
+          closeMenu();
+          onDelete(session.id, event);
+        }}
+        onMoveToProject={loadProjects}
       />
     </>
   );

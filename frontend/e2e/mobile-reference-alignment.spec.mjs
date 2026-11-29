@@ -114,17 +114,10 @@ for (const mode of ['dark', 'light']) {
     await expect
       .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
       .toBe(0);
-    /* 2026-11-29 reference: 50px icon rail + panel (326px), on the canvas. */
-    expect(Math.round((await page.locator('#sidebar').boundingBox()).width)).toBe(326);
-    expect(
-      rgbChannels(
-        await page.locator('#sidebar').evaluate((el) => getComputedStyle(el).backgroundColor),
-      ),
-    ).toEqual(
-      rgbChannels(
-        await page.locator('body').evaluate((el) => getComputedStyle(el).backgroundColor),
-      ),
-    );
+    const drawer = page.locator('#sidebar');
+    const width = (await drawer.boundingBox()).width;
+    expect(width).toBeGreaterThan(390 * 0.6);
+    expect(width).toBeLessThan(390 * 0.75);
     const searchRow = page.locator('#sidebarSearchRow');
     /* Phones commit the row with display: none so the recents list never
        resizes frame by frame while the drawer opens. */
@@ -134,36 +127,26 @@ for (const mode of ['dark', 'light']) {
     await expect(page.locator('#sidebarSearch')).toBeVisible();
     await page.locator('#sidebarSearchBtn').click();
     await expect(searchRow).toBeHidden();
-    const railOrder = await page
-      .locator('.sidebar-rail-btn[data-rail]:visible')
-      .evaluateAll((nodes) =>
-        nodes
-          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-          .map((node) => ({ key: node.dataset.rail, w: node.getBoundingClientRect().width })),
-      );
-    expect(railOrder.map(({ key }) => key)).toEqual([
-      'home',
-      'library',
-      'scheduled',
-      'plugins',
-      'more',
-    ]);
-    for (const { w } of railOrder) expect(w).toBe(36);
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows).toEqual(['navNew', 'navProjects']);
+    expect(panelRows.slice(0, 5)).toEqual([
+      'navNew',
+      'navSearch',
+      'navPlugins',
+      'navLibrary',
+      'navScheduled',
+    ]);
+    expect(panelRows.slice(-2)).toEqual(['navMore', 'navProjects']);
+    await expect(page.locator('.sidebar-project-heading')).toBeVisible();
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
     expect((await recent.boundingBox()).height).toBe(36);
     await expect(recent.locator('.recent-item-glyph')).toBeHidden();
     await expect(page.locator('.sidebar-logo [data-part="brand-name"]')).toBeVisible();
     await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
-    /* The bottom 「聊天」 pill duplicated 新聊天 and is gone; the account
-       avatar sits at the foot of the rail. */
     await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
-    await expect(page.locator('#sidebarUserRow .user-avatar')).toHaveCount(0);
-    const account = page.locator('.sidebar-rail .sidebar-account-trigger');
+    const account = page.locator('#sidebarUserRow .sidebar-account-trigger');
     await expect(account).toBeInViewport();
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-drawer.png`,
@@ -171,7 +154,10 @@ for (const mode of ['dark', 'light']) {
     await recent.locator('.recent-item-overflow').click();
     const menu = page.locator('.recent-item-menu');
     await expect(menu).toBeInViewport();
-    expect(await menu.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('20px');
+    const menuRadius = await menu.evaluate((el) =>
+      getComputedStyle(el).getPropertyValue('--ui-radius-xl').trim(),
+    );
+    await expect(menu).toHaveCSS('border-radius', menuRadius);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-session-menu.png`,
     });
@@ -184,7 +170,7 @@ for (const mode of ['dark', 'light']) {
     await page.keyboard.press('Escape');
     await expect(page.locator('#cmdKOverlay')).toBeHidden();
     await page.locator('#sidebarOpenBtn').click();
-    await page.locator('.sidebar-rail .sidebar-account-trigger').click();
+    await page.locator('#sidebarUserRow .sidebar-account-trigger').click();
     await page.locator('.sidebar-account-menu').getByRole('menuitem', { name: '设置' }).click();
     const settings = page.locator('#settingsPage');
     await expect(settings).toBeVisible();
@@ -245,8 +231,10 @@ for (const mode of ['dark', 'light']) {
     await expect(primary).toHaveAttribute('aria-expanded', 'false');
     await primary.click();
     await expect(primary).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('.library-new-menu')).toBeInViewport();
+    const upload = page.getByRole('menuitem', { name: '上传文件' });
+    await expect(upload).toBeInViewport();
     await primary.click();
+    await expect(upload).toBeHidden();
     await page.mouse.move(385, 5);
     await assertNoOverflow(page);
     await page.screenshot({
@@ -261,8 +249,8 @@ for (const mode of ['dark', 'light']) {
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-library-320.png`,
     });
-    await page.locator('#sidebarOpenBtn').click();
-    await page.getByRole('button', { name: '新建会话', exact: true }).click();
+    await page.locator('.library-directory .ui-page-sidebar-toggle').click();
+    await page.getByRole('button', { name: '新聊天', exact: true }).click();
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
     await expect(page.locator('.library-row').first()).toBeHidden();
     await expect(page.locator('#topicTitle')).toBeVisible();

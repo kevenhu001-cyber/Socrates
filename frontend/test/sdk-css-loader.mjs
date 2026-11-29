@@ -8,7 +8,8 @@ registerHooks({
       return {
         format: 'module',
         shortCircuit: true,
-        source: 'export default new Proxy(Object.create(null), { get: (_, name) => typeof name === "string" ? name : undefined });',
+        source:
+          'export default new Proxy(Object.create(null), { get: (_, name) => typeof name === "string" ? name : undefined });',
       };
     }
     return nextLoad(url, context);

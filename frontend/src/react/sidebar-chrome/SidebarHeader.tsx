@@ -11,7 +11,6 @@ import { SidebarBrand, SidebarHeaderActions, SidebarIconAction } from '@socrates
 import type { TextStyle } from '@socrates/ui/primitives';
 
 const LOGO = { uri: '/logo.png' };
-/* 2026-11-29 phone reference: the drawer wordmark is an 18px bold title. */
 const MOBILE_BRAND_NAME = {
   fontSize: 'var(--ui-font-size-lg)',
   lineHeight: '28px',
@@ -37,7 +36,6 @@ export function SidebarHeader() {
   useDomTitle('sidebarCloseBtn', closeSidebarLabel);
   // Subscribe to the chrome bridge so the header re-renders on user change.
   useUserInfo();
-  /* Reference header glyphs (search, collapse) are 20px on the phone too. */
   const iconSize = 20;
 
   return (
@@ -46,7 +44,7 @@ export function SidebarHeader() {
         name="Socrates"
         logo={LOGO}
         compact={isMobile}
-        hideLogo
+        logoStyle={webClass('sidebar-logo-img')}
         /* The desktop rail folds to 52px: the wordmark has nowhere to go and
            would be clipped mid-word inside the rail. Phones keep it — the
            drawer is 260px even when `isOpen` is false (it is off-canvas). */
@@ -76,9 +74,7 @@ export function SidebarHeader() {
         />
         <SidebarIconAction
           id="sidebarCloseBtn"
-          /* 2026-11-29 phone reference: the drawer header closes with ✕; the
-             rail beside it owns the panel toggle glyph. */
-          icon={isMobile ? 'close' : 'panel'}
+          icon="panel"
           label={closeSidebarLabel}
           i18nKey={closeSidebarKey}
           controls="sidebar"

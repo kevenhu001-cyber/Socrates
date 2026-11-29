@@ -1,6 +1,4 @@
-// e2e/topbar-model-switcher.spec.mjs — chatgpt.com-style header
-// (docs/ref/chatgpt-parity.md): top-left "Socrates <model> ▾" opens the chat
-// configuration menu left-aligned under it; mode tabs sit centered.
+// The desktop trigger anchors the model picker. On phones it opens from the composer.
 import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
@@ -36,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   await waitForAppShell(page);
 });
 
-test('header is a 48px bar with the switcher at the top-left', async ({ page }) => {
+test('header is a 52px bar with the switcher at the top-left', async ({ page }) => {
   const g = await page.evaluate(() => {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     const bar = r('.top-bar');
@@ -44,16 +42,15 @@ test('header is a 48px bar with the switcher at the top-left', async ({ page }) 
     return {
       barH: bar.height,
       swLeft: sw.left - bar.left,
+      leftPadding: parseFloat(getComputedStyle(document.querySelector('.top-bar')).paddingLeft),
       swH: sw.height,
       swCy: sw.top + sw.height / 2 - bar.top,
     };
   });
-  /* The 2026-11-27 menu pass keeps the 48px bar but gives the switcher the
-     reference's 36px pill so it matches the composer's control rung. */
-  expect(Math.round(g.barH)).toBe(48);
+  expect(Math.round(g.barH)).toBe(52);
   expect(Math.round(g.swH)).toBe(36);
-  expect(Math.round(g.swCy)).toBe(24);
-  expect(g.swLeft).toBeLessThanOrEqual(12);
+  expect(Math.round(g.swCy)).toBe(26);
+  expect(g.swLeft).toBeCloseTo(g.leftPadding, 0);
   await expect(page.locator('#topModelSwitcher [data-part="model-brand"]')).toHaveText('Socrates');
 });
 
@@ -88,7 +85,7 @@ test('model trigger and model choices stay in place while pressed', async ({ pag
     expect(before).not.toBeNull();
     await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
     await page.mouse.down();
-    await expect(locator).toHaveClass(/is-pressed/);
+    expect(await locator.evaluate((control) => control.matches(':active'))).toBe(true);
     expect(await locator.boundingBox()).toEqual(before);
     await page.mouse.up();
   }
@@ -216,12 +213,13 @@ test('model menu uses canonical icons, visible divider and selected keyboard foc
       officialChevron: glyph?.getAttribute('data-icon-source'),
     };
   });
-  expect(geometry.radius).toBe('16px');
+  expect(geometry.radius).toBe('12px');
   expect(geometry.divider).toBe(1);
-  expect(geometry.menuWidth).toBe(300);
+  expect(geometry.menuWidth).toBe(336);
   expect(geometry.selectedWidth).toBeGreaterThan((geometry.menuWidth ?? 0) - 24);
   expect(geometry.officialChevron).toBe('openai-apps-sdk');
   await expect(pop.locator('.chat-config-section-label')).toHaveText('模型');
+  await page.screenshot({ path: 'test-results/model-picker-desktop.png', animations: 'disabled' });
   await expect(active).toContainText('可深度思考，也可直接回答');
   await expect(pop.getByRole('option', { name: /Second model/ })).toContainText('直接回答');
   await pop.locator('.chat-config-row:not([role="option"])').first().click();
@@ -254,4 +252,41 @@ test('speed panel returns to the models and focuses the saved speed when reopene
   const fast = pop.getByRole('option', { name: /^快速/ });
   await expect(fast).toHaveAttribute('aria-selected', 'true');
   await expect(fast).toBeFocused();
+});
+
+test('large model lists support keyboard navigation and filtering by model ID', async ({
+  page,
+}) => {
+  const providers = Array.from({ length: 10 }, (_, index) => ({
+    id: `model-${index}`,
+    label: `Provider ${index}`,
+    model: `family-${index}`,
+    url: 'https://first.example/v1',
+    hasKey: true,
+    isActive: index === 0,
+  }));
+  await page.route(/\/api\/(?:v2\/)?api-key(?:\?|$)/, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: { providers } }) : route.fallback(),
+  );
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.locator('#topModelSwitcher').press('Enter');
+  const pop = page.locator('.chat-config-pop');
+  const first = pop.getByRole('option', { name: 'Provider 0' });
+  await expect(first).toBeFocused();
+  await first.press('End');
+  await expect(pop.getByRole('option', { name: 'Provider 9' })).toBeFocused();
+  await expect(pop.getByRole('button', { name: /^速度/ })).toBeInViewport();
+
+  const search = pop.getByRole('searchbox');
+  await search.fill('missing');
+  await expect(pop.getByRole('status')).toHaveText('没有匹配的模型。');
+  await search.fill('family-4');
+  const choice = pop.getByRole('option');
+  await expect(choice).toHaveText('Provider 4');
+  await search.press('Tab');
+  await expect(choice).toBeFocused();
+  await choice.press('Enter');
+  await expect(pop).toHaveCount(0);
+  await expect(page.locator('#topModelSwitcherModel')).toHaveText('Provider 4');
 });

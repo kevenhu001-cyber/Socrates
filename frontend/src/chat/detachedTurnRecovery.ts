@@ -84,11 +84,7 @@ const EVENT_HANDLERS = new Map<string, FrameHandler>([
   [
     'turn_event',
     (data, _state, context) => {
-      invoke(
-        context.opts?.onTurnEvent,
-        [data],
-        'chat/detachedTurnRecovery.onTurnEvent',
-      );
+      invoke(context.opts?.onTurnEvent, [data], 'chat/detachedTurnRecovery.onTurnEvent');
     },
   ],
   [
@@ -124,11 +120,7 @@ const EVENT_HANDLERS = new Map<string, FrameHandler>([
     (data, _state, context) => {
       const calls = toolCallsFromEvent(data);
       if (!calls.length) return;
-      invoke(
-        context.opts?.onToolUse,
-        [calls],
-        'chat/detachedTurnRecovery.onToolUse',
-      );
+      invoke(context.opts?.onToolUse, [calls], 'chat/detachedTurnRecovery.onToolUse');
     },
   ],
   [
@@ -137,11 +129,7 @@ const EVENT_HANDLERS = new Map<string, FrameHandler>([
       if (data && typeof data === 'object' && (data as { ok?: boolean }).ok !== false) {
         state.hasToolOutput = true;
       }
-      invoke(
-        context.opts?.onToolResult,
-        [data],
-        'chat/detachedTurnRecovery.onToolResult',
-      );
+      invoke(context.opts?.onToolResult, [data], 'chat/detachedTurnRecovery.onToolResult');
     },
   ],
   [
@@ -235,11 +223,7 @@ function snapshotPollOutcome(
   }
   for (const frame of snapshot.events || []) {
     if (frame.event === 'turn_event') {
-      invoke(
-        context.opts?.onTurnEvent,
-        [frame.data],
-        'chat/detachedTurnRecovery.snapshot',
-      );
+      invoke(context.opts?.onTurnEvent, [frame.data], 'chat/detachedTurnRecovery.snapshot');
     }
   }
   const completed = completedTurnResult(snapshot.turn, state, context);

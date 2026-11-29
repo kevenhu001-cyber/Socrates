@@ -184,17 +184,46 @@ body #composerToolsMenu.composer-tools-menu {
   accent-color: var(--ui-link);
 }
 
-/* Generation-config popover — converge on the same density as the "+"
-   tools menu: 14px type, 40px rows, quiet hairline divider. The card
-   anchors to a 36px pill; 46px rows at 15px read oversized beside it.
-   Surface: a raised card like the other menus, with the ghost wash for
-   rows. */
 .chat-config-section-label {
-  padding: 8px 10px 4px;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: 1.4;
+  flex: none;
+  padding: 8px 10px;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-semibold);
+  line-height: var(--ui-text-ui-line);
+}
+.chat-config-model-list {
+  min-height: var(--ui-control-touch);
+  padding: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.chat-config-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  margin: 0 2px var(--ui-space-xs);
+  padding-inline: var(--ui-space-sm);
+  min-height: var(--ui-control-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-text-secondary);
+}
+.chat-config-search input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+  font: inherit;
+  color: var(--ui-text-primary);
+}
+.chat-config-generation {
+  flex: none;
+  padding: 2px;
+  border-radius: var(--ui-radius-sidebar-row);
+  background: var(--ui-bg-control);
 }
 .chat-config-row {
   /* Rows read left to right — label column, then value / check at the end —
@@ -206,7 +235,7 @@ body #composerToolsMenu.composer-tools-menu {
   justify-content: space-between;
   text-align: left;
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: var(--ui-control-touch);
   height: auto;
   white-space: normal;
   padding: 8px 10px;
@@ -219,14 +248,11 @@ body #composerToolsMenu.composer-tools-menu {
 .chat-config-row:focus-visible {
   background: var(--ui-bg-hover);
 }
-/* The selected model is marked by the trailing check, not by a persistent
-   fill: a highlighted row would read as hover while the menu is at rest. */
 .chat-config-model-row[aria-selected='true'] {
-  background: transparent;
+  background: var(--ui-bg-selected);
 }
-.chat-config-model-row[aria-selected='true']:hover,
-.chat-config-model-row[aria-selected='true']:focus-visible {
-  background: var(--ui-bg-hover);
+.chat-config-model-row[aria-selected='true'] strong {
+  font-weight: var(--ui-font-weight-semibold);
 }
 /* A control the active model cannot honour
    (Instant on a model that always reasons) is shown, but not offered. */
@@ -273,7 +299,7 @@ body #composerToolsMenu.composer-tools-menu {
 }
 .chat-config-check {
   flex-shrink: 0;
-  color: var(--ui-text-primary);
+  color: var(--ui-link);
 }
 .chat-config-row strong {
   font-weight: var(--ui-font-weight-regular);
@@ -304,8 +330,8 @@ body #composerToolsMenu.composer-tools-menu {
 }
 .chat-config-divider {
   flex: 0 0 1px;
-  margin: 3px 8px;
-  background: var(--ui-border-default);
+  margin: var(--ui-space-xs) 4px;
+  background: var(--ui-border-subtle);
 }
 .chat-config-row small {
   font-size: var(--ui-font-size-xxs);
@@ -328,7 +354,7 @@ body #composerToolsMenu.composer-tools-menu {
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-config-pop {
-    transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
+    transition: opacity var(--ui-duration-micro) var(--ui-ease-out);
   }
   @starting-style {
     .chat-config-pop {
