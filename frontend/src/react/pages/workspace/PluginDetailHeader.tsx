@@ -1,4 +1,4 @@
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { PageHeader } from '../../ui/page/PageHeader';
 import { i18n } from './workspaceUi';
 import { detailText } from './pluginDetailContent';

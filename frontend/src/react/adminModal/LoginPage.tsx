@@ -1,6 +1,6 @@
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { Input as ShadcnInput } from '../ui/v3/input';
-import { Button as UiButton } from '../ui/shadcn/button';
+import { Button as UiButton } from '../ui/v3/button';
 import { AuthCard } from '../ui/page/AuthCard';
 import { useState, type SyntheticEvent } from 'react';
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { i18n, t } from '../../ui/legacyI18n.ts';
 import { clearRecentsFilter } from '../../sidebar/sidebar.service';

@@ -1,5 +1,5 @@
 import { Icon } from '../../../legacy/Icon';
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { useMemo, useState } from 'react';
 import { getCurrentLang } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';

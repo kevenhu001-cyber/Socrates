@@ -1,22 +1,5 @@
-/**
- * RN-7 — the composer's control rail: tools (+), reasoning effort, dictation
- * and the primary send / stop disc. DOM-free; the web shell renders it
- * through react-native-web inside the composer grid
- * (frontend/src/react/composer-input/ComposerShell.tsx) and another React Native host
- * can reuse it.
- *
- * The component draws and reports; it decides nothing. Every control keeps
- * the id the rest of the app already addresses (`composerToolsBtn`,
- * `effortTrigger`, `composerMicBtn`, `composerPrimaryBtn`) and carries
- * `data-composer-control` so the host grid can place it.
- *
- * Look (site chrome): 36px pill controls, bare glyphs until touched — a 4%
- * fill on hover, 8% while a menu it owns is open — and the blue action disc
- * (2026-11-26 reference): a waveform that starts dictation while the draft is
- * empty, an arrow once there is something to send, a square while a turn
- * streams. Phones draw the effort control as plain text. Focus is drawn by the host's
- * focus ring.
- */
+/** Composer controls shared by the Web hosts. Keep IDs stable for the
+ * editor, layout and streaming integrations. The host supplies the actions. */
 import type { ReactNode } from 'react';
 import { uiRadius } from '@socrates/theme';
 import { dataAttributes } from '../domProps';
@@ -312,31 +295,33 @@ export function ComposerControls({
             </UiText>
           ) : null}
 
-          <RoundControl
-            id="composerMicBtn"
-            control="mic"
-            label={mic.label}
-            i18nKey={mic.i18nKey}
-            pressed={mic.listening}
-            voicePhase={mic.phase}
-            filled={mic.phase === 'recording'}
-            disabled={mic.disabled}
-            onPress={mic.onPress}
-          >
-            <UiIcon
-              name="mic"
-              size={20}
-              color={
-                mic.phase === 'recording'
-                  ? colors.onAction
-                  : mic.disabled
-                    ? colors.inkTertiary
-                    : mic.listening
-                      ? colors.ink
-                      : colors.inkSecondary
-              }
-            />
-          </RoundControl>
+          {voiceDisc ? null : (
+            <RoundControl
+              id="composerMicBtn"
+              control="mic"
+              label={mic.label}
+              i18nKey={mic.i18nKey}
+              pressed={mic.listening}
+              voicePhase={mic.phase}
+              filled={mic.phase === 'recording'}
+              disabled={mic.disabled}
+              onPress={mic.onPress}
+            >
+              <UiIcon
+                name="mic"
+                size={20}
+                color={
+                  mic.phase === 'recording'
+                    ? colors.onAction
+                    : mic.disabled
+                      ? colors.inkTertiary
+                      : mic.listening
+                        ? colors.ink
+                        : colors.inkSecondary
+                }
+              />
+            </RoundControl>
+          )}
 
           <button
             type="button"

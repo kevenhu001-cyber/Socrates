@@ -1,15 +1,9 @@
 import { useEffect, type CSSProperties, type ComponentProps, type ReactNode } from 'react';
 import { cn } from 'cn';
-import {
-  Dialog,
-  DialogPortal,
-  DialogOverlay,
-  DialogPopup,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-} from '../ui/shadcn/dialog';
+import { Dialog } from '@base-ui/react/dialog';
 import { setModalOpen } from '../../legacy/modalA11y';
+
+export type DialogFocus = Pick<Dialog.Popup.Props, 'initialFocus' | 'finalFocus'>;
 
 /** Socrates keeps overlay geometry and motion. Base UI owns modal interaction;
  * the legacy registry only coordinates shell inertness with unmigrated modals. */
@@ -33,8 +27,8 @@ export function FoundationDialog({
   onOpenChange: (open: boolean) => void;
   overlayClassName: string;
   className: string;
-  initialFocus?: ComponentProps<typeof DialogPopup>['initialFocus'];
-  finalFocus?: ComponentProps<typeof DialogPopup>['finalFocus'];
+  initialFocus?: DialogFocus['initialFocus'];
+  finalFocus?: DialogFocus['finalFocus'];
   role?: 'dialog' | 'alertdialog';
   contentStyle?: CSSProperties;
   'aria-label'?: string;
@@ -49,10 +43,10 @@ export function FoundationDialog({
   }, [id, open]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal keepMounted={keepMounted}>
-        <DialogOverlay
-          surface
+    <Dialog.Root data-slot="dialog" open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal data-slot="dialog-portal" keepMounted={keepMounted}>
+        <Dialog.Backdrop
+          data-slot="dialog-overlay"
           data-ui-motion="scrim"
           id={id}
           className={cn(overlayClassName, !open && 'hidden')}
@@ -62,7 +56,8 @@ export function FoundationDialog({
           data-i18n-aria={dataI18nAria}
           style={{ zIndex: 'var(--ui-z-modal)' }}
         >
-          <DialogPopup
+          <Dialog.Popup
+            data-slot="dialog-content"
             data-ui-motion="dialog"
             role={role}
             aria-modal="true"
@@ -78,21 +73,44 @@ export function FoundationDialog({
             }}
           >
             {children}
-          </DialogPopup>
-        </DialogOverlay>
-      </DialogPortal>
-    </Dialog>
+          </Dialog.Popup>
+        </Dialog.Backdrop>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
-export function FoundationDialogTitle(props: ComponentProps<typeof DialogTitle>) {
-  return <DialogTitle {...props} render={<div />} />;
+export function FoundationDialogTitle({
+  className,
+  ...props
+}: ComponentProps<typeof Dialog.Title>) {
+  return (
+    <Dialog.Title
+      data-slot="dialog-title"
+      className={cn('text-base leading-snug font-semibold', className)}
+      {...props}
+      render={<div />}
+    />
+  );
 }
 
-export function FoundationDialogDescription(props: ComponentProps<typeof DialogDescription>) {
-  return <DialogDescription {...props} render={<div />} />;
+export function FoundationDialogDescription({
+  className,
+  ...props
+}: ComponentProps<typeof Dialog.Description>) {
+  return (
+    <Dialog.Description
+      data-slot="dialog-description"
+      className={cn(
+        'text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
+        className,
+      )}
+      {...props}
+      render={<div />}
+    />
+  );
 }
 
-export function FoundationDialogClose(props: ComponentProps<typeof DialogClose>) {
-  return <DialogClose type="button" {...props} />;
+export function FoundationDialogClose(props: ComponentProps<typeof Dialog.Close>) {
+  return <Dialog.Close data-slot="dialog-close" type="button" {...props} />;
 }

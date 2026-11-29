@@ -1,5 +1,5 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { useState, type SyntheticEvent } from 'react';
 
 import type { SettingsLabel } from './settings.types';

@@ -26,14 +26,10 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
     expect(compact.width).toBeLessThanOrEqual(hostBox.width + 1);
     expect(compact.x - hostBox.x).toBeCloseTo((hostBox.width - compact.width) / 2, 0);
     const editorBox = await editor.boundingBox();
-    const [plus, microphone, send] = await Promise.all([
-      tools.boundingBox(),
-      mic.boundingBox(),
-      primary.boundingBox(),
-    ]);
+    const [plus, action] = await Promise.all([tools.boundingBox(), primary.boundingBox()]);
     expect(editorBox.y + editorBox.height).toBeLessThan(plus.y);
-    expect(plus.y).toBeCloseTo(microphone.y, 0);
-    expect(microphone.y).toBeCloseTo(send.y, 0);
+    expect(plus.y).toBeCloseTo(action.y, 0);
+    await expect(mic).toHaveCount(0);
     return compact;
   };
 
@@ -62,13 +58,14 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
   expect(mid.height).toBeCloseTo(compact.height, 0);
   expect(expanded.height).toBeCloseTo(compact.height, 0);
   const editorBox = await editor.boundingBox();
-  const controls = await Promise.all([tools, mic, primary].map((control) => control.boundingBox()));
+  const controls = await Promise.all([tools, primary].map((control) => control.boundingBox()));
   expect(editorBox.y + editorBox.height).toBeLessThan(controls[0].y);
   for (const control of controls) expect(control.y).toBeCloseTo(controls[0].y, 0);
   await page.screenshot({ path: 'test-results/mobile-composer-focused.png' });
 
   await editor.fill('草稿');
   await expect(primary).toBeEnabled();
+  await expect(mic).toBeVisible();
   await editor.evaluate((node) => node.blur());
   await expect(editor).not.toBeFocused();
   await expect(editor).toHaveText('草稿');

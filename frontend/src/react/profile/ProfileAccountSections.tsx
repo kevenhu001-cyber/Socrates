@@ -2,7 +2,7 @@ import type { ProfileUserSnapshot } from './types';
 import { profileText } from './profileText';
 import { SectionCard } from '../ui/page/SectionCard';
 
-import { buttonVariants } from '../ui/shadcn/button';
+import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 
 export function ProfileAccountSection({ user }: Readonly<{ user: ProfileUserSnapshot }>) {
   return (
@@ -51,12 +51,17 @@ export function ProfileSubscriptionSection({ user }: Readonly<{ user: ProfileUse
           <span className="profile-row-value" id="profileTier">
             {tierLabel}
           </span>
-          <a
+          <ButtonLink
+            as="a"
             href="https://topodrive.top/pricing"
-            className={buttonVariants({ variant: 'link', size: 'sm' })}
+            external={false}
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            className="underline-offset-4 hover:underline"
           >
             {profileText('profile.comparePlans', 'Compare plans')}
-          </a>
+          </ButtonLink>
         </div>
       </div>
       <div

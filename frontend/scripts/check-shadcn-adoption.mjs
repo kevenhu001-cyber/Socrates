@@ -42,13 +42,9 @@ export function inspectSource(source, name) {
     if (
       replacedFeature &&
       ts.isImportDeclaration(node) &&
-      /\/ui\/(?:Button|IconButton)$|\/ui\/shadcn\/native-select$/.test(node.moduleSpecifier.text)
+      /\/ui\/(?:Button|IconButton)$/.test(node.moduleSpecifier.text)
     ) {
-      report(
-        node,
-        'compatibilityControls',
-        'use a semantic shadcn component in this migrated feature',
-      );
+      report(node, 'compatibilityControls', 'use a semantic UI component in this migrated feature');
     }
     if (
       replacedFeature &&
@@ -71,17 +67,17 @@ export function inspectSource(source, name) {
       report(
         node,
         'rawControls',
-        `use a shared shadcn control instead of <${node.tagName.getText(ast)}>`,
+        `use a shared UI control instead of <${node.tagName.getText(ast)}>`,
       );
     }
     if (ts.isImportDeclaration(node) && node.moduleSpecifier.text?.startsWith('@base-ui/react/')) {
-      // The menu boundary retains its viewport positioning algorithm. Its
-      // interactive root, items, groups and popup are shadcn components.
-      if (!(
-        name.replaceAll('\\', '/').endsWith('menu/FoundationMenu.tsx') &&
-        node.moduleSpecifier.text === '@base-ui/react/menu'
-      )) {
-        report(node, 'unadaptedPrimitives', 'import the adapted component from react/ui/shadcn');
+      const owners = {
+        '@base-ui/react/menu': 'menu/FoundationMenu.tsx',
+        '@base-ui/react/dialog': 'dialog/FoundationDialog.tsx',
+      };
+      const owner = owners[node.moduleSpecifier.text];
+      if (!owner || !normalizedName.endsWith(owner)) {
+        report(node, 'unadaptedPrimitives', 'import the shared UI adapter');
       }
     }
     ts.forEachChild(node, visit);
@@ -124,7 +120,7 @@ function collectRetained() {
   ).length;
   for (const path of walk(join(ROOT, 'src'))) {
     const name = relative(ROOT, path).replaceAll('\\', '/');
-    // `src/react/ui` holds the shared adapters and the shadcn sources; they
+    // `src/react/ui` holds the shared control adapters; they
     // are allowed to render native markup on purpose.
     if (name.startsWith('src/vendor-files/')) continue;
     if (!/\.(?:mjs|js|ts|tsx)$/.test(name)) continue;

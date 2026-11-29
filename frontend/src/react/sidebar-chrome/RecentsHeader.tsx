@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import { setSidebarSearchOpen, useSidebarStore } from '../../sidebar/sidebar.store';
 import { Separator as ShadcnSeparator } from '../ui/Separator';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { getLegacyActions } from '../legacy/gateway';

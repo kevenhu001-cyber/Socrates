@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon, type IconProps } from '../../legacy/Icon';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { PageHeader } from '../ui/page/PageHeader';
 
 /** Compatibility adapter: account pages share the PageHeader contract. */

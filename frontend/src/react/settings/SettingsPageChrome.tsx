@@ -1,6 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Input } from '../ui/v3/input';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { PageTabs } from '../ui/page/PageTabs';
 import { cn } from 'cn';
 import { Icon, type IconProps } from '../../legacy/Icon';

@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { t } from '../../ui/legacyI18n.ts';
 import type { ChipDescriptor } from './recentsFilterChips.model';
 

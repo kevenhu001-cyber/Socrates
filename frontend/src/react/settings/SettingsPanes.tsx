@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
 

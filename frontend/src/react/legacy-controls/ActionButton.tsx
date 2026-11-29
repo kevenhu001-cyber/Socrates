@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export type ActionButtonProps = ComponentProps<typeof Button> & { children: ReactNode };
 

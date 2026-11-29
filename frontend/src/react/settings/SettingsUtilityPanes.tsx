@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { BellIcon, DatabaseIcon, PlugZapIcon } from 'lucide-react';

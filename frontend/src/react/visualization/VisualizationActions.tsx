@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { Download, Expand, RotateCcw, Table2 } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export interface VisualizationActionsProps {
   labels: {

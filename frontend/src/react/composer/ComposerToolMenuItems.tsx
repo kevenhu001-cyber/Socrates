@@ -1,5 +1,3 @@
-import { useEffect, useReducer } from 'react';
-
 import { ComposerPluginItems } from './ComposerPluginItems';
 import { MenuItem, MobileToolRow } from './ComposerToolItems';
 import {
@@ -31,11 +29,6 @@ export function ComposerToolMenuItems({
   isOpen: boolean;
   mode: 'topic' | 'chat' | null;
 }) {
-  const [, refreshLanguage] = useReducer((value: number) => value + 1, 0);
-  useEffect(() => {
-    document.addEventListener('socrates:langchange', refreshLanguage);
-    return () => document.removeEventListener('socrates:langchange', refreshLanguage);
-  }, []);
   const effort = useStoredReasoningEffort();
   const modelLabel = useActiveModelLabel();
   const definitions = toolDefinitions();
@@ -118,7 +111,7 @@ export function ComposerToolMenuItems({
           <MobileToolRow
             action="skills"
             iconName="skillsBadge"
-            title={i18n('extensions.skills.name', '技能')}
+            title={i18n('sidebar.nav.skills', 'Skills')}
             subtitle={i18n('composer.tools.skills.desc', '复用专业能力，稳定处理特定任务')}
             onPick={onPick}
           />

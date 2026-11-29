@@ -1,4 +1,4 @@
-import { Button as UiButton } from '../ui/shadcn/button';
+import { Button as UiButton } from '../ui/v3/button';
 import { PageShell } from '../layout/PageShell';
 import { t } from '../../i18n/index';
 import { useLocaleRefresh } from '../rn/WebUiTheme';

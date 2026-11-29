@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { Label } from '../ui/v3/form';
 import { NativeSelect, NativeSelectOption } from '../ui/v3/native-select';

@@ -1,7 +1,7 @@
 /* Shared fonts, primitives and app shell are render-blocking. */
 @import './foundations/fonts.css';
 @import './foundations/base.css';
-@import './foundations/shadcn.css';
+@import './foundations/ui.css';
 @import './foundations/collapse.css';
 @import './layout/app-shell.css';
 @import './components/toast.css';

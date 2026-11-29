@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';

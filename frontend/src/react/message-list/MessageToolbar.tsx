@@ -6,7 +6,7 @@ import type { ChatMessage } from '../types/domain';
 import type { MessageToolbarCallbacks } from './types';
 import { useMessageToolbarCallbacks } from './useMessageActions';
 import { i18n } from '../../ui/legacyI18n.ts';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { TOOL_BUTTON, ToolButton } from './ToolButton';
 
 const ShareIcon: IconName = 'share';

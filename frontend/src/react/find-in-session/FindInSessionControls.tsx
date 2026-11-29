@@ -1,5 +1,5 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
-import { Button as ShadcnButton } from '../ui/shadcn/button';
+import { Button as SurfaceButton } from '../ui/v3/button';
 import type { ChangeEventHandler, KeyboardEventHandler, Ref } from 'react';
 import { FIND_INPUT_ID } from './findInSession.constants';
 
@@ -59,7 +59,7 @@ export function FindInSessionControls({
       <span className="find-count tabular-nums" id="findCount" aria-live="polite">
         {countLabel}
       </span>
-      <ShadcnButton
+      <SurfaceButton
         variant="ghost"
         size="icon-xs"
         className="find-nav-btn"
@@ -82,8 +82,8 @@ export function FindInSessionControls({
         >
           <path d="M18 15l-6-6-6 6" />
         </svg>
-      </ShadcnButton>
-      <ShadcnButton
+      </SurfaceButton>
+      <SurfaceButton
         variant="ghost"
         size="icon-xs"
         className="find-nav-btn"
@@ -106,8 +106,8 @@ export function FindInSessionControls({
         >
           <path d="M6 9l6 6 6-6" />
         </svg>
-      </ShadcnButton>
-      <ShadcnButton
+      </SurfaceButton>
+      <SurfaceButton
         variant="ghost"
         size="icon-xs"
         className="find-close-btn"
@@ -129,7 +129,7 @@ export function FindInSessionControls({
         >
           <path d="M18 6 6 18M6 6l12 12" />
         </svg>
-      </ShadcnButton>
+      </SurfaceButton>
     </>
   );
 }

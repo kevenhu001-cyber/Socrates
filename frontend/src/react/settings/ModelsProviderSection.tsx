@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { ProviderList } from './ProviderList';
 import { useProviderListState } from './useProviderListState';
 import { SettingsModelActions } from './ModelsPreferenceSections';

@@ -5,7 +5,7 @@ import DOMPurify from 'dompurify';
 
 import type { ComposerExtensionToken } from '../../composer/types.ts';
 import { mountOwnedRoot, type OwnedRootHandle } from '../lib/boot/ownedRoot';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export interface ExtensionTokenOptions {
   onRemove: (key: string) => void;

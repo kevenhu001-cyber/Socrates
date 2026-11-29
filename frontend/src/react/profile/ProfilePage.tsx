@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Settings2Icon } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';

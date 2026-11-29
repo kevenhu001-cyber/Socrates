@@ -1,10 +1,10 @@
 import { forwardRef, type ComponentPropsWithRef, type CSSProperties, type ReactNode } from 'react';
 import { cn } from 'cn';
-import { Button as ShadcnButton } from './shadcn/button';
+import { Button as SurfaceButton } from './v3/button';
 
 /**
- * Button — the compatibility entry into the local shadcn button.
- * Explicit semantic variants use shadcn styles; `plain` keeps geometry in
+ * Button — the compatibility entry for retained surfaces.
+ * Explicit semantic variants use Apps SDK UI; `plain` keeps geometry in
  * the surface owner. Refs, native form intent and the existing busy/loading
  * contract survive both paths. The primitive renders native DOM so using a
  * button on the shell does not preload modal/menu interaction runtimes.
@@ -86,8 +86,8 @@ const TEXT_SIZE_STYLE: Partial<Record<ButtonSize, CSSProperties>> = {
   sm: { '--ui-control-md': 'var(--ui-control-sm)' } as CSSProperties,
 };
 
-const SHADCN_SIZE = { sm: 'sm', md: 'lg', touch: 'touch', desktop: 'default' } as const;
-const SHADCN_VARIANT = {
+const SEMANTIC_SIZE = { sm: 'sm', md: 'lg', touch: 'touch', desktop: 'default' } as const;
+const SEMANTIC_VARIANT = {
   plain: 'surface',
   shared: 'outline',
   ghost: 'ghost',
@@ -121,12 +121,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const mergedStyle = sizeStyle || style ? { ...sizeStyle, ...style } : undefined;
 
   return (
-    <ShadcnButton
+    <SurfaceButton
       {...rest}
       ref={ref}
       type={type}
-      variant={SHADCN_VARIANT[variant]}
-      size={shared ? SHADCN_SIZE[rung] : 'surface'}
+      variant={SEMANTIC_VARIANT[variant]}
+      size={shared ? SEMANTIC_SIZE[rung] : 'surface'}
       className={classes || undefined}
       disabled={disabled || loading}
       aria-busy={loading ? true : ariaBusy}
@@ -134,7 +134,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       style={mergedStyle}
     >
       {children}
-    </ShadcnButton>
+    </SurfaceButton>
   );
 });
 

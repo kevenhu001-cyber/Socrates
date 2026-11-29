@@ -280,10 +280,8 @@ test('mobile conversation home matches the compact dark reference layout', async
     .poll(async () => (await composer.boundingBox())?.height ?? 0)
     .toBeGreaterThan(beforeFocus + 12);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
-  /* The landing composer mirrors the reference controls row: a dedicated
-     dictation mic sits beside the voice/send primary. */
-  await expect(composer.locator('#composerMicBtn')).toHaveCount(1);
-  await expect(composer.locator('#composerMicBtn')).toBeVisible();
+  /* An empty draft has exactly one dictation entry point. */
+  await expect(composer.locator('#composerMicBtn')).toHaveCount(0);
   await expect(composer.locator('[data-composer-control=send]')).toBeVisible();
   await expect(composer.locator('[data-composer-control=send]')).toHaveAttribute(
     'aria-label',

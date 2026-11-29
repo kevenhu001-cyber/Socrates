@@ -278,7 +278,7 @@
   inset-inline: 0;
   top: 0;
   float: none;
-  color: var(--ui-text-placeholder);
+  color: var(--ui-text-tertiary);
   opacity: 1;
   white-space: nowrap;
   overflow: hidden;

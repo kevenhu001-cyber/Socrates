@@ -670,7 +670,6 @@ body > span:has(> [data-radix-popper-content-wrapper]) {
  */
 
 /* ── Menus & popovers ── */
-.composer-tools-menu,
 .sidebar-more-popover,
 .display-prefs-popover,
 .tag-editor-popover {
@@ -680,13 +679,6 @@ body > span:has(> [data-radix-popper-content-wrapper]) {
   font-family: var(--font-sans);
   font-size: var(--ui-text-ui);
   line-height: var(--ui-text-ui-line);
-}
-/* legacy/04 gives the "+" menu an 18px backdrop blur, but the menu is
-   opaque, so the blur only costs a full re-rasterise of what is behind it
-   during the open animation. */
-.composer-tools-menu {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 .sidebar-more-popover,
 .display-prefs-popover,
@@ -733,19 +725,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   background: var(--ui-backdrop);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-/* The composer "+" sheet and its scrim were authored as a pair at 1299/1300
-   in the legacy layer. The menu has since moved to --ui-z-popover (200) so it
-   sits on the same rung as every other popover, which left the scrim painting
-   above the sheet and swallowing every tap on a phone. Re-pin the scrim one
-   rung below the menu so the pair keeps its relationship.
-   The class is doubled on purpose: this file is a deferred link that lands
-   *before* the bundled stylesheet in production (index.html), so a plain
-   `body.composer-tools-open::after` would tie with an equal-specificity rule and
-   lose on order. Same convention as the `#appShell#appShell` shims. */
-body.composer-tools-open.composer-tools-open::after {
-  z-index: calc(var(--ui-z-popover) - 1);
 }
 
 /* Review flashcards: a centred dialog on desktop and a full-width bottom
@@ -931,7 +910,6 @@ body.composer-tools-open.composer-tools-open::after {
 .display-prefs-popover[data-state='closing'],
 .anchored-menu[data-state='closing'],
 [data-state='closing'].sidebar-account-menu,
-[data-state='closing'].composer-tools-menu,
 .confirm-dialog[data-state='closing'],
 .usage-overlay[data-state='closing'],
 .share-overlay[data-state='closing'],
@@ -1507,8 +1485,7 @@ body.composer-tools-open.composer-tools-open::after {
       .workspace-dialog,
       .tutor-explore-overlay,
       .viz-modal-backdrop
-    ),
-  body.composer-tools-open::after {
+    ) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

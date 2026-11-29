@@ -64,7 +64,7 @@ test('capture composer and tool UI at desktop and mobile breakpoints', async ({ 
   expect(desktopComposerBox?.width).toBeLessThanOrEqual(820);
   expect(desktopComposerBox?.height).toBeLessThanOrEqual(112);
 
-  /* Desktop keeps the primary rail quiet: + → prompt → mic → send. Model and
+  /* The empty desktop composer has a single voice action. Model and
      reasoning stay one click away in the existing top-bar configuration
      trigger rather than occupying a permanent composer slot. */
   await expect(chatComposer.locator('[data-composer-control=effort]')).toBeHidden();
@@ -87,14 +87,11 @@ test('capture composer and tool UI at desktop and mobile breakpoints', async ({ 
     };
   });
   expect(desktopControlBoxes.effort).toBeNull();
-  /* One-row desktop capsule: + · editor · mic · send share one centre line. */
+  expect(desktopControlBoxes.mic).toBeNull();
   expect(desktopControlBoxes.attach?.right ?? 0).toBeLessThanOrEqual(
     (desktopControlBoxes.editor?.left ?? 0) + 1,
   );
   expect(desktopControlBoxes.editor?.right ?? 0).toBeLessThanOrEqual(
-    (desktopControlBoxes.mic?.left ?? 0) + 1,
-  );
-  expect(desktopControlBoxes.mic?.right ?? 0).toBeLessThanOrEqual(
     (desktopControlBoxes.send?.left ?? 0) + 1,
   );
   const sendCenter =

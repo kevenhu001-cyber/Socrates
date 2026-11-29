@@ -6,18 +6,18 @@ import { JSDOM } from 'jsdom';
 import { Button } from '../src/react/ui/Button.tsx';
 import { NativeControl } from '../src/react/ui/NativeControl.tsx';
 import { NativeSelect } from '../src/react/ui/v3/native-select.tsx';
-import { Button as ShadcnButton } from '../src/react/ui/shadcn/button.tsx';
+import { Button as SdkButton } from '../src/react/ui/v3/button.tsx';
 
 function render(component) {
   return new JSDOM(renderToStaticMarkup(component)).window;
 }
 
-test('the direct shadcn button does not accidentally submit a surrounding form', () => {
-  const { document } = render(React.createElement(ShadcnButton, null, 'Cancel'));
+test('the direct SDK button does not accidentally submit a surrounding form', () => {
+  const { document } = render(React.createElement(SdkButton, null, 'Cancel'));
   assert.equal(document.querySelector('button').type, 'button');
 });
 
-test('shadcn action variants preserve explicit submit and loading contracts', () => {
+test('SDK action variants preserve explicit submit and loading contracts', () => {
   const { document } = render(
     React.createElement(
       Button,

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from '../../legacy/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ErrorBoundary } from '../ErrorBoundary';

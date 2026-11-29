@@ -1,5 +1,5 @@
 import { NativeSelect as ShadcnNativeSelect } from '../../../ui/v3/native-select';
-import { Button as ShadcnButton } from '../../../ui/shadcn/button';
+import { Button as SurfaceButton } from '../../../ui/v3/button';
 // Adapted from thesysdev/open-intelligent-ui map.tsx (MIT); see ../LICENSE.
 import { defineComponent, reactive, useIsStreaming, useStateField } from '@openuidev/react-lang';
 import { createElement, useEffect, useId, useRef, useState, type RefObject } from 'react';
@@ -48,7 +48,7 @@ function createMapPinHost(
     root = mountOwnedRoot(
       host,
       'openui-map-pin',
-      createElement(ShadcnButton, {
+      createElement(SurfaceButton, {
         type: 'button',
         variant: 'default',
         className: 'iui-map-pin',
@@ -232,14 +232,14 @@ function MapViewContent({
               ))}
             </ShadcnNativeSelect>
           ) : null}
-          <ShadcnButton
+          <SurfaceButton
             type="button"
             variant="outline"
             className="iui-button iui-button-sm"
             onClick={recenter}
           >
             {labels.recenter}
-          </ShadcnButton>
+          </SurfaceButton>
         </div>
         {!ready && !error ? (
           <p className="iui-map-notice" role="status">
@@ -249,14 +249,14 @@ function MapViewContent({
         {error ? (
           <div className="iui-map-notice" role="status">
             {labels.mapUnavailable}
-            <ShadcnButton
+            <SurfaceButton
               type="button"
               variant="outline"
               className="iui-button iui-button-sm"
               onClick={retry}
             >
               {labels.retry}
-            </ShadcnButton>
+            </SurfaceButton>
           </div>
         ) : null}
       </div>
@@ -273,7 +273,7 @@ function MapViewContent({
       <ol className="iui-map-places">
         {places.map((place) => (
           <li key={place.key}>
-            <ShadcnButton
+            <SurfaceButton
               variant="outline"
               className="iui-button iui-button-outline"
               type="button"
@@ -281,7 +281,7 @@ function MapViewContent({
               onClick={() => selectPlace(place)}
             >
               {place.label}
-            </ShadcnButton>
+            </SurfaceButton>
             {place.sourceUrl && webUrl(place.sourceUrl) ? (
               <a href={webUrl(place.sourceUrl)!} target="_blank" rel="noopener noreferrer">
                 {place.resolvedLabel}

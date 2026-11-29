@@ -12,17 +12,6 @@ import {
 import { Menu } from '@base-ui/react/menu';
 import { cn } from 'cn';
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-  DropdownMenuPopup,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLink,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-} from '../ui/shadcn/dropdown-menu';
-import {
   ENABLED_MENU_ITEM_SELECTOR,
   MENU_ANCHOR_GAP,
   MENU_EDGE_GUTTER,
@@ -73,10 +62,16 @@ export function FoundationMenu({
   const phoneSpill = spill && window.innerWidth <= MENU_PHONE_BREAKPOINT;
   const host = document.getElementById('appShell');
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false} triggerId={triggerId}>
-      <DropdownMenuTrigger id={triggerId} render={trigger} />
+    <Menu.Root
+      data-slot="dropdown-menu"
+      open={open}
+      onOpenChange={onOpenChange}
+      modal={false}
+      triggerId={triggerId}
+    >
+      <Menu.Trigger data-slot="dropdown-menu-trigger" id={triggerId} render={trigger} />
       {host && (
-        <DropdownMenuPortal container={host}>
+        <Menu.Portal data-slot="dropdown-menu-portal" container={host}>
           <Menu.Positioner
             positionMethod="fixed"
             side={above ? 'top' : 'bottom'}
@@ -87,7 +82,8 @@ export function FoundationMenu({
             collisionPadding={MENU_EDGE_GUTTER}
             style={{ zIndex: 'var(--ui-z-popover)' }}
           >
-            <DropdownMenuPopup
+            <Menu.Popup
+              data-slot="dropdown-menu-content"
               className={cn('anchored-menu', className)}
               aria-label={label}
               style={{ maxHeight: 'var(--available-height)', overflowY: 'auto' }}
@@ -122,45 +118,68 @@ export function FoundationMenu({
               }}
               onClick={(event) => event.stopPropagation()}
             >
-              <DropdownMenuGroup>{children}</DropdownMenuGroup>
-            </DropdownMenuPopup>
+              <Menu.Group data-slot="dropdown-menu-group">{children}</Menu.Group>
+            </Menu.Popup>
           </Menu.Positioner>
-        </DropdownMenuPortal>
+        </Menu.Portal>
       )}
-    </DropdownMenu>
+    </Menu.Root>
   );
 }
 
+type MenuItemProps = Omit<ComponentProps<typeof Menu.Item>, 'onClick'> & {
+  onClick?: ComponentProps<'button'>['onClick'];
+  inset?: boolean;
+  variant?: 'default' | 'destructive';
+};
+
 export function FoundationMenuItem({
   onClick,
+  className,
+  inset,
+  variant = 'default',
   ...props
-}: Omit<ComponentProps<typeof DropdownMenuItem>, 'onClick'> & {
-  onClick?: ComponentProps<'button'>['onClick'];
-}) {
+}: MenuItemProps) {
   // Base UI types Item events against its default div; this adapter always
   // renders a native button, including for callbacks that need currentTarget.
   return (
-    <DropdownMenuItem
+    <Menu.Item
+      data-slot="dropdown-menu-item"
+      data-inset={inset}
+      data-variant={variant}
+      className={cn(
+        "group/dropdown-menu-item relative flex cursor-default min-h-(--ui-control-sm) items-center gap-(--ui-menu-item-gap) rounded-(--ui-radius-row) px-2 py-1.5 text-sm select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
+        className,
+      )}
       {...props}
-      onClick={onClick as ComponentProps<typeof DropdownMenuItem>['onClick']}
+      onClick={onClick as ComponentProps<typeof Menu.Item>['onClick']}
       nativeButton
       render={<UiButton type="button" />}
     />
   );
 }
 
-export function FoundationMenuLink(props: ComponentProps<typeof DropdownMenuLink>) {
-  return <DropdownMenuLink closeOnClick {...props} />;
+export function FoundationMenuLink(props: ComponentProps<typeof Menu.LinkItem>) {
+  return <Menu.LinkItem data-slot="dropdown-menu-item" closeOnClick {...props} />;
 }
 
 export function FoundationMenuRadioGroup(props: ComponentProps<typeof Menu.RadioGroup>) {
-  return <DropdownMenuRadioGroup {...props} />;
+  return <Menu.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
 }
 
-export function FoundationMenuRadioItem(props: ComponentProps<typeof DropdownMenuRadioItem>) {
+export function FoundationMenuRadioItem({
+  className,
+  inset,
+  ...props
+}: ComponentProps<typeof Menu.RadioItem> & { inset?: boolean }) {
   return (
-    <DropdownMenuRadioItem
-      surface
+    <Menu.RadioItem
+      data-slot="dropdown-menu-radio-item"
+      data-inset={inset}
+      className={cn(
+        "relative flex cursor-default min-h-(--ui-control-sm) items-center gap-(--ui-menu-item-gap) rounded-(--ui-radius-row) py-1.5 pr-8 pl-2 text-sm select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className,
+      )}
       closeOnClick
       {...props}
       nativeButton

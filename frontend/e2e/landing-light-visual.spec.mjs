@@ -12,7 +12,10 @@ test('light conversation home has a neutral readable palette and balanced compos
   });
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.addInitScript(() => localStorage.setItem('socrates-theme', 'light'));
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-theme', 'light');
+    localStorage.setItem('socrates-theme-style', 'socrates');
+  });
   await mockAuthedApp(page);
   await page.setViewportSize({ width: 1440, height: 960 });
   await gotoAndSettle(page, '/');
@@ -25,7 +28,9 @@ test('light conversation home has a neutral readable palette and balanced compos
   const geometry = await page.evaluate(() => {
     const rect = (selector) => {
       const r = document.querySelector(selector)?.getBoundingClientRect();
-      return r ? { top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
+      return r
+        ? { left: r.left, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
+        : null;
     };
     const rgb = (selector, property = 'backgroundColor') =>
       getComputedStyle(document.querySelector(selector))[property];
@@ -39,6 +44,10 @@ test('light conversation home has a neutral readable palette and balanced compos
       sidebarBackground: rgb('#appShell'),
       composerBackground: rgb('#composerInputWrap [data-composer-frame]'),
       titleColor: rgb('#topicTitle', 'color'),
+      placeholderColor: getComputedStyle(
+        document.querySelector('#composerRoot .is-editor-empty'),
+        '::before',
+      ).color,
       titleSize: getComputedStyle(document.querySelector('#topicTitle')).fontSize,
       fontFamily: getComputedStyle(document.querySelector('#topicTitle')).fontFamily,
     };
@@ -58,36 +67,20 @@ test('light conversation home has a neutral readable palette and balanced compos
 
   expect(geometry.title).not.toBeNull();
   expect(geometry.composer).not.toBeNull();
-  /* The ask-box is two storeys: 16px top + 26px editor + 8px gap + 36px
-     control rail + 8px bottom = 94px at the desktop width. */
-  expect(geometry.composer?.height).toBe(94);
+  expect(geometry.composer.height).toBe(52);
   expect(geometry.topicFontSize).toBe(16);
-  /* RN-9 (2026-11-23): the greeting is the React Native hero on the
-     greeting step of packages/theme uiType, fluid between 32px and 40px, in
-     the theme's display face, with a 40px pause before the 768×94 ask-box
-     (the #homeHero host margin). */
-  expect(parseFloat(geometry.titleSize)).toBeGreaterThanOrEqual(32);
-  expect(parseFloat(geometry.titleSize)).toBeLessThanOrEqual(40);
-  /* `--font-display` is the theme's own decision: Geist Sans on `socrates`,
-     Newsreader on `philosophy`. The hero must read it from the theme rather
-     than pinning a face of its own. */
-  expect(geometry.fontFamily).toMatch(/Geist Sans|Newsreader/);
-  expect((geometry.composer?.top ?? 0) - (geometry.title?.bottom ?? 0)).toBeGreaterThanOrEqual(38);
-  expect((geometry.composer?.top ?? 0) - (geometry.title?.bottom ?? 0)).toBeLessThanOrEqual(42);
+  expect(parseFloat(geometry.titleSize)).toBe(28);
+  expect(geometry.fontFamily).toMatch(/Geist Sans|Newsreader|system-ui/);
+  const center = ({ left, width }) => left + width / 2;
+  expect(Math.abs(center(geometry.title) - center(geometry.composer))).toBeLessThanOrEqual(1);
+  expect(Math.round(geometry.composer.top - geometry.title.bottom)).toBe(28);
   expect(geometry.composer?.bottom ?? 960).toBeLessThan(960 * 0.64);
   await expect(page.locator('.home-ideas, .chat-suggestions, #topicQuickActions')).toHaveCount(0);
   expect(luminance(geometry.pageBackground)).toBeGreaterThan(0.88);
-  /* Paper-canvas policy (2026-11-06): the canvas is the one-percent tint
-     under the paper (#fcfcfc), the shell paints the rail surface one step
-     down (#f3f3f3) around it, and the composer stays the white paper
-     (#ffffff), with a hairline marking the edge of the input.
-     The surface-ladder guard encodes the same order: sidebar < canvas <
-     paper. */
-  expect(geometry.pageBackground).toBe('rgb(252, 252, 252)');
-  expect(geometry.sidebarBackground).toBe('rgb(243, 243, 243)');
   expect(luminance(geometry.sidebarBackground)).toBeLessThan(luminance(geometry.pageBackground));
-  expect(luminance(geometry.composerBackground)).toBeGreaterThanOrEqual(
-    luminance(geometry.pageBackground),
+  expect(geometry.composerBackground).toBe('rgb(244, 244, 244)');
+  expect(contrast(geometry.placeholderColor, geometry.composerBackground)).toBeGreaterThanOrEqual(
+    4.5,
   );
   expect(contrast(geometry.titleColor, geometry.pageBackground)).toBeGreaterThan(10);
 
@@ -96,12 +89,10 @@ test('light conversation home has a neutral readable palette and balanced compos
   await page.keyboard.press('Tab');
   const focusedControl = await page.evaluate(() => ({
     matchesVisible: document.activeElement?.matches(':focus-visible') ?? false,
-    outlineStyle: getComputedStyle(document.activeElement).outlineStyle,
-    outlineWidth: getComputedStyle(document.activeElement).outlineWidth,
+    shadow: getComputedStyle(document.activeElement).boxShadow,
   }));
   expect(focusedControl.matchesVisible).toBe(true);
-  expect(focusedControl.outlineStyle).toBe('solid');
-  expect(focusedControl.outlineWidth).toBe('2px');
+  expect(focusedControl.shadow).not.toBe('none');
 
   const beforeFocus = await page.locator('#composerInputWrap').boundingBox();
   await editor.click();

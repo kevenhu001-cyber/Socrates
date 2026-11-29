@@ -1,14 +1,15 @@
-import type { CSSProperties, ComponentProps, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { cn } from 'cn';
+import { i18n } from '../../ui/legacyI18n';
 import {
   FoundationDialog,
   FoundationDialogClose,
   FoundationDialogDescription,
   FoundationDialogTitle,
+  type DialogFocus,
 } from './FoundationDialog';
-import type { DialogPopup } from '../ui/shadcn/dialog';
 
 export type DialogFrameSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -28,19 +29,15 @@ export interface DialogFrameProps {
   overlayClassName?: string;
   bodyClassName?: string;
   role?: 'dialog' | 'alertdialog';
-  initialFocus?: ComponentProps<typeof DialogPopup>['initialFocus'];
-  finalFocus?: ComponentProps<typeof DialogPopup>['finalFocus'];
+  initialFocus?: DialogFocus['initialFocus'];
+  finalFocus?: DialogFocus['finalFocus'];
   contentStyle?: CSSProperties;
   'aria-label'?: string;
   'data-i18n-aria'?: string;
   keepMounted?: boolean;
 }
 
-/**
- * DialogFrame — standardized modal dialog frame (Phase 5 convergence).
- * Wraps FoundationDialog with unified geometry: sm (400) / md (520) / lg (720) / xl (960) / full,
- * 24px radius, 20/28 header, 24px body padding, and accessible close button.
- */
+/** Shared geometry and structure for product dialogs. */
 export function DialogFrame({
   id,
   open,
@@ -99,7 +96,7 @@ export function DialogFrame({
               <FoundationDialogClose
                 render={<Button variant="ghost" size="icon-sm" />}
                 className={cn('ui-dialog-close', closeClassName)}
-                aria-label="Close"
+                aria-label={i18n('common.close', 'Close')}
               >
                 <X size={16} strokeWidth={2} />
               </FoundationDialogClose>

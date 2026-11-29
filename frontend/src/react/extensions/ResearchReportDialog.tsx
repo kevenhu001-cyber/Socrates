@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Download, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Message, ResearchJob } from '@socrates/contracts';

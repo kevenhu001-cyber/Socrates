@@ -79,7 +79,7 @@ const ORDERED_MANIFESTS = {
  * './motion.css' under polish/buttons.css is polish/motion.css. */
 const NESTED_MANIFESTS = {
   'foundations/fonts.css': ['./fonts-cjk.css'],
-  'foundations/shadcn.css': [
+  'foundations/ui.css': [
     'tailwindcss/theme.css',
     'tailwindcss/utilities.css',
     '@openai/apps-sdk-ui/css',
@@ -255,7 +255,7 @@ function themeOwnershipProblems() {
       // values and any other text-family declaration remain forbidden.
       const declaration = text.slice(match.index, text.indexOf(';', match.index) + 1).trim();
       if (
-        rel === 'foundations/shadcn.css' &&
+        rel === 'foundations/ui.css' &&
         /^--text-(?:xs|sm|base|lg|xl|2xl)\s*:\s*var\(--ui-font-size-[\w-]+\);$/.test(declaration)
       )
         continue;

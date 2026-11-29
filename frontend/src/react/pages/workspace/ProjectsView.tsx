@@ -1,5 +1,5 @@
 import { Icon } from '../../../legacy/Icon';
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { ProjectItem } from './types';

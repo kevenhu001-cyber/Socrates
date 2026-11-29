@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export interface VizModalActionsProps {
   onClose: () => void;

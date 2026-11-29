@@ -342,13 +342,21 @@ test('phone drawer keeps nav glyphs aligned and account menu in view', async ({ 
       const glyph = button.querySelector('svg')?.getBoundingClientRect();
       const label = button.querySelector('[data-i18n-key]')?.getBoundingClientRect();
       return {
+        id: button.id,
         height: row.height,
         glyphCenter: glyph && glyph.y + glyph.height / 2,
         labelCenter: label && label.y + label.height / 2,
       };
     }),
   );
-  expect(rows).toHaveLength(5);
+  expect(rows.map(({ id }) => id).sort()).toEqual([
+    'navLibrary',
+    'navMore',
+    'navPlugins',
+    'navProjects',
+    'navScheduled',
+    'navSearch',
+  ]);
   for (const row of rows) {
     expect(row.height).toBe(44);
     expect(Math.abs(row.glyphCenter - row.labelCenter)).toBeLessThanOrEqual(2);

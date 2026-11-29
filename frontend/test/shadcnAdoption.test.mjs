@@ -35,7 +35,7 @@ test('new Base UI imports must pass through the adapted component boundary', () 
 
 test('migrated features cannot return to compatibility buttons, native selects or surface variants', () => {
   const source =
-    "import { Button } from '../ui/Button'; import { NativeSelect } from '../ui/shadcn/native-select'; export const View = () => <Button variant=\"surface\" />;";
+    "import { Button } from '../ui/Button'; import { IconButton } from '../ui/IconButton'; export const View = () => <Button variant=\"surface\" />;";
   for (const feature of ['settings', 'profile', 'adminModal']) {
     assert.deepEqual(
       inspectSource(source, `src/react/${feature}/View.tsx`).map((p) => p.kind),
@@ -45,7 +45,7 @@ test('migrated features cannot return to compatibility buttons, native selects o
   assert.deepEqual(inspectSource(source, 'src/react/composer/Existing.tsx'), []);
   assert.deepEqual(
     inspectSource(
-      'import { Button } from \'../ui/shadcn/button\'; export const View = () => <Button variant="outline" />;',
+      'import { Button } from \'../ui/v3/button\'; export const View = () => <Button variant="outline" />;',
       'src/react/settings/View.tsx',
     ),
     [],

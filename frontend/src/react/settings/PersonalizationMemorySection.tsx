@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { apiFetch } from '../../util/api/index.ts';
 import {
   clearAllMemories,

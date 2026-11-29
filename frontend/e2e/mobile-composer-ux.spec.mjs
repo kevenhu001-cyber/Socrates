@@ -90,6 +90,7 @@ test('phone composer hit areas reach into the visual gap without stealing adjace
      An empty draft shows the voice affordance (enabled, full strength); typing
      swaps it for the send arrow. */
   await expect(send).toHaveAttribute('data-voice', 'true');
+  await expect(page.locator('#composerMicBtn')).toHaveCount(0);
   await expect(send).toBeEnabled();
   await expect(send).toHaveCSS('opacity', '1');
   await expect(page.locator('#composerToolsBtn')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

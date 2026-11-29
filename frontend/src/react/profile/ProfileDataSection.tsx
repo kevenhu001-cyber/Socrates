@@ -1,4 +1,4 @@
-import { Button as UiButton } from '../ui/shadcn/button';
+import { Button as UiButton } from '../ui/v3/button';
 import { SectionCard } from '../ui/page/SectionCard';
 import type { ProfileDispatch } from './types';
 import { profileText } from './profileText';

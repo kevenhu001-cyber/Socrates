@@ -1,12 +1,84 @@
+import type { ComponentProps } from 'react';
 import {
   Button as AppsSdkButton,
   type ButtonProps as AppsSdkButtonProps,
 } from '@openai/apps-sdk-ui/components/Button';
+import { cn } from 'cn';
 
-export type ButtonProps = Omit<AppsSdkButtonProps, 'color'> & {
-  color?: AppsSdkButtonProps['color'];
+/** Shell controls can own their geometry. Standard actions use Apps SDK UI. */
+const VARIANT_MAP = {
+  surface: { color: 'secondary', variant: 'ghost', pill: false },
+  default: { color: 'primary', variant: 'solid', pill: true },
+  outline: { color: 'secondary', variant: 'outline', pill: true },
+  secondary: { color: 'secondary', variant: 'soft', pill: true },
+  pill: { color: 'secondary', variant: 'soft', pill: true },
+  ghost: { color: 'secondary', variant: 'ghost', pill: false },
+  link: { color: 'secondary', variant: 'ghost', pill: false },
+  destructive: { color: 'danger', variant: 'soft', pill: true },
+} satisfies Record<string, Pick<AppsSdkButtonProps, 'color' | 'variant' | 'pill'>>;
+
+const SIZE_MAP = {
+  surface: { size: 'md', uniform: false },
+  default: { size: 'md', uniform: false },
+  xs: { size: '2xs', uniform: false },
+  sm: { size: 'sm', uniform: false },
+  lg: { size: 'lg', uniform: false },
+  touch: { size: 'xl', uniform: false },
+  icon: { size: 'md', uniform: true },
+  'icon-xs': { size: '2xs', uniform: true },
+  'icon-sm': { size: 'sm', uniform: true },
+  'icon-lg': { size: 'lg', uniform: true },
+} satisfies Record<string, Pick<AppsSdkButtonProps, 'size' | 'uniform'>>;
+
+type ButtonProps = ComponentProps<'button'> & {
+  variant?: keyof typeof VARIANT_MAP;
+  size?: keyof typeof SIZE_MAP;
+  pill?: boolean;
 };
 
-export function Button({ color = 'secondary', pill = true, ...props }: ButtonProps) {
-  return <AppsSdkButton color={color} pill={pill} {...props} />;
+export function Button({
+  className,
+  variant = 'default',
+  size = 'default',
+  type = 'button',
+  children,
+  pill,
+  color: _htmlColor,
+  ...props
+}: ButtonProps) {
+  if (variant === 'surface' || size === 'surface') {
+    return (
+      <button
+        type={type}
+        data-slot="button"
+        data-variant={variant}
+        data-size={size}
+        className={cn(className)}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  }
+
+  const mappedVariant = VARIANT_MAP[variant];
+  const mappedSize = SIZE_MAP[size];
+
+  return (
+    <AppsSdkButton
+      type={type}
+      color={mappedVariant.color}
+      variant={mappedVariant.variant}
+      size={mappedSize.size}
+      uniform={mappedSize.uniform}
+      pill={pill ?? mappedVariant.pill}
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={cn(variant === 'link' && 'underline-offset-4 hover:underline', className)}
+      {...props}
+    >
+      {children}
+    </AppsSdkButton>
+  );
 }

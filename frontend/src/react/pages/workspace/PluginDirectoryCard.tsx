@@ -1,5 +1,5 @@
 import { Icon } from '../../../legacy/Icon';
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { i18n, MoreIcon, PlusIcon } from './workspaceUi';
 import { ConnectorMark } from './ConnectorMark';
 import { detailText, pluginDescription } from './pluginDetailContent';

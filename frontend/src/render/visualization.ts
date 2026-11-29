@@ -37,7 +37,7 @@ import { createElement, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { mountOwnedRoot } from '../react/lib/boot/ownedRoot';
 import { VisualizationFallbackActions } from '../react/visualization/VisualizationActions.tsx';
-import { Button } from '../react/ui/shadcn/button';
+import { Button } from '../react/ui/v3/button';
 import { t } from '../i18n/index.ts';
 
 export { parseFunctionExpression, sampleFunction, categoryAxisLayout, formatCategoryLabel };

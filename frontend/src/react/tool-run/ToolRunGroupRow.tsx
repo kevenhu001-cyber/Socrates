@@ -5,7 +5,7 @@ import { toolCategory } from '../../render/toolCategory.ts';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolRunRow } from './ToolRunRow';
 import { useToolRunDisclosure } from './ToolRunDisclosure';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { groupViewOf, type ToolCallRecord, type TurnSegment } from './toolRunModel';
 
 interface ToolRunGroupRowProps {

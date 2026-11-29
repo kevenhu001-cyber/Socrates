@@ -9,7 +9,7 @@ import {
   translate,
   urlOf,
 } from '../../legacy/toolPresentationModel.ts';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';

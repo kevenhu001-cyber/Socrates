@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Expand, FileCode2, Play, RefreshCw, SquareTerminal } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 
 export interface VizCardControlsProps {

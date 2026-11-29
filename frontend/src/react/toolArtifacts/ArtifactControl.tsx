@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export interface ArtifactControlProps {
   kind: 'retry' | 'fullscreen' | 'open';

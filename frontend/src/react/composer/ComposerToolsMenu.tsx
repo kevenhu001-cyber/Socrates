@@ -15,6 +15,8 @@ import {
   useComposerToolsSnapshot,
 } from './composerTools.store';
 import { ComposerToolMenuItems } from './ComposerToolMenuItems';
+import { i18n } from './composerToolsMenuData';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { positionComposerToolsMenu } from './composerTools.position';
 import type { ComposerMode } from './types';
 
@@ -122,6 +124,7 @@ function useComposerToolsDismissalEffect(
 }
 
 function ComposerToolsMenu() {
+  useLocaleRefresh();
   const snapshot = useComposerToolsSnapshot();
   const { pick } = useComposerToolsDispatch();
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -141,11 +144,6 @@ function ComposerToolsMenu() {
     selectedPluginCount,
   );
 
-  useEffect(() => {
-    document.body.classList.toggle('composer-tools-open', snapshot.isOpen);
-    return () => document.body.classList.remove('composer-tools-open');
-  }, [snapshot.isOpen]);
-
   useComposerToolsDismissalEffect(menuRef, snapshot.isOpen, snapshot.triggerId);
 
   return (
@@ -160,7 +158,7 @@ function ComposerToolsMenu() {
         ref={menuRef}
         className={`composer-tools-menu${snapshot.isOpen ? '' : ' hidden'}`}
         role="menu"
-        aria-label="Composer tools"
+        aria-label={i18n('composer.tools.heading', 'Add to chat')}
         aria-hidden={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >

@@ -1,7 +1,7 @@
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { Checkbox } from '../ui/v3/checkbox';
-import { Button as UiButton } from '../ui/shadcn/button';
+import { Button as UiButton } from '../ui/v3/button';
 import { t } from '../../i18n/index';
 import { SectionCard } from '../ui/page/SectionCard';
 import type { SyntheticEvent } from 'react';

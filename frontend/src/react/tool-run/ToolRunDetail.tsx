@@ -1,5 +1,5 @@
 import { DetailSection, ImageOutput } from '@socrates/ui/turn';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { SourceAvatar } from '../sources/SourceAvatar';
 import {
   basename,

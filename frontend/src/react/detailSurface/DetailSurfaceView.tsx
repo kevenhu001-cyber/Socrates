@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 export interface DetailSurfaceOptions {
   owner: string;

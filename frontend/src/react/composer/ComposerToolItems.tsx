@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import type { IconProps } from '../../legacy/Icon';
 import { menuCopy, workflowGlyph, type MenuItemSpec } from './composerToolsMenuData';
@@ -23,9 +23,9 @@ export function MenuItem({
       className={`composer-tools-item${active ? ' is-active' : ''}`}
       role={spec.kind === 'toggle' ? 'menuitemcheckbox' : 'menuitem'}
       data-composer-action={spec.key}
-      aria-label={description ? `${label}: ${description}` : label}
+      aria-label={label}
+      aria-description={description || undefined}
       aria-checked={spec.kind === 'toggle' ? active : undefined}
-      aria-keyshortcuts={spec.shortcut || undefined}
       onClick={(event) => {
         event.stopPropagation();
         onPick(spec.key as ComposerToolsAction);
@@ -34,14 +34,8 @@ export function MenuItem({
       <span className="composer-tools-icon">
         <Icon name={workflowGlyph(spec.key)} size={18} />
       </span>
-      <span className="composer-tools-copy">
-        <span className="composer-tools-title-row">
-          <span>{label}</span>
-          {spec.shortcut ? <kbd>{spec.shortcut}</kbd> : null}
-        </span>
-        {description ? <small>{description}</small> : null}
-      </span>
-      {/* RN-7: an active tool reads as a check, like a selected plugin — never a dot. */}
+      <span className="composer-tools-title">{label}</span>
+      {spec.shortcut ? <kbd aria-hidden="true">{spec.shortcut}</kbd> : null}
       {active ? (
         <Icon name="check" className="composer-tools-check composer-tools-active-check" />
       ) : null}
@@ -76,7 +70,8 @@ export function MobileToolRow({
       className={`composer-tools-item composer-tools-row-item${active ? ' is-active' : ''}`}
       role={isToggle ? 'menuitemcheckbox' : 'menuitem'}
       data-composer-action={action}
-      aria-label={subtitle ? `${title}: ${subtitle}` : title}
+      aria-label={title}
+      aria-description={subtitle || undefined}
       aria-checked={isToggle ? Boolean(active) : undefined}
       onClick={(event) => {
         event.stopPropagation();
@@ -86,7 +81,7 @@ export function MobileToolRow({
       <span className="composer-tools-icon composer-tools-row-icon">
         <Icon name={iconName} size={22} />
       </span>
-      <span className="composer-tools-copy composer-tools-row-copy">
+      <span className="composer-tools-row-copy">
         <span className="composer-tools-row-title">{title}</span>
         {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}
       </span>

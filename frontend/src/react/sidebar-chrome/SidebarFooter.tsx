@@ -1,5 +1,5 @@
 import { Separator as ShadcnSeparator } from '../ui/Separator';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { useCallback, useRef, useState } from 'react';
 import { useUserInfo } from './sidebarChrome.store';

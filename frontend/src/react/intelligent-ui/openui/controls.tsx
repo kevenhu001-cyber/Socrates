@@ -5,7 +5,7 @@ import { Textarea as ShadcnTextarea } from '../../ui/v3/textarea';
 import { NativeSelect as ShadcnNativeSelect } from '../../ui/v3/native-select';
 import { NativeControl as ShadcnNativeControl } from '../../ui/NativeControl';
 import { Button as UiButton } from '../../ui/Button';
-import { Button as ShadcnButton } from '../../ui/shadcn/button';
+import { Button as SurfaceButton } from '../../ui/v3/button';
 // Adapted from thesysdev/open-intelligent-ui (MIT); see LICENSE.
 import {
   action,
@@ -128,7 +128,7 @@ export const Button = defineComponent({
     const streaming = useIsStreaming();
     const label = String(props.label ?? '');
     return (
-      <ShadcnButton
+      <SurfaceButton
         type="button"
         variant={
           props.color === 'danger' ? 'destructive' : ACTION_VARIANTS[props.variant ?? 'solid']
@@ -140,7 +140,7 @@ export const Button = defineComponent({
       >
         {props.icon ? <Glyph name={props.icon} size={props.size === 'sm' ? 14 : 16} /> : null}
         <MathText text={label} />
-      </ShadcnButton>
+      </SurfaceButton>
     );
   },
 });
@@ -159,7 +159,7 @@ export const IconButton = defineComponent({
     const streaming = useIsStreaming();
     const label = props.label || String(props.icon ?? '');
     return (
-      <ShadcnButton
+      <SurfaceButton
         type="button"
         className="iui-icon-button"
         variant={ACTION_VARIANTS[props.variant ?? 'outline']}
@@ -170,7 +170,7 @@ export const IconButton = defineComponent({
         onClick={() => run(label, props.action)}
       >
         <Glyph name={props.icon} size={16} />
-      </ShadcnButton>
+      </SurfaceButton>
     );
   },
 });
@@ -702,7 +702,7 @@ export const Timer = defineComponent({
           <span className="iui-timer-time">{clock(left)}</span>
         </div>
         <div className="iui-timer-actions">
-          <ShadcnButton
+          <SurfaceButton
             type="button"
             className="iui-button"
             variant="default"
@@ -712,8 +712,8 @@ export const Timer = defineComponent({
           >
             <Glyph name={running ? 'pause' : 'play'} size={14} />
             {running ? 'Pause' : startedAt === null || left === 0 ? 'Start' : 'Resume'}
-          </ShadcnButton>
-          <ShadcnButton
+          </SurfaceButton>
+          <SurfaceButton
             type="button"
             className="iui-button"
             variant="ghost"
@@ -723,7 +723,7 @@ export const Timer = defineComponent({
           >
             <Glyph name="rotate-ccw" size={14} />
             Reset
-          </ShadcnButton>
+          </SurfaceButton>
         </div>
       </div>
     );

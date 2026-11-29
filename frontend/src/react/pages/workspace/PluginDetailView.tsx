@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Icon } from '../../../legacy/Icon';
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { i18n } from './workspaceUi';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { PageCollectionCard, PageShell } from '../../layout/PageShell';

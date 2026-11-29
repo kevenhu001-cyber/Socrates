@@ -1,55 +1,3 @@
-/* Compact action menu used by the + button in both rounded composers. */
-.composer-tools-menu.hidden {
-  display: none;
-}
-/* ChatGPT-style minimal rows: a bare line icon + label per action. The
-   hint copy stays intentionally small and muted so the menu reads as a
-   scannable list rather than a wall of typographic chrome. Hover state
-   is a subtle 5% white wash + border strengthening 1 step; no colour
-   lift, no scale animation. */
-.composer-tools-item {
-  display: flex;
-  align-items: center;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.composer-tools-item + .composer-tools-item {
-  margin-top: 1px;
-}
-.composer-tools-item:focus-visible {
-  outline: 0;
-  box-shadow: var(--ui-focus-shadow);
-}
-.composer-tools-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  transition: color 0.18s ease;
-}
-.composer-tools-copy {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  line-height: 1.35;
-}
-.composer-tools-copy > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.composer-tools-copy small {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.3;
-}
-
 .sidebar-more-popover,
 .display-prefs-popover,
 .tag-editor-popover {
@@ -103,6 +51,11 @@
   }
 }
 
+/* The composer owns one opaque, keyboard-scrollable menu on both layouts. */
+.composer-tools-menu.hidden {
+  display: none;
+}
+
 body #composerToolsMenu.composer-tools-menu {
   box-sizing: border-box;
   position: fixed;
@@ -111,49 +64,41 @@ body #composerToolsMenu.composer-tools-menu {
   min-width: 0;
   max-width: calc(100vw - 24px);
   max-height: min(72dvh, 560px);
-  padding: 6px;
+  padding: var(--ui-menu-gutter);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: var(--ui-radius-xl);
+  scroll-padding-block: var(--ui-menu-gutter);
   border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-surface);
   color: var(--ui-text-primary);
-  font-family: var(--font-sans);
+  font: inherit;
   box-shadow: var(--ui-shadow-menu);
-  animation: none;
-}
-
-#composerToolsMenu .composer-tools-desktop-items,
-#composerToolsMenu .composer-tools-mobile-items {
-  gap: 2px;
 }
 
 #composerToolsMenu .composer-tools-group + .composer-tools-group {
-  margin-top: 4px;
-  padding-top: 4px;
+  margin-top: var(--ui-space-xs);
+  padding-top: var(--ui-space-xs);
   border-top: 1px solid var(--ui-border-subtle);
 }
 
-/* ChatGPT's "+" menu is a scannable row list, not a form. Rows are 44px,
-   one-line labels, 20px leading glyphs and an optional trailing check. */
 #composerToolsMenu .composer-tools-item,
 #composerToolsMenu .composer-tools-plugin-item {
+  display: flex;
+  align-items: center;
   width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 8px 10px;
-  gap: 10px;
+  min-height: var(--ui-control-touch);
+  gap: var(--ui-menu-item-gap);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border: 0;
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-radius-row);
   background: transparent;
-  color: var(--ui-text-primary);
+  color: inherit;
+  font: inherit;
   font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-regular);
+  text-align: start;
   cursor: pointer;
-  user-select: none;
-  transition:
-    background-color var(--ui-duration-fast) ease,
-    color var(--ui-duration-fast) ease;
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
 
 #composerToolsMenu .composer-tools-item:hover,
@@ -161,102 +106,42 @@ body #composerToolsMenu.composer-tools-menu {
 #composerToolsMenu .composer-tools-plugin-item:hover,
 #composerToolsMenu .composer-tools-plugin-item:focus-visible {
   background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
+}
+
+#composerToolsMenu :is(.composer-tools-item, .composer-tools-plugin-item):focus-visible {
+  box-shadow: var(--ui-focus-shadow);
 }
 
 #composerToolsMenu .composer-tools-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  border-radius: var(--ui-radius-xs);
-  background: none;
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--ui-space-lg);
   color: var(--ui-text-secondary);
-  transition: color var(--ui-duration-fast) ease;
 }
-#composerToolsMenu .composer-tools-item:hover .composer-tools-icon,
-#composerToolsMenu .composer-tools-item:focus-visible .composer-tools-icon,
-#composerToolsMenu .composer-tools-plugin-item:hover .composer-tools-icon,
-#composerToolsMenu .composer-tools-plugin-item:focus-visible .composer-tools-icon {
-  color: var(--ui-text-primary);
-}
-#composerToolsMenu .composer-tools-icon svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-}
-#composerToolsMenu .composer-tools-copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 1;
-  min-width: 0;
-  gap: 1px;
-  text-align: left;
-}
-#composerToolsMenu .composer-tools-copy > span {
-  color: inherit;
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-regular);
-  line-height: 20px;
-}
-#composerToolsMenu .composer-tools-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-}
-#composerToolsMenu .composer-tools-title-row > span {
+
+#composerToolsMenu .composer-tools-title {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The reference's quiet second line ("Browse and search your files") is the
-   menu's only explanatory copy; it stays 12px and muted so rows still scan. */
-#composerToolsMenu .composer-tools-copy small {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-regular);
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 #composerToolsMenu .composer-tools-item kbd {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  color: var(--ui-text-tertiary);
+  color: var(--ui-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-regular);
-  font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-xs);
-  background: var(--ui-bg-control);
+  white-space: nowrap;
 }
 
 #composerToolsMenu .composer-tools-check {
   flex: 0 0 16px;
-  margin-left: auto;
-  color: var(--ui-text-primary);
   width: 16px;
   height: 16px;
-  flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
-/* Group labels are structural for assistive tech (the groups keep their
-   aria-label) but visually the reference uses hairline separators instead of
-   uppercase section headers. */
-#composerToolsMenu .composer-tools-desktop-items .composer-tools-group-label,
-#composerToolsMenu .composer-tools-mobile-items .composer-tools-group-label {
+#composerToolsMenu .composer-tools-group-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -266,11 +151,10 @@ body #composerToolsMenu.composer-tools-menu {
 }
 
 #composerToolsMenu .composer-tools-section-label {
-  padding: 8px 10px 4px;
-  color: var(--ui-text-tertiary);
+  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xs);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-medium);
-  line-height: 1.4;
 }
 
 .chat-config-pop {
@@ -457,7 +341,7 @@ body #composerToolsMenu.composer-tools-menu {
   position: fixed;
   inset: 0;
   z-index: calc(var(--ui-z-popover) - 1);
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--ui-backdrop);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
@@ -503,24 +387,9 @@ body #composerToolsMenu.composer-tools-menu {
     gap: 2px;
   }
   #composerToolsMenu .composer-tools-row-item {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: 46px;
-    height: auto;
-    padding: 8px 12px;
+    padding-inline: var(--ui-space-md);
     border-radius: var(--ui-radius-lg);
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-    text-align: left;
-    color: var(--ui-text-primary);
-    gap: 14px;
-    transition: background-color var(--ui-duration-fast) ease;
-  }
-  #composerToolsMenu .composer-tools-row-item:hover,
-  #composerToolsMenu .composer-tools-row-item:focus-visible {
-    background: var(--ui-bg-hover);
+    gap: var(--ui-space-md);
   }
   #composerToolsMenu .composer-tools-row-icon {
     display: flex;
@@ -588,11 +457,6 @@ body #composerToolsMenu.composer-tools-menu {
     height: 16px;
     color: var(--ui-text-tertiary);
   }
-
-  /* Legacy fallback item rows in mobile items */
-  #composerToolsMenu .composer-tools-item kbd {
-    display: none;
-  }
 }
 
 /* "+" open animation — same motion language as the rest of the overlay
@@ -640,39 +504,12 @@ body
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body #composerToolsMenu.composer-tools-menu {
+  body #composerToolsMenu.composer-tools-menu,
+  .composer-tools-backdrop {
     transition: none;
   }
 }
 
-/* The phone list has no painted group label. */
-@media (max-width: 768px) {
-  body #composerToolsMenu .composer-tools-mobile-items .composer-tools-group-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/* Phone composer-tools rows migrated from the retired restore/fixes.css. */
-@media (max-width: 768px) {
-  body #composerToolsMenu .composer-tools-plugin-state {
-    padding: 10px 8px;
-    text-align: left;
-  }
-  body #composerToolsMenu .composer-tools-plugin-state small {
-    display: block;
-    color: var(--ui-text-muted);
-    font-size: var(--ui-font-size-xs);
-    line-height: 16px;
-  }
-}
-
-/* Composer plugin rows and marks. Migrated from restore/chatgpt-ui.css so the
-   connector picker keeps its icon tile and single-column list. */
 #composerToolsMenu .composer-tools-plugins {
   margin-top: 2px;
   padding: 0;
@@ -716,21 +553,4 @@ body
   color: var(--ui-text-muted);
   font-size: var(--ui-font-size-xs);
   text-align: center;
-}
-
-#composerToolsMenu .composer-tools-item {
-  position: relative;
-}
-#composerToolsMenu .composer-tools-item.is-active {
-  color: var(--ui-text-primary);
-}
-#composerToolsMenu .composer-tools-active-check {
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  color: var(--ui-text-primary);
-}
-
-#composerToolsMenu {
-  font-family: var(--font-sans);
 }

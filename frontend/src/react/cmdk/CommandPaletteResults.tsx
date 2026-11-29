@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { fill, t } from './text';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { toggleTheme } from '../../displayPrefs.ts';
 import type { CmdKDoc, CmdKHit } from '../../legacy/cmdKState.ts';
 

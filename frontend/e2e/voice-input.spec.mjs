@@ -181,10 +181,8 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   const primary = page.locator('#composerPrimaryBtn');
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
-  await expect(mic).toHaveCount(1);
-  await expect(mic).toBeVisible();
-  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
-  /* Empty draft: the primary is the blue voice disc (2026-11-26 reference). */
+  await expect(mic).toHaveCount(0);
+  await expect(wrap.getByRole('button', { name: 'Voice input', exact: true })).toHaveCount(1);
   await expect(primary).toHaveAttribute('aria-label', 'Voice input');
   await expect(editor).toHaveCSS('text-align', 'left');
   await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(1);
@@ -220,6 +218,8 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
 
   await editor.pressSequentially('typed');
   await expect(primary).toHaveAttribute('data-ready', 'true');
+  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
+  await expect(primary).toHaveAccessibleName('Send');
   await expect(primary).toBeEnabled();
   await page.screenshot({ path: 'test-results/socrates-composer-with-text.png', fullPage: true });
   await editor.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
@@ -227,8 +227,9 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   expect(await primary.evaluate((button) => button.dataset.ready === 'true')).toBe(false);
   await expect(primary).toHaveAttribute('data-voice', 'true');
 
-  await mic.click();
+  await primary.press('Enter');
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
+  await expect(mic).toBeFocused();
   await expect(mic).toHaveAttribute('aria-pressed', 'true');
   await expect(mic).toHaveAttribute('aria-label', 'Stop voice input');
   await expect(wrap).toHaveClass(/voice-recording-active/);
@@ -258,7 +259,7 @@ test('desktop dictation keeps the editor and shows the recording timer', async (
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
 
-  await mic.click();
+  await wrap.locator('#composerPrimaryBtn').click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(mic).toHaveAttribute('aria-label', 'Stop voice input');
   const timer = wrap.locator('[data-composer-voice-timer]');
@@ -285,16 +286,15 @@ test('the chat mic uses the same inline recording state', async ({ page }) => {
   const editor = page.locator('#composerRoot .rich-composer-editor');
   await expect(wrap).toBeVisible();
   const mic = wrap.locator('#composerMicBtn');
-  await expect(mic).toHaveCount(1);
-  await expect(mic).toHaveAttribute('aria-label', 'Voice input');
-  /* Empty draft: the primary is the blue voice disc (2026-11-26 reference). */
+  await expect(mic).toHaveCount(0);
+  await expect(wrap.getByRole('button', { name: 'Voice input', exact: true })).toHaveCount(1);
   await expect(primary).toHaveAttribute('aria-label', 'Voice input');
   await expect(editor).toHaveCSS('text-align', 'left');
   await expect(primary.locator('[data-ui-icon=waveform]')).toHaveCount(1);
   await expect(primary.locator('.icon-voice')).toHaveCount(0);
   await expect(primary).toHaveAttribute('data-voice', 'true');
 
-  await mic.click();
+  await wrap.locator('#composerPrimaryBtn').click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(wrap).toHaveClass(/voice-recording-active/);
   await expect(wrap.locator('.composer-voice-spectrum')).toBeVisible();
@@ -315,7 +315,7 @@ test('canceling while transcribing discards the transcript and releases the mic'
   const editor = page.locator('#composerRoot .rich-composer-editor');
   const mic = wrap.locator('#composerMicBtn');
 
-  await mic.click();
+  await wrap.locator('#composerPrimaryBtn').click();
   await expect(mic).toHaveAttribute('data-voice-phase', 'recording');
   await expect(mic).toHaveAttribute('aria-pressed', 'true');
 
@@ -328,5 +328,7 @@ test('canceling while transcribing discards the transcript and releases the mic'
   await expect(wrap).not.toHaveClass(/voice-recording-active/);
   await expect(editor).toHaveText('');
   await expect.poll(() => page.evaluate(() => window.__voiceTrackStopped)).toBe(true);
-  await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  await expect(mic).toHaveCount(0);
+  await expect(wrap.locator('#composerPrimaryBtn')).toHaveAccessibleName('Voice input');
+  await expect(wrap.locator('#composerPrimaryBtn')).toBeFocused();
 });

@@ -1,6 +1,6 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { PreferenceSelect } from './PreferenceSelect';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Field, FieldLabel } from '../ui/v3/form';
 import { useState } from 'react';
 import { getCurrentUser } from '../legacy/gateway.ts';

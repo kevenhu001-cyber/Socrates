@@ -1,5 +1,5 @@
 import { Badge } from '../ui/v3/badge';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { useEffect, useState } from 'react';
 import type { ComposerSurface } from '../../composer/types.ts';

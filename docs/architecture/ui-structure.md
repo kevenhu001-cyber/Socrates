@@ -169,9 +169,13 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
 - 桌面 sidebar / topbar / composer / transcript 的所有者位于 parity；移动目录密度遵循固定参考。
 - 桌面主区域使用网格：顶部栏和聊天内容共用左列，工作台位于右列并跨两行；
   顶部栏的网格位置仍由 `parity/topbar.css` 持有。手机继续使用原有布局。
-- React 的原生 JSX 按钮集中在 `react/ui/Button.tsx`；`IconButton` 复用该原语并要求
-  可访问名称。现有功能类名仍负责各自外观，迁移不等于所有按钮已共享同一视觉变体。
-  按钮 ratchet 已收紧至零；带原生默认提交语义的存量按钮显式保留 `type="submit"`。
+- 语义按钮和表单从 `react/ui/v3/` 进入，按钮由 OpenAI Apps SDK UI 渲染。带专用几何的控件
+  通过同一个按钮适配器保留原生 DOM 和所在表面的样式。菜单与弹窗通过 `FoundationMenu`
+  和 `FoundationDialog` 接入 Base UI，分别保留定位、焦点和遮罩契约。旧 shadcn 注册源已退役。
+- `styles/foundations/ui.css` 加载 Tailwind 和 Apps SDK UI，并将共用语义令牌映射到
+  Socrates 主题。按钮默认使用 `type="button"`，表单提交控件显式声明 `type="submit"`。
+- 浏览器支持听写时，输入框只展示一个语音入口。空白草稿使用主按钮听写，已有内容时主按钮发送，
+  麦克风在旁边继续可用。桌面工具菜单展示紧凑的动作行，辅助说明供读屏软件读取。
 - 菜单与 FoundationDialog 通过 starting / ending 状态驱动 transition，从当前进度反向过渡。
   进入 opacity 180ms / transform 220ms，退出 120ms；使用现有 token，仅读写 opacity / transform。
 - workspace pane 局部 reveal 6px / 180ms；布局同步提交，连续导航取消旧动画，同页不重播。

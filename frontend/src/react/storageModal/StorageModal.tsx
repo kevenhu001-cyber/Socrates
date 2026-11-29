@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Button as UiButton } from '../ui/Button';
 import { useRef } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';

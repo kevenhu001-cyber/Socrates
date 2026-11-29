@@ -1,7 +1,7 @@
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { useState } from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { reportSwallow } from '../../util/reportSwallow';
 import type { ChatMessage } from '../types/domain';
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CheckIcon } from 'lucide-react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Badge } from '../ui/v3/badge';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { i18n } from '../../ui/legacyI18n.ts';

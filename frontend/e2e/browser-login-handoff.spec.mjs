@@ -49,6 +49,7 @@ test('existing browser session requires account consent and an explicit verified
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', callback);
   await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
+  await expect(link).not.toHaveAttribute('target', '_blank');
   expect(issued).toBe(1);
   await page.screenshot({ path: 'test-results/browser-login-handoff-ready.png', fullPage: true });
   await dialog.getByRole('button', { name: '取消' }).click();

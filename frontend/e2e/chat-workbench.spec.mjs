@@ -78,9 +78,7 @@ test('desktop chat workbench keeps shell, transcript and composer in one viewpor
   expect(contract.mainBackground).toBe('rgb(14, 14, 14)');
   expect(contract.sidebarBackground).toBe('rgba(0, 0, 0, 0)');
   expect(contract.sidebarBorder).toBe('0px');
-  /* The 2026-11-24 alignment pass settled the desktop bar at 48px
-     (docs/design/chatgpt-alignment.md). */
-  expect(contract.topbarHeight).toBe(48);
+  expect(contract.topbarHeight).toBe(52);
 
   const messageLayout = await page.evaluate(() => {
     const shell = document.getElementById('appShell');
@@ -115,10 +113,7 @@ test('desktop chat workbench keeps shell, transcript and composer in one viewpor
   expect(messageLayout.rowWidth).toBeLessThanOrEqual(822);
   expect(messageLayout.userWidth).toBeLessThan(messageLayout.rowWidth);
   expect(Math.abs(messageLayout.userRightGap)).toBeLessThanOrEqual(1);
-  /* The user bubble corner is 20px, not chatgpt.com's 18: the 2026-10-25
-     roundness pass ("尽量不要使用方形") moved --ui-radius-bubble up one step.
-     Registered in docs/ref/chatgpt-parity.md. */
-  expect(messageLayout.userRadius).toBe(20);
+  expect(messageLayout.userRadius).toBe(28);
   expect(messageLayout.userBackground).not.toBe('rgba(0, 0, 0, 0)');
   expect(messageLayout.assistantBackground).toBe('rgba(0, 0, 0, 0)');
   /* chatgpt.com prose is 16px at the default display step (1.125×); other
@@ -218,8 +213,7 @@ test('desktop idle composer keeps its edge controls circular and optically align
      36px control rail. The 16px top padding of the stacked sheet is gone. */
   expect(geometry.wrap?.height).toBe(52);
   expect(geometry.wrap?.radius).toBe('24px');
-  /* The reference's composer controls are 36px circles; the plus and the
-     primary action share one optical row with the dictation control. */
+  /* The plus and the single idle voice action share one optical row. */
   expect(geometry.attach?.width).toBe(36);
   expect(geometry.attach?.height).toBe(36);
   expect(geometry.attach?.radius).toBe('999px');
@@ -227,17 +221,11 @@ test('desktop idle composer keeps its edge controls circular and optically align
   expect(geometry.send?.width).toBe(36);
   expect(geometry.send?.height).toBe(36);
   expect(geometry.send?.radius).toBe('999px');
-  /* All three controls share the capsule's one control row. The ±2px
-     tolerance (instead of sub-pixel) covers the fractional grid-row height
-     Chrome reports for the 36px rail: two 36px circles centred in the
-     same row can land 1px apart after rounding. A control that actually
-     moved to another row is off by tens of pixels, so the check still
-     catches real misalignment. */
+  expect(geometry.mic).toBeNull();
+  await expect(page.locator('#composerPrimaryBtn')).toHaveAccessibleName('Voice input');
+  /* The tolerance covers fractional grid rounding within the shared row. */
   expect(
     Math.abs((geometry.attach?.centerY ?? 0) - (geometry.send?.centerY ?? 0)),
-  ).toBeLessThanOrEqual(2);
-  expect(
-    Math.abs((geometry.mic?.centerY ?? 0) - (geometry.send?.centerY ?? 0)),
   ).toBeLessThanOrEqual(2);
 });
 

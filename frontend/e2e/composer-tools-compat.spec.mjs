@@ -98,9 +98,13 @@ test('Composer tools menu opens and dismisses from React controls', async ({ pag
 
   const menu = page.locator('#composerToolsMenu');
   await expect(menu).not.toHaveClass(/hidden/);
+  await expect(menu).toHaveAccessibleName('Add to chat');
+  await expect(
+    menu.getByRole('menuitem', { name: 'Upload files', exact: true }),
+  ).toHaveAccessibleDescription(/photos|images|PDF/i);
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(menu).toHaveAttribute('data-mode', 'topic');
-  /* Expanded card: every workflow is visible at once with no disclosure. */
+  /* Each workflow is directly reachable in the menu's scrollable list. */
   const desktopItems = menu.locator('.composer-tools-desktop-items [data-composer-action]');
   await expect(desktopItems).toHaveCount(10);
   await expect(desktopItems.nth(0)).toContainText('Upload files');
@@ -111,8 +115,7 @@ test('Composer tools menu opens and dismisses from React controls', async ({ pag
   await expect(
     menu.locator('.composer-tools-desktop-items .composer-tools-group-label').first(),
   ).toContainText(/Add context|添加资料/);
-  /* ChatGPT-style card: 300px, 20px corners, quiet row separators and no
-     painted section headers. */
+  /* The compact surface uses the shared 12px radius and single-line rows. */
   const card = await menu.evaluate((node) => {
     const label = node.querySelector('.composer-tools-desktop-items .composer-tools-group-label');
     return {
@@ -125,9 +128,9 @@ test('Composer tools menu opens and dismisses from React controls', async ({ pag
     };
   });
   expect(card.width).toBe(300);
-  expect(card.radius).toBe('20px');
+  expect(card.radius).toBe('12px');
   expect(card.labelPosition).toBe('absolute');
-  expect(card.rowHeight).toBeGreaterThanOrEqual(44);
+  expect(card.rowHeight).toBe(44);
   await page.screenshot({
     path: 'test-results/visual-qa/composer-workflows-menu.png',
     fullPage: true,
@@ -273,8 +276,9 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   expect(Math.abs(frame.y - sheetBox.y - sheetBox.height - 8)).toBeLessThanOrEqual(1);
   await expect(menu.locator('.composer-tools-tiles, .composer-tools-sheet-handle')).toHaveCount(0);
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
-  await expect(photos).toHaveCSS('min-height', '46px');
-  await expect(page.locator('body')).toHaveClass(/composer-tools-open/);
+  await expect(photos).toHaveCSS('min-height', '44px');
+  await expect(menu.getByRole('menuitem', { name: 'Skills', exact: true })).toBeVisible();
+  await expect(page.locator('.composer-tools-backdrop')).toHaveClass(/is-open/);
   await page.screenshot({
     path: 'test-results/visual-qa/composer-workflows-menu-mobile.png',
     fullPage: true,

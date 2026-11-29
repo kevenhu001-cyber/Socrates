@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 
 /* The toolbar glyph button, shared by the toolbar row (`MessageToolbar.tsx`)
  * and its overflow trigger (`MessageOverflow.tsx`).

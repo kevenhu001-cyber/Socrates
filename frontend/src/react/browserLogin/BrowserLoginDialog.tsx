@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Button, buttonVariants } from '../ui/shadcn/button';
-import { cn } from 'cn';
+import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { Button } from '../ui/v3/button';
 
 export interface BrowserLoginDialogProps {
   mode: 'fallback' | 'handoff';
@@ -19,10 +19,6 @@ export function BrowserLoginDialog(props: BrowserLoginDialogProps) {
   const linkRef = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (props.linkUrl) linkRef.current?.focus();
-  }, [props.linkUrl]);
-
-  useEffect(() => {
-    if (linkRef.current) linkRef.current.referrerPolicy = 'no-referrer';
   }, [props.linkUrl]);
 
   if (props.mode === 'fallback') {
@@ -53,20 +49,22 @@ export function BrowserLoginDialog(props: BrowserLoginDialogProps) {
       >
         确认此账号并继续
       </Button>
-      <a
-        ref={linkRef}
-        className={cn(
-          buttonVariants({ variant: 'default', size: 'touch' }),
-          'browser-login-handoff-link',
-        )}
-        href={props.linkUrl || undefined}
-        hidden={!props.linkUrl}
-        rel="noreferrer"
-        referrerPolicy="no-referrer"
-        onClick={props.onLinkClick}
-      >
-        返回 Socrates Android
-      </a>
+      {props.linkUrl ? (
+        <ButtonLink
+          as="a"
+          external={false}
+          ref={linkRef}
+          color="primary"
+          size="2xl"
+          className="browser-login-handoff-link"
+          href={props.linkUrl}
+          rel="noreferrer"
+          referrerPolicy="no-referrer"
+          onClick={props.onLinkClick}
+        >
+          返回 Socrates Android
+        </ButtonLink>
+      ) : null}
       <Button type="button" variant="outline" size="touch" onClick={props.onCancel}>
         取消
       </Button>

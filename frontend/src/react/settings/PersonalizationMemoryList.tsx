@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { XIcon } from 'lucide-react';
 import type { SettingsLabel, SettingsMemory } from './settings.types';
 

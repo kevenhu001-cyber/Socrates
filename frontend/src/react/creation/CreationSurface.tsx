@@ -3,7 +3,7 @@ import { PanelsTopLeft, Trash2, X } from 'lucide-react';
 import { Icon } from '../../legacy/Icon';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { Badge } from '../ui/v3/badge';
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { Input } from '../ui/v3/input';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
@@ -243,9 +243,7 @@ function CreationSitesTable({
                   <Menu.Item onSelect={() => onAction('preview', item.id)}>
                     {text.preview}
                   </Menu.Item>
-                  <Menu.Item onSelect={() => onAction('edit', item.id)}>
-                    {text.edit}
-                  </Menu.Item>
+                  <Menu.Item onSelect={() => onAction('edit', item.id)}>{text.edit}</Menu.Item>
                   <Menu.Item
                     className="text-destructive"
                     onSelect={() => onAction('delete', item.id)}
@@ -688,7 +686,12 @@ function CreationSurfaceContent({
   }
 
   return (
-    <PageShell titleId={`creation-${name}-title`} hideHeader maxWidth="wide" className="creation-surface-frame">
+    <PageShell
+      titleId={`creation-${name}-title`}
+      hideHeader
+      maxWidth="wide"
+      className="creation-surface-frame"
+    >
       <CreationHeader
         name={name}
         query={controller.query}

@@ -207,6 +207,7 @@ function buildComposerControls(opts: {
   canSend: boolean;
   sending: boolean;
   handlePrimaryClick: () => void;
+  onVoiceToggle: () => void;
 }) {
   return {
     tools: {
@@ -226,7 +227,7 @@ function buildComposerControls(opts: {
       timerLabel: opts.voiceTimerLabel,
       showTimer: !opts.phone,
       disabled: opts.voiceUnavailable !== null,
-      onPress: () => toggleVoice(),
+      onPress: opts.onVoiceToggle,
     },
     primary: {
       mode: (opts.streaming ? 'stop' : 'send') as 'stop' | 'send',
@@ -238,7 +239,7 @@ function buildComposerControls(opts: {
          Busy or unavailable dictation keeps the disabled send disc. */
       voice:
         opts.voicePhase === 'idle' && opts.voiceUnavailable === null
-          ? { label: opts.voiceLabel, onPress: () => toggleVoice() }
+          ? { label: opts.voiceLabel, onPress: opts.onVoiceToggle }
           : null,
     },
   };
@@ -304,6 +305,8 @@ export function ComposerShell({
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);
   const voiceAvailable = voicePhase === 'idle' && voiceUnavailable === null;
   const primaryEnabled = streaming || canSend || voiceAvailable;
+  const primaryIsVoice = !streaming && !canSend && voiceAvailable;
+  const voiceFocus = useRef<'primary' | 'mic' | null>(null);
   const { primaryLabel, toolsLabel } = controlLabels(streaming);
   const appMode = useSyncExternalStore(subscribeAppMode, getAppMode, () => 'chat');
   const composerLabel =
@@ -315,6 +318,40 @@ export function ComposerShell({
         ? i18n('chat.placeholder', 'Ask Socrates')
         : i18n('topic.inputPlaceholder', placeholder);
   const handlePrimaryClick = usePrimaryClickHandler(streaming, onStop, onPrimarySubmit);
+  const onVoiceToggle = () => {
+    const active = document.activeElement;
+    voiceFocus.current =
+      active?.id === 'composerPrimaryBtn'
+        ? 'primary'
+        : active?.id === 'composerMicBtn'
+          ? 'mic'
+          : null;
+    toggleVoice();
+  };
+
+  useLayoutEffect(() => {
+    const source = voiceFocus.current;
+    const startsRecording = source === 'primary' && voiceRecording;
+    const finishesDictation = source === 'mic' && !voiceActive;
+    if (!startsRecording && !finishesDictation) return;
+    voiceFocus.current = null;
+    const active = document.activeElement;
+    if (
+      active !== document.body &&
+      active?.id !== 'composerPrimaryBtn' &&
+      active?.id !== 'composerMicBtn'
+    ) {
+      return;
+    }
+    if (startsRecording) {
+      const microphone = anchor('composerMicBtn');
+      microphone?.focus({ preventScroll: true });
+      if (microphone && document.activeElement === microphone) voiceFocus.current = 'mic';
+    }
+    if (finishesDictation && primaryIsVoice) {
+      anchor('composerPrimaryBtn')?.focus({ preventScroll: true });
+    }
+  }, [primaryIsVoice, voiceActive, voiceRecording]);
 
   useEffect(() => {
     const onLanguageChange = () => refreshLanguage();
@@ -332,7 +369,6 @@ export function ComposerShell({
 
   // The empty primary disc actually starts dictation; its hover label must
   // describe the same action as the committed accessible name.
-  const primaryIsVoice = !streaming && !canSend && voiceAvailable;
   useControlTitles(toolsLabel, voiceLabel, primaryIsVoice ? voiceLabel : primaryLabel);
 
   /* `setChatStopState` force-enables the stop button before React's streaming
@@ -409,6 +445,7 @@ export function ComposerShell({
               canSend,
               sending,
               handlePrimaryClick,
+              onVoiceToggle,
             }),
             effort: effortControl,
           }}

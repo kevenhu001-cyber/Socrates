@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod/v4';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { MathText } from '../../rn/useInlineMath';
-import { Button } from '../../ui/shadcn/button';
+import { Button } from '../../ui/v3/button';
 import { NativeControl } from '../../ui/NativeControl';
 import { Glyph } from './glyph';
 

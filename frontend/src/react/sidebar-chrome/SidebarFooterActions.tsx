@@ -1,4 +1,4 @@
-import { Button } from '../ui/shadcn/button';
+import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { openSettings } from '../settings/settings.service.ts';
