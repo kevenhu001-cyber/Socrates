@@ -131,7 +131,15 @@ test('directory headings and actions align without occupying the phone app bar',
     /* Desktop directory pages hide the empty chat bar; the phone keeps it
        for the hamburger and page title. */
     if (appBar) expect(title.y).toBeGreaterThan(appBar.y + appBar.height);
-    expect(Math.abs(actions.y - title.y)).toBeLessThan(1);
+    if (width > 768) {
+      expect(Math.abs(actions.y - title.y)).toBeLessThan(1);
+    } else {
+      /* 2026-11-29 phone reference: title and the 36px "+" disc share the
+         48px header row, centred on the same line. */
+      expect(Math.abs(actions.y + actions.height / 2 - (title.y + title.height / 2))).toBeLessThan(
+        1,
+      );
+    }
     expect(actions.x).toBeGreaterThan(title.x + title.width);
     expect(actions.x + actions.width).toBeLessThanOrEqual(width - 16);
   }

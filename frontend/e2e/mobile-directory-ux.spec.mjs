@@ -78,7 +78,14 @@ for (const width of [320, 390, 430]) {
     await waitForAppShell(page);
     async function open(id, selector) {
       await page.locator('#sidebarOpenBtn').tap();
-      await page.locator(id).tap();
+      /* 2026-11-29 reference: phone destinations live in the drawer's icon
+         rail; 项目 stays a panel row. */
+      const rail = {
+        '#navLibrary': 'library',
+        '#navScheduled': 'scheduled',
+        '#navPlugins': 'plugins',
+      }[id];
+      await page.locator(rail ? `.sidebar-rail-btn[data-rail="${rail}"]` : id).tap();
       const frame = page.locator(selector);
       await assertFits(frame);
       return frame;
