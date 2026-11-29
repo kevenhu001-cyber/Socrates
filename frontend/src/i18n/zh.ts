@@ -482,14 +482,14 @@ export const zh = {
        left holding the English strings when the landing was redesigned, so
        the zh locale rendered a half-English sidebar. */
   'greeting.chat': '随时可以开始。',
-  'greeting.tutor': '我们先从哪里开始呢？',
+  'greeting.tutor': '我们从哪里开始？',
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
   'greeting.chat.0': '随时可以开始。',
   'greeting.chat.1': '随时可以开始。',
   'greeting.chat.2': '今天想聊点什么？',
   'greeting.chat.3': '随时可以开始。',
   'greeting.chat.4': '随时可以开始。',
-  'greeting.chat.5': '我们先从哪里开始呢？',
+  'greeting.chat.5': '我们从哪里开始？',
   'greeting.chat.6': '随时可以开始。',
   'greeting.chat.7': '随时可以开始。',
   'greeting.tutor.0': '来一起探索吧',

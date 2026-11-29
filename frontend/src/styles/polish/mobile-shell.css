@@ -56,8 +56,12 @@
     --ui-fill: var(--ui-bg-segment);
     --ui-card: var(--ui-bg-field);
   }
+  /* 2026-11-29 reference (dark): track #1b1b1b, selected segment #222 —
+     one step lighter than the 11-26 estimate on both. */
   [data-mode='dark'] #appShell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-nav);
+    --ui-fill: var(--ui-bg-field);
+    --ui-card: var(--ui-bg-ask);
   }
   [data-mode='light'] #appShell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-secondary);

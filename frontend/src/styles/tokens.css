@@ -66,8 +66,9 @@
   --ui-radius-composer: 24px;
   /* Desktop composer capsule (chatgpt.com: 28px on a 52px single row). */
   --ui-radius-composer-desktop: 28px;
-  /* 2026-11-26 phone reference: the two-row question box is a 32px capsule. */
-  --ui-radius-composer-phone: 32px;
+  /* 2026-11-29 phone reference: the two-row question box measures a ~28px
+     corner (32px in the 11-26 estimate read rounder than the pixels). */
+  --ui-radius-composer-phone: 28px;
   /* chatgpt.com row radius: sidebar rows, menu items. */
   --ui-radius-row: 8px;
   --ui-radius-sidebar-row: 10px;

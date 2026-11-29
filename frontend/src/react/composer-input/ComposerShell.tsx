@@ -235,12 +235,11 @@ function buildComposerControls(opts: {
       ready: opts.canSend,
       sending: opts.sending,
       onPress: opts.handlePrimaryClick,
-      /* Empty draft: the action disc starts dictation (reference voice disc).
-         Busy or unavailable dictation keeps the disabled send disc. */
-      voice:
-        opts.voicePhase === 'idle' && opts.voiceUnavailable === null
-          ? { label: opts.voiceLabel, onPress: opts.onVoiceToggle }
-          : null,
+      /* 2026-11-29 reference: an empty draft shows the muted send disc beside
+         an always-visible microphone. The 11-26 empty-draft voice disc started
+         the same dictation as the microphone, so it is retired rather than
+         kept as a second entry point. */
+      voice: null,
     },
   };
 }
@@ -303,10 +302,7 @@ export function ComposerShell({
   /* Dictation owns the microphone while it runs; the primary stays a send
      control and cannot submit a half-transcribed turn. */
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);
-  const voiceAvailable = voicePhase === 'idle' && voiceUnavailable === null;
-  const primaryEnabled = streaming || canSend || voiceAvailable;
-  const primaryIsVoice = !streaming && !canSend && voiceAvailable;
-  const voiceFocus = useRef<'primary' | 'mic' | null>(null);
+  const primaryEnabled = streaming || canSend;
   const { primaryLabel, toolsLabel } = controlLabels(streaming);
   const appMode = useSyncExternalStore(subscribeAppMode, getAppMode, () => 'chat');
   const composerLabel =
@@ -319,39 +315,8 @@ export function ComposerShell({
         : i18n('topic.inputPlaceholder', placeholder);
   const handlePrimaryClick = usePrimaryClickHandler(streaming, onStop, onPrimarySubmit);
   const onVoiceToggle = () => {
-    const active = document.activeElement;
-    voiceFocus.current =
-      active?.id === 'composerPrimaryBtn'
-        ? 'primary'
-        : active?.id === 'composerMicBtn'
-          ? 'mic'
-          : null;
     toggleVoice();
   };
-
-  useLayoutEffect(() => {
-    const source = voiceFocus.current;
-    const startsRecording = source === 'primary' && voiceRecording;
-    const finishesDictation = source === 'mic' && !voiceActive;
-    if (!startsRecording && !finishesDictation) return;
-    voiceFocus.current = null;
-    const active = document.activeElement;
-    if (
-      active !== document.body &&
-      active?.id !== 'composerPrimaryBtn' &&
-      active?.id !== 'composerMicBtn'
-    ) {
-      return;
-    }
-    if (startsRecording) {
-      const microphone = anchor('composerMicBtn');
-      microphone?.focus({ preventScroll: true });
-      if (microphone && document.activeElement === microphone) voiceFocus.current = 'mic';
-    }
-    if (finishesDictation && primaryIsVoice) {
-      anchor('composerPrimaryBtn')?.focus({ preventScroll: true });
-    }
-  }, [primaryIsVoice, voiceActive, voiceRecording]);
 
   useEffect(() => {
     const onLanguageChange = () => refreshLanguage();
@@ -367,14 +332,11 @@ export function ComposerShell({
     else host.removeAttribute('data-voice-recording');
   }, [voiceRecording]);
 
-  // The empty primary disc actually starts dictation; its hover label must
-  // describe the same action as the committed accessible name.
-  useControlTitles(toolsLabel, voiceLabel, primaryIsVoice ? voiceLabel : primaryLabel);
+  useControlTitles(toolsLabel, voiceLabel, primaryLabel);
 
   /* `setChatStopState` force-enables the stop button before React's streaming
      snapshot commits. Mirror the committed enabled state after every render so
-     that write can never leave the disc disabled (voice disc) or enabled with
-     nothing to submit. */
+     that write can never leave the disc enabled with nothing to submit. */
   useLayoutEffect(() => {
     const button = anchor('composerPrimaryBtn') as HTMLButtonElement | null;
     if (button) button.disabled = !(primaryEnabled || button.dataset.stop === '1');
