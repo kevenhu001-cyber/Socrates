@@ -125,7 +125,17 @@ test('directory headings and actions align without occupying the phone app bar',
     const title = await page.locator('#library-directory-title').boundingBox();
     const actions = await page.locator('.library-directory [data-page-actions]').boundingBox();
     const appBar = await page.locator('.top-bar').boundingBox();
-    expect(Math.abs(title.x - plugin.x)).toBeLessThan(1);
+    if (width > 768) {
+      /* 2026-11-29 「全部」 reference: on desktop the library keeps the phone
+         structure in its own centered ~720px column, so its title lines up
+         with that column (the search pill) rather than the wider plugin
+         grid; both titles still share one baseline row. */
+      const search = await page.locator('.library-search-pill').boundingBox();
+      expect(Math.abs(title.x - search.x)).toBeLessThan(1);
+      expect(search.width).toBeLessThanOrEqual(721);
+    } else {
+      expect(Math.abs(title.x - plugin.x)).toBeLessThan(1);
+    }
     expect(Math.abs(title.y - plugin.y)).toBeLessThan(1);
     expect(title.height).toBe(plugin.height);
     /* Desktop directory pages hide the empty chat bar; the phone keeps it
@@ -355,4 +365,58 @@ test('phone file name is bounded by its own grid track', async ({ page }) => {
     path: 'test-results/detail-polish/library-320.png',
     animations: 'disabled',
   });
+});
+
+test('phone library follows the ChatGPT 「全部」 column, tabs and row grammar', async ({
+  page,
+}) => {
+  /* 2026-11-29 reference (393px screen): content column inset ≈47px each
+     side, the first range tab selected, grid/list toggle at the column's
+     left with the type filter at its right end, 40×30 thumbnails with an
+     owner chip and a hairline under each row; grid tiles are 28px cards. */
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && !sidebar.classList.contains('collapsed'))
+      window.__socratesTestState.actions.toggleSidebar?.();
+  });
+  const frame = page.locator('.library-directory');
+  await expect(frame.locator('.library-row')).toHaveCount(FILES.files.length);
+  const title = frame.locator('#library-directory-title');
+  await expect(title).toHaveCSS('font-size', '20px');
+  const titleBox = await title.boundingBox();
+  expect(Math.abs(titleBox.y + titleBox.height / 2 - 24)).toBeLessThan(2);
+  const search = await frame.locator('.library-search-pill').boundingBox();
+  expect(Math.abs(search.x - 47)).toBeLessThan(2);
+  expect(Math.abs(393 - (search.x + search.width) - 47)).toBeLessThan(2);
+  expect(search.height).toBeCloseTo(36, 0);
+  const plus = await frame.locator('.library-new-pill').boundingBox();
+  expect(Math.abs(plus.x + plus.width - (search.x + search.width))).toBeLessThan(1);
+
+  const tabs = frame.locator('.library-category-tabs [data-slot="toggle-group-item"]');
+  await expect(tabs.first()).toHaveAttribute('aria-checked', 'true');
+  expect((await tabs.first().boundingBox()).height).toBeCloseTo(36, 0);
+  const strip = frame.locator('.library-category-tabs');
+  expect(await strip.evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
+
+  const view = await frame.locator('.library-view-switcher').boundingBox();
+  const filter = await frame.locator('.library-tool-btn').boundingBox();
+  expect(Math.abs(view.x - search.x)).toBeLessThan(1);
+  expect(Math.abs(filter.x + filter.width - (search.x + search.width))).toBeLessThan(1);
+
+  const first = frame.locator('.library-row').first();
+  await expect(first).toHaveCSS('border-bottom-width', '1px');
+  const thumb = await first.locator('.library-file-icon').boundingBox();
+  expect([Math.round(thumb.width), Math.round(thumb.height)]).toEqual([40, 30]);
+  await expect(first.locator('.library-owner-chip')).toBeVisible();
+  await expect(first.locator('.library-item-name')).toHaveCSS('font-size', '16px');
+
+  await frame.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
+  await expect(frame.locator('.library-list')).toHaveClass(/view-grid/);
+  await expect(first.locator('.library-file-icon')).toHaveCSS('border-radius', '28px');
+  await expect(first.locator('.library-owner-chip')).toBeHidden();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
 });

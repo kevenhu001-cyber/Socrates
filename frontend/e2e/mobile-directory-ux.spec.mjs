@@ -98,23 +98,28 @@ for (const width of [320, 390, 430]) {
     await expect(library.locator('.library-row')).toHaveCount(1);
     await search.fill('');
     await expect(library.locator('.library-row')).toHaveCount(2);
-    const grid = library.locator('.library-view-btn').first();
-    await grid.tap();
+    /* 2026-11-29 「全部」 reference: the grid/list pair sits at the left of
+       the column and the grid view stacks one full-width rounded tile per
+       item with its caption centered underneath. */
+    const viewToggle = library.locator('.library-view-switcher [data-slot="toggle-group-item"]');
+    await viewToggle.first().tap();
     await expect(library.locator('.library-list')).toHaveClass(/view-grid/);
     await expect(library.locator('.ui-collection-body')).toHaveCSS('display', 'grid');
     const rows = library.locator('.library-row');
     const first = await rows.first().boundingBox();
     const second = await rows.nth(1).boundingBox();
-    expect(second.x).toBeGreaterThan(first.x);
-    expect(Math.abs(second.y - first.y)).toBeLessThan(2);
+    expect(Math.abs(second.x - first.x)).toBeLessThan(2);
+    expect(second.y).toBeGreaterThan(first.y + first.height - 1);
+    await expect(rows.first().locator('.library-file-icon')).toHaveCSS('border-radius', '28px');
     await assertFits(library);
     await capture('library-grid');
-    await library.locator('.library-view-btn').last().tap();
+    await viewToggle.last().tap();
     await expect(library.locator('.library-list')).toHaveClass(/view-list/);
     const more = rows.first().locator('.library-row-more-btn');
     await expect(more).toHaveCSS('height', '44px');
     await more.tap();
-    const fileMenu = page.locator('.library-row-menu[role="menu"]');
+    /* The SDK Menu.Content takes no className; the open menu is the only role=menu. */
+    const fileMenu = page.getByRole('menu');
     await expect(fileMenu).toBeInViewport();
     await expect(fileMenu.getByRole('menuitem')).toHaveCount(3);
     await capture('library-menu');
