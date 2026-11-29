@@ -1,5 +1,38 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
+import { Icon } from '../../../legacy/Icon';
+import { i18n } from '../../../ui/legacyI18n.ts';
+import { toggleSidebar } from '../../../sidebar/sidebar.service.ts';
+import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
+import { Button } from '../v3/button';
+
+/**
+ * 2026-11-29 phone reference: a directory page's title shares the top row
+ * with the drawer toggle (the chat top bar is hidden on these pages), so
+ * the page header carries its own toggle on phones.
+ */
+const OWN_HEADER_VIEWS = new Set(['libraryPanel', 'spacesPanel', 'pluginsPanel', 'scheduledPanel']);
+
+/** Pages whose chat top bar is hidden on phones (polish/mobile-shell.css). */
+function ownsPhoneHeader(): boolean {
+  return OWN_HEADER_VIEWS.has(document.documentElement.dataset.mainView ?? '');
+}
+
+function PhoneSidebarToggle() {
+  const label = i18n('chrome.expandSidebar', 'Expand sidebar');
+  return (
+    <Button
+      variant="ghost"
+      className="ui-page-sidebar-toggle"
+      aria-label={label}
+      title={label}
+      aria-controls="sidebar"
+      onClick={() => toggleSidebar()}
+    >
+      <Icon name="panel" size={20} />
+    </Button>
+  );
+}
 
 /**
  * PageHeader — the single page-heading grammar for AppPage and FocusedPage.
@@ -29,6 +62,7 @@ export function PageHeader({
   className?: string;
 }>) {
   const account = variant === 'account';
+  const phone = useMobileViewport();
   return (
     <header
       className={cn(account ? 'account-page-header' : 'ui-page-header', className)}
@@ -36,6 +70,7 @@ export function PageHeader({
       data-page-header-variant={variant}
     >
       {leading}
+      {!account && !leading && phone && ownsPhoneHeader() ? <PhoneSidebarToggle /> : null}
       <div className={account ? 'account-page-title' : 'ui-page-heading'}>
         {eyebrow ? <p className="ui-page-eyebrow">{eyebrow}</p> : null}
         <h1 id={titleId} data-page-title="" tabIndex={titleTabIndex}>

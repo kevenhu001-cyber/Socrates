@@ -667,6 +667,20 @@
   }
 }
 
+/* The SDK Input carries its own outlined field; inside the shared search pill
+   the pill is the field, so the inner frame must not draw a second outline
+   (UI v3 regression: a rounded box showed inside the pill). */
+#appShell .ui-page-search > :not(svg) {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
 /* Exam setup is an AppPage; the runner remains a focused surface. The shared
    page frame owns the setup column while the shared header replaces the
    legacy hero embedded in the cross-platform exam form. */

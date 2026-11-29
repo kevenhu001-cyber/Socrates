@@ -64,9 +64,14 @@ export function ScheduledPage() {
       description={description}
       className="scheduled-directory"
       actions={
-        <Button type="button" onClick={() => createTask()}>
+        <Button
+          type="button"
+          className="ui-page-primary-action"
+          aria-label={scheduledText('scheduled.new', 'New')}
+          onClick={() => createTask()}
+        >
           <Plus aria-hidden="true" />
-          {scheduledText('scheduled.new', 'New')}
+          <span>{scheduledText('scheduled.new', 'New')}</span>
         </Button>
       }
       toolbar={

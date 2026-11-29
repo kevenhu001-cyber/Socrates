@@ -1,5 +1,7 @@
 import { Icon } from '../../../legacy/Icon';
 import { Button } from '../../ui/v3/button';
+import { cn } from 'cn';
+import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { useMemo, useState } from 'react';
 import { getCurrentLang } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
@@ -42,12 +44,15 @@ function PluginDirectoryAddAction({
   setQuery: (q: string) => void;
   setScope: (scope: 'public' | 'personal') => void;
 }>) {
+  // 2026-11-29 phone reference: the header's primary action is the white
+  // "+" disc (ui-page-primary-action); desktop keeps the outlined search.
+  const phone = useMobileViewport();
   return (
     <Button
       type="button"
       variant="outline"
       size="icon-lg"
-      className="plugin-directory-add-btn rounded-full"
+      className={cn('plugin-directory-add-btn rounded-full', phone && 'ui-page-primary-action')}
       aria-label={getCurrentLang() === 'zh' ? '查找插件' : 'Find plugins'}
       onClick={() => {
         setScope('public');
@@ -55,7 +60,7 @@ function PluginDirectoryAddAction({
         document.querySelector<HTMLInputElement>('.plugin-directory-search input')?.focus();
       }}
     >
-      <Icon name="search" size={18} />
+      <Icon name={phone ? 'plus' : 'search'} size={18} />
     </Button>
   );
 }

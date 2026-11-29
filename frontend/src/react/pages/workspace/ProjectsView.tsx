@@ -140,7 +140,8 @@ function ProjectsView({
         <Button
           variant="default"
           type="button"
-          className="projects-create-button"
+          className="projects-create-button ui-page-primary-action"
+          aria-label={i18n('projects.new', 'New')}
           onClick={() => dispatch.createProject()}
         >
           <Icon name="plus" size={18} />

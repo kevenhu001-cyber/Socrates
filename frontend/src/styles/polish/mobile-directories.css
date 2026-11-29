@@ -378,3 +378,116 @@
     order: 4;
   }
 }
+
+/* 2026-11-29 ChatGPT phone reference — 插件 page
+   (docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): 72px rows, a 36px
+   rounded-square tile with a hairline on the canvas, a 16px title, one line
+   of secondary description and a bare trailing glyph. */
+@media (max-width: 768px) {
+  /* UI v3 wraps page children in [data-page-shell-body]; let them take part
+     in the phone order above (search, installed, tabs, list). */
+  body.workspace-active #appShell .plugin-directory > [data-page-shell-body] {
+    display: contents;
+  }
+  body.workspace-active #appShell .plugin-directory > .ui-page-header {
+    order: 0;
+  }
+  /* Header primary action: the shared white 36px "+" disc
+     (app-pages.css .ui-page-primary-action) over the older 44px touch rule. */
+  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action {
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    flex: 0 0 var(--ui-control-desktop);
+    border: 0;
+    background: var(--ui-text-primary);
+    color: var(--ui-bg-page);
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action svg {
+    width: 20px;
+    height: 20px;
+  }
+  body.workspace-active #appShell .plugin-directory-row {
+    gap: 12px;
+    min-height: 72px;
+    padding: 8px 0;
+  }
+  body.workspace-active #appShell .plugin-directory-row .connector-icon {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    flex: 0 0 var(--ui-control-desktop);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+    overflow: hidden;
+    --ui-connector-tile: transparent;
+  }
+  body.workspace-active #appShell .connector-tile-base {
+    border-radius: var(--ui-radius-sm);
+    background: transparent;
+  }
+  body.workspace-active #appShell .connector-tile-base img.connector-logo {
+    width: 22px;
+    height: 22px;
+    max-width: 22px;
+    max-height: 22px;
+  }
+  body.workspace-active #appShell .plugin-directory-card-title-row strong {
+    font-size: var(--ui-font-size-md);
+    line-height: 22px;
+    font-weight: var(--ui-font-weight-medium);
+  }
+  body.workspace-active #appShell .plugin-directory-card-desc {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
+  body.workspace-active #appShell .plugin-directory-icon-action {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-text-primary);
+  }
+  body.workspace-active #appShell .plugin-directory-icon-action svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* Reference order: search, range tabs, then the view controls. */
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .library-toolbar {
+    display: contents;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-header {
+    order: 0;
+  }
+  body.workspace-active #appShell .library-directory .library-search-pill {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-tabs {
+    order: 2;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+    order: 3;
+    margin-inline-start: 0;
+  }
+  body.workspace-active #appShell .library-directory [data-page-shell-body] > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
+    order: 4;
+  }
+  /* The SDK outline button draws its ring in ::before; the reference's
+     trailing row glyphs and header search are bare. */
+  body.workspace-active #appShell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+    box-shadow: none;
+  }
+  body.workspace-active #appShell .plugin-directory .ui-page-toolbar-end {
+    margin-inline-start: 0;
+  }
+}

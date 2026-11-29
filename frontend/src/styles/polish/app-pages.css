@@ -1073,3 +1073,178 @@ body.workspace-active #appShell .ui-page-card.project-card {
 #appShell .library-row-actions .workspace-row-action:focus-visible {
   opacity: 1;
 }
+
+/* ── 2026-11-29 ChatGPT phone reference: directory pages ───────────────
+   docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md. The title shares the
+   48px top row with the drawer toggle (PageHeader renders it on phones and
+   the chat top bar is hidden), the primary action is a 36px white disc, the
+   search is an outlined 36px pill and the range tabs are bare pills. */
+@media (max-width: 768px) {
+  #appShell .ui-page-frame:has([data-page-header-variant='default']) {
+    padding-top: 0;
+  }
+  #appShell .ui-page-header[data-page-header-variant='default'] {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-height: 48px;
+    margin: 0 0 var(--ui-space-md) calc(-1 * var(--ui-space-sm));
+    padding: env(safe-area-inset-top, 0px) 0 0;
+  }
+  #appShell .ui-page-header[data-page-header-variant='default'] .ui-page-heading {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+  }
+  #appShell .ui-page-header[data-page-header-variant='default'] .ui-page-heading h1 {
+    overflow: hidden;
+    font-size: var(--ui-font-size-xl);
+    font-weight: var(--ui-font-weight-semibold);
+    line-height: 28px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #appShell .ui-page-header[data-page-header-variant='default'] :is(.ui-page-description, .ui-page-eyebrow) {
+    display: none;
+  }
+  #appShell .ui-page-header[data-page-header-variant='default'] .ui-page-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: var(--ui-space-xs);
+  }
+  #appShell .ui-page-sidebar-toggle {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+  #appShell .ui-page-sidebar-toggle:hover {
+    background: var(--ui-bg-hover);
+  }
+  /* Primary action: the reference's white disc with a black plus. */
+  #appShell .ui-page-actions .ui-page-primary-action {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-text-primary);
+    color: var(--ui-bg-page);
+    font-size: 0;
+    box-shadow: none;
+  }
+  /* The SDK Button wraps its children in an inner span: keep that span,
+     keep only the leading glyph inside it (label and chevron go). */
+  #appShell .ui-page-actions .ui-page-primary-action > span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+  #appShell .ui-page-actions .ui-page-primary-action > span > :not(svg),
+  #appShell .ui-page-actions .ui-page-primary-action > span > svg ~ svg {
+    display: none;
+  }
+  #appShell .ui-page-actions .ui-page-primary-action > span > svg:first-child {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+  #appShell .ui-page-actions .ui-page-primary-action:hover {
+    background: color-mix(in srgb, var(--ui-text-primary) 88%, var(--ui-bg-page));
+  }
+
+  #appShell .ui-page-search {
+    flex: 1 1 100%;
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0 var(--ui-space-md);
+    border: 1px solid var(--ui-border-strong);
+    background: transparent;
+    box-shadow: none;
+  }
+  #appShell .ui-page-search > svg {
+    width: 20px;
+    height: 20px;
+    color: var(--ui-text-primary);
+  }
+  #appShell .ui-page-search input {
+    font-size: var(--ui-font-size-md);
+  }
+
+  #appShell .ui-page-tabs[data-slot='toggle-group'],
+  #appShell .ui-page-tabs[data-slot='tabs-list'] {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    gap: var(--ui-space-xs);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  #appShell [data-slot='toggle-group-item'],
+  #appShell .ui-page-tab[data-slot='tabs-trigger'] {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0 var(--ui-space-lg);
+    color: color-mix(in srgb, var(--ui-text-primary) 80%, var(--ui-text-secondary));
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-regular);
+  }
+  #appShell [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active),
+  #appShell .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
+    background: var(--ui-bg-selected);
+    color: var(--ui-text-primary);
+    box-shadow: none;
+  }
+  #appShell .ui-page-view-toggle [data-slot='toggle-group-item'] {
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    padding: 0;
+  }
+  #appShell .ui-page-view-toggle [data-slot='toggle-group-item'] svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 定时任务: same 16px gutter as the other directories, and the
+     suggestion rows follow the 插件 row grammar (bare 72px rows). */
+  #appShell #scheduledPanel .ui-page-frame.scheduled-directory {
+    padding-inline: var(--ui-space-sm);
+  }
+  #appShell .scheduled-recommendations {
+    gap: 0;
+  }
+  #appShell .scheduled-recommendation {
+    min-height: 72px;
+    padding: var(--ui-space-sm) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #appShell .scheduled-recommendation:hover {
+    background: transparent;
+  }
+  #appShell .ui-page-section-head {
+    align-items: center;
+    margin-bottom: var(--ui-space-xs);
+  }
+  #appShell .ui-page-section-head h2 {
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-semibold);
+  }
+}
