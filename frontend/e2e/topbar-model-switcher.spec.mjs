@@ -112,17 +112,11 @@ test('phones switch models from the composer and keep the mode tabs centred', as
   expect(tabs.x + tabs.width / 2).toBeCloseTo(195, 0);
 
   await page.locator('#composerRoot .rich-composer-editor').focus();
-  await page.locator('#composerToolsBtn').click();
-  await page.locator('#composerToolsMenu .composer-tools-more').click();
-  await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
+  await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toBeHidden();
-  await page.locator('#composerToolsBtn').click();
-  await page.locator('#composerToolsMenu .composer-tools-more').click();
-  await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
-  await pop.getByRole('button', { name: /返回模型列表/ }).click();
+  await page.locator('#effortTrigger').click();
   await expect(pop.getByRole('option', { name: /Second model/ })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -157,21 +151,20 @@ test('switcher exposes the React model label and composer effort stays in sync',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#composerInputWrap [data-composer-control=effort]')).toBeVisible();
-  await expect(page.locator('#effortTrigger')).toContainText(model);
+  await expect(page.locator('#effortTrigger')).toContainText(/高|High/);
   expect(await page.evaluate(() => typeof window.syncEffortUI)).toBe('undefined');
   await page.locator('#effortTrigger').click();
   await expect(pop.getByRole('option', { name: model })).toBeVisible();
   await pop.getByRole('button', { name: /^模型设置$/ }).click();
   await pop.getByRole('button', { name: /^思考强度/ }).click();
+  await expect(page.locator('#effortTrigger')).toContainText('思考强度');
   await expect(pop.getByRole('slider')).toHaveAttribute('aria-valuetext', /高|High/);
 });
 
-test('phone tools menu opens the model list directly', async ({ page }) => {
+test('phone effort trigger opens the model list directly', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
-  await page.locator('#composerToolsBtn').click();
-  await page.locator('#composerToolsMenu .composer-tools-more').click();
-  await page.locator('#composerToolsMenu [data-composer-action="model"]').click();
+  await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   await expect(pop.getByRole('slider')).toHaveCount(0);
@@ -183,12 +176,10 @@ test('phone tools menu opens the model list directly', async ({ page }) => {
 test('phone model menu stays above the composer after a viewport resize', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
-  const trigger = page.locator('#composerToolsBtn');
+  const trigger = page.locator('#effortTrigger');
   await trigger.click();
-  await page.locator('#composerToolsMenu .composer-tools-more').click();
-  await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /返回模型列表/ }).click();
+  await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   for (const height of [844, 600, 500]) {
     await page.setViewportSize({ width: 390, height });
     await expect

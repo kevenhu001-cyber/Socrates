@@ -102,14 +102,17 @@ for (const theme of ['light', 'dark']) {
     await openConnectedPluginDetail(page);
     await expect(page.locator('html')).toHaveAttribute('data-mode', theme);
     const ink = theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)';
-    const inverse = theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+    const primaryInk = theme === 'dark' ? 'rgb(13, 13, 13)' : 'rgb(255, 255, 255)';
+    const primarySurface = theme === 'dark' ? 'rgb(243, 243, 243)' : 'rgb(24, 24, 24)';
     await expect(page.locator('#plugin-detail-title')).toHaveCSS('color', ink);
     const back = page.locator('.plugin-detail-back-btn');
     await expect(back).toHaveCSS('color', ink);
     await expect(back.locator('svg')).toHaveCSS('color', ink);
     const primary = page.locator('.plugin-detail-btn-primary');
-    await expect(primary).toHaveCSS('color', inverse);
-    await expect(primary).toHaveCSS('background-color', ink);
+    await expect(primary).toHaveCSS('color', primaryInk);
+    await expect
+      .poll(() => primary.evaluate((el) => getComputedStyle(el, '::before').backgroundColor))
+      .toBe(primarySurface);
     await expect(page.locator('.plugin-detail-btn-secondary')).toHaveCSS('color', ink);
     await expect(page.locator('.plugin-detail-prompt-card svg').first()).toBeVisible();
     const example = page.locator('button.plugin-detail-prompt-card').first();
@@ -181,7 +184,7 @@ test('unverified plugin actions cannot launch chat and pending apps are not inst
   await expect(
     page.locator('[data-connector-id="gmail"] .plugin-directory-card-status'),
   ).toHaveText('Awaiting authorization');
-  await page.getByRole('button', { name: 'Personal' }).click();
+  await page.getByRole('radio', { name: 'Personal' }).click();
   await expect(page.locator('[data-connector-id="gmail"]')).toBeVisible();
   await page.getByRole('button', { name: 'Find plugins' }).click();
   await expect(page.locator('.plugin-directory-search input')).toBeFocused();
@@ -282,6 +285,7 @@ test('plus menu supports connector multi-select and removal', async ({ page }) =
   await page.locator('#composerToolsBtn').click();
   const menu = page.locator('#composerToolsMenu');
   await expect(menu).toBeVisible();
+  await menu.locator('.composer-tools-more').click();
   await expect(menu.locator('[data-composer-plugin]')).toHaveCount(2);
   // Disconnected connectors stay out of the composer roster.
   await expect(menu.locator('[data-composer-plugin="gmail"]')).toHaveCount(0);
@@ -304,6 +308,8 @@ test('plus menu supports connector multi-select and removal', async ({ page }) =
   await expect(page.locator('#composerInputWrap .composer-plugin-chip-label')).toHaveText([
     'Notion',
   ]);
+  await page.keyboard.press('Escape');
+  await expect(menu.locator('.composer-tools-more')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 });
@@ -333,14 +339,14 @@ test('plugin center filters public/personal apps and scheduled templates prefill
   await expect(page.locator('.ui-page-empty')).toBeVisible();
   await appSearch.fill('');
   await expect(page.locator('.plugin-directory-row')).toHaveCount(3);
-  const publicScope = page.getByRole('button', { name: 'Public' });
-  const personalScope = page.getByRole('button', { name: 'Personal' });
-  await expect(publicScope).toHaveAttribute('aria-pressed', 'true');
+  const publicScope = page.getByRole('radio', { name: 'Public' });
+  const personalScope = page.getByRole('radio', { name: 'Personal' });
+  await expect(publicScope).toHaveAttribute('aria-checked', 'true');
   await publicScope.focus();
   await page.keyboard.press('ArrowRight');
   await expect(personalScope).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(personalScope).toHaveAttribute('aria-pressed', 'true');
+  await expect(personalScope).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.plugin-directory-row')).toHaveCount(2);
 
   // The directory is a direct sidebar destination; new-chat returns home.

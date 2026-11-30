@@ -76,6 +76,8 @@
      composer and bubble still share a rounded language without the bubble
      reading as a button. */
   --ui-radius-bubble: 20px;
+  /* Library grid tiles keep the 28px reference card corner. */
+  --ui-radius-tile: var(--ui-radius-composer);
   --ui-radius-pill: 999px;
   /* Menus take the reference's 12px corner; dialogs keep the 24px sheet. */
   --ui-radius-popover: var(--ui-radius-md);

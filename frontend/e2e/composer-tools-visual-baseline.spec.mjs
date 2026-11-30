@@ -30,9 +30,15 @@ test('composer tools visual baseline covers desktop and mobile themes and locale
 
         await page.locator('#composerToolsBtn').click();
         await expect(menu).toBeVisible();
-        await expect(menu.locator('.composer-tools-more')).toContainText(
-          language === 'zh' ? '更多工具' : 'More tools',
-        );
+        if (size.name === 'desktop') {
+          await expect(menu.locator('.composer-tools-more')).toContainText(
+            language === 'zh' ? '更多工具' : 'More tools',
+          );
+        } else {
+          await expect(
+            menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]'),
+          ).toBeVisible();
+        }
         await expect(menu).toHaveScreenshot(
           `composer-tools-${size.name}-${theme}-${language}.png`,
           {

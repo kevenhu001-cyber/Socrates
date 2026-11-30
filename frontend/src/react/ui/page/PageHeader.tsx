@@ -18,7 +18,7 @@ function ownsPhoneHeader(): boolean {
   return OWN_HEADER_VIEWS.has(document.documentElement.dataset.mainView ?? '');
 }
 
-function PhoneSidebarToggle() {
+export function PhoneSidebarToggle() {
   const label = i18n('chrome.expandSidebar', 'Expand sidebar');
   return (
     <Button

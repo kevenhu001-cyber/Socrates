@@ -235,17 +235,20 @@ export function ComposerControls({
                   borderRadius: uiRadius.pill,
                   borderWidth: 1,
                   borderStyle: 'solid',
-                  borderColor:
-                    effortPress.hovered || effort.expanded
+                  borderColor: compact
+                    ? 'transparent'
+                    : effortPress.hovered || effort.expanded
                       ? colors.hairlineStrong
                       : colors.hairline,
                   backgroundColor: effortPress.pressed
                     ? colors.fillPressed
-                    : effortPress.hovered || effort.expanded
-                      ? colors.fillHover
-                      : compact
-                        ? 'transparent'
-                        : colors.fill,
+                    : effort.expanded
+                      ? colors.fillPressed
+                      : effortPress.hovered
+                        ? colors.fillHover
+                        : compact
+                          ? 'transparent'
+                          : colors.fill,
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -261,7 +264,7 @@ export function ComposerControls({
                 {effort.value ? (
                   <UiText
                     variant="labelSm"
-                    tone={compact ? 'secondary' : 'ink'}
+                    tone={compact ? (effort.expanded ? 'ink' : 'secondary') : 'ink'}
                     numberOfLines={1}
                     style={compact ? { lineHeight: '18px' } : undefined}
                     aria-hidden
@@ -270,7 +273,11 @@ export function ComposerControls({
                     {effort.value}
                   </UiText>
                 ) : null}
-                <UiIcon name="chevron-down" size={14} color={colors.inkTertiary} />
+                <UiIcon
+                  name="chevron-down"
+                  size={14}
+                  color={compact && effort.expanded ? colors.ink : colors.inkTertiary}
+                />
               </button>
             </div>
           ) : null}

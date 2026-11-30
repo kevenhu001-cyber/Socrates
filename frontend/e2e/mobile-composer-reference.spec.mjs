@@ -161,7 +161,7 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(composer).toHaveClass(/composer-focused/);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
 
-  await expect(effort).toContainText('5.6 Luna');
+  await expect(effort).toContainText('中');
   await effort.click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
@@ -169,7 +169,8 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
   await pop.getByRole('button', { name: /^模型设置$/ }).click();
   await pop.getByRole('button', { name: /^思考强度/ }).click();
-  await expect(pop).toContainText('立即');
+  await expect(effort).toContainText('思考强度');
+  await expect(pop.locator('.chat-config-effort-header')).toContainText('中');
   const slider = pop.getByRole('slider', { name: '思考强度' });
   await expect(slider).toHaveAttribute('aria-valuetext', '中');
 

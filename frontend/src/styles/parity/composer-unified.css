@@ -117,7 +117,7 @@
 }
 
 .composer-shell #effortTrigger [data-effort-value] {
-  max-inline-size: min(6rem, 24vw);
+  max-inline-size: min(9.5rem, 36vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

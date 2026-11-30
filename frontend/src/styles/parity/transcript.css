@@ -1112,9 +1112,9 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   margin-inline: auto;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--ui-border-strong);
-  background: var(--ui-bg-page);
-  box-shadow: none;
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-raised);
+  box-shadow: var(--ui-shadow-control);
   color: var(--ui-text-primary);
   transition:
     opacity var(--ui-duration-fast) var(--ui-ease-out),

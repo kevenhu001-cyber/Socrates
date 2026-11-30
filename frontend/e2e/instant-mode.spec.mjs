@@ -48,17 +48,20 @@ for (const [label, model, viewport, lang] of [
       return pop;
     };
     let pop = await openEffort();
-    const instant = pop.locator('button[aria-pressed]');
-    await expect(instant).toBeEnabled();
-    await expect(instant).toContainText(lang === 'zh' ? '立即' : 'Instant');
-    await instant.click();
-    await expect(instant).toHaveAttribute('aria-pressed', 'true');
-    await expect(pop.getByRole('slider')).toHaveAttribute('max', '3');
-    await expect(pop.getByRole('slider')).toHaveValue('0');
-    await expect(pop.getByRole('slider')).toHaveAttribute(
-      'aria-valuetext',
-      lang === 'zh' ? '立即' : 'Instant',
-    );
+    const slider = pop.getByRole('slider');
+    if (label === 'desktop') {
+      const instant = pop.locator('button[aria-pressed]');
+      await expect(instant).toBeEnabled();
+      await expect(instant).toContainText(lang === 'zh' ? '立即' : 'Instant');
+      await instant.click();
+      await expect(instant).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      await slider.focus();
+      await page.keyboard.press('Home');
+    }
+    await expect(slider).toHaveAttribute('max', '3');
+    await expect(slider).toHaveValue('0');
+    await expect(slider).toHaveAttribute('aria-valuetext', lang === 'zh' ? '立即' : 'Instant');
     await expect(pop.locator('.chat-config-slider-dots span')).toHaveCount(4);
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))

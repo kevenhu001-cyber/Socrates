@@ -1,27 +1,92 @@
+import type { ReactNode } from 'react';
 import { ComposerPluginItems } from './ComposerPluginItems';
 import { MenuItem, MobileToolRow } from './ComposerToolItems';
 import {
   i18n,
   menuCopy,
-  MOBILE_GROUP_ORDER,
-  MOBILE_THINKING_SPEC,
   MOBILE_MEDIA_ACTIONS,
+  MOBILE_THINKING_SPEC,
   TOOL_GROUPS,
   toolDefinitions,
   workflowGlyph,
   type MenuItemSpec,
 } from './composerToolsMenuData';
-import {
-  useActiveModelLabel,
-  useStoredReasoningEffort,
-} from '../chat-configuration/useChatConfigurationLabels';
-import { effortLabel } from '../chat-configuration/ChatConfigurationPanels';
 import type { ComposerToolsAction } from './types';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 
 const PRIMARY_TOOLS = ['webSearch', 'createImage', 'deepResearch'];
 const DESKTOP_PRIMARY_TOOLS = ['upload', ...PRIMARY_TOOLS];
+const MOBILE_WORKFLOW_TOOLS = [
+  'createImage',
+  'webSearch',
+  'deepResearch',
+  'write',
+  'analyze',
+  'explore',
+  'createSite',
+  'exam',
+  'skills',
+];
+
+const MOBILE_MEDIA_BY_ACTION = new Map(MOBILE_MEDIA_ACTIONS.map((item) => [item.action, item]));
+
+function MobileToolsFlatList({
+  primarySpecs,
+  secondarySpecs,
+  renderMobileItem,
+  onPick,
+  isOpen,
+  mode,
+  showPlugins,
+}: Readonly<{
+  primarySpecs: MenuItemSpec[];
+  secondarySpecs: MenuItemSpec[];
+  renderMobileItem: (spec: MenuItemSpec) => ReactNode;
+  onPick: (action: ComposerToolsAction) => void;
+  isOpen: boolean;
+  mode: 'topic' | 'chat' | null;
+  showPlugins: boolean;
+}>) {
+  const mobileMediaRow = (action: 'photos' | 'upload' | 'camera' | 'wechatFiles') => {
+    const item = MOBILE_MEDIA_BY_ACTION.get(action);
+    if (!item) return null;
+    return (
+      <MobileToolRow
+        key={item.action}
+        action={item.action}
+        iconName={item.iconName}
+        title={i18n(item.labelKey, item.label)}
+        onPick={onPick}
+      />
+    );
+  };
+  return (
+    <div className="composer-tools-mobile-items">
+      <div className="composer-tools-mobile-list">
+        {mobileMediaRow('photos')}
+        {mobileMediaRow('upload')}
+        {primarySpecs.map(renderMobileItem)}
+        {mobileMediaRow('camera')}
+        {mobileMediaRow('wechatFiles')}
+        {secondarySpecs.map(renderMobileItem)}
+        <MobileToolRow
+          action="managePlugins"
+          iconName="plug"
+          title={i18n('composer.tools.plugins', 'Plugins')}
+          subtitle={i18n(
+            'composer.tools.plugins.desc',
+            'Connect apps and databases to take action',
+          )}
+          onPick={onPick}
+        />
+        {renderMobileItem(MOBILE_THINKING_SPEC)}
+      </div>
+      {showPlugins ? <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} /> : null}
+    </div>
+  );
+}
 
 export function ComposerToolMenuItems({
   activeKey,
@@ -38,8 +103,7 @@ export function ComposerToolMenuItems({
   more: boolean;
   onMore: () => void;
 }) {
-  const effort = useStoredReasoningEffort();
-  const modelLabel = useActiveModelLabel();
+  const isPhone = useMobileViewport();
   const definitions = toolDefinitions();
   const findTools = (actions: ReadonlyArray<string>) =>
     actions
@@ -56,7 +120,7 @@ export function ComposerToolMenuItems({
         action={spec.key as ComposerToolsAction}
         iconName={workflowGlyph(spec.key)}
         title={label}
-        subtitle={more ? description : undefined}
+        subtitle={description || undefined}
         active={spec.key === activeKey}
         isToggle={spec.kind === 'toggle'}
         onPick={onPick}
@@ -69,16 +133,8 @@ export function ComposerToolMenuItems({
         tools: findTools(group.actions.filter((action) => !DESKTOP_PRIMARY_TOOLS.includes(action))),
       })).filter((group) => group.tools.length)
     : [];
-  const mobileMore = more
-    ? [
-        ...findTools(
-          MOBILE_GROUP_ORDER.flatMap((group) => group.actions).filter(
-            (action) => action !== 'upload' && !PRIMARY_TOOLS.includes(action),
-          ),
-        ),
-        MOBILE_THINKING_SPEC,
-      ]
-    : [];
+  const mobilePrimarySpecs = findTools(MOBILE_WORKFLOW_TOOLS.slice(0, 3));
+  const mobileSecondarySpecs = findTools(MOBILE_WORKFLOW_TOOLS.slice(3));
 
   return (
     <>
@@ -101,78 +157,43 @@ export function ComposerToolMenuItems({
               );
             })
           : findTools(DESKTOP_PRIMARY_TOOLS).map(renderDesktopItem)}
-      </div>
-      <div className="composer-tools-mobile-items">
         {more ? (
-          <div className="composer-tools-mobile-list">
-            {mobileMore.map(renderMobileItem)}
-            <MobileToolRow
-              action="model"
-              iconName="model"
-              title={i18n('chatconfig.model', 'Model')}
-              rightText={modelLabel}
-              onPick={onPick}
-            />
-            <MobileToolRow
-              action="reasoningEffort"
-              iconName="analyze"
-              title={i18n('chatconfig.effort', 'Reasoning effort')}
-              rightText={effortLabel(effort)}
-              onPick={onPick}
-            />
-          </div>
+          !isPhone ? (
+            <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+          ) : null
         ) : (
-          <>
-            <div
-              className="composer-tools-media"
-              role="group"
-              aria-label={i18n('composer.tools.group.context', 'Add context')}
-            >
-              {MOBILE_MEDIA_ACTIONS.map((item) => (
-                <MobileToolRow
-                  key={item.action}
-                  action={item.action}
-                  iconName={item.iconName}
-                  title={i18n(item.labelKey, item.label)}
-                  onPick={onPick}
-                />
-              ))}
-            </div>
-            <div className="composer-tools-mobile-list">
-              {findTools(PRIMARY_TOOLS).map(renderMobileItem)}
-              <MobileToolRow
-                action="managePlugins"
-                iconName="plug"
-                title={i18n('composer.tools.plugins', 'Plugins')}
-                onPick={onPick}
-              />
-            </div>
-          </>
+          <Button
+            type="button"
+            variant="surface"
+            size="surface"
+            className="composer-tools-item composer-tools-more"
+            role="menuitem"
+            onClick={(event) => {
+              event.stopPropagation();
+              onMore();
+            }}
+          >
+            <span className="composer-tools-icon">
+              <Icon name="more" size={18} />
+            </span>
+            <span className="composer-tools-title">
+              {i18n('composer.tools.headingHint', 'More tools')}
+            </span>
+            <Icon name="chevronRight" size={16} />
+          </Button>
         )}
       </div>
-      {more ? (
-        <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
-      ) : (
-        <Button
-          type="button"
-          variant="surface"
-          size="surface"
-          className="composer-tools-item composer-tools-more"
-          role="menuitem"
-          onClick={(event) => {
-            event.stopPropagation();
-            onMore();
-          }}
-        >
-          <span className="composer-tools-icon">
-            <Icon name="more" size={18} />
-          </span>
-          <span className="composer-tools-title">
-            {i18n('composer.tools.headingHint', 'More tools')}
-          </span>
-          <Icon name="chevronRight" size={16} />
-        </Button>
-      )}
+      {/* 2026-11-30 phone reference: single flat scrollable list with inline
+          descriptions, no 4-column media grid and no nested "More" step. */}
+      <MobileToolsFlatList
+        primarySpecs={mobilePrimarySpecs}
+        secondarySpecs={mobileSecondarySpecs}
+        renderMobileItem={renderMobileItem}
+        onPick={onPick}
+        isOpen={isOpen}
+        mode={mode}
+        showPlugins={isPhone}
+      />
     </>
   );
 }

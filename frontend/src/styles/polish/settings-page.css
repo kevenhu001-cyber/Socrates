@@ -683,6 +683,10 @@ html[data-main-view='settingsPage'] #settingsPage .account-page-header {
   background: var(--ui-bg-page);
 }
 
+html[data-main-view='settingsPage'] #settingsPage .account-page-header > [data-slot='button'] {
+  color: var(--ui-text-primary);
+}
+
 /* Settings focuses the title when the page opens; it is a heading, not a
    control, so it should not paint a focus ring around the page name. */
 html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
@@ -1209,6 +1213,20 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
   background: var(--ui-bg-hover);
 }
 
+/* The SDK Switch paints its track from --switch-track-color, but the app's
+   button reset wins the cascade on the settings surface: the off state showed
+   only the white thumb, reading as a radio dot. Restore the track here; the
+   math switch below keeps its green confirmed state. */
+.settings-page .settings-choice--switch:not(:has(.settings-math-switch)) [role='switch'] {
+  background-color: var(--switch-track-color, var(--ui-bg-control));
+}
+
+.settings-page
+  .settings-choice--switch:not(:has(.settings-math-switch))
+  [role='switch'][aria-checked='true'] {
+  background-color: var(--switch-track-color-checked, var(--ui-accent-action));
+}
+
 .settings-page .settings-math-switch [role='switch'] {
   min-height: 24px;
 }
@@ -1219,20 +1237,6 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
 
 .settings-page .settings-math-switch [role='switch'][aria-checked='true'] span {
   background: hsl(var(--always-white));
-}
-
-/* The SDK Switch paints its track from --switch-track-color, but the app's
-   button reset wins the cascade on the settings surface: the off state showed
-   only the white thumb, reading as a radio dot. Restore the track here; the
-   math switch above keeps its green confirmed state. */
-.settings-page .settings-choice--switch [role='switch']:not(.settings-math-switch) {
-  background-color: var(--switch-track-color, var(--ui-bg-control));
-}
-
-.settings-page
-  .settings-choice--switch
-  [role='switch']:not(.settings-math-switch)[aria-checked='true'] {
-  background-color: var(--switch-track-color-checked, var(--ui-accent-action));
 }
 
 .settings-general-more {

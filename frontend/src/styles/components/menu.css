@@ -181,10 +181,10 @@ body #composerToolsMenu.composer-tools-menu {
   box-sizing: border-box;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding: var(--ui-menu-gutter);
+  padding: var(--ui-space-xs);
   scroll-padding-block: var(--ui-menu-gutter);
-  background: var(--ui-bg-surface);
-  border: 1px solid var(--ui-border-subtle);
+  background: var(--popover);
+  border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-lg);
   box-shadow: var(--ui-shadow-menu);
   color: var(--ui-text-primary);
@@ -192,8 +192,12 @@ body #composerToolsMenu.composer-tools-menu {
   font-size: var(--ui-text-ui);
   line-height: var(--ui-text-ui-line);
 }
+
+.chat-config-pop.chat-config-compact {
+  border-radius: var(--ui-radius-bubble);
+}
 .chat-config-pop button {
-  border-radius: var(--ui-radius-sidebar-row);
+  border-radius: var(--ui-radius-lg);
 }
 .chat-config-pop input[type='range'] {
   accent-color: var(--ui-link);
@@ -259,10 +263,14 @@ body #composerToolsMenu.composer-tools-menu {
   background: var(--ui-bg-hover);
 }
 .chat-config-model-row[aria-selected='true'] {
-  background: var(--ui-bg-selected);
+  background: transparent;
+}
+.chat-config-model-row[aria-selected='true']:hover,
+.chat-config-model-row[aria-selected='true']:focus-visible {
+  background: var(--ui-bg-hover);
 }
 .chat-config-model-row[aria-selected='true'] strong {
-  font-weight: var(--ui-font-weight-semibold);
+  font-weight: var(--ui-font-weight-medium);
 }
 /* A control the active model cannot honour
    (Instant on a model that always reasons) is shown, but not offered. */
@@ -303,7 +311,7 @@ body #composerToolsMenu.composer-tools-menu {
 }
 .chat-config-check {
   flex-shrink: 0;
-  color: var(--ui-link);
+  color: var(--ui-text-primary);
 }
 .chat-config-row strong {
   font-weight: var(--ui-font-weight-regular);
@@ -352,8 +360,90 @@ body #composerToolsMenu.composer-tools-menu {
   padding: 16px 12px;
   font-size: var(--ui-font-size-xs);
 }
+.chat-config-effort-header {
+  justify-content: center;
+  min-height: var(--ui-control-sm);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-primary);
+}
+.chat-config-effort-header-label {
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-medium);
+}
+.chat-config-effort-header > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ui-text-secondary);
+}
 .chat-config-slider {
-  padding: 4px 6px 10px;
+  position: relative;
+  margin: var(--ui-space-xs) var(--ui-space-xs) var(--ui-space-sm);
+  height: var(--ui-chip-height);
+  padding: 0;
+}
+.chat-config-slider-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-control);
+  overflow: hidden;
+  pointer-events: none;
+}
+.chat-config-slider-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--chat-config-fraction, 0.5) * (100% - 28px) + 28px);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-accent-action);
+  transition: width var(--ui-duration-fast) var(--ui-ease-out);
+}
+.chat-config-slider-dots {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding-inline: 12px;
+}
+.chat-config-slider-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-tertiary);
+  opacity: 0.65;
+}
+.chat-config-slider-dots > span[data-filled='true'] {
+  opacity: 0;
+}
+.chat-config-slider-thumb {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: calc(var(--chat-config-fraction, 0.5) * (100% - 28px) + 2px);
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-on-action);
+  box-shadow: var(--ui-shadow-control);
+  transition: inset-inline-start var(--ui-duration-fast) var(--ui-ease-out);
+}
+.chat-config-slider input[type='range'] {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chat-config-slider:has(input[type='range']:focus-visible) .chat-config-slider-track {
+  box-shadow: var(--ui-focus-shadow);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -398,36 +488,15 @@ body #composerToolsMenu.composer-tools-menu {
     display: block;
   }
   body #composerToolsMenu.composer-tools-menu {
-    border: 0;
+    padding: var(--ui-space-xs);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-composer-phone);
+    background: var(--ui-bg-ask);
     box-shadow: var(--ui-shadow-popover);
+    scrollbar-width: thin;
   }
 
-  #composerToolsMenu .composer-tools-header :is(.composer-tools-close, .composer-tools-back) {
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-  }
-  #composerToolsMenu .composer-tools-media {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--ui-space-xs);
-    margin-block: var(--ui-space-xs);
-    padding-block-end: var(--ui-space-sm);
-    border-block-end: 1px solid var(--ui-border-subtle);
-  }
-  #composerToolsMenu .composer-tools-media .composer-tools-item {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: var(--ui-space-xs);
-    min-width: 0;
-    padding-inline: var(--ui-space-xs);
-  }
-  #composerToolsMenu .composer-tools-media .composer-tools-row-title {
-    font-size: var(--ui-font-size-xs);
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
-  }
-  #composerToolsMenu .composer-tools-media .composer-tools-row-right:empty {
+  #composerToolsMenu .composer-tools-header {
     display: none;
   }
   .composer-tools-mobile-list {
@@ -445,16 +514,30 @@ body #composerToolsMenu.composer-tools-menu {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 24px;
-    width: 24px;
-    min-width: 24px;
-    height: 24px;
-    min-height: 24px;
+    flex: 0 0 22px;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    min-height: 22px;
     color: var(--ui-text-primary);
   }
   #composerToolsMenu .composer-tools-row-icon svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
+  }
+  #composerToolsMenu
+    .composer-tools-row-item:is(
+      [data-composer-action='createImage'],
+      [data-composer-action='webSearch'],
+      [data-composer-action='deepResearch']
+    )
+    .composer-tools-row-icon {
+    color: var(--ui-info);
+  }
+  #composerToolsMenu
+    .composer-tools-row-item:is([data-composer-action='write'], [data-composer-action='createSite'])
+    .composer-tools-row-icon {
+    color: var(--ui-brand-accent);
   }
   #composerToolsMenu .composer-tools-row-copy {
     display: flex;
@@ -464,7 +547,7 @@ body #composerToolsMenu.composer-tools-menu {
     flex: 1 1 auto;
     min-width: 0;
     text-align: left;
-    gap: 12px;
+    gap: 10px;
   }
   #composerToolsMenu .composer-tools-row-title {
     /* The title keeps its full label; the description is the only column

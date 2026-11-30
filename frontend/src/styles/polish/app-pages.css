@@ -555,6 +555,44 @@ body.workspace-active #appShell .ui-page-card.project-card {
 
 /* ── Scheduled ──────────────────────────────────────────────────────── */
 
+#appShell .scheduled-minimal-bar {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0 0 0 calc(-1 * var(--ui-space-sm));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+#appShell .scheduled-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--ui-space-xs);
+  margin: var(--ui-space-md) auto var(--ui-space-xl);
+  max-width: 36ch;
+}
+
+#appShell .scheduled-hero-icon {
+  color: var(--ui-text-primary);
+  margin-bottom: var(--ui-space-xs);
+}
+
+#appShell .scheduled-hero h1 {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-text-page);
+  font-weight: var(--ui-font-weight-semibold);
+  line-height: 1.25;
+}
+
+#appShell .scheduled-hero-subtitle {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.5;
+}
+
 #appShell .scheduled-section-heading {
   margin-bottom: var(--ui-space-sm);
   color: var(--ui-text-tertiary);
@@ -563,23 +601,24 @@ body.workspace-active #appShell .ui-page-card.project-card {
 }
 
 #appShell .scheduled-recommendations {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: var(--ui-space-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-md);
   margin: 0 0 var(--ui-space-xl);
 }
 
 #appShell .scheduled-recommendation {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  width: 100%;
   min-width: 0;
-  min-height: 96px;
-  padding: var(--ui-space-lg);
+  min-height: 84px;
+  padding: var(--ui-space-lg) var(--ui-space-xl);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
+  border-radius: var(--ui-radius-bubble);
+  background: transparent;
+  box-shadow: none;
   color: var(--ui-text-primary);
   text-align: left;
   cursor: pointer;
@@ -593,18 +632,33 @@ body.workspace-active #appShell .ui-page-card.project-card {
 #appShell .scheduled-recommendation-icon {
   display: grid;
   place-items: center;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  padding: 7px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   border-radius: var(--ui-radius-md);
   background: transparent;
   color: var(--ui-text-primary);
 }
+#appShell .scheduled-recommendation-icon[data-tone='amber'] {
+  color: var(--ui-thinking-accent);
+}
+#appShell .scheduled-recommendation-icon[data-tone='rose'] {
+  color: var(--ui-danger);
+}
+#appShell .scheduled-recommendation-icon[data-tone='violet'] {
+  color: var(--ui-info);
+}
+#appShell .scheduled-recommendation-icon[data-tone='emerald'] {
+  color: var(--ui-brand-accent);
+}
+#appShell .scheduled-recommendation-icon[data-tone='sky'] {
+  color: var(--ui-info);
+}
 #appShell .scheduled-recommendation-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 #appShell .scheduled-recommendation-copy {
   display: flex;
@@ -616,7 +670,7 @@ body.workspace-active #appShell .ui-page-card.project-card {
 #appShell .scheduled-recommendation-copy strong {
   overflow: hidden;
   color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-sm);
+  font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -624,17 +678,17 @@ body.workspace-active #appShell .ui-page-card.project-card {
 #appShell .scheduled-recommendation-copy small {
   display: -webkit-box;
   overflow: hidden;
-  font-size: var(--ui-font-size-xs);
+  font-size: var(--ui-font-size-sm);
   color: var(--ui-text-tertiary);
-  line-height: 1.4;
+  line-height: 1.45;
   text-overflow: ellipsis;
   white-space: normal;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 #appShell .scheduled-recommendation-add {
-  display: grid;
+  display: none;
   place-items: center;
   flex: 0 0 auto;
   width: 32px;
@@ -647,7 +701,6 @@ body.workspace-active #appShell .ui-page-card.project-card {
   color: var(--ui-text-primary);
   font-size: 22px;
   font-weight: var(--ui-font-weight-regular);
-  visibility: visible;
 }
 #appShell .scheduled-recommendation-add:hover {
   background: var(--ui-bg-hover);
@@ -917,20 +970,16 @@ body.workspace-active #appShell .ui-page-card.project-card {
     grid-template-columns: minmax(0, 1fr);
   }
   #appShell .scheduled-recommendations {
-    gap: 10px;
+    gap: var(--ui-space-md);
   }
   #appShell .scheduled-recommendation {
-    gap: 10px;
+    gap: 14px;
   }
   #appShell .scheduled-recommendation-copy {
-    gap: 3px;
-  }
-  #appShell .scheduled-recommendation-add {
-    font-size: 28px;
+    gap: 4px;
   }
 
-  body.workspace-active #appShell .ui-page-card.project-card,
-  #appShell .scheduled-recommendation {
+  body.workspace-active #appShell .ui-page-card.project-card {
     min-height: 72px;
     padding: var(--ui-space-sm);
     border: 0;
@@ -1259,24 +1308,25 @@ body.workspace-active #appShell .ui-page-card.project-card {
     height: 20px;
   }
 
-  /* 定时任务: same 16px gutter as the other directories, and the
-     suggestion rows follow the 插件 row grammar (bare 72px rows). */
+  /* Scheduled discovery keeps a serene 16px gutter and outlined cards. */
   #appShell #scheduledPanel .ui-page-frame.scheduled-directory {
-    padding-inline: var(--ui-space-sm);
+    padding-inline: var(--ui-mobile-page-gutter);
+    padding-top: 0;
   }
   #appShell .scheduled-recommendations {
-    gap: 0;
+    gap: var(--ui-space-md);
   }
   #appShell .scheduled-recommendation {
-    min-height: 72px;
-    padding: var(--ui-space-sm) 0;
-    border: 0;
-    border-radius: 0;
+    min-height: 84px;
+    padding: var(--ui-space-lg);
+    border: 1px solid var(--ui-border-default);
+    border-radius: var(--ui-radius-bubble);
     background: transparent;
     box-shadow: none;
   }
   #appShell .scheduled-recommendation:hover {
-    background: transparent;
+    border-color: var(--ui-border-strong);
+    background: var(--ui-bg-hover);
   }
   #appShell .ui-page-section-head {
     align-items: center;
@@ -1303,7 +1353,7 @@ body.workspace-active #appShell .ui-page-card.project-card {
   place-items: center;
   overflow: hidden;
   border: 0;
-  border-radius: var(--ui-radius-bubble);
+  border-radius: var(--ui-radius-tile);
   background: var(--ui-bg-selected);
   color: var(--ui-file-color, var(--ui-text-primary));
 }

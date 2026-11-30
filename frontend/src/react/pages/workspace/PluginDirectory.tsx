@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { useMemo, useState } from 'react';
 import { getCurrentLang } from '../../../ui/legacyI18n.ts';
+import { openSettings } from '../../settings/settings.service.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { PluginItem } from './types';
 import { i18n, installedRank } from './workspaceUi';
@@ -48,20 +49,36 @@ function PluginDirectoryAddAction({
   // "+" disc (ui-page-primary-action); desktop keeps the outlined search.
   const phone = useMobileViewport();
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon-lg"
-      className={cn('plugin-directory-add-btn rounded-full', phone && 'ui-page-primary-action')}
-      aria-label={getCurrentLang() === 'zh' ? '查找插件' : 'Find plugins'}
-      onClick={() => {
-        setScope('public');
-        setQuery('');
-        document.querySelector<HTMLInputElement>('.plugin-directory-search input')?.focus();
-      }}
-    >
-      <Icon name={phone ? 'plus' : 'search'} size={18} />
-    </Button>
+    <>
+      {phone ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className="plugin-directory-settings-btn rounded-full"
+          aria-label={detailText('Apps & connections', '应用与连接')}
+          onClick={(event) => {
+            void openSettings({ section: 'apps', returnFocus: event.currentTarget });
+          }}
+        >
+          <Icon name="gear" size={20} />
+        </Button>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-lg"
+        className={cn('plugin-directory-add-btn rounded-full', phone && 'ui-page-primary-action')}
+        aria-label={getCurrentLang() === 'zh' ? '查找插件' : 'Find plugins'}
+        onClick={() => {
+          setScope('public');
+          setQuery('');
+          document.querySelector<HTMLInputElement>('.plugin-directory-search input')?.focus();
+        }}
+      >
+        <Icon name={phone ? 'plus' : 'search'} size={18} />
+      </Button>
+    </>
   );
 }
 
@@ -93,7 +110,15 @@ function PluginDirectoryBody({
       {popularPlugins.length > 0 ? (
         <section className="ui-page-section plugin-directory-section">
           <div className="ui-page-section-head">
-            <h2>{sectionTitle}</h2>
+            <h2>
+              <span>{sectionTitle}</span>
+              <Icon
+                name="chevronRight"
+                size={16}
+                className="plugin-directory-section-chevron"
+                aria-hidden="true"
+              />
+            </h2>
           </div>
           <div className="plugin-directory-list">
             {popularPlugins.map((plugin) => (
@@ -111,7 +136,15 @@ function PluginDirectoryBody({
       {newPlugins.length > 0 ? (
         <section className="ui-page-section plugin-directory-section">
           <div className="ui-page-section-head">
-            <h2>{detailText('More apps', '更多插件')}</h2>
+            <h2>
+              <span>{detailText('More apps', '更多插件')}</span>
+              <Icon
+                name="chevronRight"
+                size={16}
+                className="plugin-directory-section-chevron"
+                aria-hidden="true"
+              />
+            </h2>
           </div>
           <div className="plugin-directory-list">
             {newPlugins.map((plugin) => (

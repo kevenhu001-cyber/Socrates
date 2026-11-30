@@ -71,14 +71,22 @@ function BackButton({
 interface ModelPickerPanelProps {
   providers: ReadonlyArray<ChatProviderOption>;
   activeId: string;
+  effort?: ReasoningEffort;
+  compact?: boolean;
+  showEffort?: boolean;
   onPickModel: (id: string) => void;
+  onOpenEffort?: () => void;
   onOpenSettings: () => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
+  effort = 'medium',
+  compact = false,
+  showEffort = true,
   onPickModel,
+  onOpenEffort,
   onOpenSettings,
 }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
@@ -119,7 +127,7 @@ export function ModelPickerPanel({
 
   return (
     <>
-      <div className="chat-config-section-label">{title}</div>
+      {compact ? null : <div className="chat-config-section-label">{title}</div>}
       {providers.length > 6 ? (
         <div className="chat-config-search">
           <Icon name="search" size={16} />
@@ -169,8 +177,16 @@ export function ModelPickerPanel({
         ) : null}
       </div>
       <div className="chat-config-divider" />
+      {compact && showEffort && onOpenEffort ? (
+        <SettingsRow
+          icon="sliders"
+          label={i18n('chatconfig.effort', 'Reasoning effort')}
+          value={effortLabel(effort)}
+          onClick={onOpenEffort}
+        />
+      ) : null}
       <SettingsRow
-        icon="sliders"
+        icon={compact ? 'gear' : 'sliders'}
         label={i18n('chatconfig.modelSettings', 'Model settings')}
         onClick={onOpenSettings}
         initialFocus={!providers.length}
@@ -264,6 +280,7 @@ export function ModelSettingsPanel({
 interface EffortPanelProps {
   effort: ReasoningEffort;
   speed: ResponseSpeed;
+  compact?: boolean;
   /** False when the active model cannot switch thinking off. */
   supportsInstant?: boolean;
   backToSettings: boolean;
@@ -274,6 +291,7 @@ interface EffortPanelProps {
 export function EffortPanel({
   effort,
   speed,
+  compact = false,
   supportsInstant = true,
   backToSettings,
   onBack,
@@ -283,58 +301,83 @@ export function EffortPanel({
      has no Instant stop. Offering it would promise a mode the server
      rejects with a capability error. */
   const stops = supportsInstant ? EFFORT_STOPS : EFFORT_STOPS.filter((stop) => stop !== 'instant');
-  const sliderIndex = stops.indexOf(effort);
+  const rawIndex = stops.indexOf(effort);
+  const sliderIndex = rawIndex < 0 ? Math.min(1, stops.length - 1) : rawIndex;
+  const fraction = stops.length > 1 ? sliderIndex / (stops.length - 1) : 1;
+  const backDestination = backToSettings
+    ? i18n('chatconfig.backToSettings', 'Back to model settings')
+    : i18n('chatconfig.backToModels', 'Back to model list');
   return (
     <>
-      <BackButton
-        label={i18n('chatconfig.effort', 'Reasoning effort')}
-        onBack={onBack}
-        backToSettings={backToSettings}
-        initialFocus
-      />
-      <UiButton
-        type="button"
-        className="chat-config-row press-tint"
-        aria-pressed={effort === 'instant'}
-        disabled={!supportsInstant}
-        onClick={() => onCommit('instant', speed)}
-      >
-        <span className="chat-config-row-copy">
-          <strong>{i18n('effort.instant', 'Instant')}</strong>
-          <small>
-            {supportsInstant
-              ? i18n('chatconfig.instantHint', 'Answer directly without thinking')
-              : i18n('chatconfig.instantUnsupported', 'This model always reasons')}
-          </small>
-        </span>
-        {effort === 'instant' ? <Icon name="check" size={18} /> : null}
-      </UiButton>
+      {compact ? (
+        <UiButton
+          type="button"
+          className="chat-config-row chat-config-effort-header press-tint"
+          data-initial-focus
+          aria-label={`${backDestination} · ${effortLabel(effort)}`}
+          onClick={onBack}
+        >
+          <span className="chat-config-effort-header-label">{effortLabel(effort)}</span>
+          <Icon name="chevronRight" size={16} />
+        </UiButton>
+      ) : (
+        <>
+          <BackButton
+            label={i18n('chatconfig.effort', 'Reasoning effort')}
+            onBack={onBack}
+            backToSettings={backToSettings}
+            initialFocus
+          />
+          <UiButton
+            type="button"
+            className="chat-config-row press-tint"
+            aria-pressed={effort === 'instant'}
+            disabled={!supportsInstant}
+            onClick={() => onCommit('instant', speed)}
+          >
+            <span className="chat-config-row-copy">
+              <strong>{i18n('effort.instant', 'Instant')}</strong>
+              <small>
+                {supportsInstant
+                  ? i18n('chatconfig.instantHint', 'Answer directly without thinking')
+                  : i18n('chatconfig.instantUnsupported', 'This model always reasons')}
+              </small>
+            </span>
+            {effort === 'instant' ? <Icon name="check" size={18} /> : null}
+          </UiButton>
+        </>
+      )}
       <div
         className="chat-config-slider"
         style={
           {
-            '--chat-config-fill': `${stops.length > 1 ? (Math.max(0, sliderIndex < 0 ? 1 : sliderIndex) / (stops.length - 1)) * 100 : 0}%`,
+            '--chat-config-fraction': fraction,
           } as CSSProperties
         }
       >
+        <div className="chat-config-slider-track" aria-hidden="true">
+          <div className="chat-config-slider-fill" />
+          <div className="chat-config-slider-dots">
+            {stops.map((stop, index) => (
+              <span
+                key={stop}
+                data-active={index === sliderIndex || undefined}
+                data-filled={index <= sliderIndex || undefined}
+              />
+            ))}
+          </div>
+          <div className="chat-config-slider-thumb" />
+        </div>
         <ShadcnNativeControl
           type="range"
           min={0}
           max={stops.length - 1}
           step={1}
-          value={sliderIndex < 0 ? 1 : sliderIndex}
+          value={sliderIndex}
           aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
           aria-valuetext={effortLabel(effort)}
           onChange={(event) => onCommit(stops[Number(event.target.value)], speed)}
         />
-        <div className="chat-config-slider-dots" aria-hidden="true">
-          {stops.map((stop, index) => (
-            <span
-              key={stop}
-              data-active={index === (sliderIndex < 0 ? 1 : sliderIndex) || undefined}
-            />
-          ))}
-        </div>
       </div>
     </>
   );

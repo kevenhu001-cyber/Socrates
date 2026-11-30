@@ -21,20 +21,14 @@ test('mobile composer groups tools and reflects the active tool', async ({ page 
   const menu = page.locator('#composerToolsMenu');
   await page.locator('#composerToolsBtn').click();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('group', { name: 'Add context' })).toBeVisible();
   const panel = await menu.boundingBox();
   expect(panel.height).toBeLessThan(844 * 0.56 + 1);
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]'),
   ).toBeVisible();
-
-  await expect(menu.getByRole('menuitem', { name: 'Write or edit' })).toHaveCount(0);
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="write"]'),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeFocused();
 
   await menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]').click();
   await expect(menu).toHaveClass(/hidden/);

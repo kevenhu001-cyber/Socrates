@@ -27,9 +27,12 @@ import {
   useActiveModelLabel,
   useStoredReasoningEffort,
 } from '../chat-configuration/useChatConfigurationLabels';
+import { effortLabel } from '../chat-configuration/ChatConfigurationPanels';
+import { useProviderConfigStore } from '../../config/providerConfig.store.ts';
 import {
   openChatConfiguration,
   useChatConfigurationSnapshot,
+  useChatConfigurationView,
 } from '../chat-configuration/chatConfiguration.bridge';
 import { useVoiceInputStore } from '../../legacy/voiceInput.store.ts';
 import { voiceInputUnavailableReason } from '../../legacy/voiceInputAvailability.ts';
@@ -247,16 +250,28 @@ function buildComposerControls(opts: {
 function useComposerEffortControl(phone: boolean) {
   const effort = useStoredReasoningEffort();
   const model = useActiveModelLabel();
-  const caption = i18n('chatconfig.model', 'Model');
+  const supportsEffort = useProviderConfigStore((snapshot) => {
+    const active = snapshot.providers.find((provider) => provider.id === snapshot.activeId);
+    return active?.capabilities?.supportsEffort !== false;
+  });
+  const caption = i18n('chatconfig.effort', 'Reasoning effort');
   const configuration = useChatConfigurationSnapshot();
+  const activeView = useChatConfigurationView();
+  const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
+  const effortSliderOpen = expanded && activeView === 'effort';
+  const pillValue = effortSliderOpen
+    ? caption
+    : supportsEffort
+      ? effortLabel(effort)
+      : model || i18n('chatconfig.model', 'Model');
   return phone
     ? {
         visible: true,
         caption,
-        value: model || caption,
+        value: pillValue,
         level: effort,
-        accessibilityLabel: model ? `${caption} · ${model}` : caption,
-        expanded: configuration.open && configuration.triggerId === 'effortTrigger',
+        accessibilityLabel: model ? `${pillValue} · ${model}` : pillValue,
+        expanded,
         onPress: () => openChatConfiguration(anchor('effortTrigger')),
       }
     : undefined;

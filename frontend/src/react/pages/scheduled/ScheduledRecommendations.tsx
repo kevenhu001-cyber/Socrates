@@ -4,6 +4,7 @@ import { scheduledText } from './scheduled.copy';
 
 interface ScheduledRecommendationsProps {
   onSelect: (prompt: string) => void;
+  showHeading?: boolean;
 }
 
 function TemplateIcon({ children }: { children: ReactNode }) {
@@ -73,6 +74,7 @@ function LaptopIcon() {
 const RECOMMENDATIONS = [
   {
     icon: <SunIcon />,
+    tone: 'amber',
     titleKey: 'scheduled.template.daily',
     titleFallback: 'Daily briefing',
     descriptionKey: 'scheduled.template.dailyDesc',
@@ -81,6 +83,7 @@ const RECOMMENDATIONS = [
   },
   {
     icon: <InboxIcon />,
+    tone: 'rose',
     titleKey: 'scheduled.template.inbox',
     titleFallback: 'Inbox check',
     descriptionKey: 'scheduled.template.inboxDesc',
@@ -89,6 +92,7 @@ const RECOMMENDATIONS = [
   },
   {
     icon: <SearchIcon />,
+    tone: 'violet',
     titleKey: 'scheduled.template.research',
     titleFallback: 'Weekly research pulse',
     descriptionKey: 'scheduled.template.researchDesc',
@@ -97,6 +101,7 @@ const RECOMMENDATIONS = [
   },
   {
     icon: <RobotIcon />,
+    tone: 'emerald',
     titleKey: 'scheduled.template.digest',
     titleFallback: 'AI research digest',
     descriptionKey: 'scheduled.template.digestDesc',
@@ -106,6 +111,7 @@ const RECOMMENDATIONS = [
   },
   {
     icon: <LaptopIcon />,
+    tone: 'sky',
     titleKey: 'scheduled.template.project',
     titleFallback: 'Project status',
     descriptionKey: 'scheduled.template.projectDesc',
@@ -114,15 +120,20 @@ const RECOMMENDATIONS = [
   },
 ] as const;
 
-export function ScheduledRecommendations({ onSelect }: ScheduledRecommendationsProps) {
+export function ScheduledRecommendations({
+  onSelect,
+  showHeading = true,
+}: ScheduledRecommendationsProps) {
   return (
     <>
-      <div className="scheduled-section-heading">
-        <span className="scheduled-heading-label">
-          {scheduledText('scheduled.recommendations', 'Suggestions')}
-        </span>
-        <span>{scheduledText('scheduled.pickOne', 'Start with a template')}</span>
-      </div>
+      {showHeading ? (
+        <div className="scheduled-section-heading">
+          <span className="scheduled-heading-label">
+            {scheduledText('scheduled.recommendations', 'Suggestions')}
+          </span>
+          <span>{scheduledText('scheduled.pickOne', 'Start with a template')}</span>
+        </div>
+      ) : null}
       <div className="scheduled-recommendations">
         {RECOMMENDATIONS.map((recommendation) => (
           <UiButton
@@ -131,7 +142,11 @@ export function ScheduledRecommendations({ onSelect }: ScheduledRecommendationsP
             key={recommendation.titleKey}
             onClick={() => onSelect(recommendation.prompt)}
           >
-            <span className="scheduled-recommendation-icon" aria-hidden="true">
+            <span
+              className="scheduled-recommendation-icon"
+              data-tone={recommendation.tone}
+              aria-hidden="true"
+            >
               {recommendation.icon}
             </span>
             <span className="scheduled-recommendation-copy">

@@ -402,7 +402,7 @@
     height: auto;
     aspect-ratio: 7 / 5;
     border: 0;
-    border-radius: var(--ui-radius-bubble);
+    border-radius: var(--ui-radius-tile);
     background: var(--ui-bg-selected);
   }
   body.workspace-active
@@ -531,6 +531,32 @@
   }
   body.workspace-active #appShell .plugin-directory > .ui-page-header {
     order: 0;
+  }
+  /* 2026-11-30 phone reference: plugins sits directly on search -> scope
+     pills -> featured list without the installed-icons bar between them. */
+  body.workspace-active #appShell .plugin-directory .plugin-installed-strip {
+    display: none;
+  }
+  body.workspace-active #appShell .plugin-directory-settings-btn {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    flex: 0 0 var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+  body.workspace-active #appShell .plugin-directory-section .ui-page-section-head h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  body.workspace-active #appShell .plugin-directory-section-chevron {
+    color: var(--ui-text-secondary);
   }
   /* Header primary action: the shared white 36px "+" disc
      (app-pages.css .ui-page-primary-action) over the older 44px touch rule. */

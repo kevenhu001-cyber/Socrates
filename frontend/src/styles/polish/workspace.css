@@ -635,6 +635,10 @@
   margin-inline-start: calc(-1 * var(--ui-space-sm));
 }
 
+#appShell :is(.plugin-detail-back-btn, .plugin-detail-btn-secondary) {
+  color: var(--ui-text-primary);
+}
+
 #appShell .plugin-detail-logo-tile {
   flex: 0 0 64px;
   width: 64px;

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { CalendarCheck, Plus } from 'lucide-react';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '../../ui/v3/button';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
@@ -14,12 +14,49 @@ import { scheduledText } from './scheduled.copy';
 import { WorkspaceLoadingView } from '../workspace/WorkspaceLoadingView';
 import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
+import { PhoneSidebarToggle } from '../../ui/page/PageHeader';
 import { PageShell } from '../../layout/PageShell';
+import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 
 const PANEL_ID = 'scheduledPanel';
 
+function ScheduledDiscoveryView({
+  phone,
+  title,
+  description,
+  onSelectTemplate,
+}: Readonly<{
+  phone: boolean;
+  title: string;
+  description: string;
+  onSelectTemplate: (prompt: string) => void;
+}>) {
+  return (
+    <PageShell
+      titleId="scheduled-directory-title"
+      hideHeader
+      className="scheduled-directory scheduled-discovery"
+    >
+      {phone ? (
+        <div className="scheduled-minimal-bar">
+          <PhoneSidebarToggle />
+        </div>
+      ) : null}
+      <div className="scheduled-hero">
+        <CalendarCheck className="scheduled-hero-icon" size={40} strokeWidth={1.75} aria-hidden />
+        <h1 id="scheduled-directory-title" data-page-title="">
+          {title}
+        </h1>
+        <p className="scheduled-hero-subtitle">{description}</p>
+      </div>
+      <ScheduledRecommendations showHeading={false} onSelect={onSelectTemplate} />
+    </PageShell>
+  );
+}
+
 export function ScheduledPage() {
   const snap = useScheduledStore();
+  const phone = useMobileViewport();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'active'>('all');
   const visibleTasks = useMemo(() => {
@@ -56,6 +93,17 @@ export function ScheduledPage() {
 
   const searching = query.trim().length > 0;
   const createTask = (initialPrompt?: string) => openScheduledTaskForm(undefined, initialPrompt);
+
+  if (snap.tasks.length === 0) {
+    return (
+      <ScheduledDiscoveryView
+        phone={phone}
+        title={title}
+        description={description}
+        onSelectTemplate={(prompt) => createTask(prompt)}
+      />
+    );
+  }
 
   return (
     <PageShell

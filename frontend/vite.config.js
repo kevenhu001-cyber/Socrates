@@ -152,11 +152,26 @@ function createPdfjsRuntimeAssetsPlugin() {
    same non-blocking media=print swap as the app's own deferred slices, so the
    cascade order is unchanged and no stylesheet can be silently orphaned. */
 function createDeferredCssLinksPlugin() {
+  const LAYER_PRELUDE = '@layer theme,base,components,utilities;';
   return {
     name: 'deferred-css-links',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
+      /* Vite emits shared component CSS (e.g. Input-*.css) ahead of the entry
+         stylesheet; prepend the layer order to every layered CSS asset so
+         @layer components always stays above @layer base regardless of link order. */
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'asset' || !item.fileName.endsWith('.css')) continue;
+        const css = String(item.source);
+        if (
+          css.includes('@layer ') &&
+          !css.startsWith('@layer theme,') &&
+          !css.startsWith('@layer theme;')
+        ) {
+          item.source = `${LAYER_PRELUDE}${css}`;
+        }
+      }
       const html = bundle['index.html'];
       if (!html || html.type !== 'asset') return;
       const source = String(html.source);

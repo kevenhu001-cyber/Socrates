@@ -38,12 +38,20 @@ function positionMobileMenu(
   viewportWidth: number,
   anchorTop: number,
   anchorBottom: number,
+  anchorLeft: number,
+  anchorWidth: number,
 ): void {
   const placement = mobileMenuPlacement(viewportTop, viewportBottom, anchorTop, anchorBottom);
+  const maxWidth = Math.max(0, viewportWidth - 2 * MOBILE_MENU_MARGIN);
+  const width = anchorWidth > 0 ? Math.min(anchorWidth, maxWidth) : maxWidth;
+  const left = Math.max(
+    viewportLeft + MOBILE_MENU_MARGIN,
+    Math.min(anchorLeft, viewportLeft + viewportWidth - width - MOBILE_MENU_MARGIN),
+  );
   menu.style.position = 'fixed';
-  menu.style.left = `${viewportLeft + MOBILE_MENU_MARGIN}px`;
-  menu.style.right = `${Math.max(0, window.innerWidth - viewportLeft - viewportWidth) + MOBILE_MENU_MARGIN}px`;
-  menu.style.width = 'auto';
+  menu.style.left = `${left}px`;
+  menu.style.right = 'auto';
+  menu.style.width = `${width}px`;
   menu.style.maxWidth = 'none';
   menu.style.top = placement.side === 'sheet' ? 'auto' : `${placement.edge}px`;
   menu.style.bottom =
@@ -150,6 +158,8 @@ export function positionComposerToolsMenu(
       viewportWidth,
       anchor.top,
       anchor.bottom,
+      anchor.left,
+      anchor.width,
     );
     return;
   }

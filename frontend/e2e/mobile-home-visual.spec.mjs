@@ -333,7 +333,7 @@ test('mobile conversation home matches the compact dark reference layout', async
   );
   await expect(menu).toContainText('Camera');
   await expect(menu).toContainText('Photos');
-  await expect(menu).toContainText('Local files');
+  await expect(menu).toContainText('Files');
   await expect(menu).toContainText('Create image');
   await expect(menu).toContainText('Web search');
   await expect(menu.locator('.composer-tools-disclosure')).toHaveCount(0);

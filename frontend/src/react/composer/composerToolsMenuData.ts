@@ -47,8 +47,8 @@ export const MOBILE_MEDIA_ACTIONS: ReadonlyArray<{
   },
   {
     action: 'upload',
-    labelKey: 'composer.tools.localFiles',
-    label: '本地文件',
+    labelKey: 'composer.tools.files',
+    label: '文件',
     iconName: 'paperclip',
   },
   {
@@ -82,40 +82,6 @@ export const TOOL_GROUPS: ReadonlyArray<{
     labelKey: 'composer.tools.group.create',
     label: 'Create & analyze',
     actions: ['write', 'analyze', 'createImage', 'createSite', 'exam', 'skills'],
-  },
-];
-
-/* The phone sheet keeps camera, photos, files, image creation, and search
-   ahead of longer workflows. The desktop twin retains all group labels. */
-export const MOBILE_GROUP_ORDER: ReadonlyArray<{
-  key: string;
-  labelKey: string;
-  label: string;
-  actions: ReadonlyArray<string>;
-}> = [
-  {
-    key: 'context',
-    labelKey: 'composer.tools.group.context',
-    label: 'Add context',
-    actions: ['upload'],
-  },
-  {
-    key: 'create',
-    labelKey: 'composer.tools.group.create',
-    label: 'Create & analyze',
-    actions: ['createImage'],
-  },
-  {
-    key: 'research',
-    labelKey: 'composer.tools.group.research',
-    label: 'Search & research',
-    actions: ['webSearch', 'explore', 'deepResearch'],
-  },
-  {
-    key: 'workflows',
-    labelKey: 'composer.tools.group.create',
-    label: 'Create & analyze',
-    actions: ['write', 'analyze', 'createSite', 'exam', 'skills'],
   },
 ];
 

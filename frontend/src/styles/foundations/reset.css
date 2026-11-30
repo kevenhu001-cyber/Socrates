@@ -1,5 +1,9 @@
 /* Browser reset, keyboard focus defaults and root view transitions. */
 
+/* Declare the canonical layer order before the first @layer block so reset
+   rules in `base` never outrank SDK UI controls in `components`. */
+@layer theme, base, components, utilities;
+
 /* Author reset stays below component utilities. An unlayered universal
    padding:0 otherwise defeats every shadcn Card/Field padding utility. */
 @layer base {

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { createImmutableBridge, useBridge } from '../../store/index.ts';
 import { getProviderConfigSnapshot } from '../../config/providerConfig.store.ts';
 import { getStoredReasoningEffort, getStoredResponseSpeed } from '../../config/chatPreferences.ts';
@@ -18,6 +19,25 @@ declare global {
 
 type Action = Omit<ChatConfigurationSnapshot, 'revision'>;
 let returnFocus: HTMLElement | null = null;
+let currentView: ChatConfigurationView = 'main';
+const viewListeners = new Set<() => void>();
+
+export function setChatConfigurationView(view: ChatConfigurationView): void {
+  if (currentView === view) return;
+  currentView = view;
+  for (const listener of viewListeners) listener();
+}
+
+export function useChatConfigurationView(): ChatConfigurationView {
+  return useSyncExternalStore(
+    (listener) => {
+      viewListeners.add(listener);
+      return () => viewListeners.delete(listener);
+    },
+    () => currentView,
+    () => 'main',
+  );
+}
 
 const factoryBridge = createImmutableBridge<ChatConfigurationSnapshot, Action>({
   initial: {
@@ -66,6 +86,7 @@ export function openChatConfiguration(
     isBuiltIn: provider.isBuiltIn,
     capabilities: provider.capabilities,
   }));
+  setChatConfigurationView(initialView);
   installChatConfigurationBridge().publish({
     open: true,
     providers,
@@ -89,6 +110,7 @@ export function openChatConfiguration(
 
 export function closeChatConfiguration(restoreFocus = true): void {
   const current = installChatConfigurationBridge().getSnapshot();
+  setChatConfigurationView('main');
   installChatConfigurationBridge().publish({
     open: false,
     providers: current.providers,

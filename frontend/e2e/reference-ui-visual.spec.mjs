@@ -215,7 +215,6 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   await expect(toolsMenu).toBeHidden();
   // Skills must remain reachable through the visible phone composer menu.
   await page.locator('#composerToolsBtn').click();
-  await toolsMenu.locator('.composer-tools-more').click();
   await toolsMenu.locator('.composer-tools-mobile-items [data-composer-action="skills"]').click();
   await expect(page.locator('#promptTemplatesOverlay')).toBeVisible();
   await page.locator('#promptTemplatesOverlay [data-prompt-command="close"]').click();
@@ -249,21 +248,19 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     };
     return {
       search: box('.plugin-directory-search'),
-      installedLabel: box('.plugin-installed-label'),
-      installedIcon: box('.plugin-installed-icons .workspace-row-icon'),
+      settings: box('.plugin-directory-settings-btn'),
       tabs: box('.plugin-directory-tabs'),
       rowIcon: box('.plugin-directory-row .workspace-row-icon'),
     };
   });
-  /* 2026-11-29 reference: the phone directory search is a 36px outlined
-     pill and the plugin row tile is 36px; the installed strip stays 40px. */
+  /* 2026-11-30 reference: the phone directory search is a 36px outlined
+     pill, header shows settings gear + white "+" disc, tabs follow search,
+     and the plugin row tile is 36px. */
   expect(pluginGeometry.search?.height).toBeCloseTo(36, 1);
-  expect(
-    (pluginGeometry.installedLabel?.y ?? 0) + (pluginGeometry.installedLabel?.height ?? 0),
-  ).toBeLessThanOrEqual(pluginGeometry.installedIcon?.y ?? 0);
-  expect(pluginGeometry.installedIcon?.width).toBeCloseTo(40, 1);
+  expect(pluginGeometry.settings?.width).toBeCloseTo(36, 1);
+  await expect(page.locator('.plugin-installed-strip')).toBeHidden();
   expect(pluginGeometry.tabs?.y).toBeGreaterThanOrEqual(
-    (pluginGeometry.installedIcon?.y ?? 0) + (pluginGeometry.installedIcon?.height ?? 0),
+    (pluginGeometry.search?.y ?? 0) + (pluginGeometry.search?.height ?? 0),
   );
   expect(pluginGeometry.tabs?.y).toBeLessThan(pluginGeometry.rowIcon?.y ?? 0);
   expect(pluginGeometry.rowIcon?.width).toBeCloseTo(36, 1);
