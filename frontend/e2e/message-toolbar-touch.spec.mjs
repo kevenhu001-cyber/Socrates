@@ -37,16 +37,20 @@ for (const touch of [false, true]) {
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await seedTranscript(page);
-      const icons = page.locator('.msg.assistant').last().locator('.msg-toolbar button > svg');
+      /* The glyph lives inside the SDK Button's `ButtonInner` span, so the
+         control box is the closest <button>, not the svg's parent. */
+      const icons = page.locator('.msg.assistant').last().locator('.msg-toolbar button svg');
       await expect(icons).toHaveCount(7);
       const geometry = await icons.evaluateAll((nodes) =>
         nodes.map((svg) => {
           const icon = svg.getBoundingClientRect();
-          const hit = svg.parentElement.getBoundingClientRect();
+          const hit = svg.closest('button').getBoundingClientRect();
           const ink = svg.getBBox();
           return {
             width: icon.width,
             height: icon.height,
+            hitWidth: hit.width,
+            hitHeight: hit.height,
             centerY: icon.y + icon.height / 2,
             offsetX: icon.x + icon.width / 2 - hit.x - hit.width / 2,
             offsetY: icon.y + icon.height / 2 - hit.y - hit.height / 2,
@@ -59,6 +63,9 @@ for (const touch of [false, true]) {
         expect(icon.source).toBe('openai-apps-sdk');
         expect(icon.width).toBeCloseTo(18, 1);
         expect(icon.height).toBeCloseTo(18, 1);
+        /* Phones take the 44px touch rung; the desktop rail stays 32. */
+        expect(icon.hitWidth).toBeCloseTo(touch ? 44 : 32, 0);
+        expect(icon.hitHeight).toBeCloseTo(touch ? 44 : 32, 0);
         expect(Math.abs(icon.offsetX)).toBeLessThan(0.5);
         expect(Math.abs(icon.offsetY)).toBeLessThan(0.5);
         expect(Math.abs(icon.centerY - geometry[0].centerY)).toBeLessThan(0.5);

@@ -28,6 +28,37 @@ for (const style of ['socrates', 'philosophy']) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', style);
       await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
       await expect(page.locator('vite-error-overlay')).toHaveCount(0);
+      await expect(page.locator('#composerInputWrap [data-composer-frame]')).toBeVisible();
+      const wiring = await page.evaluate(() => {
+        const resolve = (value) => {
+          const probe = document.createElement('span');
+          probe.style.backgroundColor = value;
+          document.body.appendChild(probe);
+          const resolved = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return resolved;
+        };
+        const frame = document.querySelector('#composerInputWrap [data-composer-frame]');
+        return {
+          body: getComputedStyle(document.body).backgroundColor,
+          main: getComputedStyle(document.querySelector('.main-bg')).backgroundColor,
+          composer: frame ? getComputedStyle(frame).backgroundColor : null,
+          ask: resolve('var(--ui-bg-ask)'),
+          composerToken: resolve('var(--ui-bg-composer)'),
+          heroFont: getComputedStyle(document.querySelector('#topicTitle')).fontFamily,
+        };
+      });
+      /* The page rung and the canvas must agree in every theme: philosophy
+         used to paint a fixed white `--ui-canvas` under its parchment page,
+         leaving a bright gutter around the content card. */
+      expect(wiring.main).toBe(wiring.body);
+      if (style === 'philosophy') {
+        /* The warm field and the display face are part of the theme, not
+           optional decorations: both used to be dropped between the token
+           block and the surface that consumes it. */
+        expect(wiring.composer).toBe(wiring.composerToken);
+        expect(wiring.heroFont).toContain('Newsreader');
+      }
       await page.locator('#apiSettingsBtn').click();
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
@@ -127,6 +158,8 @@ test('display options support keyboard navigation and switches persist on mobile
   await page.keyboard.press('Space');
   await expect(options.nth(2)).toHaveAttribute('aria-checked', 'true');
   const grid = settings.getByRole('switch');
+  const trackColor = await grid.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(trackColor).not.toBe('rgba(0, 0, 0, 0)');
   const before = await grid.isChecked();
   await grid.click();
   await expect(grid).toBeChecked({ checked: !before });

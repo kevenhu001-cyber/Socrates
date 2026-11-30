@@ -30,7 +30,7 @@
   font-family: var(--font-mono);
   font-size: 0.9em;
   background: var(--ui-bg-chip);
-  padding: 2px 5px;
+  padding: 1px 4px;
   border-radius: var(--ui-radius-xs);
 }
 .msg-body pre code {
@@ -211,7 +211,7 @@
 /*
  * parity/transcript.css — the desktop (>= 769px) conversation column,
  * aligned with chatgpt.com (docs/ref/chatgpt-parity.md): a 768px reading
- * column, 16px/28px prose, neutral user bubble (radius 18, max 70%), light
+ * column, 16px/28px prose, neutral user bubble (radius 20, max 70%), light
  * code blocks in light mode, hairline tables, non-italic quotes and a quiet
  * 32px action toolbar.
  *
@@ -275,7 +275,7 @@
     padding: 10px 20px;
     border: 0;
     border-radius: var(--ui-radius-bubble);
-    /* The blue reference bubble is a themes.css role, shared with the phone. */
+    /* The neutral bubble is a themes.css role, shared with the phone. */
     background: var(--ui-bg-bubble);
     box-shadow: var(--ui-bubble-shadow);
   }
@@ -387,15 +387,16 @@
     font-style: normal;
   }
 
-  /* Inline code & badges (Image 2 reference) */
+  /* Inline code & badges (Image 2 reference): one quiet chip. No border and
+     a 1px/4px pad keep the text flow intact; the old 2px/6px + hairline read
+     as a separate box and pushed punctuation away on narrow screens. */
   #appShell #msgList .msg-body :not(pre) > code {
-    padding: 2px 6px;
-    border: 1px solid var(--ui-border-subtle);
+    padding: 1px 4px;
     border-radius: var(--ui-radius-xs);
     background: var(--ui-bg-chip);
     color: var(--ui-text-primary);
     font-family: var(--font-mono);
-    font-size: 0.875em;
+    font-size: 0.9em;
     font-weight: var(--ui-font-weight-medium);
   }
 
@@ -406,7 +407,6 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
-      .tool-activity-burst-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -436,7 +436,6 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
-      .tool-activity-burst-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -451,7 +450,6 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
-      .tool-activity-burst-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -466,7 +464,6 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
-      .tool-activity-burst-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -727,11 +724,13 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
     --transcript-edge-mask: linear-gradient(
       to bottom,
       transparent 0%,
-      rgba(0, 0, 0, 0.05) calc(var(--ui-scroll-fade-top) * 0.15),
-      rgba(0, 0, 0, 0.18) calc(var(--ui-scroll-fade-top) * 0.32),
-      rgba(0, 0, 0, 0.38) calc(var(--ui-scroll-fade-top) * 0.5),
-      rgba(0, 0, 0, 0.64) calc(var(--ui-scroll-fade-top) * 0.68),
-      rgba(0, 0, 0, 0.88) calc(var(--ui-scroll-fade-top) * 0.85),
+      /* The clipped first row (the conversation timestamp) sits inside the
+         first ~20px after a short auto-scroll. Keep that band fully clear so
+         it disappears instead of lingering as a half-cut grey smudge. */
+        transparent calc(var(--ui-scroll-fade-top) * 0.5),
+      rgba(0, 0, 0, 0.08) calc(var(--ui-scroll-fade-top) * 0.62),
+      rgba(0, 0, 0, 0.28) calc(var(--ui-scroll-fade-top) * 0.74),
+      rgba(0, 0, 0, 0.6) calc(var(--ui-scroll-fade-top) * 0.86),
       black var(--ui-scroll-fade-top),
       black calc(100% - var(--ui-scroll-fade-bottom)),
       rgba(0, 0, 0, 0.88) calc(100% - var(--ui-scroll-fade-bottom) * 0.85),

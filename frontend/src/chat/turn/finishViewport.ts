@@ -24,6 +24,11 @@ interface FinishViewportCapture {
   anchorNode: Element | null;
   anchorId: string | null;
   anchorOffset: number;
+  /** The anchor row's own top, measured even when `anchorNode` is an inner
+   *  block. The fallback path must not compare the row against an inner
+   *  node's offset: the collapse of chrome above the answer changes one and
+   *  not the other. */
+  anchorRowOffset: number;
 }
 
 interface FinishAnchorCandidate {
@@ -45,9 +50,11 @@ export interface FinishViewport {
 /* The first frames after the settled React commit do the real work. Later
    frames only need to run when the answer's own box changes (fonts, KaTeX,
    an image or a tool output mounting), so a ResizeObserver takes over from
-   the old unconditional 30-frame loop. */
+   the old unconditional 30-frame loop. The window is deliberately long: a
+   finished turn retires the thinking strip after its settled commit, and on
+   a phone the collapse happens late enough to miss a 500ms watch. */
 const SETTLE_FRAME_BUDGET = 6;
-const SETTLE_OBSERVE_MS = 500;
+const SETTLE_OBSERVE_MS = 4000;
 
 function findStreamingAnchor(
   state: TurnRuntimeState,
@@ -85,14 +92,26 @@ function findVisibleMessageAnchor(rows: NodeListOf<Element>, viewportTop: number
 
 function findVisibleInnerAnchor(anchor: Element | null, viewportTop: number): Element | null {
   if (!anchor) return null;
-  const candidates = anchor.querySelectorAll(
-    '.stream-settled-content > *,.stream-live-content > *,' +
-      '.think-prefix > *,.think-suffix > *,.tool-inline,.rn-tool-row,.rn-turn-activity,' +
-      '.visualization-card,.exec-artifact,.tool-run-prose > *,.msg-body > *',
-  );
-  for (let index = 0; index < candidates.length; index++) {
-    if (candidates[index].getBoundingClientRect().bottom > viewportTop + 1)
-      return candidates[index];
+  const visible = (element: Element): boolean => {
+    const rect = element.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > viewportTop + 1;
+  };
+  /* Resolve the answer prose explicitly. `querySelectorAll` returns document
+     order, not selector-list order, so a sibling evidence/tool block before
+     `.tool-run-prose` used to win the first-visible race and the capture
+     anchored to chrome that is not the answer. The prose is the stable
+     surface; chrome above it (thinking activity, transient status rows)
+     retires during handoff. `.rn-turn-activity` is deliberately not a
+     candidate at all. Zero-height layout stubs are skipped. */
+  const prose = anchor.querySelector('.tool-run-prose');
+  if (prose) {
+    for (const block of prose.children) {
+      if (visible(block)) return block;
+    }
+    if (visible(prose)) return prose;
+  }
+  for (const block of anchor.querySelectorAll('.msg-body > *')) {
+    if (visible(block)) return block;
   }
   return null;
 }
@@ -126,6 +145,7 @@ function captureFinishViewport(state: TurnRuntimeState): FinishViewportCapture {
     anchorNode: measuredAnchor,
     anchorId: anchor ? anchor.getAttribute('data-client-id') : null,
     anchorOffset: measuredAnchor ? measuredAnchor.getBoundingClientRect().top - viewport.top : 0,
+    anchorRowOffset: rowOffset,
   };
 }
 
@@ -180,6 +200,46 @@ function reserveStreamRowForCorrection(
   );
 }
 
+/* The mirror of the bottom reserve above. When the anchor moved up (chrome
+   above the answer collapsed) the correction is a negative scrollTop, but a
+   transcript already at its physical top cannot scroll up. Shift the answer
+   row down by the missing amount instead — the same persisted margin the
+   retry anchor uses — so the collapse never drags the answer off its
+   captured position. */
+function reserveStreamRowTop(
+  state: TurnRuntimeState,
+  viewport: FinishViewportCapture,
+  shortfall: number,
+): number {
+  if (shortfall <= 0) return 0;
+  const row = state.list.querySelector(
+    '.msg[data-client-id="' + state.clientId + '"][data-react-owned]',
+  ) as HTMLElement | null;
+  if (!row) return 0;
+  const current = parseFloat(row.style.marginTop) || 0;
+  const next = Math.ceil(current + shortfall);
+  row.style.marginTop = next + 'px';
+  const message = readTurnMessage(state.msgIdx);
+  if (!message) return next - current;
+  updateMessageSnapshot(
+    message,
+    { _turnAnchorMarginTop: Math.max(Number(message._turnAnchorMarginTop) || 0, next) },
+    true,
+  );
+  return next - current;
+}
+
+function writeFinishScroll(
+  state: TurnRuntimeState,
+  viewport: FinishViewportCapture,
+  delta: number,
+): void {
+  const scroller = viewport.scroller;
+  const desired = scroller.scrollTop + delta;
+  if (desired < 0) delta += reserveStreamRowTop(state, viewport, -desired);
+  writeScrollTop(scroller, scroller.scrollTop + delta, 'finish');
+}
+
 function applyStreamRowCorrection(
   state: TurnRuntimeState,
   viewport: FinishViewportCapture,
@@ -195,19 +255,18 @@ function applyStreamRowCorrection(
   const currentOffset = targetRect.top - scrollerTop;
   const delta = currentOffset - (viewport.streamRowOffset as number);
   reserveStreamRowForCorrection(state, viewport, row, row.getBoundingClientRect(), delta);
-  writeScrollTop(viewport.scroller, viewport.scroller.scrollTop + delta, 'finish');
+  writeFinishScroll(state, viewport, delta);
   return true;
 }
 
-function applyExactAnchorCorrection(viewport: FinishViewportCapture): boolean {
+function applyExactAnchorCorrection(
+  state: TurnRuntimeState,
+  viewport: FinishViewportCapture,
+): boolean {
   if (!viewport.anchorNode || !viewport.anchorNode.isConnected) return false;
   const currentOffset =
     viewport.anchorNode.getBoundingClientRect().top - viewport.scroller.getBoundingClientRect().top;
-  writeScrollTop(
-    viewport.scroller,
-    viewport.scroller.scrollTop + currentOffset - viewport.anchorOffset,
-    'finish',
-  );
+  writeFinishScroll(state, viewport, currentOffset - viewport.anchorOffset);
   return true;
 }
 
@@ -230,11 +289,7 @@ function applyMessageAnchorCorrection(
   }
   const currentOffset =
     anchor.getBoundingClientRect().top - viewport.scroller.getBoundingClientRect().top;
-  writeScrollTop(
-    viewport.scroller,
-    viewport.scroller.scrollTop + currentOffset - viewport.anchorOffset,
-    'finish',
-  );
+  writeFinishScroll(state, viewport, currentOffset - viewport.anchorRowOffset);
 }
 
 function applyFinishCorrection(state: TurnRuntimeState, viewport: FinishViewportCapture): void {
@@ -244,7 +299,7 @@ function applyFinishCorrection(state: TurnRuntimeState, viewport: FinishViewport
     return;
   }
   if (applyStreamRowCorrection(state, viewport)) return;
-  if (applyExactAnchorCorrection(viewport)) return;
+  if (applyExactAnchorCorrection(state, viewport)) return;
   if (viewport.anchorId) {
     applyMessageAnchorCorrection(state, viewport);
     return;
@@ -282,6 +337,7 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
     let frames = 0;
     let stopped = false;
     let observer: ResizeObserver | null = null;
+    let mutations: MutationObserver | null = null;
     let observeTimer: ReturnType<typeof setTimeout> | null = null;
 
     const stop = (): void => {
@@ -290,6 +346,8 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
       intent?.detach();
       observer?.disconnect();
       observer = null;
+      mutations?.disconnect();
+      mutations = null;
       if (observeTimer !== null) {
         clearTimeout(observeTimer);
         observeTimer = null;
@@ -320,28 +378,57 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
       else if (!observer) stop();
     };
 
+    /* The scroller's box does not change when the answer grows; observe the
+       answer row too, or a late toolbar/KaTeX mount — or the thinking strip
+       collapsing above the prose — would land after the frame budget with
+       nobody left to correct it. The prose node alone is not enough: it moves
+       when chrome above it retires but its own box does not resize, so a
+       ResizeObserver watching it never fires. */
+    const observed = new Set<Element>([viewport.scroller]);
+    const addContent = (element: Element | null) => {
+      if (element && element !== viewport.scroller) observed.add(element);
+    };
+    addContent(viewport.anchorNode);
+    if (viewport.anchorId) addContent(findCurrentMessageAnchor(state, viewport.anchorId));
+    if (viewport.streamRowId) {
+      addContent(
+        state.list.querySelector(
+          '.msg[data-client-id="' + viewport.streamRowId + '"][data-react-owned]',
+        ),
+      );
+    }
+
     if (typeof ResizeObserver === 'function') {
       observer = new ResizeObserver(() => {
         apply();
       });
-      let content: Element | null = viewport.anchorNode;
-      if (viewport.streamRowId) {
-        const row = state.list.querySelector(
-          '.msg[data-client-id="' + viewport.streamRowId + '"][data-react-owned]',
-        );
-        if (row) content = row;
-      }
       try {
-        /* The scroller's box does not change when the answer grows; observe
-           the answer row/paragraph too, or a late toolbar/KaTeX mount would
-           land after the frame budget with nobody left to correct it. */
-        observer.observe(viewport.scroller);
-        if (content && content !== viewport.scroller) observer.observe(content);
+        for (const element of observed) observer.observe(element);
       } catch {
         observer = null;
       }
-      if (observer) observeTimer = setTimeout(stop, SETTLE_OBSERVE_MS);
     }
+    /* A row with a live-turn `minHeight` does not change its own box when the
+       thinking strip above the prose unmounts, so a ResizeObserver never
+       fires for the one transition this correction exists for. A
+       MutationObserver runs at the microtask checkpoint after React removes
+       the strip — before the frame paints — so the reserve lands in the same
+       frame instead of one visible 44px jump later. */
+    if (typeof MutationObserver === 'function') {
+      const contentElements = [...observed].filter((element) => element !== viewport.scroller);
+      if (contentElements.length) {
+        mutations = new MutationObserver(() => {
+          apply();
+        });
+        try {
+          for (const element of contentElements)
+            mutations.observe(element, { childList: true, subtree: true });
+        } catch {
+          mutations = null;
+        }
+      }
+    }
+    if (observer || mutations) observeTimer = setTimeout(stop, SETTLE_OBSERVE_MS);
 
     /* settle() runs inside the finish task, before
        React commits the settled snapshot (that commit is a microtask after

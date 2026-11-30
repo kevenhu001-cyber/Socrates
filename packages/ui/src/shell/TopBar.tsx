@@ -157,7 +157,9 @@ export function TopBarModelSwitcher({
   const { pressed, hovered, handlers } = usePressFeedback();
   const brandSize = Math.round(13 * typeScale * 10) / 10;
   const brandLine = Math.round(22 * typeScale * 10) / 10;
-  const modelSize = Math.round(14 * typeScale * 10) / 10;
+  /* Desktop follows the ChatGPT 18px model label; the phone chip keeps its
+     14px compact rail so the tools menu and composer still fit. */
+  const modelSize = Math.round((compact ? 14 : 18) * typeScale * 10) / 10;
   const showSettings = compact && !model;
   return (
     <button

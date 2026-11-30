@@ -1,7 +1,7 @@
 import { i18n } from './workspaceUi';
 import { Button } from '../../ui/v3/button';
 import { PageEmptyState } from '../../ui/page/PageEmptyState';
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, FileText } from 'lucide-react';
 
 import { triggerLibraryUpload } from './LibraryUploadInput';
 
@@ -40,10 +40,12 @@ export function LibraryEmptyState({ query, chip, canUpload }: LibraryEmptyStateP
           <span className="library-empty-glyph" aria-hidden="true">
             <ArrowUp size={22} strokeWidth={2} />
           </span>
-          <span className="library-empty-lines" aria-hidden="true">
-            <i />
-            <i />
-            <i />
+          <span className="library-empty-doc" aria-hidden="true">
+            <FileText size={20} strokeWidth={1.75} />
+            <span className="library-empty-doc-copy">
+              <i />
+              <i />
+            </span>
           </span>
           {canUpload ? (
             <Button

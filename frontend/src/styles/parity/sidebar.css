@@ -1426,11 +1426,14 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     padding-left: var(--app-sidebar-width, 260px);
   }
   /* The card stays opaque on the empty home too: layoutStateMirror's
-     topic-setup rule dims `.main-bg` to 0.1 at (1,3,0) specificity. */
+     topic-setup rule dims `.main-bg` to 0.1 at (1,3,0) specificity.
+     Paint the page rung, not the generated `--ui-canvas`: the canvas is a
+     fixed white/near-black pair, so a themed page (philosophy) would sit on
+     a different colour and show a bright gutter around its card. */
   body #appShell .main:not(#_n) .main-bg {
     inset: 0 0 0 var(--app-sidebar-width, 260px);
     border-radius: 0;
-    background: var(--ui-canvas);
+    background: var(--ui-bg-page);
     background-image: none;
     opacity: 1;
     box-shadow: inset 1px 0 0 var(--ui-hairline-faint);

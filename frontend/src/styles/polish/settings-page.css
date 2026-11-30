@@ -206,9 +206,6 @@
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
 }
-.settings-page :is(.settings-label, .settings-hint) {
-  color: var(--ui-text-secondary);
-}
 .settings-page .settings-section-head {
   display: flex;
   flex-direction: column;
@@ -232,15 +229,6 @@
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-text-ui-line);
-}
-.settings-page .settings-card--toggle {
-  display: flex;
-  align-items: center;
-  min-height: var(--ui-control-touch);
-  padding: 14px 16px;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-surface);
 }
 .settings-page .settings-provider-actions {
   display: flex;
@@ -283,41 +271,6 @@
 }
 .settings-page .settings-image-model-field {
   gap: 10px;
-}
-.settings-page .settings-info-panel {
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-}
-.settings-page .settings-info-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-bg-control);
-  color: var(--ui-text-secondary);
-}
-.settings-page .settings-info-icon svg {
-  width: 20px;
-  height: 20px;
-}
-.settings-page .settings-info-copy {
-  min-width: 0;
-  flex: 1;
-}
-.settings-page .settings-info-copy h3 {
-  margin: 0;
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-semibold);
-}
-.settings-page .settings-info-copy p {
-  margin: 4px 0 0;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-xs);
-  line-height: var(--ui-text-ui-line);
 }
 .settings-page .settings-info-badge {
   flex: none;
@@ -510,16 +463,6 @@
   .settings-page .settings-account-card {
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-  .settings-page .settings-info-panel {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .settings-page .settings-info-copy {
-    flex-basis: calc(100% - 60px);
-  }
-  .settings-page .settings-info-panel > button {
-    margin-left: 56px;
   }
 }
 
@@ -890,13 +833,6 @@ html[data-main-view='settingsPage'] #settingsPage .settings-section-head > h3 {
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.01em;
-}
-html[data-main-view='settingsPage'] #settingsPage .settings-card--toggle {
-  padding: 0;
-  min-height: 48px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
 }
 
 /* The provider editor keeps its list and fields in separate columns. */
@@ -1283,6 +1219,20 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
 
 .settings-page .settings-math-switch [role='switch'][aria-checked='true'] span {
   background: hsl(var(--always-white));
+}
+
+/* The SDK Switch paints its track from --switch-track-color, but the app's
+   button reset wins the cascade on the settings surface: the off state showed
+   only the white thumb, reading as a radio dot. Restore the track here; the
+   math switch above keeps its green confirmed state. */
+.settings-page .settings-choice--switch [role='switch']:not(.settings-math-switch) {
+  background-color: var(--switch-track-color, var(--ui-bg-control));
+}
+
+.settings-page
+  .settings-choice--switch
+  [role='switch']:not(.settings-math-switch)[aria-checked='true'] {
+  background-color: var(--switch-track-color-checked, var(--ui-accent-action));
 }
 
 .settings-general-more {

@@ -221,7 +221,12 @@ function messageRowVisibility(
   const showContextMenu = !readOnly && !editing && !isLatestOfRole && !isLive;
   return {
     showContextMenu,
-    showHistoryToolbar: showContextMenu && !isDesktopHover,
+    /* The context menu's DeferredMenu lives in the history toolbar, so that
+       toolbar must stay mounted wherever right-click is enabled. On desktop
+       it is just the 0×0 hidden trigger (the inline `.msg-toolbar` carries
+       the visible actions); on touch it is the lone affordance for history
+       rows. Suppressing it on desktop left `setOpen(true)` without a menu. */
+    showHistoryToolbar: showContextMenu,
     showToolbar:
       (isLatestOfRole || isDesktopHover) &&
       shouldShowToolbar(role, showSettledToolbar, isLive, readOnly, editing),

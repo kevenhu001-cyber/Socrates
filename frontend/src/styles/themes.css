@@ -148,8 +148,10 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
      deliberately not the control fill (which is a card) and never grows a
      shadow. */
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
-  /* 11-26 reference: the user bubble is navy, not a neutral step. */
-  --ui-bg-bubble: rgb(24 62 118);
+  /* ChatGPT reference: the user bubble is a neutral step, not an accent.
+     The navy fill made the user's own message the heaviest colour on the
+     screen and competed with the assistant answer. */
+  --ui-bg-bubble: rgb(48 48 48);
   --ui-bg-pill-selected: var(--geist-gray-500);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline: the rail's edge is the default border (gray-400), the
@@ -347,7 +349,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-hover: var(--accent);
   --ui-bg-selected: var(--ui-bg-control);
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
-  --ui-bg-bubble: rgb(227 237 255);
+  /* The light bubble follows the same neutral rule as dark. */
+  --ui-bg-bubble: rgb(244 244 244);
   --ui-bg-pill-selected: var(--geist-gray-300);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline — see the dark-mode note above. */
@@ -596,6 +599,10 @@ html[data-theme='philosophy'][data-mode='light'] {
   --ui-bg-raised: rgb(252 251 249);
   --ui-bg-overlay: var(--popover);
   --ui-bg-composer: rgb(252 251 249);
+  /* The composer frame reads `--ui-bg-ask` (the field tone), so the warm
+     theme has to project its paper into that role as well; otherwise the
+     one field on the landing stays the neutral grey from the base block. */
+  --ui-bg-ask: var(--ui-bg-composer);
   --ui-bg-control: var(--secondary);
   --ui-bg-bubble: rgb(239 233 219);
   --ui-bg-sunken: rgb(232 227 214);
@@ -650,6 +657,9 @@ html[data-theme='philosophy'][data-mode='dark'] {
   --ui-bg-raised: rgb(40 38 34);
   --ui-bg-overlay: var(--popover);
   --ui-bg-composer: rgb(40 38 34);
+  /* Same projection as the light block: the composer and the plus menu read
+     `--ui-bg-ask`, so the warm dark field must reach that role. */
+  --ui-bg-ask: var(--ui-bg-composer);
   --ui-bg-control: var(--secondary);
   --ui-bg-bubble: rgb(37 35 32);
   --ui-bg-sunken: rgb(18 17 16);

@@ -52,13 +52,21 @@ async function publish(
 }
 
 async function bodyGeometry(page) {
+  /* Measure the prose composition, not `.msg-body`: the body also holds
+     transient turn chrome (the live status/thinking strip) that retires at
+     finish, and its height legitimately changes. A turn can split its prose
+     into several `.tool-run-prose` segments around tool evidence, so the
+     reference is the first prose block and the height spans to the last one;
+     block order, spacing and height must survive finish and restore. */
   return page.locator('.msg.assistant .msg-body').evaluate((body) => {
-    const top = body.getBoundingClientRect().top;
+    const blocks = [...body.querySelectorAll('.tool-run-prose > :is(p,h2,h3,pre)')];
+    const first = blocks[0].getBoundingClientRect();
+    const last = blocks[blocks.length - 1].getBoundingClientRect();
     return {
-      height: body.getBoundingClientRect().height,
-      blocks: [...body.querySelectorAll('.tool-run-prose > :is(p,h2,h3,pre)')].map((el) => ({
+      height: last.bottom - first.top,
+      blocks: blocks.map((el) => ({
         tag: el.tagName,
-        top: el.getBoundingClientRect().top - top,
+        top: el.getBoundingClientRect().top - first.top,
         height: el.getBoundingClientRect().height,
       })),
     };

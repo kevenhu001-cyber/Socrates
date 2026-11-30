@@ -366,15 +366,10 @@
   box-shadow: var(--ui-focus-shadow);
 }
 
-/* The shared control owns send/stop fill and press feedback. */
-#appShell
-  .composer-shell
-  [data-composer-control='send']:not([data-ready='true']):not([data-stop='1']):not(
-    [data-voice='true']
-  ) {
-  border: 0;
-  opacity: var(--ui-opacity-disabled);
-}
+/* The shared control owns send/stop fill and press feedback. The disabled
+   disc is painted by ComposerControls (neutral fill + readable ink) instead
+   of a 45%-opacity action disc: a blue circle with a washed-out arrow read
+   as an enabled primary action that could not be pressed. */
 
 /* ── Phone: stable two-row composer, including the empty state ────────── */
 @media (max-width: 768px) {

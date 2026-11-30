@@ -224,8 +224,7 @@
    Flush-left inline trigger in the transcript; opening reveals the external
    Thoughts drawer (desktop) or bottom sheet (mobile). Neither summary steps
    nor tool disclosures introduce nested cards or timeline rails. */
-:is(.rn-turn-activity, .thoughts-timeline) .thinking-step-summary,
-:is(.rn-turn-activity, .thoughts-timeline) .thinking-step-preview {
+:is(.rn-turn-activity, .thoughts-timeline) .thinking-step-summary {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
@@ -335,9 +334,6 @@
   background: transparent;
 }
 .rn-turn-activity-toggle {
-  min-height: var(--ui-control-sm);
-}
-.rn-thinking-step {
   min-height: var(--ui-control-sm);
 }
 
@@ -497,7 +493,6 @@
     --activity-step-height: var(--ui-control-touch);
   }
   .rn-turn-activity-toggle,
-  .rn-thinking-step,
   .rn-tool-row .tool-run-trigger,
   .tool-run-group-trigger {
     min-height: var(--ui-control-touch);

@@ -66,6 +66,19 @@
   [data-mode='light'] #appShell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-secondary);
   }
+  /* Mode tabs carry the phone touch rung as an invisible hit area: the 36px
+     visual track is the reference, and a transparent ::before extends each
+     segment to 44px so taps at the edge still land on the control. The
+     anchor needs the button itself positioned; the track is a sibling. */
+  #appShell .top-mode-switch [role='tab'] {
+    position: relative;
+  }
+  #appShell .top-mode-switch [role='tab']::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+    pointer-events: auto;
+  }
   body:not([data-conversation-active='true']) #appShell .mobile-newchat-btn {
     display: none;
   }

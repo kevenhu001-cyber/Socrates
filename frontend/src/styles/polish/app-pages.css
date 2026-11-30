@@ -45,14 +45,24 @@ html:not([data-main-view='settingsPage']) #appShell .main-page .ui-page-frame.pl
   margin-inline-start: auto;
 }
 
-/* Projects uses the same full-width toolbar search as the other directory
-   pages; its filter rail stays at the far end. */
+/* Projects keeps its scope filter at the far end of the toolbar. The wide
+   page frame would otherwise let the search absorb most of the 1040px row,
+   so the field stays at the compact width on desktop. */
+#appShell .projects-directory .ui-page-search {
+  flex: 0 1 480px;
+  max-width: 480px;
+}
+
 @media (min-width: 769px) {
   #appShell .projects-directory {
     min-height: 100%;
   }
+  /* Center only the empty state; a populated directory starts right under
+     the toolbar instead of floating in the middle of the page. */
   #appShell .projects-directory [data-page-shell-body] {
     flex: 1 1 auto;
+  }
+  #appShell .projects-directory [data-page-shell-body]:has(.ui-page-empty) {
     justify-content: center;
   }
 }
@@ -1358,24 +1368,40 @@ body.workspace-active #appShell .ui-page-card.project-card {
   color: var(--ui-text-primary);
 }
 
-#appShell .library-empty-lines {
+#appShell .library-empty-doc {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: var(--ui-space-sm);
   width: 100%;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
+  border-radius: var(--ui-radius-sm);
+  background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
+  color: var(--ui-text-secondary);
 }
 
-#appShell .library-empty-lines i {
+#appShell .library-empty-doc > svg {
+  flex: 0 0 auto;
+  color: var(--ui-text-tertiary);
+}
+
+#appShell .library-empty-doc-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#appShell .library-empty-doc-copy i {
   display: block;
-  width: 78%;
+  width: 72%;
   height: 6px;
   border-radius: var(--ui-radius-pill);
-  background: color-mix(in srgb, var(--ui-text-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 14%, transparent);
 }
 
-#appShell .library-empty-lines i:nth-child(2) {
-  width: 62%;
+#appShell .library-empty-doc-copy i:last-child {
+  width: 46%;
 }
 
 #appShell .library-empty-upload {
@@ -1425,15 +1451,12 @@ body.workspace-active #appShell .ui-page-card.project-card {
     order: 0;
     margin-bottom: var(--ui-space-lg);
   }
-  body.workspace-active #appShell .library-directory .ui-page-header h1 {
-    font-weight: var(--ui-font-weight-medium);
-  }
   body.workspace-active #appShell .library-directory .library-search-pill {
     order: 1;
     flex: 0 0 auto;
     width: 100%;
     max-width: none;
-    height: var(--ui-control-desktop);
+    height: var(--ui-control-search);
     border: 1px solid var(--ui-border-strong);
     border-radius: var(--ui-radius-pill);
     background: transparent;

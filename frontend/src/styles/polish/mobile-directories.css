@@ -190,7 +190,9 @@
 
   /* Range tabs: bare 36px pills, 4px apart, selected #272727. Socrates has
      five, one more than the reference: the strip bleeds to both screen edges
-     and scrolls sideways instead of clipping at the column. */
+     and scrolls sideways instead of clipping at the column. The right-edge
+     mask is the "there is more" affordance; the inset end padding keeps the
+     last chip clear of the fade at max scroll. */
   body.workspace-active #appShell .library-directory .library-category-tabs.ui-page-tabs {
     display: flex;
     flex-wrap: nowrap;
@@ -204,6 +206,8 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--library-inset);
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
   }
   body.workspace-active #appShell .library-directory .library-category-tabs::-webkit-scrollbar {
     display: none;

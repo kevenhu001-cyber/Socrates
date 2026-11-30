@@ -8,8 +8,9 @@ import { Button } from '../ui/v3/button';
  * transcript stylesheets no longer own `.msg-toolbar-btn` (ADR 0024:
  * structure in the component, geometry from tokens). The class stays on the
  * node because the tooltip (`::after` on `attr(aria-label)`), the state skins
- * (`.active`, `.is-speaking`, `.is-copied`), the phone `::before` hit area,
- * and the glyph footprint remain product-owned. */
+ * (`.active`, `.is-speaking`, `.is-copied`), the phone paint layer guard
+ * (`::before`, kept above the SDK Button's own layer), and the glyph
+ * footprint remain product-owned. */
 const TOOL_BUTTON = [
   'msg-toolbar-btn relative inline-grid size-(--ui-control-sm) place-items-center',
   'rounded-[var(--ui-radius-control)] border-0 bg-transparent p-0',

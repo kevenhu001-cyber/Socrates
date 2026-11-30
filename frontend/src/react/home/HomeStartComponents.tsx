@@ -12,6 +12,7 @@ import { WebUiTheme, useLocaleRefresh } from '../rn/WebUiTheme';
 import { HomeHero } from '@socrates/ui/home';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { getGreeting, subscribeGreeting } from '../../legacy/greetingState.ts';
+import { DISPLAY_PREFS_CHANGE_EVENT, getThemeStyle } from '../../displayPrefs.ts';
 
 function t(key: string, fallback: string): string {
   return i18n(key, fallback);
@@ -33,15 +34,24 @@ function useCompactLayout(): boolean {
   return useSyncExternalStore(subscribeCompact, compactSnapshot, () => false);
 }
 
+function subscribeThemeStyle(listener: () => void): () => void {
+  window.addEventListener(DISPLAY_PREFS_CHANGE_EVENT, listener);
+  return () => window.removeEventListener(DISPLAY_PREFS_CHANGE_EVENT, listener);
+}
+
 export function HomeHeroRoot() {
   useLocaleRefresh();
   const greeting = useSyncExternalStore(subscribeGreeting, getGreeting);
   const compact = useCompactLayout();
+  const themeStyle = useSyncExternalStore(subscribeThemeStyle, getThemeStyle, () => 'socrates');
   return (
     <WebUiTheme>
       <HomeHero
         compact={compact}
         titleId="topicTitle"
+        /* The philosophy theme is a display-face theme; the shared hero takes
+           the family from the host because its span owns the inline font. */
+        titleFontFamily={themeStyle === 'philosophy' ? 'var(--font-display)' : undefined}
         title={greeting || t('greeting.chat', 'Ready when you are')}
       />
     </WebUiTheme>

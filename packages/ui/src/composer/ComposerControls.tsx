@@ -172,6 +172,7 @@ export function ComposerControls({
   const stop = primary.mode === 'stop';
   const voiceDisc = !stop && !primary.ready && primary.voice ? primary.voice : null;
   const enabled = stop || primary.ready || voiceDisc !== null;
+  const primaryDisabled = !enabled;
   const leading = part !== 'trailing';
   const trailing = part !== 'leading';
   return (
@@ -351,12 +352,14 @@ export function ComposerControls({
               /* 2026-11-26 reference: the primary action is the blue action
                  disc in both modes — send, stop and the empty-draft voice
                  affordance share one fill, so the rail has one coloured
-                 control. */
-              backgroundColor: colors.action,
+                 control. With nothing to send, the disc falls back to the
+                 neutral fill and a readable ink arrow: a 45%-opacity blue
+                 disc read as an enabled action whose glyph had vanished. */
+              backgroundColor: primaryDisabled ? colors.fill : colors.action,
               color: 'inherit',
               cursor: enabled ? 'pointer' : 'default',
-              opacity: !enabled
-                ? 'var(--ui-opacity-disabled, 0.45)'
+              opacity: primaryDisabled
+                ? 1
                 : primaryPress.pressed || primary.sending
                   ? 0.78
                   : primaryPress.hovered
@@ -370,7 +373,7 @@ export function ComposerControls({
               <UiIcon
                 name={stop ? 'stop' : voiceDisc ? 'waveform' : 'arrow-up'}
                 size={voiceDisc ? 20 : 18}
-                color={colors.onAction}
+                color={primaryDisabled ? colors.inkTertiary : colors.onAction}
               />
             </div>
           </button>

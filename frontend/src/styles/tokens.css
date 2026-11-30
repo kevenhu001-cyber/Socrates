@@ -72,7 +72,10 @@
   /* chatgpt.com row radius: sidebar rows, menu items. */
   --ui-radius-row: 8px;
   --ui-radius-sidebar-row: 10px;
-  --ui-radius-bubble: 28px;
+  /* ChatGPT measures 18px. The product keeps one rounder step so the
+     composer and bubble still share a rounded language without the bubble
+     reading as a button. */
+  --ui-radius-bubble: 20px;
   --ui-radius-pill: 999px;
   /* Menus take the reference's 12px corner; dialogs keep the 24px sheet. */
   --ui-radius-popover: var(--ui-radius-md);
