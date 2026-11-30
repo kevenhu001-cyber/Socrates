@@ -541,6 +541,7 @@ export const en = {
        locales stay in sync. */
   'composer.tools.heading': 'Add to chat',
   'composer.tools.headingHint': 'More tools',
+  'composer.tools.back': 'Back to tools',
   'composer.tools.more': 'More tools',
   'composer.tools.less': 'Show fewer',
   'composer.tools.mobile': 'Tools',
@@ -745,6 +746,9 @@ export const en = {
   /* P0.2 — in-session find (Ctrl-F) */
   'find.title': 'Find in conversation',
   'find.placeholder': 'Find in conversation…',
+  'find.loadingHistory': 'Checking earlier messages…',
+  'find.partialHistory': 'Earlier messages unavailable',
+  'find.noMatches': 'No matches',
   'sidebar.revokeShare': '× Revoke share link',
   'sidebar.createShareLink': 'Create share link',
   'sidebar.textSize': 'Text size',
@@ -1172,6 +1176,8 @@ export const en = {
   'chatconfig.models': 'Models',
   'chatconfig.model': 'Model',
   'chatconfig.backToModels': 'Back to model list',
+  'chatconfig.modelSettings': 'Model settings',
+  'chatconfig.backToSettings': 'Back to model settings',
   'chatconfig.noModels': 'No models yet.',
   'chatconfig.effort': 'Reasoning effort',
   'chatconfig.speed': 'Speed',

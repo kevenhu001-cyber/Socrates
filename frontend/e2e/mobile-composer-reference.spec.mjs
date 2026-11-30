@@ -161,11 +161,14 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(composer).toHaveClass(/composer-focused/);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
 
-  await expect(effort).toContainText('中');
+  await expect(effort).toContainText('5.6 Luna');
   await effort.click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
+  await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
+  await pop.getByRole('button', { name: /^思考强度/ }).click();
   await expect(pop).toContainText('立即');
   const slider = pop.getByRole('slider', { name: '思考强度' });
   await expect(slider).toHaveAttribute('aria-valuetext', '中');
@@ -174,6 +177,7 @@ test('mobile composer keeps model selector and reference controls discoverable',
   const triggerBox = await effort.boundingBox();
   expect(popBox.y + popBox.height).toBeLessThan(triggerBox.y);
   await page.screenshot({ path: 'test-results/socrates-mobile-composer-reference.png' });
+  await pop.getByRole('button', { name: /返回模型设置/ }).click();
   await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -192,14 +196,13 @@ test('desktop configuration reuses the same content in an anchored popover', asy
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const geometry = await pop.boundingBox();
-  /* The provider search added in the model-picker pass needs the wider
-     panel; the anchored position, not a 300px cap, is the contract. */
-  expect(geometry?.width).toBeLessThanOrEqual(340);
+  expect(geometry?.width).toBeLessThanOrEqual(304);
   /* Desktop configuration is anchored below the top-bar model switcher. */
   const triggerBox = await trigger.boundingBox();
   expect(geometry?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
 
-  await pop.getByRole('button', { name: /速度/ }).click();
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
+  await pop.getByRole('button', { name: /^速度/ }).click();
   await expect(pop.getByRole('option', { name: /快速/ })).toBeVisible();
   await pop.getByRole('option', { name: /快速/ }).click();
   await expect
@@ -220,7 +223,8 @@ test('desktop configuration reuses the same content in an anchored popover', asy
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
     .toBe('high');
 
-  /* Escape backs out of the slider sub-view first, then dismisses. */
+  /* Escape returns through model settings and the list before dismissing. */
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();

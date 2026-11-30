@@ -195,7 +195,9 @@ test('a pinned reader follows repeated stream growth without losing the newest c
     const list = document.getElementById('msgList');
     const sample = () => {
       if (!window.__scrollSampleActive) return;
-      window.__scrollTopSamples.push(list.scrollTop);
+      if (list.dataset.turnViewportOwner !== 'turn') {
+        window.__scrollTopSamples.push(list.scrollTop);
+      }
       requestAnimationFrame(sample);
     };
     sample();
@@ -230,9 +232,9 @@ test('a pinned reader follows repeated stream growth without losing the newest c
   });
   expect(tops.length).toBeGreaterThan(12);
   for (let i = 1; i < tops.length; i += 1) {
-    expect(tops[i], `frame ${i} moved away from the newest content`).toBeGreaterThanOrEqual(
-      tops[i - 1] - 1,
-    );
+    const movement = tops[i] - tops[i - 1];
+    expect(movement, `frame ${i} moved away from the newest content`).toBeGreaterThanOrEqual(-1);
+    expect(movement, `frame ${i} jumped toward the newest content`).toBeLessThanOrEqual(19);
   }
   expect(Math.max(...tops) - Math.min(...tops)).toBeGreaterThan(24);
 

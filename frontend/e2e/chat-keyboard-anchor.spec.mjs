@@ -922,12 +922,13 @@ test('blank taps and model picker retain the open keyboard until geometry restor
   await editor.focus();
   await page.evaluate(() => window.__fakeViewport.__resize({ height: 510 }));
   await expect(page.locator('html')).toHaveAttribute('data-keyboard-phase', 'open');
-  // Sample the composer after its focus expansion and keyboard lift settle.
-  await expect(composer.locator('[data-composer-frame]')).toHaveCSS('height', '92px');
+  // Focusing the phone editor keeps its two-row geometry.
+  await expect(composer.locator('[data-composer-frame]')).toHaveCSS('height', '86px');
   const before = await composer.boundingBox();
   await page.locator('#msgList').click({ position: { x: 4, y: 4 } });
   await expect(editor).toBeFocused();
   await page.locator('#composerToolsBtn').click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();

@@ -20,49 +20,35 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await expect(menu).not.toHaveAttribute('data-mounted-by', /.+/);
   await expect(menu).toHaveClass(/hidden/);
 
-  // All workflow items rendered with the expected data-action values.
-  /* Scoped to the desktop list: the menu renders both item sets and lets CSS
-     pick one per breakpoint, so an unscoped query also returns the mobile
-     rows. */
-  const actions = await page
-    .locator('#composerToolsMenu .composer-tools-desktop-items [data-composer-action]')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('data-composer-action')));
-  expect(actions).toEqual([
+  const desktopActions = menu.locator('.composer-tools-desktop-items [data-composer-action]');
+  const mobileActions = menu.locator('.composer-tools-mobile-items [data-composer-action]');
+  const actionKeys = (items) =>
+    items.evaluateAll((elements) => elements.map((el) => el.dataset.composerAction));
+  expect(await actionKeys(desktopActions)).toEqual([
     'upload',
     'webSearch',
-    'explore',
-    'deepResearch',
-    'write',
-    'analyze',
     'createImage',
-    'createSite',
-    'exam',
-    'skills',
+    'deepResearch',
   ]);
-  const mobileActions = await page
-    .locator('#composerToolsMenu .composer-tools-mobile-items [data-composer-action]')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('data-composer-action')));
-  /* The floating phone list keeps media actions first, followed by the
-     model and effort shortcuts, connected capabilities, search and the
-     remaining workflows. */
-  expect(mobileActions).toEqual([
+  expect(await actionKeys(mobileActions)).toEqual([
     'camera',
     'photos',
     'upload',
     'wechatFiles',
-    'model',
-    'reasoningEffort',
-    'managePlugins',
-    'skills',
     'webSearch',
     'createImage',
-    'explore',
     'deepResearch',
+    'managePlugins',
+  ]);
+  await page.locator('#composerToolsBtn').click();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  expect(await actionKeys(desktopActions)).toEqual([
+    'explore',
     'write',
     'analyze',
     'createSite',
     'exam',
-    'extensiveThinking',
+    'skills',
   ]);
 });
 
@@ -73,6 +59,7 @@ test('Composer tools menu highlights the active template ahead of mode flags', a
   await waitForAppShell(page);
 
   await page.locator('#composerToolsBtn').click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page
     .locator('#composerToolsMenu .composer-tools-desktop-items [data-composer-action="write"]')
     .click();
@@ -83,8 +70,9 @@ test('Composer tools menu highlights the active template ahead of mode flags', a
   await page.locator('#composerToolsBtn').click();
 
   const menu = page.locator('#composerToolsMenu .composer-tools-desktop-items');
-  await expect(menu.locator('[data-composer-action="write"]')).toHaveClass(/is-active/);
   await expect(menu.locator('[data-composer-action="deepResearch"]')).not.toHaveClass(/is-active/);
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
+  await expect(menu.locator('[data-composer-action="write"]')).toHaveClass(/is-active/);
 });
 
 test('Composer tools menu opens and dismisses from React controls', async ({ page }) => {
@@ -104,33 +92,25 @@ test('Composer tools menu opens and dismisses from React controls', async ({ pag
   ).toHaveAccessibleDescription(/photos|images|PDF/i);
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(menu).toHaveAttribute('data-mode', 'topic');
-  /* Each workflow is directly reachable in the menu's scrollable list. */
   const desktopItems = menu.locator('.composer-tools-desktop-items [data-composer-action]');
-  await expect(desktopItems).toHaveCount(10);
-  await expect(desktopItems.nth(0)).toContainText('Upload files');
-  /* The menu carries no filter field, so the whole list is always shown and
-     nothing can be narrowed away. */
-  await expect(menu.locator('.composer-tools-footer-search')).toHaveCount(0);
-  await expect(desktopItems.filter({ hasText: 'Generate exam' })).toHaveCount(1);
-  await expect(
-    menu.locator('.composer-tools-desktop-items .composer-tools-group-label').first(),
-  ).toContainText(/Add context|添加资料/);
-  /* The compact surface uses the shared 12px radius and single-line rows. */
-  const card = await menu.evaluate((node) => {
-    const label = node.querySelector('.composer-tools-desktop-items .composer-tools-group-label');
-    return {
-      width: Math.round(node.getBoundingClientRect().width),
-      radius: getComputedStyle(node).borderTopLeftRadius,
-      labelPosition: label ? getComputedStyle(label).position : null,
-      rowHeight: Math.round(
-        node.querySelector('[data-composer-action="upload"]')?.getBoundingClientRect().height ?? 0,
-      ),
-    };
-  });
-  expect(card.width).toBe(300);
+  await expect(desktopItems).toHaveCount(4);
+  await expect(desktopItems.first()).toContainText('Upload files');
+  await expect(desktopItems.filter({ hasText: 'Generate exam' })).toHaveCount(0);
+  const card = await menu.evaluate((node) => ({
+    width: Math.round(node.getBoundingClientRect().width),
+    radius: getComputedStyle(node).borderTopLeftRadius,
+    rowHeight: Math.round(
+      node.querySelector('[data-composer-action="upload"]').getBoundingClientRect().height,
+    ),
+  }));
+  expect(card.width).toBe(272);
   expect(card.radius).toBe('12px');
-  expect(card.labelPosition).toBe('absolute');
   expect(card.rowHeight).toBe(44);
+  const more = menu.getByRole('menuitem', { name: 'More tools' });
+  await more.click();
+  await expect(desktopItems.filter({ hasText: 'Generate exam' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
   await page.screenshot({
     path: 'test-results/visual-qa/composer-workflows-menu.png',
     fullPage: true,
@@ -169,6 +149,7 @@ test('Composer tools menu items dispatch through legacy window.* actions', async
   const menu = page.locator('#composerToolsMenu');
   await expect(menu).not.toHaveClass(/hidden/);
 
+  await menu.locator('.composer-tools-more').click();
   // Click the "write" item (React closes before dispatching the action).
   await page
     .locator('#composerToolsMenu .composer-tools-desktop-items [data-composer-action="write"]')
@@ -178,6 +159,7 @@ test('Composer tools menu items dispatch through legacy window.* actions', async
   // Re-open and click the "exam" item.
   await page.locator('#composerToolsBtn').click();
   await expect(menu).not.toHaveClass(/hidden/);
+  await menu.locator('.composer-tools-more').click();
   await page
     .locator('#composerToolsMenu .composer-tools-desktop-items [data-composer-action="exam"]')
     .click();
@@ -200,6 +182,7 @@ test('React composer selection activates the registered extension', async ({ pag
 
   await page.locator('#composerToolsBtn').click();
   const menu = page.locator('#composerToolsMenu');
+  await menu.locator('.composer-tools-more').click();
   await page
     .locator('#composerToolsMenu .composer-tools-desktop-items [data-composer-action="write"]')
     .click();
@@ -219,9 +202,7 @@ test('Composer tools menu React mode always loads (no ?react=1 flag needed)', as
   await expect(menu).toBeAttached();
   await expect(menu).not.toHaveAttribute('data-mounted-by', /.+/);
 
-  await expect(menu.locator('.composer-tools-desktop-items [data-composer-action]')).toHaveCount(
-    10,
-  );
+  await expect(menu.locator('.composer-tools-desktop-items [data-composer-action]')).toHaveCount(4);
 });
 
 test('mobile plus menu opens without expanding the chat composer', async ({ page }) => {
@@ -264,8 +245,8 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   expect(mobileMenuStyle.background).not.toBe('rgba(0, 0, 0, 0)');
   expect(mobileMenuStyle.border).toBe('0px');
   expect(mobileMenuStyle.shadow).not.toBe('none');
-  expect(mobileMenuStyle.radius).toBe('28px');
-  expect(mobileMenuStyle.bottomRadius).toBe('28px');
+  expect(mobileMenuStyle.radius).toBe('12px');
+  expect(mobileMenuStyle.bottomRadius).toBe('12px');
   await menu.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
   const sheetBox = await menu.boundingBox();
   // November reference: a floating list 12px from the viewport edges,
@@ -277,7 +258,8 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   await expect(menu.locator('.composer-tools-tiles, .composer-tools-sheet-handle')).toHaveCount(0);
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
   await expect(photos).toHaveCSS('min-height', '44px');
-  await expect(menu.getByRole('menuitem', { name: 'Skills', exact: true })).toBeVisible();
+  expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.56 + 1);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(page.locator('.composer-tools-backdrop')).toHaveClass(/is-open/);
   await page.screenshot({
     path: 'test-results/visual-qa/composer-workflows-menu-mobile.png',
@@ -321,6 +303,7 @@ test('desktop workflow selection embeds a themed token in the editable content',
   await plus.click();
 
   const menu = page.locator('#composerToolsMenu');
+  await menu.locator('.composer-tools-more').click();
   const write = menu.locator('.composer-tools-desktop-items [data-composer-action="write"]');
   expect(await write.count()).toBe(1);
   await write.click();
@@ -345,6 +328,7 @@ test('desktop workflow selection embeds a themed token in the editable content',
   await expect(editor.locator('.composer-extension-token')).toHaveCount(0);
   await expect(editor).toHaveText('');
   await plus.click();
+  await menu.locator('.composer-tools-more').click();
   await menu.locator('.composer-tools-desktop-items [data-composer-action="write"]').click();
 
   await page.evaluate(() => {
@@ -405,6 +389,8 @@ test('composer plus menu lists only connected plugins', async ({ page }) => {
   const menu = page.locator('#composerToolsMenu');
   await expect(menu).toBeVisible();
 
+  await menu.locator('.composer-tools-more').click();
+
   // Connected plugin present; unconfigured plugin absent entirely.
   const github = menu.locator('[data-composer-plugin="github"]');
   await expect(github).toBeVisible();
@@ -464,6 +450,7 @@ test('composer plugin catalog exposes a retry after a failed request', async ({ 
   await page.locator('#composerToolsBtn').click();
 
   const menu = page.locator('#composerToolsMenu');
+  await menu.locator('.composer-tools-more').click();
   await expect(menu.locator('.composer-tools-plugin-state')).toContainText(
     /could not be loaded|加载失败/,
   );
@@ -502,11 +489,13 @@ test('a pending plugin retry survives closing and reopening the tools menu', asy
     const trigger = page.locator('#composerToolsBtn');
     const menu = page.locator('#composerToolsMenu');
     await trigger.click();
+    await menu.locator('.composer-tools-more').click();
     await menu.getByRole('menuitem', { name: /Try again|重试/ }).click();
     await expect.poll(() => requestCount).toBe(2);
     await trigger.click();
     await expect(menu).toBeHidden();
     await trigger.click();
+    await menu.locator('.composer-tools-more').click();
     await expect(menu.locator('.composer-tools-plugin-state')).toContainText(
       /Loading connected apps|正在加载/,
     );

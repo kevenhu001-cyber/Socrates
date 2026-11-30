@@ -7,7 +7,13 @@
  */
 import { sessionBridge, uiBridge } from '../../store/index.ts';
 import { updateMessageSnapshot } from '../../legacy/messageSnapshot.ts';
-import { writeScrollTop } from '../../legacy/scrollCoordinator.ts';
+import { cancelScrollAnimation } from '../../legacy/scroll.ts';
+import {
+  beginScrollOwner,
+  endScrollOwner,
+  scrollOwnerOf,
+  writeScrollTop,
+} from '../../legacy/scrollCoordinator.ts';
 import { readTurnMessage } from './runtimeState.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
@@ -333,6 +339,12 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
   function settle(): void {
     const viewport = finishViewport;
     if (!viewport || !viewport.scroller) return;
+    // Finish corrections and the live bottom follower both move the same
+    // viewport. Transfer ownership before the settled message can repaint.
+    if (scrollOwnerOf(viewport.scroller) === 'content') {
+      cancelScrollAnimation(viewport.scroller);
+    }
+    const ownerToken = beginScrollOwner(viewport.scroller, 'finish');
     let intent: FinishIntentGuard | null = null;
     let frames = 0;
     let stopped = false;
@@ -343,6 +355,7 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
     const stop = (): void => {
       if (stopped) return;
       stopped = true;
+      endScrollOwner(viewport.scroller, ownerToken);
       intent?.detach();
       observer?.disconnect();
       observer = null;

@@ -1,9 +1,7 @@
 import { restingRect } from '../lib/restingRect';
 
-/* 2026-11-26 phone reference: the "+" menu is a floating card that rests just
- * above the question box with 12px side margins, not a full-width bottom
- * sheet. `composerTop` is the box's top edge in the layout viewport; the card
- * keeps an 8px gap above it and never grows past the visible viewport. */
+/* Keep the tools sheet in the visible viewport, anchored to the composer
+ * where there is room and tucked away from the keyboard otherwise. */
 const MOBILE_MENU_MARGIN = 12;
 const MOBILE_MENU_GAP = 8;
 
@@ -18,7 +16,7 @@ export function mobileMenuPlacement(
 ): { edge: number; maxHeight: number; side: 'sheet' | 'mobile-below' | 'mobile-overlay' } {
   const top = viewportTop + MOBILE_MENU_MARGIN;
   const bottom = Math.max(top, viewportBottom - MOBILE_MENU_MARGIN);
-  const cap = Math.min(bottom - top, (viewportBottom - viewportTop) * 0.75);
+  const cap = Math.min(bottom - top, (viewportBottom - viewportTop) * 0.56);
   const aboveEdge = Math.min(bottom, anchorTop - MOBILE_MENU_GAP);
   const belowEdge = Math.max(top, anchorBottom + MOBILE_MENU_GAP);
   const above = Math.max(0, aboveEdge - top);
@@ -156,10 +154,8 @@ export function positionComposerToolsMenu(
     return;
   }
 
-  const menuHeightCap = Math.max(120, Math.min(560, viewportHeight * 0.62));
-  /* 300px matches the reference "+" card: wide enough for the icon, label,
-     shortcut and check on one line without turning into a settings panel. */
-  menu.style.width = '300px';
+  const menuHeightCap = Math.min(380, viewportHeight * 0.55);
+  menu.style.width = '272px';
   menu.style.maxHeight = `${menuHeightCap}px`;
   menu.style.left = '0px';
   menu.style.top = '0px';

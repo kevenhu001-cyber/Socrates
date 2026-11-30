@@ -52,8 +52,8 @@ function chunk(text, size) {
   return out;
 }
 
-/* Streams `deltas`, then holds [DONE] for `finishDelay` ms so the fully
-   painted live turn can be measured before finish() replaces it. */
+/* A null delay lets the test release [DONE] after the live viewport is ready
+   to measure, independently of how long the latest content takes to follow. */
 async function startStream(page, deltas, { delay = 25, finishDelay = 2600 } = {}) {
   await page.evaluate(
     async ({ deltas, delay, finishDelay }) => {
@@ -70,6 +70,10 @@ async function startStream(page, deltas, { delay = 25, finishDelay = 2600 } = {}
               if (index < deltas.length) {
                 const payload = { choices: [{ delta: { content: deltas[index++] } }] };
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+                if (index === deltas.length && finishDelay === null) {
+                  window.__releaseFinishStabilityStream = push;
+                  return;
+                }
                 timer = setTimeout(push, index === deltas.length ? finishDelay : delay);
                 return;
               }
@@ -143,6 +147,8 @@ async function trackFinishMotion(page) {
         contentHeight: last.bottom - first.top,
         scrollTop: list.scrollTop,
         scrollHeight: list.scrollHeight,
+        settled: row.dataset.streamSettled,
+        following: list.dataset.autoScrolling,
       });
       window.__finishMotion.frame = requestAnimationFrame(sample);
     };
@@ -182,12 +188,13 @@ for (const [label, viewport] of [
 ])
   test(`finishing a stream does not move any block of the answer (${label})`, async ({ page }) => {
     await openChat(page, viewport);
-    await startStream(page, chunk(ANSWER, 18));
+    await startStream(page, chunk(ANSWER, 18), { finishDelay: null });
     const bubble = page.locator('#msgList .msg.assistant').last();
     /* The whole answer is painted live, last characters included, while
      [DONE] is still pending. */
     await expect(bubble.locator('.tool-run-prose.is-live')).toContainText('即可快速判断。');
     await expect(bubble.locator('.tool-run-prose.is-settled .katex-display')).toHaveCount(1);
+    await expect(page.locator('#msgList')).not.toHaveAttribute('data-auto-scrolling', 'true');
     const live = await measure(page);
     await expect(bubble.locator('.msg-toolbar')).toBeHidden();
     await expect(bubble.locator('.msg-toolbar button')).toHaveCount(0);
@@ -196,6 +203,7 @@ for (const [label, viewport] of [
       path: `test-results/stream-finish-${encodeURIComponent(label)}-before.png`,
     });
 
+    await page.evaluate(() => window.__releaseFinishStabilityStream());
     await waitForSettledTurn(page);
     const done = await measure(page);
     const frames = await finishMotion(page);
@@ -206,7 +214,7 @@ for (const [label, viewport] of [
     for (const frame of frames) {
       expect(
         Math.abs(frame.top - live.contentOffset),
-        '正文在结束过程中的任意一帧都不能跳动',
+        `正文在结束过程中的任意一帧都不能跳动 — baseline ${live.contentOffset}/${live.scrollTop}, frame ${JSON.stringify(frame)}`,
       ).toBeLessThanOrEqual(2);
       expect(
         Math.abs(frame.contentHeight - live.contentHeight),

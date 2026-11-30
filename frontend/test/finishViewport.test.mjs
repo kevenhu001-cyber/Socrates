@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dispatchSession, resetDomains } from '../src/store/index.ts';
+import { writeScrollTop } from '../src/legacy/scrollCoordinator.ts';
 
 function box(top = 0) {
   return { top, bottom: top + 500, height: 500 };
@@ -138,8 +139,10 @@ test('a late answer resize is corrected while the finish observer is active', as
 
 test('user intent permanently cancels the pending finish correction', async () => {
   await withViewport(({ frames, listeners, scroller }) => {
+    assert.equal(writeScrollTop(scroller, 450, 'content'), false);
+    assert.equal(scroller.scrollTop, 400, 'the live follower cannot move the finishing viewport');
     listeners.get('wheel')();
-    scroller.scrollTop = 200;
+    assert.equal(writeScrollTop(scroller, 200, 'content'), true);
     frames.shift()(0);
     assert.equal(scroller.scrollTop, 200);
     assert.equal(frames.length, 0);

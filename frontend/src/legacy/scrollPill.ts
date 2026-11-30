@@ -8,7 +8,7 @@
 // user is currently within `SCROLL_SLACK` of the bottom. This flag is
 // read by addStreamingMessage (in app entry) to decide whether to auto
 // snap-to-bottom.
-import { scrollContainer, smoothScrollToBottom } from './scroll.ts';
+import { cancelScrollAnimation, scrollContainer, smoothScrollToBottom } from './scroll.ts';
 import { recordScrollIntent } from './scrollCoordinator.ts';
 import { dispatchUi, uiStore } from '../store/index.ts';
 
@@ -53,10 +53,18 @@ export function hideNewReplyPill() {
   if (pill) pill.classList.remove('visible');
 }
 
+function isOverlayControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    Boolean(target.closest('[role="dialog"], [role="menu"], [role="search"]'))
+  );
+}
+
 function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () => void) {
   document.addEventListener(
     'wheel',
     function (ev) {
+      if (isOverlayControl(ev.target)) return;
       markUserScrollIntent();
       if (ev.deltaY < 0) releasePin();
       else if (ev.deltaY > 0) clearUpIntent();
@@ -68,7 +76,7 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
   document.addEventListener(
     'touchstart',
     function (ev) {
-      touchY = ev.touches && ev.touches.length ? ev.touches[0].clientY : null;
+      touchY = isOverlayControl(ev.target) ? null : (ev.touches[0]?.clientY ?? null);
     },
     { passive: true, capture: true },
   );
@@ -98,6 +106,7 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
     'keydown',
     function (ev) {
       const el = ev.target;
+      if (ev.isComposing || isOverlayControl(el)) return;
       const tag = el && (el as Element).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || (el && (el as HTMLElement).isContentEditable))
         return;
@@ -148,6 +157,8 @@ export function wireScrollPill() {
   function releasePin() {
     upIntentAt = Date.now();
     markUserScrollIntent();
+    const list = scrollContainer();
+    if (list) cancelScrollAnimation(list);
     if (!uiStore.getState()._userScrolledAway) {
       dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: true });
     }

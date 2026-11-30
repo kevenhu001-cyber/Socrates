@@ -8,9 +8,11 @@
  * already-rendered markdown/KaTeX/code DOM without re-rendering.
  */
 
-import { prefersReducedMotion } from '../../legacy/motion/index.ts';
 import { flushDeferredMessageRows, restoreDeferredMessageRows } from '../message-list/deferredRows';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
+import { cancelScrollAnimation } from '../../legacy/scroll.ts';
+import { recordScrollIntent, writeScrollTop } from '../../legacy/scrollCoordinator.ts';
+import { dispatchUi } from '../../store/index.ts';
 
 let _findMatches: HTMLElement[] = [];
 let _findIndex = -1;
@@ -60,7 +62,13 @@ function clearHighlights(): void {
   _findIndex = -1;
 }
 
-function highlightTextNodes(query: string): { matchCount: number } {
+function highlightTextNodes(query: string, preserveMatch: boolean): { matchCount: number } {
+  const active = preserveMatch ? _findMatches[_findIndex] : null;
+  const activeBody = active?.closest('.msg-body');
+  const matchInBody =
+    active && activeBody
+      ? Array.from(activeBody.querySelectorAll<HTMLElement>('mark.find-hl')).indexOf(active)
+      : -1;
   clearHighlights();
   _findQuery = query;
   const list = msgList();
@@ -100,12 +108,15 @@ function highlightTextNodes(query: string): { matchCount: number } {
 
   textNodes.forEach((node) => wrapMatchesInTextNode(node, needle));
   _findMatches = Array.prototype.slice.call(list.querySelectorAll('mark.find-hl'));
-  if (_findMatches.length) setActive(0);
+  if (_findMatches.length) {
+    const previous = activeBody?.querySelectorAll<HTMLElement>('mark.find-hl')[matchInBody];
+    setActive(previous ? Math.max(0, _findMatches.indexOf(previous)) : 0, !previous);
+  }
 
   return { matchCount: _findMatches.length };
 }
 
-function setActive(i: number): void {
+function setActive(i: number, reveal = true): void {
   if (!_findMatches.length) {
     _findIndex = -1;
     return;
@@ -118,21 +129,32 @@ function setActive(i: number): void {
   const el = _findMatches[_findIndex];
   if (el) {
     el.classList.add('find-hl-active');
-    try {
-      el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    } catch (_) {
-      try {
-        el.scrollIntoView();
-      } catch (__) {
-        reportEmptyCatch(__, 'empty catch: react/find-in-session/findHighlight.ts', 'expected');
-        /* ignore */
-      }
-    }
+    if (reveal) revealMatch(el);
   }
 }
 
-export function runHighlightQuery(query: string): { matchCount: number; activeIndex: number } {
-  const { matchCount } = highlightTextNodes(query);
+function revealMatch(match: HTMLElement): void {
+  const list = msgList();
+  if (!list) return;
+  const row = match.getBoundingClientRect();
+  const viewport = list.getBoundingClientRect();
+  const findBar = document.getElementById('findBar')?.getBoundingClientRect();
+  const top = Math.max(viewport.top, findBar?.bottom ?? viewport.top);
+  if (row.top >= top && row.bottom <= viewport.bottom) return;
+
+  // Finding text is explicit navigation. Give it the transcript instead of
+  // racing the stream's bottom-follow or scrolling the surrounding app shell.
+  recordScrollIntent();
+  dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: true });
+  cancelScrollAnimation(list);
+  writeScrollTop(list, list.scrollTop + row.top - (top + viewport.bottom) / 2, 'user');
+}
+
+export function runHighlightQuery(
+  query: string,
+  preserveMatch = false,
+): { matchCount: number; activeIndex: number } {
+  const { matchCount } = highlightTextNodes(query, preserveMatch);
   return { matchCount, activeIndex: _findIndex };
 }
 

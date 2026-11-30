@@ -115,6 +115,13 @@
   gap: var(--ui-step-75);
   min-width: 0;
 }
+
+.composer-shell #effortTrigger [data-effort-value] {
+  max-inline-size: min(6rem, 24vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (min-width: 769px) {
   /* ChatGPT-aligned desktop expansion: multiline drafts or active tool/plugin
      chips lift the editor onto its own top row above the + · trailing rail. */

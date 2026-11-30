@@ -18,7 +18,12 @@ const factoryBridge = createImmutableBridge<FindInSessionSnapshot & { revision: 
 });
 
 const bridge: FindInSessionBridge = Object.assign(factoryBridge, {
-  publish: factoryBridge.dispatch,
+  publish(snapshot: FindInSessionSnapshot) {
+    // Shortcuts, typing, and navigation can all happen before the next frame.
+    // Keep the snapshot in step with the synchronous transcript highlights.
+    factoryBridge.dispatch(snapshot);
+    factoryBridge.flush();
+  },
 }) as FindInSessionBridge;
 
 export function installFindInSessionBridge(): FindInSessionBridge {

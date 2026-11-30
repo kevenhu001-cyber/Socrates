@@ -200,11 +200,14 @@ export function retainsComposerFocus(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   if (
     target.closest(
-      '#topModelSwitcher, #composerToolsBtn, [data-chat-config-trigger], [data-composer-action="reasoningEffort"]',
+      '#topModelSwitcher, #composerToolsBtn, [data-chat-config-trigger], [data-composer-action="model"], [data-composer-action="reasoningEffort"]',
     )
   )
     return true;
   if (target.closest('.chat-config-pop button')) return true;
+  if (target.closest('.composer-tools-more, .composer-tools-back, .composer-tools-close')) {
+    return true;
+  }
   if (
     target.closest(
       'button, a, input, textarea, select, [contenteditable], [role="button"], [role="link"], [tabindex]:not([tabindex="-1"]), label, summary, video, audio',

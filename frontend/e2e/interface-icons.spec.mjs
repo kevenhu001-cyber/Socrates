@@ -203,6 +203,9 @@ for (const theme of ['light', 'dark']) {
       'webSearch',
       'extensiveThinking',
     ]) {
+      if (action === 'extensiveThinking') {
+        await page.locator('#composerToolsMenu .composer-tools-more').click();
+      }
       const glyph = page.locator(
         `.composer-tools-mobile-items [data-composer-action="${action}"] :is(.composer-tools-icon, .composer-tools-tile-icon) svg`,
       );
@@ -219,6 +222,7 @@ for (const theme of ['light', 'dark']) {
       });
       expect(fits).toBe(true);
     }
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(page.locator('#composerToolsBtn')).toBeFocused();
   });
@@ -237,12 +241,13 @@ test('desktop workflows use the registered glyph renderer and an 18px footprint'
     'upload',
     'webSearch',
     'deepResearch',
-    'write',
     'createImage',
+    'write',
     'createSite',
     'exam',
     'skills',
   ]) {
+    if (action === 'write') await page.locator('#composerToolsMenu .composer-tools-more').click();
     const svg = menu.locator(`[data-composer-action="${action}"] .composer-tools-icon > svg`);
     await expect(svg).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
     await expect(svg).toHaveAttribute('stroke', 'none');

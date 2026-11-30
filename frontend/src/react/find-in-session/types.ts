@@ -7,6 +7,7 @@ export interface FindInSessionSnapshot {
   query: string;
   matchCount: number;
   activeIndex: number; /** 0-based, or -1 when none */
+  historyStatus?: 'loading' | 'partial';
 }
 
 export interface FindInSessionBridge {

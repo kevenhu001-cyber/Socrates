@@ -57,6 +57,8 @@ test('Ctrl-F find highlights matches, navigates, and clears on close', async ({ 
   await expect(page.locator('#findCount')).toHaveText('2/3');
   const activeText = await page.locator('#msgList mark.find-hl.find-hl-active').textContent();
   expect((activeText || '').toLowerCase()).toBe('photon');
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(page.locator('#findCount')).toHaveText('2/3');
 
   // Wrap-around: from 2/3 → next twice → back to 1/3.
   await next.click();
@@ -74,18 +76,40 @@ test('Ctrl-F find highlights matches, navigates, and clears on close', async ({ 
   await expect(page.locator('#msgList')).toContainText('A photon is a quantum of light.');
 });
 
+test('find shows a localized empty result and restores the toolbar trigger focus', async ({
+  page,
+}) => {
+  await mockAuthedApp(page, { lang: 'zh' });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.evaluate(() => {
+    window.__socratesTestState.patch({ session: { phase: 'chat' } });
+    window.__testActivateMainView('chatView');
+    window.__testShowConversationActions(true);
+  });
+  const trigger = page.locator('#findBtn');
+  await trigger.click();
+  await page.locator('#findInput').fill('无结果的关键词');
+  const bar = page.locator('#findBar');
+  await expect(bar.getByRole('status')).toHaveText('无匹配');
+  await expect(bar.getByRole('button', { name: '下一处' })).toBeDisabled();
+  await bar.locator('.find-close-btn').focus();
+  await page.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test('find bar sits above the top bar and keeps every typed character', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockAuthedApp(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.evaluate(() => {
+    window.__socratesTestState.patch({ session: { phase: 'chat' } });
     window.__testActivateMainView('chatView');
-    const list = document.getElementById('msgList');
-    if (list)
-      list.innerHTML =
-        '<div class="msg assistant"><div class="msg-body">导数描述函数的变化率。</div></div>';
+    window.addMessage('assistant', '导数描述函数的变化率。');
   });
+  await expect(page.locator('#msgList .msg-body')).toContainText('导数描述函数的变化率。');
   await page.keyboard.press('Control+f');
   await expect(page.locator('#findInput')).toBeFocused();
   const hit = await page.evaluate(() => {

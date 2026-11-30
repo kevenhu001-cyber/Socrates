@@ -30,8 +30,8 @@ test('composer tools visual baseline covers desktop and mobile themes and locale
 
         await page.locator('#composerToolsBtn').click();
         await expect(menu).toBeVisible();
-        await expect(menu.locator('.composer-tools-plugin-state')).toContainText(
-          language === 'zh' ? '还没有已连接应用' : 'No connected apps yet',
+        await expect(menu.locator('.composer-tools-more')).toContainText(
+          language === 'zh' ? '更多工具' : 'More tools',
         );
         await expect(menu).toHaveScreenshot(
           `composer-tools-${size.name}-${theme}-${language}.png`,

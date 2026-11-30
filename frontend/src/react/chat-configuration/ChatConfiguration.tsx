@@ -17,7 +17,12 @@ import {
   installChatConfigurationBridge,
   useChatConfigurationSnapshot,
 } from './chatConfiguration.bridge';
-import { EffortPanel, ModelPickerPanel, SpeedPanel } from './ChatConfigurationPanels';
+import {
+  EffortPanel,
+  ModelPickerPanel,
+  ModelSettingsPanel,
+  SpeedPanel,
+} from './ChatConfigurationPanels';
 import type {
   ChatConfigurationAnchor,
   ChatConfigurationSnapshot,
@@ -26,14 +31,9 @@ import type {
 import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 import { restingRect } from '../lib/restingRect';
 
-/* Measure the live trigger and the current panel in the same layout pass.
- * Fixed positioning uses layout-viewport coordinates, including the visual
- * viewport offset on mobile when the keyboard or browser chrome moves. */
-function popoverStyle(
-  anchor: ChatConfigurationAnchor,
-  triggerId: string | null,
-  menu: HTMLElement,
-): CSSProperties {
+/* Keep the same trigger edge as the panel changes. Fixed coordinates are
+ * bounded by the visual viewport, including when the phone keyboard opens. */
+function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null): CSSProperties {
   const viewport = window.visualViewport;
   const x = viewport?.offsetLeft ?? 0;
   const y = viewport?.offsetTop ?? 0;
@@ -42,31 +42,24 @@ function popoverStyle(
   const gap = 8;
   const mobile = w <= 768;
   const edge = mobile ? 12 : gap;
-  const width = mobile ? Math.max(0, w - 24) : Math.max(0, Math.min(336, w - 2 * gap));
+  const width = Math.max(0, Math.min(304, w - 2 * edge));
   const above = Math.max(0, anchor.top - y - 2 * gap);
   const below = Math.max(0, y + h - anchor.bottom - 2 * gap);
   const composer = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
-  const modelList = menu.querySelector('.chat-config-model-list');
-  const clippedModels = modelList ? modelList.scrollHeight - modelList.clientHeight : 0;
-  const naturalHeight =
-    Math.max(menu.offsetHeight, menu.scrollHeight + menu.offsetHeight - menu.clientHeight) +
-    clippedModels;
-  const opensAbove = composer
-    ? above >= Math.min(naturalHeight, 120) || above >= below
-    : below < naturalHeight && above > below;
-  const maxHeight = Math.min(420, opensAbove ? above : below);
-  const height = Math.min(naturalHeight, maxHeight);
+  const cap = Math.min(360, h * (mobile ? 0.45 : 0.55));
+  const opensAbove = composer ? above >= cap || above >= below : below < cap && above > below;
+  const space = opensAbove ? above : below;
+  const overlay = space < Math.min(cap, 120);
   const left = Math.max(
     x + edge,
     Math.min(composer ? anchor.right - width : anchor.left, x + w - width - edge),
   );
-  const top = opensAbove ? anchor.top - gap - height : anchor.bottom + gap;
   return {
     left,
-    top: Math.max(y + gap, top),
-    bottom: 'auto',
+    top: overlay ? y + gap : opensAbove ? 'auto' : anchor.bottom + gap,
+    bottom: !overlay && opensAbove ? window.innerHeight - anchor.top + gap : 'auto',
     width,
-    maxHeight,
+    maxHeight: Math.min(cap, overlay ? Math.max(0, h - 2 * gap) : space),
   };
 }
 
@@ -81,6 +74,9 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const popRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ChatConfigurationView>(snapshot.initialView);
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [openedSettings, setOpenedSettings] = useState(false);
+  const settingsParent = openedSettings ? 'settings' : 'main';
+  const back = () => setView(view === 'settings' ? 'main' : settingsParent);
   useLayoutEffect(() => {
     const menu = popRef.current;
     if (!menu) return;
@@ -89,7 +85,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
       const anchor = trigger?.getClientRects().length ? restingRect(trigger) : snapshot.anchorRect;
       if (!anchor) return;
-      const next = popoverStyle(anchor, snapshot.triggerId, menu);
+      const next = popoverStyle(anchor, snapshot.triggerId);
       setPosition((previous) =>
         Object.keys(next).every(
           (key) => previous[key as keyof CSSProperties] === next[key as keyof CSSProperties],
@@ -103,7 +99,6 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       frame = requestAnimationFrame(update);
     };
     const observer = new ResizeObserver(schedule);
-    observer.observe(menu);
     const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
     if (trigger) {
       observer.observe(trigger);
@@ -124,7 +119,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.triggerId, snapshot.anchorRect, view]);
+  }, [snapshot.triggerId, snapshot.anchorRect]);
   const activeCapabilities = snapshot.providers.find(
     (provider) => provider.id === snapshot.activeId,
   )?.capabilities;
@@ -134,6 +129,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const [speed, setSpeed] = useState<ResponseSpeed>(snapshot.speed);
 
   useEffect(() => {
+    if (popRef.current) popRef.current.scrollTop = 0;
     const frame = window.requestAnimationFrame(() => {
       // A pointer-opened menu must not take focus away from the active IME.
       // Keyboard-opened menus still receive the normal initial focus.
@@ -154,10 +150,11 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       closeChatConfiguration(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
+      event.stopPropagation();
       if (view === 'main') closeChatConfiguration();
-      else setView('main');
+      else setView(view === 'settings' ? 'main' : settingsParent);
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -165,7 +162,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [view]);
+  }, [settingsParent, view]);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     setEffort(nextEffort);
@@ -187,7 +184,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   return (
     <div
       ref={popRef}
-      className="chat-config-pop"
+      className={`chat-config-pop${view === 'main' ? ' chat-config-picker' : ''}`}
       role="dialog"
       aria-label={i18n('chatconfig.title', 'Chat settings')}
       style={position}
@@ -196,12 +193,22 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
         <ModelPickerPanel
           providers={snapshot.providers}
           activeId={snapshot.activeId}
+          onPickModel={pickModel}
+          onOpenSettings={() => {
+            setOpenedSettings(true);
+            setView('settings');
+          }}
+        />
+      ) : null}
+      {view === 'settings' ? (
+        <ModelSettingsPanel
           effort={effort}
           speed={speed}
-          onPickModel={pickModel}
+          showEffort={activeCapabilities?.supportsEffort !== false}
+          onBack={back}
           onOpenEffort={() => setView('effort')}
           onOpenSpeed={() => setView('speed')}
-          onOpenSettings={openModelSettings}
+          onManageModels={openModelSettings}
         />
       ) : null}
       {view === 'effort' ? (
@@ -209,7 +216,8 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
           effort={effort}
           speed={speed}
           supportsInstant={activeCapabilities?.supportsInstant !== false}
-          onBack={() => setView('main')}
+          onBack={back}
+          backToSettings={settingsParent === 'settings'}
           onCommit={commitPreferences}
         />
       ) : null}
@@ -217,10 +225,11 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
         <SpeedPanel
           effort={effort}
           speed={speed}
-          onBack={() => setView('main')}
+          onBack={back}
+          backToSettings={settingsParent === 'settings'}
           onCommit={(nextEffort, nextSpeed) => {
             commitPreferences(nextEffort, nextSpeed);
-            setView('main');
+            setView(settingsParent);
           }}
         />
       ) : null}

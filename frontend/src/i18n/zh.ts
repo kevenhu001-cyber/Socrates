@@ -501,6 +501,7 @@ export const zh = {
   /* Composer "+" menu. */
   'composer.tools.heading': '添加到对话',
   'composer.tools.headingHint': '更多工具',
+  'composer.tools.back': '返回工具',
   'composer.tools.more': '更多工具',
   'composer.tools.less': '收起工具',
   'composer.tools.mobile': '工具',
@@ -699,6 +700,9 @@ export const zh = {
   /* P0.2 — 会话内查找（Ctrl-F） */
   'find.title': '在对话中查找',
   'find.placeholder': '在对话中查找…',
+  'find.loadingHistory': '正在查找更早的消息…',
+  'find.partialHistory': '部分较早的消息不可用',
+  'find.noMatches': '无匹配',
   'sidebar.revokeShare': '× 撤销分享链接',
   'sidebar.createShareLink': '创建分享链接',
   'sidebar.textSize': '文字大小',
@@ -1119,6 +1123,8 @@ export const zh = {
   'chatconfig.models': '模型',
   'chatconfig.model': '模型',
   'chatconfig.backToModels': '返回模型列表',
+  'chatconfig.modelSettings': '模型设置',
+  'chatconfig.backToSettings': '返回模型设置',
   'chatconfig.noModels': '还没有可用模型',
   'chatconfig.effort': '思考强度',
   'chatconfig.speed': '速度',

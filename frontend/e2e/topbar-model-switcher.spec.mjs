@@ -35,6 +35,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('header is a 52px bar with the switcher at the top-left', async ({ page }) => {
+  await expect(page.locator('#topModelSwitcher')).toBeVisible();
   const g = await page.evaluate(() => {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     const bar = r('.top-bar');
@@ -112,20 +113,24 @@ test('phones switch models from the composer and keep the mode tabs centred', as
 
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#composerToolsBtn').click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
   const pop = page.locator('.chat-config-pop');
   await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toBeHidden();
   await page.locator('#composerToolsBtn').click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
   await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /Second model/ })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await pop.getByRole('button', { name: /速度/ }).click();
-  await pop.getByRole('button', { name: /返回模型列表.*速度/ }).click();
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
+  await pop.getByRole('button', { name: /^速度/ }).click();
+  await pop.getByRole('button', { name: /返回模型设置.*速度/ }).click();
+  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /Second model/ })).toBeVisible();
 });
 
@@ -139,7 +144,8 @@ test('switcher exposes the React model label and composer effort stays in sync',
 
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  await pop.locator('.chat-config-row:not([role="option"])').first().click();
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
+  await pop.getByRole('button', { name: /^思考强度/ }).click();
   const slider = pop.getByRole('slider');
   await slider.focus();
   await page.keyboard.press('End');
@@ -151,9 +157,12 @@ test('switcher exposes the React model label and composer effort stays in sync',
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#composerInputWrap [data-composer-control=effort]')).toBeVisible();
-  await expect(page.locator('#effortTrigger')).toContainText(/高|High/);
+  await expect(page.locator('#effortTrigger')).toContainText(model);
   expect(await page.evaluate(() => typeof window.syncEffortUI)).toBe('undefined');
   await page.locator('#effortTrigger').click();
+  await expect(pop.getByRole('option', { name: model })).toBeVisible();
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
+  await pop.getByRole('button', { name: /^思考强度/ }).click();
   await expect(pop.getByRole('slider')).toHaveAttribute('aria-valuetext', /高|High/);
 });
 
@@ -161,6 +170,7 @@ test('phone tools menu opens the model list directly', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#composerToolsBtn').click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page.locator('#composerToolsMenu [data-composer-action="model"]').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
@@ -175,6 +185,7 @@ test('phone model menu stays above the composer after a viewport resize', async 
   await page.locator('#composerRoot .rich-composer-editor').focus();
   const trigger = page.locator('#composerToolsBtn');
   await trigger.click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
   const pop = page.locator('.chat-config-pop');
   await pop.getByRole('button', { name: /返回模型列表/ }).click();
@@ -185,7 +196,12 @@ test('phone model menu stays above the composer after a viewport resize', async 
         const [a, b] = await Promise.all([trigger.boundingBox(), pop.boundingBox()]);
         if (!a || !b) return false;
         return (
-          b.y >= 0 && b.x >= 0 && b.x + b.width <= 391 && Math.abs(a.y - b.y - b.height - 8) <= 2
+          b.y >= 0 &&
+          b.x >= 12 &&
+          b.x + b.width <= 378 &&
+          b.width <= 304 &&
+          b.height <= height * 0.45 + 1 &&
+          Math.abs(a.y - b.y - b.height - 8) <= 2
         );
       })
       .toBe(true);
@@ -215,7 +231,7 @@ test('model menu uses canonical icons, visible divider and selected keyboard foc
   });
   expect(geometry.radius).toBe('12px');
   expect(geometry.divider).toBe(1);
-  expect(geometry.menuWidth).toBe(336);
+  expect(geometry.menuWidth).toBe(304);
   expect(geometry.selectedWidth).toBeGreaterThan((geometry.menuWidth ?? 0) - 24);
   expect(geometry.officialChevron).toBe('openai-apps-sdk');
   await expect(pop.locator('.chat-config-section-label')).toHaveText('模型');
@@ -236,14 +252,15 @@ test('speed panel returns to the models and focuses the saved speed when reopene
 }) => {
   await page.locator('#topModelSwitcher').press('Enter');
   const pop = page.locator('.chat-config-pop');
+  await pop.getByRole('button', { name: /^模型设置$/ }).click();
   const speed = pop.getByRole('button', { name: /^速度/ });
   await speed.press('Enter');
   await expect(pop.getByRole('option', { name: /^标准/ })).toBeFocused();
 
   await page.keyboard.press('Shift+Tab');
-  await expect(pop.getByRole('button', { name: /返回模型列表.*速度/ })).toBeFocused();
+  await expect(pop.getByRole('button', { name: /返回模型设置.*速度/ })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(pop.getByRole('option', { name: /First model/ })).toBeFocused();
+  await expect(pop.getByRole('button', { name: /返回模型列表/ })).toBeFocused();
 
   await speed.press('Enter');
   await pop.getByRole('option', { name: /^快速/ }).press('Enter');
@@ -276,7 +293,7 @@ test('large model lists support keyboard navigation and filtering by model ID', 
   await expect(first).toBeFocused();
   await first.press('End');
   await expect(pop.getByRole('option', { name: 'Provider 9' })).toBeFocused();
-  await expect(pop.getByRole('button', { name: /^速度/ })).toBeInViewport();
+  await expect(pop.getByRole('button', { name: /^模型设置$/ })).toBeInViewport();
 
   const search = pop.getByRole('searchbox');
   await search.fill('missing');

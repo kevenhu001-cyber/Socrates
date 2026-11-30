@@ -23,14 +23,14 @@ import { getAppMode, subscribeAppMode } from '../../config/providers.ts';
 import { useStore } from 'zustand';
 import { useIsChatStreaming } from '../useChatRuntime';
 import { VoiceSpectrum } from './VoiceSpectrum';
-import { useStoredReasoningEffort } from '../chat-configuration/useChatConfigurationLabels';
+import {
+  useActiveModelLabel,
+  useStoredReasoningEffort,
+} from '../chat-configuration/useChatConfigurationLabels';
 import {
   openChatConfiguration,
   useChatConfigurationSnapshot,
 } from '../chat-configuration/chatConfiguration.bridge';
-import { effortLabel } from '../chat-configuration/ChatConfigurationPanels';
-import { useProviderConfigStore } from '../../config/providerConfig.store';
-import { resolveEffectiveEffort } from '../../config/effectiveEffort';
 import { useVoiceInputStore } from '../../legacy/voiceInput.store.ts';
 import { voiceInputUnavailableReason } from '../../legacy/voiceInputAvailability.ts';
 
@@ -245,21 +245,19 @@ function buildComposerControls(opts: {
 }
 
 function useComposerEffortControl(phone: boolean) {
-  const storedEffort = useStoredReasoningEffort();
-  const capabilities = useProviderConfigStore(
-    (state) => state.providers.find((provider) => provider.id === state.activeId)?.capabilities,
-  );
-  const effort = resolveEffectiveEffort(storedEffort, capabilities);
+  const effort = useStoredReasoningEffort();
+  const model = useActiveModelLabel();
+  const caption = i18n('chatconfig.model', 'Model');
   const configuration = useChatConfigurationSnapshot();
-  return phone && capabilities?.supportsEffort !== false
+  return phone
     ? {
         visible: true,
-        caption: i18n('chatconfig.effort', 'Reasoning effort'),
-        value: effortLabel(effort),
+        caption,
+        value: model || caption,
         level: effort,
-        accessibilityLabel: `${i18n('chatconfig.effort', 'Reasoning effort')} · ${effortLabel(effort)}`,
+        accessibilityLabel: model ? `${caption} · ${model}` : caption,
         expanded: configuration.open && configuration.triggerId === 'effortTrigger',
-        onPress: () => openChatConfiguration(anchor('effortTrigger'), 'effort'),
+        onPress: () => openChatConfiguration(anchor('effortTrigger')),
       }
     : undefined;
 }

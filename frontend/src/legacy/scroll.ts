@@ -65,6 +65,9 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   resolvePromise: () => void;
   direction: number;
   startedAt: number;
+  followsBottom: boolean;
+  lastFrameAt: number;
+  idleSince: number;
   handle: number;
   cancelled: boolean;
   lastWrittenTop: number;
@@ -314,7 +317,7 @@ function shouldSnapScroll(
   return (
     reduced ||
     options.smooth === false ||
-    distance <= 24 ||
+    (distance <= 24 && !options.retarget) ||
     typeof requestAnimationFrame !== 'function' ||
     !!(injectedPlan && (injectedPlan.snap || !(injectedPlan.duration > 0)))
   );
@@ -384,6 +387,9 @@ function animateScroll(list: HTMLElement, config: ScrollSetup) {
     resolvePromise,
     direction: distance > 0 ? 1 : -1,
     startedAt: 0,
+    followsBottom: options.retarget === true,
+    lastFrameAt: 0,
+    idleSince: 0,
     handle: 0,
     cancelled: false,
     lastWrittenTop: startTop,
@@ -433,6 +439,18 @@ function advanceScrollAnimation(animation: ScrollAnimation, now: number) {
     animation.stop();
     return;
   }
+  if (animation.followsBottom) {
+    if (!advanceBottomFollow(animation, now)) return;
+  } else if (!advanceFixedGlide(animation, now)) {
+    return;
+  }
+  animation.handle = requestAnimationFrame((frameTime) =>
+    advanceScrollAnimation(animation, frameTime),
+  );
+}
+
+function advanceFixedGlide(animation: ScrollAnimation, now: number): boolean {
+  const { list } = animation;
   if (!animation.startedAt) animation.startedAt = now;
   const elapsed = now - animation.startedAt;
   if (elapsed >= animation.duration) {
@@ -442,14 +460,45 @@ function advanceScrollAnimation(animation: ScrollAnimation, now: number) {
       animation.owner,
     );
     animation.stop();
-    return;
+    return false;
   }
   const next = nextScrollPosition(animation, elapsed / animation.duration);
   writeScrollTop(list, next, animation.owner);
   animation.lastWrittenTop = list.scrollTop;
-  animation.handle = requestAnimationFrame((frameTime) =>
-    advanceScrollAnimation(animation, frameTime),
-  );
+  return true;
+}
+
+function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
+  const { list } = animation;
+  const current = list.scrollTop;
+  const remaining = animation.resolveTarget() - current;
+  const elapsed = animation.lastFrameAt ? Math.min(25, now - animation.lastFrameAt) : 16;
+  animation.lastFrameAt = now;
+  if (remaining > 1) {
+    /* Consecutive streamed lines feed the same motion. Bound catch-up per
+       frame so a delayed render or a newly expanded block cannot yank the reader. */
+    const step = Math.min(
+      remaining,
+      Math.max(1, remaining * (1 - Math.exp(-elapsed / 65))),
+      elapsed * 0.7,
+    );
+    if (!writeScrollTop(list, current + step, animation.owner)) {
+      animation.stop();
+      return false;
+    }
+    animation.lastWrittenTop = list.scrollTop;
+    animation.idleSince = 0;
+    return true;
+  }
+  if (remaining > 0) {
+    writeScrollTop(list, current + remaining, animation.owner);
+    animation.lastWrittenTop = list.scrollTop;
+  }
+  // Keep the live target for nearby chunks even after reaching the current bottom.
+  animation.idleSince ||= now;
+  if (now - animation.idleSince < 300) return true;
+  animation.stop();
+  return false;
 }
 
 function nextScrollPosition(animation: ScrollAnimation, progress: number) {

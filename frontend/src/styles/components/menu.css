@@ -60,14 +60,14 @@ body #composerToolsMenu.composer-tools-menu {
   box-sizing: border-box;
   position: fixed;
   z-index: var(--ui-z-popover);
-  width: 300px;
+  width: 272px;
   min-width: 0;
   max-width: calc(100vw - 24px);
-  max-height: min(72dvh, 560px);
+  max-height: min(55dvh, 380px);
   padding: var(--ui-menu-gutter);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block: var(--ui-menu-gutter);
+  scroll-padding-block: var(--ui-control-touch) var(--ui-menu-gutter);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-surface);
@@ -141,13 +141,28 @@ body #composerToolsMenu.composer-tools-menu {
   margin-inline-start: auto;
 }
 
-#composerToolsMenu .composer-tools-group-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+#composerToolsMenu .composer-tools-header {
+  position: sticky;
+  inset-block-start: calc(-1 * var(--ui-menu-gutter));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--ui-control-md);
+  gap: var(--ui-space-xs);
+  padding-inline-start: var(--ui-space-xs);
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+}
+#composerToolsMenu .composer-tools-close {
+  margin-inline-start: auto;
+}
+#composerToolsMenu .composer-tools-more {
+  color: var(--ui-text-secondary);
+}
+#composerToolsMenu .composer-tools-more > svg {
+  flex-shrink: 0;
 }
 
 #composerToolsMenu .composer-tools-section-label {
@@ -168,7 +183,7 @@ body #composerToolsMenu.composer-tools-menu {
   overscroll-behavior: contain;
   padding: var(--ui-menu-gutter);
   scroll-padding-block: var(--ui-menu-gutter);
-  background: var(--popover);
+  background: var(--ui-bg-surface);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
   box-shadow: var(--ui-shadow-menu);
@@ -186,17 +201,18 @@ body #composerToolsMenu.composer-tools-menu {
 
 .chat-config-section-label {
   flex: none;
-  padding: 8px 10px;
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-md);
-  font-weight: var(--ui-font-weight-semibold);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
   line-height: var(--ui-text-ui-line);
 }
 .chat-config-model-list {
-  min-height: var(--ui-control-touch);
+  min-height: var(--ui-control-sm);
   padding: 2px;
   overflow-y: auto;
   scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
 .chat-config-search {
   display: flex;
@@ -219,12 +235,6 @@ body #composerToolsMenu.composer-tools-menu {
   font: inherit;
   color: var(--ui-text-primary);
 }
-.chat-config-generation {
-  flex: none;
-  padding: 2px;
-  border-radius: var(--ui-radius-sidebar-row);
-  background: var(--ui-bg-control);
-}
 .chat-config-row {
   /* Rows read left to right — label column, then value / check at the end —
      as in every reference menu. The UiButton default centred its children,
@@ -238,7 +248,7 @@ body #composerToolsMenu.composer-tools-menu {
   min-height: var(--ui-control-touch);
   height: auto;
   white-space: normal;
-  padding: 8px 10px;
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   gap: 10px;
   border-radius: var(--ui-radius-sm);
   font-size: var(--ui-font-size-sm);
@@ -289,12 +299,6 @@ body #composerToolsMenu.composer-tools-menu {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
-  color: var(--ui-text-tertiary);
-}
-.chat-config-action-chevron {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
   color: var(--ui-text-tertiary);
 }
 .chat-config-check {
@@ -393,19 +397,39 @@ body #composerToolsMenu.composer-tools-menu {
   #composerToolsMenu .composer-tools-mobile-items {
     display: block;
   }
-  .composer-tools-plugins {
-    display: none;
-  }
-  /* One floating list, no grabber, no bottom sheet or tile grid. */
   body #composerToolsMenu.composer-tools-menu {
-    padding: var(--ui-step-75);
     border: 0;
-    border-radius: var(--ui-radius-composer-desktop);
-    background: var(--ui-bg-ask);
     box-shadow: var(--ui-shadow-popover);
   }
 
-  /* Mobile Rows List */
+  #composerToolsMenu .composer-tools-header :is(.composer-tools-close, .composer-tools-back) {
+    width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+  }
+  #composerToolsMenu .composer-tools-media {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--ui-space-xs);
+    margin-block: var(--ui-space-xs);
+    padding-block-end: var(--ui-space-sm);
+    border-block-end: 1px solid var(--ui-border-subtle);
+  }
+  #composerToolsMenu .composer-tools-media .composer-tools-item {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--ui-space-xs);
+    min-width: 0;
+    padding-inline: var(--ui-space-xs);
+  }
+  #composerToolsMenu .composer-tools-media .composer-tools-row-title {
+    font-size: var(--ui-font-size-xs);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  #composerToolsMenu .composer-tools-media .composer-tools-row-right:empty {
+    display: none;
+  }
   .composer-tools-mobile-list {
     display: flex;
     flex-direction: column;
@@ -494,7 +518,7 @@ body #composerToolsMenu.composer-tools-menu {
    Browsers without support keep the instant toggle. */
 body #composerToolsMenu.composer-tools-menu {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
   transform-origin: top left;
   transition:
     opacity var(--ui-duration-fast) var(--ui-ease-out),
@@ -503,15 +527,14 @@ body #composerToolsMenu.composer-tools-menu {
 }
 body #composerToolsMenu.composer-tools-menu.hidden {
   opacity: 0;
-  transform: translateY(var(--_ct-dir, -2px)) scale(var(--_ct-scale, var(--ui-overlay-enter-scale)));
+  transform: translateY(var(--_ct-dir, -2px));
 }
 body #composerToolsMenu.composer-tools-menu[data-menu-side='above'] {
   --_ct-dir: 2px;
   transform-origin: bottom left;
 }
 body #composerToolsMenu.composer-tools-menu[data-menu-side='sheet'] {
-  --_ct-dir: var(--ui-step-150);
-  --_ct-scale: 1;
+  --_ct-dir: var(--ui-space-xs);
   transform-origin: center bottom;
 }
 body
@@ -519,14 +542,12 @@ body
     [data-menu-side='mobile-below'],
     [data-menu-side='mobile-overlay']
   ) {
-  --_ct-scale: 1;
   transform-origin: center top;
 }
 @starting-style {
   body #composerToolsMenu.composer-tools-menu:not(.hidden) {
     opacity: 0;
-    transform: translateY(var(--_ct-dir, -2px))
-      scale(var(--_ct-scale, var(--ui-overlay-enter-scale)));
+    transform: translateY(var(--_ct-dir, -2px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -38,17 +38,13 @@ for (const [label, model, viewport, lang] of [
     await waitForAppShell(page);
     const openEffort = async () => {
       const pop = page.locator('.chat-config-pop');
-      if (label === 'desktop') {
-        await page.locator('#topModelSwitcher').click();
-        await pop
-          .getByRole('button', { name: lang === 'zh' ? /思考强度/ : /Reasoning effort/ })
-          .click();
-      } else {
-        await page.locator('#composerRoot .rich-composer-editor').focus();
-        await page.locator('#composerToolsBtn').click();
-        await page.locator('#composerToolsMenu [data-composer-action=reasoningEffort]').click();
-        await expect(pop.getByRole('slider')).toBeVisible();
-      }
+      await page.locator(label === 'desktop' ? '#topModelSwitcher' : '#effortTrigger').click();
+      await pop
+        .getByRole('button', { name: lang === 'zh' ? /^模型设置$/ : /^Model settings$/ })
+        .click();
+      await pop
+        .getByRole('button', { name: lang === 'zh' ? /^思考强度/ : /^Reasoning effort/ })
+        .click();
       return pop;
     };
     let pop = await openEffort();
@@ -142,7 +138,8 @@ test('Instant is not offered for a model that cannot switch thinking off', async
   await waitForAppShell(page);
   await page.locator('#topModelSwitcher').click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /Reasoning effort/ }).click();
+  await pop.getByRole('button', { name: /^Model settings$/ }).click();
+  await pop.getByRole('button', { name: /^Reasoning effort/ }).click();
   const instant = pop.locator('button[aria-pressed]');
   await expect(instant).toBeDisabled();
   await expect(instant).toContainText('always reasons');

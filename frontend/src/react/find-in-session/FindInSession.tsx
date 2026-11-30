@@ -1,6 +1,6 @@
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, KeyboardEvent } from 'react';
+import type { ChangeEvent, CompositionEvent, KeyboardEvent } from 'react';
 import type { Root } from 'react-dom/client';
 
 import {
@@ -11,16 +11,19 @@ import {
 import { closeFindInSession, findNext, findPrev, onFindInput } from './findInSession.actions';
 import { FIND_BAR_ID } from './findInSession.constants';
 import { FindInSessionControls } from './FindInSessionControls';
+import { i18n } from '../../ui/legacyI18n.ts';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
+import { useSessionStore } from '../../store/index.ts';
 import type { FindInSessionSnapshot } from './types';
 
 export function FindInSession() {
+  useLocaleRefresh();
+  const sessionId = useSessionStore((state) => state.currentSessionId);
+  const previousSessionId = useRef(sessionId);
   const [snapshot, setSnapshot] = useState<FindInSessionSnapshot>(getFindInSessionSnapshot);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLElement | null>(null);
-  /* The input value is local state: the bridge flushes on the next
-     animation frame, and a controlled value that lags behind the DOM makes
-     React restore the stale value after each keystroke — fast typing and
-     IME (pinyin) composition lost characters. */
+  // Keep the draft, including uncommitted IME text, separate from the query.
   const [inputValue, setInputValue] = useState(snapshot.query);
 
   useEffect(() => {
@@ -44,6 +47,12 @@ export function FindInSession() {
     el.classList.toggle('hidden', !snapshot.isOpen);
   }, [snapshot.isOpen]);
 
+  useEffect(() => {
+    if (previousSessionId.current === sessionId) return;
+    previousSessionId.current = sessionId;
+    if (getFindInSessionSnapshot().isOpen) closeFindInSession(false);
+  }, [sessionId]);
+
   /* The bar lives at body level, so it no longer disappears with the chat
      view. Dismiss it whenever the chat view is hidden (new chat, library,
      plugins, …) so it never floats over another page. */
@@ -52,7 +61,7 @@ export function FindInSession() {
     const chatView = document.getElementById('chatView');
     if (!chatView) return undefined;
     const sync = () => {
-      if (chatView.classList.contains('hidden')) closeFindInSession();
+      if (chatView.classList.contains('hidden')) closeFindInSession(false);
     };
     const observer = new MutationObserver(sync);
     observer.observe(chatView, { attributes: true, attributeFilter: ['class'] });
@@ -75,16 +84,22 @@ export function FindInSession() {
   }, [snapshot.isOpen]);
 
   const handleInput = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value);
-    onFindInput(e.target.value);
+    const value = e.target.value;
+    setInputValue(value);
+    if (!(e.nativeEvent as InputEvent).isComposing) onFindInput(value);
   }, []);
 
-  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
+  const handleCompositionEnd = useCallback((e: CompositionEvent<HTMLInputElement>) => {
+    onFindInput(e.currentTarget.value);
+  }, []);
+
+  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       closeFindInSession();
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && e.target === inputRef.current) {
       e.preventDefault();
       if (e.shiftKey) findPrev();
       else findNext();
@@ -103,17 +118,27 @@ export function FindInSession() {
     closeFindInSession();
   }, []);
 
-  const countLabel = snapshot.query
-    ? `${snapshot.matchCount > 0 ? snapshot.activeIndex + 1 : 0}/${snapshot.matchCount}`
+  const countLabel = snapshot.matchCount
+    ? `${snapshot.activeIndex + 1}/${snapshot.matchCount}`
     : '';
+  const status =
+    snapshot.historyStatus === 'loading'
+      ? i18n('find.loadingHistory', 'Checking earlier messages…')
+      : snapshot.historyStatus === 'partial'
+        ? i18n('find.partialHistory', 'Earlier messages unavailable')
+        : snapshot.query && !snapshot.matchCount
+          ? i18n('find.noMatches', 'No matches')
+          : '';
 
   return (
     <FindInSessionControls
       inputRef={inputRef}
       value={inputValue}
       countLabel={countLabel}
+      status={status}
       hasMatches={snapshot.matchCount > 0}
       onChange={handleInput}
+      onCompositionEnd={handleCompositionEnd}
       onKeyDown={handleKeyDown}
       onPrevious={handlePrev}
       onNext={handleNext}

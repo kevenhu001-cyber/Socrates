@@ -21,22 +21,20 @@ test('mobile composer groups tools and reflects the active tool', async ({ page 
   const menu = page.locator('#composerToolsMenu');
   await page.locator('#composerToolsBtn').click();
   await expect(menu).toBeVisible();
-  await expect(
-    menu.locator('.composer-tools-mobile-items .composer-tools-group-label').first(),
-  ).toContainText(/Add context|添加资料/);
+  await expect(menu.getByRole('group', { name: 'Add context' })).toBeVisible();
+  const panel = await menu.boundingBox();
+  expect(panel.height).toBeLessThan(844 * 0.56 + 1);
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]'),
   ).toBeVisible();
 
-  /* The plus menu carries no filter field any more: every action stays on
-     screen, so the roster never depends on a search box that is not there. */
-  await expect(menu.locator('.composer-tools-footer-search')).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Write or edit' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="write"]'),
   ).toBeVisible();
-  await expect(
-    menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]'),
-  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeFocused();
 
   await menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]').click();
   await expect(menu).toHaveClass(/hidden/);

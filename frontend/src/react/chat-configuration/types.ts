@@ -20,7 +20,7 @@ export interface ChatConfigurationAnchor {
   height: number;
 }
 
-export type ChatConfigurationView = 'main' | 'effort' | 'speed';
+export type ChatConfigurationView = 'main' | 'settings' | 'effort' | 'speed';
 
 export interface ChatConfigurationSnapshot {
   open: boolean;
@@ -30,8 +30,7 @@ export interface ChatConfigurationSnapshot {
   speed: ResponseSpeed;
   anchorRect: ChatConfigurationAnchor | null;
   triggerId: string | null;
-  /** Which panel the next open should land on. The model picker is the
-      default; the composer effort pill opens the effort panel directly. */
+  /** Which panel the next open should land on. The model list is the default. */
   initialView: ChatConfigurationView;
   revision: number;
 }

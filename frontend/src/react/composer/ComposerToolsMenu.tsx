@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
 
@@ -19,6 +19,9 @@ import { i18n } from './composerToolsMenuData';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { positionComposerToolsMenu } from './composerTools.position';
 import type { ComposerMode } from './types';
+import { Button } from '../ui/v3/button';
+import { Icon } from '../../legacy/Icon';
+import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 
 const MENU_ID = 'composerToolsMenu';
 
@@ -68,6 +71,7 @@ function useComposerToolsDismissalEffect(
   menuRef: RefObject<HTMLDivElement | null>,
   isOpen: boolean,
   triggerId: string | null,
+  back: (() => void) | null,
 ) {
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -83,11 +87,15 @@ function useComposerToolsDismissalEffect(
       closeComposerTools();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
       const trigger = triggerId ? document.getElementById(triggerId) : null;
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeComposerTools();
-        trigger?.focus({ preventScroll: true });
+        if (back) back();
+        else {
+          closeComposerTools();
+          trigger?.focus({ preventScroll: true });
+        }
         return;
       }
       const menu = menuRef.current;
@@ -99,7 +107,9 @@ function useComposerToolsDismissalEffect(
         return;
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
       const items = Array.from(
-        menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+        menu.querySelectorAll<HTMLButtonElement>(
+          '.composer-tools-item:not(:disabled), .composer-tools-plugin-item:not(:disabled)',
+        ),
       ).filter((item) => item.getClientRects().length > 0);
       if (!items.length) return;
       event.preventDefault();
@@ -120,7 +130,7 @@ function useComposerToolsDismissalEffect(
       document.removeEventListener('click', handleDocumentClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, triggerId, menuRef]);
+  }, [back, isOpen, triggerId, menuRef]);
 }
 
 function ComposerToolsMenu() {
@@ -128,6 +138,14 @@ function ComposerToolsMenu() {
   const snapshot = useComposerToolsSnapshot();
   const { pick } = useComposerToolsDispatch();
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const [moreRevision, setMoreRevision] = useState<number | null>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const more =
+    moreRevision === snapshot.revision ||
+    (!snapshot.isOpen && moreRevision === snapshot.revision - 1);
+  const heading = more
+    ? i18n('composer.tools.headingHint', 'More tools')
+    : i18n('composer.tools.heading', 'Add to chat');
   const selectionSnapshot = useComposerPluginSelectionSnapshot();
   const selectedPluginCount = snapshot.mode ? selectionSnapshot[snapshot.mode].length : 0;
   const activeKey =
@@ -144,7 +162,39 @@ function ComposerToolsMenu() {
     selectedPluginCount,
   );
 
-  useComposerToolsDismissalEffect(menuRef, snapshot.isOpen, snapshot.triggerId);
+  const showMain = useCallback(() => {
+    pendingFocus.current = '.composer-tools-more';
+    setMoreRevision(null);
+  }, []);
+  const showMore = () => {
+    pendingFocus.current = '.composer-tools-back';
+    setMoreRevision(snapshot.revision);
+  };
+  const closeAndRestore = () => {
+    closeComposerTools();
+    if (!hasMobileComposerFocus() && snapshot.triggerId) {
+      document.getElementById(snapshot.triggerId)?.focus({ preventScroll: true });
+    }
+  };
+  useComposerToolsDismissalEffect(
+    menuRef,
+    snapshot.isOpen,
+    snapshot.triggerId,
+    more ? showMain : null,
+  );
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || !snapshot.isOpen) return;
+    menu.scrollTop = 0;
+    const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
+    const target =
+      pendingFocus.current ?? (trigger?.matches(':focus-visible') ? '.composer-tools-close' : null);
+    pendingFocus.current = null;
+    if (target && !hasMobileComposerFocus()) {
+      menu.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    }
+  }, [more, snapshot.isOpen, snapshot.triggerId]);
 
   return (
     <>
@@ -158,15 +208,47 @@ function ComposerToolsMenu() {
         ref={menuRef}
         className={`composer-tools-menu${snapshot.isOpen ? '' : ' hidden'}`}
         role="menu"
-        aria-label={i18n('composer.tools.heading', 'Add to chat')}
+        aria-label={heading}
         aria-hidden={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >
+        <div className="composer-tools-header">
+          {more ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="composer-tools-back"
+              role="menuitem"
+              aria-label={i18n('composer.tools.back', 'Back to tools')}
+              onClick={(event) => {
+                event.stopPropagation();
+                showMain();
+              }}
+            >
+              <Icon name="chevronLeft" size={16} />
+            </Button>
+          ) : null}
+          <span>{heading}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="composer-tools-close"
+            role="menuitem"
+            aria-label={i18n('common.close', 'Close')}
+            onClick={closeAndRestore}
+          >
+            <Icon name="close" size={16} />
+          </Button>
+        </div>
         <ComposerToolMenuItems
           activeKey={activeKey}
           onPick={pick}
           isOpen={snapshot.isOpen}
           mode={snapshot.mode}
+          more={more}
+          onMore={showMore}
         />
       </div>
     </>

@@ -40,21 +40,26 @@ function providerHint(provider: ChatProviderOption): string {
   return i18n('chatconfig.modelHint.standard', 'Answers directly');
 }
 
-function BackToModels({
+function BackButton({
   label,
   onBack,
   initialFocus,
+  backToSettings,
 }: {
   label: string;
   onBack: () => void;
   initialFocus?: boolean;
+  backToSettings?: boolean;
 }) {
+  const destination = backToSettings
+    ? i18n('chatconfig.backToSettings', 'Back to model settings')
+    : i18n('chatconfig.backToModels', 'Back to model list');
   return (
     <UiButton
       type="button"
       className="chat-config-row chat-config-back press-tint"
       data-initial-focus={initialFocus}
-      aria-label={`${i18n('chatconfig.backToModels', 'Back to model list')} · ${label}`}
+      aria-label={`${destination} · ${label}`}
       onClick={onBack}
     >
       <Icon name="chevronLeft" size={18} />
@@ -66,22 +71,14 @@ function BackToModels({
 interface ModelPickerPanelProps {
   providers: ReadonlyArray<ChatProviderOption>;
   activeId: string;
-  effort: ReasoningEffort;
-  speed: ResponseSpeed;
   onPickModel: (id: string) => void;
-  onOpenEffort: () => void;
-  onOpenSpeed: () => void;
   onOpenSettings: () => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
-  effort,
-  speed,
   onPickModel,
-  onOpenEffort,
-  onOpenSpeed,
   onOpenSettings,
 }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
@@ -172,55 +169,94 @@ export function ModelPickerPanel({
         ) : null}
       </div>
       <div className="chat-config-divider" />
-      <div className="chat-config-generation">
-        <UiButton
-          type="button"
-          className="chat-config-row chat-config-action-row press-tint"
-          onClick={onOpenEffort}
-        >
-          <span className="chat-config-row-lead" aria-hidden="true">
-            <Icon name="sliders" size={18} />
-          </span>
-          <span className="chat-config-row-copy">
-            <strong>{i18n('chatconfig.effort', 'Reasoning effort')}</strong>
-          </span>
-          <span className="chat-config-value">
-            {effortLabel(effort)}
-            <Icon name="chevronRight" size={16} />
-          </span>
-        </UiButton>
-        <UiButton
-          type="button"
-          className="chat-config-row chat-config-action-row press-tint"
-          onClick={onOpenSpeed}
-        >
-          <span className="chat-config-row-lead" aria-hidden="true">
-            <Icon name="clock" size={18} />
-          </span>
-          <span className="chat-config-row-copy">
-            <strong>{i18n('chatconfig.speed', 'Speed')}</strong>
-          </span>
-          <span className="chat-config-value">
-            {speedLabel(speed)}
-            <Icon name="chevronRight" size={16} />
-          </span>
-        </UiButton>
-      </div>
-      <div className="chat-config-divider" />
-      <UiButton
-        type="button"
-        className="chat-config-row chat-config-action-row press-tint"
-        data-initial-focus={!providers.length || undefined}
+      <SettingsRow
+        icon="sliders"
+        label={i18n('chatconfig.modelSettings', 'Model settings')}
         onClick={onOpenSettings}
-      >
-        <span className="chat-config-row-lead" aria-hidden="true">
-          <Icon name="gear" size={18} />
-        </span>
-        <span className="chat-config-row-copy">
-          <strong>{i18n('chatconfig.manageModels', 'Manage models')}</strong>
-        </span>
-        <Icon name="chevronRight" size={16} className="chat-config-action-chevron" />
-      </UiButton>
+        initialFocus={!providers.length}
+      />
+    </>
+  );
+}
+
+function SettingsRow({
+  icon,
+  label,
+  value,
+  onClick,
+  initialFocus,
+}: {
+  icon: 'sliders' | 'clock' | 'gear';
+  label: string;
+  value?: string;
+  onClick: () => void;
+  initialFocus?: boolean;
+}) {
+  return (
+    <UiButton
+      type="button"
+      className="chat-config-row chat-config-action-row press-tint"
+      data-initial-focus={initialFocus || undefined}
+      onClick={onClick}
+    >
+      <span className="chat-config-row-lead" aria-hidden="true">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="chat-config-row-copy">
+        <strong>{label}</strong>
+      </span>
+      <span className="chat-config-value">
+        {value}
+        <Icon name="chevronRight" size={16} />
+      </span>
+    </UiButton>
+  );
+}
+
+export function ModelSettingsPanel({
+  effort,
+  speed,
+  showEffort,
+  onBack,
+  onOpenEffort,
+  onOpenSpeed,
+  onManageModels,
+}: {
+  effort: ReasoningEffort;
+  speed: ResponseSpeed;
+  showEffort: boolean;
+  onBack: () => void;
+  onOpenEffort: () => void;
+  onOpenSpeed: () => void;
+  onManageModels: () => void;
+}) {
+  return (
+    <>
+      <BackButton
+        label={i18n('chatconfig.modelSettings', 'Model settings')}
+        onBack={onBack}
+        initialFocus
+      />
+      {showEffort ? (
+        <SettingsRow
+          icon="sliders"
+          label={i18n('chatconfig.effort', 'Reasoning effort')}
+          value={effortLabel(effort)}
+          onClick={onOpenEffort}
+        />
+      ) : null}
+      <SettingsRow
+        icon="clock"
+        label={i18n('chatconfig.speed', 'Speed')}
+        value={speedLabel(speed)}
+        onClick={onOpenSpeed}
+      />
+      <div className="chat-config-divider" />
+      <SettingsRow
+        icon="gear"
+        label={i18n('chatconfig.manageModels', 'Manage models')}
+        onClick={onManageModels}
+      />
     </>
   );
 }
@@ -230,6 +266,7 @@ interface EffortPanelProps {
   speed: ResponseSpeed;
   /** False when the active model cannot switch thinking off. */
   supportsInstant?: boolean;
+  backToSettings: boolean;
   onBack: () => void;
   onCommit: (effort: ReasoningEffort, speed: ResponseSpeed) => void;
 }
@@ -238,6 +275,7 @@ export function EffortPanel({
   effort,
   speed,
   supportsInstant = true,
+  backToSettings,
   onBack,
   onCommit,
 }: EffortPanelProps) {
@@ -248,7 +286,12 @@ export function EffortPanel({
   const sliderIndex = stops.indexOf(effort);
   return (
     <>
-      <BackToModels label={effortLabel(effort)} onBack={onBack} initialFocus />
+      <BackButton
+        label={i18n('chatconfig.effort', 'Reasoning effort')}
+        onBack={onBack}
+        backToSettings={backToSettings}
+        initialFocus
+      />
       <UiButton
         type="button"
         className="chat-config-row press-tint"
@@ -300,17 +343,18 @@ export function EffortPanel({
 interface SpeedPanelProps {
   effort: ReasoningEffort;
   speed: ResponseSpeed;
+  backToSettings: boolean;
   onBack: () => void;
   onCommit: (effort: ReasoningEffort, speed: ResponseSpeed) => void;
 }
 
 const SPEED_OPTIONS: ResponseSpeed[] = ['standard', 'fast'];
 
-export function SpeedPanel({ effort, speed, onBack, onCommit }: SpeedPanelProps) {
+export function SpeedPanel({ effort, speed, backToSettings, onBack, onCommit }: SpeedPanelProps) {
   const title = i18n('chatconfig.speed', 'Speed');
   return (
     <>
-      <BackToModels label={title} onBack={onBack} />
+      <BackButton label={title} onBack={onBack} backToSettings={backToSettings} />
       <div role="listbox" aria-label={title}>
         {SPEED_OPTIONS.map((option) => (
           <UiButton

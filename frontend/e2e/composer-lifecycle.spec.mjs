@@ -19,6 +19,7 @@ test('one editor retains per-surface drafts and workflow tokens, then resets bot
   await expect(editor).toBeVisible();
   await editor.fill('topic draft');
   await plus.click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await writeAction.click();
   await expect(editor.locator('.composer-extension-token')).toHaveCount(1);
   await page.evaluate(() => {
@@ -32,6 +33,7 @@ test('one editor retains per-surface drafts and workflow tokens, then resets bot
   await expect(editor.locator('.composer-extension-token')).toHaveCount(1);
   await editor.fill('chat draft');
   await plus.click();
+  await page.locator('#composerToolsMenu .composer-tools-more').click();
   await writeAction.click();
   await expect(editor.locator('.composer-extension-token')).toHaveCount(1);
 
