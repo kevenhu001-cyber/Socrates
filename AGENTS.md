@@ -69,6 +69,10 @@ them — those files are dated snapshots, not current state.
 ## Boundaries and risk routes
 
 - Do not commit generated `dist/`, test reports, screenshots, secrets, or deployment state.
+- Keep credentials out of diagnostic tool output. For process inspection, select only safe fields,
+  for example `ps -eo pid,ppid,etime,pcpu,rss,comm`. Avoid full command lines, process environments,
+  shell tracing and raw dumps of credentials, request headers or secret-bearing config. When an
+  inspection needs protected data, print only allowlisted fields or presence checks at the source.
 - Treat `frontend/src/main.ts` (it composes extracted modules, and `batchStorage.ts` must remain its
   first side-effect import), `server/src/app.ts`, `server/src/boot/`, auth, migrations and
   `deploy.sh` as high-churn or high-impact surfaces. Prefer extracted modules and add focused

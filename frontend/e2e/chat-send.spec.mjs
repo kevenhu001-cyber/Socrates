@@ -6,6 +6,87 @@ import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { readHistory } from './_history-reader.mjs';
+import { completeFrame, prepareChatWorkbench, textFrame } from './_chat-workbench.mjs';
+
+test('a new conversation is saved once before its first model request', async ({ page }) => {
+  await mockAuthedApp(page);
+  const saves = [];
+  let atStreamStart;
+  await page.route(/\/api\/(?:v2\/)?sessions(?:\?|$)/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { id } = route.request().postDataJSON();
+    saves.push(id);
+    return route.fulfill({ json: { id } });
+  });
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) => {
+    atStreamStart = {
+      saves: [...saves],
+      sessionId: route.request().postDataJSON().sessionId,
+    };
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: textFrame('First answer.') + completeFrame(),
+    });
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const input = page.locator('#composerRoot .rich-composer-editor');
+  await input.fill('Start a new conversation.');
+  await input.press('Enter');
+
+  await expect(page.locator('#msgList .msg.assistant').last()).toContainText('First answer.');
+  const sessionId = await page.evaluate(
+    () => window.__socratesTestState.session().currentSessionId,
+  );
+  expect(sessionId).toBeTruthy();
+  expect(atStreamStart).toEqual({ saves: [sessionId], sessionId });
+});
+
+test('a linked follow-up retrieves the page while saving and waits for both before streaming', async ({
+  page,
+}) => {
+  await prepareChatWorkbench(page);
+  let releaseSave;
+  const heldSave = new Promise((resolve) => {
+    releaseSave = resolve;
+  });
+  let saveStarted = false;
+  let streamedPrompt;
+  await page.route(/\/api\/(?:v2\/)?sessions(?:\?|$)/, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    saveStarted = true;
+    await heldSave;
+    return route.fulfill({ json: { id: route.request().postDataJSON().id } });
+  });
+  await page.route(/\/api\/(?:v2\/)?fetch-batch(?:\?|$)/, (route) =>
+    route.fulfill({ json: { results: [{ ok: true, content: 'Fixture page text' }] } }),
+  );
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) => {
+    streamedPrompt = route.request().postDataJSON().messages.at(-1).content;
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: textFrame('Summary of the page.') + completeFrame(),
+    });
+  });
+
+  const pageRetrieved = page.waitForResponse(/\/api\/(?:v2\/)?fetch-batch(?:\?|$)/);
+  try {
+    await page
+      .locator('#composerRoot .rich-composer-editor')
+      .fill('Summarize https://example.test/');
+    await page.locator('#composerPrimaryBtn').click();
+    expect((await pageRetrieved).ok()).toBe(true);
+    await expect.poll(() => saveStarted).toBe(true);
+    expect(streamedPrompt).toBeUndefined();
+  } finally {
+    releaseSave();
+  }
+
+  await expect(page.locator('#msgList .msg.assistant').last()).toContainText(
+    'Summary of the page.',
+  );
+  expect(streamedPrompt).toContain('Fixture page text');
+});
 
 test('clicking send mounts a streaming bubble or surfaces a notice without throwing', async ({
   page,

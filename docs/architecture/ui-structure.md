@@ -57,8 +57,8 @@ index.html                         静态 shell / 挂载宿主 / CSP
   （`e2e/zz-ui-repro.spec.mjs` 直接调用，`e2e/storage-bootstrap.spec.mjs` 断言它不存在）。
 - `chat/` 不依赖 React 实现；共享类型可来自 `react/types/`，宿主状态与展示模型留在 ui。
   不通过新增 re-export shim 延长旧路径寿命。
-- 首轮发送时预先创建的 streaming placeholder controller 暂存于 `chat/turnState.ts`，由 `askChatTurn()`
-  一次性领取，新会话与全量 turn reset 时清空；不再用 `window.__socratesSyncCtl` 跨模块转交。
+- 首轮发送将预先创建的 streaming placeholder controller 直接传给 `askChatTurn()`。
+  等待附件或加载流式模块后，先确认仍在原会话，再写入消息或开始发送。
 - 当前流式请求或链接页准备阶段的取消回调存于 `turnState.activeChatAbort`；流 attempt 与 session / app
   生命周期从同一模块状态读写，流结束时仍按回调身份清理，旧流不会清掉新流的取消入口。
 - Composer 的 draft、token、focus 操作由 `composer/controller.ts` 命名导出；侧栏 OAuth 恢复与创建助手入口

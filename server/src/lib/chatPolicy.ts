@@ -260,7 +260,6 @@ function findClientBlockSpan(text: string): BlockSpan | null {
       ? context
       : null;
   const last = adjacentContext ?? first;
-  if (!first || !last) return null;
   let start = first.start;
   /* Absorb the blank line in front of the first block, so the refreshed
      blocks land in exactly the same place as the frozen ones. */
@@ -270,12 +269,30 @@ function findClientBlockSpan(text: string): BlockSpan | null {
   return { start, end: last.end };
 }
 
-/** The client blocks of an assembled prompt, in their wire format and in
- *  their original order, so a refresh can keep them when the client sent
- *  no system prefix this turn. */
-function captureClientBlocks(text: string): string {
-  const span = findClientBlockSpan(text);
-  return span ? text.slice(span.start, span.end) : '';
+/** Take only the scoped context next to the core policy. A snapshot can
+ * still supply this block when an older client sends no system messages. */
+export function extractClientContext(systemPrompt: string): { prompt: string; context: string } {
+  const region = findServerPolicyRegion(systemPrompt);
+  if (!region) return { prompt: systemPrompt, context: '' };
+  const tail = systemPrompt.slice(region.end);
+  const clientSpan = findClientBlockSpan(tail);
+  if (!clientSpan) return { prompt: systemPrompt, context: '' };
+  const block = findBlock(
+    tail.slice(0, clientSpan.end),
+    CLIENT_CONTEXT_BLOCK_OPEN,
+    CLIENT_CONTEXT_BLOCK_CLOSE,
+  );
+  if (!block || !tail.startsWith(BLANK_LINE, block.start - BLANK_LINE.length)) {
+    return { prompt: systemPrompt, context: '' };
+  }
+  const from = region.end + block.start;
+  const to = region.end + block.end;
+  return {
+    prompt: systemPrompt.slice(0, from - BLANK_LINE.length) + systemPrompt.slice(to),
+    context: systemPrompt
+      .slice(from + CLIENT_CONTEXT_BLOCK_OPEN.length, to - CLIENT_CONTEXT_BLOCK_CLOSE.length)
+      .trim(),
+  };
 }
 
 /* the high-effort depth directive used
@@ -378,8 +395,8 @@ export function refreshServerPrompt(
   if (!region) return systemPrompt;
   const head = systemPrompt.slice(0, region.start);
   const tail = systemPrompt.slice(region.end);
-  const frozenBlocks = captureClientBlocks(tail);
   const span = findClientBlockSpan(tail);
+  const frozenBlocks = span ? tail.slice(span.start, span.end) : '';
   /* The blocks sit directly behind the policy, separated by a blank line.
      The span covers both of them, blank line included, so the refreshed
      blocks land in exactly the same place as the frozen ones. */

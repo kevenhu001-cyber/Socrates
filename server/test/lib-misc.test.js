@@ -22,6 +22,28 @@ import { shouldUseSharedDomain, SHARED_COOKIE_DOMAIN } from '../src/lib/cookieEn
 import { isMultimodalProvider } from '../src/lib/multimodal.js';
 
 import { safeUrl, sanitizeLogValue, stripQuery } from '../src/lib/logRedaction.js';
+import { logger } from '../src/lib/logger.js';
+
+test('structured logs redact nested arrays, child bindings and process diagnostics', (t) => {
+  const write = t.mock.method(process.stderr, 'write', () => true);
+  let line;
+  try {
+    logger.child({ 'x-figma-token': 'fixture-token' }).warn('process_check', {
+      workers: [{ 'figma-api-key': 'fixture-key', pid: 42, argv: ['fixture-command'] }],
+      env: { TOKEN: 'fixture-env' },
+    });
+    line = write.mock.calls[0].arguments[0];
+  } finally {
+    write.mock.restore();
+  }
+  const record = JSON.parse(line);
+  assert.equal(record.msg, 'process_check');
+  assert.equal(record['x-figma-token'], '[REDACTED]');
+  assert.deepEqual(record.extra, {
+    workers: [{ 'figma-api-key': '[REDACTED]', pid: 42, argv: '[REDACTED]' }],
+    env: '[REDACTED]',
+  });
+});
 
 /* ── cookieEnv ────────────────────────────────────────────────── */
 

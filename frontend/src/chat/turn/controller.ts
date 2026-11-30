@@ -21,7 +21,7 @@ import { isImportLoadError } from '../../util/retryImport.ts';
 import { showToast } from '../../legacy/toast.ts';
 import { learningTurnOptions } from '../../tutor/learningModeState.ts';
 import { buildChatTurnMessages } from './prompt.ts';
-import { prepareTurnPageContext } from './pageContext.ts';
+import { applyTurnPageContext, prepareTurnPageContext } from './pageContext.ts';
 
 /** Max tokens stays omitted so the backend uses the active model's limit. */
 const MAX_TOKENS_CHAT: undefined = undefined;
@@ -44,15 +44,6 @@ function addAnchoredAssistant(text: string): string {
   const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
   scheduleTurnToTopForMessage(list, clientId);
   return clientId;
-}
-
-function claimPrecreatedController(
-  explicit?: StreamingTurnController | null,
-): StreamingTurnController | null {
-  if (explicit) return explicit;
-  const controller = turnState.pendingFirstTurnController;
-  turnState.pendingFirstTurnController = null;
-  return controller;
 }
 
 function consumePendingContent(hasOverride: boolean, override: unknown): unknown {
@@ -239,13 +230,14 @@ export async function askChatTurn(
   precreatedController?: StreamingTurnController | null,
 ): Promise<void> {
   const ownerSessionId = sessionStore.getState().currentSessionId;
-  const precreated = claimPrecreatedController(precreatedController);
+  const precreated = precreatedController ?? null;
   cancelActiveTurn('superseded', precreated);
   const pendingContent = consumePendingContent(arguments.length > 1, pendingOverride);
   const retryTurn = () => askChatTurn(userText, pendingContent);
 
   if (!hasUsableActive()) {
     showNoProviderReply(userText, precreated);
+    saveCurrentSession();
     return;
   }
   if (offlineGuard()) {
@@ -263,7 +255,23 @@ export async function askChatTurn(
   const isCancelled = () => turnWasCancelled(ownerSessionId, controller);
   if (isCancelled()) return;
 
-  const saved = await ensureSessionSavedBeforeStream();
+  // Only the model request needs both the persisted session and the page content.
+  const pagePreparation = new AbortController();
+  const save = ensureSessionSavedBeforeStream(ownerSessionId, isCancelled).then(
+    (saved) => {
+      if (!saved.ok) pagePreparation.abort();
+      return saved;
+    },
+    (error: unknown) => {
+      pagePreparation.abort();
+      throw error;
+    },
+  );
+  const [saved, pageContext] = await Promise.all([
+    save,
+    prepareTurnPageContext(userMessage, pagePreparation),
+  ]);
+  if (isCancelled()) return;
   if (!saved.ok) {
     controller.replaceWithError(
       i18n('session.saveBeforeStreamFailed', 'Could not save this conversation yet. Please retry.'),
@@ -272,8 +280,9 @@ export async function askChatTurn(
     return;
   }
 
-  const pageContext = await prepareTurnPageContext(userMessage, isCancelled);
-  if (!pageContext || isCancelled()) return;
+  if (!pageContext) return;
+  applyTurnPageContext(userMessage, pageContext);
+  if (isCancelled()) return;
   const messages = buildChatTurnMessages({
     userText,
     topic,

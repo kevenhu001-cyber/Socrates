@@ -1,5 +1,6 @@
 /* Re-attach detached chat turns after reload or reconnect. The session loader
  * owns when this runs; this module owns pending-turn transport and replay. */
+import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
 import { sessionBridge, updateSessionMessage } from '../store/index.ts';
 import { quietTurn } from '../chat/turn/ui.ts';
 import { buildUserContentParts } from '../chat/history.ts';
@@ -115,7 +116,7 @@ function restoreCompletedTurn(
         updateSessionMessage(index, clientId, {
           reasoningContent: turn.fullReasoning ?? null,
           toolCalls: turn.toolCalls ?? [],
-          turnRuntime: turn.turnRuntime ?? null,
+          turnRuntime: normalizeTurnRuntime(turn.turnRuntime),
         });
       }
       try {

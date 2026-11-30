@@ -78,6 +78,21 @@ after(async () => {
 });
 
 test(
+  'an invalid request returns JSON before the SSE stream starts',
+  { skip: !enabled },
+  async () => {
+    const response = await fetch(`${server.url}/api/chat/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `sid=${sid}` },
+      body: JSON.stringify({ messages: [] }),
+    });
+    assert.equal(response.status, 400);
+    assert.match(response.headers.get('content-type'), /^application\/json/);
+    assert.equal((await response.json()).code, 'INVALID_REQUEST');
+  },
+);
+
+test(
   'a deterministic prelude rejection reaches the client with its real status and code',
   { skip: !enabled },
   async () => {

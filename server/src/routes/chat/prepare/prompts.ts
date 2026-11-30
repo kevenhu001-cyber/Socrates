@@ -8,9 +8,24 @@
 import {
   appendServerPolicy,
   escapePromptControlText,
+  extractClientContext,
   FINAL_OUTPUT_CONSTRAINTS_MARKER,
+  insertResponseTypography,
+  refreshServerPrompt,
+  refreshSnapshotBlock,
+  type ServerPromptRefresh,
 } from '../../../lib/chatPolicy.js';
-import { getCodeInterpreterPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
+import {
+  appendTurnContext,
+  MEMORY_CONTEXT_MARKER,
+  type splitPromptContext,
+} from '../../../lib/chatPromptContext.js';
+import { getCodeInterpreterPrompt } from '../../../lib/prompts.js';
+import {
+  classifyClientSystemMessages,
+  hasClientSystemPrefix,
+  renderClientBlocks,
+} from './clientSystem.js';
 import { MAX_VISUALIZATION_POINTS } from '../../../services/visualization.js';
 import { getDb } from '../../../db/index.js';
 import { artifacts, sessions } from '../../../db/schema/index.js';
@@ -18,16 +33,8 @@ import { and, eq } from 'drizzle-orm';
 import { NotFound } from '../../../lib/errors.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 
-export const TEACHER_MODE_MARKER = '[Server policy: teacher-mode]';
+const TEACHER_MODE_MARKER = '[Server policy: teacher-mode]';
 
-/* every context step below is split into a `resolve…`
-   half (the I/O: DB reads, embedding call, prompt file) and the
-   appendServerPolicy half that folds its text into the system message.
-   prepareChatRequest runs the resolve halves concurrently and applies them in
-   the documented order, so the assembled prompt is byte-identical to the old
-   one-after-another chain while the first token waits for the slowest step
-   instead of the sum of all of them. The append… wrappers keep the original
-   call shape for other callers and tests. */
 export interface PolicyBlock {
   marker: string;
   prompt: string | null;
@@ -40,23 +47,13 @@ export function applyPolicyBlock(
   return block ? appendServerPolicy(messages, block.marker, block.prompt) : messages;
 }
 
-export async function appendAssistantInstructions(
-  messages: ProviderMessage[],
-  assistantId: string | undefined,
-  sessionId: string | undefined,
-  userId: string | undefined,
-): Promise<ProviderMessage[]> {
-  return applyPolicyBlock(
-    messages,
-    await resolveAssistantInstructions(assistantId, sessionId, userId),
-  );
-}
+const ASSISTANT_MARKER = '[User-selected assistant]';
 
 export async function resolveAssistantInstructions(
   assistantId: string | undefined,
   sessionId: string | undefined,
   userId: string | undefined,
-): Promise<PolicyBlock | null> {
+): Promise<string | null> {
   if (!userId) return null;
   let selectedId = assistantId;
   if (!selectedId && sessionId) {
@@ -82,23 +79,50 @@ export async function resolveAssistantInstructions(
   if (!assistant) throw new NotFound('Assistant not found');
   try {
     const config = JSON.parse(assistant.source) as { instructions?: string };
-    return {
-      marker: '[User-selected assistant]',
-      prompt: escapePromptControlText(String(config.instructions || '').slice(0, 12000)),
-    };
+    return escapePromptControlText(String(config.instructions || '').slice(0, 12000));
   } catch {
     return null;
   }
 }
 
-/* Server-owned mode prompts are appended to the canonical first system
-   message. Keeping one authoritative system message prevents client-supplied
-   system blocks from interleaving with or outranking server tool policy. */
-export async function prependTeacherModePrompt(
-  messages: ProviderMessage[],
-): Promise<ProviderMessage[]> {
-  const prompt = await getTeacherModePrompt();
-  return appendServerPolicy(messages, TEACHER_MODE_MARKER, prompt);
+/** Refresh the immutable snapshot for this turn. Keeping changing data
+ * beside the user's question leaves a longer identical upstream prefix. */
+export function composeChatTurnPrompt(
+  storedPrompt: string,
+  context: ReturnType<typeof splitPromptContext>,
+  options: {
+    reasoningEffort?: ServerPromptRefresh['reasoningEffort'];
+    teacherPrompt: string | null;
+    assistantPrompt: string | null;
+    recall: Array<string | null | undefined>;
+    learningTurn?: string | null;
+  },
+): { systemPrompt: string; conversation: ProviderMessage[] } {
+  const clientBlocks = hasClientSystemPrefix(context.initialization)
+    ? renderClientBlocks(classifyClientSystemMessages(context.initialization))
+    : undefined;
+  let prompt = refreshServerPrompt(storedPrompt, {
+    clientBlocks,
+    reasoningEffort: options.reasoningEffort,
+  });
+  let clientContext = '';
+  if (context.conversation.some((message) => message.role === 'user')) {
+    const extracted = extractClientContext(prompt);
+    prompt = extracted.prompt;
+    clientContext = extracted.context;
+  }
+  prompt = refreshSnapshotBlock(prompt, TEACHER_MODE_MARKER, options.teacherPrompt);
+  prompt = refreshSnapshotBlock(prompt, ASSISTANT_MARKER, options.assistantPrompt);
+  prompt = refreshSnapshotBlock(prompt, MEMORY_CONTEXT_MARKER, null);
+  return {
+    systemPrompt: insertResponseTypography(prompt),
+    conversation: appendTurnContext(
+      context.conversation,
+      context.turnInstructions,
+      [clientContext, ...options.recall].filter(Boolean).join('\n\n') || null,
+      options.learningTurn,
+    ),
+  };
 }
 
 /* Some OpenAI-compatible providers truncate function descriptions. Keep a

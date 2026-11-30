@@ -12,6 +12,7 @@ import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { estimateTokens } from '../../../services/core/usageTracker.js';
 import { memoryQuery, rankMemoryTexts } from '../../../services/embeddings/memoryRanker.js';
 import { escapePromptControlText } from '../../../lib/chatPolicy.js';
+import { MEMORY_CONTEXT_MARKER } from '../../../lib/chatPromptContext.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { applyPolicyBlock, type PolicyBlock } from './prompts.js';
 
@@ -141,7 +142,6 @@ export async function resolveRagContext(
  * the active project's scope, newest first, char-budgeted, and labelled
  * untrusted background exactly like the RAG block. Failures degrade to
  * no injection; the chat turn never fails because recall failed. */
-export const MEMORY_CONTEXT_MARKER = '[Server context: saved-memories]';
 const MEMORY_MAX_ENTRIES = 50;
 const MEMORY_MAX_CHARS_PER_ENTRY = 500;
 const MEMORY_MAX_TOTAL_CHARS = 6000;

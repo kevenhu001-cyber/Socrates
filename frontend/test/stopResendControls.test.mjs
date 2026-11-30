@@ -135,7 +135,6 @@ test('leaving a session aborts the request and renderer once and releases local 
     },
   };
   turnState.activeChatCtl = renderer;
-  turnState.pendingFirstTurnController = renderer;
   turnState.activeChatAbort = abortPreparation;
   turnState.activePagePreparationAbort = abortPreparation;
   turnState.chatStreaming = true;
@@ -147,7 +146,6 @@ test('leaving a session aborts the request and renderer once and releases local 
 
   assert.deepEqual(calls, ['session-switch', 'renderer']);
   assert.equal(turnState.activeChatCtl, null);
-  assert.equal(turnState.pendingFirstTurnController, null);
   assert.equal(turnState.activeChatAbort, null);
   assert.equal(turnState.activePagePreparationAbort, null);
   assert.equal(turnState.chatStreaming, false);

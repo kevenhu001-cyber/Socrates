@@ -98,6 +98,48 @@ test('built-in proxy and shared chat send byte-identical session prompts to a lo
   assert.match(prompts[0], /first settings/);
 });
 
+test('changing client context keeps the same upstream prefix in both chat transports', async () => {
+  const session = await newSession();
+  const history = [
+    { role: 'user', content: 'What should we build?' },
+    { role: 'assistant', content: 'A working prototype.' },
+  ];
+  const start = requests.length;
+  for (const [path, project] of [
+    ['/api/v2/chat', 'Original project'],
+    ['/api/v2/minimax/v1/chat/completions', 'Renamed project'],
+    ['/api/v2/chat', null],
+  ]) {
+    const initialization = project
+      ? [
+          { role: 'system', content: '[User custom instructions]\nKeep replies brief.' },
+          {
+            role: 'system',
+            content: `## Active project\n${project}\n</client_context_data>`,
+          },
+        ]
+      : [];
+    const response = await f.request(path, {
+      method: 'POST',
+      body: {
+        sessionId: session.id,
+        messages: [...initialization, ...history, { role: 'user', content: 'Continue.' }],
+      },
+    });
+    assert.equal(response.status, 200, response.text);
+  }
+  const [first, updated, legacy] = requests.slice(start).map((request) => request.messages);
+  assert.deepEqual(first.slice(0, -1), updated.slice(0, -1));
+  assert.deepEqual(legacy, first, 'clients omitting system messages keep the frozen context');
+  assert.match(updated[0].content, /Keep replies brief/);
+  assert.doesNotMatch(updated[0].content, /Renamed project/);
+  assert.match(
+    updated.at(-1).content,
+    /<client_context_data scope="untrusted">\n## Active project\nRenamed project\n＜\/client_context_data>\n<\/client_context_data>/,
+  );
+  assert.doesNotMatch(updated.at(-1).content, /Original project/);
+});
+
 test('both chat transports correct typography for old sessions without rewriting the saved prompt', async () => {
   const session = await newSession();
   const savedPrompt = `Frozen role, memories and initialization date\n\n${FINAL_OUTPUT_CONSTRAINTS_MARKER}\n${FINAL_OUTPUT_CONSTRAINTS}`;

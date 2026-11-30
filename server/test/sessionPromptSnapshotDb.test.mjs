@@ -65,17 +65,7 @@ async function prepare(s, custom, user = owner, extra = {}) {
       ...extra,
     },
   };
-  const res = {
-    status(n) {
-      this.statusCode = n;
-      return this;
-    },
-    json(body) {
-      this.body = body;
-      return this;
-    },
-  };
-  return prepareChatRequest(req, res);
+  return prepareChatRequest(req);
 }
 
 test(
@@ -210,25 +200,17 @@ test(
       query: { sessionId: s.id },
       body: { messages: [{ role: 'user', content: 'continue' }] },
     };
-    const res = {
-      status() {
-        return this;
-      },
-      json() {
-        return this;
-      },
-    };
     /* The outbound system prompt is the frozen snapshot plus the server-owned
      typography rule (P_response-typography), so it is deliberately not
      byte-identical to the stored snapshot. What this test owns is that the
      query scope and the body scope resolve the SAME snapshot — not that the
      outbound prompt equals the stored bytes. */
-    const viaQuery = (await prepareChatRequest(req, res)).payload.messages[0].content;
+    const viaQuery = (await prepareChatRequest(req)).payload.messages[0].content;
     assert.ok(viaQuery.startsWith(frozen), viaQuery);
     assert.match(viaQuery, /\[Server policy: response-typography\]/);
     req.body.sessionId = s.id;
-    assert.equal((await prepareChatRequest(req, res)).payload.messages[0].content, viaQuery);
+    assert.equal((await prepareChatRequest(req)).payload.messages[0].content, viaQuery);
     req.body.sessionId = randomUUID();
-    await assert.rejects(() => prepareChatRequest(req, res), { status: 400 });
+    await assert.rejects(() => prepareChatRequest(req), { status: 400 });
   },
 );

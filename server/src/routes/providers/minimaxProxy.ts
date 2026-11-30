@@ -14,28 +14,20 @@ import { chatLimiter } from '../../middleware/rateLimit.js';
 import { sanitizeExtraBody } from '../../lib/sanitize.js';
 import { trackSseConnection, startSseKeepalive } from '../../lib/sse.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../lib/prompts.js';
-import { resolveAssistantInstructions, TEACHER_MODE_MARKER } from '../chat/prepare/prompts.js';
-import { resolveMemoryContext, MEMORY_CONTEXT_MARKER } from '../chat/prepare/context.js';
-import {
-  enforceServerSystemBoundary,
-  classifyClientSystemMessages,
-  renderClientBlocks,
-  hasClientSystemPrefix,
-} from '../chat/prepare/clientSystem.js';
+import { composeChatTurnPrompt, resolveAssistantInstructions } from '../chat/prepare/prompts.js';
+import { resolveMemoryContext } from '../chat/prepare/context.js';
+import { enforceServerSystemBoundary } from '../chat/prepare/clientSystem.js';
 import { transformMessagesForModel } from '../chat/prepare/wire.js';
 import { SSE_PRIME } from '../chat/prepare/sse.js';
 import {
   appendFinalOutputConstraints,
   injectUserContext,
   insertProviderIdentity,
-  insertResponseTypography,
-  refreshServerPrompt,
-  refreshSnapshotBlock,
 } from '../../lib/chatPolicy.js';
 import { isUuid } from '../../lib/validate.js';
 import { BadRequest } from '../../lib/errors.js';
 import { resolveSessionPromptOrAssemble } from '../../services/core/sessionPromptSnapshot.js';
-import { splitPromptContext, appendTurnContext } from '../../lib/chatPromptContext.js';
+import { splitPromptContext } from '../../lib/chatPromptContext.js';
 import { resolveContextBudget } from '../../lib/modelCapabilities.js';
 import { compressSessionMessages } from '../../services/embeddings/sessionCompressor.js';
 import { DEFAULT_MAX_TOKENS } from '../../services/core/llm/types.js';
@@ -115,8 +107,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
       sessionId,
       req.userId ?? undefined,
     );
-    for (const p of [memoryPromise, teacherPromise, assistantPromise]) p.catch(() => {});
-    const storedPrompt = await resolveSessionPromptOrAssemble(
+    const promptPromise = resolveSessionPromptOrAssemble(
       req.userId ?? undefined,
       sessionId,
       async () => {
@@ -126,42 +117,17 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
         return initialized[0].content as string;
       },
     );
-    /* the snapshot freezes turn 1's system
-       prefix. The server policy and the client's turn state (template
-       persona, tone preset, custom instructions) are re-derived on every
-       request, so a policy fix reaches the sessions that were created
-       before it and a template switched mid-session changes the persona.
-       The client re-sends its system prefix on every turn, so the blocks
-       can be classified again; a turn without one keeps the frozen
-       blocks. */
-    const clientBlocks = hasClientSystemPrefix(context.initialization)
-      ? renderClientBlocks(classifyClientSystemMessages(context.initialization))
-      : undefined;
-    const [memoryBlock, teacherPrompt, assistantBlock] = await Promise.all([
-      memoryPromise,
-      teacherPromise,
-      assistantPromise,
-    ]);
-    let refreshed = refreshServerPrompt(storedPrompt, {
-      clientBlocks,
-      reasoningEffort: reasoning_effort,
+    const [storedPrompt, memoryBlock, teacherPrompt, assistantPrompt, identity] = await Promise.all(
+      [promptPromise, memoryPromise, teacherPromise, assistantPromise, getBeagleSystemPrompt()],
+    );
+    const prompt = composeChatTurnPrompt(storedPrompt, context, {
+      reasoningEffort: reasoning_effort === 'high' ? 'high' : undefined,
+      teacherPrompt,
+      assistantPrompt,
+      recall: [memoryBlock?.prompt],
     });
-    refreshed = refreshSnapshotBlock(refreshed, TEACHER_MODE_MARKER, teacherPrompt);
-    refreshed = refreshSnapshotBlock(
-      refreshed,
-      '[User-selected assistant]',
-      assistantBlock?.prompt ?? null,
-    );
-    refreshed = refreshSnapshotBlock(refreshed, MEMORY_CONTEXT_MARKER, null);
-    const systemPrompt = insertProviderIdentity(
-      insertResponseTypography(refreshed),
-      await getBeagleSystemPrompt(),
-    );
-    let conversation = appendTurnContext(
-      context.conversation,
-      context.turnInstructions,
-      memoryBlock?.prompt ?? null,
-    );
+    const systemPrompt = insertProviderIdentity(prompt.systemPrompt, identity);
+    let conversation = prompt.conversation;
     const budget = resolveContextBudget(provider.model, {
       overrideTokens: Number(process.env.CHAT_CONTEXT_MAX_TOKENS),
       reserveTokens: typeof max_tokens === 'number' ? max_tokens : DEFAULT_MAX_TOKENS,

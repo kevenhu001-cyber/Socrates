@@ -6,7 +6,7 @@
  * patches its own row and asks for a throttled reconcile. See
  * session/recentsReconcile.ts.
  */
-import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
+import type { TurnRuntime } from '@socrates/contracts';
 import { dispatchSession, kbStore, sessionStore } from '../store/index.ts';
 import { isIncognitoOn } from '../app/lifecycle/incognitoState.ts';
 import { saveState, deletedSessionGuard } from './saveState.ts';
@@ -46,6 +46,7 @@ export interface SessionPostMessage extends MessageLike {
   reasoningContent: string | null;
   reasoningDurationSec: number | null;
   summary: unknown;
+  turnRuntime?: TurnRuntime | null;
   attachments: unknown[];
   toolCalls: unknown[];
 }
@@ -488,7 +489,9 @@ function captureSessionPayload(): SessionPostPayload {
         reasoningContent: m.reasoningContent || null,
         reasoningDurationSec: m.reasoningDurationSec || null,
         summary: m.summary || null,
-        turnRuntime: normalizeTurnRuntime(m.turnRuntime),
+        // Transcript ingress validates this snapshot. The save endpoint
+        // validates it again before writing to storage.
+        turnRuntime: m.turnRuntime ?? null,
         /* round-trip the inlined image dataUrl /
          * parsed text body so reloads restore thumbnails without a
          * re-upload. The server caps to 20 in sessions.js; we
@@ -544,7 +547,12 @@ function captureSessionPayload(): SessionPostPayload {
  * post the same bytes. Any real change (new message, edited html, retitled
  * session) moves the signature and posts normally. */
 const _lastPosted: { id: string | null; sig: string | null } = { id: null, sig: null };
-const _failedSaves = new WeakMap<Promise<unknown>, unknown>();
+interface SessionSaveAttempt {
+  sessionId: string;
+  failure?: { error: unknown };
+}
+
+const saveAttempts = new WeakMap<Promise<unknown>, SessionSaveAttempt>();
 
 /* reduce each save to the rows the server is not
  * already known to hold. The pure delta/fingerprint logic lives in
@@ -699,6 +707,7 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
      below, for exactly the rows that were acknowledged. */
   const body = buildDeltaPayload(payload, _syncedFor(capturedSessionId), _fingerprints);
   const sentMessages = body.messages as SessionPostMessage[];
+  const attempt: SessionSaveAttempt = { sessionId };
   const pendingSave = apiFetch<SaveResponse>('/api/sessions', { method: 'POST', body: body })
     .then(function (response) {
       commitAcknowledgedSave(response, capturedSessionId, sessionId, sentMessages);
@@ -709,7 +718,7 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
         _lastPosted.id = null;
         _lastPosted.sig = null;
       }
-      _failedSaves.set(pendingSave, e);
+      attempt.failure = { error: e };
       /* F1a — surface the save failure so the user knows their
        conversation isn't being persisted. Without this the recent
        list can silently lose new entries (Bug1). The default 1800ms
@@ -730,6 +739,7 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
        instead of re-sending a stale id. */
       drainSaveQueue();
     });
+  saveAttempts.set(pendingSave, attempt);
   saveState.saveInFlight = pendingSave;
   return saveState.saveInFlight;
 }
@@ -739,22 +749,32 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
  * opening /api/chat/stream?sessionId=..., retrying once on transient save error.
  */
 export async function ensureSessionSavedBeforeStream(
-  inFlightHint?: Promise<unknown> | null,
+  sessionId = sessionStore.getState().currentSessionId,
+  isCancelled: () => boolean = () => false,
 ): Promise<{ ok: boolean; error?: unknown }> {
   if (isIncognitoOn() || !getCurrentUser()) return { ok: true };
-  if (!sessionStore.getState().topic || !sessionStore.getState().currentSessionId) {
-    return { ok: true };
+  if (!sessionId || !sessionStore.getState().topic) return { ok: true };
+  const stillCurrent = () =>
+    !isCancelled() &&
+    !saveState.loadingSession &&
+    sessionStore.getState().currentSessionId === sessionId &&
+    !deletedSessionGuard.has(sessionId);
+  let retried = false;
+  while (stillCurrent()) {
+    const activeSave = saveState.saveInFlight || saveCurrentSession();
+    if (!activeSave) return { ok: stillCurrent() && _lastPosted.id === sessionId };
+    const attempt = saveAttempts.get(activeSave);
+    await activeSave;
+    if (!stillCurrent()) break;
+    // The single writer can be finishing a different conversation. Its
+    // acknowledgement says nothing about the session that will be streamed.
+    if (attempt?.sessionId !== sessionId) continue;
+    if (!attempt.failure) return { ok: true };
+    if (retried) return { ok: false, error: attempt.failure.error };
+    retried = true;
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  const activeSave = saveState.saveInFlight || inFlightHint || saveCurrentSession();
-  if (!activeSave) return { ok: true };
-  await activeSave;
-  if (!_failedSaves.has(activeSave)) return { ok: true };
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  const retrySave = saveCurrentSession();
-  if (!retrySave) return { ok: true };
-  await retrySave;
-  if (!_failedSaves.has(retrySave)) return { ok: true };
-  return { ok: false, error: _failedSaves.get(retrySave) };
+  return { ok: false };
 }
 
 /* page lifecycle handlers that prevent loss of

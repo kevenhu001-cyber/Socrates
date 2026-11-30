@@ -199,6 +199,8 @@ test('production entry keeps the static closure gzip transfer under budget', () 
   expect(Object.values(metrics).reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(588_000);
 
   const lazyOnly = [
+    '../packages/core/src/turnRuntime.js',
+    '../packages/core/src/simulation/compiler/validate.js',
     'src/react/intelligent-ui/IntelligentUiNodes.tsx',
     'src/react/extensions/WorkflowLayer.tsx',
     'src/react/find-in-session/FindInSession.tsx',

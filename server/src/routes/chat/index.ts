@@ -52,7 +52,7 @@ router.post(
        * the global request deadline entirely (see timeoutMiddleware); the
        * client applies no deadline of its own either. */
       res.locals.timeoutMs = 0;
-      const prep = await prepareChatRequest(req, res);
+      const prep = await prepareChatRequest(req);
       const {
         messages: finalMessages,
         provider,

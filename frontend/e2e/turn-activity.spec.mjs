@@ -105,6 +105,45 @@ test('waiting time is separate from observed model reasoning', async ({ page }) 
   await page.evaluate(() => window.__waitingController.finish());
 });
 
+test('reasoning bursts share a frame and retain the final chunk when stopped', async ({ page }) => {
+  await prepareChatWorkbench(page);
+  const evidence = await page.evaluate(async () => {
+    const turn = await window.addStreamingMessage({ clientId: 'reasoning-burst' });
+    const readReasoning = () =>
+      window.__socratesTestState.session().messages.at(-1).reasoningContent;
+    let publications = 0;
+    const countUpdate = (event) => {
+      if (event.detail.type === 'stream-delta' && event.detail.messageId === 'reasoning-burst') {
+        publications += 1;
+      }
+    };
+    window.addEventListener('socrates:chat-runtime-changed', countUpdate);
+    const chunks = Array.from({ length: 100 }, (_, i) => `思考 ${i}。 `);
+    try {
+      for (const chunk of chunks) turn.appendThinking(chunk);
+      const first = { publications, text: readReasoning() };
+      await new Promise(requestAnimationFrame);
+      const frame = { publications, text: readReasoning() };
+
+      // Stop in the same task, before the next reasoning frame can paint.
+      turn.appendThinking('最后一段。');
+      turn.append('Partial answer.');
+      turn.abort();
+      await new Promise(requestAnimationFrame);
+      return { first, frame, stopped: readReasoning(), publications };
+    } finally {
+      window.removeEventListener('socrates:chat-runtime-changed', countUpdate);
+    }
+  });
+  const combined = Array.from({ length: 100 }, (_, i) => `思考 ${i}。 `).join('');
+  expect(evidence.first).toEqual({ publications: 1, text: '思考 0。 ' });
+  expect(evidence.frame).toEqual({ publications: 2, text: combined });
+  expect(evidence.stopped).toBe(combined + '最后一段。');
+  expect(evidence.publications).toBe(2);
+  const message = page.locator('[data-client-id="reasoning-burst"]');
+  await expect(message).toContainText('Partial answer.');
+});
+
 test('settled assistant history keeps the same surface when only legacy HTML exists', async ({
   page,
 }) => {

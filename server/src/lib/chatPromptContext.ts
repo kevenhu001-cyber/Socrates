@@ -2,6 +2,7 @@ import { escapePromptControlText } from './chatPolicy.js';
 import type { ProviderMessage } from './providerMessageSchema.js';
 
 export const TURN_INSTRUCTIONS_MARKER = '[Current turn instructions]';
+export const MEMORY_CONTEXT_MARKER = '[Server context: saved-memories]';
 
 /** Tutor stage/quiz state is not a session-wide persona. New clients mark it
  * explicitly; old tutor clients' unmarked system blocks retain turn scope. */

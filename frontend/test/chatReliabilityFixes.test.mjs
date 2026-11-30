@@ -12,7 +12,8 @@ globalThis.sessionStorage = dom.window.sessionStorage;
 
 const { dispatchSession } = await import('../src/store/index.ts');
 const { saveState } = await import('../src/session/saveState.ts');
-const { ensureSessionSavedBeforeStream } = await import('../src/session/persistence.ts');
+const { ensureSessionSavedBeforeStream, saveCurrentSession } =
+  await import('../src/session/persistence.ts');
 const { runStreamAttempt } = await import('../src/chat/streamAttempt.ts');
 
 test('ensureSessionSavedBeforeStream resets failed post signature and recovers on retry', async () => {
@@ -58,6 +59,44 @@ test('ensureSessionSavedBeforeStream resets failed post signature and recovers o
     );
   } finally {
     globalThis.fetch = origFetch;
+    delete globalThis.window.CURRENT_USER;
+  }
+});
+
+test('a new turn waits for its own save while the previous conversation is saving', async () => {
+  globalThis.window.CURRENT_USER = { id: 'user-1' };
+  const setSession = (id) => {
+    dispatchSession({ type: 'session/set', key: 'currentSessionId', value: id });
+    dispatchSession({ type: 'session/set', key: 'topic', value: id });
+  };
+  const saves = [];
+  let releasePrevious;
+  const previous = new Promise((resolve) => {
+    releasePrevious = resolve;
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/v2/sessions') && init?.method === 'POST') {
+      const id = JSON.parse(init.body).id;
+      saves.push(id);
+      if (id === 'previous-session') await previous;
+      return Response.json({ id });
+    }
+    return Response.json({});
+  };
+
+  try {
+    setSession('previous-session');
+    const previousSave = saveCurrentSession();
+    setSession('current-session');
+    const confirmation = ensureSessionSavedBeforeStream('current-session');
+    releasePrevious();
+    await previousSave;
+    assert.deepEqual(await confirmation, { ok: true });
+    assert.deepEqual(saves, ['previous-session', 'current-session']);
+  } finally {
+    releasePrevious();
+    globalThis.fetch = originalFetch;
     delete globalThis.window.CURRENT_USER;
   }
 });

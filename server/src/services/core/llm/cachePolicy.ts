@@ -55,6 +55,19 @@ export function promptCacheFields(opts: ChatCompletionRequestOptions): Record<st
   )
     return {};
   const provider = cacheProvider(opts.apiBase);
+  // Automatic caches and unverified gateways use the prompt bytes alone.
+  if (
+    provider !== 'openrouter' &&
+    provider !== 'openai' &&
+    provider !== 'ark' &&
+    provider !== 'moonshot'
+  )
+    return {};
+  if (provider === 'openai') {
+    // Current GPT-5.6+ models route automatically. Do not force 24h storage.
+    const version = /^gpt-(\d+)(?:\.(\d+))?/i.exec(opts.model);
+    if (version && (+version[1] > 5 || (+version[1] === 5 && +(version[2] || 0) >= 6))) return {};
+  }
   // Stable per account, session, model and API credential; do not disclose raw
   // database IDs, prompt text, or share an affinity key across tenants.
   const key = createHmac('sha256', opts.apiKey)
@@ -71,16 +84,5 @@ export function promptCacheFields(opts: ChatCompletionRequestOptions): Record<st
         : {}),
     };
   }
-  if (provider === 'openai') {
-    // Current GPT-5.6+ models route automatically; earlier models benefit
-    // from the optional affinity key. Do not force 24h storage.
-    const version = /^gpt-(\d+)(?:\.(\d+))?/i.exec(opts.model);
-    if (version && (+version[1] > 5 || (+version[1] === 5 && +(version[2] || 0) >= 6))) return {};
-    return { prompt_cache_key: key };
-  }
-  if (provider === 'ark' || provider === 'moonshot') return { prompt_cache_key: key };
-  // DeepSeek and supported Gemini/DashScope models use implicit caching.
-  // Direct Anthropic OpenAI compatibility does not expose native caching.
-  // MiniMax, Zhipu and unknown gateways: no speculative parameters.
-  return {};
+  return { prompt_cache_key: key };
 }

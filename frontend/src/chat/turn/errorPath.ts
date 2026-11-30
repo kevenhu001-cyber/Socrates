@@ -126,6 +126,12 @@ export function createErrorPath(state: TurnRuntimeState): ErrorPath {
     state.toolRuntime.cancel();
     state.patchOwnedMessage({
       turnRuntime: settleTurnRuntime(readTurnMessage(state.msgIdx)?.turnRuntime, 'failed'),
+      ...(state.fullReasoning
+        ? {
+            reasoningContent: state.fullReasoning,
+            reasoningDurationSec: state.reasoningDurationSec,
+          }
+        : {}),
     });
     if (state._elapsedTick) clearInterval(state._elapsedTick);
     state.cancelScheduledRender();

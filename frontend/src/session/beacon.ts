@@ -11,10 +11,7 @@
  * - cap attachments/toolCalls at 20 per message
  * - topic falls back to sessionTitle and vice versa
  */
-import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
-
-/** The turn-runtime subpath exports the normaliser, not the `TurnRuntime` type. */
-type NormalizedTurnRuntime = ReturnType<typeof normalizeTurnRuntime>;
+import type { TurnRuntime } from '@socrates/contracts';
 
 /** A message as it sits in the client store; only these fields are read. */
 interface SessionMessageLike {
@@ -26,7 +23,7 @@ interface SessionMessageLike {
   reasoning_content?: string | null;
   attachments?: unknown[];
   toolCalls?: unknown[];
-  turnRuntime?: unknown;
+  turnRuntime?: TurnRuntime | null;
 }
 
 export interface BeaconMessage {
@@ -36,7 +33,7 @@ export interface BeaconMessage {
   reasoningContent: string | null;
   attachments: unknown[];
   toolCalls: unknown[];
-  turnRuntime: NormalizedTurnRuntime;
+  turnRuntime: TurnRuntime | null;
 }
 
 export interface BeaconPayload {
@@ -61,7 +58,8 @@ export function buildBeaconMessages(messages: unknown): BeaconMessage[] {
         reasoningContent: m.reasoningContent || m.reasoning_content || null,
         attachments: Array.isArray(m.attachments) ? m.attachments.slice(0, 20) : [],
         toolCalls: Array.isArray(m.toolCalls) ? m.toolCalls.slice(0, 20) : [],
-        turnRuntime: normalizeTurnRuntime(m.turnRuntime),
+        // Use the validated transcript snapshot on the synchronous unload path.
+        turnRuntime: m.turnRuntime ?? null,
       };
     });
 }

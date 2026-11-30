@@ -43,6 +43,7 @@ test('session save accepts the persisted Message fields it owns', () => {
   assert.equal(parsed.clientId, 'client-1');
   assert.equal(parsed.rawText, 'hello');
   assert.equal(parsed.reasoningContent, 'thinking');
+  assert.equal(parsed.turnRuntime, null, 'invalid snapshots are discarded on the write boundary');
   assert.equal(parsed.attachments[0].fileId, 'file-1');
   assert.equal(parsed.toolCalls[0].name, 'web_search');
 });

@@ -62,6 +62,18 @@ The live SSE request is the primary path. Durable turns exist for reload /
 connection-loss recovery; they are not a second primary transport. Agent runs
 are a separate workspace feature, not a chat transport.
 
+The server validates the request body before committing SSE headers and passes
+the parsed payload to request preparation. The browser handles each SSE data
+frame in order. The turn controller publishes the first reasoning update
+immediately, then groups later reasoning snapshot writes by animation frame.
+Terminal paths use the accumulated text so a pending paint cannot lose content.
+
+The chat controller is the single place that waits for session persistence
+before opening the stream. A save acknowledgement must belong to the turn's
+session. For a message with links, page retrieval runs alongside persistence.
+The controller applies previews and opens the stream after both complete and
+the turn still owns the current session.
+
 Stop, supersession, edit and regenerate capture the active renderer and request
 handles before interrupting a bound server turn. Each renderer still guards
 its own message slot, and late cleanup from an older renderer cannot clear the
@@ -95,6 +107,10 @@ Rules:
 
 ### Session history
 
+- Live events, stored history and recovered turns validate runtime snapshots
+  before they enter the transcript. Save and unload payloads reuse those
+  snapshots synchronously. The server still validates incoming saves, and
+  rich UI validation stays outside the SPA's static entry graph.
 - `frontend/src/session/loader.impl.ts` restores a session and hands older-page
   ownership to `historyPaging.ts`. The pager deduplicates requests and aborts
   outstanding work when the session changes. `historyPagingState.ts` exposes
@@ -121,6 +137,11 @@ Rules:
   lookup on empty results to distinguish an empty history from a missing session.
 - `routes/chat/prepare/*` owns request assembly: wire schema, prompts, RAG,
   memory, client-system boundary, SSE priming, rate limits.
+  The main chat and MiniMax compatibility routes share the outbound prompt
+  composer. Application instructions remain in the system prompt. Client
+  background data joins recall at the current user turn so changes preserve
+  a longer identical prefix for upstream prompt caching. Persisted snapshots
+  still support older clients that omit system messages on follow-up turns.
 - `routes/chat/pipeline/*` owns one streaming turn: tool loop, SSE frames,
   finalisation.
 - `services/*` owns reusable domain work; it must not import HTTP composition.
@@ -134,12 +155,10 @@ Rules:
 Cascade order is defined only by `frontend/src/styles/index.css`:
 
 1. `tokens.css` — geometry/type/motion tokens.
-2. `legacy/` — frozen compatibility.
-3. `foundations/`, `layout/`, `components/`, `features/` — canonical components.
-4. `restore/` — compatibility visuals still consumed by unmigrated surfaces.
-5. `parity/` — canonical desktop surface owners.
-6. `polish/` — cross-surface details and interaction states.
-7. `themes.css` — only active palette and legacy token bridge, imported last.
+2. `foundations/`, `layout/`, `components/`, `features/` — canonical components.
+3. `parity/` — canonical desktop surface owners.
+4. `polish/` — cross-surface details and interaction states.
+5. `themes.css` — the active palette, imported last.
 
 Shared foundation and UI values come from `packages/theme/src/{tokens,ui}.ts`.
 `scripts/gen-ui-tokens.mjs` projects them into CSS, and the SPA build checks

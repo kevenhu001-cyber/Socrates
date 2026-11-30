@@ -45,11 +45,8 @@ const MAX_TASKS_PER_POLL = 10;
 
 type ScheduledTaskRow = typeof scheduledTasks.$inferSelect;
 
-/* the scheduler runs without /api/chat, so we
- * can't use prependTeacherModePrompt(). Instead we splice the mode
- * prompt into the canonical first system message with a stable marker
- * so it lands below SERVER_SYSTEM_POLICY but above any client text,
- * matching the documented priority chain. */
+/* Scheduled turns put their mode prompt below SERVER_SYSTEM_POLICY and
+ * above client text, matching the documented priority chain. */
 const SCHEDULED_MODE_MARKER = '[Server policy: scheduled-mode]';
 const SCHEDULED_SYSTEM_PROMPT =
   'You are Socrates, an AI learning assistant, running a scheduled background task for the user. ' +

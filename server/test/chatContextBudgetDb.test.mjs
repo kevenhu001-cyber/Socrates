@@ -81,17 +81,7 @@ async function prepareWithModel(model, messages) {
     user: owner,
     body: { sessionId: s.id, mode: 'chat', messages },
   };
-  const res = {
-    status(n) {
-      this.statusCode = n;
-      return this;
-    },
-    json(body) {
-      this.body = body;
-      return this;
-    },
-  };
-  const result = await prepareChatRequest(req, res);
+  const result = await prepareChatRequest(req);
   await db.delete(sessions).where(eq(sessions.id, s.id));
   return result;
 }

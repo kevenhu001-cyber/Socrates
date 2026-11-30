@@ -271,26 +271,6 @@ function reasoningText(delta: Record<string, unknown> | null): string {
   return '';
 }
 
-function emitJsonDelta(
-  state: ProcessorState,
-  context: StreamProcessorContext,
-  payload: string,
-): void {
-  let message: Record<string, unknown> | null;
-  try {
-    message = JSON.parse(payload);
-  } catch (_) {
-    /* Ignore [DONE] and unknown frames. Preserve recognizable truncated errors. */
-    recordTruncatedStreamError(state, payload);
-    return;
-  }
-
-  if (applyMessageError(state, message)) return;
-  const delta = firstChoiceDelta(message);
-  emitReasoning(state, context, reasoningText(delta));
-  emitVisibleDelta(state, context, delta && delta.content);
-}
-
 function processDataPayload(
   state: ProcessorState,
   context: StreamProcessorContext,
@@ -302,21 +282,24 @@ function processDataPayload(
   }
   if (!payload || payload === '__FORMATTED__') return;
 
-  /* The final server-rendered response is an object with an actual string
-     `html` property. Do not mistake fenced HTML inside a text delta for it. */
-  if (state.formattedHtml === null && payload.indexOf('{') === 0) {
-    try {
-      const response = JSON.parse(payload);
-      if (response && typeof response.html === 'string') {
-        state.formattedHtml = response;
-        state.semanticActivity = true;
-        return;
-      }
-    } catch (error) {
-      reportSwallow(error, 'chat/streamFrameProcessor.formattedHtmlProbe');
-    }
+  let message: (Record<string, unknown> & { widgets?: unknown[] }) | null;
+  try {
+    message = JSON.parse(payload);
+  } catch {
+    recordTruncatedStreamError(state, payload);
+    return;
   }
-  emitJsonDelta(state, context, payload);
+
+  // Only a top-level string property identifies the server-rendered result.
+  if (state.formattedHtml === null && typeof message?.html === 'string') {
+    state.formattedHtml = { ...message, html: message.html };
+    state.semanticActivity = true;
+    return;
+  }
+  if (applyMessageError(state, message)) return;
+  const delta = firstChoiceDelta(message);
+  emitReasoning(state, context, reasoningText(delta));
+  emitVisibleDelta(state, context, delta && delta.content);
 }
 
 function processFrame(state: ProcessorState, context: StreamProcessorContext, frame: string): void {

@@ -7,7 +7,7 @@ type CreateStreamingMessage = StreamingTurnModule['addStreamingMessage'];
 let pendingImport: Promise<StreamingTurnModule> | null = null;
 let streamingModule: StreamingTurnModule | null = null;
 
-function loadStreamingTurn(): Promise<StreamingTurnModule> {
+export function loadStreamingTurn(): Promise<StreamingTurnModule> {
   pendingImport ??= retryImport(() => import('./streaming.ts'))
     .then((module) => {
       streamingModule = module;

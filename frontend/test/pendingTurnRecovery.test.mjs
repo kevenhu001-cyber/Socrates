@@ -22,7 +22,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.localStorage = dom.window.localStorage;
 
-const { dispatchSession } = await import('../src/store/index.ts');
+const { dispatchSession, sessionStore } = await import('../src/store/index.ts');
 const { clearPendingTurn, savePendingTurn } = await import('../src/chat/turn/client.ts');
 const { reattachPendingTurn } = await import('../src/session/pendingTurnRestore.ts');
 
@@ -112,6 +112,41 @@ test('a recoverable pending turn owns the recovery; the partial fallback is not 
     'the live re-attach owns the recovery, so the partial must not be rendered too',
   );
   clearPendingTurn('sess-own');
+});
+
+test('completed recovery discards invalid runtime data while restoring the answer', async () => {
+  dispatchSession({ type: 'session/set', key: 'currentSessionId', value: 'sess-complete' });
+  dispatchSession({ type: 'session/replace-messages', payload: [] });
+  savePendingTurn('sess-complete', {
+    turnId: 'turn-complete',
+    clientTurnId: 'c-complete',
+    lastSeq: 0,
+  });
+  installWindow(makeController(), {
+    addMessage(role, rawText) {
+      dispatchSession({
+        type: 'session/replace-messages',
+        payload: [{ clientId: 'recovered', role, rawText }],
+      });
+      return 'recovered';
+    },
+  });
+  globalThis.fetch = async () =>
+    jsonResponse({
+      turn: {
+        id: 'turn-complete',
+        status: 'completed',
+        fullText: 'Recovered answer',
+        turnRuntime: { version: 1, uiSurfaces: [] },
+      },
+      events: [],
+    });
+
+  await reattachPendingTurn('sess-complete');
+  const [message] = sessionStore.getState().messages;
+  assert.equal(message.rawText, 'Recovered answer');
+  assert.equal(message.turnRuntime, null);
+  dispatchSession({ type: 'session/replace-messages', payload: [] });
 });
 
 test('with no pending turn the partial fallback owns the recovery', async () => {

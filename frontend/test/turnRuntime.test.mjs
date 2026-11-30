@@ -27,6 +27,7 @@ test('activity survives prose and running tools and round-trips through persiste
   assert.equal(view.publicSummary, activity.text);
   runtime = settleTurnRuntime(runtime, 'done', 180);
   const stored = buildBeaconMessages([{ ...message, type: 'assistant', turnRuntime: runtime }])[0];
+  assert.equal(stored.turnRuntime, runtime, 'the beacon reuses the validated transcript snapshot');
   assert.deepEqual(normalizeTurnRuntime(JSON.parse(JSON.stringify(stored.turnRuntime))), runtime);
   assert.equal(deriveTurnPresentationState(stored).activities[0].phase, 'done');
 });

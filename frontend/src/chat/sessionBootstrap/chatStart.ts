@@ -1,11 +1,9 @@
 import { dispatchSession, sessionStore } from '../../store/index.ts';
-import { turnState, type StreamingTurnController } from '../turn/state.ts';
-import { saveState } from '../../session/saveState.ts';
+import type { StreamingTurnController } from '../turn/state.ts';
 import { resetSessionTransients } from '../../session/loader.ts';
-import { ensureSessionSavedBeforeStream, saveCurrentSession } from '../../session/persistence.ts';
-import { i18n } from '../../ui/legacyI18n.ts';
+import { ensureSessionSavedBeforeStream } from '../../session/persistence.ts';
 import { askChatTurn } from '../turn/controller.ts';
-import { addStreamingMessage } from '../turn/loadStreamingTurn.ts';
+import { loadStreamingTurn } from '../turn/loadStreamingTurn.ts';
 import { isExpectedTurnAbort } from '../turn/ui.ts';
 import { setActiveTemplate } from '../templateSlash.ts';
 import { addMessage } from '../messages.ts';
@@ -48,71 +46,37 @@ function patchFirstTurnAttachments(clientId: string, topic: string, attachments:
 async function assembleAndSendFirstTurn(
   context: SessionStartContext,
   userClientId: string,
-  initialSave: Promise<unknown> | null,
   contentPromise: Promise<BuiltMessageContent>,
+  controller: StreamingTurnController | null,
+  isCurrent: () => boolean,
 ): Promise<void> {
-  resetSessionTransients();
-  if (context.activeTemplate) setActiveTemplate(context.activeTemplate);
+  try {
+    const built = await contentPromise;
+    if (!isCurrent() || controller?.isFinished()) return;
 
-  let savePromise = initialSave;
-  if (!savePromise) {
-    try {
-      savePromise = saveCurrentSession();
-    } catch (error) {
-      reportSwallow(error, 'chat/sessionBootstrap.initialSave');
-    }
-  }
-  // A persistence failure must not discard successfully prepared attachments,
-  // but /api/chat/stream must not fire against an unsaved sessionId (404).
-  const [built, saved] = await Promise.all([
-    contentPromise,
-    ensureSessionSavedBeforeStream(savePromise).catch((error) => {
-      reportSwallow(error, 'chat/sessionBootstrap.initialSave');
-      return { ok: false, error };
-    }),
-  ]);
+    const chatContent = built.parts || context.topicForModel;
+    const attachments = Array.isArray(built.attachmentList) ? built.attachmentList : [];
+    patchFirstTurnAttachments(userClientId, context.topic, attachments);
 
-  const chatContent = built.parts || context.topicForModel;
-  const topic = sessionStore.getState().topic;
-  const attachments = Array.isArray(built.attachmentList) ? built.attachmentList : [];
-  turnState.pendingChatContent = chatContent;
-  turnState.pendingAttachments = attachments;
-  patchFirstTurnAttachments(userClientId, topic, attachments);
-
-  if (!saved.ok && !context.deepResearchOn) {
-    const controller = turnState.pendingFirstTurnController;
-    turnState.pendingFirstTurnController = null;
-    if (controller) {
-      controller.replaceWithError(
-        i18n(
-          'session.saveBeforeStreamFailed',
-          'Could not save this conversation yet. Please retry.',
-        ),
-        () => askChatTurn(topic, chatContent),
-      );
+    if (context.deepResearchOn) {
+      const sessionId = sessionStore.getState().currentSessionId;
+      await ensureSessionSavedBeforeStream(sessionId, () => !isCurrent());
+      if (!isCurrent()) return;
+      const { startDeepResearch } = await import('../../agent/researchAgent.ts');
+      if (isCurrent()) await startDeepResearch(context.topicForModel);
       return;
     }
-  }
-
-  if (context.deepResearchOn) {
-    const { startDeepResearch } = await import('../../agent/researchAgent.ts');
-    await startDeepResearch(context.topicForModel);
-    return;
-  }
-  try {
-    await askChatTurn(topic, chatContent);
+    await askChatTurn(context.topic, chatContent, controller);
   } catch (error) {
-    if (!isExpectedTurnAbort(error)) {
-      try {
-        console.error('[chat] start turn failed:', error);
-      } catch (error_) {
-        reportSwallow(error_, 'chat/sessionBootstrap.firstTurn.logFailure');
-      }
-    }
+    if (!isExpectedTurnAbort(error)) reportSwallow(error, 'chat/sessionBootstrap.firstTurn');
   }
 }
 
 export async function startChatSession(context: SessionStartContext): Promise<void> {
+  const sessionId = sessionStore.getState().currentSessionId;
+  const isCurrent = () => sessionStore.getState().currentSessionId === sessionId;
+  resetSessionTransients();
+  if (context.activeTemplate) setActiveTemplate(context.activeTemplate);
   playSendGlyph();
   activateMainView('chatView', document);
   try {
@@ -129,7 +93,6 @@ export async function startChatSession(context: SessionStartContext): Promise<vo
     null,
     context.immediateAttachments,
   );
-  const initialSave = saveState.saveInFlight || null;
   // Clear the submitted chips before the lazy streaming module can yield.
   resetAttachments();
   renderAttachmentChips();
@@ -146,19 +109,27 @@ export async function startChatSession(context: SessionStartContext): Promise<vo
   let firstTurnController: StreamingTurnController | null = null;
   if (!context.deepResearchOn) {
     try {
-      firstTurnController = await addStreamingMessage({
+      const { addStreamingMessage } = await loadStreamingTurn();
+      if (!isCurrent()) return;
+      firstTurnController = addStreamingMessage({
         async onRetry() {
           const built = await contentPromise;
-          return askChatTurn(context.topic, built.parts);
+          if (isCurrent()) return askChatTurn(context.topic, built.parts);
         },
       });
     } catch (error) {
       reportSwallow(error, 'chat/sessionBootstrap.createFirstPlaceholder');
     }
   }
-  if (firstTurnController) {
-    turnState.pendingFirstTurnController = firstTurnController;
-  }
-
-  setTimeout(() => assembleAndSendFirstTurn(context, userClientId, initialSave, contentPromise), 0);
+  setTimeout(
+    () =>
+      assembleAndSendFirstTurn(
+        context,
+        userClientId,
+        contentPromise,
+        firstTurnController,
+        isCurrent,
+      ),
+    0,
+  );
 }

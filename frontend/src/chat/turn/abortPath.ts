@@ -117,6 +117,12 @@ function finalizeStoppedMessage(
       html: stoppedHtml + resendHtml,
       type: 'assistant',
       state: 'stopped',
+      ...(state.fullReasoning
+        ? {
+            reasoningContent: state.fullReasoning,
+            reasoningDurationSec: state.reasoningDurationSec,
+          }
+        : {}),
     }) || message;
   setReactLiveStatus(finalized, {
     phase: 'stopped',

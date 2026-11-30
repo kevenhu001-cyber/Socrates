@@ -11,6 +11,7 @@ interface StreamingState extends TurnRuntimeState {
   visibleLen: number;
   playbackState: string;
   pendingRender?: number | null;
+  pendingThinkingRender: number | null;
 }
 interface StreamingContext {
   state: StreamingState;
@@ -232,6 +233,20 @@ function createTurnRecordingApi(context: StreamingContext) {
 
 function createThinkingStreamApi(context: StreamingContext) {
   const state = context.state;
+  let reasoningContent = '';
+  let reasoningDurationSec = 0;
+
+  function publishThinking() {
+    state.pendingThinkingRender = null;
+    if (!context.stillOwnsSlot()) return;
+    context.patchOwnedMessage({ reasoningContent, reasoningDurationSec }, true);
+    publishReactChatRuntime({
+      type: 'stream-delta',
+      messageId: context.clientId,
+      textLength: state.full.length,
+    });
+  }
+
   return {
     appendThinking: function (delta: string) {
       if (!context.stillOwnsSlot()) return;
@@ -246,21 +261,19 @@ function createThinkingStreamApi(context: StreamingContext) {
         state.toolRuntime.hasActiveTools()
       )
         return;
+      const starting = !state.thinkCtl;
       try {
-        context.ensureThinkCtl().append(delta || '');
+        context.ensureThinkCtl(seconds);
       } catch (error) {
         reportSwallow(error, 'streamingTurn._preRev1.appendDelta');
       }
-      if (context.stillOwnsSlot()) {
-        context.patchOwnedMessage(
-          { reasoningContent: state.fullReasoning, reasoningDurationSec: seconds },
-          true,
-        );
-        publishReactChatRuntime({
-          type: 'stream-delta',
-          messageId: context.clientId,
-          textLength: state.full.length,
-        });
+      if (!context.stillOwnsSlot()) return;
+      reasoningContent = state.fullReasoning;
+      reasoningDurationSec = seconds;
+      // Show the first thinking update promptly, then share one snapshot per frame.
+      if (state.pendingThinkingRender === null) {
+        if (starting) publishThinking();
+        else state.pendingThinkingRender = requestAnimationFrame(publishThinking);
       }
     },
     finalizeThinking: function () {
@@ -356,6 +369,11 @@ function installStreamRenderCancellation(state: StreamingState) {
       cancelAnimationFrame(state.pendingRender);
       state.pendingRender = null;
     }
+    // First tool activity also resets answer playback while the turn stays live.
+    if (state.finished && state.pendingThinkingRender !== null) {
+      cancelAnimationFrame(state.pendingThinkingRender);
+      state.pendingThinkingRender = null;
+    }
     if (state._streamPlayer) state._streamPlayer.dispose();
   };
 }
@@ -406,24 +424,8 @@ function createStreamingRenderController(
 }
 
 function createStreamingThinkController(state: StreamingState, statusChrome: StatusChrome) {
-  const suppressed = {
-    append: function (..._args: unknown[]) {
-      return undefined;
-    },
-    finalize: function () {
-      return undefined;
-    },
-    remove: function () {
-      return undefined;
-    },
-  };
   const setLiveStatus = statusChrome.setLiveStatus;
   const controller = {
-    append: function () {
-      const seconds = Math.max(0, Math.floor((Date.now() - state.thinkStarted) / 1000));
-      state.reasoningDurationSec = seconds;
-      statusChrome.stampThinking(seconds);
-    },
     finalize: statusChrome.clearLiveStatus,
     remove: statusChrome.clearLiveStatus,
     setLabel: function (text: string, phase?: string) {
@@ -441,18 +443,9 @@ function createStreamingThinkController(state: StreamingState, statusChrome: Sta
     }
     state.thinkCtl = null;
   }
-  function ensure() {
-    if (
-      state.toolRuntime &&
-      typeof state.toolRuntime.hasActiveTools === 'function' &&
-      state.toolRuntime.hasActiveTools()
-    )
-      return suppressed;
+  function ensure(seconds: number) {
     state.thinkCtl = controller;
-    const seconds = Math.max(0, Math.floor((Date.now() - state.thinkStarted) / 1000));
-    state.reasoningDurationSec = seconds;
     statusChrome.stampThinking(seconds);
-    return controller;
   }
   return { ensure: ensure, hide: hide, setLiveStatus: setLiveStatus };
 }
@@ -568,6 +561,7 @@ function createInitialStreamingState(
     thinkStarted: 0,
     visibleLen: 0,
     playbackState: 'idle',
+    pendingThinkingRender: null,
     finished: false,
     _disposed: false,
     _elapsedTick: null,

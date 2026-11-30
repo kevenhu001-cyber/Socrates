@@ -46,7 +46,7 @@ function updateLatestUserMessage(userMessage: string, patch: Record<string, unkn
 
 export async function prepareTurnPageContext(
   userMessage: string,
-  turnWasCancelled: () => boolean,
+  preparation: AbortController,
 ): Promise<TurnPageContext | null> {
   const urls = extractHttpUrls(userMessage);
   const mentionedSite = looksLikeUserMentionedSite(userMessage);
@@ -54,7 +54,6 @@ export async function prepareTurnPageContext(
   let results: FetchedPage[] = [];
 
   if (urls.length) {
-    const preparation = new AbortController();
     const abortPreparation = () => preparation.abort();
     turnState.activePagePreparationAbort = abortPreparation;
     turnState.activeChatAbort = abortPreparation;
@@ -74,14 +73,18 @@ export async function prepareTurnPageContext(
       }
       if (turnState.activeChatAbort === abortPreparation) turnState.activeChatAbort = null;
     }
-    if (preparation.signal.aborted || turnWasCancelled()) return null;
+  }
+  if (preparation.signal.aborted) return null;
+  return { urls, blocks, results, mentionedSite };
+}
+
+export function applyTurnPageContext(userMessage: string, context: TurnPageContext): void {
+  if (context.urls.length) {
     updateLatestUserMessage(userMessage, {
-      pageLinkPreviews: buildLinkPreviewItems(urls, results),
+      pageLinkPreviews: buildLinkPreviewItems(context.urls, context.results),
       pageLinkHint: false,
     });
-  } else if (mentionedSite) {
+  } else if (context.mentionedSite) {
     updateLatestUserMessage(userMessage, { pageLinkPreviews: [], pageLinkHint: true });
   }
-
-  return { urls, blocks, results, mentionedSite };
 }

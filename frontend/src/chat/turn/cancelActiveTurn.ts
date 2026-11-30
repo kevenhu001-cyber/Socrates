@@ -29,13 +29,10 @@ export function cancelActiveTurn(
 
 /** Release browser-side turn state before the session swaps its message list. */
 export function detachActiveTurn(reason: SessionExitReason): void {
-  const { activeChatCtl, activeChatAbort, activePagePreparationAbort, pendingFirstTurnController } =
-    turnState;
+  const { activeChatCtl, activeChatAbort, activePagePreparationAbort } = turnState;
   abortRequest(activeChatAbort, reason);
   abortRenderer(activeChatCtl);
 
-  if (turnState.pendingFirstTurnController === pendingFirstTurnController)
-    turnState.pendingFirstTurnController = null;
   if (turnState.activePagePreparationAbort === activePagePreparationAbort)
     turnState.activePagePreparationAbort = null;
   if (turnState.activeChatAbort === activeChatAbort) turnState.activeChatAbort = null;

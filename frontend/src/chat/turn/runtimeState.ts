@@ -56,7 +56,6 @@ export interface TurnMessage {
 
 /** The reasoning pill the turn installs on `state.thinkCtl`. */
 export interface ThinkCtl {
-  append?: (text?: string) => void;
   finalize?: () => void;
   remove?: () => void;
   setLabel?: (text: string, state?: string) => void;

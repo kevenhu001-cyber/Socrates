@@ -91,20 +91,13 @@ export function registerStreamRoute(router: Router) {
         const projectIdFromBody =
           typeof req.body?.projectId === 'string' ? req.body.projectId : null;
 
-        /* validate the body schema BEFORE we
-         commit the SSE response. prepareChatRequest() does its own
-         parse-and-400 path, but a 400 is no longer possible once the
-         status line is out: writeSsePrime below sets it to 200 + SSE
-         headers and Express will not let us change it. A bad body
-         therefore gets the legacy JSON 400 here so the client gets a
-         structured error, while every error AFTER the prime is
-         surfaced as an SSE `event: error` frame. */
-        try {
-          ChatPayloadSchema.parse(req.body);
-        } catch (err) {
-          res.status(400).json({ code: 'INVALID_REQUEST', message: (err as Error).message });
+        // Invalid bodies get a JSON 400 before the SSE status line is committed.
+        const validated = ChatPayloadSchema.safeParse(req.body);
+        if (!validated.success) {
+          res.status(400).json({ code: 'INVALID_REQUEST', message: validated.error.message });
           return;
         }
+        const payload = validated.data;
 
         /* write SSE status + headers + 32 KB
          prime NOW, before the session-ownership DB round-trip and
@@ -130,19 +123,14 @@ export function registerStreamRoute(router: Router) {
         try {
           await withChatTurnExecution(req.userId!, turnId, async (executionSignal) => {
             timing.mark('claimed');
-            const bodyMode = (req.body as { mode?: unknown } | undefined)?.mode;
-            /* Read the validated request value before prepare resolves it:
-               the tool policy is built alongside the DB prelude, and the
-               user's chosen effort is already available here. */
-            const requestedEffort = (req.body as { reasoning_effort?: unknown } | undefined)
-              ?.reasoning_effort;
             const toolCtxPromise = createStreamToolContext(
               req as typeof req & { userId?: string },
-              bodyMode === 'tutor' ? 'tutor' : 'chat',
-              typeof requestedEffort === 'string' ? requestedEffort : undefined,
+              payload.mode,
+              payload.reasoning_effort,
             );
             toolCtxPromise.catch(() => {});
-            const prep = await prepareChatRequest(req, res, {
+            const prep = await prepareChatRequest(req, {
+              validatedPayload: payload,
               signal: executionSignal,
               toolCtxPromise,
             });

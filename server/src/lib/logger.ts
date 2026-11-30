@@ -15,63 +15,50 @@
  *   - `req.log` is a thin facade over a child() that pins rid + uid +
  *     path. Calling `req.log.info(msg, extra)` on a route handler is
  *     cheaper than reading req.id manually.
- *   - PII / credential guard: `extra` is JSON-serialised verbatim, so
- *     callers are responsible for not stuffing passwords / API keys in
- *     there. We strip the most obvious offenders (`Authorization`,
- *     `Cookie`, `apiKey`, `keyCiphertext`) on the way out as a backstop
- *     because the cost of an accidental leak from a logger is huge
- *     compared to the cost of one redacted key.
+ *   - The serializer redacts sensitive fields throughout the record.
+ *     Callers should pass identifiers and metadata and keep credentials out
+ *     of free-form messages.
  *   - Levels: debug / info / warn / error. `debug` is suppressed in
  *     production unless `LOG_LEVEL=debug` is set; `error` is never
  *     suppressed. The thresholds are computed once at module load so
  *     there's no per-call parse cost.
  */
 
-/* Sentinel keys that should never appear in `extra`. If a caller
- * accidentally passes a request header or DB row, we'll drop the
- * sensitive keys before serialising rather than risk leaking them
- * into the operator's log stream. Matches case-insensitively. */
+// Field names are matched case-insensitively and without separators.
 const SENSITIVE_KEYS = new Set([
   'authorization',
+  'proxyauthorization',
   'cookie',
-  'set-cookie',
+  'setcookie',
   'sid', // session cookie value (rare in extra, defensive)
   'csrf', // csrf token
   'password',
   'passwordhash',
-  'password_hash',
   'key',
-  'apikey',
-  'api_key',
   'keyciphertext',
-  'key_plaintext',
   'keyplaintext',
-  'sessiontoken', // also covers `sessionToken` after lowercasing
+  'sessiontoken',
   'token',
   'accesstoken',
-  'access_token',
   'refreshtoken',
-  'refresh_token',
   'idtoken',
-  'id_token',
+  'xfigmatoken',
+  'clientsecret',
+  'argv',
+  'cmdline',
+  'commandline',
+  'env',
+  'environment',
   'email', // PII — callers should mask before passing
   'phone',
   'phonenumber',
 ]);
 
-function redactExtra(extra: Record<string, unknown>): Record<string, unknown> {
-  if (!extra || typeof extra !== 'object') return {};
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(extra)) {
-    if (SENSITIVE_KEYS.has(k.toLowerCase())) {
-      out[k] = '[REDACTED]';
-    } else if (v && typeof v === 'object' && !Array.isArray(v)) {
-      out[k] = redactExtra(v as Record<string, unknown>);
-    } else {
-      out[k] = v;
-    }
-  }
-  return out;
+function serializeLog(value: unknown): string {
+  return JSON.stringify(value, (key, entry: unknown) => {
+    const field = key.replace(/[-_\s]/g, '').toLowerCase();
+    return SENSITIVE_KEYS.has(field) || field.endsWith('apikey') ? '[REDACTED]' : entry;
+  });
 }
 
 const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
@@ -93,7 +80,7 @@ interface LogPayload {
 }
 
 function emit(level: string, payload: Record<string, unknown>) {
-  const line = JSON.stringify(payload);
+  const line = serializeLog(payload);
   if (level === 'error' || level === 'warn') {
     process.stderr.write(line + '\n');
   } else {
@@ -113,21 +100,18 @@ function emit(level: string, payload: Record<string, unknown>) {
 function makeLogger(bindings: Record<string, unknown> = {}) {
   function log(level: keyof typeof LEVELS, msg: string, extra?: Record<string, unknown>) {
     if (LEVELS[level] < threshold) return;
-    const payload: LogPayload = {
-      t: new Date().toISOString(),
-      level,
-      msg: typeof msg === 'string' ? msg : JSON.stringify(msg),
-      ...bindings,
-    };
-    if (extra !== undefined) {
-      payload.extra = redactExtra(extra);
-    }
     try {
+      const payload: LogPayload = {
+        t: new Date().toISOString(),
+        level,
+        msg: typeof msg === 'string' ? msg : serializeLog(msg),
+        ...bindings,
+      };
+      if (extra !== undefined) payload.extra = extra;
       emit(level, payload);
-    } catch (e: unknown) {
-      /* Serialisation can fail on circular refs / BigInt. Fall back to
-       * a plain text line so we never lose the log entirely. */
-      process.stderr.write(`[logger-fallback] ${level} ${payload.msg}: ${(e as Error).message}\n`);
+    } catch {
+      // Serialization errors can themselves contain sensitive input.
+      process.stderr.write(`[logger-fallback] ${level} log record could not be emitted\n`);
     }
   }
   return {
