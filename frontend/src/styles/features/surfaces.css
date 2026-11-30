@@ -45,11 +45,11 @@
   background: var(--accent);
 }
 
-/* The React connector directory mounts straight into #pluginsPanel. The
+/* The React connector directory mounts straight into .plugins-panel. The
    panel is the scroll container again (overflow-y:auto from the base
    .plugins-panel/.main-page rules), so the directory's own padding and
    centred column are the only geometry it owns. */
-#appShell #pluginsPanel {
+#appShell .plugins-panel {
   gap: 0;
   padding: 0;
   scrollbar-width: thin;

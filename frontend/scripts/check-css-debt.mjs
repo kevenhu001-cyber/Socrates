@@ -20,7 +20,8 @@
  *    selectors to classes, and motion moves to the shared tokens, so both
  *    totals may only shrink. Counts may only go down. If a metric grows past
  *    its baseline, the check fails. Shrink the baseline with --update after
- *    an intentional reduction.
+ *    an intentional reduction. A keyframe block with no `animation` consumer
+ *    is dead motion and fails outright.
  *
  * Usage:  node scripts/check-css-debt.mjs [--update]
  */
@@ -538,6 +539,30 @@ function checkHtmlLoadOrder() {
   return problems;
 }
 
+/* ---------- 1d. unused keyframes ---------- */
+/* A keyframe block with no `animation`/`animation-name` consumer is dead
+ * motion. It still ships bytes and makes the motion audit look bigger than it
+ * is, so keep the count at zero rather than ratcheting it. */
+function checkUnusedKeyframes() {
+  const defined = [];
+  const used = new Set();
+  for (const file of walkCss(STYLES)) {
+    const rel = relative(STYLES, file).split(sep).join('/');
+    const ast = postcss.parse(readFileSync(file, 'utf8'), { from: file });
+    ast.walkAtRules('keyframes', (rule) => {
+      defined.push({ name: rule.params.trim(), file: rel, line: rule.source?.start?.line ?? '?' });
+    });
+    ast.walkDecls(/^animation(?:-name)?$/, (decl) => {
+      for (const match of decl.value.matchAll(/[A-Za-z_][A-Za-z0-9_-]*/g)) {
+        used.add(match[0]);
+      }
+    });
+  }
+  return defined
+    .filter(({ name }) => !used.has(name))
+    .map(({ name, file, line }) => `${file}:${line} — unused @keyframes ${name}`);
+}
+
 /* ---------- 2. debt ratchet ---------- */
 function collectCounts() {
   const totals = Object.fromEntries(Object.keys(METRICS).map((key) => [key, 0]));
@@ -634,6 +659,7 @@ function main() {
     ...checkCascadeOrder().map((problem) => `cascade: ${problem}`),
     ...checkHtmlLoadOrder().map((problem) => `load order: ${problem}`),
     ...checkImportLegality().map((problem) => `import legality: ${problem}`),
+    ...checkUnusedKeyframes().map((problem) => `unused motion: ${problem}`),
     ...themeOwnershipProblems().map((problem) => `theme ownership: ${problem}`),
   ];
   const totals = collectCounts();

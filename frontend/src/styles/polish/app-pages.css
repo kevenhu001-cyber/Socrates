@@ -1065,21 +1065,21 @@ body.workspace-active #appShell .ui-page-card.project-card {
 @media (max-width: 768px) {
   /* Phone directory panels sit inside the 16px page gutter. Migrated from
      restore/ref-baseline.css. */
-  #appShell #pluginsPanel {
+  #appShell .plugins-panel {
     width: calc(100% - 16px);
     max-width: none;
     margin-inline: 8px;
     padding-top: 16px;
     background: transparent;
   }
-  body.workspace-active #appShell #scheduledPanel {
+  body.workspace-active #appShell .scheduled-panel {
     position: relative;
     width: calc(100% - 16px);
     margin-inline: 8px;
     background: transparent;
     z-index: var(--ui-z-panel);
   }
-  #appShell #scheduledPanel .scheduled-directory {
+  #appShell .scheduled-panel .scheduled-directory {
     width: 100%;
     margin: 0;
     padding: 14px 0 72px;

@@ -778,17 +778,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   }
 }
 
-@keyframes ui-overlay-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(var(--ui-overlay-enter-scale));
-  }
-}
-
 @keyframes ui-scrim-in {
   from {
     opacity: 0;

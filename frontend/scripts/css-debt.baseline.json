@@ -4,10 +4,10 @@
     "hexColor": 31,
     "literalRadius": 0,
     "stackedId": 20,
-    "idSelector": 2054,
-    "keyframes": 47,
+    "idSelector": 2019,
+    "keyframes": 45,
     "literalFontSize": 10,
-    "shadcnVarReads": 352
+    "shadcnVarReads": 351
   },
   "generatedBy": "check-css-debt.mjs --update"
 }

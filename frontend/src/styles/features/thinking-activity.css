@@ -353,15 +353,6 @@
   }
 }
 
-@keyframes thinking-text-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
-}
-
 /* Content-hugging trigger: icon + caption + nearby `>` chevron. */
 .rn-turn-activity .rn-turn-activity-toggle {
   display: inline-flex;

@@ -535,8 +535,8 @@
 
   body.workspace-active
     #appShell
-    :is(#libraryPanel, #spacesPanel, #scheduledPanel, #pluginsPanel, .creation-panel.main-page),
-  body.admin-active #appShell #adminPanel {
+    :is(.library-panel, .spaces-panel, .scheduled-panel, .plugins-panel, .creation-panel.main-page),
+  body.admin-active #appShell .admin-panel {
     width: 100%;
     max-width: var(--ui-page-width);
     margin-inline: auto;
@@ -1294,23 +1294,10 @@
   }
 }
 
-/* Both directory headings live inside the page beneath the app header. */
+/* The plugin directory fills the phone column; Library lives with its other
+   phone rules in polish/mobile-directories.css. */
 @media (max-width: 768px) {
-  #appShell #libraryPanel.main-page {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    margin: 0;
-    padding: 0;
-  }
-}
-@media (max-width: 768px) {
-  body.workspace-active #appShell #pluginsPanel.main-page {
-    width: 100%;
-    margin: 0;
-    padding: 0;
-  }
-  body.workspace-active #appShell #libraryPanel.main-page {
+  body.workspace-active #appShell .plugins-panel.main-page {
     width: 100%;
     margin: 0;
     padding: 0;

@@ -8,7 +8,7 @@
   color: var(--ui-text-primary);
   background: var(--ui-bg-page);
 }
-#appShell #sitesPanel {
+#appShell .sites-panel {
   margin: 0 auto;
 }
 #appShell .creation-site-banner {
@@ -411,7 +411,7 @@
   #appShell .creation-panel {
     padding: 88px 16px 48px;
   }
-  #appShell #sitesPanel {
+  #appShell .sites-panel {
     width: 100%;
     padding: 20px 16px 48px;
   }
@@ -453,81 +453,81 @@
 /* Sites uses the same search, action and list rhythm as the other
    workspace destinations. The source site preview and publish flow remains
    owned by the React creation surface. */
-#appShell #sitesPanel .creation-sites-new {
+#appShell .sites-panel .creation-sites-new {
   min-width: 72px;
 }
 /* Sites search is provided by the shared PageSearchField. */
-#appShell #sitesPanel .creation-site-banner-icon svg {
+#appShell .sites-panel .creation-site-banner-icon svg {
   width: 23px;
   height: 23px;
 }
-#appShell #sitesPanel .creation-site-thumb {
+#appShell .sites-panel .creation-site-thumb {
   pointer-events: none;
   background: var(--ui-bg-surface);
 }
-#appShell #sitesPanel .creation-sites-table .creation-row-actions {
+#appShell .sites-panel .creation-sites-table .creation-row-actions {
   position: relative;
 }
-#appShell #sitesPanel .creation-sites-table .creation-row-actions > button {
+#appShell .sites-panel .creation-sites-table .creation-row-actions > button {
   min-width: var(--ui-control-sm);
   min-height: var(--ui-control-sm);
   font-size: 20px;
 }
 
 @media (max-width: 768px) {
-  #appShell #sitesPanel {
+  #appShell .sites-panel {
     padding: 18px 16px 48px;
   }
-  #appShell #sitesPanel .creation-site-banner {
+  #appShell .sites-panel .creation-site-banner {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);
     gap: 12px;
     min-height: 130px;
     padding: 16px;
   }
-  #appShell #sitesPanel .creation-site-banner button {
+  #appShell .sites-panel .creation-site-banner button {
     grid-column: 1 / -1;
     width: 100%;
     min-height: var(--ui-control-desktop);
     margin: 0;
   }
-  #appShell #sitesPanel .creation-sites-table {
+  #appShell .sites-panel .creation-sites-table {
     margin-top: 24px;
   }
-  #appShell #sitesPanel .creation-sites-table .creation-table-head {
+  #appShell .sites-panel .creation-sites-table .creation-table-head {
     grid-template-columns: 1fr;
   }
-  #appShell #sitesPanel .creation-sites-table .creation-table-head span:nth-child(2) {
+  #appShell .sites-panel .creation-sites-table .creation-table-head span:nth-child(2) {
     display: none;
   }
-  #appShell #sitesPanel .creation-sites-table .creation-row {
+  #appShell .sites-panel .creation-sites-table .creation-row {
     grid-template-columns: minmax(0, 1fr) 34px;
     min-height: 70px;
     gap: 9px;
     border-bottom: 1px solid var(--ui-border-default);
   }
-  #appShell #sitesPanel .creation-sites-table .creation-row-actions {
+  #appShell .sites-panel .creation-sites-table .creation-row-actions {
     display: flex;
     grid-column: 2;
   }
-  #appShell #sitesPanel .creation-site-main {
+  #appShell .sites-panel .creation-site-main {
     min-width: 0;
     gap: 12px;
   }
-  #appShell #sitesPanel .creation-site-thumb {
+  #appShell .sites-panel .creation-site-thumb {
     width: 74px;
     height: 48px;
   }
-  #appShell #sitesPanel .creation-site-visibility {
+  #appShell .sites-panel .creation-site-visibility {
     display: none;
   }
-  #appShell #sitesPanel .creation-sites-table.is-grid {
+  #appShell .sites-panel .creation-sites-table.is-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #appShell #sitesPanel .creation-sites-table.is-grid .creation-row {
+  #appShell .sites-panel .creation-sites-table.is-grid .creation-row {
     position: relative;
   }
-  #appShell #sitesPanel .creation-sites-table.is-grid .creation-row-actions {
+  #appShell .sites-panel .creation-sites-table.is-grid .creation-row-actions {
     align-self: flex-end;
   }
 }

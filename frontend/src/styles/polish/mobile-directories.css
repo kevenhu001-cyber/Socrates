@@ -1,6 +1,18 @@
 /* Phone-only layout for Library, Plugins and Scheduled. Shared search controls and desktop
    directory surfaces are owned by Page Kit and polish/app-pages.css. */
 @media (max-width: 768px) {
+  #appShell .library-panel.main-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  body.workspace-active #appShell .library-panel.main-page {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
   html[data-main-view='pluginsPanel'] #appShell .main-page .ui-page-frame.plugin-directory {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -108,14 +120,14 @@
     box-shadow: none;
   }
 
-  #appShell #scheduledPanel .ui-page-frame.scheduled-directory {
+  #appShell .scheduled-panel .ui-page-frame.scheduled-directory {
     padding-top: 0;
     padding-inline: var(--ui-mobile-page-gutter);
   }
   #appShell .scheduled-directory .scheduled-recommendation {
     padding-inline: var(--ui-space-lg);
   }
-  #appShell #scheduledPanel .ui-page-frame.scheduled-discovery {
+  #appShell .scheduled-panel .ui-page-frame.scheduled-discovery {
     width: 100%;
     gap: 0;
     padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);

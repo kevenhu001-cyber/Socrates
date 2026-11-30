@@ -732,59 +732,6 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   gap: 2px;
 }
 
-/* ── Follow-up Suggestion Chips ───────────────────────────────────── */
-.msg-follow-ups {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-xs, 8px);
-  margin-top: var(--ui-space-sm, 12px);
-  margin-bottom: var(--ui-space-xs, 4px);
-  user-select: none;
-  animation: fadeIn var(--ui-duration-overlay) var(--ui-ease-out) forwards;
-}
-
-.msg-follow-up-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--ui-radius-pill);
-  border: 1px solid var(--ui-border-default);
-  background: var(--ui-bg-raised);
-  color: var(--ui-text-secondary);
-  font-family: var(--font-sans);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition:
-    background-color var(--ui-duration-hover) ease,
-    border-color var(--ui-duration-hover) ease,
-    color var(--ui-duration-hover) ease;
-}
-
-.msg-follow-up-chip:hover {
-  background: var(--ui-bg-hover);
-  border-color: var(--ui-border-strong);
-  color: var(--ui-text-primary);
-}
-
-.msg-follow-up-chip:active {
-  background: var(--ui-bg-selected);
-}
-
-.msg-follow-up-chip svg {
-  width: 12px;
-  height: 12px;
-  color: var(--ui-text-tertiary);
-  flex-shrink: 0;
-  transition: color var(--ui-duration-hover) ease;
-}
-
-.msg-follow-up-chip:hover svg {
-  color: var(--ui-accent-default, var(--foreground));
-}
-
 .msg-action-menu {
   width: min(240px, calc(100vw - 16px));
   margin: 0;
@@ -1236,18 +1183,6 @@ a.has-site-favicon {
   background: transparent;
 }
 .site-link-favicon.is-unavailable {
-  display: none;
-}
-
-/* Stream fragments preserve their settled sibling's reading width. */
-.stream-settled-content,
-.stream-live-content {
-  min-width: 0;
-}
-.stream-settled-content:not(:empty) > p:last-child {
-  margin-bottom: 8px;
-}
-.stream-live-content:empty {
   display: none;
 }
 
