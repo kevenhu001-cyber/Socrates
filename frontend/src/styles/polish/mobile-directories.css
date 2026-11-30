@@ -1,152 +1,158 @@
-/* Phone-only layout for Library and Plugins. Shared search controls and desktop
+/* Phone-only layout for Library, Plugins and Scheduled. Shared search controls and desktop
    directory surfaces are owned by Page Kit and polish/app-pages.css. */
 @media (max-width: 768px) {
-  body.workspace-active #appShell .plugin-directory-add-btn {
+  html[data-main-view='pluginsPanel'] #appShell .main-page .ui-page-frame.plugin-directory {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-inline: max(20px, env(safe-area-inset-left, 0px))
+      max(20px, env(safe-area-inset-right, 0px));
+  }
+  #appShell .plugin-directory > .ui-page-header[data-page-header-variant] {
+    min-height: 50px;
+    margin-bottom: 13px;
+    margin-inline-start: -12px;
+  }
+  #appShell .plugin-directory > .ui-page-header .ui-page-actions {
+    gap: var(--ui-space-sm);
+  }
+  #appShell .plugin-directory-search {
+    margin-bottom: 20px;
+  }
+  #appShell .plugin-directory-tabs {
+    justify-self: start;
+    margin-bottom: 26px;
+  }
+  #appShell .plugin-directory .plugin-directory-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  #appShell .plugin-directory .plugin-directory-section > h2 {
+    margin: 0 0 22px;
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-medium);
+  }
+  #appShell .plugin-directory-settings-btn {
     display: grid;
     place-items: center;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    flex: 0 0 var(--ui-control-touch);
-    padding: 0;
-  }
-  body.workspace-active #appShell .plugin-directory-add-btn svg {
-    width: 24px;
-    height: 24px;
-  }
-  body.workspace-active #appShell .plugin-installed-strip {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--ui-space-sm);
-    margin: 0 0 var(--ui-space-xl);
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
     padding: 0;
     border: 0;
     background: transparent;
+    color: var(--ui-text-secondary);
   }
-  body.workspace-active #appShell .plugin-installed-icons {
-    display: flex;
-    gap: 10px;
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  body.workspace-active #appShell .plugin-installed-icons svg {
-    width: 100%;
-    height: 100%;
-  }
-  body.workspace-active #appShell .plugin-directory-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-  body.workspace-active #appShell .plugin-directory-row {
-    display: flex;
-    align-items: center;
-    flex-direction: row;
-    gap: 14px;
-    min-height: 70px;
-    padding: 10px 0;
+  #appShell .plugin-directory .plugin-directory-row {
+    gap: var(--ui-space-md);
+    min-height: 72px;
+    padding: var(--ui-space-sm) 0;
     border: 0;
     border-radius: 0;
     background: transparent;
   }
-  body.workspace-active #appShell .plugin-directory-row:hover {
-    border: 0;
+  #appShell .plugin-directory .plugin-directory-row .connector-icon {
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    flex-basis: var(--ui-control-desktop);
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-sm);
     background: transparent;
-  }
-  body.workspace-active #appShell .plugin-directory-card-main {
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: var(--ui-space-md);
-  }
-  body.workspace-active #appShell .plugin-directory-row .connector-icon {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    min-width: 40px;
-    height: 40px;
-    min-height: 40px;
-    flex: 0 0 40px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--ui-radius-lg);
-    background: var(--ui-bg-surface);
-    overflow: visible;
-  }
-  body.workspace-active #appShell .connector-mark-wrap {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-  }
-  body.workspace-active #appShell .plugin-directory-row .connector-icon svg {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  body.workspace-active #appShell .connector-tile-base {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    border-radius: var(--ui-radius-lg);
-    background: var(--ui-bg-surface);
-  }
-  body.workspace-active #appShell .connector-tile-base img.connector-logo {
-    width: 28px;
-    height: 28px;
-    max-width: 28px;
-    max-height: 28px;
-    object-fit: contain;
-  }
-  body.workspace-active #appShell .plugin-directory-row .workspace-row-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  body.workspace-active #appShell .plugin-directory-card-title-row strong {
-    font-size: var(--ui-font-size-md);
-    line-height: 20px;
-    font-weight: var(--ui-font-weight-medium);
-  }
-  body.workspace-active #appShell .plugin-directory-card-status,
-  body.workspace-active #appShell .plugin-directory-action-label {
-    display: none;
-  }
-  body.workspace-active #appShell .plugin-directory-card-desc {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    margin: 0;
     overflow: hidden;
-    font-size: var(--ui-font-size-sm);
-    line-height: 20px;
-    color: var(--ui-text-secondary);
+    --ui-connector-tile: transparent;
   }
-  body.workspace-active #appShell .plugin-directory-row-action {
-    display: flex;
-    margin-left: auto;
-    flex: 0 0 auto;
+  #appShell .plugin-directory .plugin-directory-row .connector-icon svg,
+  #appShell .plugin-directory .plugin-directory-row .connector-mark-wrap,
+  #appShell .plugin-directory .plugin-directory-row .connector-tile-base {
+    width: 100%;
+    height: 100%;
   }
-  body.workspace-active #appShell .plugin-directory-icon-action {
+  #appShell .plugin-directory .plugin-directory-row .connector-tile-base {
     display: grid;
     place-items: center;
-    width: var(--ui-control-touch);
-    min-width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    padding: 0;
   }
-  body.workspace-active #appShell .plugin-directory-icon-action svg {
+  #appShell .plugin-directory .plugin-directory-row .connector-logo {
     width: 22px;
     height: 22px;
+    object-fit: contain;
   }
-  body.workspace-active #appShell .plugin-directory-row .connector-icon svg,
-  body.workspace-active #appShell .plugin-installed-icons .workspace-row-icon svg {
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  #appShell .plugin-directory .plugin-directory-row .workspace-row-copy {
+    gap: var(--ui-space-xxs);
+  }
+  #appShell .plugin-directory .plugin-directory-card-status,
+  #appShell .plugin-directory .plugin-directory-action-label {
+    display: none;
+  }
+  #appShell .plugin-directory .plugin-directory-card-desc {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
+  #appShell .plugin-directory .plugin-directory-icon-action {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-text-primary);
+  }
+  #appShell .plugin-directory .plugin-directory-icon-action svg {
+    width: 20px;
+    height: 20px;
+  }
+  #appShell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+    box-shadow: none;
+  }
+
+  #appShell #scheduledPanel .ui-page-frame.scheduled-directory {
+    padding-top: 0;
+    padding-inline: var(--ui-mobile-page-gutter);
+  }
+  #appShell .scheduled-directory .scheduled-recommendation {
+    padding-inline: var(--ui-space-lg);
+  }
+  #appShell #scheduledPanel .ui-page-frame.scheduled-discovery {
+    width: 100%;
+    gap: 0;
+    padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);
+  }
+  #appShell .scheduled-discovery > .ui-page-sidebar-toggle {
+    align-self: flex-start;
+    margin-block: 7px;
+    margin-inline-start: calc(-1 * var(--ui-space-xs));
+  }
+  #appShell .scheduled-discovery .scheduled-hero {
+    gap: var(--ui-space-xs);
+    max-width: none;
+    margin: 28px auto 44px;
+  }
+  #appShell .scheduled-discovery .scheduled-hero-icon {
+    margin-bottom: var(--ui-space-md);
+    color: var(--ui-text-secondary);
+  }
+  #appShell .scheduled-discovery .scheduled-hero h1 {
+    font-size: var(--ui-font-size-xl);
+    font-weight: var(--ui-font-weight-medium);
+    line-height: 26px;
+  }
+  #appShell .scheduled-discovery .scheduled-recommendations {
+    gap: 20px;
+  }
+  #appShell .scheduled-discovery .scheduled-recommendation {
+    min-height: 108px;
+    padding: var(--ui-space-lg);
+    border-radius: var(--ui-radius-composer-phone);
+  }
+  #appShell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
+    white-space: normal;
+    line-height: 1.5;
+  }
+  #appShell .scheduled-discovery .scheduled-recommendation-copy strong {
+    font-weight: var(--ui-font-weight-medium);
   }
 
   /* 资料库 — 2026-11-29 ChatGPT 「全部」 reference (920px shots of a 393px
@@ -492,138 +498,6 @@
 }
 
 @media (max-width: 768px) {
-  /* Phone plugin directory order: search, installed apps, scope tabs, list.
-     The desktop toolbar groups search and tabs; display:contents lets the
-     installed strip sit between them without duplicating the React host. */
-  body.workspace-active #appShell .plugin-directory {
-    display: flex;
-    flex-direction: column;
-  }
-  body.workspace-active #appShell .plugin-directory > .ui-page-toolbar {
-    display: contents;
-  }
-  body.workspace-active #appShell .plugin-directory .plugin-directory-search {
-    order: 1;
-    flex: 0 0 auto;
-    width: 100%;
-    max-width: none;
-  }
-  body.workspace-active #appShell .plugin-directory .plugin-installed-strip {
-    order: 2;
-  }
-  body.workspace-active #appShell .plugin-directory .ui-page-toolbar-end {
-    order: 3;
-  }
-  body.workspace-active #appShell .plugin-directory .plugin-directory-body {
-    order: 4;
-  }
-}
-
-/* 2026-11-29 ChatGPT phone reference — 插件 page
-   (docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): 72px rows, a 36px
-   rounded-square tile with a hairline on the canvas, a 16px title, one line
-   of secondary description and a bare trailing glyph. */
-@media (max-width: 768px) {
-  /* UI v3 wraps page children in [data-page-shell-body]; let them take part
-     in the phone order above (search, installed, tabs, list). */
-  body.workspace-active #appShell .plugin-directory > [data-page-shell-body] {
-    display: contents;
-  }
-  body.workspace-active #appShell .plugin-directory > .ui-page-header {
-    order: 0;
-  }
-  /* 2026-11-30 phone reference: plugins sits directly on search -> scope
-     pills -> featured list without the installed-icons bar between them. */
-  body.workspace-active #appShell .plugin-directory .plugin-installed-strip {
-    display: none;
-  }
-  body.workspace-active #appShell .plugin-directory-settings-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    flex: 0 0 var(--ui-control-desktop);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-text-primary);
-  }
-  body.workspace-active #appShell .plugin-directory-section .ui-page-section-head h2 {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  body.workspace-active #appShell .plugin-directory-section-chevron {
-    color: var(--ui-text-secondary);
-  }
-  /* Header primary action: the shared white 36px "+" disc
-     (app-pages.css .ui-page-primary-action) over the older 44px touch rule. */
-  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action {
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    flex: 0 0 var(--ui-control-desktop);
-    border: 0;
-    background: var(--ui-text-primary);
-    color: var(--ui-bg-page);
-    box-shadow: none;
-  }
-  body.workspace-active #appShell .plugin-directory-add-btn.ui-page-primary-action svg {
-    width: 20px;
-    height: 20px;
-  }
-  body.workspace-active #appShell .plugin-directory-row {
-    gap: 12px;
-    min-height: 72px;
-    padding: 8px 0;
-  }
-  body.workspace-active #appShell .plugin-directory-row .connector-icon {
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    flex: 0 0 var(--ui-control-desktop);
-    border: 1px solid var(--ui-border-strong);
-    border-radius: var(--ui-radius-sm);
-    background: transparent;
-    overflow: hidden;
-    --ui-connector-tile: transparent;
-  }
-  body.workspace-active #appShell .connector-tile-base {
-    border-radius: var(--ui-radius-sm);
-    background: transparent;
-  }
-  body.workspace-active #appShell .connector-tile-base img.connector-logo {
-    width: 22px;
-    height: 22px;
-    max-width: 22px;
-    max-height: 22px;
-  }
-  body.workspace-active #appShell .plugin-directory-card-title-row strong {
-    font-size: var(--ui-font-size-md);
-    line-height: 22px;
-    font-weight: var(--ui-font-weight-medium);
-  }
-  body.workspace-active #appShell .plugin-directory-card-desc {
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    font-size: var(--ui-font-size-base-medium);
-    line-height: 22px;
-  }
-  body.workspace-active #appShell .plugin-directory-icon-action {
-    width: var(--ui-control-desktop);
-    min-width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    color: var(--ui-text-primary);
-  }
-  body.workspace-active #appShell .plugin-directory-icon-action svg {
-    width: 22px;
-    height: 22px;
-  }
   /* Reference order: search, range tabs, then the view controls. */
   body.workspace-active #appShell .library-directory [data-page-shell-body] > .library-toolbar {
     display: contents;
@@ -651,15 +525,5 @@
     [data-page-shell-body]
     > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
     order: 4;
-  }
-  /* The SDK outline button draws its ring in ::before; the reference's
-     trailing row glyphs and header search are bare. */
-  body.workspace-active
-    #appShell
-    :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
-    box-shadow: none;
-  }
-  body.workspace-active #appShell .plugin-directory .ui-page-toolbar-end {
-    margin-inline-start: 0;
   }
 }

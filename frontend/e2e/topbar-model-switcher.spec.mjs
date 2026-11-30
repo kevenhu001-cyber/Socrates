@@ -114,9 +114,11 @@ test('phones switch models from the composer and keep the mode tabs centred', as
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
+  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toBeHidden();
   await page.locator('#effortTrigger').click();
+  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /Second model/ })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -154,18 +156,17 @@ test('switcher exposes the React model label and composer effort stays in sync',
   await expect(page.locator('#effortTrigger')).toContainText(/高|High/);
   expect(await page.evaluate(() => typeof window.syncEffortUI)).toBe('undefined');
   await page.locator('#effortTrigger').click();
-  await expect(pop.getByRole('option', { name: model })).toBeVisible();
-  await pop.getByRole('button', { name: /^模型设置$/ }).click();
-  await pop.getByRole('button', { name: /^思考强度/ }).click();
   await expect(page.locator('#effortTrigger')).toContainText('思考强度');
   await expect(pop.getByRole('slider')).toHaveAttribute('aria-valuetext', /高|High/);
 });
 
-test('phone effort trigger opens the model list directly', async ({ page }) => {
+test('phone effort trigger opens the slider with one step to models', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
+  await expect(pop.getByRole('slider')).toBeVisible();
+  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   await expect(pop.getByRole('slider')).toHaveCount(0);
   await pop.getByRole('option', { name: /Second model/ }).click();
@@ -179,6 +180,8 @@ test('phone model menu stays above the composer after a viewport resize', async 
   const trigger = page.locator('#effortTrigger');
   await trigger.click();
   const pop = page.locator('.chat-config-pop');
+  await expect(pop.getByRole('slider')).toBeVisible();
+  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   for (const height of [844, 600, 500]) {
     await page.setViewportSize({ width: 390, height });

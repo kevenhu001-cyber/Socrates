@@ -2,8 +2,7 @@ import { Icon } from '../../../legacy/Icon';
 import { Button } from '../../ui/v3/button';
 import { cn } from 'cn';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
-import { useMemo, useState } from 'react';
-import { getCurrentLang } from '../../../ui/legacyI18n.ts';
+import { useMemo, useRef, useState } from 'react';
 import { openSettings } from '../../settings/settings.service.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { PluginItem } from './types';
@@ -20,7 +19,8 @@ import {
 import { PageEmptyState } from '../../ui/page/PageEmptyState';
 import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
-import { PageShell } from '../../layout/PageShell';
+import { PageFrame } from '../../ui/page/PageFrame';
+import { PageHeader } from '../../ui/page/PageHeader';
 
 interface PluginDirectoryProps {
   readonly plugins: ReadonlyArray<PluginItem>;
@@ -38,131 +38,6 @@ function isPersonal(plugin: PluginItem): boolean {
   return isConnected(plugin) || plugin.connection?.status === 'initiated';
 }
 
-function PluginDirectoryAddAction({
-  setQuery,
-  setScope,
-}: Readonly<{
-  setQuery: (q: string) => void;
-  setScope: (scope: 'public' | 'personal') => void;
-}>) {
-  // 2026-11-29 phone reference: the header's primary action is the white
-  // "+" disc (ui-page-primary-action); desktop keeps the outlined search.
-  const phone = useMobileViewport();
-  return (
-    <>
-      {phone ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-lg"
-          className="plugin-directory-settings-btn rounded-full"
-          aria-label={detailText('Apps & connections', '应用与连接')}
-          onClick={(event) => {
-            void openSettings({ section: 'apps', returnFocus: event.currentTarget });
-          }}
-        >
-          <Icon name="gear" size={20} />
-        </Button>
-      ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-lg"
-        className={cn('plugin-directory-add-btn rounded-full', phone && 'ui-page-primary-action')}
-        aria-label={getCurrentLang() === 'zh' ? '查找插件' : 'Find plugins'}
-        onClick={() => {
-          setScope('public');
-          setQuery('');
-          document.querySelector<HTMLInputElement>('.plugin-directory-search input')?.focus();
-        }}
-      >
-        <Icon name={phone ? 'plus' : 'search'} size={18} />
-      </Button>
-    </>
-  );
-}
-
-function PluginDirectoryBody({
-  visiblePlugins,
-  sectionTitle,
-  popularPlugins,
-  newPlugins,
-  configured,
-  dispatch,
-  onSelectPlugin,
-}: Readonly<{
-  visiblePlugins: PluginItem[];
-  sectionTitle: string;
-  popularPlugins: PluginItem[];
-  newPlugins: PluginItem[];
-  configured: boolean;
-  dispatch: PluginDirectoryProps['dispatch'];
-  onSelectPlugin: (id: string) => void;
-}>) {
-  return (
-    <div className="plugin-directory-body">
-      {visiblePlugins.length === 0 ? (
-        <PageEmptyState
-          title={i18n('plugins.noMatch', 'No matching plugins')}
-          description={i18n('plugins.tryDifferent', 'Try a different search.')}
-        />
-      ) : null}
-      {popularPlugins.length > 0 ? (
-        <section className="ui-page-section plugin-directory-section">
-          <div className="ui-page-section-head">
-            <h2>
-              <span>{sectionTitle}</span>
-              <Icon
-                name="chevronRight"
-                size={16}
-                className="plugin-directory-section-chevron"
-                aria-hidden="true"
-              />
-            </h2>
-          </div>
-          <div className="plugin-directory-list">
-            {popularPlugins.map((plugin) => (
-              <PluginDirectoryCard
-                key={plugin.id}
-                plugin={plugin}
-                configured={configured}
-                dispatch={dispatch}
-                onSelect={onSelectPlugin}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
-      {newPlugins.length > 0 ? (
-        <section className="ui-page-section plugin-directory-section">
-          <div className="ui-page-section-head">
-            <h2>
-              <span>{detailText('More apps', '更多插件')}</span>
-              <Icon
-                name="chevronRight"
-                size={16}
-                className="plugin-directory-section-chevron"
-                aria-hidden="true"
-              />
-            </h2>
-          </div>
-          <div className="plugin-directory-list">
-            {newPlugins.map((plugin) => (
-              <PluginDirectoryCard
-                key={plugin.id}
-                plugin={plugin}
-                configured={configured}
-                dispatch={dispatch}
-                onSelect={onSelectPlugin}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
 export function PluginDirectory({
   plugins,
   configured,
@@ -170,6 +45,8 @@ export function PluginDirectory({
   dispatch,
   onSelectPlugin,
 }: PluginDirectoryProps) {
+  const phone = useMobileViewport();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'public' | 'personal'>('public');
   const catalog = useMemo(() => dedupePlugins(plugins), [plugins]);
@@ -202,71 +79,118 @@ export function PluginDirectory({
     [catalog],
   );
   const browse = scope === 'public' && !query.trim();
-  const popularPlugins = browse ? visiblePlugins.slice(0, 5) : visiblePlugins;
-  const newPlugins = browse ? visiblePlugins.slice(5) : [];
+  const sectionTitle = query.trim()
+    ? i18n('plugins.searchResults', 'Search results')
+    : scope === 'personal'
+      ? detailText('Your apps', '我的插件')
+      : detailText('Featured', '精选插件');
+  const featuredCount = phone ? 6 : 5;
+  const sections = browse
+    ? [
+        { title: sectionTitle, items: visiblePlugins.slice(0, featuredCount) },
+        { title: detailText('More apps', '更多插件'), items: visiblePlugins.slice(featuredCount) },
+      ]
+    : [{ title: sectionTitle, items: visiblePlugins }];
   const searchLabel = i18n('plugins.search', 'Search plugins');
+  const titleId = 'plugin-directory-title';
 
   return (
-    <PageShell
-      titleId="plugin-directory-title"
-      title={i18n('sidebar.plugins.title', 'Plugins')}
-      description={i18n('plugins.directoryDesc', 'Connect apps so Socrates can use them in chat.')}
-      maxWidth="wide"
-      className="plugin-directory"
-      actions={<PluginDirectoryAddAction setQuery={setQuery} setScope={setScope} />}
-      toolbar={
-        <>
-          <PageSearchField
-            className="plugin-directory-search"
-            label={searchLabel}
-            query={query}
-            onQuery={setQuery}
-          />
-          <div className="ui-page-toolbar-end">
-            <PageTabs
-              className="plugin-directory-tabs"
-              items={[
-                { value: 'public', label: i18n('plugins.public', 'Public') },
-                { value: 'personal', label: i18n('plugins.personal', 'Personal') },
-              ]}
-              value={scope}
-              onChange={setScope}
-              ariaLabel={i18n('plugins.allPlugins', 'All plugins')}
-            />
-          </div>
-        </>
-      }
-    >
-      {browse ? (
+    <PageFrame aria-labelledby={titleId} data-page-width="wide" className="plugin-directory">
+      <PageHeader
+        titleId={titleId}
+        title={i18n('sidebar.plugins.title', 'Plugins')}
+        description={i18n(
+          'plugins.directoryDesc',
+          'Connect apps so Socrates can use them in chat.',
+        )}
+        actions={
+          <>
+            {phone ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                className="plugin-directory-settings-btn rounded-full"
+                aria-label={detailText('Apps & connections', '应用与连接')}
+                onClick={(event) => {
+                  void openSettings({ section: 'apps', returnFocus: event.currentTarget });
+                }}
+              >
+                <Icon name="gear" size={20} />
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              className={cn(
+                'plugin-directory-add-btn rounded-full',
+                phone && 'ui-page-primary-action',
+              )}
+              aria-label={detailText('Find plugins', '查找插件')}
+              onClick={() => {
+                setScope('public');
+                setQuery('');
+                searchRef.current?.focus();
+              }}
+            >
+              <Icon name={phone ? 'plus' : 'search'} size={18} />
+            </Button>
+          </>
+        }
+      />
+      <PageSearchField
+        inputRef={searchRef}
+        className="plugin-directory-search"
+        label={searchLabel}
+        query={query}
+        onQuery={setQuery}
+      />
+      <PageTabs
+        className="plugin-directory-tabs"
+        items={[
+          { value: 'public', label: i18n('plugins.public', 'Public') },
+          { value: 'personal', label: i18n('plugins.personal', 'Personal') },
+        ]}
+        value={scope}
+        onChange={setScope}
+        ariaLabel={i18n('plugins.allPlugins', 'All plugins')}
+      />
+      {browse && !phone ? (
         <InstalledPluginStrip
           plugins={installedPlugins}
           onSelect={onSelectPlugin}
           onShowPersonal={() => setScope('personal')}
         />
       ) : null}
-
-      <PluginDirectoryBody
-        visiblePlugins={visiblePlugins}
-        sectionTitle={
-          query.trim()
-            ? i18n('plugins.searchResults', 'Search results')
-            : scope === 'personal'
-              ? detailText('Your apps', '我的插件')
-              : detailText('Featured', '精选插件')
-        }
-        popularPlugins={popularPlugins}
-        newPlugins={newPlugins}
-        configured={configured}
-        dispatch={dispatch}
-        onSelectPlugin={onSelectPlugin}
-      />
-
+      {visiblePlugins.length === 0 ? (
+        <PageEmptyState
+          title={i18n('plugins.noMatch', 'No matching plugins')}
+          description={i18n('plugins.tryDifferent', 'Try a different search.')}
+        />
+      ) : null}
+      {sections.map(({ title, items }) =>
+        items.length ? (
+          <section className="plugin-directory-section" key={title}>
+            <h2>{title}</h2>
+            {items.map((plugin) => (
+              <PluginDirectoryCard
+                key={plugin.id}
+                plugin={plugin}
+                configured={configured}
+                dispatch={dispatch}
+                onSelect={onSelectPlugin}
+              />
+            ))}
+          </section>
+        ) : null,
+      )}
       {!configured && !openConnectorAvailable && plugins.length > 0 ? (
         <p className="plugin-directory-note">
           {i18n('plugins.serverSetupNeeded', 'Connector service needs setup')}
         </p>
       ) : null}
-    </PageShell>
+    </PageFrame>
   );
 }
 

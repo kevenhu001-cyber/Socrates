@@ -272,7 +272,8 @@ function useComposerEffortControl(phone: boolean) {
         level: effort,
         accessibilityLabel: model ? `${pillValue} · ${model}` : pillValue,
         expanded,
-        onPress: () => openChatConfiguration(anchor('effortTrigger')),
+        onPress: () =>
+          openChatConfiguration(anchor('effortTrigger'), supportsEffort ? 'effort' : 'main'),
       }
     : undefined;
 }

@@ -100,11 +100,7 @@ export function PluginDirectoryCard({
         : null;
   const description = pluginDescription(plugin);
   return (
-    <article
-      className="connector-row plugin-directory-row"
-      data-connector-id={plugin.id}
-      key={plugin.id}
-    >
+    <article className="connector-row plugin-directory-row" data-connector-id={plugin.id}>
       <Button
         type="button"
         variant="ghost"
@@ -127,9 +123,7 @@ export function PluginDirectoryCard({
           <span className="plugin-directory-card-desc">{description}</span>
         </span>
       </Button>
-      <div className="plugin-directory-row-action">
-        <PluginConnectionAction plugin={plugin} configured={configured} dispatch={dispatch} />
-      </div>
+      <PluginConnectionAction plugin={plugin} configured={configured} dispatch={dispatch} />
     </article>
   );
 }

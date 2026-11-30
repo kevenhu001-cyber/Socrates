@@ -48,7 +48,6 @@ export function MobileToolRow({
   iconName,
   title,
   subtitle,
-  rightText,
   active,
   isToggle,
   onPick,
@@ -57,7 +56,6 @@ export function MobileToolRow({
   iconName: IconProps['name'];
   title: string;
   subtitle?: string;
-  rightText?: string;
   active?: boolean;
   isToggle?: boolean;
   onPick: (action: ComposerToolsAction) => void;
@@ -79,22 +77,15 @@ export function MobileToolRow({
       }}
     >
       <span className="composer-tools-icon composer-tools-row-icon">
-        <Icon name={iconName} size={22} />
+        <Icon name={iconName} size={20} />
       </span>
-      <span className="composer-tools-row-copy">
-        <span className="composer-tools-row-title">{title}</span>
-        {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}
-      </span>
-      <span className="composer-tools-row-right">
-        {rightText && !active ? (
-          <span className="composer-tools-row-status">{rightText}</span>
-        ) : null}
-        {active ? (
-          <Icon name="check" className="composer-tools-check composer-tools-active-check" />
-        ) : !isToggle && (rightText || action === 'managePlugins' || action === 'skills') ? (
-          <Icon name="chevronRight" size={16} className="composer-tools-row-arrow" />
-        ) : null}
-      </span>
+      <span className="composer-tools-row-title">{title}</span>
+      {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}
+      {active ? (
+        <Icon name="check" className="composer-tools-check composer-tools-active-check" />
+      ) : action === 'managePlugins' || action === 'skills' ? (
+        <Icon name="chevronRight" size={16} className="composer-tools-row-arrow" />
+      ) : null}
     </Button>
   );
 }

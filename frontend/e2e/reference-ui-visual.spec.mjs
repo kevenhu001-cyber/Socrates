@@ -155,12 +155,16 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
       return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
     };
     return {
+      greeting: read('#topicTitle'),
       composer: read('#composerInputWrap'),
       plus: read('#composerToolsBtn'),
       send: read('#composerPrimaryBtn'),
       background: getComputedStyle(document.querySelector('.main-content')).backgroundColor,
     };
   });
+  expect(
+    (mobileGeometry.greeting?.y ?? 0) + (mobileGeometry.greeting?.height ?? 0) / 2,
+  ).toBeCloseTo(334, -1);
   expect(mobileGeometry.composer?.width).toBeGreaterThanOrEqual(320);
   /* Reference phone capsule is a two-row 85px stack (editor row 1, controls row 2). */
   /* The reference phone question box sets its text at 17px (was 16px). */
@@ -251,6 +255,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
       settings: box('.plugin-directory-settings-btn'),
       tabs: box('.plugin-directory-tabs'),
       rowIcon: box('.plugin-directory-row .workspace-row-icon'),
+      row: box('.plugin-directory-row'),
     };
   });
   /* 2026-11-30 reference: the phone directory search is a 36px outlined
@@ -258,12 +263,19 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
      and the plugin row tile is 36px. */
   expect(pluginGeometry.search?.height).toBeCloseTo(36, 1);
   expect(pluginGeometry.settings?.width).toBeCloseTo(36, 1);
-  await expect(page.locator('.plugin-installed-strip')).toBeHidden();
+  await expect(page.locator('.plugin-installed-strip')).toHaveCount(0);
   expect(pluginGeometry.tabs?.y).toBeGreaterThanOrEqual(
     (pluginGeometry.search?.y ?? 0) + (pluginGeometry.search?.height ?? 0),
   );
   expect(pluginGeometry.tabs?.y).toBeLessThan(pluginGeometry.rowIcon?.y ?? 0);
   expect(pluginGeometry.rowIcon?.width).toBeCloseTo(36, 1);
+  expect(pluginGeometry.search?.x).toBeCloseTo(20, 0);
+  expect(pluginGeometry.search?.y).toBeCloseTo(63, 0);
+  expect(pluginGeometry.tabs?.y).toBeCloseTo(119, 0);
+  expect(pluginGeometry.row?.height).toBeCloseTo(72, 0);
+  await page.screenshot({ path: 'test-results/socrates-reference-mobile-plugins-390x769.png' });
+  await page.getByRole('button', { name: '查找插件' }).click();
+  await expect(page.locator('.plugin-directory-search input')).toBeFocused();
   await page.evaluate(() => document.getElementById('navProjects')?.click());
   await expect(page.locator('.projects-directory')).toBeVisible();
   await expect(page.locator('.project-row').filter({ hasText: 'Socrates' })).toBeVisible();
@@ -273,7 +285,17 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   });
   await page.evaluate(() => document.getElementById('navScheduled')?.click());
   await expect(page.locator('.scheduled-directory')).toBeVisible();
-  await expect(page.locator('.scheduled-recommendation')).toHaveCount(5);
+  const recommendations = page.locator('.scheduled-recommendation');
+  await expect(recommendations).toHaveCount(5);
+  const firstRecommendation = await recommendations.first().boundingBox();
+  const secondRecommendation = await recommendations.nth(1).boundingBox();
+  expect(firstRecommendation.x).toBeCloseTo(12, 0);
+  expect(firstRecommendation.y).toBeCloseTo(229, -1);
+  expect(firstRecommendation.height).toBeCloseTo(108, 0);
+  expect(secondRecommendation.y - firstRecommendation.y - firstRecommendation.height).toBeCloseTo(
+    20,
+    0,
+  );
   await page.screenshot({
     path: 'test-results/socrates-reference-mobile-scheduled-390x756.png',
     fullPage: true,

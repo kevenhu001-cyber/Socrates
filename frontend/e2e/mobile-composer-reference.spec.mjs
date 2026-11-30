@@ -166,9 +166,6 @@ test('mobile composer keeps model selector and reference controls discoverable',
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
-  await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
-  await pop.getByRole('button', { name: /^模型设置$/ }).click();
-  await pop.getByRole('button', { name: /^思考强度/ }).click();
   await expect(effort).toContainText('思考强度');
   await expect(pop.locator('.chat-config-effort-header')).toContainText('中');
   const slider = pop.getByRole('slider', { name: '思考强度' });
@@ -178,9 +175,10 @@ test('mobile composer keeps model selector and reference controls discoverable',
   const triggerBox = await effort.boundingBox();
   expect(popBox.y + popBox.height).toBeLessThan(triggerBox.y);
   await page.screenshot({ path: 'test-results/socrates-mobile-composer-reference.png' });
-  await pop.getByRole('button', { name: /返回模型设置/ }).click();
   await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
+  expect((await pop.boundingBox()).x).toBeCloseTo(popBox.x, 0);
+  await page.screenshot({ path: 'test-results/socrates-mobile-model-picker-reference.png' });
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();
   await expect(editor).toBeFocused();

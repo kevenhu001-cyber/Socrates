@@ -449,7 +449,6 @@ test('header uses React state rather than retired DOM chrome mirrors', async () 
 test('scheduled recommendation cards have one stylesheet owner', async () => {
   const pages = await read('src/styles/polish/app-pages.css');
   assert.match(pages, /\.scheduled-recommendation-copy small\s*\{/);
-  assert.match(pages, /\.scheduled-recommendation-add\s*\{/);
   for (const file of ['src/styles/features/surfaces.css']) {
     assert.doesNotMatch(await read(file), /\.scheduled-recommendation(?:s|-[\w-]+)?\b/);
   }

@@ -15,6 +15,7 @@ import { WorkspaceLoadingView } from '../workspace/WorkspaceLoadingView';
 import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
 import { PhoneSidebarToggle } from '../../ui/page/PageHeader';
+import { PageFrame } from '../../ui/page/PageFrame';
 import { PageShell } from '../../layout/PageShell';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 
@@ -32,16 +33,12 @@ function ScheduledDiscoveryView({
   onSelectTemplate: (prompt: string) => void;
 }>) {
   return (
-    <PageShell
-      titleId="scheduled-directory-title"
-      hideHeader
+    <PageFrame
+      aria-labelledby="scheduled-directory-title"
+      data-page-width="reading"
       className="scheduled-directory scheduled-discovery"
     >
-      {phone ? (
-        <div className="scheduled-minimal-bar">
-          <PhoneSidebarToggle />
-        </div>
-      ) : null}
+      {phone ? <PhoneSidebarToggle /> : null}
       <div className="scheduled-hero">
         <CalendarCheck className="scheduled-hero-icon" size={40} strokeWidth={1.75} aria-hidden />
         <h1 id="scheduled-directory-title" data-page-title="">
@@ -50,7 +47,7 @@ function ScheduledDiscoveryView({
         <p className="scheduled-hero-subtitle">{description}</p>
       </div>
       <ScheduledRecommendations showHeading={false} onSelect={onSelectTemplate} />
-    </PageShell>
+    </PageFrame>
   );
 }
 

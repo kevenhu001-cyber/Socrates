@@ -21,6 +21,7 @@ import { positionComposerToolsMenu } from './composerTools.position';
 import type { ComposerMode } from './types';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 
 const MENU_ID = 'composerToolsMenu';
@@ -140,9 +141,11 @@ function ComposerToolsMenu() {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [moreRevision, setMoreRevision] = useState<number | null>(null);
   const pendingFocus = useRef<string | null>(null);
+  const phone = useMobileViewport();
   const more =
-    moreRevision === snapshot.revision ||
-    (!snapshot.isOpen && moreRevision === snapshot.revision - 1);
+    !phone &&
+    (moreRevision === snapshot.revision ||
+      (!snapshot.isOpen && moreRevision === snapshot.revision - 1));
   const heading = more
     ? i18n('composer.tools.headingHint', 'More tools')
     : i18n('composer.tools.heading', 'Add to chat');
@@ -189,12 +192,17 @@ function ComposerToolsMenu() {
     menu.scrollTop = 0;
     const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
     const target =
-      pendingFocus.current ?? (trigger?.matches(':focus-visible') ? '.composer-tools-close' : null);
+      pendingFocus.current ??
+      (trigger?.matches(':focus-visible')
+        ? phone
+          ? '.composer-tools-row-item'
+          : '.composer-tools-close'
+        : null);
     pendingFocus.current = null;
     if (target && !hasMobileComposerFocus()) {
       menu.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
     }
-  }, [more, snapshot.isOpen, snapshot.triggerId]);
+  }, [more, phone, snapshot.isOpen, snapshot.triggerId]);
 
   return (
     <>
@@ -212,36 +220,38 @@ function ComposerToolsMenu() {
         aria-hidden={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >
-        <div className="composer-tools-header">
-          {more ? (
+        {!phone ? (
+          <div className="composer-tools-header">
+            {more ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="composer-tools-back"
+                role="menuitem"
+                aria-label={i18n('composer.tools.back', 'Back to tools')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  showMain();
+                }}
+              >
+                <Icon name="chevronLeft" size={16} />
+              </Button>
+            ) : null}
+            <span>{heading}</span>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="composer-tools-back"
+              className="composer-tools-close"
               role="menuitem"
-              aria-label={i18n('composer.tools.back', 'Back to tools')}
-              onClick={(event) => {
-                event.stopPropagation();
-                showMain();
-              }}
+              aria-label={i18n('common.close', 'Close')}
+              onClick={closeAndRestore}
             >
-              <Icon name="chevronLeft" size={16} />
+              <Icon name="close" size={16} />
             </Button>
-          ) : null}
-          <span>{heading}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="composer-tools-close"
-            role="menuitem"
-            aria-label={i18n('common.close', 'Close')}
-            onClick={closeAndRestore}
-          >
-            <Icon name="close" size={16} />
-          </Button>
-        </div>
+          </div>
+        ) : null}
         <ComposerToolMenuItems
           activeKey={activeKey}
           onPick={pick}

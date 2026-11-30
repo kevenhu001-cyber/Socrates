@@ -3,7 +3,7 @@ import { restingRect } from '../lib/restingRect';
 /* Keep the tools sheet in the visible viewport, anchored to the composer
  * where there is room and tucked away from the keyboard otherwise. */
 const MOBILE_MENU_MARGIN = 12;
-const MOBILE_MENU_GAP = 8;
+const MOBILE_MENU_GAP = 4;
 
 /** Place the phone list against the composer when possible. If the visual
  * viewport is shortened or panned by a keyboard, use the other edge or a
@@ -16,7 +16,7 @@ export function mobileMenuPlacement(
 ): { edge: number; maxHeight: number; side: 'sheet' | 'mobile-below' | 'mobile-overlay' } {
   const top = viewportTop + MOBILE_MENU_MARGIN;
   const bottom = Math.max(top, viewportBottom - MOBILE_MENU_MARGIN);
-  const cap = Math.min(bottom - top, (viewportBottom - viewportTop) * 0.56);
+  const cap = Math.min(bottom - top, (viewportBottom - viewportTop) * 0.53);
   const aboveEdge = Math.min(bottom, anchorTop - MOBILE_MENU_GAP);
   const belowEdge = Math.max(top, anchorBottom + MOBILE_MENU_GAP);
   const above = Math.max(0, aboveEdge - top);

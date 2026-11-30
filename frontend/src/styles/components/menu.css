@@ -218,6 +218,10 @@ body #composerToolsMenu.composer-tools-menu {
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+.chat-config-model-list:empty {
+  min-height: 0;
+  padding: 0;
+}
 .chat-config-search {
   display: flex;
   flex: none;
@@ -461,52 +465,25 @@ body #composerToolsMenu.composer-tools-menu {
   position: fixed;
   inset: 0;
   z-index: calc(var(--ui-z-popover) - 1);
-  background: var(--ui-backdrop);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
-}
-
-@media (min-width: 769px) {
-  #composerToolsMenu .composer-tools-desktop-items {
-    display: block;
-  }
-  #composerToolsMenu .composer-tools-mobile-items {
-    display: none;
-  }
 }
 
 @media (max-width: 768px) {
   .composer-tools-backdrop.is-open {
-    opacity: 1;
     pointer-events: auto;
   }
-  #composerToolsMenu .composer-tools-desktop-items {
-    display: none;
-  }
-  #composerToolsMenu .composer-tools-mobile-items {
-    display: block;
-  }
   body #composerToolsMenu.composer-tools-menu {
-    padding: var(--ui-space-xs);
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-composer-phone);
+    padding: var(--ui-space-sm);
+    border-radius: var(--ui-radius-bubble);
     background: var(--ui-bg-ask);
     box-shadow: var(--ui-shadow-popover);
     scrollbar-width: thin;
+    scroll-padding-block: var(--ui-space-sm);
   }
 
-  #composerToolsMenu .composer-tools-header {
-    display: none;
-  }
-  .composer-tools-mobile-list {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    gap: 2px;
-  }
   #composerToolsMenu .composer-tools-row-item {
-    padding-inline: var(--ui-space-md);
+    min-height: var(--ui-control-md);
+    padding-inline: var(--ui-space-sm);
     border-radius: var(--ui-radius-lg);
     gap: var(--ui-space-md);
   }
@@ -539,20 +516,10 @@ body #composerToolsMenu.composer-tools-menu {
     .composer-tools-row-icon {
     color: var(--ui-brand-accent);
   }
-  #composerToolsMenu .composer-tools-row-copy {
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: flex-start;
-    flex: 1 1 auto;
-    min-width: 0;
-    text-align: left;
-    gap: 10px;
-  }
   #composerToolsMenu .composer-tools-row-title {
-    /* The title keeps its full label; the description is the only column
-       allowed to ellipsize. Shrinking both made "Plugins" render as "Pl...". */
+    /* Short labels keep priority over their descriptions. */
     flex: 0 0 auto;
+    max-width: 70%;
     color: var(--ui-text-primary);
     font-size: var(--ui-font-size-md);
     font-weight: var(--ui-font-weight-regular);
@@ -566,26 +533,15 @@ body #composerToolsMenu.composer-tools-menu {
     flex: 0 1 auto;
     min-width: 0;
     color: var(--ui-text-tertiary);
-    font-size: var(--ui-font-size-xs);
+    font-size: var(--ui-font-size-sm);
     font-weight: var(--ui-font-weight-regular);
     line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #composerToolsMenu .composer-tools-row-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    color: var(--ui-text-tertiary);
-    font-size: var(--ui-font-size-xs);
-  }
-  #composerToolsMenu .composer-tools-row-status {
-    color: var(--ui-text-muted);
-    font-size: var(--ui-font-size-xs);
-  }
   #composerToolsMenu .composer-tools-row-arrow {
+    margin-inline-start: auto;
     width: 16px;
     height: 16px;
     color: var(--ui-text-tertiary);

@@ -157,9 +157,6 @@ export function ScheduledRecommendations({
                 {scheduledText(recommendation.descriptionKey, recommendation.descriptionFallback)}
               </small>
             </span>
-            <span className="scheduled-recommendation-add" aria-hidden="true">
-              +
-            </span>
           </UiButton>
         ))}
       </div>

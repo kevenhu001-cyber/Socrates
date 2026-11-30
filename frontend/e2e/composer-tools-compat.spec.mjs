@@ -30,6 +30,10 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
     'createImage',
     'deepResearch',
   ]);
+  await expect(mobileActions).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(desktopActions).toHaveCount(0);
+  await expect(mobileActions).toHaveCount(15);
   expect(await actionKeys(mobileActions)).toEqual([
     'photos',
     'upload',
@@ -47,6 +51,7 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
     'managePlugins',
     'extensiveThinking',
   ]);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('#composerToolsBtn').click();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   expect(await actionKeys(desktopActions)).toEqual([
@@ -252,24 +257,27 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   expect(mobileMenuStyle.background).not.toBe('rgba(0, 0, 0, 0)');
   expect(mobileMenuStyle.border).toBe('1px');
   expect(mobileMenuStyle.shadow).not.toBe('none');
-  expect(mobileMenuStyle.radius).toBe('28px');
-  expect(mobileMenuStyle.bottomRadius).toBe('28px');
+  expect(mobileMenuStyle.radius).toBe('20px');
+  expect(mobileMenuStyle.bottomRadius).toBe('20px');
   await menu.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
   const sheetBox = await menu.boundingBox();
   // 2026-11-30 phone reference: flat sheet flush with [data-composer-frame],
-  // ending 8px above the actual composer capsule.
+  // ending 4px above the actual composer capsule.
   const frame = await wrap.locator('[data-composer-frame]').boundingBox();
   expect(Math.abs(sheetBox.x - frame.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(sheetBox.width - frame.width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(frame.y - sheetBox.y - sheetBox.height - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(frame.y - sheetBox.y - sheetBox.height - 4)).toBeLessThanOrEqual(1);
   await expect(menu.locator('.composer-tools-tiles, .composer-tools-sheet-handle')).toHaveCount(0);
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
-  await expect(photos).toHaveCSS('min-height', '44px');
-  expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.56 + 1);
+  await expect(photos).toHaveCSS('min-height', '40px');
+  expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.53 + 1);
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="extensiveThinking"]'),
   ).toBeAttached();
-  await expect(page.locator('.composer-tools-backdrop')).toHaveClass(/is-open/);
+  await expect(page.locator('.composer-tools-backdrop')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
   await page.screenshot({
     path: 'test-results/visual-qa/composer-workflows-menu-mobile.png',
     fullPage: true,

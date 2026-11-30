@@ -327,14 +327,29 @@ body.workspace-active #appShell .ui-page-card.project-card {
 
 /* ── Plugins — canonical directory owner ───────────────────────────── */
 
-#appShell .plugin-directory-section {
-  margin-bottom: var(--ui-space-xl);
+#appShell .plugin-directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-lg) var(--ui-space-sm);
 }
 
-#appShell .plugin-directory-list {
+#appShell .plugin-directory > :not(.plugin-directory-search, .plugin-directory-tabs) {
+  grid-column: 1 / -1;
+}
+
+#appShell .plugin-directory-section {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: var(--ui-space-sm) var(--ui-space-lg);
+  margin-bottom: var(--ui-space-xl);
+}
+
+#appShell .plugin-directory-section > h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-semibold);
 }
 
 #appShell .plugin-directory-row {
@@ -464,13 +479,6 @@ body.workspace-active #appShell .ui-page-card.project-card {
   line-clamp: 2;
 }
 
-#appShell .plugin-directory-row-action {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 #appShell .plugin-directory-icon-action {
   display: inline-flex;
   align-items: center;
@@ -555,12 +563,10 @@ body.workspace-active #appShell .ui-page-card.project-card {
 
 /* ── Scheduled ──────────────────────────────────────────────────────── */
 
-#appShell .scheduled-minimal-bar {
+#appShell .scheduled-discovery {
   display: flex;
-  align-items: center;
-  min-height: 48px;
-  margin: 0 0 0 calc(-1 * var(--ui-space-sm));
-  padding-top: env(safe-area-inset-top, 0px);
+  flex-direction: column;
+  gap: var(--ui-space-lg);
 }
 
 #appShell .scheduled-hero {
@@ -687,29 +693,6 @@ body.workspace-active #appShell .ui-page-card.project-card {
   -webkit-line-clamp: 3;
   line-clamp: 3;
 }
-#appShell .scheduled-recommendation-add {
-  display: none;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
-  border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: transparent;
-  color: var(--ui-text-primary);
-  font-size: 22px;
-  font-weight: var(--ui-font-weight-regular);
-}
-#appShell .scheduled-recommendation-add:hover {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
-}
-.scheduled-recommendation:hover .scheduled-recommendation-add {
-  background: var(--ui-bg-hover);
-}
-
 #appShell .scheduled-task-list.ui-collection {
   gap: 0;
 }
@@ -965,20 +948,9 @@ body.workspace-active #appShell .ui-page-card.project-card {
   }
 
   #appShell .ui-card-grid,
-  #appShell .ui-project-grid,
-  #appShell .scheduled-recommendations {
+  #appShell .ui-project-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  #appShell .scheduled-recommendations {
-    gap: var(--ui-space-md);
-  }
-  #appShell .scheduled-recommendation {
-    gap: 14px;
-  }
-  #appShell .scheduled-recommendation-copy {
-    gap: 4px;
-  }
-
   body.workspace-active #appShell .ui-page-card.project-card {
     min-height: 72px;
     padding: var(--ui-space-sm);
@@ -1308,26 +1280,6 @@ body.workspace-active #appShell .ui-page-card.project-card {
     height: 20px;
   }
 
-  /* Scheduled discovery keeps a serene 16px gutter and outlined cards. */
-  #appShell #scheduledPanel .ui-page-frame.scheduled-directory {
-    padding-inline: var(--ui-mobile-page-gutter);
-    padding-top: 0;
-  }
-  #appShell .scheduled-recommendations {
-    gap: var(--ui-space-md);
-  }
-  #appShell .scheduled-recommendation {
-    min-height: 84px;
-    padding: var(--ui-space-lg);
-    border: 1px solid var(--ui-border-default);
-    border-radius: var(--ui-radius-bubble);
-    background: transparent;
-    box-shadow: none;
-  }
-  #appShell .scheduled-recommendation:hover {
-    border-color: var(--ui-border-strong);
-    background: var(--ui-bg-hover);
-  }
   #appShell .ui-page-section-head {
     align-items: center;
     margin-bottom: var(--ui-space-xs);

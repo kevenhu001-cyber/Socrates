@@ -32,34 +32,9 @@ import type {
 import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 import { restingRect } from '../lib/restingRect';
 
-function popoverHorizontalLeft(opts: {
-  anchor: ChatConfigurationAnchor;
-  triggerId: string | null;
-  view: ChatConfigurationView;
-  mobile: boolean;
-  edge: number;
-  viewportX: number;
-  viewportWidth: number;
-  width: number;
-}): number {
-  const { anchor, triggerId, view, mobile, edge, viewportX, viewportWidth, width } = opts;
-  const composer = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
-  const centerEffort = mobile && triggerId === 'effortTrigger' && view === 'effort';
-  const ideal = centerEffort
-    ? (anchor.left + anchor.right) / 2 - width / 2
-    : composer
-      ? anchor.right - width
-      : anchor.left;
-  return Math.max(viewportX + edge, Math.min(ideal, viewportX + viewportWidth - width - edge));
-}
-
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
  * bounded by the visual viewport, including when the phone keyboard opens. */
-function popoverStyle(
-  anchor: ChatConfigurationAnchor,
-  triggerId: string | null,
-  view: ChatConfigurationView,
-): CSSProperties {
+function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null): CSSProperties {
   const viewport = window.visualViewport;
   const x = viewport?.offsetLeft ?? 0;
   const y = viewport?.offsetTop ?? 0;
@@ -68,7 +43,7 @@ function popoverStyle(
   const gap = 8;
   const mobile = w <= 768;
   const edge = mobile ? 12 : gap;
-  const width = Math.max(0, Math.min(mobile ? 256 : 304, w - 2 * edge));
+  const width = Math.max(0, Math.min(mobile ? 252 : 304, w - 2 * edge));
   const above = Math.max(0, anchor.top - y - 2 * gap);
   const below = Math.max(0, y + h - anchor.bottom - 2 * gap);
   const composer = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
@@ -76,16 +51,8 @@ function popoverStyle(
   const opensAbove = composer ? above >= cap || above >= below : below < cap && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
-  const left = popoverHorizontalLeft({
-    anchor,
-    triggerId,
-    view,
-    mobile,
-    edge,
-    viewportX: x,
-    viewportWidth: w,
-    width,
-  });
+  const idealLeft = composer ? anchor.right - width : anchor.left;
+  const left = Math.max(x + edge, Math.min(idealLeft, x + w - width - edge));
   return {
     left,
     top: overlay ? y + gap : opensAbove ? 'auto' : anchor.bottom + gap,
@@ -108,7 +75,14 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
   const [openedSettings, setOpenedSettings] = useState(false);
   const settingsParent = openedSettings ? 'settings' : 'main';
-  const back = () => setView(view === 'settings' ? 'main' : settingsParent);
+  const back = () => {
+    if (view === 'settings') {
+      setOpenedSettings(false);
+      setView('main');
+    } else {
+      setView(settingsParent);
+    }
+  };
   useLayoutEffect(() => {
     const menu = popRef.current;
     if (!menu) return;
@@ -117,7 +91,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
       const anchor = trigger?.getClientRects().length ? restingRect(trigger) : snapshot.anchorRect;
       if (!anchor) return;
-      const next = popoverStyle(anchor, snapshot.triggerId, view);
+      const next = popoverStyle(anchor, snapshot.triggerId);
       setPosition((previous) =>
         Object.keys(next).every(
           (key) => previous[key as keyof CSSProperties] === next[key as keyof CSSProperties],
@@ -151,7 +125,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.triggerId, snapshot.anchorRect, view]);
+  }, [snapshot.triggerId, snapshot.anchorRect]);
   const activeCapabilities = snapshot.providers.find(
     (provider) => provider.id === snapshot.activeId,
   )?.capabilities;
@@ -186,8 +160,14 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (view === 'main') closeChatConfiguration();
-      else setView(view === 'settings' ? 'main' : settingsParent);
+      if (view === 'main' || (view === snapshot.initialView && !openedSettings)) {
+        closeChatConfiguration();
+      } else if (view === 'settings') {
+        setOpenedSettings(false);
+        setView('main');
+      } else {
+        setView(settingsParent);
+      }
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -195,7 +175,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [settingsParent, view]);
+  }, [openedSettings, settingsParent, snapshot.initialView, view]);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     setEffort(nextEffort);
@@ -228,18 +208,8 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
         <ModelPickerPanel
           providers={snapshot.providers}
           activeId={snapshot.activeId}
-          effort={effort}
           compact={compact}
-          showEffort={activeCapabilities?.supportsEffort !== false}
           onPickModel={pickModel}
-          onOpenEffort={
-            compact
-              ? () => {
-                  setOpenedSettings(false);
-                  setView('effort');
-                }
-              : undefined
-          }
           onOpenSettings={() => {
             setOpenedSettings(true);
             setView('settings');

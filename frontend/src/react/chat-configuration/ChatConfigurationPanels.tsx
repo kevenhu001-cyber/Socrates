@@ -71,22 +71,16 @@ function BackButton({
 interface ModelPickerPanelProps {
   providers: ReadonlyArray<ChatProviderOption>;
   activeId: string;
-  effort?: ReasoningEffort;
   compact?: boolean;
-  showEffort?: boolean;
   onPickModel: (id: string) => void;
-  onOpenEffort?: () => void;
   onOpenSettings: () => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
-  effort = 'medium',
   compact = false,
-  showEffort = true,
   onPickModel,
-  onOpenEffort,
   onOpenSettings,
 }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
@@ -140,51 +134,46 @@ export function ModelPickerPanel({
           />
         </div>
       ) : null}
-      <div className="chat-config-model-list">
-        <div role="listbox" aria-label={title} onKeyDown={navigateModels}>
-          {matches.map((provider) => {
-            const name = providerName(provider);
-            const hint = providerHint(provider);
-            const selected = activeId === provider.id;
-            return (
-              <UiButton
-                key={provider.id}
-                type="button"
-                className="chat-config-row chat-config-model-row press-tint"
-                role="option"
-                aria-selected={selected}
-                aria-label={hint ? `${name}. ${hint}` : name}
-                tabIndex={provider.id === tabStop ? 0 : -1}
-                data-initial-focus={provider.id === initialId || undefined}
-                onFocus={() => setFocusedId(provider.id)}
-                onClick={() => onPickModel(provider.id)}
-              >
-                <span className="chat-config-model-copy">
-                  <strong>{name}</strong>
-                  {hint ? <small>{hint}</small> : null}
-                </span>
-                {selected ? <Icon name="check" size={18} className="chat-config-check" /> : null}
-              </UiButton>
-            );
-          })}
-        </div>
-        {!matches.length ? (
-          <div className="chat-config-empty" role="status">
-            {providers.length
-              ? i18n('chatconfig.noMatchingModels', 'No matching models.')
-              : i18n('chatconfig.noModels', 'No models yet.')}
-          </div>
-        ) : null}
+      <div
+        className="chat-config-model-list"
+        role="listbox"
+        aria-label={title}
+        onKeyDown={navigateModels}
+      >
+        {matches.map((provider) => {
+          const name = providerName(provider);
+          const hint = providerHint(provider);
+          const selected = activeId === provider.id;
+          return (
+            <UiButton
+              key={provider.id}
+              type="button"
+              className="chat-config-row chat-config-model-row press-tint"
+              role="option"
+              aria-selected={selected}
+              aria-label={hint ? `${name}. ${hint}` : name}
+              tabIndex={provider.id === tabStop ? 0 : -1}
+              data-initial-focus={provider.id === initialId || undefined}
+              onFocus={() => setFocusedId(provider.id)}
+              onClick={() => onPickModel(provider.id)}
+            >
+              <span className="chat-config-model-copy">
+                <strong>{name}</strong>
+                {hint ? <small>{hint}</small> : null}
+              </span>
+              {selected ? <Icon name="check" size={18} className="chat-config-check" /> : null}
+            </UiButton>
+          );
+        })}
       </div>
-      <div className="chat-config-divider" />
-      {compact && showEffort && onOpenEffort ? (
-        <SettingsRow
-          icon="sliders"
-          label={i18n('chatconfig.effort', 'Reasoning effort')}
-          value={effortLabel(effort)}
-          onClick={onOpenEffort}
-        />
+      {!matches.length ? (
+        <div className="chat-config-empty" role="status">
+          {providers.length
+            ? i18n('chatconfig.noMatchingModels', 'No matching models.')
+            : i18n('chatconfig.noModels', 'No models yet.')}
+        </div>
       ) : null}
+      <div className="chat-config-divider" />
       <SettingsRow
         icon={compact ? 'gear' : 'sliders'}
         label={i18n('chatconfig.modelSettings', 'Model settings')}

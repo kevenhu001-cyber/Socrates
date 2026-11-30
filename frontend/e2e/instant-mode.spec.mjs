@@ -39,12 +39,14 @@ for (const [label, model, viewport, lang] of [
     const openEffort = async () => {
       const pop = page.locator('.chat-config-pop');
       await page.locator(label === 'desktop' ? '#topModelSwitcher' : '#effortTrigger').click();
-      await pop
-        .getByRole('button', { name: lang === 'zh' ? /^模型设置$/ : /^Model settings$/ })
-        .click();
-      await pop
-        .getByRole('button', { name: lang === 'zh' ? /^思考强度/ : /^Reasoning effort/ })
-        .click();
+      if (label === 'desktop') {
+        await pop
+          .getByRole('button', { name: lang === 'zh' ? /^模型设置$/ : /^Model settings$/ })
+          .click();
+        await pop
+          .getByRole('button', { name: lang === 'zh' ? /^思考强度/ : /^Reasoning effort/ })
+          .click();
+      }
       return pop;
     };
     let pop = await openEffort();

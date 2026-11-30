@@ -39,7 +39,6 @@ function MobileToolsFlatList({
   onPick,
   isOpen,
   mode,
-  showPlugins,
 }: Readonly<{
   primarySpecs: MenuItemSpec[];
   secondarySpecs: MenuItemSpec[];
@@ -47,7 +46,6 @@ function MobileToolsFlatList({
   onPick: (action: ComposerToolsAction) => void;
   isOpen: boolean;
   mode: 'topic' | 'chat' | null;
-  showPlugins: boolean;
 }>) {
   const mobileMediaRow = (action: 'photos' | 'upload' | 'camera' | 'wechatFiles') => {
     const item = MOBILE_MEDIA_BY_ACTION.get(action);
@@ -64,26 +62,21 @@ function MobileToolsFlatList({
   };
   return (
     <div className="composer-tools-mobile-items">
-      <div className="composer-tools-mobile-list">
-        {mobileMediaRow('photos')}
-        {mobileMediaRow('upload')}
-        {primarySpecs.map(renderMobileItem)}
-        {mobileMediaRow('camera')}
-        {mobileMediaRow('wechatFiles')}
-        {secondarySpecs.map(renderMobileItem)}
-        <MobileToolRow
-          action="managePlugins"
-          iconName="plug"
-          title={i18n('composer.tools.plugins', 'Plugins')}
-          subtitle={i18n(
-            'composer.tools.plugins.desc',
-            'Connect apps and databases to take action',
-          )}
-          onPick={onPick}
-        />
-        {renderMobileItem(MOBILE_THINKING_SPEC)}
-      </div>
-      {showPlugins ? <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} /> : null}
+      {mobileMediaRow('photos')}
+      {mobileMediaRow('upload')}
+      {primarySpecs.map(renderMobileItem)}
+      {mobileMediaRow('camera')}
+      {mobileMediaRow('wechatFiles')}
+      {secondarySpecs.map(renderMobileItem)}
+      <MobileToolRow
+        action="managePlugins"
+        iconName="plug"
+        title={i18n('composer.tools.plugins', 'Plugins')}
+        subtitle={i18n('composer.tools.plugins.desc', 'Connect apps and databases to take action')}
+        onPick={onPick}
+      />
+      {renderMobileItem(MOBILE_THINKING_SPEC)}
+      <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
     </div>
   );
 }
@@ -127,73 +120,63 @@ export function ComposerToolMenuItems({
       />
     );
   };
+  if (isPhone) {
+    return (
+      <MobileToolsFlatList
+        primarySpecs={findTools(MOBILE_WORKFLOW_TOOLS.slice(0, 3))}
+        secondarySpecs={findTools(MOBILE_WORKFLOW_TOOLS.slice(3))}
+        renderMobileItem={renderMobileItem}
+        onPick={onPick}
+        isOpen={isOpen}
+        mode={mode}
+      />
+    );
+  }
+
   const desktopGroups = more
     ? TOOL_GROUPS.map((group) => ({
         ...group,
         tools: findTools(group.actions.filter((action) => !DESKTOP_PRIMARY_TOOLS.includes(action))),
       })).filter((group) => group.tools.length)
     : [];
-  const mobilePrimarySpecs = findTools(MOBILE_WORKFLOW_TOOLS.slice(0, 3));
-  const mobileSecondarySpecs = findTools(MOBILE_WORKFLOW_TOOLS.slice(3));
-
   return (
-    <>
-      <div className="composer-tools-desktop-items">
-        {more
-          ? desktopGroups.map((group) => {
-              const label = i18n(group.labelKey, group.label);
-              return (
-                <div
-                  className="composer-tools-group"
-                  role="group"
-                  aria-label={label}
-                  key={group.key}
-                >
-                  <div className="composer-tools-section-label" aria-hidden="true">
-                    {label}
-                  </div>
-                  {group.tools.map(renderDesktopItem)}
+    <div className="composer-tools-desktop-items">
+      {more
+        ? desktopGroups.map((group) => {
+            const label = i18n(group.labelKey, group.label);
+            return (
+              <div className="composer-tools-group" role="group" aria-label={label} key={group.key}>
+                <div className="composer-tools-section-label" aria-hidden="true">
+                  {label}
                 </div>
-              );
-            })
-          : findTools(DESKTOP_PRIMARY_TOOLS).map(renderDesktopItem)}
-        {more ? (
-          !isPhone ? (
-            <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
-          ) : null
-        ) : (
-          <Button
-            type="button"
-            variant="surface"
-            size="surface"
-            className="composer-tools-item composer-tools-more"
-            role="menuitem"
-            onClick={(event) => {
-              event.stopPropagation();
-              onMore();
-            }}
-          >
-            <span className="composer-tools-icon">
-              <Icon name="more" size={18} />
-            </span>
-            <span className="composer-tools-title">
-              {i18n('composer.tools.headingHint', 'More tools')}
-            </span>
-            <Icon name="chevronRight" size={16} />
-          </Button>
-        )}
-      </div>
-      {/* 2026-11-30 phone reference: single flat scrollable list with inline
-          descriptions, no 4-column media grid and no nested "More" step. */}
-      <MobileToolsFlatList
-        primarySpecs={mobilePrimarySpecs}
-        secondarySpecs={mobileSecondarySpecs}
-        renderMobileItem={renderMobileItem}
-        onPick={onPick}
-        isOpen={isOpen}
-        mode={mode}
-        showPlugins={isPhone}
-      />
-    </>
+                {group.tools.map(renderDesktopItem)}
+              </div>
+            );
+          })
+        : findTools(DESKTOP_PRIMARY_TOOLS).map(renderDesktopItem)}
+      {more ? (
+        <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+      ) : (
+        <Button
+          type="button"
+          variant="surface"
+          size="surface"
+          className="composer-tools-item composer-tools-more"
+          role="menuitem"
+          onClick={(event) => {
+            event.stopPropagation();
+            onMore();
+          }}
+        >
+          <span className="composer-tools-icon">
+            <Icon name="more" size={18} />
+          </span>
+          <span className="composer-tools-title">
+            {i18n('composer.tools.headingHint', 'More tools')}
+          </span>
+          <Icon name="chevronRight" size={16} />
+        </Button>
+      )}
+    </div>
   );
 }
