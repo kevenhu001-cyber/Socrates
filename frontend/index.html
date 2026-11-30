@@ -235,7 +235,7 @@
      node to toggle and bind against. -->
 <div class="auth-gate" id="authGate" role="dialog" aria-modal="true" aria-label="Sign in" data-i18n-aria="auth.signIn"></div><!-- NOSONAR: a native dialog element would hide this stable host (closed dialogs are display:none); React fills it and classes control visibility. -->
 
-<div class="app hidden" id="appShell">
+<div class="app app-shell hidden" id="appShell">
 
 
 <aside class="sidebar" id="sidebar" aria-label="Sidebar">
@@ -260,7 +260,7 @@
       <div id="teachingPlanContent"></div>
       <div id="kbContent"></div>
     </div>
-    <div class="recents-panel" id="recentsPanel">
+    <div class="recents-panel recents-panel-main" id="recentsPanel">
       <!-- P2.2 — tag filter chip row. "All" plus a few of the user's
            most-used tags. Renders inline; the active chip is highlighted. -->
       <div class="recents-filter-chips" id="recentsFilterChips"></div>

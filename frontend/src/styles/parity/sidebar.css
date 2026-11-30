@@ -332,7 +332,7 @@ body.sidebar-resizing {
 
 /* Block pointer events on all recent items while context menu is
    open. Prevents mobile synthetic clicks from navigating. */
-#sidebar.ctx-menu-block .recent-item {
+.sidebar.ctx-menu-block .recent-item {
   pointer-events: none;
 }
 
@@ -583,35 +583,44 @@ body.sidebar-resizing {
 /* The React search row publishes the selected sidebar panel. The legacy
    content hosts stay in index.html while CSS applies that state without a
    second imperative owner mutating their classes. */
-#sidebar #knowledgePanel {
+.sidebar .knowledge-panel {
   display: none;
 }
-#sidebar #mistakesPanel {
-  display: none;
-}
-body[data-app-mode='tutor'] #appShell #sidebar:has([data-sidebar-view='knowledge']) #recentsPanel {
-  display: none;
-}
-body[data-app-mode='tutor'] #appShell #sidebar:has([data-sidebar-view='mistakes']) #recentsPanel {
+.sidebar .sidebar-mistake-panel {
   display: none;
 }
 body[data-app-mode='tutor']
-  #appShell
-  #sidebar:has([data-sidebar-view='knowledge'])
-  #knowledgePanel {
-  display: flex;
+  .app-shell
+  .sidebar:has([data-sidebar-view='knowledge'])
+  .recents-panel-main {
+  display: none;
 }
-body[data-app-mode='tutor'] #appShell #sidebar:has([data-sidebar-view='mistakes']) #mistakesPanel {
+body[data-app-mode='tutor']
+  .app-shell
+  .sidebar:has([data-sidebar-view='mistakes'])
+  .recents-panel-main {
+  display: none;
+}
+body[data-app-mode='tutor']
+  .app-shell
+  .sidebar:has([data-sidebar-view='knowledge'])
+  .knowledge-panel {
   display: flex;
 }
 body[data-app-mode='tutor']
-  #appShell
-  #sidebar:has([data-sidebar-view='knowledge'])
+  .app-shell
+  .sidebar:has([data-sidebar-view='mistakes'])
+  .sidebar-mistake-panel {
+  display: flex;
+}
+body[data-app-mode='tutor']
+  .app-shell
+  .sidebar:has([data-sidebar-view='knowledge'])
   .recents-top
   .recents-header,
 body[data-app-mode='tutor']
-  #appShell
-  #sidebar:has([data-sidebar-view='mistakes'])
+  .app-shell
+  .sidebar:has([data-sidebar-view='mistakes'])
   .recents-top
   .recents-header {
   display: none;
@@ -634,18 +643,18 @@ body[data-app-mode='tutor']
 
 /* Settings is a standalone page: its own rail replaces the app rail on every
    breakpoint, so the shell column and its resize handle leave the layout. */
-html[data-main-view='settingsPage'] #appShell #sidebar {
+html[data-main-view='settingsPage'] .app-shell .sidebar {
   display: none;
 }
 
 @media (min-width: 769px) {
-  #appShell {
+  .app-shell {
     --sidebar-rail: 52px;
     --sidebar-row: 36px;
   }
 
   /* ── Column ──────────────────────────────────────────────────────────── */
-  #appShell #sidebar {
+  .app-shell .sidebar {
     position: absolute;
     top: 0;
     left: 0;
@@ -675,7 +684,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     transform: none;
     box-shadow: none;
   }
-  #appShell #sidebar .sidebar-inner {
+  .app-shell .sidebar .sidebar-inner {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
@@ -685,7 +694,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   }
 
   /* ── Header: logo · toggle ─────────────────────────────── */
-  #appShell #sidebarHeader {
+  .app-shell .sidebar-header {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
@@ -696,7 +705,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   /* 图1 leads the drawer with a large wordmark rather
      than a logo chip. Give it the room and weight to read as the rail's
      title; the 24px mark stays as the anchor to the left. */
-  #appShell #sidebarHeader .sidebar-logo {
+  .app-shell .sidebar-header .sidebar-logo {
     display: flex;
     align-items: center;
     min-width: 0;
@@ -705,38 +714,38 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     font-family: var(--font-sans);
     white-space: nowrap;
   }
-  #appShell #sidebarHeader .sidebar-logo-img {
+  .app-shell .sidebar-header .sidebar-logo-img {
     width: var(--ui-space-xl);
     height: var(--ui-space-xl);
   }
-  #appShell #sidebarHeader .sidebar-logo > span {
+  .app-shell .sidebar-header .sidebar-logo > span {
     font: inherit;
   }
-  #appShell #sidebarHeader > div:last-child,
-  #appShell #sidebarHeader .sidebar-header-actions {
+  .app-shell .sidebar-header > div:last-child,
+  .app-shell .sidebar-header .sidebar-header-actions {
     display: flex;
     align-items: center;
     gap: 2px;
   }
-  #appShell #sidebarSearchBtn {
+  .app-shell .sidebar-search-btn {
     display: none;
   }
   /* The shadcn buttons own their 32px size and radius. The shell keeps only
      the state colors and icon drawing size here. */
-  #appShell #sidebarCloseBtn {
+  .app-shell .sidebar-close-btn {
     background: transparent;
     cursor: pointer;
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebarCloseBtn:hover {
+  .app-shell .sidebar-close-btn:hover {
     background: var(--ui-bg-hover);
     color: var(--foreground);
   }
 
   /* ── Rows (primary nav, search, history) ─────────────────────────────── */
-  #appShell #sidebarNav {
+  .app-shell .sidebar-nav {
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;
@@ -748,19 +757,19 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   /* Hairline between the destination block and the
      conversation history, inset to the icon gutter so it reads as a
      divider between two lists rather than a full-bleed rule. */
-  #appShell #sidebar .sidebar-nav-sep {
+  .app-shell .sidebar .sidebar-nav-sep {
     flex: 0 0 auto;
     margin: 4px 10px 8px;
     border: 0;
   }
-  #appShell #sidebar.collapsed .sidebar-nav-sep {
+  .app-shell .sidebar.collapsed .sidebar-nav-sep {
     margin-inline: 8px;
   }
   /* The primary destinations are shadcn buttons now: react/sidebar/
      SidebarNavButton.tsx owns their look through --ui-* utilities (see
      docs/adr/0024-shadcn-shell-geometry-ownership.md). Only the history
      rows still take their geometry from this file. */
-  #appShell #sidebar .recent-item {
+  .app-shell .sidebar .recent-item {
     position: relative;
     display: flex;
     align-items: center;
@@ -800,9 +809,9 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      so the current chat stays marked while the pointer moves over its
      neighbours. */
   /* Secondary destinations remain available from More. */
-  #appShell #sidebarNav #navImages.sidebar-nav-btn,
-  #appShell #sidebarNav #navAssistants.sidebar-nav-btn,
-  #appShell #sidebarNav #navExam.sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='images'],
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='assistants'],
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='exam'] {
     display: none;
   }
   /* "Search chats" reads as a nav row whose label is the input.
@@ -815,13 +824,13 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      The inner child clips the collapsed content. It clips with a margin so
      the search field keeps its focus ring: the ring is a 4px outward
      shadow, and a plain overflow clip would cut it off. */
-  #appShell #sidebar .sidebar-search-row {
+  .app-shell .sidebar .sidebar-search-row {
     display: grid;
     grid-template-rows: var(--sidebar-search-rows, 1fr);
     margin: 0 6px;
     padding: 0;
   }
-  #appShell #sidebar .sidebar-search-row-inner {
+  .app-shell .sidebar .sidebar-search-row-inner {
     display: flex;
     align-items: center;
     gap: 2px;
@@ -830,7 +839,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     overflow: clip;
     overflow-clip-margin: var(--sidebar-search-clip-margin, 6px);
   }
-  #appShell #sidebar .sidebar-search {
+  .app-shell .sidebar .sidebar-search {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -845,23 +854,23 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
       background-color var(--ui-duration-hover) ease,
       border-color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebar .sidebar-search:hover {
+  .app-shell .sidebar .sidebar-search:hover {
     background: var(--ui-bg-hover);
   }
-  #appShell #sidebar .sidebar-search:focus-within {
+  .app-shell .sidebar .sidebar-search:focus-within {
     box-shadow: inset 0 0 0 1px var(--ui-hairline-strong);
   }
-  #appShell #sidebar .sidebar-search svg {
+  .app-shell .sidebar .sidebar-search svg {
     flex: 0 0 20px;
   }
   /* The SDK Input paints its own 1px inset ring around the field. The
      sidebar row is the field's only frame; strip the inner box. */
-  #appShell #sidebar .sidebar-search > div[data-variant] {
+  .app-shell .sidebar .sidebar-search > div[data-variant] {
     box-shadow: none;
     min-height: 0;
     width: 100%;
   }
-  #appShell #sidebarSearch {
+  .app-shell .sidebar-search input {
     flex: 1 1 auto;
     min-width: 0;
     height: 20px;
@@ -873,7 +882,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     font-size: var(--ui-text-ui);
     line-height: var(--ui-text-ui-line);
   }
-  #appShell #sidebarSearch::placeholder {
+  .app-shell .sidebar-search input::placeholder {
     opacity: 1;
   }
 
@@ -883,12 +892,12 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      around the sidebar (the "black frame" report). The pill carries the
      focus treatment instead; see polish/sidebar.css .sidebar-search:
      focus-within. */
-  #appShell #sidebar .sidebar-search input:focus-visible {
+  .app-shell .sidebar .sidebar-search input:focus-visible {
     box-shadow: none;
   }
 
   /* ── History ─────────────────────────────────────────────────────────── */
-  #appShell #recentsPanel {
+  .app-shell .recents-panel-main {
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -898,10 +907,10 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     margin: 0;
     overflow-y: auto;
   }
-  #appShell #recentsPanel.hidden {
+  .app-shell .recents-panel-main.hidden {
     display: none;
   }
-  #appShell #sidebar .recents-header {
+  .app-shell .sidebar .recents-header {
     display: flex;
     align-items: center;
     margin: 0;
@@ -910,39 +919,39 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
        shade LEFT of the row icons it introduces (12.8px against 15.2px).
        It used to land to their right, which read as a misalignment. */
   }
-  #appShell #sidebar .recents-title {
+  .app-shell .sidebar .recents-title {
     /* A quiet group label in sentence case, not a tracked-out eyebrow. */
     text-transform: none;
     letter-spacing: 0;
   }
-  #appShell #sidebar .recents-list-content {
+  .app-shell .sidebar .recents-list-content {
     display: flex;
     flex-direction: column;
   }
-  #appShell #sidebar .recents-time-label {
+  .app-shell .sidebar .recents-time-label {
     font-size: var(--ui-font-size-xxs);
   }
-  #appShell #sidebar .recents-list-content > .recents-time-label:first-child {
+  .app-shell .sidebar .recents-list-content > .recents-time-label:first-child {
     padding-top: 0;
   }
 
-  #appShell #sidebar .recent-item-glyph {
+  .app-shell .sidebar .recent-item-glyph {
     display: none;
   }
 
-  #appShell #sidebar .recent-item-main {
+  .app-shell .sidebar .recent-item-main {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
     min-width: 0;
   }
-  #appShell #sidebar .recent-item-title-row {
+  .app-shell .sidebar .recent-item-title-row {
     display: flex;
     align-items: center;
     width: 100%;
     min-width: 0;
   }
-  #appShell #sidebar .recent-item-text {
+  .app-shell .sidebar .recent-item-text {
     flex: 1 1 auto;
     min-width: 0;
     overflow: hidden;
@@ -950,10 +959,10 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  #appShell #sidebar .recent-item-meta {
+  .app-shell .sidebar .recent-item-meta {
     display: none;
   }
-  #appShell #sidebar .recent-item-actions {
+  .app-shell .sidebar .recent-item-actions {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
@@ -961,13 +970,13 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     margin: 0;
     opacity: 0;
   }
-  #appShell #sidebar .recent-item:hover .recent-item-actions,
-  #appShell #sidebar .recent-item:focus-within .recent-item-actions,
-  #appShell #sidebar .recent-item.actions-open .recent-item-actions {
+  .app-shell .sidebar .recent-item:hover .recent-item-actions,
+  .app-shell .sidebar .recent-item:focus-within .recent-item-actions,
+  .app-shell .sidebar .recent-item.actions-open .recent-item-actions {
     opacity: 1;
   }
   @media (hover: none) {
-    #appShell #sidebar .recent-item-actions {
+    .app-shell .sidebar .recent-item-actions {
       opacity: 0.65;
     }
   }
@@ -975,7 +984,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      tag/archive/delete actions live inside its dropdown (the menu is a
      universal rule in components/sidebar.css). The open row keeps the
      hover wash so the menu's anchor stays readable. */
-  #appShell #sidebar .recent-item-overflow {
+  .app-shell .sidebar .recent-item-overflow {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -989,16 +998,16 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     cursor: pointer;
   }
 
-  #appShell #sidebar .recent-item-overflow svg {
+  .app-shell .sidebar .recent-item-overflow svg {
     width: 16px;
     height: 16px;
   }
-  #appShell #sidebar .recent-item.actions-open {
+  .app-shell .sidebar .recent-item.actions-open {
     background: var(--ui-fill);
   }
 
   /* ── Footer: account row + quick actions ─────────────────────────────── */
-  #appShell #sidebarFooter {
+  .app-shell .sidebar-footer {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
@@ -1006,7 +1015,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     box-sizing: border-box;
     margin: 0;
   }
-  #appShell #sidebarUserRow {
+  .app-shell .user-row {
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -1017,7 +1026,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
     border-radius: var(--ui-radius-row);
     transition: background-color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebarFooter .sidebar-footer-actions {
+  .app-shell .sidebar-footer .sidebar-footer-actions {
     display: flex;
     align-items: center;
     gap: 0;
@@ -1028,13 +1037,13 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      drawer's primary action; the account row above keeps its neutral
      treatment. Sits below the account row, not beside it, so the pill can
      take the full column width. */
-  #appShell .sidebar-footer-account-wrap {
+  .app-shell .sidebar-footer-account-wrap {
     display: flex;
     flex-direction: column;
     align-items: stretch;
   }
 
-  #appShell #sidebarFooter .sidebar-footer-actions > button {
+  .app-shell .sidebar-footer .sidebar-footer-actions > button {
     display: inline-grid;
     place-items: center;
     width: var(--ui-control-sm);
@@ -1046,57 +1055,57 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebarFooter .sidebar-footer-actions > button:hover {
+  .app-shell .sidebar-footer .sidebar-footer-actions > button:hover {
     background: var(--ui-fill);
     color: var(--foreground);
   }
-  #appShell #sidebarFooter .sidebar-footer-actions > button svg {
+  .app-shell .sidebar-footer .sidebar-footer-actions > button svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
-  [data-mode='light'] #sidebarCloseBtn,
-  [data-mode='light'] #sidebarFooter .sidebar-footer-actions > button {
+  [data-mode='light'] .sidebar-close-btn,
+  [data-mode='light'] .sidebar-footer .sidebar-footer-actions > button {
     color: var(--foreground);
   }
 
-  #appShell #sidebar:not(.collapsed) .sidebar-project-nav {
+  .app-shell .sidebar:not(.collapsed) .sidebar-project-nav {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--ui-control-desktop);
     align-items: center;
   }
-  #appShell .sidebar-project-create {
+  .app-shell .sidebar-project-create {
     width: var(--ui-control-desktop);
     height: var(--ui-control-desktop);
     padding: 0;
     border-radius: var(--ui-radius-sidebar-row);
     color: var(--ui-text-secondary);
   }
-  #appShell .sidebar-project-create svg {
+  .app-shell .sidebar-project-create svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
-  #appShell .sidebar-project-create:hover {
+  .app-shell .sidebar-project-create:hover {
     background: var(--ui-fill);
     color: var(--ui-text-primary);
   }
-  #appShell #sidebar.collapsed :is(.sidebar-project-heading, .sidebar-project-create) {
+  .app-shell .sidebar.collapsed :is(.sidebar-project-heading, .sidebar-project-create) {
     display: none;
   }
 
   /* ── Collapsed: 52px icon rail ───────────────────────────────────────── */
-  #appShell #sidebar.collapsed {
+  .app-shell .sidebar.collapsed {
     width: var(--sidebar-rail);
     min-width: var(--sidebar-rail);
     transform: none;
     border-right-color: var(--ui-sidebar-border);
   }
-  #appShell #sidebar.collapsed ~ .main {
+  .app-shell .sidebar.collapsed ~ .main {
     --app-sidebar-width: var(--sidebar-rail);
   }
-  #appShell #sidebar.collapsed .sidebar-inner {
+  .app-shell .sidebar.collapsed .sidebar-inner {
     opacity: 1;
   }
-  #appShell #sidebar.collapsed #sidebarHeader {
+  .app-shell .sidebar.collapsed .sidebar-header {
     flex-direction: column;
     justify-content: flex-start;
     height: auto;
@@ -1106,28 +1115,28 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      `display: flex` inline, and an inline declaration outranks this sheet,
      so a `display: none` written at this level never won and the wordmark sat
      clipped in the 52px rail. */
-  #appShell #sidebar.collapsed #sidebarNav {
+  .app-shell .sidebar.collapsed .sidebar-nav {
     padding: 0 8px;
     align-items: center;
   }
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn {
     justify-content: center;
     width: var(--sidebar-row);
     min-width: var(--sidebar-row);
     min-height: var(--sidebar-row);
     padding: 0;
   }
-  #appShell #sidebar.collapsed .sidebar-search-row,
-  #appShell #sidebar.collapsed .recents-top,
-  #appShell #sidebar.collapsed .recents-panel,
-  #appShell #sidebar.collapsed .knowledge-panel,
-  #appShell #sidebar.collapsed .sidebar-footer-actions,
-  #appShell #sidebar.collapsed .user-identity,
-  #appShell #sidebar.collapsed .sidebar-resize-handle {
+  .app-shell .sidebar.collapsed .sidebar-search-row,
+  .app-shell .sidebar.collapsed .recents-top,
+  .app-shell .sidebar.collapsed .recents-panel,
+  .app-shell .sidebar.collapsed .knowledge-panel,
+  .app-shell .sidebar.collapsed .sidebar-footer-actions,
+  .app-shell .sidebar.collapsed .user-identity,
+  .app-shell .sidebar.collapsed .sidebar-resize-handle {
     display: none;
   }
   /* Labels stay in the accessibility tree so each icon keeps its name. */
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn > [data-part='nav-label'] {
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn > [data-part='nav-label'] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1141,8 +1150,8 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      keeps the visual tooltip and the screen-reader name in sync; the
      older `attr(title)` lookup rendered an empty bubble because the RN
      row does not emit a `title`. */
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn:hover::after,
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn:focus-visible::after {
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after,
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
     content: attr(aria-label);
     position: absolute;
     left: calc(100% + 10px);
@@ -1174,29 +1183,29 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
       transform: translate(0, -50%);
     }
   }
-  #appShell #sidebar.collapsed #sidebarFooter {
+  .app-shell .sidebar.collapsed .sidebar-footer {
     justify-content: center;
     margin-top: auto;
     padding: 8px 0;
   }
-  #appShell #sidebar.collapsed #sidebarUserRow {
+  .app-shell .sidebar.collapsed .user-row {
     flex: 0 0 auto;
     justify-content: center;
   }
 
   /* The rail owns the toggle; the top-bar opener is never needed here. */
-  #appShell #sidebarOpenBtn {
+  .app-shell .sidebarOpenBtn {
     display: none;
   }
 }
 
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
-  #appShell #sidebar,
-  #appShell #sidebar ~ .main {
+  .app-shell .sidebar,
+  .app-shell .sidebar ~ .main {
     transition: none;
   }
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn:hover::after,
-  #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn:focus-visible::after {
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after,
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
     animation: none;
     opacity: 1;
   }
@@ -1207,21 +1216,21 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
      be re-stated here as --ui-radius-lg (12px) for the same selectors, which
      silently won by order and made the desktop rail a different shape from
      the phone drawer (polish/mobile-sidebar.css keeps the 10px row). */
-  #appShell #sidebarNav .sidebar-nav-btn,
-  #appShell #sidebar .recent-item {
+  .app-shell .sidebar-nav .sidebar-nav-btn,
+  .app-shell .sidebar .recent-item {
     transition:
       background-color var(--ui-duration-fast) ease,
       color var(--ui-duration-fast) ease;
   }
 
-  #appShell #sidebarNav .sidebar-nav-btn svg,
-  #appShell #sidebar .recent-item svg {
+  .app-shell .sidebar-nav .sidebar-nav-btn svg,
+  .app-shell .sidebar .recent-item svg {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 }
 /* One organize action per section header, aligned to the row's right edge. */
-#appShell .recents-header-actions {
+.app-shell .recents-header-actions {
   display: flex;
   align-items: center;
   gap: var(--ui-space-xxs);
@@ -1232,10 +1241,10 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
    The dropdown positions itself against the actions box; `contain:
    layout` on .recent-item gives each row its own stacking context, so an
    open row must lift above its siblings for the menu to paint on top. */
-#appShell .recent-item-actions {
+.app-shell .recent-item-actions {
   position: relative;
 }
-#appShell .recent-item.actions-open {
+.app-shell .recent-item.actions-open {
   z-index: var(--ui-z-popover, 200);
 }
 
@@ -1243,7 +1252,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
    Mirrors the reference drawer's two-line identity block. The avatar and
    the stacked name/plan share one row; the name truncates before the plan
    line does. */
-#appShell #sidebarUserRow .user-avatar {
+.app-shell .user-row .user-avatar {
   display: grid;
   place-items: center;
   flex: 0 0 32px;
@@ -1260,13 +1269,13 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   letter-spacing: 0.02em;
   user-select: none;
 }
-#appShell #sidebarUserRow .user-avatar img {
+.app-shell .user-row .user-avatar img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-#appShell #sidebarUserRow .user-identity {
+.app-shell .user-row .user-identity {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1274,7 +1283,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   gap: 1px;
   min-width: 0;
 }
-#appShell #sidebarUserRow .user-name {
+.app-shell .user-row .user-name {
   max-width: 100%;
   overflow: hidden;
   color: var(--foreground);
@@ -1284,7 +1293,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#appShell #sidebarUserRow .user-plan {
+.app-shell .user-row .user-plan {
   display: inline-flex;
   align-items: center;
   min-width: 0;
@@ -1292,7 +1301,7 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   font-size: var(--ui-font-size-xxs);
   line-height: 16px;
 }
-#appShell #sidebarUserRow .tier-badge {
+.app-shell .user-row .tier-badge {
   display: inline-block;
   max-width: 100%;
   padding: 0;
@@ -1308,14 +1317,14 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   white-space: nowrap;
 }
 /* Collapsed rail: the avatar alone, centred in the rail. */
-#appShell #sidebar.collapsed #sidebarUserRow {
+.app-shell .sidebar.collapsed .user-row {
   justify-content: center;
 }
-#appShell #sidebar.collapsed #sidebarUserRow .user-identity {
+.app-shell .sidebar.collapsed .user-row .user-identity {
   display: none;
 }
 
-#appShell .recent-item input[name='title'] {
+.app-shell .recent-item input[name='title'] {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -1327,22 +1336,22 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   padding: 4px;
 }
 
-#appShell #sidebar.collapsed #sidebarUserRow .sidebar-account-trigger {
+.app-shell .sidebar.collapsed .user-row .sidebar-account-trigger {
   justify-content: center;
   padding: 4px;
 }
 
 /* The shell reserves one detail column; renderers cannot resize the main pane. */
-html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
+html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   margin-inline-end: var(--ui-detail-width);
 }
 
 /* Window slots preserve measured row heights; spacers must not flex-shrink. */
-#appShell #sidebar .recents-window-row {
+.app-shell .sidebar .recents-window-row {
   display: flow-root;
   flex-shrink: 0;
 }
-#appShell #sidebar .recents-window-row[data-timeline-index='0'] > .recents-time-label {
+.app-shell .sidebar .recents-window-row[data-timeline-index='0'] > .recents-time-label {
   padding-top: 0;
 }
 
@@ -1350,8 +1359,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
    icons come from several sources (viewBox 16/20/24, stroke 1.6–2.2), so the
    width is set in screen pixels with a non-scaling stroke: every glyph draws
    the same 1.5px line whatever its viewBox or rendered size. */
-#appShell
-  #sidebar
+.app-shell
+  .sidebar
   svg[stroke='currentColor']
   :is(path, line, polyline, polygon, rect, circle, ellipse) {
   vector-effect: non-scaling-stroke;
@@ -1365,10 +1374,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
    is the reference's structure: tone separates the two regions, and every
    frame, radius and shadow that used to sit between them is gone. */
 @media (min-width: 769px) {
-  body #appShell {
+  body .app-shell {
     background: var(--ui-bg-rail);
   }
-  body #appShell .main {
+  body .app-shell .main {
     background: transparent;
     padding: 0;
     padding-left: var(--app-sidebar-width, 260px);
@@ -1378,7 +1387,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
      Paint the page rung, not the generated `--ui-canvas`: the canvas is a
      fixed white/near-black pair, so a themed page (philosophy) would sit on
      a different colour and show a bright gutter around its card. */
-  body #appShell .main:not(#_n) .main-bg {
+  body .app-shell .main:not(#_n) .main-bg {
     inset: 0 0 0 var(--app-sidebar-width, 260px);
     border-radius: 0;
     background: var(--ui-bg-page);
@@ -1386,12 +1395,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     opacity: 1;
     box-shadow: inset 1px 0 0 var(--ui-hairline-faint);
   }
-  body #appShell .main-content {
+  body .app-shell .main-content {
     background: transparent;
     border-radius: 0;
   }
 
-  #appShell #sidebar {
+  .app-shell .sidebar {
     background: transparent;
     border-right: 0;
   }
@@ -1399,37 +1408,37 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   /* Rows are 36px pills of neutral wash. Nothing in the rail is a card:
      hover is the 4–6% wash, selection is 8% ink, and selection never grows a
      shadow. */
-  #appShell #sidebar .recent-item,
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar .recent-item,
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     border-radius: var(--ui-radius-sidebar-row);
   }
-  #appShell #sidebar .recent-item:hover,
-  #appShell #sidebar .recent-item:focus-within,
-  #appShell #sidebarNav .sidebar-nav-btn:hover {
+  .app-shell .sidebar .recent-item:hover,
+  .app-shell .sidebar .recent-item:focus-within,
+  .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     --sidebar-row-bg: transparent;
   }
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-glyph'] {
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] {
     flex: 0 0 var(--sidebar-glyph-size, 20px);
     width: var(--sidebar-glyph-size, 20px);
     height: var(--sidebar-glyph-size, 20px);
   }
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-label'] {
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-label'] {
     min-width: 0;
     overflow: hidden;
   }
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
     display: block;
     width: var(--sidebar-glyph-size, 20px);
     height: var(--sidebar-glyph-size, 20px);
     flex: none;
   }
-  #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+  .app-shell .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible, [aria-expanded='true']) {
     --sidebar-row-bg: var(--ui-fill);
   }
-  #appShell #sidebarNav .sidebar-nav-btn[aria-current='page'] {
+  .app-shell .sidebar-nav .sidebar-nav-btn[aria-current='page'] {
     --sidebar-row-bg: var(--ui-bg-row-selected);
     background: var(--sidebar-row-bg);
     box-shadow: none;
@@ -1443,13 +1452,13 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
    react-native-web resets every view to `align-content: flex-start`, which
    pins the glyph to the top of the phone's 40px `.btn-icon` grid; centre the
    track instead. Display stays with the existing owners. */
-#appShell #sidebarHeader [data-sidebar-action] {
+.app-shell .sidebar-header [data-sidebar-action] {
   align-content: center;
   justify-content: center;
 }
 /* Same reset on the nav rows: the phone drawer lays them out as a grid,
    whose single track would otherwise sit at the top of the 48px row. */
-#appShell #sidebarNav .sidebar-nav-btn {
+.app-shell .sidebar-nav .sidebar-nav-btn {
   align-content: center;
 }
 
@@ -1457,7 +1466,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
    and 6px glyph-to-label gap the shadcn button recipe used before the DOM
    migration. The phone drawer overrides display/height/padding below 768px. */
 @media (min-width: 769px) {
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -1480,11 +1489,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
    not a stack of competing cards: smaller branding, softer default labels,
    whitespace instead of separators, and one neutral selected-row language. */
 @media (min-width: 769px) {
-  #appShell #sidebarHeader {
+  .app-shell .sidebar-header {
     height: 52px;
     padding: 0 8px 0 10px;
   }
-  #appShell #sidebarHeader .sidebar-logo {
+  .app-shell .sidebar-header .sidebar-logo {
     gap: 8px;
     height: 36px;
     padding: 0 6px;
@@ -1493,10 +1502,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     line-height: 20px;
     letter-spacing: -0.01em;
   }
-  #appShell #sidebarHeader .sidebar-logo-img {
+  .app-shell .sidebar-header .sidebar-logo-img {
     border-radius: var(--ui-radius-xs);
   }
-  #appShell #sidebarCloseBtn {
+  .app-shell .sidebar-close-btn {
     border-radius: var(--ui-radius-pill);
     color: var(--foreground);
     transition:
@@ -1504,53 +1513,53 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       transform 120ms ease;
   }
-  #appShell #sidebarCloseBtn:hover,
-  #appShell #sidebarCloseBtn:focus-visible {
+  .app-shell .sidebar-close-btn:hover,
+  .app-shell .sidebar-close-btn:focus-visible {
     background: var(--ui-bg-hover);
     color: var(--foreground);
   }
-  #appShell #sidebarCloseBtn:active {
+  .app-shell .sidebar-close-btn:active {
     transform: scale(0.94);
   }
-  #appShell #sidebarCloseBtn svg {
+  .app-shell .sidebar-close-btn svg {
     width: 20px;
     height: 20px;
   }
 
-  #appShell #sidebarNav {
+  .app-shell .sidebar-nav {
     gap: 1px;
     padding: 2px 8px 8px;
   }
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     border-radius: var(--ui-radius-sidebar-row);
     transition:
       background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       transform 120ms ease;
   }
-  #appShell #sidebarNav .sidebar-nav-btn:hover {
+  .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
   /* New chat is an action, not a destination: the same unpainted row as
      search and the destinations, with a small breath before search. */
-  #appShell #sidebar #navNew.sidebar-nav-btn {
+  .app-shell .sidebar .sidebar-nav-btn[data-nav='new'] {
     margin-bottom: var(--ui-space-xs);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:active {
+  .app-shell .sidebar-nav .sidebar-nav-btn:active {
     --sidebar-row-bg: var(--ui-fill-pressed);
   }
   /* The desktop row look moved into react/sidebar/SidebarNavButton.tsx: the
      control ladder, the 10px --ui-radius-row and the ghost hover now live as
      --ui-* utilities on the shadcn button (ADR 0024). The collapsed rail and
      the phone drawer keep their structural rules below. */
-  #appShell #sidebar .sidebar-nav-sep {
+  .app-shell .sidebar .sidebar-nav-sep {
     display: none;
   }
 
-  #appShell #sidebar .sidebar-search-row {
+  .app-shell .sidebar .sidebar-search-row {
     margin-inline: 8px;
   }
-  #appShell #sidebar .sidebar-search {
+  .app-shell .sidebar .sidebar-search {
     gap: 8px;
     padding-inline: 8px;
     /* Geist input: the system radius, the default hairline and the raised
@@ -1566,7 +1575,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       border-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       box-shadow var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1);
   }
-  #appShell #sidebar .sidebar-search:hover {
+  .app-shell .sidebar .sidebar-search:hover {
     border-color: var(--ui-border-default);
     color: var(--foreground);
     box-shadow: none;
@@ -1578,44 +1587,44 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
      keyboard indicator for controls and reads as a coloured glow wrapped
      around a text field. parity/sidebar.css owns that hairline for desktop;
      this layer only keeps the surface and the glyph emphasis. */
-  #appShell #sidebar .sidebar-search:focus-within {
+  .app-shell .sidebar .sidebar-search:focus-within {
     border-color: var(--ui-border-strong);
     background: var(--ui-bg-surface);
     color: var(--foreground);
   }
-  #appShell #sidebar .sidebar-search svg {
+  .app-shell .sidebar .sidebar-search svg {
     width: 16px;
     height: 16px;
     flex-basis: 16px;
     color: var(--muted-foreground);
     transition: color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebar .sidebar-search:hover svg,
-  #appShell #sidebar .sidebar-search:focus-within svg {
+  .app-shell .sidebar .sidebar-search:hover svg,
+  .app-shell .sidebar .sidebar-search:focus-within svg {
     color: var(--foreground);
   }
-  #appShell #sidebarSearch {
+  .app-shell .sidebar-search input {
     color: var(--foreground);
     font-size: var(--ui-text-ui);
   }
-  #appShell #sidebarSearch::placeholder {
+  .app-shell .sidebar-search input::placeholder {
     color: var(--ui-text-placeholder);
   }
-  #appShell #sidebarSearch:focus::placeholder {
+  .app-shell .sidebar-search input:focus::placeholder {
     color: var(--ui-text-placeholder);
   }
 
-  #appShell #recentsPanel {
+  .app-shell .recents-panel-main {
     padding: 0 8px 6px;
     scrollbar-width: thin;
   }
-  #appShell #sidebar .recents-header {
+  .app-shell .sidebar .recents-header {
     /* 8px from the panel edge + 4px of its own = 12px from the rail edge,
        which is where the reference draws the group header — a shade left of
        the row icons it introduces. */
     padding: 14px 0 2px var(--ui-space-sm);
   }
-  #appShell #sidebar .recents-title {
+  .app-shell .sidebar .recents-title {
     color: var(--ui-text-muted);
     /* One step below the row labels. The reference draws its group headers
        at the same size as the rows, but its headers carry no weight of their
@@ -1625,7 +1634,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     font-weight: var(--ui-font-weight-medium);
     line-height: 16px;
   }
-  #appShell #sidebar .recents-empty {
+  .app-shell .sidebar .recents-empty {
     padding: 10px;
     color: var(--ui-text-tertiary);
     font-size: var(--ui-font-size-xs);
@@ -1633,12 +1642,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     text-align: start;
     text-wrap: pretty;
   }
-  #appShell #sidebar .recents-empty a {
+  .app-shell .sidebar .recents-empty a {
     color: var(--ui-text-secondary);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-  #appShell #sidebar .recents-time-label {
+  .app-shell .sidebar .recents-time-label {
     padding: 12px 8px 4px;
     color: var(--ui-text-muted);
     font-weight: var(--ui-font-weight-medium);
@@ -1647,10 +1656,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   }
   /* Mode is still available in the row data/menu; the dot was visual noise
      in a list whose primary job is fast title scanning. */
-  #appShell #sidebar .recent-mode-badge {
+  .app-shell .sidebar .recent-mode-badge {
     display: none;
   }
-  #appShell #sidebar .recent-item {
+  .app-shell .sidebar .recent-item {
     gap: 0;
     padding-inline: 10px;
     color: var(--foreground);
@@ -1658,28 +1667,28 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       background-color var(--ui-duration-hover) var(--ui-ease-apple, ease),
       color var(--ui-duration-hover) var(--ui-ease-apple, ease);
   }
-  #appShell #sidebar .recent-item-text {
+  .app-shell .sidebar .recent-item-text {
     color: var(--foreground);
     font-size: var(--ui-text-ui);
     line-height: var(--ui-text-ui-line);
     letter-spacing: -0.01em;
     transition: color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebar .recent-item:hover,
-  #appShell #sidebar .recent-item:focus-within {
+  .app-shell .sidebar .recent-item:hover,
+  .app-shell .sidebar .recent-item:focus-within {
     background: var(--ui-fill);
     color: var(--foreground);
   }
-  #appShell #sidebar .recent-item.active,
-  #appShell #sidebar .recent-item[aria-current='true'] {
+  .app-shell .sidebar .recent-item.active,
+  .app-shell .sidebar .recent-item[aria-current='true'] {
     background: var(--ui-bg-row-selected);
     color: var(--foreground);
   }
-  #appShell #sidebar .recent-item-actions {
+  .app-shell .sidebar .recent-item-actions {
     margin-inline-start: 4px;
     transition: opacity var(--ui-duration-hover) ease;
   }
-  #appShell #sidebar .recent-item-overflow {
+  .app-shell .sidebar .recent-item-overflow {
     border-radius: var(--ui-radius-sm);
     color: var(--foreground);
     transition:
@@ -1688,28 +1697,28 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
   }
   /* Keyboard-open menus get the same discoverability as pointer hover.
      Virtualized rows already retain focus and menu anchors. */
-  #appShell #sidebar .recent-item:focus-within .recent-item-actions {
+  .app-shell .sidebar .recent-item:focus-within .recent-item-actions {
     opacity: 1;
     pointer-events: auto;
   }
-  #appShell #sidebar .recent-item-overflow:hover {
+  .app-shell .sidebar .recent-item-overflow:hover {
     background: var(--accent);
     color: var(--foreground);
   }
 
   /* The footer is the last navigation row, not a separate card. Space is
      enough to separate it from history, so the hairline can disappear. */
-  #appShell #sidebarFooter {
+  .app-shell .sidebar-footer {
     padding: 6px 8px 8px;
     border-top: 0;
   }
-  #appShell #sidebarUserRow:hover {
+  .app-shell .user-row:hover {
     background: transparent;
   }
-  #appShell .sidebar-footer-account-wrap {
+  .app-shell .sidebar-footer-account-wrap {
     gap: 0;
   }
-  #appShell .sidebar-account-trigger {
+  .app-shell .sidebar-account-trigger {
     gap: 8px;
     min-height: 40px;
     padding: 0 var(--ui-space-sm);
@@ -1720,35 +1729,35 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       background-color var(--ui-duration-hover) var(--ui-ease-apple, ease),
       color var(--ui-duration-hover) var(--ui-ease-apple, ease);
   }
-  #appShell .sidebar-account-trigger:hover,
-  #appShell .sidebar-account-trigger:focus-visible,
-  #appShell .sidebar-account-trigger[aria-expanded='true'] {
+  .app-shell .sidebar-account-trigger:hover,
+  .app-shell .sidebar-account-trigger:focus-visible,
+  .app-shell .sidebar-account-trigger[aria-expanded='true'] {
     background: var(--accent);
     color: var(--foreground);
   }
-  #appShell #sidebarUserRow .user-avatar {
+  .app-shell .user-row .user-avatar {
     flex-basis: 28px;
     width: 28px;
     height: 28px;
   }
-  #appShell #sidebarUserRow .user-name {
+  .app-shell .user-row .user-name {
     line-height: 16px;
   }
-  #appShell #sidebarUserRow .sidebar-account-chevron {
+  .app-shell .user-row .sidebar-account-chevron {
     width: var(--ui-icon-signifier);
     height: var(--ui-icon-signifier);
   }
-  #appShell #sidebarUserRow .user-plan {
+  .app-shell .user-row .user-plan {
     font-size: var(--ui-font-size-xxs);
     line-height: 14px;
   }
-  #appShell #sidebarUserRow .tier-badge {
+  .app-shell .user-row .tier-badge {
     line-height: 14px;
   }
 
   /* Match the compact rail: account menus should feel like menus, not modal
      cards. Keep the shared menu lifecycle and accessibility. */
-  #appShell .sidebar-account-menu {
+  .app-shell .sidebar-account-menu {
     width: 236px;
     padding: 6px;
     border: 1px solid var(--ui-border-subtle);
@@ -1756,7 +1765,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
     background: var(--ui-bg-surface);
     box-shadow: var(--ui-shadow-menu);
   }
-  #appShell .sidebar-account-menu :is(button, a) {
+  .app-shell .sidebar-account-menu :is(button, a) {
     min-height: var(--ui-control-desktop);
     gap: 8px;
     padding: 0 8px;
@@ -1766,30 +1775,30 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell .sidebar-account-menu :is(button, a):hover {
+  .app-shell .sidebar-account-menu :is(button, a):hover {
     background: var(--ui-fill);
     color: var(--foreground);
   }
-  #appShell .sidebar-account-menu svg {
+  .app-shell .sidebar-account-menu svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
     flex-basis: var(--ui-icon-affordance);
   }
-  #appShell .sidebar-account-menu hr {
+  .app-shell .sidebar-account-menu hr {
     margin: 5px 6px;
     border-top-color: var(--ui-border-subtle);
   }
 
-  #appShell #sidebar.collapsed #sidebarHeader {
+  .app-shell .sidebar.collapsed .sidebar-header {
     padding: 8px 8px 6px;
   }
-  #appShell #sidebar.collapsed #sidebarNav {
+  .app-shell .sidebar.collapsed .sidebar-nav {
     gap: 2px;
   }
-  #appShell #sidebar.collapsed .sidebar-nav-sep {
+  .app-shell .sidebar.collapsed .sidebar-nav-sep {
     margin-block: 4px;
   }
-  #appShell #sidebar.collapsed #sidebarFooter {
+  .app-shell .sidebar.collapsed .sidebar-footer {
     padding-block: 8px;
   }
 }
@@ -1833,11 +1842,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] #appShell .main {
 
 /* The section header and its filter are a fixed shelf; only the conversation
    list scrolls beneath them. */
-#appShell #sidebar .recents-top {
+.app-shell .sidebar .recents-top {
   flex: 0 0 auto;
   padding: 0 8px;
 }
-#appShell #sidebar .recents-top .sidebar-search-row {
+.app-shell .sidebar .recents-top .sidebar-search-row {
   margin-inline: 0;
   padding: 0 0 6px;
 }

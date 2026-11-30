@@ -16,8 +16,8 @@
 /* Desktop shell: sidebar width and main inset are committed immediately.
    sidebar.service.ts provides the visible 200ms FLIP on `.main`. */
 @media (min-width: 769px) {
-  #appShell #sidebar,
-  #appShell #sidebar ~ .main {
+  .app-shell .sidebar,
+  .app-shell .sidebar ~ .main {
     transition: none;
   }
 }

@@ -630,7 +630,7 @@
 
 /* Settings owns the viewport and gives its desktop controls a bounded panel. */
 
-html[data-main-view='settingsPage'] #appShell #sidebarBackdrop {
+html[data-main-view='settingsPage'] .app-shell .sidebar-backdrop {
   display: none;
 }
 

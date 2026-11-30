@@ -142,7 +142,7 @@
    trio). The trigger button itself is sized per-surface in parity/ and
    polish/; this file owns only the menu + its items, which the surface
    ownership check excludes. */
-#appShell .recent-item-menu {
+.app-shell .recent-item-menu {
   display: none;
   z-index: var(--ui-z-popover, 200);
   min-width: 196px;
@@ -155,16 +155,16 @@
   box-shadow: var(--ui-shadow-popover);
   overflow: visible;
 }
-#appShell .recent-item.actions-open .recent-item-menu {
+.app-shell .recent-item.actions-open .recent-item-menu {
   display: flex;
 }
-#appShell .recent-item-menu-content {
+.app-shell .recent-item-menu-content {
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
 }
-#appShell .recent-item-menu .recent-item-menu-row {
+.app-shell .recent-item-menu .recent-item-menu-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -181,16 +181,16 @@
   cursor: pointer;
   box-sizing: border-box;
 }
-#appShell .recent-item-menu .recent-item-menu-row:hover {
+.app-shell .recent-item-menu .recent-item-menu-row:hover {
   background: var(--ui-fill);
 }
-#appShell .recent-item-menu .recent-item-del {
+.app-shell .recent-item-menu .recent-item-del {
   color: var(--destructive);
 }
-#appShell .recent-item-menu .recent-item-del .recent-item-action-icon {
+.app-shell .recent-item-menu .recent-item-del .recent-item-action-icon {
   color: var(--destructive);
 }
-#appShell .recent-item-menu .recent-item-action-icon {
+.app-shell .recent-item-menu .recent-item-action-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -200,7 +200,7 @@
   color: var(--muted-foreground);
   overflow: hidden;
 }
-#appShell .recent-item-menu .recent-item-action-icon svg {
+.app-shell .recent-item-menu .recent-item-action-icon svg {
   display: block;
   width: var(--ui-icon-affordance);
   height: var(--ui-icon-affordance);
@@ -208,7 +208,7 @@
   max-height: var(--ui-icon-affordance);
   flex: 0 0 var(--ui-icon-affordance);
 }
-#appShell .recent-item-menu .recent-item-action-text {
+.app-shell .recent-item-menu .recent-item-action-text {
   display: inline;
   flex: 1;
   min-width: 0;
@@ -216,7 +216,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#appShell .recent-item-menu .recent-item-action-trailing {
+.app-shell .recent-item-menu .recent-item-action-trailing {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -226,25 +226,25 @@
   margin-left: auto;
   color: var(--ui-text-tertiary);
 }
-#appShell .recent-item-menu .recent-item-action-trailing svg {
+.app-shell .recent-item-menu .recent-item-action-trailing svg {
   display: block;
   width: 14px;
   height: 14px;
 }
-#appShell .recent-item-menu .recent-item-menu-divider {
+.app-shell .recent-item-menu .recent-item-menu-divider {
   height: 1px;
   margin: 4px 6px;
   background: var(--ui-border-subtle);
 }
-#appShell .recent-item-action-icon {
+.app-shell .recent-item-action-icon {
   display: inline-flex;
 }
 
 /* Shared viewport menus escape scrolling drawers via the menu portal. */
-#appShell .recent-item-menu.is-open {
+.app-shell .recent-item-menu.is-open {
   display: flex;
 }
-#appShell .sidebar-account-trigger {
+.app-shell .sidebar-account-trigger {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -259,11 +259,11 @@
   font: inherit;
   cursor: pointer;
 }
-#appShell .sidebar-account-trigger:hover,
-#appShell .sidebar-account-trigger[aria-expanded='true'] {
+.app-shell .sidebar-account-trigger:hover,
+.app-shell .sidebar-account-trigger[aria-expanded='true'] {
   background: var(--accent);
 }
-#appShell .sidebar-account-menu {
+.app-shell .sidebar-account-menu {
   z-index: var(--ui-z-popover, 200);
   width: 242px;
   max-width: calc(100vw - 12px);
@@ -275,7 +275,7 @@
   color: var(--foreground);
   box-shadow: var(--ui-shadow-popover);
 }
-#appShell .sidebar-account-menu :is(button, a) {
+.app-shell .sidebar-account-menu :is(button, a) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -292,25 +292,25 @@
   text-decoration: none;
   cursor: pointer;
 }
-#appShell .sidebar-account-menu :is(button, a):hover {
+.app-shell .sidebar-account-menu :is(button, a):hover {
   background: var(--accent);
 }
-#appShell .sidebar-account-menu svg {
+.app-shell .sidebar-account-menu svg {
   width: 20px;
   height: 20px;
   flex: 0 0 20px;
 }
-#appShell .sidebar-account-menu hr {
+.app-shell .sidebar-account-menu hr {
   border: 0;
   border-top: 1px solid var(--ui-border-strong);
   margin: 12px 0 8px;
 }
-#appShell .sidebar-account-menu .account-menu-trailing {
+.app-shell .sidebar-account-menu .account-menu-trailing {
   margin-left: auto;
 }
 
 /* Organization is a small choice menu, separate from archived-chat management. */
-#appShell .recents-organize-menu {
+.app-shell .recents-organize-menu {
   z-index: var(--ui-z-popover);
   width: 220px;
   max-width: calc(100vw - 16px);
@@ -323,12 +323,12 @@
   color: var(--foreground);
   box-shadow: var(--ui-shadow-popover);
 }
-#appShell .organize-menu-heading {
+.app-shell .organize-menu-heading {
   padding: 8px 10px;
   color: var(--muted-foreground);
   font-size: var(--ui-font-size-sm);
 }
-#appShell .recents-organize-menu button {
+.app-shell .recents-organize-menu button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -344,26 +344,26 @@
   text-align: start;
   cursor: pointer;
 }
-#appShell .recents-organize-menu button:hover {
+.app-shell .recents-organize-menu button:hover {
   background: var(--accent);
 }
-#appShell .recents-organize-menu svg {
+.app-shell .recents-organize-menu svg {
   width: 20px;
   height: 20px;
   flex: 0 0 20px;
 }
-#appShell .recents-organize-menu .organize-menu-check {
+.app-shell .recents-organize-menu .organize-menu-check {
   margin-inline-start: auto;
   width: 16px;
   height: 16px;
   flex-basis: 16px;
 }
-#appShell .recents-organize-menu hr {
+.app-shell .recents-organize-menu hr {
   margin: 6px 8px;
   border: 0;
   border-top: 1px solid var(--ui-border-subtle);
 }
-#appShell .recents-project-label {
+.app-shell .recents-project-label {
   padding: 16px 12px 6px;
   overflow: hidden;
   color: var(--muted-foreground);
@@ -373,7 +373,7 @@
   text-overflow: ellipsis;
 }
 @media (max-width: 768px) {
-  #appShell .recent-item-menu {
+  .app-shell .recent-item-menu {
     min-width: 158px;
     width: max-content;
     max-width: calc(100vw - 16px);
@@ -382,14 +382,14 @@
     border-radius: var(--ui-radius-xl);
     background: var(--popover);
   }
-  #appShell .recent-item-menu .recent-item-menu-row {
+  .app-shell .recent-item-menu .recent-item-menu-row {
     min-height: var(--ui-control-touch);
     height: var(--ui-control-touch);
     padding: 0 10px;
     font-size: var(--ui-font-size-sm);
   }
-  #appShell .recent-item-menu .recent-item-action-icon,
-  #appShell .recent-item-menu .recent-item-action-icon svg {
+  .app-shell .recent-item-menu .recent-item-action-icon,
+  .app-shell .recent-item-menu .recent-item-action-icon svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
     flex-basis: var(--ui-icon-affordance);
@@ -400,7 +400,7 @@
    opened from that row, so the badge read two different sizes depending on
    whether the menu was open. Mobile keeps its own 14px step
    (polish/mobile-sidebar.css:78), which is a separate density. */
-#appShell .sidebar-account-menu .tier-badge {
+.app-shell .sidebar-account-menu .tier-badge {
   padding: 0;
   background: transparent;
   color: var(--ui-text-muted);
@@ -410,14 +410,14 @@
   text-transform: none;
 }
 @media (max-width: 768px) {
-  #appShell .recent-item-menu .recent-item-action-text {
+  .app-shell .recent-item-menu .recent-item-action-text {
     font-size: var(--ui-font-size-sm);
   }
 }
 
 /* Desktop recents have no tag-filter chip row; the phone drawer hides it in
    polish/mobile-sidebar.css. Migrated from restore/chatgpt-v2.css. */
-#appShell .recents-filter-chips {
+.app-shell .recents-filter-chips {
   display: none;
 }
 

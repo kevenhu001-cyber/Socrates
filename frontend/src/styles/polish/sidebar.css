@@ -5,43 +5,43 @@
  * Geometry owned by JS (--app-sidebar-width, drawer transform) untouched.
  */
 
-#appShell .sidebar-view-btn {
+.app-shell .sidebar-view-btn {
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-tertiary);
 }
-#appShell .sidebar-view-btn:hover {
+.app-shell .sidebar-view-btn:hover {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
 }
-#appShell .sidebar-view-btn.active {
+.app-shell .sidebar-view-btn.active {
   background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
 }
 
 /* ── Recents — tighter rows, quieter labels ── */
-#appShell .recent-tag-pill {
+.app-shell .recent-tag-pill {
   border-radius: var(--ui-radius-row);
   font-size: var(--ui-font-size-xxs);
 }
-#appShell :is(.recent-item-tag-btn, .recent-item-archive, .recent-item-del) {
+.app-shell :is(.recent-item-tag-btn, .recent-item-archive, .recent-item-del) {
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius-row);
 }
-#appShell :is(.recent-item-tag-btn, .recent-item-archive, .recent-item-del) svg {
+.app-shell :is(.recent-item-tag-btn, .recent-item-archive, .recent-item-del) svg {
   width: 14px;
   height: 14px;
 }
 
-#appShell .recents-filter-chip-btn {
+.app-shell .recents-filter-chip-btn {
   border-radius: var(--ui-radius-pill);
 }
 /* The organize trigger is icon-only; without an explicit flex basis the
    header title squeezes it below the 24px target floor. */
-#appShell .recents-header-actions > button {
+.app-shell .recents-header-actions > button {
   flex: 0 0 auto;
 }
-#appShell .recents-head-btn {
+.app-shell .recents-head-btn {
   width: var(--ui-control-sm);
   min-width: var(--ui-control-sm);
   height: var(--ui-control-sm);
@@ -50,29 +50,29 @@
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-secondary);
 }
-#appShell .recents-head-btn:hover {
+.app-shell .recents-head-btn:hover {
   background: var(--ui-fill);
   color: var(--ui-text-primary);
 }
 
 /* ── More popover ── */
-#appShell .sidebar-more-popover {
+.app-shell .sidebar-more-popover {
   border-radius: var(--ui-radius-popover);
   border: 1px solid var(--ui-border-default);
   box-shadow: var(--ui-shadow-menu);
   padding: 4px;
 }
-#appShell .sidebar-more-item {
+.app-shell .sidebar-more-item {
   border-radius: var(--ui-radius-row);
   min-height: 34px;
 }
 
 /* ── Theme toggle: one icon changing meaning ───────────────────────────── */
-#themeToggle {
+.theme-toggle {
   position: relative;
 }
-#themeToggle .theme-sun,
-#themeToggle .theme-moon {
+.theme-toggle .theme-sun,
+.theme-toggle .theme-moon {
   display: block;
   position: absolute;
   inset: 0;
@@ -81,55 +81,55 @@
     opacity var(--ui-duration-fast) var(--ui-ease-out),
     transform var(--ui-duration-fast) var(--ui-ease-out);
 }
-[data-mode='dark'] #themeToggle .theme-sun {
+[data-mode='dark'] .theme-toggle .theme-sun {
   opacity: 0;
   transform: rotate(-60deg) scale(0.8);
 }
-[data-mode='dark'] #themeToggle .theme-moon {
+[data-mode='dark'] .theme-toggle .theme-moon {
   opacity: 1;
   transform: none;
 }
-[data-mode='light'] #themeToggle .theme-sun {
+[data-mode='light'] .theme-toggle .theme-sun {
   opacity: 1;
   transform: none;
 }
-[data-mode='light'] #themeToggle .theme-moon {
+[data-mode='light'] .theme-toggle .theme-moon {
   opacity: 0;
   transform: rotate(60deg) scale(0.8);
 }
 @media (prefers-reduced-motion: reduce) {
-  #themeToggle .theme-sun,
-  #themeToggle .theme-moon {
+  .theme-toggle .theme-sun,
+  .theme-toggle .theme-moon {
     transition: none;
   }
 }
 
 /* The account trigger fills the space alongside the desktop shortcuts. */
-#appShell .sidebar-footer-account-wrap {
+.app-shell .sidebar-footer-account-wrap {
   width: 100%;
   min-width: 0;
 }
-#appShell .sidebar-footer-identity-row {
+.app-shell .sidebar-footer-identity-row {
   display: flex;
   align-items: center;
   width: 100%;
   min-width: 0;
   gap: var(--ui-space-xs);
 }
-#appShell .sidebar-footer-identity-row > .sidebar-account-trigger {
+.app-shell .sidebar-footer-identity-row > .sidebar-account-trigger {
   flex: 1 1 auto;
   min-width: 0;
 }
-#appShell .sidebar-account-chevron {
+.app-shell .sidebar-account-chevron {
   margin-inline-start: auto;
   color: var(--ui-text-secondary);
 }
-#appShell .collapsed .sidebar-account-chevron {
+.app-shell .collapsed .sidebar-account-chevron {
   display: none;
 }
 
 /* The pagination affordance is part of the history list, not a new card. */
-#appShell .recents-page-status {
+.app-shell .recents-page-status {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,7 +138,7 @@
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
 }
-#appShell .recents-page-status button {
+.app-shell .recents-page-status button {
   border: 0;
   border-radius: var(--ui-radius-row);
   background: transparent;
@@ -147,18 +147,18 @@
   font: inherit;
   padding: 8px 12px;
 }
-#appShell .recents-page-status button:hover,
-#appShell .recents-page-status button:focus-visible {
+.app-shell .recents-page-status button:hover,
+.app-shell .recents-page-status button:focus-visible {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
 }
 @media (max-width: 768px) {
-  #appShell .sidebar-quick-settings {
+  .app-shell .sidebar-quick-settings {
     flex-basis: 44px;
     width: 44px;
     height: 44px;
   }
-  #appShell .recents-page-status button {
+  .app-shell .recents-page-status button {
     min-height: 44px;
   }
 }
@@ -166,44 +166,44 @@
 /* The no-results state keeps one text link to global search. The persistent
    "search all chats" row below the list was removed: the sidebar already has
    a dedicated Search chats destination. */
-#appShell .recents-search-all-hint {
+.app-shell .recents-search-all-hint {
   margin-top: var(--ui-space-xs);
 }
 
 /* The API-settings gear is a footer control, not a topbar-only action. */
-#appShell #apiSettingsBtn {
+.app-shell #apiSettingsBtn {
   display: flex;
 }
 
 /* ── Sidebar scroll surface ──────────────────────────────────────────────
    One thin scrollbar, invisible until the pointer is over the list. The
    default track is a hard grey bar that reads as a second border. */
-#appShell .recents-panel {
+.app-shell .recents-panel {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-#appShell .recents-panel:hover {
+.app-shell .recents-panel:hover {
   scrollbar-color: color-mix(in srgb, var(--ui-text-tertiary) 35%, transparent) transparent;
 }
-#appShell .recents-panel::-webkit-scrollbar {
+.app-shell .recents-panel::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-#appShell .recents-panel::-webkit-scrollbar-track {
+.app-shell .recents-panel::-webkit-scrollbar-track {
   background: transparent;
 }
-#appShell .recents-panel::-webkit-scrollbar-thumb {
+.app-shell .recents-panel::-webkit-scrollbar-thumb {
   border-radius: var(--ui-radius-pill);
   background: transparent;
 }
-#appShell .recents-panel:hover::-webkit-scrollbar-thumb {
+.app-shell .recents-panel:hover::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ui-text-tertiary) 35%, transparent);
 }
 
 /* One stroke inside the drawer and its menus. Legacy `Icon` carries a 1.75
    presentation attribute; the transcript keeps that weight, the chrome does
    not. CSS beats the attribute without touching the icon registry. */
-#appShell #sidebar svg,
-#appShell .anchored-menu svg {
+.app-shell .sidebar svg,
+.app-shell .anchored-menu svg {
   stroke-width: var(--ui-icon-stroke);
 }

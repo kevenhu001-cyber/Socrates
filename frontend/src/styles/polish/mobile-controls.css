@@ -12,52 +12,52 @@
   }
 
   /* Retain a hard viewport bound for very narrow devices. */
-  #appShell .sidebar {
+  .app-shell .sidebar {
     max-width: var(--ui-sidebar-mobile);
   }
 
   /* Phone menus use the touch rung. The visual row stays 44; the shared
      primitive owns the desktop 36px step. */
   .anchored-menu [role='menuitem'],
-  #appShell .sidebar-account-menu :is(button, a),
-  #appShell .sidebar-more-item {
+  .app-shell .sidebar-account-menu :is(button, a),
+  .app-shell .sidebar-more-item {
     min-height: var(--ui-control-touch);
   }
 
   /* ── Sidebar nav rows — 48px pitch, matching the reference drawer ──
      Layout and typography are defined by mobile-sidebar.css. */
-  #appShell .sidebar-nav-btn .nav-label {
+  .app-shell .sidebar-nav-btn .nav-label {
     line-height: var(--ui-hit-area);
   }
 
   /* ── Sidebar search — 44 hit area, 10px radius. The 14px inline pad
      centres the 15px magnifier on the nav icon column (icons sit ~28px
      from the row edge); 10px left the glyph touching the field border ── */
-  #appShell .sidebar-search {
+  .app-shell .sidebar-search {
     padding: 0 14px;
   }
 
   /* ── Sidebar recents — 48px pitch, 10px radius; the right pad is 6px so
      the ··· glyph shares the reference drawer's ~16px trailing inset ── */
-  #appShell .recent-item-overflow {
+  .app-shell .recent-item-overflow {
     /* The ··· is the drawer's quiet trailing affordance — one step below
        the title, matching the reference's muted dots. */
     color: var(--ui-text-muted);
   }
 
   /* ── Recents overflow buttons (tag / archive / del) — 44 hit area ── */
-  #appShell .recent-item-tag-btn,
-  #appShell .recent-item-archive,
-  #appShell .recent-item-del {
+  .app-shell .recent-item-tag-btn,
+  .app-shell .recent-item-archive,
+  .app-shell .recent-item-del {
     width: var(--ui-control-md);
     min-width: var(--ui-control-md);
     height: var(--ui-control-md);
     min-height: var(--ui-control-md);
     position: relative;
   }
-  #appShell .recent-item-tag-btn::before,
-  #appShell .recent-item-archive::before,
-  #appShell .recent-item-del::before {
+  .app-shell .recent-item-tag-btn::before,
+  .app-shell .recent-item-archive::before,
+  .app-shell .recent-item-del::before {
     content: '';
     position: absolute;
     inset: -2px;
@@ -67,31 +67,31 @@
   /* ── Sidebar footer icon-btn — 44 hit area ──
      The phone drawer hides the footer action group outright, so a plain
      declaration suffices for any footer button that is actually visible. */
-  #appShell .sidebar-footer .icon-btn,
-  #appShell .sidebar-footer-actions > .icon-btn,
-  #appShell .sidebar-footer .btn-icon {
+  .app-shell .sidebar-footer .icon-btn,
+  .app-shell .sidebar-footer-actions > .icon-btn,
+  .app-shell .sidebar-footer .btn-icon {
     width: var(--ui-hit-area);
     min-width: var(--ui-hit-area);
     height: var(--ui-hit-area);
     min-height: var(--ui-hit-area);
     border-radius: var(--ui-radius-control, 8px);
   }
-  #appShell .sidebar-footer .icon-btn svg,
-  #appShell .sidebar-footer-actions > .icon-btn svg,
-  #appShell .sidebar-footer .btn-icon svg {
+  .app-shell .sidebar-footer .icon-btn svg,
+  .app-shell .sidebar-footer-actions > .icon-btn svg,
+  .app-shell .sidebar-footer .btn-icon svg {
     width: 18px;
     height: 18px;
   }
 
   /* ── Sidebar view-btn (rail ↔ overlay) — 44 hit area ── */
-  #appShell .sidebar-view-btn {
+  .app-shell .sidebar-view-btn {
     width: var(--ui-hit-area);
     min-width: var(--ui-hit-area);
     height: var(--ui-hit-area);
     min-height: var(--ui-hit-area);
     border-radius: var(--ui-radius-control, 8px);
   }
-  #appShell .sidebar-view-btn svg {
+  .app-shell .sidebar-view-btn svg {
     width: 18px;
     height: 18px;
   }
@@ -122,7 +122,7 @@
    The historical layers set different row heights and flex bases, which
    made the glyph and text appear to sit on different vertical centers. */
 @media (max-width: 768px) {
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     /* Reference drawer: 20px glyph column + 6px gap so the label lands
      ~40px from the drawer edge. Padding/min-height/font-size moved on:
      polish/mobile-controls.css owns padding, the ruleset below owns
@@ -131,7 +131,7 @@
   }
 }
 @media (max-width: 768px) {
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-glyph'] {
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] {
     display: grid;
     place-items: center;
     width: var(--sidebar-glyph-size, 20px);
@@ -140,8 +140,8 @@
   }
 }
 @media (max-width: 768px) {
-  #appShell #sidebarNav .sidebar-nav-btn > svg,
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
+  .app-shell .sidebar-nav .sidebar-nav-btn > svg,
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
     display: block;
     width: var(--sidebar-glyph-size, 20px);
     height: var(--sidebar-glyph-size, 20px);
@@ -150,7 +150,7 @@
   }
 }
 @media (max-width: 768px) {
-  #appShell #sidebarNav .sidebar-nav-btn > [data-part='nav-label'] {
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-label'] {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -159,11 +159,11 @@
 }
 /* Reference shell metrics. This existing mobile owner consumes theme tokens. */
 @media (max-width: 768px) {
-  #appShell #sidebarHeader .btn-icon svg {
+  .app-shell .sidebar-header .btn-icon svg {
     width: 20px;
     height: 20px;
   }
-  #appShell .recent-item.active {
+  .app-shell .recent-item.active {
     box-shadow: none;
     background: var(--accent);
   }
@@ -171,19 +171,19 @@
      with .user-plan). This block used to restate it as 13px on the same
      selector; mobile-sidebar.css imports later, so the 13px never shipped —
      the phone drawer just carried two declared sizes for one label. */
-  #appShell .sidebar-account-menu .user-plan {
+  .app-shell .sidebar-account-menu .user-plan {
     color: var(--ui-text-muted);
   }
   /* The account-menu avatar shares --ui-avatar-bg with the sidebar identity
      row (parity/sidebar.css), which paints its letter white. A dark letter
      on that tint only reaches 3.1:1 in light mode, so it matches the
      desktop rule instead of inheriting the page's text colour. */
-  #appShell .sidebar-account-menu .user-avatar {
+  .app-shell .sidebar-account-menu .user-avatar {
     place-items: center;
     background: var(--ui-avatar-bg);
     color: var(--primary-foreground);
   }
-  #appShell .sidebar-account-menu .user-identity {
+  .app-shell .sidebar-account-menu .user-identity {
     display: flex;
     flex-direction: column;
   }

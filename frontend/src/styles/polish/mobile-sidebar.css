@@ -7,31 +7,31 @@
    Mobile rules relocated from components/sidebar.css then polish/sidebar.css
    in cascade old→new order, so every historical tie keeps its winner. */
 @media (max-width: 768px) {
-  #appShell .sidebar {
+  .app-shell .sidebar {
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-inner {
+  .app-shell .sidebar-inner {
     background: transparent;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-header-actions {
+  .app-shell .sidebar-header-actions {
     gap: 2px;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-header .icon-btn:hover {
+  .app-shell .sidebar-header .icon-btn:hover {
     background: var(--accent);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn svg {
+  .app-shell .sidebar-nav-btn svg {
     color: inherit;
   }
 }
@@ -42,32 +42,32 @@
    parity rule (6px / 2px 6px / 14px) was and is the live mobile winner. */
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn.active {
+  .app-shell .sidebar-nav-btn.active {
     font-weight: var(--ui-font-weight-regular);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn[data-nav='exam'] {
+  .app-shell .sidebar-nav-btn[data-nav='exam'] {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-search {
+  .app-shell .sidebar-search {
     background: var(--ui-bg-raised);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .recent-item:hover,
-  #appShell .recent-item.active {
+  .app-shell .recent-item:hover,
+  .app-shell .recent-item.active {
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebar {
+  .app-shell .sidebar {
     position: fixed;
     width: var(--ui-sidebar-mobile);
     min-width: 0;
@@ -79,16 +79,16 @@
     transition: transform var(--ui-duration-drawer) var(--ui-ease-out);
     z-index: var(--ui-z-drawer);
   }
-  #appShell #sidebarResizeHandle {
+  .app-shell .sidebar-resize-handle {
     display: none;
   }
-  #appShell #sidebar.collapsed {
+  .app-shell .sidebar.collapsed {
     /* Park one control step beyond the viewport edge so the closed drawer's
        edge and shadow cannot peek through the page gutter. */
     transform: translateX(calc(-100% - var(--ui-control-sm)));
     pointer-events: none;
   }
-  #appShell .sidebar-backdrop {
+  .app-shell .sidebar-backdrop {
     display: block;
     background: var(--ui-backdrop);
     z-index: var(--ui-z-backdrop, 80);
@@ -100,57 +100,57 @@
       opacity var(--ui-duration-drawer) var(--ui-ease-out),
       visibility 0s linear var(--ui-duration-drawer);
   }
-  #appShell .sidebar-backdrop.show {
+  .app-shell .sidebar-backdrop.show {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transition-delay: 0s;
   }
-  #appShell .sidebar-header .compose-btn {
+  .app-shell .sidebar-header .compose-btn {
     display: none;
   }
   /* Commit the search row in one layout so it can receive focus on tap and
      the recent list doesn't resize on every animation frame. */
-  #appShell .sidebar-search-row {
+  .app-shell .sidebar-search-row {
     display: none;
   }
-  #appShell .sidebar.search-open .sidebar-search-row {
+  .app-shell .sidebar.search-open .sidebar-search-row {
     display: grid;
     padding-bottom: 8px;
   }
-  #appShell .sidebar-nav {
+  .app-shell .sidebar-nav {
     padding-top: 4px;
   }
   /* Mobile drawer footer keeps footer action buttons reachable. */
 
   /* Keep recent chats in a flat list, with consistent leading icons. */
-  #appShell .recents-filter-chips,
-  #appShell .recents-time-label {
+  .app-shell .recents-filter-chips,
+  .app-shell .recents-time-label {
     display: none;
   }
-  #appShell .recent-mode-badge {
+  .app-shell .recent-mode-badge {
     display: none;
   }
-  #appShell .recent-item-meta,
-  #appShell .recent-item-tags {
+  .app-shell .recent-item-meta,
+  .app-shell .recent-item-tags {
     display: none;
   }
 
   /* Keep row actions tappable even on devices that report mouse hover
      support as well as touch. Brighten them when the row is in use. */
-  #appShell .recent-item-actions {
+  .app-shell .recent-item-actions {
     opacity: 1;
     transition: opacity var(--ui-duration-hover) ease;
   }
-  #appShell .recent-item-overflow svg,
-  #appShell .recent-item-pin-toggle svg {
+  .app-shell .recent-item-overflow svg,
+  .app-shell .recent-item-pin-toggle svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn {
+  .app-shell .sidebar-nav-btn {
     /* Reference drawer renders nav labels and glyphs at primary brightness,
      same as the session titles below them. */
     color: var(--foreground);
@@ -161,28 +161,28 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn:hover {
+  .app-shell .sidebar-nav-btn:hover {
     background: var(--accent);
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-nav-btn.active {
+  .app-shell .sidebar-nav-btn.active {
     background: var(--ui-bg-surface);
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-search-row {
+  .app-shell .sidebar-search-row {
     padding: 0;
     gap: 4px;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebar .sidebar-search {
+  .app-shell .sidebar .sidebar-search {
     height: 40px;
     gap: 8px;
     padding: 0 14px;
@@ -196,20 +196,20 @@
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebar .sidebar-search:focus-within {
+  .app-shell .sidebar .sidebar-search:focus-within {
     background: var(--ui-bg-surface);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar {
+  .app-shell .sidebar {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-search .sidebar-search-icon {
+  .app-shell .sidebar-search .sidebar-search-icon {
     width: 15px;
     height: 15px;
     color: var(--ui-text-muted);
@@ -217,25 +217,25 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-search input {
+  .app-shell .sidebar-search input {
     color: var(--foreground);
     background: color-mix(in srgb, var(--foreground) 1%, transparent);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-search input::placeholder {
+  .app-shell .sidebar-search input::placeholder {
     color: var(--ui-text-placeholder);
   }
 }
 
 @media (max-width: 768px) {
   /* Phones: the drawer is the grey sheet; rows keep the same 12 / white-card language. */
-  #appShell #sidebar .recent-item {
+  .app-shell .sidebar .recent-item {
     border-radius: var(--ui-radius-sidebar-row);
   }
-  #appShell #sidebar .recent-item.active,
-  #appShell #sidebar .recent-item[aria-current='true'] {
+  .app-shell .sidebar .recent-item.active,
+  .app-shell .sidebar .recent-item[aria-current='true'] {
     background: var(--ui-bg-row-selected);
     box-shadow: none;
   }
@@ -243,7 +243,7 @@
 
 @media (max-width: 768px) {
   /* label+badge share one grid cell so the "新" pill hugs the text. */
-  #appShell #sidebarNav .sidebar-nav-btn > .nav-label-wrap {
+  .app-shell .sidebar-nav .sidebar-nav-btn > .nav-label-wrap {
     display: block;
     min-width: 0;
     overflow: hidden;
@@ -253,7 +253,7 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .recents-header-actions {
+  .app-shell .recents-header-actions {
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -261,7 +261,7 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .recents-time-label {
+  .app-shell .recents-time-label {
     /* Matches parity/sidebar.css: small labels use the secondary step so they
      clear WCAG AA on the light sidebar rail, and keep its 12px size. The phone
      drawer used to drop to 11px here while the desktop rail stayed at 12px,
@@ -271,20 +271,20 @@
     font-weight: var(--ui-font-weight-medium);
     letter-spacing: 0.04em;
   }
-  #appShell .recents-title {
+  .app-shell .recents-title {
     /* Matches parity/sidebar.css: small labels use the secondary step so they
      clear WCAG AA on the light sidebar rail. */
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .recents-time-label {
+  .app-shell .recents-time-label {
     padding: 12px 10px 4px;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .recents-time-label:first-child {
+  .app-shell .recents-time-label:first-child {
     padding-top: 2px;
   }
 }
@@ -296,37 +296,37 @@
    floating mid-row, and adds a ~6px inline line-box gap under each row.
    Re-pin it to a full-width block-level flex row: title on the left, ···
    pushed to the right edge by .recent-item-main's flex:1. */
-  #appShell #sidebar .recent-item {
+  .app-shell .sidebar .recent-item {
     border: 0;
   }
   /* Reference drawer titles sit at primary brightness; keep the pinned
    accent intact by scoping the raise to non-pinned rows. */
-  #appShell .recent-item:not(.pinned) .recent-item-text {
+  .app-shell .recent-item:not(.pinned) .recent-item-text {
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .recent-item-meta {
+  .app-shell .recent-item-meta {
     font-size: var(--ui-font-size-xxs);
     color: var(--ui-text-muted);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebarUserRow.user-row {
+  .app-shell .user-row.user-row {
     cursor: default;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebarUserRow.user-row:hover {
+  .app-shell .user-row.user-row:hover {
     background: transparent;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebarUserRow.user-row:active {
+  .app-shell .user-row.user-row:active {
     transform: none;
   }
 }
@@ -334,48 +334,48 @@
 @media (max-width: 768px) {
   /* mobile-parity.css pins the drawer footer padding/border with
    !important; this layer owns only the min-height and flat background. */
-  #appShell .sidebar-footer {
+  .app-shell .sidebar-footer {
     background: transparent;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .user-row {
+  .app-shell .user-row {
     gap: 10px;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .user-plan {
+  .app-shell .user-plan {
     color: var(--ui-text-muted);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-footer .icon-btn {
+  .app-shell .sidebar-footer .icon-btn {
     border-radius: var(--ui-radius-control, 8px);
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .sidebar-footer .icon-btn:hover {
+  .app-shell .sidebar-footer .icon-btn:hover {
     background: var(--accent);
     color: var(--foreground);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #navAssistants,
-  #appShell #navSites,
-  #appShell #navExam,
-  #appShell #navSkills {
+  .app-shell .sidebar-nav-btn[data-nav='assistants'],
+  .app-shell .sidebar-nav-btn[data-nav='sites'],
+  .app-shell .sidebar-nav-btn[data-nav='exam'],
+  .app-shell .sidebar-nav-btn[data-nav='skills'] {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .recents-empty {
+  .app-shell .recents-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -386,7 +386,7 @@
     font-size: var(--ui-font-size-xs);
     line-height: 20px;
   }
-  #appShell .recents-empty-text a {
+  .app-shell .recents-empty-text a {
     color: var(--foreground);
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -401,29 +401,29 @@
    The outline needs no `!important`: the transparent outline in
    foundations/base.css paints nothing either, so the result is the same and
    the forced-colours fallback there stays in charge of the outline. */
-  :root:not(#_focus-a):not(#_focus-b) #appShell .sidebar-search input:focus-visible {
+  :root:not(#_focus-a):not(#_focus-b) .app-shell .sidebar-search input:focus-visible {
     outline: none;
     box-shadow: none;
   }
 }
 /* ─── end of pass-2 merge; original polish/mobile-sidebar.css content below ─── */
 @media (max-width: 768px) {
-  #appShell #sidebar {
+  .app-shell .sidebar {
     --ui-ink: var(--ui-text-nav);
     --ui-card: var(--ui-bg-panel);
     --ui-elevation-raised: none;
     background: var(--ui-sidebar-drawer);
   }
-  #appShell .sidebar-inner {
+  .app-shell .sidebar-inner {
     box-sizing: border-box;
     padding: 0 var(--ui-space-sm);
   }
   /* The drawer's inner gutter already supplies the right inset; the shelf
      only adds the label's extra 8px on the left. */
-  #appShell .recents-top {
+  .app-shell .recents-top {
     padding: 0 0 0 var(--ui-space-sm);
   }
-  #appShell #sidebarHeader {
+  .app-shell .sidebar-header {
     --sidebar-icon-action-size: var(--ui-control-md);
     display: flex;
     align-items: center;
@@ -431,19 +431,19 @@
     min-height: calc(var(--ui-control-touch) + 12px + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) 0 0;
   }
-  #appShell .sidebar-logo {
+  .app-shell .sidebar-logo {
     display: flex;
     align-items: center;
     padding: 0 4px;
     gap: 8px;
     min-width: 0;
   }
-  #appShell .sidebar-logo-img {
+  .app-shell .sidebar-logo-img {
     display: block;
     width: 24px;
     height: 24px;
   }
-  #appShell .sidebar-logo > span {
+  .app-shell .sidebar-logo > span {
     display: inline-block;
     color: var(--foreground);
     font-size: var(--ui-font-size-lg);
@@ -451,41 +451,41 @@
     line-height: 28px;
     letter-spacing: -0.02em;
   }
-  #appShell #sidebarHeader [data-sidebar-action] {
+  .app-shell .sidebar-header [data-sidebar-action] {
     position: relative;
     color: var(--foreground);
   }
-  #appShell #sidebarHeader [data-sidebar-action]::before {
+  .app-shell .sidebar-header [data-sidebar-action]::before {
     content: '';
     position: absolute;
     inset: -2px;
   }
-  #appShell #sidebarHeader [data-sidebar-action] svg {
+  .app-shell .sidebar-header [data-sidebar-action] svg {
     width: var(--ui-icon-nav);
     height: var(--ui-icon-nav);
   }
-  #appShell #sidebarHeader #sidebarSearchBtn {
+  .app-shell .sidebar-header .sidebar-search-btn {
     --sidebar-search-button-bg: transparent;
     border: 0;
     border-radius: var(--ui-radius-pill);
     background: transparent;
   }
-  #appShell #sidebarHeader #sidebarSearchBtn svg {
+  .app-shell .sidebar-header .sidebar-search-btn svg {
     width: 20px;
     height: 20px;
     color: var(--foreground);
   }
-  #appShell #sidebarHeader #sidebarCloseBtn {
+  .app-shell .sidebar-header .sidebar-close-btn {
     border-radius: var(--ui-radius-pill);
   }
-  #appShell #sidebarHeader #sidebarSearchBtn[aria-expanded='true'] {
+  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='true'] {
     --sidebar-search-button-bg: var(--ui-bg-selected);
   }
-  #appShell .sidebar-search input {
+  .app-shell .sidebar-search input {
     font-size: var(--ui-font-size-md);
     line-height: 24px;
   }
-  #appShell #sidebarNav {
+  .app-shell .sidebar-nav {
     display: flex;
     flex-direction: column;
     gap: var(--ui-step-25);
@@ -497,7 +497,7 @@
     --nav-label-size: var(--ui-font-size-sm);
     --sidebar-glyph-size: 20px;
   }
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
     align-items: center;
@@ -515,25 +515,25 @@
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell #sidebarNav .sidebar-nav-btn:hover {
+  .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:active {
+  .app-shell .sidebar-nav .sidebar-nav-btn:active {
     background: var(--ui-fill-pressed);
   }
-  #appShell #sidebarNav .nav-label {
+  .app-shell .sidebar-nav .nav-label {
     line-height: 24px;
   }
-  #appShell #sidebarNav .sidebar-project-nav {
+  .app-shell .sidebar-nav .sidebar-project-nav {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--ui-control-md);
     align-items: center;
     border-radius: var(--ui-radius-row);
   }
-  #appShell #sidebarNav #navProjects {
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
     padding-right: 0;
   }
-  #appShell .sidebar-project-create {
+  .app-shell .sidebar-project-create {
     display: grid;
     place-items: center;
     width: var(--ui-control-sm);
@@ -548,33 +548,40 @@
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell .sidebar-project-create svg {
+  .app-shell .sidebar-project-create svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
-  #appShell .sidebar-project-create:hover {
+  .app-shell .sidebar-project-create:hover {
     color: var(--foreground);
     background: var(--ui-fill);
   }
-  #appShell .sidebar-project-create:active {
+  .app-shell .sidebar-project-create:active {
     background: var(--ui-fill-pressed);
   }
-  #appShell #sidebarNav :is(#navImages, #navAssistants, #navSkills, #navExam) {
+  .app-shell
+    .sidebar-nav
+    :is(
+      .sidebar-nav-btn[data-nav='images'],
+      .sidebar-nav-btn[data-nav='assistants'],
+      .sidebar-nav-btn[data-nav='skills'],
+      .sidebar-nav-btn[data-nav='exam']
+    ) {
     display: none;
   }
-  :root #appShell #sidebarNav #navSites {
+  :root .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='sites'] {
     display: none;
   }
   :root[data-user-tier]:not([data-user-tier='diophantus']):not([data-user-tier='free'])
-    #appShell
-    #sidebarNav
-    #navSites {
+    .app-shell
+    .sidebar-nav
+    .sidebar-nav-btn[data-nav='sites'] {
     display: grid;
   }
-  #appShell #sidebarNav .sidebar-nav-btn.active {
+  .app-shell .sidebar-nav .sidebar-nav-btn.active {
     background: var(--ui-bg-panel);
   }
-  #appShell .recents-panel {
+  .app-shell .recents-panel {
     padding: 0;
     margin-top: 0;
     overflow-y: auto;
@@ -583,14 +590,14 @@
     scrollbar-width: thin;
     scrollbar-color: var(--ui-scrollbar-thumb) transparent;
   }
-  #appShell .recents-panel::-webkit-scrollbar {
+  .app-shell .recents-panel::-webkit-scrollbar {
     width: 4px;
   }
-  #appShell .recents-panel::-webkit-scrollbar-thumb {
+  .app-shell .recents-panel::-webkit-scrollbar-thumb {
     background: var(--ui-scrollbar-thumb);
     border-radius: var(--ui-radius-pill);
   }
-  #appShell .recents-header {
+  .app-shell .recents-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -599,20 +606,20 @@
     margin-top: var(--ui-space-xs);
     padding: 0 0 0 var(--ui-space-sm);
   }
-  #appShell .recents-title {
+  .app-shell .recents-title {
     font-size: var(--ui-font-size-xs);
     font-weight: var(--ui-font-weight-medium);
     line-height: 20px;
     letter-spacing: 0;
     color: var(--muted-foreground);
   }
-  #appShell .recents-head-btn {
+  .app-shell .recents-head-btn {
     color: var(--foreground);
   }
-  #appShell .sidebar-nav-sep {
+  .app-shell .sidebar-nav-sep {
     display: none;
   }
-  #appShell .recent-item {
+  .app-shell .recent-item {
     display: flex;
     align-items: center;
     height: var(--ui-control-desktop);
@@ -626,23 +633,23 @@
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell .recent-item:hover {
+  .app-shell .recent-item:hover {
     background: var(--ui-fill);
   }
-  #appShell .recent-item:active {
+  .app-shell .recent-item:active {
     background: var(--ui-fill-pressed);
   }
-  #appShell .recent-item-text {
+  .app-shell .recent-item-text {
     font-size: inherit;
     line-height: 24px;
     font-weight: var(--ui-font-weight-regular);
     color: var(--ui-text-nav);
   }
-  #appShell .recent-item-glyph {
+  .app-shell .recent-item-glyph {
     display: none;
   }
-  #appShell .recent-item-overflow,
-  #appShell .recent-item-pin-toggle {
+  .app-shell .recent-item-overflow,
+  .app-shell .recent-item-pin-toggle {
     position: relative;
     display: grid;
     place-items: center;
@@ -658,58 +665,58 @@
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  #appShell .recent-item-overflow::before,
-  #appShell .recent-item-pin-toggle::before {
+  .app-shell .recent-item-overflow::before,
+  .app-shell .recent-item-pin-toggle::before {
     content: '';
     position: absolute;
     inset: -2px;
   }
-  #appShell .recent-item-overflow:is(:hover, [aria-expanded='true']),
-  #appShell .recent-item-pin-toggle:hover {
+  .app-shell .recent-item-overflow:is(:hover, [aria-expanded='true']),
+  .app-shell .recent-item-pin-toggle:hover {
     background: var(--ui-fill);
     color: var(--foreground);
   }
-  #appShell .recent-item-overflow:is(:active, .is-pressed),
-  #appShell .recent-item-pin-toggle:active {
+  .app-shell .recent-item-overflow:is(:active, .is-pressed),
+  .app-shell .recent-item-pin-toggle:active {
     background: var(--ui-fill-pressed);
     color: var(--foreground);
   }
-  #appShell .recent-item.active {
+  .app-shell .recent-item.active {
     background: var(--ui-bg-row-selected);
     box-shadow: none;
   }
-  #appShell .recent-item.actions-open {
+  .app-shell .recent-item.actions-open {
     background: var(--ui-fill);
     box-shadow: none;
   }
-  #appShell #sidebarFooter {
+  .app-shell .sidebar-footer {
     flex: 0 0 auto;
     padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0px));
     border-top: 0;
     gap: 0;
   }
-  #appShell #sidebarFooter .sidebar-footer-actions {
+  .app-shell .sidebar-footer .sidebar-footer-actions {
     display: none;
   }
-  #appShell #sidebarUserRow {
+  .app-shell .user-row {
     display: block;
     width: 100%;
     padding: 0;
     flex: 0 0 auto;
   }
-  #appShell .sidebar-footer-account-wrap {
+  .app-shell .sidebar-footer-account-wrap {
     display: flex;
     flex-direction: column;
     width: 100%;
     gap: 0;
   }
-  #appShell .sidebar-footer-identity-row {
+  .app-shell .sidebar-footer-identity-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
   }
-  #appShell #sidebarUserRow .sidebar-account-trigger {
+  .app-shell .user-row .sidebar-account-trigger {
     display: flex;
     justify-content: flex-start;
     gap: var(--ui-space-sm);
@@ -719,35 +726,35 @@
     border-radius: var(--ui-radius-row);
     background: transparent;
   }
-  #appShell #sidebarUserRow .sidebar-account-trigger:hover,
-  #appShell #sidebarUserRow .sidebar-account-trigger[aria-expanded='true'] {
+  .app-shell .user-row .sidebar-account-trigger:hover,
+  .app-shell .user-row .sidebar-account-trigger[aria-expanded='true'] {
     background: var(--ui-fill-hover);
   }
-  #appShell #sidebarUserRow .user-avatar {
+  .app-shell .user-row .user-avatar {
     flex: 0 0 var(--ui-control-sm);
     width: var(--ui-control-sm);
     height: var(--ui-control-sm);
     font-size: var(--ui-font-size-xs);
   }
   /* Reference account lockup: name 15px, plan 13px. */
-  #appShell #sidebarUserRow .user-name {
+  .app-shell .user-row .user-name {
     font-size: var(--ui-mobile-font-account);
     line-height: 20px;
     font-weight: var(--ui-font-weight-regular);
   }
-  #appShell #sidebarUserRow .user-plan,
-  #appShell #sidebarUserRow .tier-badge {
+  .app-shell .user-row .user-plan,
+  .app-shell .user-row .tier-badge {
     font-size: var(--ui-mobile-font-meta);
     line-height: 18px;
     color: var(--ui-text-nav);
   }
   /* Bound the portaled menu independently of the drawer. */
-  #appShell .sidebar-account-menu {
+  .app-shell .sidebar-account-menu {
     width: min(304px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
     padding: var(--ui-space-sm);
   }
-  #appShell .sidebar-account-menu :is(button, a) {
+  .app-shell .sidebar-account-menu :is(button, a) {
     height: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
     font-size: var(--ui-mobile-font-nav);
@@ -758,19 +765,19 @@
 /* Phone navigation uses the same semantic hover and press roles as the
    desktop shell. The new-chat entry never looks like a selected destination. */
 @media (max-width: 768px) {
-  #appShell #sidebarNav .sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn {
     --sidebar-row-bg: transparent;
   }
-  #appShell #sidebarNav .sidebar-nav-btn:is(.active, [aria-current='page']) {
+  .app-shell .sidebar-nav .sidebar-nav-btn:is(.active, [aria-current='page']) {
     --sidebar-row-bg: var(--ui-bg-row-selected);
   }
-  #appShell #sidebarNav #navNew.sidebar-nav-btn {
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
     margin-bottom: var(--ui-space-xs);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:is(:hover, :focus-visible) {
+  .app-shell .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible) {
     --sidebar-row-bg: var(--ui-fill);
   }
-  #appShell #sidebarNav .sidebar-nav-btn:active {
+  .app-shell .sidebar-nav .sidebar-nav-btn:active {
     --sidebar-row-bg: var(--ui-fill-pressed);
   }
 }
@@ -779,8 +786,8 @@
    the phone drawer relied on the global .01ms blanket instead, which still
    commits a transition on every frame of the slide. Same explicit cut here. */
 @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
-  #appShell #sidebar,
-  #appShell .sidebar-backdrop {
+  .app-shell .sidebar,
+  .app-shell .sidebar-backdrop {
     transition: none;
   }
 }
@@ -788,31 +795,31 @@
 /* Phone drawer geometry and the recents row menu. Migrated from the retired
    restore/fixes.css on 2026-11-26. */
 @media (max-width: 768px) {
-  #appShell .recent-item.actions-open {
+  .app-shell .recent-item.actions-open {
     position: relative;
     z-index: var(--ui-z-popover, 200);
   }
-  #appShell .recent-item-menu {
+  .app-shell .recent-item-menu {
     z-index: var(--ui-z-popover, 200);
   }
-  #appShell .recent-item-menu :is(.recent-item-del, .recent-item-archive, .recent-item-tag-btn) {
+  .app-shell .recent-item-menu :is(.recent-item-del, .recent-item-archive, .recent-item-tag-btn) {
     opacity: 1;
   }
 
-  #appShell #apiSettingsBtn {
+  .app-shell #apiSettingsBtn {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #sidebarOpenBtn,
-  #appShell #sidebarOpenBtn:hover {
+  .app-shell .sidebarOpenBtn,
+  .app-shell .sidebarOpenBtn:hover {
     color: var(--ui-text-primary);
   }
-  #appShell #sidebarOpenBtn:hover {
+  .app-shell .sidebarOpenBtn:hover {
     background: var(--ui-bg-hover);
   }
-  #appShell #sidebarOpenBtn svg {
+  .app-shell .sidebarOpenBtn svg {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -822,10 +829,10 @@
   /* The drawer button is the same 40px chip on the landing and in a
      conversation; the 44px target comes from its hit slop, not from a
      second painted size. */
-  #appShell #sidebarOpenBtn {
+  .app-shell .sidebarOpenBtn {
     position: relative;
   }
-  #appShell #sidebarOpenBtn::before {
+  .app-shell .sidebarOpenBtn::before {
     content: '';
     position: absolute;
     inset: -2px;
@@ -834,7 +841,7 @@
 
 @media (max-width: 768px) {
   /* Prevent iOS Safari auto-zoom on the drawer search. */
-  #appShell #sidebarSearch {
+  .app-shell .sidebar-search input {
     font-size: max(16px, var(--ui-font-size-md));
     border-radius: var(--ui-radius-control);
   }
