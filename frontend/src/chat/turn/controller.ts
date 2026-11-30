@@ -17,6 +17,8 @@ import { scheduleTurnToTopForMessage } from './anchor/schedule.ts';
 import { ensureSessionSavedBeforeStream, saveCurrentSession } from '../../session/persistence.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
+import { isImportLoadError } from '../../util/retryImport.ts';
+import { showToast } from '../../legacy/toast.ts';
 import { learningTurnOptions } from '../../tutor/learningModeState.ts';
 import { buildChatTurnMessages } from './prompt.ts';
 import { prepareTurnPageContext } from './pageContext.ts';
@@ -85,8 +87,11 @@ async function showOfflineReply(
   const retry = () => {
     quietTurn(retryTurn());
   };
-  const controller = precreated || (await addStreamingMessage({ onRetry: retry }));
-  controller.replaceWithError('You appear to be offline — check your connection and retry.', retry);
+  const controller = await createTurnController(retryTurn, precreated);
+  controller?.replaceWithError(
+    'You appear to be offline — check your connection and retry.',
+    retry,
+  );
 }
 
 function turnWasCancelled(ownerSessionId: unknown, controller: StreamingTurnController): boolean {
@@ -99,14 +104,26 @@ function turnWasCancelled(ownerSessionId: unknown, controller: StreamingTurnCont
 async function createTurnController(
   retryTurn: () => Promise<void>,
   precreated: StreamingTurnController | null,
-): Promise<StreamingTurnController> {
+): Promise<StreamingTurnController | null> {
   if (precreated) return precreated;
-  return addStreamingMessage({
-    onRetry() {
-      /* Replay the captured content so attachments cannot come from a newer draft. */
-      quietTurn(retryTurn());
-    },
-  });
+  try {
+    return await addStreamingMessage({
+      onRetry() {
+        /* Replay the captured content so attachments cannot come from a newer draft. */
+        quietTurn(retryTurn());
+      },
+    });
+  } catch (error) {
+    if (!isImportLoadError(error)) throw error;
+    showToast(
+      i18n(
+        'chat.streamLoadFailed',
+        'Chat could not load. Reload the page, then retry your message.',
+      ),
+      { variant: 'error', duration: 6000 },
+    );
+    return null;
+  }
 }
 
 function readHistory(): HistoryEntry[] {
@@ -242,6 +259,7 @@ export async function askChatTurn(
   const userMessage = userText || `Let's talk about ${String(topicValue)}.`;
   const userContent = pendingContent ?? userMessage;
   const controller = await createTurnController(retryTurn, precreated);
+  if (!controller) return;
   const isCancelled = () => turnWasCancelled(ownerSessionId, controller);
   if (isCancelled()) return;
 

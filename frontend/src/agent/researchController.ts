@@ -105,6 +105,7 @@ interface ResearchWatcherDeps {
   snapshot: () => ResearchSnapshot;
   signal: () => AbortSignal;
   current: (epoch: number) => boolean;
+  emit: (patch: Partial<ResearchSnapshot>) => void;
   patchView: (id: string, patch: Partial<ResearchView>) => void;
   watching: Set<string>;
   accept: ResearchAcceptor;
@@ -115,9 +116,11 @@ function startResearchWatcher(job: ResearchJob, epoch: number, deps: ResearchWat
   const ownedWatchers = deps.watching;
   ownedWatchers.add(job.id);
   const signal = deps.signal();
+  let paused = false;
   void (async () => {
     let cursor = job.eventSequence;
-    let failures = 0;
+    let reconnects = 0;
+    let snapshotFailures = 0;
     while (deps.current(epoch)) {
       try {
         await deps.ports.watch(job.id, cursor, signal, async (event) => {
@@ -129,18 +132,31 @@ function startResearchWatcher(job: ResearchJob, epoch: number, deps: ResearchWat
             latest.eventSequence === event.sequence ? event.stage : undefined,
           );
           cursor = event.sequence;
-          failures = 0;
+          reconnects = 0;
+          snapshotFailures = 0;
         });
-        if (!deps.current(epoch)) return;
+      } catch {
+        // empty-catch: intentional — the snapshot below recovers or reports the outage.
+      }
+      if (!deps.current(epoch)) return;
+      try {
         const latest = await deps.ports.get(job.id, signal);
+        if (!deps.current(epoch)) return;
         await deps.accept(latest, epoch);
         cursor = Math.max(cursor, latest.eventSequence);
+        snapshotFailures = 0;
         if (!active(latest)) return;
       } catch {
         if (!deps.current(epoch)) return;
+        if (++snapshotFailures >= 5) {
+          paused = true;
+          deps.patchView(job.id, { reconnecting: false });
+          deps.emit({ issue: 'load' });
+          return;
+        }
+        deps.patchView(job.id, { reconnecting: true });
       }
-      deps.patchView(job.id, { reconnecting: true });
-      await deps.ports.delay(Math.min(15_000, 1000 * 2 ** Math.min(failures++, 4)), signal);
+      await deps.ports.delay(Math.min(15_000, 1000 * 2 ** Math.min(reconnects++, 4)), signal);
     }
   })()
     .catch(() => {
@@ -149,7 +165,7 @@ function startResearchWatcher(job: ResearchJob, epoch: number, deps: ResearchWat
     .finally(() => {
       ownedWatchers.delete(job.id);
       const latest = deps.snapshot().jobs.find((view) => view.job.id === job.id)?.job;
-      if (deps.current(epoch) && latest && active(latest))
+      if (!paused && deps.current(epoch) && latest && active(latest))
         startResearchWatcher(latest, epoch, deps);
     });
 }
@@ -274,6 +290,7 @@ export function createResearchController(ports: ResearchClientPorts) {
       snapshot: () => snapshot,
       signal: () => abort.signal,
       current,
+      emit,
       patchView,
       watching,
       accept,

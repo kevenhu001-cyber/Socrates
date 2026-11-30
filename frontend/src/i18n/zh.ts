@@ -1553,6 +1553,7 @@ export const zh = {
   'chat.errorTitle': '未能生成回复',
   'chat.stopped': '回复已停止',
   'chat.resend': '重新发送',
+  'chat.streamLoadFailed': '聊天功能加载失败。请刷新页面后重试这条消息。',
   'toast.movedToProject': '已移动到 {name}',
   'toast.moveSessionFailed': '无法移动会话',
   'toast.typeTextFirst': '请输入或粘贴要处理的文本，然后发送。',

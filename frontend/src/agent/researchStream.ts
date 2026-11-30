@@ -5,6 +5,7 @@ export async function consumeResearchStream(
   response: Response,
   onEvent: (event: ResearchJobEvent) => Promise<void>,
   signal: AbortSignal,
+  onChunk?: () => void,
 ) {
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
     throw new Error('Invalid research stream');
@@ -41,6 +42,7 @@ export async function consumeResearchStream(
   try {
     while (!signal.aborted) {
       const { value, done } = await reader.read();
+      if (value?.length) onChunk?.();
       buffer += decoder.decode(value, { stream: !done });
       await consume(done);
       if (done) break;

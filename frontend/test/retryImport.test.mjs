@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { retryImport } from '../src/react/lib/boot/retryImport.ts';
+import { retryImport } from '../src/util/retryImport.ts';
 
 test('transient module transport failures retry without reloading the document', async () => {
   let attempts = 0;

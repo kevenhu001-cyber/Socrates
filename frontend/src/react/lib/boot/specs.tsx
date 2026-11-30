@@ -11,7 +11,7 @@ import { hydrateOwnedRoot, mountOwnedRoot } from './ownedRoot';
 
 import { ErrorBoundary } from '../../ErrorBoundary';
 import type { MountSpec } from './registry';
-import { retryImport } from './retryImport';
+import { retryImport } from '../../../util/retryImport.ts';
 import { mountBasicComposer, releaseBasicComposer } from '../../ui/composerRecovery';
 
 /* on-demand overlays (tools menu, cmdk, find,
@@ -204,7 +204,7 @@ export function mountRegistryList(): MountSpec[] {
       hostId: 'msgList',
       label: 'msg-list',
       mount: (host) =>
-        import('../../message-list/MessageList').then(({ mountMessageList }) => {
+        retryImport(() => import('../../message-list/MessageList')).then(({ mountMessageList }) => {
           // A read-only shared transcript intentionally retains its own owner.
           return document.getElementById('msgList') === host && mountMessageList().root !== null;
         }),
@@ -228,7 +228,7 @@ export function mountRegistryList(): MountSpec[] {
       hostId: 'sidebarNav',
       label: 'sidebar-nav',
       mount: (host) =>
-        import('../../sidebar/SidebarNav').then(({ mountSidebarNav }) => {
+        retryImport(() => import('../../sidebar/SidebarNav')).then(({ mountSidebarNav }) => {
           return document.getElementById('sidebarNav') === host && mountSidebarNav();
         }),
     },
@@ -249,7 +249,10 @@ export function mountRegistryList(): MountSpec[] {
     {
       hostId: 'topBar',
       label: 'top-bar',
-      mount: () => import('../../topbar/TopBar').then((m) => m.mountTopBar()),
+      mount: (host) =>
+        retryImport(() => import('../../topbar/TopBar')).then(({ mountTopBar }) => {
+          return document.getElementById('topBar') === host && mountTopBar();
+        }),
     },
     {
       hostId: 'recentsFilterChips',

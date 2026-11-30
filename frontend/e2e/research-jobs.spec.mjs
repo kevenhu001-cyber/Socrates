@@ -43,6 +43,8 @@ async function setup(page) {
     cursors: [],
     controls: [],
     failSubmit: false,
+    failEvents: false,
+    failSnapshot: false,
     holdResult: null,
     resultRequests: 0,
     browserTools: 0,
@@ -111,6 +113,7 @@ async function setup(page) {
     if (url.pathname.endsWith('/events')) {
       const after = Number(req.headers()['last-event-id'] || 0);
       state.cursors.push(after);
+      if (state.failEvents) return json(route, { error: 'Events unavailable' }, 503);
       const eventJobId = url.pathname.match(/research-jobs\/([^/]+)\/events/)?.[1];
       const eventJob = eventJobId === REFINED ? state.refinedJob : state.job;
       const event = {
@@ -163,6 +166,7 @@ async function setup(page) {
       state.job.eventSequence++;
       return json(route, { job: state.job }, action === 'retry' ? 202 : 200);
     }
+    if (state.failSnapshot) return json(route, { error: 'Job status unavailable' }, 503);
     return json(route, { job: state.job });
   });
   await page.route(
@@ -195,6 +199,8 @@ test('submits a durable task, shows reconnecting state and supports cancel/retry
   page,
 }) => {
   const state = await setup(page);
+  state.failEvents = true;
+  state.failSnapshot = true;
   await startResearchFromComposer(page, state);
   await expect(page.getByRole('button', { name: 'Cancel research', exact: true })).toBeVisible();
   await expect(page.locator('.research-plan-panel')).toBeVisible();
@@ -207,6 +213,8 @@ test('submits a durable task, shows reconnecting state and supports cancel/retry
   expect(state.submissions[0].idempotencyKey).toBeTruthy();
   expect(state.browserTools).toBe(0);
   await expect(page.locator('.research-jobs')).toContainText('Reconnecting');
+  state.failEvents = false;
+  state.failSnapshot = false;
   await page.screenshot({
     path: 'test-results/research-running-desktop-light.png',
     animations: 'disabled',
@@ -228,6 +236,20 @@ test('submits a durable task, shows reconnecting state and supports cancel/retry
     animations: 'disabled',
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('loads the completed report from job status when the event stream is unavailable', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  state.failEvents = true;
+  await startResearchFromComposer(page, state);
+  await expect.poll(() => state.cursors.length).toBeGreaterThan(0);
+  state.complete();
+  await expect(page.locator('#msgList')).toContainText('Persistent research report sentinel');
+  await expect(page.locator('.research-jobs')).toContainText('Research complete');
+  await expect(page.locator('.research-jobs')).not.toContainText('Reconnecting');
+  expect(state.submissions).toHaveLength(1);
 });
 
 test('a lost submission response retries the same key and reports appear once after reload', async ({

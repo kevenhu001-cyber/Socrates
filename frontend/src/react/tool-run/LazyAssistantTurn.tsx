@@ -1,18 +1,12 @@
-/**
- * RN-13 — the assistant turn renderer (tool rows, activity strip, evidence,
- * visualization states, shared RN turn cards) is only needed once a
- * conversation has an assistant answer. It used to sit in the entry closure
- * through the message list and the legacy turn mounter. This boundary keeps
- * it in its own chunk; `preloadAssistantTurn()` warms it after the app shell
- * is revealed so a first answer normally finds it already loaded.
- */
+/** Keep the answer renderer lazy and share its load with composer prefetch. */
 import { lazy, Suspense } from 'react';
 import type { AssistantTurnProps } from './AssistantTurn';
+import { retryImport } from '../../util/retryImport';
 
 let turnModule: Promise<typeof import('./AssistantTurn')> | null = null;
 
 export function preloadAssistantTurn(): Promise<typeof import('./AssistantTurn')> {
-  turnModule ??= import('./AssistantTurn').catch((error: unknown) => {
+  turnModule ??= retryImport(() => import('./AssistantTurn')).catch((error: unknown) => {
     turnModule = null;
     throw error;
   });

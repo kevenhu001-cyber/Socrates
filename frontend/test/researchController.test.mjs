@@ -224,3 +224,31 @@ test('a dropped stream reconnects from its last accepted sequence', async () => 
   assert.equal(f.watches[1].after, 2);
   f.client.open(null);
 });
+
+test('repeated loss of both transport paths pauses tracking until refresh', async () => {
+  const f = fixture();
+  let watches = 0;
+  f.ports.watch = async () => {
+    watches++;
+    throw new Error('SSE unavailable');
+  };
+  f.ports.get = async () => {
+    throw new Error('Snapshot unavailable');
+  };
+  f.ports.delay = async () => {};
+  f.client.open(scope);
+  await tick();
+  await f.client.submit('Evidence');
+  await tick();
+  assert.equal(watches, 5);
+  assert.equal(f.client.getSnapshot().issue, 'load');
+  assert.equal(f.client.getSnapshot().jobs[0].reconnecting, false);
+
+  Object.assign(f.job, { status: 'succeeded', eventSequence: 2, resultArtifactId: 'artifact' });
+  f.ports.list = async () => [{ ...f.job }];
+  await f.client.refresh();
+  assert.equal(f.client.getSnapshot().issue, null);
+  assert.equal(f.delivered.length, 1);
+  assert.equal(watches, 5);
+  f.client.open(null);
+});

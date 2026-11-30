@@ -6,6 +6,7 @@ import type {
   ResearchJobRequest,
 } from '@socrates/contracts';
 import { apiFetch, apiFetchRaw } from '../util/api/index.ts';
+import { linkAbortSignal } from '../util/api/request.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { subscribeLegacyState } from '../store/legacyListeners.ts';
 import { isIncognitoOn } from '../app/lifecycle/incognitoState.ts';
@@ -54,12 +55,20 @@ export const researchClient = createResearchController({
       })
     ).job;
   },
-  get: async (id, signal) =>
-    (
-      await apiFetch<{ job: ResearchJob }>(`/api/research-jobs/${encodeURIComponent(id)}`, {
-        signal,
-      })
-    ).job,
+  get: async (id, signal) => {
+    const { controller, detach } = linkAbortSignal(signal, 'researchJobsClient.get');
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const { job } = await apiFetch<{ job: ResearchJob }>(
+        `/api/research-jobs/${encodeURIComponent(id)}`,
+        { signal: controller.signal },
+      );
+      return job;
+    } finally {
+      clearTimeout(timeout);
+      detach();
+    }
+  },
   control: async (id, action, signal) =>
     (
       await apiFetch<{ job: ResearchJob }>(
@@ -76,19 +85,24 @@ export const researchClient = createResearchController({
   watch: async (id, after, signal, onEvent) => {
     // A separate stream controller releases apiFetchRaw's linked abort
     // listener on every reconnect, including a clean server EOF.
-    const stream = new AbortController();
-    const abort = () => stream.abort();
-    signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) stream.abort();
+    const { controller: stream, detach } = linkAbortSignal(signal, 'researchJobsClient.watch');
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    // The server sends a heartbeat every 15 seconds even if the job is idle.
+    const armIdleTimeout = () => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => stream.abort(), 45_000);
+    };
+    armIdleTimeout();
     try {
       const response = await apiFetchRaw(`/api/research-jobs/${encodeURIComponent(id)}/events`, {
         signal: stream.signal,
         headers: { 'Last-Event-ID': String(after) },
       });
-      await consumeResearchStream(response, onEvent, stream.signal);
+      await consumeResearchStream(response, onEvent, stream.signal, armIdleTimeout);
     } finally {
+      clearTimeout(timeout);
       stream.abort();
-      signal.removeEventListener('abort', abort);
+      detach();
     }
   },
   hasReport: (job) =>

@@ -2,7 +2,12 @@ import { test, expect } from './_state-fixture.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
-import { expectNoGlobalError, prepareChatWorkbench } from './_chat-workbench.mjs';
+import {
+  completeFrame,
+  expectNoGlobalError,
+  prepareChatWorkbench,
+  textFrame,
+} from './_chat-workbench.mjs';
 import { publishChatRuntime } from './_lib.mjs';
 
 for (const fixture of [
@@ -55,7 +60,8 @@ for (const fixture of [
     const retryButton = notice.getByRole('button', { name: fixture.retry, exact: true });
     await expect(retryButton).toHaveAttribute('type', 'button');
     await expect(page.locator('#sidebarNav')).toBeAttached();
-    await expect(page.locator('#topModelSwitcher')).toBeVisible();
+    const topBarControl = fixture.lang === 'zh' ? '#sidebarOpenBtn' : '#topModelSwitcher';
+    await expect(page.locator(topBarControl)).toBeVisible();
     expect(failures).toBeGreaterThan(0);
     await retryButton.focus();
     await expect(retryButton).toBeFocused();
@@ -173,6 +179,61 @@ test('a transient composer fetch failure retries before showing recovery UI', as
   await expect(page.locator('#composerRoot .rich-composer-editor').first()).toBeVisible();
   expect(requests).toBeGreaterThan(1);
   await expect(page.locator('[data-mount-recovery="composer-shell"]')).toHaveCount(0);
+});
+
+test('a failed top bar dependency recovers before mounting its controls', async ({ page }) => {
+  const graph = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
+  );
+  const dependency = graph.modules.find(
+    (entry) => entry.id === 'src/react/sidebar-chrome/useMobileViewport.ts',
+  );
+  const checks = [];
+  await mockAuthedApp(page);
+  await page.route(`**/${dependency.chunk}*`, (route) => {
+    if (route.request().resourceType() === 'fetch') {
+      checks.push(route.request().url());
+      if (checks.length === 1) return route.abort('failed');
+    }
+    return route.continue();
+  });
+  await page.goto('/');
+  await waitForAppShell(page);
+  await expect(page.locator('#topBar #topModelSwitcher')).toBeVisible();
+  await expect(page.locator('[data-mount-recovery="top-bar"]')).toHaveCount(0);
+  expect(checks.length).toBeGreaterThan(1);
+  await expectNoGlobalError(page);
+});
+
+test('a transient streaming module failure still sends the message once', async ({ page }) => {
+  const graph = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
+  );
+  const streaming = graph.modules.find((entry) => entry.id === 'src/chat/turn/streaming.ts');
+  let failed = false;
+  await page.route(`**/${streaming.chunk}*`, (route) => {
+    if (failed) return route.continue();
+    failed = true;
+    return route.abort('failed');
+  });
+  await prepareChatWorkbench(page);
+  let sends = 0;
+  const answer = 'Answer after the streaming module recovered';
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) => {
+    sends++;
+    return route.fulfill({
+      contentType: 'text/event-stream',
+      body: textFrame(answer) + completeFrame(),
+    });
+  });
+  await page
+    .locator('#composerRoot .rich-composer-editor')
+    .fill('Send through a transient failure');
+  await page.locator('#composerPrimaryBtn').click();
+  await expect(page.locator('#msgList .msg.assistant')).toContainText(answer);
+  expect(failed).toBe(true);
+  expect(sends).toBe(1);
+  await expectNoGlobalError(page);
 });
 
 test('a temporary editor dependency failure preserves typing and recovers in place', async ({

@@ -1,4 +1,5 @@
 import { reportSwallow } from '../../util/reportSwallow.ts';
+import { retryImport } from '../../util/retryImport.ts';
 
 type StreamingTurnModule = typeof import('./streaming.ts');
 type CreateStreamingMessage = StreamingTurnModule['addStreamingMessage'];
@@ -7,7 +8,7 @@ let pendingImport: Promise<StreamingTurnModule> | null = null;
 let streamingModule: StreamingTurnModule | null = null;
 
 function loadStreamingTurn(): Promise<StreamingTurnModule> {
-  pendingImport ??= import('./streaming.ts')
+  pendingImport ??= retryImport(() => import('./streaming.ts'))
     .then((module) => {
       streamingModule = module;
       return module;

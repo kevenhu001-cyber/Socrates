@@ -13,7 +13,7 @@ import { i18n } from '../ui/legacyI18n.ts';
 import { preloadAssistantTurn } from './tool-run/LazyAssistantTurn';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { canReloadComposer, reloadWithComposerDrafts } from '../composer/reloadDrafts.ts';
-import { isImportLoadError } from './lib/boot/retryImport';
+import { isImportLoadError } from '../util/retryImport.ts';
 import { registerReactCompatibilityMount } from '../app/reactCompatibilityMount.ts';
 
 const RECOVERY_MESSAGES: Record<string, [string, string]> = {
@@ -37,7 +37,7 @@ const mountOptions: MountRegistryOptions = {
     const isComposer = failure.spec.label === 'composer-shell';
     if (isComposer) mountBasicComposer(failure.host);
     const reload =
-      isComposer && isImportLoadError(failure.error) && canReloadComposer()
+      isImportLoadError(failure.error) && canReloadComposer()
         ? {
             run: reloadWithComposerDrafts,
             label: i18n('boot.composerReload', 'Reload page and keep draft'),

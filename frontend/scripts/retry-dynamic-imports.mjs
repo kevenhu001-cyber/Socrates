@@ -1,45 +1,42 @@
 import { posix } from 'node:path';
 import { staticPaths } from './entry-graph.mjs';
 
-/* A lazy chunk that owns CSS must keep Vite's __vitePreload wrapper: that
-   wrapper is what appends the chunk's stylesheet <link>. Replacing its inner
-   import() with the retry helper drops the deps argument, so the module runs
-   unstyled (OpenUiBlock and the tldraw editor are the two current cases).
-   Leave those imports native; the retry path is only for CSS-free chunks.
-   The composer-editor preflight is the one exception: its chunk owns no lazy
-   CSS today, and its retry path must stay. */
-function carriesCss(path, importer, chunks) {
-  if (!chunks) return false;
+const preflightModules = new Set([
+  'src/react/auth/authGateHost.tsx',
+  'src/react/composer-input/index.ts',
+  'src/react/message-list/MessageList.tsx',
+  'src/react/sidebar/SidebarNav.tsx',
+  'src/react/tool-run/AssistantTurn.tsx',
+  'src/react/topbar/TopBar.tsx',
+  'src/chat/turn/streaming.ts',
+]);
+
+function retryPlan(path, importer, chunks) {
+  if (!chunks) return { assets: [], hasCss: false };
   const directory = posix.dirname(importer.fileName);
   const target = posix.normalize(posix.join(directory, path));
-  return Boolean(
-    chunks[target]?.moduleIds?.some((id) => /\.css(?:\?|$)/.test(id.replaceAll('\\', '/'))),
-  );
-}
-
-function editorPreflight(path, importer, chunks) {
-  if (!chunks) return [];
-  const directory = posix.dirname(importer.fileName);
-  const target = posix.normalize(posix.join(directory, path));
-  const targetChunk = chunks[target];
-  if (
-    !targetChunk?.moduleIds.some((id) =>
-      id.replaceAll('\\', '/').endsWith('/src/react/composer-input/index.ts'),
-    )
-  )
-    return [];
-
-  // The importing module's static graph is already available. Preflight the
-  // remaining graph, including the editor itself, before the browser can cache
-  // a rejected import of any of these URLs in its module map.
   const deps = (file) => (chunks[file]?.imports || []).filter((dep) => chunks[dep]);
   const available = staticPaths([importer.fileName], deps);
-  return [...staticPaths([target], deps).keys()]
-    .filter((file) => !available.has(file))
-    .map((file) => posix.relative(directory, file));
+  const pending = [...staticPaths([target], deps).keys()].filter((file) => !available.has(file));
+
+  // Vite discovers lazy stylesheets by inspecting native import expressions.
+  // Replacing the expression can also drop CSS from a shared dependency.
+  const hasCss = pending.some((file) =>
+    chunks[file]?.moduleIds?.some((id) => /\.css(?:\?|$)/.test(id)),
+  );
+  const preflight = chunks[target]?.moduleIds?.some((id) => {
+    const source = id.replaceAll('\\', '/');
+    return [...preflightModules].some((module) => source.endsWith('/' + module));
+  });
+  // A fresh URL for the target alone cannot recover a failed static dependency.
+  // Check the required graph before native import can cache a failed module.
+  return {
+    hasCss,
+    assets: preflight ? pending.map((file) => posix.relative(directory, file)) : [],
+  };
 }
 
-/* Preserve Vite/Rolldown's namespace adapters and preload graph, but give a
+/* Preserve Vite/Rolldown's namespace adapters, and give a
    failed native import a fresh URL on its next attempt. Chromium retains a
    rejected module-map entry even after connectivity returns. */
 export function createRetryDynamicImportsPlugin() {
@@ -51,8 +48,13 @@ export function createRetryDynamicImportsPlugin() {
       const edits = [];
       const chunks = meta?.chunks;
       let needsPreflight = false;
-      const visit = (node) => {
+      let needsImportRetry = false;
+      const visit = (node, preloadCall) => {
         if (!node || typeof node !== 'object') return;
+        if (node.type === 'CallExpression') {
+          const marker = node.arguments[1];
+          if ((marker?.name ?? marker?.value) === '__VITE_PRELOAD__') preloadCall = node;
+        }
         if (
           node.type === 'ImportExpression' &&
           !node.options &&
@@ -60,18 +62,33 @@ export function createRetryDynamicImportsPlugin() {
           typeof node.source.value === 'string' &&
           /^\.\.?\//.test(node.source.value)
         ) {
-          const assets = editorPreflight(node.source.value, chunk, chunks);
-          if (!assets.length && carriesCss(node.source.value, chunk, chunks)) return;
+          const { assets, hasCss } = retryPlan(node.source.value, chunk, chunks);
+          if (hasCss) {
+            if (assets.length) {
+              // Run the check before Vite's modulepreload links can prime the
+              // module map, and keep the literal import for its CSS analysis.
+              const expression = preloadCall ?? node;
+              needsPreflight = true;
+              edits.push([
+                expression.start,
+                expression.start,
+                '__socratesPreflight(' + JSON.stringify(assets) + ').then(() => ',
+              ]);
+              edits.push([expression.end, expression.end, ')']);
+            }
+            return;
+          }
           if (assets.length) {
             needsPreflight = true;
             edits.push([node.end - 1, node.end - 1, ', ' + JSON.stringify(assets)]);
           }
+          needsImportRetry = true;
           edits.push([node.start, node.start + 6, '__socratesImport']);
         }
         for (const value of Object.values(node)) {
-          if (Array.isArray(value)) value.forEach(visit);
+          if (Array.isArray(value)) value.forEach((child) => visit(child, preloadCall));
           else if (value && typeof value === 'object' && typeof value.type === 'string')
-            visit(value);
+            visit(value, preloadCall);
         }
       };
       visit(this.parse(code));
@@ -82,7 +99,8 @@ export function createRetryDynamicImportsPlugin() {
       return {
         code:
           code +
-          `
+          (needsImportRetry
+            ? `
 const __socratesFailedImports = new Map();
 function __socratesImport(path${needsPreflight ? ', assets' : ''}) {
   const attempt = __socratesFailedImports.get(path) || 0;
@@ -96,33 +114,40 @@ function __socratesImport(path${needsPreflight ? ', assets' : ''}) {
   });
   return ${needsPreflight ? 'assets ? __socratesPreflight(assets).then(load) : load()' : 'load()'};
 }
-` +
+`
+            : '') +
           (needsPreflight
             ? `
 const __socratesRejectedAssets = new Set();
-async function __socratesPreflight(assets) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-  try {
-    await Promise.all(assets.map(async path => {
+const __socratesAssetChecks = new Map();
+function __socratesPreflight(assets) {
+  return Promise.all(assets.map(path => {
+    const existing = __socratesAssetChecks.get(path);
+    if (existing) return existing;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const check = (async () => {
       const url = new URL(path, import.meta.url);
       const response = await fetch(url, {
+        credentials: 'same-origin',
         signal: controller.signal,
         cache: __socratesRejectedAssets.has(path) ? 'reload' : 'force-cache',
       });
       if (!response.ok || !/(?:java|ecma)script/i.test(response.headers.get('content-type') || '')) {
-        __socratesRejectedAssets.add(path);
         throw new Error(url.pathname + ' (' + response.status + ')');
       }
       await response.arrayBuffer();
       __socratesRejectedAssets.delete(path);
-    }));
-  } catch (error) {
-    throw new TypeError('Failed to fetch dynamically imported module: ' + String(error));
-  } finally {
-    clearTimeout(timeout);
-    controller.abort();
-  }
+    })().catch(error => {
+      __socratesRejectedAssets.add(path);
+      throw new TypeError('Failed to fetch dynamically imported module: ' + String(error));
+    }).finally(() => {
+      clearTimeout(timeout);
+      __socratesAssetChecks.delete(path);
+    });
+    __socratesAssetChecks.set(path, check);
+    return check;
+  }));
 }
 `
             : ''),

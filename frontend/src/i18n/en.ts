@@ -1292,6 +1292,7 @@ export const en = {
   'chat.knowledgeReady': 'Knowledge dimensions ready',
   'chat.noAnswer': 'The model ended without an answer. Try again or switch models.',
   'chat.streamInterrupted': 'The connection closed before the answer finished. Please retry.',
+  'chat.streamLoadFailed': 'Chat could not load. Reload the page, then retry your message.',
   'page.loadFailed': 'Could not load this page.',
   'think.observedReasoning': 'Model reasoning',
   'think.observedReasoningDone': 'Reasoning finished',

@@ -4,12 +4,12 @@ import { lazy, Suspense } from 'react';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { restoredToolCalls, sortableToolCalls } from './toolRunLayout.js';
 import type { ChatMessage } from '../types/domain';
+import { preloadAssistantTurn } from './LazyAssistantTurn';
 
 const roots = createRootGroup('assistant-turn');
 const AssistantTurn = lazy(() =>
-  import('./AssistantTurn').then((module) => ({ default: module.AssistantTurn })),
+  preloadAssistantTurn().then((module) => ({ default: module.AssistantTurn })),
 );
-
 export interface MountAssistantTurnOptions {
   /** Share / replay: hides Retry and approval. Default true here. */
   readOnly?: boolean;

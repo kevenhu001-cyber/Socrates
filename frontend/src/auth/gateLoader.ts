@@ -1,4 +1,4 @@
-import { retryImport } from '../react/lib/boot/retryImport';
+import { retryImport } from '../util/retryImport.ts';
 import { showMountRecovery } from '../react/ui/mountRecovery';
 import { i18n } from '../ui/legacyI18n.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';

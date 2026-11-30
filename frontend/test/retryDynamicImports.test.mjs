@@ -92,3 +92,24 @@ test('editor dependency HTTP errors retry outside the module map and bypass cach
   );
   assert.ok(!requests.some(([path]) => path.endsWith('/shared.js')));
 });
+
+test('an essential import preflights before the Vite wrapper and preserves its CSS analysis', () => {
+  const importer = { fileName: 'assets/boot.js', imports: [] };
+  const result = transform(
+    "const load = () => preload(() => import('./editor.js'), __VITE_PRELOAD__);",
+    importer,
+    {
+      'assets/boot.js': importer,
+      'assets/editor.js': {
+        moduleIds: ['/app/src/react/composer-input/index.ts'],
+        imports: ['assets/styles.js'],
+      },
+      'assets/styles.js': { moduleIds: ['/app/src/styles/theme.css'], imports: [] },
+    },
+  );
+  assert.ok(
+    result.code.startsWith(
+      `const load = () => __socratesPreflight(["editor.js","styles.js"]).then(() => preload(() => import('./editor.js'), __VITE_PRELOAD__));`,
+    ),
+  );
+});
