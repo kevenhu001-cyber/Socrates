@@ -658,7 +658,7 @@ html[data-main-view='settingsPage'] #appShell #mainInner {
   align-items: stretch;
 }
 
-html[data-main-view='settingsPage'] #appShell #settingsPage.main-page {
+html[data-main-view='settingsPage'] #appShell .settings-host.main-page {
   width: 100%;
   max-width: none;
   margin: 0;
@@ -667,7 +667,7 @@ html[data-main-view='settingsPage'] #appShell #settingsPage.main-page {
   background: var(--ui-account-canvas);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .account-page-content {
+html[data-main-view='settingsPage'] .settings-host .account-page-content {
   width: 100%;
   max-width: none;
   height: 100%;
@@ -675,7 +675,7 @@ html[data-main-view='settingsPage'] #settingsPage .account-page-content {
   padding: 0;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .account-page-header {
+html[data-main-view='settingsPage'] .settings-host .account-page-header {
   flex: 0 0 auto;
   height: 64px;
   padding: 0 clamp(24px, 4vw, 48px);
@@ -683,7 +683,7 @@ html[data-main-view='settingsPage'] #settingsPage .account-page-header {
   background: var(--ui-bg-page);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .account-page-header > [data-slot='button'] {
+html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-slot='button'] {
   color: var(--ui-text-primary);
 }
 
@@ -699,7 +699,7 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
     --ui-account-canvas: var(--ui-bg-rail);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-page {
+  html[data-main-view='settingsPage'] .settings-host .settings-page {
     box-sizing: border-box;
     flex: 0 1 auto;
     width: calc(100% - 48px);
@@ -714,13 +714,13 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
     box-shadow: var(--ui-shadow-dialog);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-shell {
+  html[data-main-view='settingsPage'] .settings-host .settings-shell {
     grid-template-columns: 196px minmax(0, 1fr);
     min-height: 0;
     flex: 1;
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .account-page-header {
+  html[data-main-view='settingsPage'] .settings-host .account-page-header {
     height: 56px;
     margin-inline: 0;
     padding: 0 var(--ui-space-lg);
@@ -733,7 +733,7 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
     border-radius: var(--ui-radius-pill);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-nav {
+  html[data-main-view='settingsPage'] .settings-host .settings-nav {
     gap: var(--ui-space-xs);
     padding: var(--ui-space-md) 12px 20px;
     border: 0;
@@ -742,7 +742,7 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
     overflow-y: auto;
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-nav-item {
+  html[data-main-view='settingsPage'] .settings-host .settings-nav-item {
     gap: var(--ui-space-md);
     min-height: var(--ui-control-md);
     padding: 6px 10px;
@@ -750,31 +750,31 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
     color: var(--ui-text-primary);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-nav-item:hover,
-  html[data-main-view='settingsPage'] #settingsPage .settings-nav-item:focus-visible {
+  html[data-main-view='settingsPage'] .settings-host .settings-nav-item:hover,
+  html[data-main-view='settingsPage'] .settings-host .settings-nav-item:focus-visible {
     background: var(--ui-fill);
     color: var(--ui-text-primary);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-nav-item[aria-current='page'] {
+  html[data-main-view='settingsPage'] .settings-host .settings-nav-item[aria-current='page'] {
     background: var(--ui-bg-selected);
     color: var(--ui-text-primary);
     font-weight: var(--ui-font-weight-medium);
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-category-icon {
+  html[data-main-view='settingsPage'] .settings-host .settings-category-icon {
     width: 20px;
     height: 20px;
     color: inherit;
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-body {
+  html[data-main-view='settingsPage'] .settings-host .settings-body {
     padding: var(--ui-space-md) clamp(20px, 3vw, 32px) 32px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
-  html[data-main-view='settingsPage'] #settingsPage .settings-category-description {
+  html[data-main-view='settingsPage'] .settings-host .settings-category-description {
     display: none;
   }
 
@@ -819,12 +819,12 @@ html[data-main-view='settingsPage'] #settingsTitle:focus-visible {
   gap: 0;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .settings-pane {
+html[data-main-view='settingsPage'] .settings-host .settings-pane {
   gap: var(--ui-space-lg);
   min-width: 0;
   margin-inline: auto;
 }
-html[data-main-view='settingsPage'] #settingsPage .settings-section:not(.settings-danger-zone) {
+html[data-main-view='settingsPage'] .settings-host .settings-section:not(.settings-danger-zone) {
   gap: var(--ui-space-md);
   margin: 0;
   padding: 0 0 var(--ui-space-xl);
@@ -833,14 +833,14 @@ html[data-main-view='settingsPage'] #settingsPage .settings-section:not(.setting
   border-radius: 0;
   background: transparent;
 }
-html[data-main-view='settingsPage'] #settingsPage .settings-section-head > h3 {
+html[data-main-view='settingsPage'] .settings-host .settings-section-head > h3 {
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.01em;
 }
 
 /* The provider editor keeps its list and fields in separate columns. */
-html[data-main-view='settingsPage'] #settingsPage .provider-workbench {
+html[data-main-view='settingsPage'] .settings-host .provider-workbench {
   display: grid;
   grid-template-columns: minmax(160px, 200px) minmax(0, 1fr);
   min-width: 0;
@@ -851,7 +851,7 @@ html[data-main-view='settingsPage'] #settingsPage .provider-workbench {
   background: transparent;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-workbench-nav {
+html[data-main-view='settingsPage'] .settings-host .provider-workbench-nav {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -863,7 +863,7 @@ html[data-main-view='settingsPage'] #settingsPage .provider-workbench-nav {
   scrollbar-width: thin;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-item {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -883,24 +883,24 @@ html[data-main-view='settingsPage'] #settingsPage .provider-nav-item {
     color var(--ui-duration-hover) ease;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-item:hover,
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-item:focus-visible {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-item:hover,
+html[data-main-view='settingsPage'] .settings-host .provider-nav-item:focus-visible {
   background: var(--ui-fill);
   color: var(--ui-text-primary);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-item:focus-visible {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-item:focus-visible {
   box-shadow: var(--ui-focus-shadow);
   outline: none;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-item.selected {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-item.selected {
   background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
   font-weight: var(--ui-font-weight-medium);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-name {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-name {
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -908,14 +908,14 @@ html[data-main-view='settingsPage'] #settingsPage .provider-nav-name {
   white-space: nowrap;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-active {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-active {
   width: 15px;
   height: 15px;
   flex: none;
   color: var(--ui-text-secondary);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-nav-error {
+html[data-main-view='settingsPage'] .settings-host .provider-nav-error {
   width: 7px;
   height: 7px;
   flex: none;
@@ -923,16 +923,16 @@ html[data-main-view='settingsPage'] #settingsPage .provider-nav-error {
   background: var(--ui-danger);
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-workbench-detail {
+html[data-main-view='settingsPage'] .settings-host .provider-workbench-detail {
   min-width: 0;
   padding: 18px;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-editor[hidden] {
+html[data-main-view='settingsPage'] .settings-host .provider-editor[hidden] {
   display: none;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-editor > .provider-row {
+html[data-main-view='settingsPage'] .settings-host .provider-editor > .provider-row {
   gap: 12px;
   min-width: 0;
   padding: 0;
@@ -942,12 +942,12 @@ html[data-main-view='settingsPage'] #settingsPage .provider-editor > .provider-r
   box-shadow: none;
 }
 
-html[data-main-view='settingsPage'] #settingsPage .provider-editor .provider-fields {
+html[data-main-view='settingsPage'] .settings-host .provider-editor .provider-fields {
   gap: 14px;
 }
 
 html[data-main-view='settingsPage']
-  #settingsPage
+  .settings-host
   .provider-editor
   .provider-fields
   .settings-choice {
@@ -955,22 +955,22 @@ html[data-main-view='settingsPage']
 }
 
 @media (min-width: 769px) and (max-width: 1050px) {
-  html[data-main-view='settingsPage'] #settingsPage .provider-workbench {
+  html[data-main-view='settingsPage'] .settings-host .provider-workbench {
     grid-template-columns: minmax(128px, 168px) minmax(0, 1fr);
   }
-  html[data-main-view='settingsPage'] #settingsPage .provider-workbench-detail {
+  html[data-main-view='settingsPage'] .settings-host .provider-workbench-detail {
     padding: 12px;
   }
-  html[data-main-view='settingsPage'] #settingsPage .provider-editor .provider-fields {
+  html[data-main-view='settingsPage'] .settings-host .provider-editor .provider-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  html[data-main-view='settingsPage'] #settingsPage .provider-workbench {
+  html[data-main-view='settingsPage'] .settings-host .provider-workbench {
     grid-template-columns: minmax(0, 1fr);
   }
-  html[data-main-view='settingsPage'] #settingsPage .provider-workbench-nav {
+  html[data-main-view='settingsPage'] .settings-host .provider-workbench-nav {
     flex-direction: row;
     gap: 5px;
     overflow-x: auto;
@@ -980,30 +980,30 @@ html[data-main-view='settingsPage']
     border-bottom: 1px solid var(--ui-border-subtle);
     scrollbar-width: thin;
   }
-  html[data-main-view='settingsPage'] #settingsPage .provider-nav-item {
+  html[data-main-view='settingsPage'] .settings-host .provider-nav-item {
     width: auto;
     max-width: 180px;
     min-height: var(--ui-control-touch);
     flex: none;
   }
-  html[data-main-view='settingsPage'] #settingsPage .provider-workbench-detail {
+  html[data-main-view='settingsPage'] .settings-host .provider-workbench-detail {
     padding: 14px;
   }
 }
 
-html[data-main-view='settingsPage'] #settingsPage .settings-nav-item.active {
+html[data-main-view='settingsPage'] .settings-host .settings-nav-item.active {
   background: var(--ui-bg-selected);
   box-shadow: none;
 }
-html[data-main-view='settingsPage'] #settingsPage .settings-nav-item.active:focus-visible {
+html[data-main-view='settingsPage'] .settings-host .settings-nav-item.active:focus-visible {
   box-shadow: var(--ui-focus-shadow);
 }
-html[data-main-view='settingsPage'] #settingsPage .settings-choice {
+html[data-main-view='settingsPage'] .settings-host .settings-choice {
   min-height: 56px;
   border-bottom-color: var(--ui-border-subtle);
 }
 @media (max-width: 768px) {
-  html[data-main-view='settingsPage'] #settingsPage .account-page-header {
+  html[data-main-view='settingsPage'] .settings-host .account-page-header {
     display: grid;
     grid-template-columns: var(--ui-control-touch) minmax(0, 1fr) var(--ui-control-touch);
     height: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
@@ -1157,7 +1157,7 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
   .settings-page > .settings-save-error {
     margin-inline: var(--ui-space-md);
   }
-  html[data-main-view='settingsPage'] #settingsPage .settings-section:not(.settings-danger-zone) {
+  html[data-main-view='settingsPage'] .settings-host .settings-section:not(.settings-danger-zone) {
     padding: 0 0 var(--ui-space-lg);
     gap: var(--ui-space-md);
   }
@@ -1173,21 +1173,21 @@ html[data-main-view='settingsPage'] #settingsPage .settings-choice {
 /* On a short desktop viewport the card uses the full available height. The
    page remains a normal navigation destination; no second modal or focus trap. */
 @media (min-width: 769px) and (max-height: 600px) {
-  #settingsPage .settings-page {
+  .settings-host .settings-page {
     max-height: 100%;
   }
 }
 @media (max-width: 768px) {
-  #settingsPage .settings-mobile-back {
+  .settings-host .settings-mobile-back {
     min-height: var(--ui-control-touch);
     padding-inline: 0;
     color: var(--ui-text-secondary);
   }
-  #settingsPage .settings-pane > h2 {
+  .settings-host .settings-pane > h2 {
     font-size: var(--ui-text-page);
     margin-block: var(--ui-space-xs) var(--ui-space-md);
   }
-  #settingsPage .settings-body {
+  .settings-host .settings-body {
     padding-bottom: max(var(--ui-space-xl), env(safe-area-inset-bottom, 0px));
     overscroll-behavior: contain;
   }

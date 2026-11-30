@@ -96,8 +96,9 @@ test('light conversation surface keeps readable brand and action colours', async
      through React; a raw fill followed by an immediate read sees the
      disabled `fill` role instead. */
   await expect(page.locator('#composerPrimaryBtn')).toHaveAttribute('data-ready', 'true');
-  /* The primary action is ink, not a brand colour (docs/design/
-     chatgpt-alignment.md §3.5): black in light mode, near-white in dark. */
+  /* 2026-11-26 phone reference: the primary action is the blue action disc
+     (docs/design/chatgpt-canonical-web-2026-11-27.md), not the retired ink
+     disc from the earlier desktop alignment pass. */
   await expect
     .poll(async () =>
       parseRgb(
@@ -106,7 +107,7 @@ test('light conversation surface keeps readable brand and action colours', async
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([13, 13, 13]);
+    .toEqual([61, 102, 192]);
 
   const palette = await snapshotPalette(page);
   expect(palette.bubble).not.toBeNull();
@@ -129,18 +130,18 @@ test('light conversation surface keeps readable brand and action colours', async
   expect(avatarBg).toEqual([15, 127, 107]);
   expect(contrast(avatarFg, avatarBg)).toBeGreaterThanOrEqual(4.5);
 
-  /* The light composer has a solid edge and a visible editor focus cue: the
-     idle sheet is flat, and focus adds the inset hairline (no cast shadow). */
+  /* The light composer is a flat sheet: its edge is the `::before` hairline,
+     and focus deepens that line instead of adding a cast shadow. */
   expect(idlePalette.composer.shadow).toBe('none');
   expect(idlePalette.composerEdge.borderWidth).toBe('1px');
-  expect(palette.composer.shadow).toMatch(/inset$/);
+  expect(palette.composer.shadow).toBe('none');
   expect(palette.composerEdge.borderColor).not.toBe(idlePalette.composerEdge.borderColor);
 
-  // A control glyph must clear WCAG's 3:1 non-text contrast on the ink disc.
+  // A control glyph must clear WCAG's 3:1 non-text contrast on the action disc.
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([13, 13, 13]);
+  expect(sendBg).toEqual([61, 102, 192]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 
   await page.locator('#composerToolsBtn').click();
@@ -152,7 +153,7 @@ test('light conversation surface keeps readable brand and action colours', async
   await expect(menu).toHaveCSS('box-shadow', /0px 0px 0px 1px.*0px 2px 6px.*0px 12px 28px/);
 });
 
-test('dark conversation surface retains the ink send control', async ({ page }) => {
+test('dark conversation surface retains the action send control', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.addInitScript(() => {
     try {
@@ -175,7 +176,7 @@ test('dark conversation surface retains the ink send control', async ({ page }) 
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([237, 237, 237]);
+    .toEqual([59, 111, 214]);
 
   const palette = await snapshotPalette(page);
   const bubbleBg = parseRgb(palette.bubble.background);
@@ -183,12 +184,12 @@ test('dark conversation surface retains the ink send control', async ({ page }) 
   expect(luminance(bubbleBg)).toBeLessThan(0.2);
   expect(contrast(bubbleFg, bubbleBg)).toBeGreaterThanOrEqual(4.5);
 
-  /* The primary action stays the ink disc in both modes, so its fill flips
-     with the mode rather than holding one brand colour. */
+  /* The primary action keeps the action blue in both modes; the mode changes
+     the surrounding surfaces, not the meaning of the send control. */
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([237, 237, 237]);
+  expect(sendBg).toEqual([59, 111, 214]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 });
 
@@ -205,9 +206,9 @@ test('mobile light conversation inverts header controls over the canvas', async 
   });
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
   const palette = await snapshotPalette(page);
-  /* Phone resting sheet: the edge is a 1px inset hairline on the flat fill,
-     with no cast shadow. */
-  expect(palette.composer.shadow).toMatch(/inset$/);
+  /* Phone resting sheet: the edge is the `::before` 1px hairline on the flat
+     fill, with no cast shadow on the frame itself. */
+  expect(palette.composer.shadow).toBe('none');
   expect(palette.composerEdge.borderWidth).toBe('1px');
 
   const mobile = await page.evaluate(() => {
@@ -232,8 +233,9 @@ test('mobile light conversation inverts header controls over the canvas', async 
   expect(mobile.findBtn).not.toBeNull();
   expect(mobile.shareBtn).not.toBeNull();
 
-  // The composer bar adds no band of its own; the page colour shows through.
-  expect(mobile.inputBar.backgroundImage).toBe('none');
+  // The composer bar fades into the page instead of painting a second band.
+  expect(mobile.inputBar.backgroundImage).toContain('linear-gradient');
+  expect(mobile.inputBar.backgroundImage).toContain('rgb(255, 255, 255)');
   expect(mobile.inputBar.backgroundColor).toBe('rgba(0, 0, 0, 0)');
   expect(mobile.canvas).toBe('rgb(255, 255, 255)');
 

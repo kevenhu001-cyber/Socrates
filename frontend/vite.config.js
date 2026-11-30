@@ -408,9 +408,6 @@ export default defineConfig({
       '@socrates/ui/shell': fileURLToPath(
         new URL('../packages/ui/src/shell/index.ts', import.meta.url),
       ),
-      '@socrates/ui/settings': fileURLToPath(
-        new URL('../packages/ui/src/settings/index.tsx', import.meta.url),
-      ),
       '@socrates/ui/exam': fileURLToPath(
         new URL('../packages/ui/src/exam/index.ts', import.meta.url),
       ),

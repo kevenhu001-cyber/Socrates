@@ -56,7 +56,7 @@
   display: none;
 }
 
-body #composerToolsMenu.composer-tools-menu {
+body .composer-tools-menu {
   box-sizing: border-box;
   position: fixed;
   z-index: var(--ui-z-popover);
@@ -76,14 +76,14 @@ body #composerToolsMenu.composer-tools-menu {
   box-shadow: var(--ui-shadow-menu);
 }
 
-#composerToolsMenu .composer-tools-group + .composer-tools-group {
+.composer-tools-menu .composer-tools-group + .composer-tools-group {
   margin-top: var(--ui-space-xs);
   padding-top: var(--ui-space-xs);
   border-top: 1px solid var(--ui-border-subtle);
 }
 
-#composerToolsMenu .composer-tools-item,
-#composerToolsMenu .composer-tools-plugin-item {
+.composer-tools-menu .composer-tools-item,
+.composer-tools-menu .composer-tools-plugin-item {
   display: flex;
   align-items: center;
   width: 100%;
@@ -101,25 +101,25 @@ body #composerToolsMenu.composer-tools-menu {
   transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
 
-#composerToolsMenu .composer-tools-item:hover,
-#composerToolsMenu .composer-tools-item:focus-visible,
-#composerToolsMenu .composer-tools-plugin-item:hover,
-#composerToolsMenu .composer-tools-plugin-item:focus-visible {
+.composer-tools-menu .composer-tools-item:hover,
+.composer-tools-menu .composer-tools-item:focus-visible,
+.composer-tools-menu .composer-tools-plugin-item:hover,
+.composer-tools-menu .composer-tools-plugin-item:focus-visible {
   background: var(--ui-bg-hover);
 }
 
-#composerToolsMenu :is(.composer-tools-item, .composer-tools-plugin-item):focus-visible {
+.composer-tools-menu :is(.composer-tools-item, .composer-tools-plugin-item):focus-visible {
   box-shadow: var(--ui-focus-shadow);
 }
 
-#composerToolsMenu .composer-tools-icon {
+.composer-tools-menu .composer-tools-icon {
   display: grid;
   place-items: center;
   flex: 0 0 var(--ui-space-lg);
   color: var(--ui-text-secondary);
 }
 
-#composerToolsMenu .composer-tools-title {
+.composer-tools-menu .composer-tools-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -127,21 +127,21 @@ body #composerToolsMenu.composer-tools-menu {
   white-space: nowrap;
 }
 
-#composerToolsMenu .composer-tools-item kbd {
+.composer-tools-menu .composer-tools-item kbd {
   color: var(--ui-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-xxs);
   white-space: nowrap;
 }
 
-#composerToolsMenu .composer-tools-check {
+.composer-tools-menu .composer-tools-check {
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
   margin-inline-start: auto;
 }
 
-#composerToolsMenu .composer-tools-header {
+.composer-tools-menu .composer-tools-header {
   position: sticky;
   inset-block-start: calc(-1 * var(--ui-menu-gutter));
   z-index: 1;
@@ -155,17 +155,17 @@ body #composerToolsMenu.composer-tools-menu {
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);
 }
-#composerToolsMenu .composer-tools-close {
+.composer-tools-menu .composer-tools-close {
   margin-inline-start: auto;
 }
-#composerToolsMenu .composer-tools-more {
+.composer-tools-menu .composer-tools-more {
   color: var(--ui-text-secondary);
 }
-#composerToolsMenu .composer-tools-more > svg {
+.composer-tools-menu .composer-tools-more > svg {
   flex-shrink: 0;
 }
 
-#composerToolsMenu .composer-tools-section-label {
+.composer-tools-menu .composer-tools-section-label {
   padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xs);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
@@ -472,7 +472,7 @@ body #composerToolsMenu.composer-tools-menu {
   .composer-tools-backdrop.is-open {
     pointer-events: auto;
   }
-  body #composerToolsMenu.composer-tools-menu {
+  body .composer-tools-menu {
     padding: var(--ui-space-sm);
     border-radius: var(--ui-radius-bubble);
     background: var(--ui-bg-ask);
@@ -481,13 +481,13 @@ body #composerToolsMenu.composer-tools-menu {
     scroll-padding-block: var(--ui-space-sm);
   }
 
-  #composerToolsMenu .composer-tools-row-item {
+  .composer-tools-menu .composer-tools-row-item {
     min-height: var(--ui-control-md);
     padding-inline: var(--ui-space-sm);
     border-radius: var(--ui-radius-lg);
     gap: var(--ui-space-md);
   }
-  #composerToolsMenu .composer-tools-row-icon {
+  .composer-tools-menu .composer-tools-row-icon {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -498,11 +498,11 @@ body #composerToolsMenu.composer-tools-menu {
     min-height: 22px;
     color: var(--ui-text-primary);
   }
-  #composerToolsMenu .composer-tools-row-icon svg {
+  .composer-tools-menu .composer-tools-row-icon svg {
     width: 20px;
     height: 20px;
   }
-  #composerToolsMenu
+  .composer-tools-menu
     .composer-tools-row-item:is(
       [data-composer-action='createImage'],
       [data-composer-action='webSearch'],
@@ -511,12 +511,12 @@ body #composerToolsMenu.composer-tools-menu {
     .composer-tools-row-icon {
     color: var(--ui-info);
   }
-  #composerToolsMenu
+  .composer-tools-menu
     .composer-tools-row-item:is([data-composer-action='write'], [data-composer-action='createSite'])
     .composer-tools-row-icon {
     color: var(--ui-brand-accent);
   }
-  #composerToolsMenu .composer-tools-row-title {
+  .composer-tools-menu .composer-tools-row-title {
     /* Short labels keep priority over their descriptions. */
     flex: 0 0 auto;
     max-width: 70%;
@@ -528,7 +528,7 @@ body #composerToolsMenu.composer-tools-menu {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #composerToolsMenu .composer-tools-row-subtitle {
+  .composer-tools-menu .composer-tools-row-subtitle {
     display: block;
     flex: 0 1 auto;
     min-width: 0;
@@ -540,7 +540,7 @@ body #composerToolsMenu.composer-tools-menu {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #composerToolsMenu .composer-tools-row-arrow {
+  .composer-tools-menu .composer-tools-row-arrow {
     margin-inline-start: auto;
     width: 16px;
     height: 16px;
@@ -555,7 +555,7 @@ body #composerToolsMenu.composer-tools-menu {
    transition: `allow-discrete` holds the box for the fade before `display`
    flips, and `@starting-style` supplies the first frame of the next open.
    Browsers without support keep the instant toggle. */
-body #composerToolsMenu.composer-tools-menu {
+body .composer-tools-menu {
   opacity: 1;
   transform: translateY(0);
   transform-origin: top left;
@@ -564,49 +564,45 @@ body #composerToolsMenu.composer-tools-menu {
     transform var(--ui-duration-fast) var(--ui-ease-out),
     display var(--ui-duration-fast) allow-discrete;
 }
-body #composerToolsMenu.composer-tools-menu.hidden {
+body .composer-tools-menu.hidden {
   opacity: 0;
   transform: translateY(var(--_ct-dir, -2px));
 }
-body #composerToolsMenu.composer-tools-menu[data-menu-side='above'] {
+body .composer-tools-menu[data-menu-side='above'] {
   --_ct-dir: 2px;
   transform-origin: bottom left;
 }
-body #composerToolsMenu.composer-tools-menu[data-menu-side='sheet'] {
+body .composer-tools-menu[data-menu-side='sheet'] {
   --_ct-dir: var(--ui-space-xs);
   transform-origin: center bottom;
 }
-body
-  #composerToolsMenu.composer-tools-menu:is(
-    [data-menu-side='mobile-below'],
-    [data-menu-side='mobile-overlay']
-  ) {
+body .composer-tools-menu:is([data-menu-side='mobile-below'], [data-menu-side='mobile-overlay']) {
   transform-origin: center top;
 }
 @starting-style {
-  body #composerToolsMenu.composer-tools-menu:not(.hidden) {
+  body .composer-tools-menu:not(.hidden) {
     opacity: 0;
     transform: translateY(var(--_ct-dir, -2px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body #composerToolsMenu.composer-tools-menu,
+  body .composer-tools-menu,
   .composer-tools-backdrop {
     transition: none;
   }
 }
 
-#composerToolsMenu .composer-tools-plugins {
+.composer-tools-menu .composer-tools-plugins {
   margin-top: 2px;
   padding: 0;
   border-top: 0;
 }
-#composerToolsMenu .composer-tools-plugin-list {
+.composer-tools-menu .composer-tools-plugin-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1px;
 }
-#composerToolsMenu .composer-plugin-mark {
+.composer-tools-menu .composer-plugin-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -620,11 +616,11 @@ body
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-bold);
 }
-#composerToolsMenu .composer-plugin-mark svg {
+.composer-tools-menu .composer-plugin-mark svg {
   width: 18px;
   height: 18px;
 }
-#composerToolsMenu .composer-tools-plugin-name {
+.composer-tools-menu .composer-tools-plugin-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -634,7 +630,7 @@ body
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#composerToolsMenu .composer-tools-plugin-state {
+.composer-tools-menu .composer-tools-plugin-state {
   padding: 18px 8px;
   color: var(--ui-text-muted);
   font-size: var(--ui-font-size-xs);

@@ -13,11 +13,14 @@
  *    themes.css is the sole owner and is always the final import.
  *
  * 3. Debt ratchet: for every stylesheet under src/styles we count
- *    `!important`, literal hex colors, literal px border-radius values, and
- *    selectors that repeat one id three or more times (`#appShell#appShell…`).
- *    Counts may only go down. If a metric grows past its baseline,
- *    the check fails. Shrink the baseline with --update after an intentional
- *    reduction.
+ *    `!important`, literal hex colors, literal px border-radius values,
+ *    selectors that repeat one id three or more times (`#appShell#appShell…`),
+ *    every id selector occurrence, and `@keyframes` blocks. The id and
+ *    keyframe counters are the migration ratchets: surfaces move from `#id`
+ *    selectors to classes, and motion moves to the shared tokens, so both
+ *    totals may only shrink. Counts may only go down. If a metric grows past
+ *    its baseline, the check fails. Shrink the baseline with --update after
+ *    an intentional reduction.
  *
  * Usage:  node scripts/check-css-debt.mjs [--update]
  */
@@ -307,6 +310,22 @@ function countStackedIdSelectors(text) {
   return n;
 }
 
+/* Every `#id` occurrence in a selector, not just repeated ones. IDs are valid
+ * DOM hooks (tests, JS mounts) but styling through them makes every later
+ * rule fight specificity. The migration direction is a stable class or data
+ * attribute on the same host; this counter makes that movement visible. */
+function countIdSelectors(text) {
+  try {
+    let n = 0;
+    postcss.parse(text).walkRules((rule) => {
+      n += (rule.selector.match(/#[A-Za-z][A-Za-z0-9_-]*/g) || []).length;
+    });
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
 function importsIn(file) {
   const text = stripComments(readFileSync(file, 'utf8'));
   return [...text.matchAll(/@import\s+['"]([^'"]+)['"]/g)].map((match) => match[1]);
@@ -317,6 +336,8 @@ const METRICS = {
   hexColor: /#[0-9a-fA-F]{3,8}\b/g,
   literalRadius: /border-radius:\s*(?:[0-9.]+px|var\([^)]*\)\s+[0-9.]+px)/g,
   stackedId: countStackedIdSelectors,
+  idSelector: countIdSelectors,
+  keyframes: /@(?:-webkit-)?keyframes\b/g,
   /*
    * Literal px font-size.
    *

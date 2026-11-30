@@ -1300,8 +1300,8 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   margin: 0;
   border-radius: 50%;
   overflow: hidden;
-  background: var(--ui-bg-selected);
-  color: var(--ui-text-primary);
+  background: var(--ui-avatar-bg);
+  color: var(--ui-on-accent);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-semibold);
   line-height: 1;
