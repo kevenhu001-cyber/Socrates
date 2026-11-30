@@ -131,9 +131,6 @@
   display: block;
 }
 
-#appShell .cg-sidebar-caret {
-  display: none;
-}
 /* The landing surface IS the new-chat surface — keep its row raised like
    the reference drawer does, until another surface takes over. */
 

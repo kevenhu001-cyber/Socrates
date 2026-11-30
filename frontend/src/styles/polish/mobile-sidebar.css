@@ -48,12 +48,6 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .nav-kbd {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
   #appShell .sidebar-nav-btn[data-nav='exam'] {
     display: none;
   }
@@ -177,12 +171,6 @@
   #appShell .sidebar-nav-btn.active {
     background: var(--ui-bg-surface);
     color: var(--foreground);
-  }
-}
-
-@media (max-width: 768px) {
-  #appShell .sidebar-nav-btn .nav-kbd {
-    display: none;
   }
 }
 
@@ -462,9 +450,6 @@
     font-weight: var(--ui-font-weight-semibold);
     line-height: 28px;
     letter-spacing: -0.02em;
-  }
-  #appShell .cg-sidebar-caret {
-    display: none;
   }
   #appShell #sidebarHeader [data-sidebar-action] {
     position: relative;
@@ -768,11 +753,6 @@
     font-size: var(--ui-mobile-font-nav);
   }
   /* Navigation follows shared ink; brand marks and metadata retain their roles. */
-  /* Keep the account identity compact on narrow screens. */
-  #appShell #sidebarUserRow .sidebar-account-static {
-    gap: 6px;
-    padding: 4px 0;
-  }
 }
 
 /* Phone navigation uses the same semantic hover and press roles as the

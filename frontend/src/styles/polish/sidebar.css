@@ -55,14 +55,6 @@
   color: var(--ui-text-primary);
 }
 
-/* ── Footer — hairline separation, compact identity row ── */
-#appShell .sidebar-account-static {
-  cursor: default;
-}
-#appShell .sidebar-account-static:hover {
-  background: transparent;
-}
-
 /* ── More popover ── */
 #appShell .sidebar-more-popover {
   border-radius: var(--ui-radius-popover);

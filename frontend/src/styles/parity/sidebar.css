@@ -580,11 +580,6 @@ body.sidebar-resizing {
  * Tutor panels, tag editing, drag/drop and the row menu keep their own rules.
  */
 
-/* The toggle carries two glyphs; phones keep the drawer's ×. */
-#appShell #sidebarCloseBtn .sidebar-toggle-panel {
-  display: none;
-}
-
 /* The React search row publishes the selected sidebar panel. The legacy
    content hosts stay in index.html while CSS applies that state without a
    second imperative owner mutating their classes. */
@@ -644,13 +639,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
 }
 
 @media (min-width: 769px) {
-  #appShell #sidebarCloseBtn .sidebar-toggle-close {
-    display: none;
-  }
-  #appShell #sidebarCloseBtn .sidebar-toggle-panel {
-    display: block;
-  }
-
   #appShell {
     --sidebar-rail: 52px;
     --sidebar-row: 36px;
@@ -723,9 +711,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   }
   #appShell #sidebarHeader .sidebar-logo > span {
     font: inherit;
-  }
-  #appShell #sidebarHeader .cg-sidebar-caret {
-    display: none;
   }
   #appShell #sidebarHeader > div:last-child,
   #appShell #sidebarHeader .sidebar-header-actions {
@@ -1141,9 +1126,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   #appShell #sidebar.collapsed .sidebar-resize-handle {
     display: none;
   }
-  #appShell #sidebar.collapsed #sidebarNav .nav-new-badge {
-    display: none;
-  }
   /* Labels stay in the accessibility tree so each icon keeps its name. */
   #appShell #sidebar.collapsed #sidebarNav .sidebar-nav-btn > [data-part='nav-label'] {
     position: absolute;
@@ -1220,21 +1202,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   }
 }
 
-/* ── Nav trailing badge ─────────────────────────────────────────────────── */
-#appShell .sidebar-nav-btn .nav-new-badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--ui-radius-pill);
-  color: var(--ui-text-tertiary);
-  font-size: 10px;
-  font-weight: var(--ui-font-weight-semibold);
-  line-height: 14px;
-  letter-spacing: 0.02em;
-  vertical-align: 1px;
-}
-
 @media (min-width: 769px) {
   /* Row radius is declared once, above, as --ui-radius-row (12px). It used to
      be re-stated here as --ui-radius-lg (12px) for the same selectors, which
@@ -1251,11 +1218,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
   #appShell #sidebar .recent-item svg {
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-
-  #appShell #sidebar .sidebar-scroll-area {
-    scrollbar-color: var(--ui-text-disabled) transparent;
-    scrollbar-width: thin;
   }
 }
 /* One organize action per section header, aligned to the row's right edge. */
@@ -1281,16 +1243,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
    Mirrors the reference drawer's two-line identity block. The avatar and
    the stacked name/plan share one row; the name truncates before the plan
    line does. */
-#appShell #sidebarUserRow .sidebar-account-static {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 6px;
-  border-radius: var(--ui-radius-row);
-  cursor: default;
-}
 #appShell #sidebarUserRow .user-avatar {
   display: grid;
   place-items: center;
@@ -1358,10 +1310,6 @@ html[data-main-view='settingsPage'] #appShell #sidebar {
 /* Collapsed rail: the avatar alone, centred in the rail. */
 #appShell #sidebar.collapsed #sidebarUserRow {
   justify-content: center;
-}
-#appShell #sidebar.collapsed #sidebarUserRow .sidebar-account-static {
-  flex: 0 0 auto;
-  padding: 4px;
 }
 #appShell #sidebar.collapsed #sidebarUserRow .user-identity {
   display: none;

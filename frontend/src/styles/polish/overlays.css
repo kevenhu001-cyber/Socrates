@@ -1299,32 +1299,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   margin-top: var(--ui-space-xs);
 }
 
-/* The sidebar search row advertises the global palette; the hint is a real
-   button so pointer users get the same entry as the keyboard. */
-.sidebar-search-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 34px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-bg-raised);
-  color: var(--ui-text-tertiary);
-  cursor: pointer;
-}
-.sidebar-search-kbd kbd {
-  font-family: var(--font-sans);
-  font-size: var(--ui-font-size-xxs);
-  line-height: 1;
-}
-.sidebar-search-kbd:hover {
-  border-color: var(--ui-border-default);
-  color: var(--ui-text-primary);
-}
-
 /* Empty palette: three quick actions instead of a blank 204px box. */
 .cmd-k-quick {
   display: flex;
