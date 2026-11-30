@@ -788,7 +788,7 @@
   letter-spacing: 0.02em;
   line-height: var(--ui-line-height-normal);
 }
-#appShell .intui-surface-title {
+.app-shell .intui-surface-title {
   margin: 0;
   color: var(--ui-text-primary);
   font: var(--ui-font-weight-semibold) calc(var(--ui-font-size-sm) + 1px) /
@@ -1267,7 +1267,7 @@
   margin: 0;
   font-family: var(--font-sans);
 }
-#appShell :is(.intui, .intui-openui) .visualization-card {
+.app-shell :is(.intui, .intui-openui) .visualization-card {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -1280,7 +1280,7 @@
 }
 /* The shell's card header pads 14px in by id; inside an answer the chart
    title and caption share the prose column's left edge instead. */
-#appShell
+.app-shell
   :is(.intui, .intui-openui)
   .visualization-card
   :is(.visualization-header, .visualization-caption) {
@@ -1288,14 +1288,14 @@
 }
 /* Suppress the duplicate title, not the chart's table/download/reset actions.
    The chart toolbar must remain usable when its outer surface supplies a title. */
-#appShell
+.app-shell
   .intui
   [data-openui-visualization][data-header-hidden]
   .visualization-header
   > div:first-child:not(.visualization-actions) {
   display: none;
 }
-#appShell :is(.intui, .intui-openui) .visualization-header {
+.app-shell :is(.intui, .intui-openui) .visualization-header {
   background: transparent;
   border-bottom: 0;
 }

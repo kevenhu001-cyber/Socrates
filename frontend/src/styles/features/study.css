@@ -283,8 +283,8 @@
 }
 
 /* Chat mode never presents tutoring controls. */
-body[data-app-mode='chat'] #appShell .tutor-only,
-body[data-app-mode='chat'] .tutor-only:not(#appShell *) {
+body[data-app-mode='chat'] .app-shell .tutor-only,
+body[data-app-mode='chat'] .tutor-only:not(.app-shell *) {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {

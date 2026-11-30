@@ -99,8 +99,8 @@
   /* ── Top-bar icon-btn — already 40/44 via layout/app-shell.css; just
        lock the floor and quieten the colour to match the rest of the
        shell. ── */
-  #appShell .top-bar .icon-btn,
-  #appShell .top-bar .btn-icon {
+  .app-shell .top-bar .icon-btn,
+  .app-shell .top-bar .btn-icon {
     min-width: var(--ui-hit-area);
     min-height: var(--ui-hit-area);
   }

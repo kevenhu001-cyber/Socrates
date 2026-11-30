@@ -5,7 +5,7 @@
    page-right edge while the bubble text stays where the user
    expects. */
 
-#msgList,
+.msg-list,
 .msg-list {
   /* The transcript is a real flex child. Its bottom edge is the composer's
      top edge, so changes to attachments, focus expansion, and keyboard
@@ -37,7 +37,7 @@
   box-sizing: border-box;
 }
 
-.chat-page > #msgList {
+.chat-page > .msg-list {
   display: flex;
 }
 
@@ -102,8 +102,8 @@
   animation: none;
   padding: 6px 0;
 }
-/* Row entrances are owned by parity/transcript.css (`#appShell .msg.user[…]`
-   and `#appShell .msg.assistant:not([data-stream-settled])`). This file used
+/* Row entrances are owned by parity/transcript.css (`.app-shell .msg.user[…]`
+   and `.app-shell .msg.assistant:not([data-stream-settled])`). This file used
    to define its own msgIn / msgUserIn with different opacity ramps, so the
    physics of "how a row arrives" depended on cascade order. Removed. */
 .msg.user {
@@ -174,7 +174,7 @@
 /* Conversation reading column and message materials. The chat view remains
    structurally unchanged; this module is its sole visual owner. */
 body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-  #appShell
+  .app-shell
   .chat-view {
   width: 100%;
   max-width: calc(var(--ui-content-chat) + 2 * var(--ui-content-gutter));
@@ -191,7 +191,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    reference-pinned gutters, so the padding is desktop-only. */
 @media (min-width: 769px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .chat-view {
     box-sizing: border-box;
     padding-inline: var(--ui-content-gutter);
@@ -200,8 +200,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
-    #msgList {
+    .app-shell
+    .msg-list {
     box-sizing: border-box;
     width: 100%;
     max-width: calc(var(--ui-content-chat) + 40px);
@@ -226,8 +226,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
-    #msgList
+    .app-shell
+    .msg-list
     > .msg {
     box-sizing: border-box;
     width: 100%;
@@ -238,8 +238,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
-    #msgList
+    .app-shell
+    .msg-list
     > .msg.user {
     align-items: flex-end;
   }
@@ -247,12 +247,12 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   /* Include read-only transcripts that do not set conversation-active. */
-  #appShell .msg-body {
+  .app-shell .msg-body {
     --msg-para-gap: var(--ui-foundation-space-md);
   }
 
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body {
     color: var(--foreground);
     font-family: var(--font-sans);
@@ -266,7 +266,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   /* Headings keep the same semantic weight as the desktop reading column.
    Phone reference: h1 20px, h2 18px (glyph advance 19.5 / 17.6). */
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body
     :is(h1, h2, h3, h4) {
     color: var(--foreground);
@@ -276,7 +276,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   }
 
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body
     h1 {
     font-size: var(--ui-font-size-xl);
@@ -284,7 +284,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     margin: var(--ui-space-xl) 0 var(--ui-space-md);
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body
     h2 {
     font-size: var(--ui-font-size-lg);
@@ -292,7 +292,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     margin: var(--ui-space-xl) 0 var(--ui-space-md);
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body
     h3:not(:where(.visualization-card *, .viz-state-skeleton *)) {
     font-size: var(--ui-text-body);
@@ -300,7 +300,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     margin: var(--ui-space-xl) 0 var(--ui-space-sm);
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-body
     h4 {
     font-size: var(--ui-text-body);
@@ -311,7 +311,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg.user
     .msg-body {
     max-width: min(76%, 680px);
@@ -325,7 +325,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg.assistant
     .msg-body {
     width: 100%;
@@ -339,7 +339,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg-toolbar {
     /* The phone row takes the touch rung; the 32px box is the desktop rail.
        The buttons below are sized from the same token, so the row and the
@@ -352,19 +352,19 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 @media (max-width: 768px) {
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .chat-view {
     max-width: none;
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
-    #msgList {
+    .app-shell
+    .msg-list {
     max-width: none;
     padding: calc(var(--phone-transcript-top) + 12px) var(--ui-mobile-page-gutter)
       calc(var(--phone-transcript-bottom) + 8px);
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .msg.user
     .msg-body {
     max-width: 88%;
@@ -395,16 +395,16 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    so the mobile `gap: 24px` is not spent on an empty pseudo row.
 
    The `.msg:first-child` variant is not redundant: parity/transcript.css
-   zeroes the row margins with `#appShell #msgList > .msg { margin: 0 }`,
+   zeroes the row margins with `.app-shell .msg-list > .msg { margin: 0 }`,
    which is one class more specific than a bare `:first-child` and would
    swallow it. Only the first row is matched here — the rows after it take
    their spacing from `parity/transcript.css`'s `+ .msg` rules. */
-#appShell #msgList > :first-child,
-#appShell #msgList > .msg:first-child {
+.app-shell .msg-list > :first-child,
+.app-shell .msg-list > .msg:first-child {
   margin-top: auto;
 }
 
-/* #msgList is a flex column, and the turn-anchor
+/* .msg-list is a flex column, and the turn-anchor
    reserve gives the newest row an explicit min-height, which replaces the
    automatic "never smaller than my content" minimum. With the default
    flex-shrink:1 a long answer was squeezed back to the reserve and its
@@ -414,7 +414,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    dropped it from the scroll range: at finish the answer jumped and its tail
    became unreachable. Rows keep their content height; the reserve stays a
    minimum. */
-#appShell #msgList > .msg {
+.app-shell .msg-list > .msg {
   flex-shrink: 0;
 }
 
@@ -422,7 +422,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    transcript (loading / failed / beginning of conversation). Its box is
    reserved for the whole walk so the text changing never moves the rows
    below it; the transcript disables native scroll anchoring. */
-#appShell #msgList > .history-page-status {
+.app-shell .msg-list > .history-page-status {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -457,10 +457,10 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
      prompt down before the glide. Declaring it on every row lets the real
      height be remembered while the row is still fully rendered. It has no
      effect until size containment applies. */
-  #appShell #msgList > .msg.assistant {
+  .app-shell .msg-list > .msg.assistant {
     contain-intrinsic-size: auto 240px;
   }
-  #appShell #msgList > .msg.user {
+  .app-shell .msg-list > .msg.user {
     contain-intrinsic-size: auto 90px;
   }
   /* Keep the newest pair measured, just like user rows below. A settled
@@ -469,8 +469,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
      height during composer reflow, moving scrollTop upward and falsely
      releasing the reader's bottom-follow intent. Anchors also need exact
      geometry. Older settled history still skips off-screen layout. */
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     > .msg.assistant[data-stream-settled='true']:nth-last-child(n + 3):not(.turn-viewport-anchor) {
     content-visibility: auto;
     contain-intrinsic-size: auto 240px;
@@ -484,7 +484,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
      unrendered row would report the intrinsic-size estimate instead of its
      real height. By the time a row is older than that it has been rendered,
      so `auto` has its real size remembered. */
-  #appShell #msgList > .msg.user:nth-last-child(n + 3):not(.turn-viewport-anchor) {
+  .app-shell .msg-list > .msg.user:nth-last-child(n + 3):not(.turn-viewport-anchor) {
     content-visibility: auto;
     contain-intrinsic-size: auto 90px;
   }
@@ -494,22 +494,22 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    the newest three rows (send anchor measures them), anchored rows, and
    any window where the transcript is being re-measured per frame. */
 @media (max-width: 768px) {
-  #appShell #msgList > .msg.assistant {
+  .app-shell .msg-list > .msg.assistant {
     contain-intrinsic-size: auto 200px;
   }
-  #appShell #msgList > .msg.user {
+  .app-shell .msg-list > .msg.user {
     contain-intrinsic-size: auto 64px;
   }
   html:not([data-keyboard-phase='opening']):not([data-keyboard-phase='closing'])
-    #appShell
-    #msgList:not([data-turn-anchor-settling='true'])
+    .app-shell
+    .msg-list:not([data-turn-anchor-settling='true'])
     > .msg.assistant[data-stream-settled='true']:nth-last-child(n + 4):not(.turn-viewport-anchor) {
     content-visibility: auto;
     contain-intrinsic-size: auto 200px;
   }
   html:not([data-keyboard-phase='opening']):not([data-keyboard-phase='closing'])
-    #appShell
-    #msgList:not([data-turn-anchor-settling='true'])
+    .app-shell
+    .msg-list:not([data-turn-anchor-settling='true'])
     > .msg.user:nth-last-child(n + 4):not(.turn-viewport-anchor) {
     content-visibility: auto;
     contain-intrinsic-size: auto 64px;
@@ -633,13 +633,13 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   }
 }
 @media (min-width: 769px) {
-  #appShell #msgList .msg-toolbar {
+  .app-shell .msg-list .msg-toolbar {
     gap: 0;
     margin: 4px 0 0 -6px;
   }
 }
 @media (min-width: 769px) {
-  #appShell #msgList .msg.user .msg-toolbar {
+  .app-shell .msg-list .msg.user .msg-toolbar {
     margin: 4px -6px 0 0;
   }
 }
@@ -649,7 +649,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
      and the toolbar is the surface where mis-taps under an answer are most
      likely. The 18px glyph is unchanged; only the hit box grows. A 2px gap
      keeps the seven actions inside a 360px phone without overlap. */
-  #appShell .msg-toolbar {
+  .app-shell .msg-toolbar {
     gap: var(--ui-space-xxs);
     height: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
@@ -658,17 +658,17 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
-  #appShell .msg-toolbar::-webkit-scrollbar {
+  .app-shell .msg-toolbar::-webkit-scrollbar {
     display: none;
   }
-  #appShell .msg-toolbar-feedback {
+  .app-shell .msg-toolbar-feedback {
     gap: var(--ui-space-xxs);
   }
   /* The sizing is scoped to the visible rail: the same class is also used by
      the hidden context-menu trigger (`.msg-context-actions`), whose inline
      0×0 box must stay collapsed or the invisible control becomes a visible
      44px button in the accessibility tree. */
-  #appShell .msg-toolbar .msg-toolbar-btn {
+  .app-shell .msg-toolbar .msg-toolbar-btn {
     width: var(--ui-control-touch);
     min-width: var(--ui-control-touch);
     height: var(--ui-control-touch);
@@ -683,29 +683,29 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
      toolbar's hover/active skins come from the classes above, and the SDK
      layer would otherwise reintroduce a second background. The box itself
      now carries the 44px target, so no negative inset is needed. */
-  #appShell .msg-toolbar-btn::before {
+  .app-shell .msg-toolbar-btn::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: auto;
   }
-  #appShell .msg-toolbar-btn:active {
+  .app-shell .msg-toolbar-btn:active {
     opacity: var(--press-opacity, var(--ui-press-opacity-sm, 0.72));
     background: var(--accent);
     color: var(--foreground);
   }
-  #appShell .msg-toolbar-desktop-only {
+  .app-shell .msg-toolbar-desktop-only {
     display: none;
   }
   .msg-action-menu button {
     min-height: var(--ui-control-touch);
   }
 }
-#appShell .msg-toolbar-btn.is-copied svg {
+.app-shell .msg-toolbar-btn.is-copied svg {
   animation: checkmarkPop var(--ui-duration-fast) var(--ui-ease-spring-bouncy) forwards;
   transform-origin: center center;
 }
-#appShell .msg-toolbar-btn.is-copied {
+.app-shell .msg-toolbar-btn.is-copied {
   color: var(--ui-ink);
 }
 @keyframes checkmarkPop {

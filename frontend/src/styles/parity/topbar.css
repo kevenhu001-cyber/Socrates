@@ -43,7 +43,7 @@ body.admin-active #shareBtn {
    Absolutely centred rather than a third flex child: the groups either side
    are variable-width, so a centred flex child would sit wherever the
    leftovers put it. The RN track inside paints itself. */
-#appShell .top-mode-switch {
+.app-shell .top-mode-switch {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -58,10 +58,10 @@ body.admin-active #shareBtn {
 /* The chat header owns this control, and workspace /
    exam / admin views own their own. Hide the pill outside the chat surface or it
    floats over a Plugins or Library page, which has no session mode to
-   switch. No !important: the body:is() prefix plus the #appShell id already
-   outranks the bare `#appShell .top-mode-switch` display above it, and the
+   switch. No !important: the body:is() prefix plus the .app-shell id already
+   outranks the bare `.app-shell .top-mode-switch` display above it, and the
    chat runtime never toggles a .hidden class on this element. */
-body:is(.workspace-active, .exam-active, .admin-active) #appShell .top-mode-switch {
+body:is(.workspace-active, .exam-active, .admin-active) .app-shell .top-mode-switch {
   display: none;
 }
 
@@ -70,26 +70,26 @@ html:is(
     [data-main-view='profilePage'],
     [data-main-view='examView']
   )
-  #appShell
+  .app-shell
   .top-model-slot,
-body.exam-active #appShell .top-model-slot {
+body.exam-active .app-shell .top-model-slot {
   display: none;
 }
 
 /* Account pages have their own titles. Phones use the Profile back action. */
-html[data-main-view='profilePage'] #appShell .top-conversation-title,
-html[data-main-view='settingsPage'] #appShell .top-bar {
+html[data-main-view='profilePage'] .app-shell .top-conversation-title,
+html[data-main-view='settingsPage'] .app-shell .top-bar {
   display: none;
 }
 
 @media (max-width: 768px) {
-  html[data-main-view='profilePage'] #appShell .top-bar {
+  html[data-main-view='profilePage'] .app-shell .top-bar {
     display: none;
   }
 }
 
 @media (min-width: 769px) {
-  #appShell .top-bar {
+  .app-shell .top-bar {
     grid-column: 1;
     grid-row: 1;
     position: relative;
@@ -118,8 +118,8 @@ html[data-main-view='settingsPage'] #appShell .top-bar {
     box-shadow: none;
   }
 
-  #appShell .top-bar-left,
-  #appShell .top-bar-right {
+  .app-shell .top-bar-left,
+  .app-shell .top-bar-right {
     position: relative;
     z-index: 1;
     display: flex;
@@ -131,25 +131,25 @@ html[data-main-view='settingsPage'] #appShell .top-bar {
     margin: 0;
     padding: 0;
   }
-  #appShell .top-bar-right {
+  .app-shell .top-bar-right {
     margin-left: auto;
   }
 
   /* A wide sidebar or a narrow laptop must not put the model label under
      the centered mode switch. Reflow based on the available header width. */
   @container app-topbar (max-width: 64rem) {
-    #appShell .top-bar-left {
+    .app-shell .top-bar-left {
       flex: 1 1 0;
       min-width: 0;
     }
-    #appShell .top-bar-left #topModelSwitcher {
+    .app-shell .top-bar-left #topModelSwitcher {
       min-width: 0;
       max-width: 100%;
     }
-    #appShell .top-bar-left #topModelSwitcher > span[aria-hidden='true'] {
+    .app-shell .top-bar-left #topModelSwitcher > span[aria-hidden='true'] {
       flex-shrink: 0;
     }
-    #appShell .top-mode-switch {
+    .app-shell .top-mode-switch {
       position: relative;
       left: auto;
       top: auto;
@@ -157,7 +157,7 @@ html[data-main-view='settingsPage'] #appShell .top-bar {
       transform: none;
       margin-inline-start: 0;
     }
-    #appShell .top-bar-right {
+    .app-shell .top-bar-right {
       flex: 1 1 0;
       justify-content: flex-end;
       margin-left: 0;
@@ -174,15 +174,15 @@ html[data-main-view='settingsPage'] #appShell .top-bar {
       [data-main-view='assistantsPanel'],
       [data-main-view='sitesPanel']
     )
-    #appShell
+    .app-shell
     :is(.top-bar, .top-bar-left, .top-bar-right) {
     height: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
   }
 }
 
-html[data-main-view$='Panel'] #appShell .top-model-slot,
-html[data-main-view$='Panel'] #appShell .mobile-newchat-btn {
+html[data-main-view$='Panel'] .app-shell .top-model-slot,
+html[data-main-view$='Panel'] .app-shell .mobile-newchat-btn {
   display: none;
 }
 
@@ -201,7 +201,7 @@ html[data-main-view$='Panel'] #appShell .mobile-newchat-btn {
       [data-main-view='assistantsPanel'],
       [data-main-view='sitesPanel']
     )
-    #appShell
+    .app-shell
     #topBar {
     display: none;
   }
@@ -209,18 +209,18 @@ html[data-main-view$='Panel'] #appShell .mobile-newchat-btn {
 
 @media (max-width: 768px) {
   /* The transcript mask owns the mobile fade; avoid painting a second one. */
-  #appShell .top-bar {
+  .app-shell .top-bar {
     z-index: var(--ui-z-header);
   }
-  #appShell .top-bar-left,
-  #appShell .top-bar-right {
+  .app-shell .top-bar-left,
+  .app-shell .top-bar-right {
     position: relative;
     z-index: 1;
   }
-  #appShell .top-model-slot {
+  .app-shell .top-model-slot {
     display: none;
   }
-  #appShell .top-mode-switch {
+  .app-shell .top-mode-switch {
     top: calc(50% + env(safe-area-inset-top, 0px) / 2);
   }
 }
@@ -229,7 +229,7 @@ html[data-main-view$='Panel'] #appShell .mobile-newchat-btn {
    icons come from several sources (viewBox 16/20/24, stroke 1.6–2.2), so the
    width is set in screen pixels with a non-scaling stroke: every glyph draws
    the same 1.5px line whatever its viewBox or rendered size. */
-#appShell
+.app-shell
   #topBar
   svg[stroke='currentColor']
   :is(path, line, polyline, polygon, rect, circle, ellipse) {
@@ -239,19 +239,19 @@ html[data-main-view$='Panel'] #appShell .mobile-newchat-btn {
 
 /* Shared header control paint and phone interaction states. */
 @media (max-width: 768px) {
-  #appShell .top-bar :is(.toggle-sidebar, .mobile-newchat-btn, .icon-btn) {
+  .app-shell .top-bar :is(.toggle-sidebar, .mobile-newchat-btn, .icon-btn) {
     transition:
       background-color var(--ui-duration-fast) var(--ui-ease-out),
       color var(--ui-duration-fast) var(--ui-ease-out),
       opacity var(--ui-duration-fast) var(--ui-ease-out);
   }
-  #appShell .top-bar :is(.toggle-sidebar, .mobile-newchat-btn, .icon-btn):active {
+  .app-shell .top-bar :is(.toggle-sidebar, .mobile-newchat-btn, .icon-btn):active {
     opacity: var(--press-opacity, var(--ui-press-opacity-sm, 0.72));
   }
-  #appShell .top-bar .icon-btn {
+  .app-shell .top-bar .icon-btn {
     color: var(--ui-text-primary);
   }
-  #appShell .top-bar .icon-btn:hover {
+  .app-shell .top-bar .icon-btn:hover {
     background: var(--ui-bg-hover);
     color: var(--ui-text-primary);
   }

@@ -529,14 +529,14 @@
 @media (min-width: 769px) {
   /* The shared landing/chat padding (5vh) must not inset a directory page:
      PageFrame owns the page column and its 42px top rhythm. */
-  body.workspace-active #appShell #mainInner {
+  body.workspace-active .app-shell #mainInner {
     padding: 0;
   }
 
   body.workspace-active
-    #appShell
+    .app-shell
     :is(.library-panel, .spaces-panel, .scheduled-panel, .plugins-panel, .creation-panel.main-page),
-  body.admin-active #appShell .admin-panel {
+  body.admin-active .app-shell .admin-panel {
     width: 100%;
     max-width: var(--ui-page-width);
     margin-inline: auto;
@@ -544,7 +544,7 @@
   }
 }
 
-#appShell .creation-empty[data-slot='empty'] {
+.app-shell .creation-empty[data-slot='empty'] {
   flex: 0 0 auto;
   gap: var(--ui-space-md);
   padding-block: var(--ui-space-xxl);
@@ -553,21 +553,21 @@
 /* Library toolbar controls. The header/search/tabs themselves are Page Kit
    components; these classes only place the filter, divider and view switch
    inside the shared toolbar row. */
-#appShell .library-toolbar-controls {
+.app-shell .library-toolbar-controls {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
 }
 
-#appShell .library-tool-btn {
+.app-shell .library-tool-btn {
   display: grid;
   place-items: center;
   width: var(--ui-control-desktop);
   height: var(--ui-control-desktop);
 }
 
-#appShell .library-file-icon {
+.app-shell .library-file-icon {
   display: grid;
   place-items: center;
   width: 44px;
@@ -579,13 +579,13 @@
   flex: 0 0 44px;
 }
 
-#appShell .library-file-icon svg {
+.app-shell .library-file-icon svg {
   width: 22px;
   height: 22px;
   /* Official glyphs are filled outlines; do not add an extra stroke. */
 }
 
-#appShell .library-file-icon svg:not([data-icon-source='openai-apps-sdk']) {
+.app-shell .library-file-icon svg:not([data-icon-source='openai-apps-sdk']) {
   stroke: currentColor;
 }
 
@@ -593,14 +593,14 @@
 /*  Plugin Detail Page                                                */
 /* ------------------------------------------------------------------ */
 
-#appShell .plugin-detail-view {
+.app-shell .plugin-detail-view {
   display: flex;
   flex-direction: column;
   width: 100%;
   margin: 0 auto;
 }
 
-#appShell .plugin-detail-card {
+.app-shell .plugin-detail-card {
   margin-top: var(--ui-space-sm);
   padding: var(--ui-space-lg) 0;
   background: transparent;
@@ -608,7 +608,7 @@
   border-radius: 0;
 }
 
-#appShell .plugin-detail-page-header {
+.app-shell .plugin-detail-page-header {
   display: flex;
   align-items: center;
   gap: var(--ui-space-md);
@@ -617,29 +617,29 @@
   border-bottom: 1px solid var(--ui-account-border);
 }
 
-#appShell .plugin-detail-page-header .account-page-title {
+.app-shell .plugin-detail-page-header .account-page-title {
   flex: 1 1 180px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-#appShell .plugin-detail-page-header .account-page-actions {
+.app-shell .plugin-detail-page-header .account-page-actions {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 42%;
 }
 
-#appShell .plugin-detail-back-btn {
+.app-shell .plugin-detail-back-btn {
   align-self: flex-start;
   flex: 0 0 auto;
   margin-inline-start: calc(-1 * var(--ui-space-sm));
 }
 
-#appShell :is(.plugin-detail-back-btn, .plugin-detail-btn-secondary) {
+.app-shell :is(.plugin-detail-back-btn, .plugin-detail-btn-secondary) {
   color: var(--ui-text-primary);
 }
 
-#appShell .plugin-detail-logo-tile {
+.app-shell .plugin-detail-logo-tile {
   flex: 0 0 64px;
   width: 64px;
   min-width: 64px;
@@ -653,27 +653,27 @@
   padding: 0;
 }
 
-#appShell .plugin-detail-logo-tile svg {
+.app-shell .plugin-detail-logo-tile svg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-#appShell .plugin-detail-logo-tile.connector-github svg > rect {
+.app-shell .plugin-detail-logo-tile.connector-github svg > rect {
   fill: hsl(var(--always-white));
 }
 
-#appShell .plugin-detail-logo-tile.connector-github svg path {
+.app-shell .plugin-detail-logo-tile.connector-github svg path {
   fill: hsl(var(--always-black));
 }
 
-#appShell .plugin-detail-logo-tile.connector-github svg > g {
+.app-shell .plugin-detail-logo-tile.connector-github svg > g {
   transform-box: fill-box;
   transform-origin: center;
   scale: 1.16;
 }
 
-#appShell .plugin-detail-logo-tile img.connector-logo {
+.app-shell .plugin-detail-logo-tile img.connector-logo {
   width: 38px;
   height: 38px;
   max-width: 38px;
@@ -682,7 +682,7 @@
   display: block;
 }
 
-#appShell .plugin-detail-status-row {
+.app-shell .plugin-detail-status-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -692,19 +692,19 @@
   color: var(--ui-text-secondary);
 }
 
-#appShell .plugin-detail-status-pill {
+.app-shell .plugin-detail-status-pill {
   display: inline-flex;
   align-items: center;
   font-size: var(--ui-font-size-xxs);
   color: var(--ui-text-tertiary);
 }
 
-#appShell .plugin-detail-status-pill.connected {
+.app-shell .plugin-detail-status-pill.connected {
   color: var(--ui-ink);
   font-weight: var(--ui-font-weight-medium);
 }
 
-#appShell .plugin-detail-cta-group {
+.app-shell .plugin-detail-cta-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -713,14 +713,14 @@
   width: 100%;
 }
 
-#appShell .plugin-detail-body {
+.app-shell .plugin-detail-body {
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-xl);
   padding-top: var(--ui-space-xl);
 }
 
-#appShell .plugin-detail-section {
+.app-shell .plugin-detail-section {
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-sm);
@@ -729,11 +729,11 @@
   border-bottom: 1px solid var(--ui-account-border);
 }
 
-#appShell .plugin-detail-section:last-child {
+.app-shell .plugin-detail-section:last-child {
   border-bottom: 0;
 }
 
-#appShell .plugin-detail-section-title {
+.app-shell .plugin-detail-section-title {
   display: flex;
   align-items: center;
   gap: var(--ui-space-sm);
@@ -744,7 +744,7 @@
   letter-spacing: -0.01em;
 }
 
-#appShell .plugin-detail-desc {
+.app-shell .plugin-detail-desc {
   overflow-wrap: anywhere;
   font-size: var(--ui-font-size-md);
   line-height: 1.6;
@@ -752,7 +752,7 @@
   margin: 0;
 }
 
-#appShell .plugin-detail-prompts-list {
+.app-shell .plugin-detail-prompts-list {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -761,7 +761,7 @@
   list-style: none;
 }
 
-#appShell .plugin-detail-prompt-card {
+.app-shell .plugin-detail-prompt-card {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -780,20 +780,20 @@
   overflow-wrap: anywhere;
 }
 
-#appShell .plugin-detail-prompts-list li:last-child .plugin-detail-prompt-card {
+.app-shell .plugin-detail-prompts-list li:last-child .plugin-detail-prompt-card {
   border-bottom: 0;
 }
 
-#appShell .plugin-detail-prompt-card > svg {
+.app-shell .plugin-detail-prompt-card > svg {
   flex: none;
   color: var(--ui-text-secondary);
 }
 
-#appShell button.plugin-detail-prompt-card:is(:hover, :focus-visible) {
+.app-shell button.plugin-detail-prompt-card:is(:hover, :focus-visible) {
   background: var(--ui-bg-hover);
 }
 
-#appShell .plugin-detail-prompt-text {
+.app-shell .plugin-detail-prompt-text {
   flex: 1;
   min-width: 0;
   font-size: var(--ui-font-size-md);
@@ -801,14 +801,14 @@
   color: var(--ui-text-primary);
 }
 
-#appShell .plugin-detail-prompt-arrow {
+.app-shell .plugin-detail-prompt-arrow {
   margin-inline-start: auto;
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-sm);
   flex-shrink: 0;
 }
 
-#appShell .plugin-detail-features-list {
+.app-shell .plugin-detail-features-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -817,7 +817,7 @@
   gap: 10px;
 }
 
-#appShell .plugin-detail-feature-item {
+.app-shell .plugin-detail-feature-item {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -827,13 +827,13 @@
   line-height: 1.5;
 }
 
-#appShell .plugin-detail-feature-icon {
+.app-shell .plugin-detail-feature-icon {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
 }
 
-#appShell .plugin-detail-security-card {
+.app-shell .plugin-detail-security-card {
   margin: 0;
   padding: 0;
   background: transparent;
@@ -842,7 +842,7 @@
   gap: 0;
 }
 
-#appShell .plugin-detail-security-field {
+.app-shell .plugin-detail-security-field {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -853,11 +853,11 @@
   font-size: var(--ui-font-size-sm);
 }
 
-#appShell .plugin-detail-security-field dt {
+.app-shell .plugin-detail-security-field dt {
   color: var(--ui-text-tertiary);
 }
 
-#appShell .plugin-detail-security-field dd {
+.app-shell .plugin-detail-security-field dd {
   margin: 0;
   min-width: 0;
   text-align: end;
@@ -866,7 +866,7 @@
   font-weight: var(--ui-font-weight-medium);
 }
 
-#appShell .plugin-detail-privacy-note {
+.app-shell .plugin-detail-privacy-note {
   margin: 6px 0 0;
   font-size: var(--ui-font-size-xs);
   line-height: 1.5;
@@ -875,33 +875,33 @@
 
 /* ------------------------------------------------------------------ */
 /* Action details share the same restrained disclosure grammar as tool activity. */
-#appShell .plugin-detail-action-copy {
+.app-shell .plugin-detail-action-copy {
   display: grid;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#appShell .plugin-detail-action-copy strong {
+.app-shell .plugin-detail-action-copy strong {
   color: var(--ui-text-primary);
   font-weight: var(--ui-font-weight-medium);
 }
-#appShell .plugin-detail-feature-item > svg {
+.app-shell .plugin-detail-feature-item > svg {
   flex: none;
   margin-top: 3px;
 }
-#appShell .plugin-detail-count {
+.app-shell .plugin-detail-count {
   margin-inline-start: var(--ui-space-xs);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-regular);
 }
-#appShell .plugin-detail-note {
+.app-shell .plugin-detail-note {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
   line-height: 1.5;
 }
-#appShell .plugin-detail-more-actions summary {
+.app-shell .plugin-detail-more-actions summary {
   cursor: pointer;
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
@@ -909,7 +909,7 @@
   align-content: center;
 }
 
-#appShell .plugin-detail-permissions {
+.app-shell .plugin-detail-permissions {
   display: flex;
   align-items: center;
   gap: var(--ui-space-sm);
@@ -917,11 +917,11 @@
   font-size: var(--ui-font-size-sm);
 }
 
-#appShell .plugin-detail-permissions svg {
+.app-shell .plugin-detail-permissions svg {
   flex: none;
 }
 
-#appShell .plugin-detail-disclosure > summary {
+.app-shell .plugin-detail-disclosure > summary {
   display: list-item;
   cursor: pointer;
   color: var(--ui-text-secondary);
@@ -934,7 +934,7 @@
 /*  Workspace Loading & Skeletons                                     */
 /* ------------------------------------------------------------------ */
 
-#appShell .workspace-loading-surface {
+.app-shell .workspace-loading-surface {
   display: flex;
   flex-direction: column;
   max-width: var(--ui-page-width);
@@ -942,7 +942,7 @@
   margin: 0 auto;
 }
 
-#appShell .workspace-skeleton-container {
+.app-shell .workspace-skeleton-container {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -954,32 +954,32 @@
    applies). This rule only pins the workspace's own fill and highlight, so the
    directory skeletons read the same as every other skeleton instead of running
    a second gradient at a different angle and speed. */
-#appShell .workspace-skeleton-shimmer {
+.app-shell .workspace-skeleton-shimmer {
   background-color: var(--ui-bg-raised);
   --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-bg-raised), var(--ui-text-primary) 12%);
 }
 
 /* Keep placeholders static and legible when reduced motion is requested. */
 @media (prefers-reduced-motion: reduce) {
-  #appShell .workspace-skeleton-shimmer {
+  .app-shell .workspace-skeleton-shimmer {
     animation: none;
     background-image: none;
   }
 }
 
-#appShell .workspace-skeleton-strip {
+.app-shell .workspace-skeleton-strip {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-#appShell .workspace-skeleton-icons {
+.app-shell .workspace-skeleton-icons {
   display: flex;
   gap: 12px;
   overflow: hidden;
 }
 
-#appShell .workspace-skeleton-squircle {
+.app-shell .workspace-skeleton-squircle {
   width: 40px;
   height: 40px;
   min-width: 40px;
@@ -987,48 +987,48 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-tabs {
+.app-shell .workspace-skeleton-tabs {
   display: flex;
   gap: 8px;
 }
 
-#appShell .workspace-skeleton-pill {
+.app-shell .workspace-skeleton-pill {
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-pill-sm {
+.app-shell .workspace-skeleton-pill-sm {
   width: 80px;
   height: 24px;
 }
 
-#appShell .workspace-skeleton-pill-tab {
+.app-shell .workspace-skeleton-pill-tab {
   width: 68px;
   height: 32px;
 }
 
-#appShell .workspace-skeleton-pill-tab.active {
+.app-shell .workspace-skeleton-pill-tab.active {
   background-color: var(--ui-bg-control);
 }
 
-#appShell .workspace-skeleton-pill-chip {
+.app-shell .workspace-skeleton-pill-chip {
   width: 56px;
   height: 28px;
 }
 
-#appShell .workspace-skeleton-pill-md {
+.app-shell .workspace-skeleton-pill-md {
   width: 100px;
   height: 32px;
 }
 
-#appShell .workspace-skeleton-toolbar {
+.app-shell .workspace-skeleton-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
 }
 
-#appShell .workspace-skeleton-search {
+.app-shell .workspace-skeleton-search {
   /* Fills whatever the toolbar leaves after its fixed-size neighbour, so the
      row still fits a phone instead of overflowing at 220px + 100px. */
   flex: 1 1 0;
@@ -1038,26 +1038,26 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-chips {
+.app-shell .workspace-skeleton-chips {
   display: flex;
   gap: 8px;
   overflow: hidden;
 }
 
-#appShell .workspace-skeleton-list {
+.app-shell .workspace-skeleton-list {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
-#appShell .workspace-skeleton-row {
+.app-shell .workspace-skeleton-row {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 10px 0;
 }
 
-#appShell .workspace-skeleton-logo {
+.app-shell .workspace-skeleton-logo {
   width: 40px;
   height: 40px;
   min-width: 40px;
@@ -1065,7 +1065,7 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-copy {
+.app-shell .workspace-skeleton-copy {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1075,43 +1075,43 @@
   min-width: 0;
 }
 
-#appShell .workspace-skeleton-line {
+.app-shell .workspace-skeleton-line {
   border-radius: var(--ui-radius-sm);
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-line-title {
+.app-shell .workspace-skeleton-line-title {
   /* Every line placeholder spans the copy column; a fixed 140px read as a
      settled short line and let the real row reflow on arrival. */
   width: 100%;
   height: 16px;
 }
 
-#appShell .workspace-skeleton-line-desc {
+.app-shell .workspace-skeleton-line-desc {
   width: 100%;
   max-width: none;
   height: 12px;
 }
 
-#appShell .workspace-skeleton-line-sub {
+.app-shell .workspace-skeleton-line-sub {
   width: 100%;
   height: 12px;
 }
 
-#appShell .workspace-skeleton-line-date {
+.app-shell .workspace-skeleton-line-date {
   /* Trailing metadata keeps its own measure; the copy column takes the rest. */
   flex: none;
   width: 80px;
   height: 12px;
 }
 
-#appShell .workspace-skeleton-line-size {
+.app-shell .workspace-skeleton-line-size {
   flex: none;
   width: 60px;
   height: 12px;
 }
 
-#appShell .workspace-skeleton-action {
+.app-shell .workspace-skeleton-action {
   width: 72px;
   height: 32px;
   border-radius: var(--ui-radius-pill);
@@ -1119,7 +1119,7 @@
   flex-shrink: 0;
 }
 
-#appShell .workspace-skeleton-icon-circle {
+.app-shell .workspace-skeleton-icon-circle {
   width: 32px;
   height: 32px;
   /* --ui-radius-full never existed as a token, so this resolved to an
@@ -1129,7 +1129,7 @@
   flex-shrink: 0;
 }
 
-#appShell .workspace-skeleton-dot-action {
+.app-shell .workspace-skeleton-dot-action {
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius-pill);
@@ -1137,7 +1137,7 @@
   flex-shrink: 0;
 }
 
-#appShell .workspace-skeleton-check {
+.app-shell .workspace-skeleton-check {
   width: 18px;
   height: 18px;
   border-radius: var(--ui-radius-sm);
@@ -1145,7 +1145,7 @@
   flex-shrink: 0;
 }
 
-#appShell .workspace-skeleton-file-icon {
+.app-shell .workspace-skeleton-file-icon {
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius-sm);
@@ -1154,18 +1154,18 @@
 }
 
 /* Scheduled tasks keep the same card/list hierarchy as the settled page. */
-#appShell .workspace-skeleton-create {
+.app-shell .workspace-skeleton-create {
   width: 76px;
   height: var(--ui-control-desktop);
 }
 
-#appShell .workspace-skeleton-scheduled-cards {
+.app-shell .workspace-skeleton-scheduled-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-#appShell .workspace-skeleton-scheduled-card {
+.app-shell .workspace-skeleton-scheduled-card {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1177,22 +1177,22 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-scheduled-card .workspace-skeleton-icon-circle {
+.app-shell .workspace-skeleton-scheduled-card .workspace-skeleton-icon-circle {
   width: 40px;
   height: 40px;
   border-radius: var(--ui-radius-lg);
 }
 
-#appShell .workspace-skeleton-scheduled-card .workspace-skeleton-line-desc {
+.app-shell .workspace-skeleton-scheduled-card .workspace-skeleton-line-desc {
   width: 100%;
   max-width: none;
 }
 
-#appShell .workspace-scheduled-task-list {
+.app-shell .workspace-scheduled-task-list {
   gap: 10px;
 }
 
-#appShell .scheduled-skeleton-row {
+.app-shell .scheduled-skeleton-row {
   min-height: 70px;
   padding: 16px;
   border: 1px solid var(--ui-border-subtle);
@@ -1200,13 +1200,13 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .workspace-skeleton-task-action {
+.app-shell .workspace-skeleton-task-action {
   width: 96px;
 }
 
 /* The lazy page chunk has a shorter gap than a data request, but it should
    still announce the same visual language before React takes ownership. */
-#appShell .workspace-chunk-loading {
+.app-shell .workspace-chunk-loading {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1214,15 +1214,15 @@
   padding: 48px 20px;
 }
 
-#appShell .workspace-chunk-loading-label {
+.app-shell .workspace-chunk-loading-label {
   font-size: var(--ui-font-size-sm);
 }
 
-#appShell .workspace-chunk-retry {
+.app-shell .workspace-chunk-retry {
   align-self: flex-start;
 }
 
-#appShell .workspace-chunk-loading-line {
+.app-shell .workspace-chunk-loading-line {
   /* The lazy chunk resolves into a full-width page, so its placeholder lines
      span the same measure instead of sitting as a narrow centred block. */
   width: 100%;
@@ -1230,7 +1230,7 @@
   border-radius: var(--ui-radius-pill);
 }
 
-#appShell .workspace-chunk-loading-line-short {
+.app-shell .workspace-chunk-loading-line-short {
   width: 62%;
 }
 
@@ -1242,32 +1242,32 @@
 
   /* Plugins page refinements on mobile */
 
-  #appShell .plugin-detail-view {
+  .app-shell .plugin-detail-view {
     max-width: none;
   }
 
-  #appShell .plugin-detail-page-header {
+  .app-shell .plugin-detail-page-header {
     flex-wrap: wrap;
     align-items: center;
   }
 
-  #appShell .plugin-detail-page-header .account-page-title {
+  .app-shell .plugin-detail-page-header .account-page-title {
     flex: 1 1 0;
     min-width: 0;
   }
 
-  #appShell .plugin-detail-page-header .account-page-actions:has(.plugin-detail-cta-group) {
+  .app-shell .plugin-detail-page-header .account-page-actions:has(.plugin-detail-cta-group) {
     flex: 1 0 100%;
     min-width: 0;
     max-width: none;
     margin-inline-start: 0;
   }
 
-  #appShell .plugin-detail-cta-group {
+  .app-shell .plugin-detail-cta-group {
     width: 100%;
   }
 
-  #appShell .plugin-detail-logo-tile {
+  .app-shell .plugin-detail-logo-tile {
     flex: 0 0 56px;
     width: 56px;
     min-width: 56px;
@@ -1276,20 +1276,20 @@
   }
 
   @media (max-width: 360px) {
-    #appShell .plugin-detail-cta-group {
+    .app-shell .plugin-detail-cta-group {
       flex-direction: column;
       align-items: stretch;
     }
-    #appShell .plugin-detail-cta-group > button {
+    .app-shell .plugin-detail-cta-group > button {
       width: 100%;
     }
   }
 
-  #appShell .workspace-skeleton-scheduled-cards {
+  .app-shell .workspace-skeleton-scheduled-cards {
     grid-template-columns: 1fr;
   }
 
-  #appShell .scheduled-skeleton-row {
+  .app-shell .scheduled-skeleton-row {
     padding: 14px;
   }
 }
@@ -1297,7 +1297,7 @@
 /* The plugin directory fills the phone column; Library lives with its other
    phone rules in polish/mobile-directories.css. */
 @media (max-width: 768px) {
-  body.workspace-active #appShell .plugins-panel.main-page {
+  body.workspace-active .app-shell .plugins-panel.main-page {
     width: 100%;
     margin: 0;
     padding: 0;
@@ -1332,7 +1332,7 @@
 
 /* Workspace pages own the full main column; the shell's page padding would
    double the page frame's own gutter. Migrated from restore/chatgpt-parity.css. */
-body.workspace-active #appShell .main-page:not(.creation-panel) {
+body.workspace-active .app-shell .main-page:not(.creation-panel) {
   padding: 0;
   background: var(--background);
 }
@@ -1341,7 +1341,7 @@ body.workspace-active #appShell .main-page:not(.creation-panel) {
    clipping it while the panel owns its own scroll surface. Migrated from
    restore/ref-baseline.css. */
 @media (min-width: 769px) {
-  :root[data-plugins-panel-open] body.workspace-active #appShell #mainContent {
+  :root[data-plugins-panel-open] body.workspace-active .app-shell #mainContent {
     position: relative;
     z-index: var(--ui-z-panel);
     overflow: visible;

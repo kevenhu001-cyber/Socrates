@@ -39,7 +39,7 @@
    geometry lives in parity/composer-unified.css; this policy owns only the
    breathing animation, so a theme or layout change cannot start a second
    pulse beside it. */
-#appShell [data-composer-control='mic'][data-voice-phase='recording']::before {
+.app-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
   animation: ui-mic-halo var(--ui-duration-pulse-slow) cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 }
 
@@ -56,8 +56,8 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  #appShell :is(.shimmer-text, .agent-step-label).shimmer-text,
-  #appShell [data-composer-control='mic'][data-voice-phase='recording']::before {
+  .app-shell :is(.shimmer-text, .agent-step-label).shimmer-text,
+  .app-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
     animation: none;
   }
 }

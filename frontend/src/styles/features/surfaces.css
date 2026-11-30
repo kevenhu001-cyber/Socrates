@@ -1,47 +1,47 @@
 /* Shared visual language for non-chat feature surfaces. Layout remains owned
    by each feature; this file only normalizes materials and typography. */
-#appShell .main-page,
-#appShell .workspace-surface,
-#appShell .exam-view,
-#appShell .admin-panel,
-#appShell .auth-card,
-#appShell .modal,
-#appShell .modal-card,
-#appShell .workspace-dialog-card,
-#appShell .visualization-card {
+.app-shell .main-page,
+.app-shell .workspace-surface,
+.app-shell .exam-view,
+.app-shell .admin-panel,
+.app-shell .auth-card,
+.app-shell .modal,
+.app-shell .modal-card,
+.app-shell .workspace-dialog-card,
+.app-shell .visualization-card {
   color: var(--ui-text-primary);
 }
 
-#appShell .workspace-surface,
-#appShell .exam-view,
-#appShell .admin-panel,
-#appShell .main-page {
+.app-shell .workspace-surface,
+.app-shell .exam-view,
+.app-shell .admin-panel,
+.app-shell .main-page {
   background: var(--ui-bg-page);
 }
 
-#appShell .exam-view h1,
-#appShell .modal-head h2 {
+.app-shell .exam-view h1,
+.app-shell .modal-head h2 {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-weight: var(--ui-font-weight-medium);
   letter-spacing: -0.02em;
 }
 
-#appShell .workspace-row-copy span,
-#appShell .workspace-empty {
+.app-shell .workspace-row-copy span,
+.app-shell .workspace-empty {
   color: var(--ui-text-tertiary);
 }
 
-#appShell .workspace-row,
-#appShell .connector-row,
-#appShell .library-row,
-#appShell .project-row {
+.app-shell .workspace-row,
+.app-shell .connector-row,
+.app-shell .library-row,
+.app-shell .project-row {
   border-radius: var(--ui-radius-row);
 }
-#appShell .workspace-row:hover,
-#appShell .connector-row:hover,
-#appShell .library-row:hover,
-#appShell .project-row:hover {
+.app-shell .workspace-row:hover,
+.app-shell .connector-row:hover,
+.app-shell .library-row:hover,
+.app-shell .project-row:hover {
   background: var(--accent);
 }
 
@@ -49,7 +49,7 @@
    panel is the scroll container again (overflow-y:auto from the base
    .plugins-panel/.main-page rules), so the directory's own padding and
    centred column are the only geometry it owns. */
-#appShell .plugins-panel {
+.app-shell .plugins-panel {
   gap: 0;
   padding: 0;
   scrollbar-width: thin;
@@ -61,7 +61,7 @@
 /* ── Directory rows — Library/Projects/Scheduled hierarchy (moved from restore/fixes.css) ── */
 /* Directory rows share the same quiet hierarchy across Library, Projects,
    Plugins and Scheduled. Keep controls visible on touch devices. */
-#appShell .library-row .library-mobile-meta {
+.app-shell .library-row .library-mobile-meta {
   color: var(--ui-text-tertiary);
 }
 
@@ -69,61 +69,61 @@
 
 /* Task rows share the raised card material too, so the list reads as one
    system with the plugin and site directories. */
-#appShell .scheduled-task-list {
+.app-shell .scheduled-task-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-#appShell .scheduled-task-list .scheduled-section-heading {
+.app-shell .scheduled-task-list .scheduled-section-heading {
   margin: 0 0 4px;
 }
-#appShell .scheduled-task-list .task-row {
+.app-shell .scheduled-task-list .task-row {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
   box-shadow: var(--ui-elevation-raised);
 }
-#appShell .scheduled-task-list .task-row:hover {
+.app-shell .scheduled-task-list .task-row:hover {
   border-color: var(--ui-border-strong);
   background: var(--ui-bg-hover);
 }
 
-#appShell .workspace-search-field,
-#appShell .workspace-field input,
-#appShell .workspace-field textarea,
-#appShell .workspace-field select {
+.app-shell .workspace-search-field,
+.app-shell .workspace-field input,
+.app-shell .workspace-field textarea,
+.app-shell .workspace-field select {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--radius-md);
   background: var(--ui-bg-field);
   color: var(--ui-text-primary);
 }
 
-#appShell .workspace-field :is(input, textarea, select) {
+.app-shell .workspace-field :is(input, textarea, select) {
   box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 4%));
 }
 
 /* Field labels follow the shadcn form grammar: 14px medium, sentence case. */
-#appShell .workspace-field {
+.app-shell .workspace-field {
   color: var(--foreground);
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
 }
-#appShell .workspace-field em {
+.app-shell .workspace-field em {
   color: var(--muted-foreground);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-regular);
 }
 
-#appShell .workspace-dialog,
-#appShell .modal-overlay,
-#appShell .cmd-k-overlay,
+.app-shell .workspace-dialog,
+.app-shell .modal-overlay,
+.app-shell .cmd-k-overlay,
 .cmd-k-overlay {
   background: var(--ui-backdrop);
 }
 
 /* Shared dialog chrome: one border, radius, fill and shadow recipe. */
-#appShell .modal,
-#appShell .modal-card {
+.app-shell .modal,
+.app-shell .modal-card {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-2xl);
   background: var(--ui-bg-surface);
@@ -141,7 +141,7 @@
   box-shadow: var(--ui-shadow-dialog);
 }
 
-#appShell .visualization-card {
+.app-shell .visualization-card {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-page);
@@ -152,7 +152,7 @@
 /* The title and the action row share one line while both fit. On a phone the
    five labelled actions are wider than the card, so the row wraps under the
    title instead of squeezing the title to one character per line. */
-#appShell .visualization-header {
+.app-shell .visualization-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -164,7 +164,7 @@
   background: var(--ui-bg-panel);
 }
 
-#appShell .visualization-header h3 {
+.app-shell .visualization-header h3 {
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-semibold);
   color: var(--foreground);
@@ -173,12 +173,12 @@
   margin: 0;
 }
 
-#appShell .visualization-header > div:first-child {
+.app-shell .visualization-header > div:first-child {
   flex: 1 1 12rem;
   min-width: 0;
 }
 
-#appShell .visualization-actions {
+.app-shell .visualization-actions {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
@@ -187,21 +187,21 @@
   gap: 4px;
   margin-left: auto;
 }
-#appShell .visualization-actions > button {
+.app-shell .visualization-actions > button {
   color: var(--ui-text-secondary);
   box-shadow: none;
 }
-#appShell .visualization-actions > button[aria-expanded='true'] {
+.app-shell .visualization-actions > button[aria-expanded='true'] {
   background: var(--ui-bg-segment);
   color: var(--ui-text-primary);
 }
 
 @media (max-width: 768px) {
-  #appShell .visualization-actions > button {
+  .app-shell .visualization-actions > button {
     min-height: var(--ui-hit-area);
   }
-  #appShell .workspace-surface,
-  #appShell .main-page {
+  .app-shell .workspace-surface,
+  .app-shell .main-page {
     padding-inline: 16px;
   }
   /* mobile-parity.css pins the reference 42px pill search; mirror it here so
@@ -210,18 +210,18 @@
 
   /* Scheduled mirrors the plugin directory's phone geometry: full-width
      single column, stacked head, and 14px card padding. */
-  #appShell .scheduled-directory {
+  .app-shell .scheduled-directory {
     min-height: calc(100dvh - 56px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  #appShell .scheduled-section-heading {
+  .app-shell .scheduled-section-heading {
     font-size: var(--ui-font-size-md);
   }
 }
 
 /* Visual artifacts sit directly in the transcript. */
-#appShell .viz {
+.app-shell .viz {
   border: 0;
   box-shadow: none;
   background: transparent;
@@ -229,6 +229,6 @@
 /* Iframe artifacts expose no overlay actions. The Mermaid card is not an
    iframe: its Preview / Code toggle lives in the header and is its only
    control surface, so it must stay reachable. */
-#appShell .viz:not([data-viz-kind='mermaid']) .viz-actions {
+.app-shell .viz:not([data-viz-kind='mermaid']) .viz-actions {
   display: none;
 }

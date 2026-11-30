@@ -36,8 +36,8 @@
 }
 
 /* Row-style controls: a whole row (or menu item) shrinking reads as a
-   wobble, so these acknowledge the press with a tint only. The #appShell
-   branch outranks the shell's own `#appShell .row.active` / `:hover`
+   wobble, so these acknowledge the press with a tint only. The .app-shell
+   branch outranks the shell's own `.app-shell .row.active` / `:hover`
    backgrounds, so the currently selected row still visibly presses. */
 :is(
     [role='menuitem'],
@@ -53,7 +53,7 @@
     .home-quick-action,
     .thinking-status-clickable
   ):not(:disabled, [aria-disabled='true']):active,
-#appShell
+.app-shell
   :is(
     [role='menuitem'],
     [role='option'],
@@ -129,6 +129,6 @@
 
 /* Hover may tint, but it must not move the control. Press feedback is
    paint-only. Migrated from restore/chatgpt-v2.css. */
-#appShell :where(button, a, [role='button']):hover {
+.app-shell :where(button, a, [role='button']):hover {
   transform: none;
 }

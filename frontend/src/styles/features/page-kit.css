@@ -89,15 +89,15 @@
    polish/app-pages.css. The solid background is the page's inverse, so the
    foreground follows the page colour instead of the SDK's always-white
    inverse token. */
-#appShell .ui-page-actions .ui-page-primary-action,
-#appShell .ui-page-empty [data-ui-variant='default'] {
+.app-shell .ui-page-actions .ui-page-primary-action,
+.app-shell .ui-page-empty [data-ui-variant='default'] {
   min-height: var(--ui-control-desktop);
   color: var(--ui-bg-page);
 }
 
 /* EmptyMessage's action row zeroes the SDK gutter; restore it so a labelled
    primary action is not a text-tight capsule. */
-#appShell .ui-page-empty [data-ui-variant='default'] {
+.app-shell .ui-page-empty [data-ui-variant='default'] {
   padding-inline: var(--ui-space-md);
 }
 
@@ -112,7 +112,7 @@
   margin: 0 0 var(--ui-space-lg);
 }
 
-#appShell .ui-page-toolbar-end {
+.app-shell .ui-page-toolbar-end {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -122,7 +122,7 @@
 
 /* Shared page search: one 42px pill, same chrome as Library. The inner
  * input drops its own frame and lets the wrapper carry the focus ring. */
-#appShell .ui-page-search {
+.app-shell .ui-page-search {
   display: flex;
   flex: 1 1 320px;
   min-width: 0;
@@ -266,7 +266,7 @@
 
 /* ── Empty state ─────────────────────────────────────────────────────── */
 
-#appShell .ui-page-empty[data-slot='empty'] {
+.app-shell .ui-page-empty[data-slot='empty'] {
   box-sizing: border-box;
   display: flex;
   flex: 0 0 auto;
@@ -279,7 +279,7 @@
   background: transparent;
 }
 
-#appShell .ui-page-empty [data-slot='empty-title'] {
+.app-shell .ui-page-empty [data-slot='empty-title'] {
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-medium);
@@ -294,15 +294,15 @@
 
 /* ── Section headings inside a page ─────────────────────────────────── */
 
-#appShell .ui-page-section {
+.app-shell .ui-page-section {
   margin: 0 0 var(--ui-space-xl);
 }
 
-#appShell .ui-page-section:last-child {
+.app-shell .ui-page-section:last-child {
   margin-bottom: 0;
 }
 
-#appShell .ui-page-section-head {
+.app-shell .ui-page-section-head {
   display: flex;
   align-items: baseline;
   justify-content: flex-start;
@@ -310,7 +310,7 @@
   margin: 0 0 var(--ui-space-sm);
 }
 
-#appShell .ui-page-section-head h2 {
+.app-shell .ui-page-section-head h2 {
   margin: 0;
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-md);
@@ -318,7 +318,7 @@
   letter-spacing: -0.01em;
 }
 
-#appShell .ui-page-section-head > span {
+.app-shell .ui-page-section-head > span {
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -326,7 +326,7 @@
 
 /* ── Collection card (list pages) ───────────────────────────────────── */
 
-#appShell .ui-collection {
+.app-shell .ui-collection {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -336,7 +336,7 @@
   background: var(--ui-bg-raised);
 }
 
-#appShell .ui-collection-head {
+.app-shell .ui-collection-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -350,30 +350,30 @@
   font-weight: var(--ui-font-weight-medium);
 }
 
-#appShell .ui-collection-body {
+.app-shell .ui-collection-body {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-#appShell .ui-collection-body > * {
+.app-shell .ui-collection-body > * {
   min-width: 0;
 }
 
-#appShell .ui-collection-body > * + * {
+.app-shell .ui-collection-body > * + * {
   border-top: 1px solid var(--ui-border-default);
 }
 
 /* ── Card grid (projects, plugins, scheduled templates) ─────────────── */
 
-#appShell .ui-card-grid {
+.app-shell .ui-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: var(--ui-space-sm);
   min-width: 0;
 }
 
-#appShell .ui-page-card {
+.app-shell .ui-page-card {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -391,12 +391,12 @@
     box-shadow var(--ui-duration-hover) ease;
 }
 
-#appShell .ui-page-card:hover {
+.app-shell .ui-page-card:hover {
   border-color: var(--ui-border-strong);
   background: color-mix(in srgb, var(--ui-bg-raised), var(--ui-text-primary) 4%);
 }
 
-#appShell .ui-page-card-main {
+.app-shell .ui-page-card-main {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -411,7 +411,7 @@
   text-align: start;
 }
 
-#appShell .ui-page-card-main:hover {
+.app-shell .ui-page-card-main:hover {
   background: transparent;
 }
 
@@ -671,7 +671,7 @@
     margin-bottom: var(--ui-space-md);
   }
 
-  #appShell .ui-page-search {
+  .app-shell .ui-page-search {
     min-height: var(--ui-control-touch);
   }
 
@@ -697,7 +697,7 @@
 /* The SDK Input carries its own outlined field; inside the shared search pill
    the pill is the field, so the inner frame must not draw a second outline
    (UI v3 regression: a rounded box showed inside the pill). */
-#appShell .ui-page-search > :not(svg) {
+.app-shell .ui-page-search > :not(svg) {
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;

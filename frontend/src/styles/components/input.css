@@ -20,7 +20,7 @@
  * verified focus treatment are listed. `.workspace-field input` is NOT in
  * this list — it reacts to focus on its own (border colour plus a
  * background step) and keeps the shared ring, like every other field.
- * Standalone inputs (the auth gate lives outside #appShell, and `.exam-input`
+ * Standalone inputs (the auth gate lives outside .app-shell, and `.exam-input`
  * has no focus styling of its own) keep the ring too, so keyboard focus is
  * never made invisible. Intelligent UI ranges draw their keyboard focus
  * ring on the thumb, so the native input must not add one.
@@ -30,7 +30,7 @@
  *
  * Specificity follows the convention documented in polish/index.css: the
  * impossible :not() ids are specificity shims only — they do not change
- * which root element matches. The field tails live inside :is() so #appShell
+ * which root element matches. The field tails live inside :is() so .app-shell
  * and the id-level specificity each appear only once in the full rule,
  * keeping both debt counters flat. No `!important` is needed here: the
  * transparent outline in foundations/base.css wins on its own, and its
@@ -38,7 +38,7 @@
  */
 
 :root:not(#_focus-a):not(#_focus-b)
-  #appShell
+  .app-shell
   :is(
     .workspace-search-field input,
     .plugin-directory-search input,
@@ -54,7 +54,7 @@
    all in high-contrast mode. */
 @media (forced-colors: active) {
   :root:not(#_focus-a):not(#_focus-b)
-    #appShell
+    .app-shell
     :is(
       .workspace-search-field input,
       .plugin-directory-search input,

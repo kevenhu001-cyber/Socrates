@@ -33,12 +33,12 @@
  */
 
 /* Parking slots for the moving shell. */
-#appShell .composer-slot {
+.app-shell .composer-slot {
   display: contents;
 }
 
 /* ── Host ──────────────────────────────────────────────────────────────── */
-#appShell .composer-shell {
+.app-shell .composer-shell {
   position: relative;
   box-sizing: border-box;
   display: block;
@@ -54,7 +54,7 @@
 }
 /* One ring contract for both themes: transparent at rest in dark (the fill
    is the edge), a hairline in light, and the same strong hairline on focus. */
-#appShell .composer-shell [data-composer-frame]::before {
+.app-shell .composer-shell [data-composer-frame]::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -62,25 +62,25 @@
   border-radius: inherit;
   pointer-events: none;
 }
-[data-mode='light'] #appShell .composer-shell [data-composer-frame]::before {
+[data-mode='light'] .app-shell .composer-shell [data-composer-frame]::before {
   border-color: var(--ui-composer-border);
 }
-[data-mode='light'] #appShell .composer-shell [data-composer-frame]:hover::before {
+[data-mode='light'] .app-shell .composer-shell [data-composer-frame]:hover::before {
   border-color: var(--ui-border-default);
 }
-#appShell .composer-shell [data-composer-frame][data-focused='true']::before {
+.app-shell .composer-shell [data-composer-frame][data-focused='true']::before {
   border-color: var(--ui-border-strong);
 }
 /* Both themes use a quiet, flat composer surface. Keep functional gradients
  * for transcript edge fades, not decoration on the typing surface. */
-[data-mode='dark'] #appShell .composer-shell [data-composer-frame] {
+[data-mode='dark'] .app-shell .composer-shell [data-composer-frame] {
   background-image: none;
 }
 /* ── Inline composition: one flat capsule ────────────────────────────────
    The desktop field is a single 52px row on the composer surface. Its edge
    is the fill step itself — no ring, no gradient, no resting shadow; focus
    adds one hairline inside the radius. */
-#appShell .composer-shell [data-composer-frame][data-layout='inline'] {
+.app-shell .composer-shell [data-composer-frame][data-layout='inline'] {
   --composer-top-inline-start: calc(
     var(--ui-control-desktop) + var(--ui-step-25) + var(--ui-step-50)
   );
@@ -95,28 +95,28 @@
     box-shadow var(--ui-duration-fast) var(--ui-ease-out),
     background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
-#appShell .composer-shell [data-composer-slot='top'] {
+.app-shell .composer-shell [data-composer-slot='top'] {
   padding-inline: var(--ui-step-100);
   /* The inline row starts the editor after the tools column. The attachment
      strip is a sibling of that row, so it reads the same leading inset to keep
      the first chip on the editor's text edge instead of the sheet edge. */
   padding-inline-start: var(--composer-top-inline-start, var(--ui-step-100));
 }
-#appShell .composer-shell [data-composer-slot='top'][data-visible='true'] {
+.app-shell .composer-shell [data-composer-slot='top'][data-visible='true'] {
   margin-bottom: var(--ui-step-75);
 }
-#appShell .composer-shell [data-composer-slot='inline'] {
+.app-shell .composer-shell [data-composer-slot='inline'] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: var(--ui-step-25);
   min-height: 36px;
 }
-#appShell .composer-shell [data-composer-slot='body'] {
+.app-shell .composer-shell [data-composer-slot='body'] {
   min-width: 0;
   padding: 3px 0 3px var(--ui-step-50);
 }
-#appShell .composer-shell [data-composer-slot='trailing'] {
+.app-shell .composer-shell [data-composer-slot='trailing'] {
   display: flex;
   align-items: end;
   gap: var(--ui-step-75);
@@ -132,12 +132,12 @@
 @media (min-width: 769px) {
   /* ChatGPT-aligned desktop expansion: multiline drafts or active tool/plugin
      chips lift the editor onto its own top row above the + · trailing rail. */
-  #appShell
+  .app-shell
     .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
     [data-composer-frame][data-layout='inline'] {
     border-radius: var(--ui-radius-composer);
   }
-  #appShell
+  .app-shell
     .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
     [data-composer-slot='inline'] {
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -146,53 +146,53 @@
       'tools . trailing';
     row-gap: var(--ui-step-50);
   }
-  #appShell
+  .app-shell
     .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
     [data-composer-slot='body'] {
     grid-area: editor;
     padding: var(--ui-step-50) var(--ui-step-75) var(--ui-step-25);
   }
-  #appShell
+  .app-shell
     .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
     [data-composer-slot='inline']
     > [data-composer-control='tools'] {
     grid-area: tools;
   }
-  #appShell
+  .app-shell
     .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
     [data-composer-slot='trailing'] {
     grid-area: trailing;
   }
 }
-#appShell .composer-shell .composer-editor-root {
+.app-shell .composer-shell .composer-editor-root {
   display: block;
   min-width: 0;
   position: relative;
 }
-#appShell .composer-shell .rich-composer {
+.app-shell .composer-shell .rich-composer {
   display: flex;
   flex-direction: column;
   gap: var(--ui-step-75);
   min-width: 0;
 }
-#appShell .composer-shell .composer-queue-banner {
+.app-shell .composer-shell .composer-queue-banner {
   order: 0;
   grid-area: queue;
 }
-#appShell .composer-shell .rich-composer > .tiptap,
-#appShell
+.app-shell .composer-shell .rich-composer > .tiptap,
+.app-shell
   .composer-shell
   .rich-composer
   > :not(.composer-plugin-chips):not(.rich-composer-toolbar):not(.composer-queue-banner) {
   order: 1;
   min-width: 0;
 }
-#appShell .composer-shell .rich-composer-toolbar {
+.app-shell .composer-shell .rich-composer-toolbar {
   display: none;
 }
 
 /* ── Editor: site body-3 rhythm (16 / 26), quiet placeholder ───────────── */
-#appShell .composer-shell .rich-composer-editor {
+.app-shell .composer-shell .rich-composer-editor {
   box-sizing: border-box;
   width: 100%;
   min-height: 26px;
@@ -212,56 +212,56 @@
   overflow-wrap: anywhere;
   scrollbar-width: thin;
 }
-#appShell .composer-shell .rich-composer-editor[contenteditable='false'] {
+.app-shell .composer-shell .rich-composer-editor[contenteditable='false'] {
   opacity: 0.65;
   cursor: not-allowed;
 }
-#appShell .composer-shell :is(.rich-composer-editor, textarea, input):focus,
-#appShell .composer-shell :is(.rich-composer-editor, textarea, input):focus-visible {
+.app-shell .composer-shell :is(.rich-composer-editor, textarea, input):focus,
+.app-shell .composer-shell :is(.rich-composer-editor, textarea, input):focus-visible {
   outline: none;
   box-shadow: none;
 }
 
 /* Draft content (Markdown shortcuts still produce rich blocks). */
-#appShell .composer-shell .rich-composer-editor p {
+.app-shell .composer-shell .rich-composer-editor p {
   margin: 0;
 }
-#appShell .composer-shell .rich-composer-editor p + p {
+.app-shell .composer-shell .rich-composer-editor p + p {
   margin-top: 0.45em;
 }
-#appShell .composer-shell .rich-composer-editor :is(h1, h2, h3) {
+.app-shell .composer-shell .rich-composer-editor :is(h1, h2, h3) {
   margin: 0.2em 0;
   font-weight: var(--ui-font-weight-bold);
   line-height: 1.3;
 }
-#appShell .composer-shell .rich-composer-editor h1 {
+.app-shell .composer-shell .rich-composer-editor h1 {
   font-size: 1.35em;
 }
-#appShell .composer-shell .rich-composer-editor h2 {
+.app-shell .composer-shell .rich-composer-editor h2 {
   font-size: 1.2em;
 }
-#appShell .composer-shell .rich-composer-editor h3 {
+.app-shell .composer-shell .rich-composer-editor h3 {
   font-size: 1.08em;
 }
-#appShell .composer-shell .rich-composer-editor :is(ul, ol) {
+.app-shell .composer-shell .rich-composer-editor :is(ul, ol) {
   margin: 0.35em 0;
   padding-left: 1.45em;
 }
-#appShell .composer-shell .rich-composer-editor ul[data-type='taskList'] {
+.app-shell .composer-shell .rich-composer-editor ul[data-type='taskList'] {
   list-style: none;
   padding-left: 0.25em;
 }
-#appShell .composer-shell .rich-composer-editor ul[data-type='taskList'] li {
+.app-shell .composer-shell .rich-composer-editor ul[data-type='taskList'] li {
   display: flex;
   gap: 7px;
 }
-#appShell .composer-shell .rich-composer-editor blockquote {
+.app-shell .composer-shell .rich-composer-editor blockquote {
   margin: 0.35em 0;
   padding-left: 10px;
   border-left: 2px solid var(--ui-border-subtle);
   color: var(--muted-foreground);
 }
-#appShell .composer-shell .rich-composer-editor pre {
+.app-shell .composer-shell .rich-composer-editor pre {
   margin: 0.4em 0;
   padding: 8px 10px;
   border-radius: var(--ui-radius-control, 8px);
@@ -269,7 +269,7 @@
   font: var(--ui-font-weight-regular) 0.86em/1.5 var(--font-mono);
   white-space: pre-wrap;
 }
-#appShell .composer-shell .rich-composer-editor a {
+.app-shell .composer-shell .rich-composer-editor a {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -277,10 +277,10 @@
 
 /* Placeholder: the copy comes from --composer-placeholder, which React sets
    on .rich-composer so it survives runtime language switches. */
-#appShell .composer-shell .rich-composer-editor p.is-editor-empty:first-child {
+.app-shell .composer-shell .rich-composer-editor p.is-editor-empty:first-child {
   position: relative;
 }
-#appShell .composer-shell .rich-composer-editor p.is-editor-empty:first-child::before {
+.app-shell .composer-shell .rich-composer-editor p.is-editor-empty:first-child::before {
   content: var(--composer-placeholder);
   position: absolute;
   inset-inline: 0;
@@ -295,7 +295,7 @@
 }
 
 /* ── Chip strip (web search, connectors) — under the editor ───────────── */
-#appShell .composer-shell .composer-plugin-chips {
+.app-shell .composer-shell .composer-plugin-chips {
   order: 2;
   display: flex;
   flex-wrap: wrap;
@@ -306,71 +306,71 @@
   padding: 0;
   background: none;
 }
-#appShell .composer-shell .composer-plugin-chips:empty {
+.app-shell .composer-shell .composer-plugin-chips:empty {
   display: none;
 }
 /* Chip internals: the badge and its remove button are shadcn `Badge` /
    `Button` (secondary + ghost) in `ComposerPluginChips.tsx`, so only the
    glyph plumbing and the phone overrides are left here. */
-#appShell .composer-shell .composer-plugin-chip-icon svg {
+.app-shell .composer-shell .composer-plugin-chip-icon svg {
   display: block;
   width: 16px;
   height: 16px;
 }
-#appShell .composer-shell .composer-plugin-chip-fallback {
+.app-shell .composer-shell .composer-plugin-chip-fallback {
   background: var(--ui-bg-raised);
   font-size: 10px;
 }
-#appShell .composer-shell .composer-plugin-chip-remove svg {
+.app-shell .composer-shell .composer-plugin-chip-remove svg {
   width: 14px;
   height: 14px;
 }
 
 /* Web-search chip: ChatGPT-style blue active pill; the globe swaps to × on
    hover/focus to signal click-to-remove. */
-#appShell .composer-tool-chip[data-tool='webSearch'] {
+.app-shell .composer-tool-chip[data-tool='webSearch'] {
   color: var(--ui-info);
   background: color-mix(in srgb, var(--ui-info) 12%, transparent);
   border-color: color-mix(in srgb, var(--ui-info) 28%, transparent);
 }
-#appShell .composer-tool-chip[data-tool='webSearch']:hover,
-#appShell .composer-tool-chip[data-tool='webSearch']:focus-visible {
+.app-shell .composer-tool-chip[data-tool='webSearch']:hover,
+.app-shell .composer-tool-chip[data-tool='webSearch']:focus-visible {
   background: color-mix(in srgb, var(--ui-info) 18%, transparent);
   border-color: color-mix(in srgb, var(--ui-info) 40%, transparent);
 }
-#appShell .composer-tool-chip-icon {
+.app-shell .composer-tool-chip-icon {
   display: inline-grid;
   place-items: center;
   flex: 0 0 20px;
   width: 20px;
   height: 20px;
 }
-#appShell .composer-tool-chip-label {
+.app-shell .composer-tool-chip-label {
   display: block;
   line-height: var(--ui-text-ui-line);
   white-space: nowrap;
 }
-#appShell .composer-tool-chip-icon svg {
+.app-shell .composer-tool-chip-icon svg {
   display: block;
   grid-area: 1 / 1;
   width: 20px;
   height: 20px;
   transition: opacity var(--ui-duration-hover) ease;
 }
-#appShell .composer-tool-chip-close {
+.app-shell .composer-tool-chip-close {
   opacity: 0;
 }
-#appShell .composer-tool-chip:hover .composer-tool-chip-glyph,
-#appShell .composer-tool-chip:focus-visible .composer-tool-chip-glyph {
+.app-shell .composer-tool-chip:hover .composer-tool-chip-glyph,
+.app-shell .composer-tool-chip:focus-visible .composer-tool-chip-glyph {
   opacity: 0;
 }
-#appShell .composer-tool-chip:hover .composer-tool-chip-close,
-#appShell .composer-tool-chip:focus-visible .composer-tool-chip-close {
+.app-shell .composer-tool-chip:hover .composer-tool-chip-close,
+.app-shell .composer-tool-chip:focus-visible .composer-tool-chip-close {
   opacity: 1;
 }
 
 /* ── Control rail focus: the shared double ring (ink + paper gap) ─────── */
-#appShell
+.app-shell
   .composer-shell
   :is(
     [data-composer-control='tools'],
@@ -387,12 +387,12 @@
 
 /* ── Phone: stable two-row composer, including the empty state ────────── */
 @media (max-width: 768px) {
-  #appShell .composer-shell {
+  .app-shell .composer-shell {
     width: 100%;
     max-width: none;
     --ui-card: var(--ui-bg-ask);
   }
-  #appShell .composer-shell [data-composer-frame][data-layout='inline'] {
+  .app-shell .composer-shell [data-composer-frame][data-layout='inline'] {
     border-radius: var(--ui-radius-composer-phone);
     position: relative;
     max-width: 100%;
@@ -403,50 +403,50 @@
     background: var(--ui-bg-ask);
     box-shadow: none;
   }
-  #appShell .composer-shell [data-composer-slot='top'] {
+  .app-shell .composer-shell [data-composer-slot='top'] {
     padding-inline: var(--ui-step-75);
     --composer-top-inline-start: var(--ui-step-75);
   }
   /* Actual two-row grid: 26px editor + 4px inset + 4px row gap +
      36px controls + 16px frame = 86px at default text scale.
      Attachments and long drafts grow the frame in normal document flow. */
-  #appShell .composer-shell [data-composer-slot='inline'] {
+  .app-shell .composer-shell [data-composer-slot='inline'] {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'editor editor editor'
       'tools . trailing';
     gap: var(--ui-step-50);
   }
-  #appShell .composer-shell [data-composer-slot='body'] {
+  .app-shell .composer-shell [data-composer-slot='body'] {
     grid-area: editor;
     padding: 2px var(--ui-step-75);
   }
-  #appShell .composer-shell [data-composer-slot='inline'] > [data-composer-control='tools'] {
+  .app-shell .composer-shell [data-composer-slot='inline'] > [data-composer-control='tools'] {
     grid-area: tools;
   }
-  #appShell .composer-shell [data-composer-slot='trailing'] {
+  .app-shell .composer-shell [data-composer-slot='trailing'] {
     grid-area: trailing;
     gap: var(--ui-step-75);
   }
   /* Reference phone question box: draft and placeholder at 16px. */
-  #appShell .composer-shell .rich-composer-editor {
+  .app-shell .composer-shell .rich-composer-editor {
     /* Layout-resize browsers already shorten dvh; overlay keyboards use
        the existing normalized inset. Cap only the editable scroll area. */
     max-height: max(26px, min(220px, calc((100dvh - var(--keyboard-inset, 0px)) * 0.4)));
     font-size: var(--ui-font-size-md);
   }
-  #appShell .composer-shell .composer-plugin-chips {
+  .app-shell .composer-shell .composer-plugin-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  #appShell .composer-shell .composer-plugin-chips::-webkit-scrollbar {
+  .app-shell .composer-shell .composer-plugin-chips::-webkit-scrollbar {
     display: none;
   }
-  #appShell .composer-shell :is(.composer-plugin-chip, .composer-tool-chip) {
+  .app-shell .composer-shell :is(.composer-plugin-chip, .composer-tool-chip) {
     flex: 0 0 auto;
   }
-  #appShell
+  .app-shell
     .composer-shell
     :is(
       [data-composer-control='tools'],
@@ -455,7 +455,7 @@
     ) {
     position: relative;
   }
-  #appShell
+  .app-shell
     .composer-shell
     :is(
       [data-composer-control='tools'],
@@ -475,21 +475,21 @@
    live capture (polish/motion.css owns the animation), and the timer sits
    immediately to its left on desktop. Phones swap the editor for a live
    spectrum, as the reference does. */
-#appShell .composer-shell [data-composer-voice-timer] {
+.app-shell .composer-shell [data-composer-voice-timer] {
   flex: 0 0 auto;
   color: var(--ui-text-tertiary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   user-select: none;
 }
-#appShell .composer-shell [data-composer-control='mic'] {
+.app-shell .composer-shell [data-composer-control='mic'] {
   position: relative;
 }
-#appShell .composer-shell [data-composer-control='mic'][data-voice-phase='recording'] {
+.app-shell .composer-shell [data-composer-control='mic'][data-voice-phase='recording'] {
   background: var(--ui-action);
   color: var(--ui-on-action);
 }
-#appShell .composer-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
+.app-shell .composer-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
   content: '';
   position: absolute;
   inset: -4px;
@@ -497,13 +497,13 @@
   border-radius: 50%;
   pointer-events: none;
 }
-#appShell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing'] {
+.app-shell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing'] {
   background: transparent;
 }
-#appShell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing'] svg {
+.app-shell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing'] svg {
   opacity: 0;
 }
-#appShell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing']::after {
+.app-shell .composer-shell [data-composer-control='mic'][data-voice-phase='transcribing']::after {
   content: '';
   position: absolute;
   width: 14px;
@@ -521,7 +521,7 @@
 }
 
 /* Phone spectrum: the editor keeps its height, the bars take its place. */
-#appShell .composer-shell .composer-voice-spectrum {
+.app-shell .composer-shell .composer-voice-spectrum {
   position: absolute;
   inset: 0;
   display: flex;
@@ -532,7 +532,7 @@
   opacity: 0.75;
   pointer-events: none;
 }
-#appShell .composer-shell .composer-voice-spectrum > span {
+.app-shell .composer-shell .composer-voice-spectrum > span {
   flex: 0 0 2px;
   width: 2px;
   height: 4px;
@@ -542,7 +542,7 @@
   will-change: transform;
 }
 @media (max-width: 768px) {
-  #appShell .composer-shell.voice-recording-active .rich-composer-editor {
+  .app-shell .composer-shell.voice-recording-active .rich-composer-editor {
     visibility: hidden;
   }
 }
@@ -555,7 +555,7 @@
    icons come from several sources (viewBox 16/20/24, stroke 1.6–2.2), so the
    width is set in screen pixels with a non-scaling stroke: every glyph draws
    the same 1.5px line whatever its viewBox or rendered size. */
-#appShell
+.app-shell
   #composerInputWrap
   svg[stroke='currentColor']
   :is(path, line, polyline, polygon, rect, circle, ellipse) {

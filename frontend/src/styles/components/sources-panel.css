@@ -228,17 +228,17 @@
 }
 
 @media (min-width: 769px) {
-  #appShell.has-sources-open .main {
+  .app-shell.has-sources-open .main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
   }
-  #appShell.has-sources-open .main .main-content {
+  .app-shell.has-sources-open .main .main-content {
     grid-column: 1;
     grid-row: 2;
     min-width: 0;
   }
-  #appShell.has-sources-open .sources-panel {
+  .app-shell.has-sources-open .sources-panel {
     grid-column: 2;
     grid-row: 1 / 3;
     display: flex;
@@ -320,7 +320,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #appShell.has-sources-open .sources-panel,
+  .app-shell.has-sources-open .sources-panel,
   .sources-panel,
   .sources-backdrop {
     animation: none;
@@ -536,17 +536,17 @@
   padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-lg);
 }
 @media (min-width: 769px) {
-  #appShell.has-thoughts-open .main {
+  .app-shell.has-thoughts-open .main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
   }
-  #appShell.has-thoughts-open .main .main-content {
+  .app-shell.has-thoughts-open .main .main-content {
     grid-column: 1;
     grid-row: 2;
     min-width: 0;
   }
-  #appShell.has-thoughts-open .thoughts-panel {
+  .app-shell.has-thoughts-open .thoughts-panel {
     grid-column: 2;
     grid-row: 1 / 3;
     display: flex;
@@ -644,7 +644,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #appShell.has-thoughts-open .thoughts-panel,
+  .app-shell.has-thoughts-open .thoughts-panel,
   body > .thoughts-panel,
   .thoughts-panel,
   .thoughts-backdrop {

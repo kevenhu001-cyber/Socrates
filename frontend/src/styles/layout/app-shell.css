@@ -1,4 +1,4 @@
-#appShell {
+.app-shell {
   font-family: var(--font-sans);
 }
 
@@ -117,19 +117,19 @@ html[data-show-grid='false'] .main-bg {
   display: flex !important;
 }
 
-#appShell,
-#appShell .main,
-#appShell .main-bg,
-#appShell .main-content {
+.app-shell,
+.app-shell .main,
+.app-shell .main-bg,
+.app-shell .main-content {
   background: var(--background);
   color: var(--foreground);
 }
 
-#appShell .main-bg {
+.app-shell .main-bg {
   background-image: none;
 }
 
-html[data-show-grid='true'] #appShell .main-bg {
+html[data-show-grid='true'] .app-shell .main-bg {
   background-image: radial-gradient(
     color-mix(in srgb, var(--ui-border-default) 24%, transparent) 1px,
     transparent 1px
@@ -138,13 +138,13 @@ html[data-show-grid='true'] #appShell .main-bg {
 }
 
 @media (max-width: 768px) {
-  #appShell .top-bar-left,
-  #appShell .top-bar-right {
+  .app-shell .top-bar-left,
+  .app-shell .top-bar-right {
     z-index: 2;
   }
 }
 
-#appShell #sidebarOpenBtn {
+.app-shell #sidebarOpenBtn {
   width: var(--ui-control-touch);
   min-width: var(--ui-control-touch);
   height: var(--ui-control-touch);
@@ -156,26 +156,26 @@ html[data-show-grid='true'] #appShell .main-bg {
   box-shadow: none;
 }
 
-#appShell #sidebarOpenBtn:hover {
+.app-shell #sidebarOpenBtn:hover {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
 }
 
-#appShell #sidebarOpenBtn svg {
+.app-shell #sidebarOpenBtn svg {
   width: 20px;
   height: 20px;
 }
 
-#appShell .mobile-newchat-btn {
+.app-shell .mobile-newchat-btn {
   display: none;
 }
 /* 模型槽位由 parity/topbar.css 在移动端隐藏。 */
-#appShell .top-model-slot {
+.app-shell .top-model-slot {
   display: contents;
 }
 
 @media (min-width: 769px) {
-  #appShell #topicSetup .topic-title.greeting {
+  .app-shell #topicSetup .topic-title.greeting {
     display: block;
     animation: none;
     padding: 0;
@@ -189,9 +189,9 @@ html[data-show-grid='true'] #appShell .main-bg {
   }
 }
 
-#appShell #topicSetup .topic-sub,
-#appShell #topicSetup .mobile-starter-prompts,
-#appShell #topicSetup .cg-history {
+.app-shell #topicSetup .topic-sub,
+.app-shell #topicSetup .mobile-starter-prompts,
+.app-shell #topicSetup .cg-history {
   display: none;
 }
 
@@ -201,7 +201,7 @@ html[data-show-grid='true'] #appShell .main-bg {
    them. */
 
 @media (min-width: 769px) {
-  #appShell #topicSetup .topic-title.greeting {
+  .app-shell #topicSetup .topic-title.greeting {
     position: static;
     margin: 0 auto 36px;
     /* The reference landing headline is a regular-weight 24px line, not a
@@ -222,10 +222,10 @@ html[data-show-grid='true'] #appShell .main-bg {
   /* The landing column owns its 12px inset itself — the legacy
      .main-inner adds another 8px at ≤480px which would double the
      composer's side margin versus the in-session bar. */
-  #appShell #topicSetup {
+  .app-shell #topicSetup {
     overflow: hidden;
   }
-  #appShell #topicSetup .topic-title.greeting {
+  .app-shell #topicSetup .topic-title.greeting {
     white-space: normal;
   }
 }

@@ -1,49 +1,49 @@
 /* Phone-only layout for Library, Plugins and Scheduled. Shared search controls and desktop
    directory surfaces are owned by Page Kit and polish/app-pages.css. */
 @media (max-width: 768px) {
-  #appShell .library-panel.main-page {
+  .app-shell .library-panel.main-page {
     box-sizing: border-box;
     width: 100%;
     max-width: none;
     margin: 0;
     padding: 0;
   }
-  body.workspace-active #appShell .library-panel.main-page {
+  body.workspace-active .app-shell .library-panel.main-page {
     width: 100%;
     margin: 0;
     padding: 0;
   }
-  html[data-main-view='pluginsPanel'] #appShell .main-page .ui-page-frame.plugin-directory {
+  html[data-main-view='pluginsPanel'] .app-shell .main-page .ui-page-frame.plugin-directory {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     padding-inline: max(20px, env(safe-area-inset-left, 0px))
       max(20px, env(safe-area-inset-right, 0px));
   }
-  #appShell .plugin-directory > .ui-page-header[data-page-header-variant] {
+  .app-shell .plugin-directory > .ui-page-header[data-page-header-variant] {
     min-height: 50px;
     margin-bottom: 13px;
     margin-inline-start: -12px;
   }
-  #appShell .plugin-directory > .ui-page-header .ui-page-actions {
+  .app-shell .plugin-directory > .ui-page-header .ui-page-actions {
     gap: var(--ui-space-sm);
   }
-  #appShell .plugin-directory-search {
+  .app-shell .plugin-directory-search {
     margin-bottom: 20px;
   }
-  #appShell .plugin-directory-tabs {
+  .app-shell .plugin-directory-tabs {
     justify-self: start;
     margin-bottom: 26px;
   }
-  #appShell .plugin-directory .plugin-directory-section {
+  .app-shell .plugin-directory .plugin-directory-section {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
-  #appShell .plugin-directory .plugin-directory-section > h2 {
+  .app-shell .plugin-directory .plugin-directory-section > h2 {
     margin: 0 0 22px;
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-medium);
   }
-  #appShell .plugin-directory-settings-btn {
+  .app-shell .plugin-directory-settings-btn {
     display: grid;
     place-items: center;
     width: var(--ui-control-desktop);
@@ -53,7 +53,7 @@
     background: transparent;
     color: var(--ui-text-secondary);
   }
-  #appShell .plugin-directory .plugin-directory-row {
+  .app-shell .plugin-directory .plugin-directory-row {
     gap: var(--ui-space-md);
     min-height: 72px;
     padding: var(--ui-space-sm) 0;
@@ -61,7 +61,7 @@
     border-radius: 0;
     background: transparent;
   }
-  #appShell .plugin-directory .plugin-directory-row .connector-icon {
+  .app-shell .plugin-directory .plugin-directory-row .connector-icon {
     width: var(--ui-control-desktop);
     min-width: var(--ui-control-desktop);
     height: var(--ui-control-desktop);
@@ -73,35 +73,35 @@
     overflow: hidden;
     --ui-connector-tile: transparent;
   }
-  #appShell .plugin-directory .plugin-directory-row .connector-icon svg,
-  #appShell .plugin-directory .plugin-directory-row .connector-mark-wrap,
-  #appShell .plugin-directory .plugin-directory-row .connector-tile-base {
+  .app-shell .plugin-directory .plugin-directory-row .connector-icon svg,
+  .app-shell .plugin-directory .plugin-directory-row .connector-mark-wrap,
+  .app-shell .plugin-directory .plugin-directory-row .connector-tile-base {
     width: 100%;
     height: 100%;
   }
-  #appShell .plugin-directory .plugin-directory-row .connector-tile-base {
+  .app-shell .plugin-directory .plugin-directory-row .connector-tile-base {
     display: grid;
     place-items: center;
   }
-  #appShell .plugin-directory .plugin-directory-row .connector-logo {
+  .app-shell .plugin-directory .plugin-directory-row .connector-logo {
     width: 22px;
     height: 22px;
     object-fit: contain;
   }
-  #appShell .plugin-directory .plugin-directory-row .workspace-row-copy {
+  .app-shell .plugin-directory .plugin-directory-row .workspace-row-copy {
     gap: var(--ui-space-xxs);
   }
-  #appShell .plugin-directory .plugin-directory-card-status,
-  #appShell .plugin-directory .plugin-directory-action-label {
+  .app-shell .plugin-directory .plugin-directory-card-status,
+  .app-shell .plugin-directory .plugin-directory-action-label {
     display: none;
   }
-  #appShell .plugin-directory .plugin-directory-card-desc {
+  .app-shell .plugin-directory .plugin-directory-card-desc {
     -webkit-line-clamp: 1;
     line-clamp: 1;
     font-size: var(--ui-font-size-base-medium);
     line-height: 22px;
   }
-  #appShell .plugin-directory .plugin-directory-icon-action {
+  .app-shell .plugin-directory .plugin-directory-icon-action {
     display: grid;
     place-items: center;
     width: var(--ui-control-desktop);
@@ -112,58 +112,61 @@
     box-shadow: none;
     color: var(--ui-text-primary);
   }
-  #appShell .plugin-directory .plugin-directory-icon-action svg {
+  .app-shell .plugin-directory .plugin-directory-icon-action svg {
     width: 20px;
     height: 20px;
   }
-  #appShell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+  .app-shell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
     box-shadow: none;
   }
 
-  #appShell .scheduled-panel .ui-page-frame.scheduled-directory {
+  .app-shell .scheduled-panel .ui-page-frame.scheduled-directory {
     padding-top: 0;
     padding-inline: var(--ui-mobile-page-gutter);
   }
-  #appShell .scheduled-directory .scheduled-recommendation {
+  .app-shell .scheduled-directory .scheduled-recommendation {
     padding-inline: var(--ui-space-lg);
   }
-  #appShell .scheduled-panel .ui-page-frame.scheduled-discovery {
+  /* `.main-page` raises this above the generic phone frame gutter in
+     polish/app-pages.css, so the reference 4px inset (card x=12 after the
+     panel's 8px margin) is not replaced by the 16px page gutter. */
+  .app-shell .scheduled-panel.main-page .ui-page-frame.scheduled-discovery {
     width: 100%;
     gap: 0;
     padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);
   }
-  #appShell .scheduled-discovery > .ui-page-sidebar-toggle {
+  .app-shell .scheduled-discovery > .ui-page-sidebar-toggle {
     align-self: flex-start;
     margin-block: 7px;
     margin-inline-start: calc(-1 * var(--ui-space-xs));
   }
-  #appShell .scheduled-discovery .scheduled-hero {
+  .app-shell .scheduled-discovery .scheduled-hero {
     gap: var(--ui-space-xs);
     max-width: none;
     margin: 28px auto 44px;
   }
-  #appShell .scheduled-discovery .scheduled-hero-icon {
+  .app-shell .scheduled-discovery .scheduled-hero-icon {
     margin-bottom: var(--ui-space-md);
     color: var(--ui-text-secondary);
   }
-  #appShell .scheduled-discovery .scheduled-hero h1 {
+  .app-shell .scheduled-discovery .scheduled-hero h1 {
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-medium);
     line-height: 26px;
   }
-  #appShell .scheduled-discovery .scheduled-recommendations {
+  .app-shell .scheduled-discovery .scheduled-recommendations {
     gap: 20px;
   }
-  #appShell .scheduled-discovery .scheduled-recommendation {
+  .app-shell .scheduled-discovery .scheduled-recommendation {
     min-height: 108px;
     padding: var(--ui-space-lg);
     border-radius: var(--ui-radius-composer-phone);
   }
-  #appShell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
+  .app-shell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
     white-space: normal;
     line-height: 1.5;
   }
-  #appShell .scheduled-discovery .scheduled-recommendation-copy strong {
+  .app-shell .scheduled-discovery .scheduled-recommendation-copy strong {
     font-weight: var(--ui-font-weight-medium);
   }
 
@@ -172,30 +175,30 @@
      under the header sits in one column inset ≈47px each side on a 393px
      phone (12vw, 16–48px); the header row keeps the drawer toggle at the
      screen edge while its "+" disc closes the column. */
-  html body.workspace-active #appShell .main-page .ui-page-frame.library-directory {
+  html body.workspace-active .app-shell .main-page .ui-page-frame.library-directory {
     --library-inset: clamp(16px, 12vw, 48px);
     padding-top: 0;
     padding-inline: var(--library-inset);
   }
-  body.workspace-active #appShell .library-directory [data-page-shell-body] {
+  body.workspace-active .app-shell .library-directory [data-page-shell-body] {
     gap: 0;
   }
-  body.workspace-active #appShell .library-directory .ui-page-header[data-page-header-variant] {
+  body.workspace-active .app-shell .library-directory .ui-page-header[data-page-header-variant] {
     gap: var(--ui-space-sm);
     min-height: 48px;
     margin: 0 0 14px calc(8px - var(--library-inset));
     padding-top: env(safe-area-inset-top, 0px);
   }
-  body.workspace-active #appShell .library-directory .ui-page-header .ui-page-heading h1 {
+  body.workspace-active .app-shell .library-directory .ui-page-header .ui-page-heading h1 {
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-medium);
     line-height: 28px;
   }
-  body.workspace-active #appShell .library-directory .ui-page-header .ui-page-actions {
+  body.workspace-active .app-shell .library-directory .ui-page-header .ui-page-actions {
     align-self: center;
   }
 
-  body.workspace-active #appShell .library-directory .library-search-pill {
+  body.workspace-active .app-shell .library-directory .library-search-pill {
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
     margin: 0;
@@ -211,7 +214,7 @@
      and scrolls sideways instead of clipping at the column. The right-edge
      mask is the "there is more" affordance; the inset end padding keeps the
      last chip clear of the fade at max scroll. */
-  body.workspace-active #appShell .library-directory .library-category-tabs.ui-page-tabs {
+  body.workspace-active .app-shell .library-directory .library-category-tabs.ui-page-tabs {
     display: flex;
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -227,11 +230,11 @@
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
   }
-  body.workspace-active #appShell .library-directory .library-category-tabs::-webkit-scrollbar {
+  body.workspace-active .app-shell .library-directory .library-category-tabs::-webkit-scrollbar {
     display: none;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-category-tabs
     [data-slot='toggle-group-item'] {
@@ -246,18 +249,18 @@
 
   /* Controls row: the grid/list pair left-aligned in the column (active one
      a filled 36px disc), the file-type filter quiet at the row's far end. */
-  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+  body.workspace-active .app-shell .library-directory .library-toolbar-controls {
     display: flex;
     align-items: center;
     gap: 0;
     width: 100%;
     margin: 28px 0 0;
   }
-  body.workspace-active #appShell .library-directory .library-view-switcher {
+  body.workspace-active .app-shell .library-directory .library-view-switcher {
     gap: 0;
     margin-inline-start: 0;
   }
-  body.workspace-active #appShell .library-directory .library-tool-btn {
+  body.workspace-active .app-shell .library-directory .library-tool-btn {
     display: grid;
     place-items: center;
     width: var(--ui-control-desktop);
@@ -269,23 +272,23 @@
   }
 
   /* Content below the controls. */
-  body.workspace-active #appShell .library-directory .library-list.ui-collection {
+  body.workspace-active .app-shell .library-directory .library-list.ui-collection {
     margin-top: 28px;
     overflow: visible;
     border: 0;
     border-radius: 0;
     background: transparent;
   }
-  body.workspace-active #appShell .library-directory .library-desktop-table-head {
+  body.workspace-active .app-shell .library-directory .library-desktop-table-head {
     display: none;
   }
-  body.workspace-active #appShell .library-list .ui-collection-body > * + * {
+  body.workspace-active .app-shell .library-list .ui-collection-body > * + * {
     border-top: 0;
   }
 
   /* List view (reference 2): 40×30 thumbnail, 16px title over a gray date,
      the owner chip, then ⋯; a hairline under every row. */
-  body.workspace-active #appShell .library-directory .library-row {
+  body.workspace-active .app-shell .library-directory .library-row {
     position: relative;
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) 20px 56px;
@@ -299,10 +302,10 @@
     border-radius: 0;
     background: transparent;
   }
-  body.workspace-active #appShell .library-directory .library-row:hover {
+  body.workspace-active .app-shell .library-directory .library-row:hover {
     background: transparent;
   }
-  body.workspace-active #appShell .library-directory .library-row .library-checkbox-label {
+  body.workspace-active .app-shell .library-directory .library-row .library-checkbox-label {
     position: absolute;
     left: 0;
     top: 50%;
@@ -316,12 +319,12 @@
     border-radius: var(--ui-radius-xs);
     opacity: 0;
   }
-  body.workspace-active #appShell .library-directory .library-row-selected .library-checkbox-label,
-  body.workspace-active #appShell .library-directory .library-checkbox-label:focus-within {
+  body.workspace-active .app-shell .library-directory .library-row-selected .library-checkbox-label,
+  body.workspace-active .app-shell .library-directory .library-checkbox-label:focus-within {
     opacity: 1;
     background: var(--ui-bg-surface);
   }
-  body.workspace-active #appShell .library-directory .library-row .library-file-icon {
+  body.workspace-active .app-shell .library-directory .library-row .library-file-icon {
     grid-column: 1;
     width: 40px;
     min-width: 40px;
@@ -332,16 +335,16 @@
     background: var(--ui-bg-selected);
     color: var(--ui-file-color, var(--ui-text-primary));
   }
-  body.workspace-active #appShell .library-directory .library-file-icon svg {
+  body.workspace-active .app-shell .library-directory .library-file-icon svg {
     width: 16px;
     height: 16px;
   }
-  body.workspace-active #appShell .library-directory .library-row .workspace-row-copy {
+  body.workspace-active .app-shell .library-directory .library-row .workspace-row-copy {
     grid-column: 2;
     min-width: 0;
     gap: 0;
   }
-  body.workspace-active #appShell .library-directory .library-row .library-item-name {
+  body.workspace-active .app-shell .library-directory .library-row .library-item-name {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -352,14 +355,14 @@
     font-weight: var(--ui-font-weight-regular);
     line-height: 22px;
   }
-  body.workspace-active #appShell .library-directory .library-row .library-mobile-meta {
+  body.workspace-active .app-shell .library-directory .library-row .library-mobile-meta {
     display: block;
     margin-top: 0;
     font-size: var(--ui-font-size-base-medium);
     line-height: 20px;
     color: var(--ui-text-secondary);
   }
-  body.workspace-active #appShell .library-directory .library-owner-chip {
+  body.workspace-active .app-shell .library-directory .library-owner-chip {
     display: grid;
     grid-column: 3;
     place-items: center;
@@ -371,17 +374,17 @@
     font-size: var(--ui-font-size-label);
     line-height: 1;
   }
-  body.workspace-active #appShell .library-directory .library-row .library-updated,
-  body.workspace-active #appShell .library-directory .library-row .library-size {
+  body.workspace-active .app-shell .library-directory .library-row .library-updated,
+  body.workspace-active .app-shell .library-directory .library-row .library-size {
     display: none;
   }
-  body.workspace-active #appShell .library-directory .library-row-actions {
+  body.workspace-active .app-shell .library-directory .library-row-actions {
     display: flex;
     grid-column: 4;
     justify-content: flex-end;
     margin-inline-end: -6px;
   }
-  body.workspace-active #appShell .library-directory .library-row-more-btn {
+  body.workspace-active .app-shell .library-directory .library-row-more-btn {
     display: grid;
     place-items: center;
     width: var(--ui-control-touch);
@@ -394,12 +397,12 @@
 
   /* Grid view (reference 1): one full-width rounded tile per item with a
      preview sheet inside, caption centered under the tile. */
-  body.workspace-active #appShell .library-directory .library-list.view-grid .ui-collection-body {
+  body.workspace-active .app-shell .library-directory .library-list.view-grid .ui-collection-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
-  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row {
+  body.workspace-active .app-shell .library-directory .library-list.view-grid .library-row {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
     gap: 0;
@@ -409,7 +412,7 @@
     border: 0;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-list.view-grid
     .library-row
@@ -424,7 +427,7 @@
     background: var(--ui-bg-selected);
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-list.view-grid
     .library-file-icon
@@ -433,7 +436,7 @@
     height: 36px;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-list.view-grid
     .library-row
@@ -444,17 +447,17 @@
     text-align: center;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-list.view-grid
     .library-row
     .library-item-name {
     text-align: center;
   }
-  body.workspace-active #appShell .library-directory .library-list.view-grid .library-owner-chip {
+  body.workspace-active .app-shell .library-directory .library-list.view-grid .library-owner-chip {
     display: none;
   }
-  body.workspace-active #appShell .library-directory .library-list.view-grid .library-row-actions {
+  body.workspace-active .app-shell .library-directory .library-list.view-grid .library-row-actions {
     position: absolute;
     top: var(--ui-space-sm);
     right: var(--ui-space-sm);
@@ -462,7 +465,7 @@
     margin: 0;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     .library-list.view-grid
     .library-row
@@ -473,23 +476,23 @@
   }
 
   /* Empty library: the reference's 「从模板开始」 section grammar. */
-  body.workspace-active #appShell .library-directory .library-empty {
+  body.workspace-active .app-shell .library-directory .library-empty {
     margin-top: 42px;
   }
-  body.workspace-active #appShell .library-directory .library-empty-label {
+  body.workspace-active .app-shell .library-directory .library-empty-label {
     margin: 0 0 11px;
     font-size: var(--ui-font-size-base-medium);
     line-height: 22px;
   }
-  body.workspace-active #appShell .library-directory .library-empty-card {
+  body.workspace-active .app-shell .library-directory .library-empty-card {
     aspect-ratio: 7 / 5;
   }
-  body.workspace-active #appShell .library-directory .library-empty-title {
+  body.workspace-active .app-shell .library-directory .library-empty-title {
     margin: 14px 0 0;
     font-size: var(--ui-font-size-md);
     line-height: 24px;
   }
-  body.workspace-active #appShell .library-directory .library-empty-desc {
+  body.workspace-active .app-shell .library-directory .library-empty-desc {
     margin: 2px 0 0;
     font-size: var(--ui-font-size-base-medium);
     line-height: 22px;
@@ -498,41 +501,41 @@
 
 @media (max-width: 359px) {
   /* Tighten only the action gaps, never the search field or touch targets. */
-  body.workspace-active #appShell .library-toolbar-controls {
+  body.workspace-active .app-shell .library-toolbar-controls {
     gap: 8px;
   }
-  body.workspace-active #appShell .library-chip {
+  body.workspace-active .app-shell .library-chip {
     padding-inline: 12px;
   }
-  body.workspace-active #appShell .library-chip:not(.active) {
+  body.workspace-active .app-shell .library-chip:not(.active) {
     padding-inline: 6px;
   }
 }
 
 @media (max-width: 768px) {
   /* Reference order: search, range tabs, then the view controls. */
-  body.workspace-active #appShell .library-directory [data-page-shell-body] > .library-toolbar {
+  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .library-toolbar {
     display: contents;
   }
-  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-header {
+  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .ui-page-header {
     order: 0;
   }
-  body.workspace-active #appShell .library-directory .library-search-pill {
+  body.workspace-active .app-shell .library-directory .library-search-pill {
     order: 1;
     flex: 0 0 auto;
     width: 100%;
   }
-  body.workspace-active #appShell .library-directory [data-page-shell-body] > .ui-page-tabs {
+  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .ui-page-tabs {
     order: 2;
     flex: 0 0 auto;
     justify-content: flex-start;
   }
-  body.workspace-active #appShell .library-directory .library-toolbar-controls {
+  body.workspace-active .app-shell .library-directory .library-toolbar-controls {
     order: 3;
     margin-inline-start: 0;
   }
   body.workspace-active
-    #appShell
+    .app-shell
     .library-directory
     [data-page-shell-body]
     > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {

@@ -9,7 +9,7 @@
     overflow-y: auto;
   }
 }
-/* .hidden variants on chat-mode siblings of #msgList - kept out
+/* .hidden variants on chat-mode siblings of .msg-list - kept out
    of layout so they stop claiming flex space inside .main-content
    when chat-view is active. */
 .topic-setup.hidden {
@@ -67,7 +67,7 @@
    pause to 48px: a display-size line needs more air beneath it than a label
    did, or the composer reads as attached to the words. */
 @media (min-width: 769px) {
-  #appShell #topicSetup .home-hero {
+  .app-shell #topicSetup .home-hero {
     width: min(100%, var(--ui-content-chat));
     margin: 0 auto 28px;
   }
@@ -75,21 +75,21 @@
 
 /* The static h1 is a first-paint placeholder only; the mounted hero
    replaces it. Keep its box but never flash the legacy typography. */
-#appShell #homeHero [data-greeting-static] {
+.app-shell #homeHero [data-greeting-static] {
   visibility: hidden;
 }
 
 /* A blank landing has no scroll region, so the conversation shell's bottom
    reserve must not create one. The mirror attribute is written by
    legacy/layoutStateMirror.ts. */
-:where(:root[data-topic-setup-open]) #appShell #mainInner {
+:where(:root[data-topic-setup-open]) .app-shell #mainInner {
   padding-bottom: 0;
 }
 
 /* Landing composition — the greeting and capsule share one centred column.
    Migrated from the retired restore/chat-surface.css. */
 @media (min-width: 769px) {
-  #appShell #topicSetup {
+  .app-shell #topicSetup {
     position: relative;
     isolation: isolate;
     display: flex;
@@ -107,7 +107,7 @@
     padding-bottom: calc(clamp(96px, 14vh, 176px) + var(--ui-safe-bottom));
     background: var(--ui-bg-page);
   }
-  #appShell #topicSetup .topic-title.greeting {
+  .app-shell #topicSetup .topic-title.greeting {
     max-width: min(100%, 620px);
     margin: 0 auto 10px;
     letter-spacing: -0.025em;
@@ -116,7 +116,7 @@
 }
 
 @media (max-width: 768px) {
-  #appShell .mobile-sidebar-status {
+  .app-shell .mobile-sidebar-status {
     display: none;
   }
 }

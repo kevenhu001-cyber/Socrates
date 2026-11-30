@@ -1,7 +1,7 @@
 /* Canonical phone shell. Measurements use the supplied 1200px screenshots
    at a 390px CSS viewport, excluding the browser's 306px chrome. */
 @media (max-width: 768px) {
-  #appShell .top-bar {
+  .app-shell .top-bar {
     position: relative;
     height: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
     min-height: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
@@ -11,8 +11,8 @@
     border: 0;
     background: var(--background);
   }
-  #appShell .top-bar-left,
-  #appShell .top-bar-right {
+  .app-shell .top-bar-left,
+  .app-shell .top-bar-right {
     gap: 8px;
   }
   body > #findBar {
@@ -22,7 +22,7 @@
     /* Mobile Safari zooms the viewport when focusing smaller form fields. */
     font-size: max(1rem, var(--ui-font-size-md));
   }
-  #appShell #sidebarOpenBtn {
+  .app-shell #sidebarOpenBtn {
     width: var(--ui-control-md);
     min-width: var(--ui-control-md);
     height: var(--ui-control-md);
@@ -33,22 +33,22 @@
     color: var(--ui-text-primary);
   }
   /* Main header actions share primary ink; only secondary metadata is muted. */
-  #appShell #sidebarOpenBtn svg {
+  .app-shell #sidebarOpenBtn svg {
     width: 20px;
     height: 20px;
   }
-  #appShell .top-bar-left,
-  #appShell .top-bar-right {
+  .app-shell .top-bar-left,
+  .app-shell .top-bar-right {
     --ui-ink-secondary: var(--ui-text-primary);
   }
-  #appShell .mobile-newchat-btn {
+  .app-shell .mobile-newchat-btn {
     color: var(--ui-text-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
   /* The same React mode control serves desktop and phone. */
-  #appShell .top-mode-switch {
+  .app-shell .top-mode-switch {
     display: inline-flex;
     top: calc(50% + env(safe-area-inset-top, 0px) / 2);
     /* Reference mode switch tones: track / thumb are the field steps, the
@@ -58,28 +58,28 @@
   }
   /* 2026-11-29 reference (dark): track #1b1b1b, selected segment #222 —
      one step lighter than the 11-26 estimate on both. */
-  [data-mode='dark'] #appShell .top-mode-switch {
+  [data-mode='dark'] .app-shell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-nav);
     --ui-fill: var(--ui-bg-field);
     --ui-card: var(--ui-bg-ask);
   }
-  [data-mode='light'] #appShell .top-mode-switch {
+  [data-mode='light'] .app-shell .top-mode-switch {
     --ui-ink-secondary: var(--ui-text-secondary);
   }
   /* Mode tabs carry the phone touch rung as an invisible hit area: the 36px
      visual track is the reference, and a transparent ::before extends each
      segment to 44px so taps at the edge still land on the control. The
      anchor needs the button itself positioned; the track is a sibling. */
-  #appShell .top-mode-switch [role='tab'] {
+  .app-shell .top-mode-switch [role='tab'] {
     position: relative;
   }
-  #appShell .top-mode-switch [role='tab']::before {
+  .app-shell .top-mode-switch [role='tab']::before {
     content: '';
     position: absolute;
     inset: -4px 0;
     pointer-events: auto;
   }
-  body:not([data-conversation-active='true']) #appShell .mobile-newchat-btn {
+  body:not([data-conversation-active='true']) .app-shell .mobile-newchat-btn {
     display: none;
   }
   /* Keep the header in flow, but overlap its reserved height with the
@@ -88,7 +88,7 @@
      under it, and a see-through bar lets that text show between the title and
      the trailing actions. */
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .top-bar {
     --ui-phone-header-bg: var(--ui-bg-page);
     --ui-phone-drawer-size: var(--ui-hit-area);
@@ -98,34 +98,34 @@
     pointer-events: none;
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .top-bar
     :is(button, a, [role='button']) {
     pointer-events: auto;
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .top-bar-right {
     gap: 0;
     background: transparent;
     border: 0;
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .top-bar-right:empty {
     display: none;
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
-    #appShell
+    .app-shell
     .mobile-newchat-btn {
     margin-inline-start: 4px;
     background: transparent;
   }
-  #appShell .main-content,
-  #appShell .main-inner {
+  .app-shell .main-content,
+  .app-shell .main-inner {
     padding: 0;
   }
-  #appShell #topicSetup {
+  .app-shell #topicSetup {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -139,7 +139,7 @@
       calc(var(--ui-mobile-bottom) + var(--keyboard-inset, 0px));
     overflow: hidden;
   }
-  #appShell #topicSetup .home-hero {
+  .app-shell #topicSetup .home-hero {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -158,20 +158,20 @@
      button and the centred mode switch — it used to paint straight through
      the switch. The tutor stage is still announced by the pill's status role
      on wider screens and by the conversation itself on phones. */
-  body.workspace-active #appShell .mobile-newchat-btn {
+  body.workspace-active .app-shell .mobile-newchat-btn {
     display: none;
   }
   /* Equal side reserves keep the title centred on the viewport, not on
      the leftover space between asymmetrical action groups. */
-  body[data-conversation-active='true'] #appShell .top-bar-left {
+  body[data-conversation-active='true'] .app-shell .top-bar-left {
     flex: 0 0 auto;
     min-width: 0;
     gap: 0;
   }
-  body[data-conversation-active='true'] #appShell .top-bar-right {
+  body[data-conversation-active='true'] .app-shell .top-bar-right {
     margin-inline-start: auto;
   }
-  #appShell .top-conversation-title {
+  .app-shell .top-conversation-title {
     position: absolute;
     inset-inline-start: 50%;
     top: calc(50% + env(safe-area-inset-top, 0px) / 2);
@@ -202,21 +202,21 @@
     line-height: 24px;
     text-align: center;
   }
-  body.workspace-active #appShell .top-conversation-title {
+  body.workspace-active .app-shell .top-conversation-title {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
-  [data-mode='dark'] #appShell,
-  [data-mode='dark'] #appShell :is(.main-content, .main-bg) {
+  [data-mode='dark'] .app-shell,
+  [data-mode='dark'] .app-shell :is(.main-content, .main-bg) {
     background: var(--ui-bg-page);
   }
-  [data-mode='dark'] #appShell .top-bar {
+  [data-mode='dark'] .app-shell .top-bar {
     background: var(--ui-phone-header-bg, var(--ui-bg-page));
   }
 
-  #appShell :is(.main, .main-content, .main-bg) {
+  .app-shell :is(.main, .main-content, .main-bg) {
     background-color: var(--ui-bg-page);
   }
 }
@@ -237,7 +237,7 @@
       [data-keyboard-phase='open'],
       [data-keyboard-phase='closing']
     )
-    #appShell
+    .app-shell
     #topicSetup
     .home-hero {
     margin-block-end: 0;
@@ -255,7 +255,7 @@
       [data-main-view='pluginsPanel'],
       [data-main-view='scheduledPanel']
     )
-    #appShell
+    .app-shell
     #topBar {
     display: none;
   }

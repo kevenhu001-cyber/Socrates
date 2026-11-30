@@ -18,13 +18,13 @@
    The boot IIFE flips data-boot-state to "auth" or "app" once /me
    resolves, which then reveals the correct view via these rules. */
 html[data-boot-state='checking'] #authGate,
-html[data-boot-state='checking'] #appShell {
+html[data-boot-state='checking'] .app-shell {
   display: none !important;
 }
 html[data-boot-state='app'] #authGate {
   display: none !important;
 }
-html[data-boot-state='auth'] #appShell {
+html[data-boot-state='auth'] .app-shell {
   display: none !important;
 }
 /* Pre-boot loading shell uses the same flat page color as auth. */

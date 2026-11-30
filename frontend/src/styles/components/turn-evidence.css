@@ -1,5 +1,5 @@
 /* Evidence is owned by the assistant turn; all colors inherit theme tokens. */
-#appShell #msgList .turn-evidence a[href^='#socrates-citation-'],
+.app-shell .msg-list .turn-evidence a[href^='#socrates-citation-'],
 .turn-evidence a[href^='#socrates-citation-'] {
   display: inline-flex;
   align-items: center;
@@ -34,7 +34,7 @@
   justify-content: center;
   padding: 0 7px;
 }
-#appShell #msgList .turn-evidence a[href^='#socrates-citation-'][data-citation-merged='1'],
+.app-shell .msg-list .turn-evidence a[href^='#socrates-citation-'][data-citation-merged='1'],
 .turn-evidence a[href^='#socrates-citation-'][data-citation-merged='1'] {
   display: none;
 }
@@ -71,9 +71,9 @@
   flex: none;
   color: var(--ui-text-tertiary);
 }
-#appShell #msgList .turn-evidence a[href^='#socrates-citation-']:hover,
-#appShell #msgList .turn-evidence a[href^='#socrates-citation-']:focus,
-#appShell #msgList .turn-evidence a[href^='#socrates-citation-']:focus-visible,
+.app-shell .msg-list .turn-evidence a[href^='#socrates-citation-']:hover,
+.app-shell .msg-list .turn-evidence a[href^='#socrates-citation-']:focus,
+.app-shell .msg-list .turn-evidence a[href^='#socrates-citation-']:focus-visible,
 .turn-evidence a[href^='#socrates-citation-']:hover,
 .turn-evidence a[href^='#socrates-citation-']:focus-visible {
   color: var(--foreground);

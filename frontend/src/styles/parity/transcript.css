@@ -224,7 +224,7 @@
  */
 
 @media (min-width: 769px) {
-  #appShell #msgList {
+  .app-shell .msg-list {
     /* --ui-text-body already carries --app-type-scale (tokens.css), so
        multiplying here would scale the prose twice. */
     --prose-size: var(--ui-text-body);
@@ -243,23 +243,23 @@
   }
 
   /* ── Turns ───────────────────────────────────────────────────────────── */
-  #appShell #msgList > .msg {
+  .app-shell .msg-list > .msg {
     box-sizing: border-box;
     width: 100%;
     margin: 0;
     padding: 0;
   }
-  #appShell #msgList > .msg.user {
+  .app-shell .msg-list > .msg.user {
     align-items: flex-end;
   }
-  #appShell #msgList > .msg + .msg {
+  .app-shell .msg-list > .msg + .msg {
     margin-top: 24px;
   }
-  #appShell #msgList > .msg.assistant + .msg.user {
+  .app-shell .msg-list > .msg.assistant + .msg.user {
     margin-top: 40px;
   }
 
-  #appShell #msgList .msg-body {
+  .app-shell .msg-list .msg-body {
     color: var(--ui-text-prose);
     font-family: var(--font-sans);
     font-size: var(--prose-size);
@@ -269,7 +269,7 @@
   }
 
   /* User bubble */
-  #appShell #msgList .msg.user .msg-body {
+  .app-shell .msg-list .msg.user .msg-body {
     color: var(--ui-text-primary);
     max-width: 70%;
     padding: 10px 20px;
@@ -279,87 +279,87 @@
     background: var(--ui-bg-bubble);
     box-shadow: var(--ui-bubble-shadow);
   }
-  #appShell #msgList .msg.user .msg-body p {
+  .app-shell .msg-list .msg.user .msg-body p {
     margin: 0;
   }
 
   /* ── Prose (assistant) ───────────────────────────────────────────────── */
-  #appShell #msgList .msg.assistant .msg-body {
+  .app-shell .msg-list .msg.assistant .msg-body {
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     :where(p, ul, ol, pre, table, blockquote, .code-block-header, .code-block-wrap):first-child,
-  #appShell #msgList .msg-body > :first-child > :where(h1, h2, h3, h4, p):first-child {
+  .app-shell .msg-list .msg-body > :first-child > :where(h1, h2, h3, h4, p):first-child {
     margin-top: 0;
   }
-  #appShell #msgList .msg-body p {
+  .app-shell .msg-list .msg-body p {
     margin: 0 0 var(--msg-para-gap);
   }
-  #appShell #msgList .msg-body p:last-child {
+  .app-shell .msg-list .msg-body p:last-child {
     margin-bottom: 0;
   }
-  #appShell #msgList .msg-body strong {
+  .app-shell .msg-list .msg-body strong {
     font-weight: var(--ui-font-weight-semibold);
   }
   /* Apps SDK Markdown hierarchy, adapted to the conversation text scale. */
-  #appShell #msgList .msg-body :where(h1, h2, h3, h4) {
+  .app-shell .msg-list .msg-body :where(h1, h2, h3, h4) {
     color: var(--ui-text-primary);
     font-family: var(--font-sans);
     font-weight: var(--ui-font-weight-medium);
     letter-spacing: -0.01em;
   }
-  #appShell #msgList .msg-body :where(h1, h2, h3, h4):not(:where(.intui *, .intui-openui *)) {
+  .app-shell .msg-list .msg-body :where(h1, h2, h3, h4):not(:where(.intui *, .intui-openui *)) {
     font-weight: var(--ui-font-weight-semibold);
   }
-  #appShell #msgList .msg-body h1:not(.sc-rich *) {
+  .app-shell .msg-list .msg-body h1:not(.sc-rich *) {
     margin: 32px 0 14px;
     font-size: var(--ui-font-size-xxl);
     line-height: 1.33;
   }
-  #appShell #msgList .msg-body h2:not(.sc-rich *) {
+  .app-shell .msg-list .msg-body h2:not(.sc-rich *) {
     margin: 28px 0 12px;
     font-size: var(--ui-font-size-xl);
     line-height: 1.4;
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     h3:not(.sc-rich *):not(:where(.visualization-card *, .viz-state-skeleton *)) {
     margin: 20px 0 10px;
     font-size: var(--ui-font-size-lg);
     line-height: 1.4;
   }
-  #appShell #msgList .msg-body h4:not(.sc-rich *) {
+  .app-shell .msg-list .msg-body h4:not(.sc-rich *) {
     margin: 20px 0 6px;
     font-size: var(--prose-size);
     line-height: var(--prose-line);
   }
-  #appShell #msgList .msg-body :where(ul, ol) {
+  .app-shell .msg-list .msg-body :where(ul, ol) {
     margin: 0 0 12px;
     padding-inline-start: 1.625em;
   }
-  #appShell #msgList .msg-body li {
+  .app-shell .msg-list .msg-body li {
     margin: 0 0 8px;
     padding-inline-start: 0.25em;
   }
-  #appShell #msgList .msg-body li > :where(ul, ol) {
+  .app-shell .msg-list .msg-body li > :where(ul, ol) {
     margin: 4px 0 0;
   }
-  #appShell #msgList .msg-body li::marker {
+  .app-shell .msg-list .msg-body li::marker {
     color: var(--ui-text-secondary);
   }
-  #appShell #msgList .msg-body hr {
+  .app-shell .msg-list .msg-body hr {
     height: 0;
     margin: 24px 0;
     border: 0;
     border-top: 1px solid var(--border);
   }
-  #appShell #msgList .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']) {
+  .app-shell .msg-list .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']) {
     color: inherit;
     font-weight: var(--ui-font-weight-medium);
     text-decoration: underline;
@@ -367,10 +367,10 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
-  #appShell #msgList .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']):hover {
+  .app-shell .msg-list .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']):hover {
     text-decoration-color: currentColor;
   }
-  #appShell #msgList .msg-body blockquote {
+  .app-shell .msg-list .msg-body blockquote {
     margin: 0 0 var(--msg-para-gap);
     /* A hairline rule and muted ink — no fill, so a quote reads as an
        aside in the prose rather than as a second card. */
@@ -382,7 +382,7 @@
     color: var(--ui-text-secondary);
     font-style: normal;
   }
-  #appShell #msgList .msg-body blockquote p {
+  .app-shell .msg-list .msg-body blockquote p {
     color: inherit;
     font-style: normal;
   }
@@ -390,7 +390,7 @@
   /* Inline code & badges (Image 2 reference): one quiet chip. No border and
      a 1px/4px pad keep the text flow intact; the old 2px/6px + hairline read
      as a separate box and pushed punctuation away on narrow screens. */
-  #appShell #msgList .msg-body :not(pre) > code {
+  .app-shell .msg-list .msg-body :not(pre) > code {
     padding: 1px 4px;
     border-radius: var(--ui-radius-xs);
     background: var(--ui-bg-chip);
@@ -401,8 +401,8 @@
   }
 
   /* Action buttons in assistant messages (e.g. "继续下一批" blue pill button) */
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     button:not(
       .code-block-copy,
@@ -430,8 +430,8 @@
       background-color var(--ui-duration-fast) ease,
       transform var(--ui-duration-fast) ease;
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     button:not(
       .code-block-copy,
@@ -444,8 +444,8 @@
     ):hover {
     background: color-mix(in srgb, var(--ui-action) 88%, white);
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     button:not(
       .code-block-copy,
@@ -458,8 +458,8 @@
     ):active {
     transform: scale(0.98);
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     button:not(
       .code-block-copy,
@@ -474,11 +474,11 @@
   }
 
   /* ── Code blocks: one rounded card, sticky label + copy header ───────── */
-  #appShell #msgList .msg-body .code-block-wrap {
+  .app-shell .msg-list .msg-body .code-block-wrap {
     position: relative;
     margin: 0 0 16px;
   }
-  #appShell #msgList .msg-body .code-block-header {
+  .app-shell .msg-list .msg-body .code-block-header {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -499,7 +499,7 @@
     line-height: 16px;
     opacity: 1;
   }
-  #appShell #msgList .msg-body .code-block-header-lang {
+  .app-shell .msg-list .msg-body .code-block-header-lang {
     margin-right: auto;
     color: inherit;
     font-family: var(--font-sans);
@@ -510,7 +510,7 @@
     text-transform: none;
     letter-spacing: normal;
   }
-  #appShell #msgList .msg-body pre:not(.tool-inline-detail-value, .viz-code-pane) {
+  .app-shell .msg-list .msg-body pre:not(.tool-inline-detail-value, .viz-code-pane) {
     margin: 0 0 16px;
     padding: 14px 16px;
     max-width: 100%;
@@ -524,13 +524,13 @@
     font-size: calc(14px * var(--app-type-scale));
     line-height: 1.5;
   }
-  #appShell #msgList .msg-body .code-block-header + pre {
+  .app-shell .msg-list .msg-body .code-block-header + pre {
     margin-bottom: 0;
     padding-top: 14px;
     border-top: 0;
     border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg);
   }
-  #appShell #msgList .msg-body pre code {
+  .app-shell .msg-list .msg-body pre code {
     padding: 0;
     background: transparent;
     color: inherit;
@@ -538,10 +538,10 @@
   }
 
   /* ── Tables: unified design system contract with fallback for legacy un-wrapped tables ── */
-  #appShell #msgList .msg-body .ds-table-wrap {
+  .app-shell .msg-list .msg-body .ds-table-wrap {
     margin: 14px 0 16px;
   }
-  #appShell #msgList .msg-body table:not(.ds-table):not(.intui-table) {
+  .app-shell .msg-list .msg-body table:not(.ds-table):not(.intui-table) {
     width: auto;
     min-width: 50%;
     max-width: 100%;
@@ -551,7 +551,7 @@
     font-size: calc(14px * var(--app-type-scale));
     line-height: 1.5;
   }
-  #appShell #msgList .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
+  .app-shell .msg-list .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
     padding: 8px 16px 8px 0;
     border: 0;
     border-bottom: 1px solid var(--ui-border-subtle);
@@ -560,17 +560,17 @@
     text-align: left;
     vertical-align: top;
   }
-  #appShell #msgList .msg-body th:not(.ds-table th):not(.intui-table th) {
+  .app-shell .msg-list .msg-body th:not(.ds-table th):not(.intui-table th) {
     border-bottom-color: var(--ui-border-strong);
     font-weight: var(--ui-font-weight-semibold);
   }
-  #appShell #msgList .msg-body tr:last-child td:not(.ds-table *):not(.intui-table *) {
+  .app-shell .msg-list .msg-body tr:last-child td:not(.ds-table *):not(.intui-table *) {
     border-bottom: 0;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell #msgList {
+  .app-shell .msg-list {
     /* Keep the last message above the composited bottom fade so the mask
        softens the hand-off to the composer without hiding the final lines. */
     padding-bottom: max(72px, env(safe-area-inset-bottom));
@@ -578,11 +578,11 @@
   }
 }
 
-/* Phones clip horizontal overflow on the transcript (#msgList is
+/* Phones clip horizontal overflow on the transcript (.msg-list is
    `overflow-x: hidden`), so legacy un-wrapped tables need a fallback scroll rule.
    Unified `.ds-table-wrap` already manages its own scroll container on all screen widths. */
 @media (max-width: 768px) {
-  #appShell #msgList .msg-body table:not(.ds-table):not(.intui-table) {
+  .app-shell .msg-list .msg-body table:not(.ds-table):not(.intui-table) {
     display: block;
     width: max-content;
     max-width: 100%;
@@ -638,7 +638,7 @@
  * cue at all. The ring is composed onto the menu shadow rather than
  * replacing it: the chip keeps its elevation and gains the inset ring, so
  * nothing about its box changes when it takes focus. */
-#appShell .new-reply-pill:focus-visible {
+.app-shell .new-reply-pill:focus-visible {
   box-shadow: var(--ui-shadow-menu), var(--ui-focus-shadow);
 }
 
@@ -647,12 +647,12 @@
    pastel tokens measure 1.9–3.0:1, so light mode re-maps the token classes
    onto the active palette's semantic roles. Dark mode keeps the bundled
    theme; neither branch flattens syntax to ink. */
-html[data-mode='light'] #appShell .msg-body :is(pre code.hljs, code.hljs) {
+html[data-mode='light'] .app-shell .msg-body :is(pre code.hljs, code.hljs) {
   background: transparent;
   color: var(--ui-text-primary);
 }
 html[data-mode='light']
-  #appShell
+  .app-shell
   .msg-body
   .hljs
   :is(
@@ -667,14 +667,14 @@ html[data-mode='light']
   font-weight: var(--ui-font-weight-semibold);
 }
 html[data-mode='light']
-  #appShell
+  .app-shell
   .msg-body
   .hljs
   :is(.hljs-string, .hljs-regexp, .hljs-symbol, .hljs-bullet, .hljs-addition, .hljs-attribute) {
   color: var(--ui-success);
 }
 html[data-mode='light']
-  #appShell
+  .app-shell
   .msg-body
   .hljs
   :is(
@@ -692,23 +692,23 @@ html[data-mode='light']
   color: var(--ui-warning);
 }
 html[data-mode='light']
-  #appShell
+  .app-shell
   .msg-body
   .hljs
   :is(.hljs-title, .hljs-section, .hljs-name, .hljs-function, .hljs-params) {
   color: var(--ui-brand-accent);
 }
-html[data-mode='light'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+html[data-mode='light'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote, .hljs-meta) {
   color: var(--ui-text-tertiary);
   font-style: italic;
 }
-html[data-mode='light'] #appShell .msg-body .hljs :is(.hljs-deletion, .hljs-tag) {
+html[data-mode='light'] .app-shell .msg-body .hljs :is(.hljs-deletion, .hljs-tag) {
   color: var(--ui-danger);
 }
 /* atom-one-dark's comment grey (#5c6370) drops to 2.7:1 on the app's
    #1f1f1f code sheet; keep the bundled palette but lift comments onto the
    theme's tertiary ink, as the pre-R1 ramp did. */
-html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote) {
+html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote) {
   color: var(--ui-text-tertiary);
   font-style: italic;
 }
@@ -720,7 +720,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   /* The fade mask is a separate composited layer. Do not pay for it while the
      transcript rests at the top or the bottom; messageScroll.ts sets this
      attribute only when one of the two fades is non-zero. */
-  #appShell #msgList[data-scroll-fade='true'] {
+  .app-shell .msg-list[data-scroll-fade='true'] {
     --transcript-edge-mask: linear-gradient(
       to bottom,
       transparent 0%,
@@ -749,7 +749,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 /* User bubble: slightly narrower + tighter pad; the radius comes from
    parity/transcript.css's --ui-radius-bubble role. */
 @media (max-width: 768px) {
-  #appShell #msgList .msg.user .msg-body {
+  .app-shell .msg-list .msg.user .msg-body {
     max-width: min(85%, 560px);
     padding: 10px 16px;
   }
@@ -760,7 +760,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    (themes.css --ui-bg-code / --ui-bg-code-header / --ui-border-code) instead
    of dropping a black slab into the white phone transcript. */
 @media (max-width: 768px) {
-  #appShell#appShell .msg-body .code-block-header {
+  .app-shell .msg-body .code-block-header {
     min-height: 48px;
     height: auto;
     padding: 2px 6px 2px 14px;
@@ -781,14 +781,14 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
     opacity: 1;
   }
 
-  #appShell#appShell .msg-body .code-block-header-lang {
+  .app-shell .msg-body .code-block-header-lang {
     color: var(--ui-text-secondary);
     font-family: var(--font-sans);
     font-weight: var(--ui-font-weight-medium);
     text-transform: none;
   }
 
-  #appShell#appShell .msg-body pre:not(.tool-inline-detail-value, .viz-code-pane) {
+  .app-shell .msg-body pre:not(.tool-inline-detail-value, .viz-code-pane) {
     border-radius: var(--ui-radius-lg);
     border: 1px solid var(--ui-border-code);
     background: var(--ui-bg-code);
@@ -801,7 +801,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
     line-height: 1.5;
   }
 
-  #appShell#appShell .msg-body .code-block-header + pre {
+  .app-shell .msg-body .code-block-header + pre {
     border-top: none;
     border-top-left-radius: 0;
     border-top-right-radius: 0;
@@ -810,13 +810,13 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
     margin-top: 0;
   }
 
-  #appShell .msg-body :not(pre) > code {
+  .app-shell .msg-body :not(pre) > code {
     background: var(--ui-bg-chip);
     border-radius: var(--ui-radius-xs);
     padding: 1px 0.3em;
   }
 
-  #appShell#appShell .msg-body pre code {
+  .app-shell .msg-body pre code {
     background: transparent;
     color: inherit;
     padding: 0;
@@ -828,12 +828,12 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    two text actions in the lower-right corner. The editor replaces the
    bubble, so the host sits outside `.msg-body` and no bubble paint leaks
    around the field. */
-#appShell .msg.user .msg-edit-host {
+.app-shell .msg.user .msg-edit-host {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 }
-#appShell .msg-edit-wrap {
+.app-shell .msg-edit-wrap {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -843,7 +843,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   background: var(--ui-bg-bubble);
   box-sizing: border-box;
 }
-#appShell .msg-edit-area {
+.app-shell .msg-edit-area {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -867,14 +867,14 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   box-shadow: none;
   box-sizing: border-box;
 }
-#appShell .msg-edit-actions {
+.app-shell .msg-edit-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin: 6px 10px 10px;
 }
-#appShell .msg-edit-btn {
+.app-shell .msg-edit-btn {
   min-width: 58px;
   height: var(--ui-control-sm);
   padding: 0 14px;
@@ -883,24 +883,24 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   line-height: 22px;
   font-weight: var(--ui-font-weight-medium);
 }
-#appShell .msg-edit-cancel {
+.app-shell .msg-edit-cancel {
   border-color: var(--ui-border-default);
   background: transparent;
   color: var(--ui-text-primary);
   font-weight: var(--ui-font-weight-regular);
 }
-#appShell .msg-edit-cancel:hover:not(:disabled) {
+.app-shell .msg-edit-cancel:hover:not(:disabled) {
   background: var(--ui-bg-hover-ghost);
 }
-#appShell .msg-edit-submit {
+.app-shell .msg-edit-submit {
   border: none;
   background: var(--ui-accent-action);
   color: var(--ui-on-action);
 }
-#appShell .msg-edit-submit:hover:not(:disabled) {
+.app-shell .msg-edit-submit:hover:not(:disabled) {
   filter: brightness(1.1);
 }
-#appShell .msg-edit-submit:disabled {
+.app-shell .msg-edit-submit:disabled {
   opacity: 0.45;
   cursor: not-allowed;
   /* The primitive disables pointer events; keep the not-allowed cursor on
@@ -940,21 +940,21 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 /* Opacity-only fade: a bouncy curve overshoots opacity, which reads as a
    brief hold before the bubble settles. The send glide already supplies the
    motion, so the fade decelerates on the house ease-out curve. */
-#appShell .msg.user[data-bubble-arriving] {
+.app-shell .msg.user[data-bubble-arriving] {
   animation: msgUserIn var(--bubble-fade-duration, 220ms) var(--ui-ease-out) both;
 }
 
-#appShell .msg.assistant:not([data-stream-settled]) {
+.app-shell .msg.assistant:not([data-stream-settled]) {
   animation: msgIn var(--ui-duration-fast) var(--ui-ease-out) both;
 }
 
-#appShell .msg.assistant[data-stream-settled] {
+.app-shell .msg.assistant[data-stream-settled] {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #appShell .msg.user[data-bubble-arriving],
-  #appShell .msg.assistant:not([data-stream-settled]) {
+  .app-shell .msg.user[data-bubble-arriving],
+  .app-shell .msg.assistant:not([data-stream-settled]) {
     animation: none;
   }
 }
@@ -969,7 +969,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    the message to a second bubble/card renderer. This explicit selector also
    neutralizes compatibility rules that used to style tool-bearing assistant
    bodies differently from plain answers. */
-#appShell #msgList .msg.assistant .msg-body.is-declarative.turn-surface {
+.app-shell .msg-list .msg.assistant .msg-body.is-declarative.turn-surface {
   box-sizing: border-box;
   min-width: 0;
   margin: 0;
@@ -980,19 +980,19 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   box-shadow: none;
   color: var(--ui-text-primary);
 }
-#appShell #msgList .msg.assistant .msg-body.is-declarative.turn-surface .turn-surface-status {
+.app-shell .msg-list .msg.assistant .msg-body.is-declarative.turn-surface .turn-surface-status {
   width: 100%;
   box-sizing: border-box;
 }
-#appShell #msgList .msg.assistant .msg-body.is-declarative.turn-surface[data-turn-state='live'] {
+.app-shell .msg-list .msg.assistant .msg-body.is-declarative.turn-surface[data-turn-state='live'] {
   content-visibility: visible;
 }
 
 @media (max-width: 768px) {
-  #appShell .msg-body p {
+  .app-shell .msg-body p {
     margin-bottom: var(--msg-para-gap);
   }
-  #appShell .msg-body p:last-child {
+  .app-shell .msg-body p:last-child {
     margin-bottom: 0;
   }
 }
@@ -1000,12 +1000,15 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    wrapper. A block's last paragraph still needs the ordinary paragraph gap
    when another visible block follows it. The final block has no trailing gap,
    including an answer ending in a blank line (an empty tail follows it). */
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
   > p:last-child,
-#appShell .msg-body .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last]) > p:last-child {
+.app-shell
+  .msg-body
+  .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
+  > p:last-child {
   margin-bottom: var(--msg-para-gap);
 }
 
@@ -1015,7 +1018,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    together, slower while upstream is stalled (`is-starved`), fading out as
    the turn settles. It is the one dot the transcript allows. Transform and
    opacity only — never touches text layout; still under reduced motion. */
-#appShell .stream-cursor {
+.app-shell .stream-cursor {
   display: inline-block;
   position: relative;
   width: 8px;
@@ -1024,7 +1027,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   vertical-align: 1px;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
-#appShell .stream-cursor::before {
+.app-shell .stream-cursor::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1033,10 +1036,10 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   transform-origin: center;
   animation: streamCursorBreathe var(--ui-duration-pulse) ease-in-out infinite;
 }
-#appShell .stream-cursor.is-starved::before {
+.app-shell .stream-cursor.is-starved::before {
   animation-duration: var(--ui-duration-pulse-slow);
 }
-#appShell .stream-cursor.is-settling {
+.app-shell .stream-cursor.is-settling {
   opacity: 0;
   pointer-events: none;
 }
@@ -1046,13 +1049,13 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    hangs in the toolbar row instead — that row is laid out, just transparent,
    while streaming — so the toolbar fades in where the dot was and the turn's
    height does not change. */
-#appShell :is(.msg-body, .turn-evidence) > .stream-cursor {
+.app-shell :is(.msg-body, .turn-evidence) > .stream-cursor {
   display: block;
   width: 8px;
   height: 0;
   margin-left: 0;
 }
-#appShell :is(.msg-body, .turn-evidence) > .stream-cursor::before {
+.app-shell :is(.msg-body, .turn-evidence) > .stream-cursor::before {
   inset: auto;
   top: 10px;
   left: 0;
@@ -1071,7 +1074,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #appShell .stream-cursor::before {
+  .app-shell .stream-cursor::before {
     animation: none;
     opacity: 0.85;
     transform: none;
@@ -1079,7 +1082,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 }
 
 /* AI streaming output — progressive gradient reveal */
-#appShell .tool-run-prose.is-live.is-tail {
+.app-shell .tool-run-prose.is-live.is-tail {
   position: relative;
   --stream-tail-mask: linear-gradient(
     180deg,
@@ -1093,7 +1096,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 /* Playback owns prose reveal. Newly mounted tails must not fade in again as
    paragraphs settle; only the independent cursor carries an animation. */
 @media (prefers-reduced-motion: reduce) {
-  #appShell .tool-run-prose.is-live.is-tail {
+  .app-shell .tool-run-prose.is-live.is-tail {
     -webkit-mask-image: none;
     mask-image: none;
   }
@@ -1102,7 +1105,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 /* Scroll-to-bottom (reference): a 36px circle on the canvas with a hairline
    ring and a 20px down arrow, centred above the composer. The "New reply"
    label stays as visually hidden text; the host's aria-label names it. */
-#appShell .new-reply-pill {
+.app-shell .new-reply-pill {
   display: grid;
   place-items: center;
   left: 0;
@@ -1121,20 +1124,20 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
     transform var(--ui-duration-overlay) var(--ui-ease-spring-gentle, cubic-bezier(0.16, 1, 0.3, 1)),
     background var(--ui-duration-hover) ease;
 }
-#appShell .new-reply-pill-glyph {
+.app-shell .new-reply-pill-glyph {
   display: block;
   width: 20px;
   height: 20px;
 }
 
-#appShell .new-reply-pill:hover {
+.app-shell .new-reply-pill:hover {
   background: var(--ui-bg-hover);
   box-shadow: var(--ui-shadow-menu);
   filter: none;
   transform: none;
 }
 
-#appShell .new-reply-pill:active {
+.app-shell .new-reply-pill:active {
   transform: translateY(0);
 }
 
@@ -1142,7 +1145,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    colour itself, and the error variant with a 12% red wash that let the
    transcript show through the text. Both now sit on the raised overlay
    surface like every other floating card. */
-#appShell .msg-toast,
+.app-shell .msg-toast,
 .msg-toast {
   border-radius: var(--ui-radius-lg);
   border-color: var(--ui-border-subtle);
@@ -1174,14 +1177,14 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    not a page transition. Cursor-out and toolbar-in use the same fast token
    instead of stacking 150/180/300 ms clocks. */
 @media (prefers-reduced-motion: reduce) {
-  #appShell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar) {
+  .app-shell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar) {
     transition: none;
   }
 }
 
 /* Find in session mounts by toggling `display`, so an entrance is the only
    cue available; a 2px drop on the fast clock matches the toolbar's fade. */
-#appShell .find-bar:not(.hidden) {
+.app-shell .find-bar:not(.hidden) {
   animation: findBarIn var(--ui-duration-fast) var(--ui-ease-out) both;
 }
 
@@ -1197,20 +1200,20 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #appShell .find-bar:not(.hidden) {
+  .app-shell .find-bar:not(.hidden) {
     animation: none;
   }
 }
 
 /* Compact code chrome belongs to the transcript, not the primary message
    action styling. Keep both actions accessible without a wide label on phones. */
-#appShell .msg-body .code-block-actions {
+.app-shell .msg-body .code-block-actions {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   gap: 2px;
 }
-#appShell .msg-body .code-block-actions > button {
+.app-shell .msg-body .code-block-actions > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1218,34 +1221,34 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   box-shadow: none;
   color: var(--ui-text-primary);
 }
-#appShell .msg-body .code-block-actions > button:hover {
+.app-shell .msg-body .code-block-actions > button:hover {
   color: var(--ui-text-primary);
 }
 @media (max-width: 768px) {
-  #appShell .msg-body .code-block-actions > button {
+  .app-shell .msg-body .code-block-actions > button {
     width: var(--ui-control-touch);
     min-width: var(--ui-control-touch);
     height: var(--ui-control-touch);
     padding: 0;
   }
-  #appShell .msg-body .code-block-copy-label {
+  .app-shell .msg-body .code-block-copy-label {
     display: none;
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .msg.user .msg-body a {
+  .app-shell .msg.user .msg-body a {
     color: inherit;
     text-decoration: underline;
   }
-  #appShell .msg.user .msg-body code {
+  .app-shell .msg.user .msg-body code {
     background: var(--ui-bg-chip);
     color: var(--ui-text-primary);
   }
 }
 
 @media (max-width: 768px) {
-  #appShell .msg.user .msg-body {
+  .app-shell .msg.user .msg-body {
     line-height: calc(24px * var(--app-type-scale));
   }
 }
@@ -1256,7 +1259,7 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
    row hairlines across the full column; headings step up; the scroll-to-
    latest control is a canvas disc with a hairline ring. Desktop takes the
    same language. */
-#appShell #msgList .msg-time-divider {
+.app-shell .msg-list .msg-time-divider {
   display: flex;
   justify-content: center;
   margin: 0 0 var(--ui-space-md, 16px);
@@ -1266,8 +1269,8 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   :is(p, li, blockquote, td)
   a[href^='http']:not(.code-block-copy):not([href^='#socrates-citation-']) {
@@ -1279,8 +1282,8 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   :is(p, li, blockquote, td)
   a[href^='http']:not(.code-block-copy):not([href^='#socrates-citation-'])::after {
@@ -1291,37 +1294,37 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   font-size: 0.8em;
   text-decoration: none;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   :is(p, li, blockquote, td)
   a[href^='http']:not(.code-block-copy):not([href^='#socrates-citation-']):hover {
   text-decoration-color: currentColor;
 }
-#appShell #msgList .msg-body :is(p, li, blockquote, td) a[href^='http'] .site-link-favicon {
+.app-shell .msg-list .msg-body :is(p, li, blockquote, td) a[href^='http'] .site-link-favicon {
   display: none;
 }
 /* Markdown tables (`.ds-table-wrap > table.ds-table` from markdownExtensions,
    plus legacy un-wrapped tables) span the prose column like the reference:
    no frame, a bold header, one hairline between rows. Visualization and
    intelligent-UI tables keep their own contract. */
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .ds-table-wrap:not(.visualization-table-wrap):not(.intui-table-wrap):not(.iui-table-wrap)
   > table.ds-table,
-#appShell #msgList .msg-body table:not(.ds-table):not(.intui-table) {
+.app-shell .msg-list .msg-body table:not(.ds-table):not(.intui-table) {
   width: 100%;
   font-size: var(--prose-size, var(--ui-font-size-md));
   line-height: 1.6;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .ds-table-wrap:not(.visualization-table-wrap):not(.intui-table-wrap):not(.iui-table-wrap)
   > table.ds-table
   :is(th, td),
-#appShell #msgList .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
+.app-shell .msg-list .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
   min-width: 72px;
   max-width: none;
   padding: 12px 16px 12px 0;
@@ -1329,18 +1332,18 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   border-bottom: 1px solid var(--ui-border-subtle);
   background: transparent;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .ds-table-wrap:not(.visualization-table-wrap):not(.intui-table-wrap):not(.iui-table-wrap)
   > table.ds-table
   th,
-#appShell #msgList .msg-body th:not(.ds-table th):not(.intui-table th) {
+.app-shell .msg-list .msg-body th:not(.ds-table th):not(.intui-table th) {
   border-bottom-color: var(--ui-border-subtle);
   font-weight: var(--ui-font-weight-bold);
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .ds-table-wrap:not(.visualization-table-wrap):not(.intui-table-wrap):not(.iui-table-wrap)
   > table.ds-table
@@ -1349,8 +1352,8 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   td {
   background: transparent;
 }
-#appShell
-  #msgList
+.app-shell
+  .msg-list
   .msg-body
   .ds-table-wrap:not(.visualization-table-wrap):not(.intui-table-wrap):not(.iui-table-wrap)
   > table.ds-table
@@ -1359,18 +1362,18 @@ html[data-mode='dark'] #appShell .msg-body .hljs :is(.hljs-comment, .hljs-quote)
   td {
   border-bottom: 0;
 }
-#appShell #msgList .msg-body hr {
+.app-shell .msg-list .msg-body hr {
   border-top-color: var(--ui-border-subtle);
 }
 @media (max-width: 768px) {
-  #appShell #msgList .msg-body h2:not(.sc-rich *) {
+  .app-shell .msg-list .msg-body h2:not(.sc-rich *) {
     margin: 28px 0 12px;
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-bold);
     line-height: 1.4;
   }
-  #appShell
-    #msgList
+  .app-shell
+    .msg-list
     .msg-body
     h3:not(.sc-rich *):not(:where(.visualization-card *, .viz-state-skeleton *)) {
     font-size: var(--ui-font-size-lg);

@@ -166,8 +166,8 @@
 /* chat-view is a direct child of .main-content (lifted out of
    .main-inner so the transcript scrollbar can pin to the right edge
    of the main pane). It hosts only the floating find bar + the
-   chat-input-bar — the chat transcript (#msgList) is its sibling, not
-   its child. The parent flex column gives #msgList the remaining space
+   chat-input-bar — the chat transcript (.msg-list) is its sibling, not
+   its child. The parent flex column gives .msg-list the remaining space
    and lets the in-flow chat-view take only its actual composer height. */
 .chat-view {
   width: 100%;
@@ -255,17 +255,17 @@
 
 /* The legacy .send-btn.active scales the button up 5% and casts an accent
    glow; the capsule controls keep a constant footprint in every state. */
-#appShell .effort-caret {
+.app-shell .effort-caret {
   width: 16px;
   height: 16px;
   color: var(--ui-text-tertiary);
 }
 /* The compact level label is the phone variant of the React-owned pill. */
-#appShell .effort-value {
+.app-shell .effort-value {
   display: none;
 }
 
-#appShell #chatInputBar {
+.app-shell #chatInputBar {
   box-sizing: border-box;
   padding-inline: var(--ui-mobile-page-gutter);
   padding-bottom: var(--ui-safe-bottom);
@@ -295,13 +295,13 @@
 
   /* The reference pill reads the selected level (高/中/低), not the
      section label. */
-  #appShell .effort-label {
+  .app-shell .effort-label {
     display: none;
   }
-  #appShell .effort-value {
+  .app-shell .effort-value {
     display: inline;
   }
-  #appShell .effort-caret {
+  .app-shell .effort-caret {
     width: 14px;
     height: 14px;
   }
@@ -315,7 +315,7 @@
 @media (min-width: 769px) {
   /* Desktop landing composer keeps the reference's 20px breathing room
      below the capsule. Migrated from restore/chat-surface.css. */
-  #appShell #chatInputBar {
+  .app-shell #chatInputBar {
     padding-bottom: 20px;
   }
 }
