@@ -224,13 +224,9 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-chip: var(--ui-bg-hover);
   --ui-bg-chip-hover: var(--geist-gray-alpha-200);
   --ui-bg-segment-active: var(--ui-bg-selected);
-  --ui-shadow-control: 0 1px 2px rgb(0 0 0 / 24%), 0 0 0 1px rgb(255 255 255 / 6%);
-  --ui-shadow-popover:
-    0 0 0 1px var(--geist-gray-alpha-200), 0 12px 32px -4px rgb(0 0 0 / 48%),
-    0 4px 12px -2px rgb(0 0 0 / 24%);
-  --ui-shadow-dialog:
-    0 0 0 1px var(--geist-gray-alpha-200), 0 24px 64px -8px rgb(0 0 0 / 60%),
-    0 8px 24px -4px rgb(0 0 0 / 28%);
+  --ui-shadow-control: 0 1px 2px rgb(0 0 0 / 24%);
+  --ui-shadow-popover: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+  --ui-shadow-dialog: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --ui-composer-border: var(--geist-gray-alpha-200);
   --ui-composer-shadow: none;
   --ui-bubble-shadow: none;
@@ -425,10 +421,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-segment-active: var(--ui-bg-surface);
   /* A zero-blur edge keeps floating surfaces visible on near-white paper
      and still composes with the keyboard focus ring. */
-  --ui-shadow-control: var(--ui-elevation-ring);
-  --ui-shadow-popover:
-    0 0 0 1px var(--ui-border-default), 0 2px 6px rgb(0 0 0 / 5%),
-    0 12px 28px -12px rgb(0 0 0 / 18%);
+  --ui-shadow-control: none;
+  --ui-shadow-popover: 0 2px 6px rgb(0 0 0 / 5%), 0 12px 28px -12px rgb(0 0 0 / 18%);
   --ui-shadow-dialog: var(--ui-shadow-popover);
   --ui-elevation-raised: var(--ui-elevation-ring);
   /* The composer is a hairline capsule on a near-white page, so its resting

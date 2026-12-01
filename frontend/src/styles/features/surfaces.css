@@ -35,13 +35,13 @@
 .app-shell .workspace-row,
 .app-shell .connector-row,
 .app-shell .library-row,
-.app-shell .project-row {
+.app-shell .project-row:not(.ui-page-card) {
   border-radius: var(--ui-radius-row);
 }
 .app-shell .workspace-row:hover,
 .app-shell .connector-row:hover,
 .app-shell .library-row:hover,
-.app-shell .project-row:hover {
+.app-shell .project-row:not(.ui-page-card):hover {
   background: var(--ui-bg-hover);
 }
 
@@ -81,7 +81,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 .app-shell .scheduled-task-list .task-row:hover {
   border-color: var(--ui-border-strong);
@@ -89,17 +88,14 @@
 }
 
 .app-shell .workspace-search-field,
-.app-shell .workspace-field input,
-.app-shell .workspace-field textarea,
 .app-shell .workspace-field select {
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--radius-md);
+  border-radius: var(--ui-radius-control);
+}
+.app-shell .workspace-search-field,
+.app-shell .workspace-field :is(.ui-input-frame, select) {
   background: var(--ui-bg-field);
   color: var(--ui-text-primary);
-}
-
-.app-shell .workspace-field :is(input, textarea, select) {
-  box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 4%));
 }
 
 /* Field labels follow the shadcn form grammar: 14px medium, sentence case. */
@@ -121,23 +117,18 @@
   background: var(--ui-backdrop);
 }
 
-/* Shared dialog chrome: one border, radius, fill and shadow recipe. */
+/* Dialogs and command surfaces share the frame. The shadow adds depth
+   outside the border, and each host keeps its own size and placement. */
+.ui-dialog-surface,
+.cmd-k-modal,
+.workspace-dialog-card,
+.socrates-cookie-consent,
 .app-shell .modal,
 .app-shell .modal-card {
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-2xl);
-  background: var(--ui-bg-surface);
-  box-shadow: var(--ui-shadow-dialog);
-}
-/* The command palette is not a dialog card: it is a Geist command surface
-   with the 8px system radius and the default hairline. It used to ride the
-   shared modal rule above, which gave it the 20px dialog shell. Its own
-   chrome stays here; the palette's internals (input row, result rows, kbd
-   chips) are skinned in polish/overlays.css. */
-.cmd-k-modal {
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-surface);
+  border-radius: var(--ui-radius-dialog);
+  background: var(--ui-bg-dialog);
+  color: var(--ui-text-primary);
   box-shadow: var(--ui-shadow-dialog);
 }
 
@@ -145,7 +136,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-page);
-  box-shadow: var(--ui-elevation-raised);
   overflow: hidden;
 }
 

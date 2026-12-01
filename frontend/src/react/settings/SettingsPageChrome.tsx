@@ -1,6 +1,6 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Input } from '../ui/v3/input';
 import { Button } from '../ui/v3/button';
+import { PageSearchField } from '../ui/page/PageSearchField';
 import { PageTabs } from '../ui/page/PageTabs';
 import { cn } from 'cn';
 import { Icon, type IconProps } from '../icons/Icon';
@@ -186,7 +186,7 @@ export function SettingsNavigation({
     items[next]?.click();
   };
 
-  const renderCategory = ({ key, name, description }: SettingsCategory) => {
+  const renderCategory = ({ key, name }: SettingsCategory) => {
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
@@ -196,17 +196,14 @@ export function SettingsNavigation({
         size="surface"
         key={key}
         data-section={key}
-        className={cn('settings-nav-item', 'justify-start', current && 'active')}
+        className="ui-choice-row settings-nav-item press-tint"
         aria-current={current ? 'page' : undefined}
         onClick={() => onSectionChange(key)}
       >
         <span className="settings-category-icon">
           <Icon name={categoryIcon} size={20} />
         </span>
-        <span className="settings-category-copy">
-          <span className="settings-category-name">{name}</span>
-          <span className="settings-category-description">{description}</span>
-        </span>
+        <span className="settings-category-name">{name}</span>
         <Icon name="chevronRight" className="settings-category-chevron" size={16} />
       </Button>
     );
@@ -230,16 +227,11 @@ export function SettingsNavigation({
         <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
       ) : null}
       <div className={cn('settings-search shrink-0', mobile && !searchOpen && 'hidden')}>
-        <Input
-          id="settingsSearchInput"
-          type="search"
-          size="md"
-          pill
-          startAdornment={<Icon name="search" size={16} />}
-          placeholder={label('搜索设置', 'Search settings')}
-          aria-label={label('搜索设置', 'Search settings')}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
+        <PageSearchField
+          inputId="settingsSearchInput"
+          label={label('搜索设置', 'Search settings')}
+          query={query}
+          onQuery={onQueryChange}
         />
       </div>
       <div

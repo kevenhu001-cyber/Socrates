@@ -320,6 +320,8 @@ function ModeOptionButton({
           height,
           padding: 0,
           display: 'flex',
+          // Paint the text above the absolutely positioned selection thumb.
+          position: 'relative',
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: uiRadius.pill,

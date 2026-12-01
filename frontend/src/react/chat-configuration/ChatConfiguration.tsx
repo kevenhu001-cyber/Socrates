@@ -73,7 +73,7 @@ export function ChatConfiguration() {
 function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapshot }) {
   const popRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ChatConfigurationView>(snapshot.initialView);
-  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [position, setPosition] = useState<CSSProperties | null>(null);
   const [openedSettings, setOpenedSettings] = useState(false);
   const settingsParent = openedSettings ? 'settings' : 'main';
   const back = () => {
@@ -85,8 +85,6 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     }
   };
   useLayoutEffect(() => {
-    const menu = popRef.current;
-    if (!menu) return;
     let frame = 0;
     const update = () => {
       const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
@@ -94,9 +92,10 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       if (!anchor) return;
       const next = popoverStyle(anchor, snapshot.triggerId);
       setPosition((previous) =>
+        previous &&
         Object.keys(next).every(
           (key) => previous[key as keyof CSSProperties] === next[key as keyof CSSProperties],
-        ) && previous.visibility !== 'hidden'
+        )
           ? previous
           : next,
       );
@@ -135,19 +134,18 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   );
   const [speed, setSpeed] = useState<ResponseSpeed>(snapshot.speed);
 
-  useEffect(() => {
+  const positioned = position !== null;
+  useLayoutEffect(() => {
     setChatConfigurationView(view);
-    if (popRef.current) popRef.current.scrollTop = 0;
-    const frame = window.requestAnimationFrame(() => {
-      // A pointer-opened menu must not take focus away from the active IME.
-      // Keyboard-opened menus still receive the normal initial focus.
-      if (hasMobileComposerFocus()) return;
-      const target = popRef.current?.querySelector<HTMLElement>('[data-initial-focus]');
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [view]);
+    const menu = popRef.current;
+    if (!positioned || !menu) return;
+    menu.scrollTop = 0;
+    // Keep the active phone keyboard open while using its composer popover.
+    if (hasMobileComposerFocus()) return;
+    const target = menu.querySelector<HTMLElement>('[data-initial-focus]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }, [positioned, view]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -196,6 +194,8 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   };
 
   const compact = snapshot.triggerId === 'effortTrigger';
+
+  if (!position) return null;
 
   return (
     <div

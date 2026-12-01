@@ -39,8 +39,9 @@ test('profile page renders account, subscription, preferences, and data sections
     profile.locator('.profile-section').nth(3).locator('.profile-action-row'),
   ).toHaveCount(5);
 
-  await profile.locator('#profileLangZh').click();
-  await expect(profile.locator('#profileLangZh')).toHaveClass(/active/);
+  const chinese = profile.getByRole('radio', { name: '中文', exact: true });
+  await chinese.click();
+  await expect(chinese).toBeChecked();
   await expect(page.getByRole('heading', { name: '个人资料', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/shadcn-profile.png' });
   await page.locator('#profileBackBtn').click();
@@ -70,6 +71,9 @@ test('phone profile fits a narrow viewport and keeps account access on the refer
   const profile = page.getByRole('region', { name: '个人资料', exact: true });
   await expect(profile.locator('#profileEmail')).toHaveText('a.long.profile.address@example.test');
   await expect(profile.locator('#profileName')).toHaveValue('手机端测试用户');
+  const title = await profile.getByRole('heading', { name: '个人资料', exact: true }).boundingBox();
+  const settings = await profile.getByRole('button', { name: '账户设置' }).boundingBox();
+  expect(title.x + title.width).toBeLessThanOrEqual(settings.x);
   const layout = await profile.locator('.profile-page-body').evaluate((body) => ({
     client: body.clientWidth,
     scroll: body.scrollWidth,

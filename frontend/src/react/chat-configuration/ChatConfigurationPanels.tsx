@@ -1,8 +1,8 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
-import { Button as UiButton } from '../ui/Button';
-import { Input } from '../ui/v3/input';
+import { Button } from '../ui/v3/button';
+import { PageSearchField } from '../ui/page/PageSearchField';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ChatProviderOption } from './types';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -55,16 +55,16 @@ function BackButton({
     ? i18n('chatconfig.backToSettings', 'Back to model settings')
     : i18n('chatconfig.backToModels', 'Back to model list');
   return (
-    <UiButton
-      type="button"
-      className="chat-config-row chat-config-back press-tint"
+    <Button
+      variant="surface"
+      className="ui-choice-row chat-config-row chat-config-back press-tint"
       data-initial-focus={initialFocus}
       aria-label={`${destination} · ${label}`}
       onClick={onBack}
     >
       <Icon name="chevronLeft" size={18} />
       <strong className="chat-config-back-label">{label}</strong>
-    </UiButton>
+    </Button>
   );
 }
 
@@ -123,16 +123,12 @@ export function ModelPickerPanel({
     <>
       {compact ? null : <div className="chat-config-section-label">{title}</div>}
       {providers.length > 6 ? (
-        <div className="chat-config-search">
-          <Icon name="search" size={16} />
-          <Input
-            type="search"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
+        <PageSearchField
+          className="chat-config-search"
+          label={searchLabel}
+          query={query}
+          onQuery={setQuery}
+        />
       ) : null}
       <div
         className="chat-config-model-list"
@@ -145,10 +141,10 @@ export function ModelPickerPanel({
           const hint = providerHint(provider);
           const selected = activeId === provider.id;
           return (
-            <UiButton
+            <Button
               key={provider.id}
-              type="button"
-              className="chat-config-row chat-config-model-row press-tint"
+              variant="surface"
+              className="ui-choice-row chat-config-row chat-config-model-row press-tint"
               role="option"
               aria-selected={selected}
               aria-label={hint ? `${name}. ${hint}` : name}
@@ -162,7 +158,7 @@ export function ModelPickerPanel({
                 {hint ? <small>{hint}</small> : null}
               </span>
               {selected ? <Icon name="check" size={18} className="chat-config-check" /> : null}
-            </UiButton>
+            </Button>
           );
         })}
       </div>
@@ -198,9 +194,9 @@ function SettingsRow({
   initialFocus?: boolean;
 }) {
   return (
-    <UiButton
-      type="button"
-      className="chat-config-row chat-config-action-row press-tint"
+    <Button
+      variant="surface"
+      className="ui-choice-row chat-config-row chat-config-action-row press-tint"
       data-initial-focus={initialFocus || undefined}
       onClick={onClick}
     >
@@ -214,7 +210,7 @@ function SettingsRow({
         {value}
         <Icon name="chevronRight" size={16} />
       </span>
-    </UiButton>
+    </Button>
   );
 }
 
@@ -299,16 +295,16 @@ export function EffortPanel({
   return (
     <>
       {compact ? (
-        <UiButton
-          type="button"
-          className="chat-config-row chat-config-effort-header press-tint"
+        <Button
+          variant="surface"
+          className="ui-choice-row chat-config-row chat-config-effort-header press-tint"
           data-initial-focus
           aria-label={`${backDestination} · ${effortLabel(effort)}`}
           onClick={onBack}
         >
           <span className="chat-config-effort-header-label">{effortLabel(effort)}</span>
           <Icon name="chevronRight" size={16} />
-        </UiButton>
+        </Button>
       ) : (
         <>
           <BackButton
@@ -317,9 +313,9 @@ export function EffortPanel({
             backToSettings={backToSettings}
             initialFocus
           />
-          <UiButton
-            type="button"
-            className="chat-config-row press-tint"
+          <Button
+            variant="surface"
+            className="ui-choice-row chat-config-row press-tint"
             aria-pressed={effort === 'instant'}
             disabled={!supportsInstant}
             onClick={() => onCommit('instant', speed)}
@@ -333,7 +329,7 @@ export function EffortPanel({
               </small>
             </span>
             {effort === 'instant' ? <Icon name="check" size={18} /> : null}
-          </UiButton>
+          </Button>
         </>
       )}
       <div
@@ -389,10 +385,10 @@ export function SpeedPanel({ effort, speed, backToSettings, onBack, onCommit }: 
       <BackButton label={title} onBack={onBack} backToSettings={backToSettings} />
       <div role="listbox" aria-label={title}>
         {SPEED_OPTIONS.map((option) => (
-          <UiButton
+          <Button
             key={option}
-            type="button"
-            className="chat-config-row press-tint"
+            variant="surface"
+            className="ui-choice-row chat-config-row press-tint"
             role="option"
             aria-selected={speed === option}
             data-initial-focus={speed === option || undefined}
@@ -410,7 +406,7 @@ export function SpeedPanel({ effort, speed, backToSettings, onBack, onCommit }: 
               </small>
             </span>
             {speed === option ? <Icon name="check" size={18} /> : null}
-          </UiButton>
+          </Button>
         ))}
       </div>
     </>

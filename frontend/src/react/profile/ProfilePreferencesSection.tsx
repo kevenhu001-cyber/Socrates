@@ -1,5 +1,5 @@
 import { Label as ShadcnLabel } from '../ui/v3/form';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { PageTabs } from '../ui/page/PageTabs';
 import { Switch } from '../ui/v3/switch';
 import { Textarea as ShadcnTextarea } from '../ui/v3/textarea';
 import { Field, FieldLabel } from '../ui/v3/form';
@@ -37,18 +37,15 @@ export function ProfilePreferencesSection({
     >
       <div className="profile-row" id="profileLangToggle">
         <span className="profile-row-label">{profileText('profile.language', 'Language')}</span>
-        <SegmentedControl
-          size="sm"
-          pill
+        <PageTabs
+          items={[
+            { value: 'en', label: 'English' },
+            { value: 'zh', label: '中文' },
+          ]}
           value={language === 'zh' ? 'zh' : 'en'}
-          aria-label={profileText('profile.language', 'Language')}
-          onChange={(next) => {
-            if (next === 'en' || next === 'zh') dispatch.setLang(next);
-          }}
-        >
-          <SegmentedControl.Option value="en">English</SegmentedControl.Option>
-          <SegmentedControl.Option value="zh">中文</SegmentedControl.Option>
-        </SegmentedControl>
+          ariaLabel={profileText('profile.language', 'Language')}
+          onChange={dispatch.setLang}
+        />
       </div>
 
       <Field orientation="horizontal" className="profile-row">
@@ -64,7 +61,9 @@ export function ProfilePreferencesSection({
           </div>
         </div>
         <Switch
+          className="profile-web-search-switch"
           id="profileWebSearchToggle"
+          aria-label={profileText('profile.webSearch', 'Web search')}
           aria-describedby="profileWebSearchDesc"
           checked={snapshot.webSearchOn}
           onCheckedChange={dispatch.toggleWebSearch}

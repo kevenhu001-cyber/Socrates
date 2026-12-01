@@ -84,7 +84,7 @@ export function FoundationDialog({
             role={role}
             aria-modal="true"
             aria-label={ariaLabel}
-            className={className}
+            className={cn('ui-dialog-surface', className)}
             initialFocus={initialFocus}
             finalFocus={finalFocus}
             data-state={open ? 'open' : 'closing'}

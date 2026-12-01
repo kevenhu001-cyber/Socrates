@@ -12,7 +12,6 @@
   gap: 8px;
   min-width: 0;
   flex: 1;
-  overflow: hidden;
 }
 .top-bar-right {
   display: flex;
@@ -76,16 +75,9 @@ body.exam-active .app-shell .top-model-slot {
   display: none;
 }
 
-/* Account pages have their own titles. Phones use the Profile back action. */
-html[data-main-view='profilePage'] .app-shell .top-conversation-title,
-html[data-main-view='settingsPage'] .app-shell .top-bar {
+/* Account pages supply their own header. */
+html:is([data-main-view='profilePage'], [data-main-view='settingsPage']) .app-shell .top-bar {
   display: none;
-}
-
-@media (max-width: 768px) {
-  html[data-main-view='profilePage'] .app-shell .top-bar {
-    display: none;
-  }
 }
 
 @media (min-width: 769px) {
@@ -101,8 +93,8 @@ html[data-main-view='settingsPage'] .app-shell .top-bar {
     justify-content: space-between;
     gap: 8px;
     box-sizing: border-box;
-    height: 52px;
-    min-height: 52px;
+    height: var(--ui-desktop-header);
+    min-height: var(--ui-desktop-header);
     margin: 0;
     padding: 0 max(var(--ui-space-md), env(safe-area-inset-right, 0px)) 0
       max(var(--ui-space-md), env(safe-area-inset-left, 0px));
@@ -126,7 +118,7 @@ html[data-main-view='settingsPage'] .app-shell .top-bar {
     flex: 0 0 auto;
     align-items: center;
     gap: 4px;
-    height: 52px;
+    height: var(--ui-desktop-header);
     min-width: 0;
     margin: 0;
     padding: 0;

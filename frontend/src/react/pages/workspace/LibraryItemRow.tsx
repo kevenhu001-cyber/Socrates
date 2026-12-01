@@ -26,6 +26,7 @@ function LibraryItemName({
   if (isRenaming) {
     return (
       <ShadcnInput
+        variant="plain"
         className="library-rename-input"
         type="text"
         defaultValue={name}

@@ -42,6 +42,7 @@ export function FindInSessionControls({
         <div className="find-field">
           <Icon name="search" size={16} />
           <ShadcnInput
+            variant="plain"
             ref={inputRef}
             type="text"
             id={FIND_INPUT_ID}

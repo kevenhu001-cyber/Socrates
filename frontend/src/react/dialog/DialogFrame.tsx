@@ -94,7 +94,7 @@ export function DialogFrame({
             {headerActions}
             {showClose ? (
               <FoundationDialogClose
-                render={<Button variant="ghost" size="icon-sm" />}
+                render={<Button variant="ghost" size="icon-sm" pill />}
                 className={cn('ui-dialog-close', closeClassName)}
                 aria-label={i18n('common.close', 'Close')}
               >

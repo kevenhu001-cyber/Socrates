@@ -211,6 +211,7 @@ function ResearchFocusForm({
         {t('research.adjustFocusLabel')}
       </ShadcnLabel>
       <ShadcnTextarea
+        variant="plain"
         id={`research-focus-${jobId}`}
         className="research-refine-input"
         value={instruction}

@@ -122,7 +122,7 @@
 
 /* Shared page search: one 42px pill, same chrome as Library. The inner
  * input drops its own frame and lets the wrapper carry the focus ring. */
-.app-shell .ui-page-search {
+.ui-page-search[data-slot='label'] {
   display: flex;
   flex: 1 1 320px;
   min-width: 0;
@@ -169,7 +169,7 @@
   opacity: 1;
 }
 
-.ui-page-search:focus-within {
+.ui-page-search[data-slot='label']:focus-within {
   border-color: var(--ui-border-default);
   box-shadow: var(--ui-focus-shadow);
 }
@@ -384,11 +384,9 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
   transition:
     background-color var(--ui-duration-hover) ease,
-    border-color var(--ui-duration-hover) ease,
-    box-shadow var(--ui-duration-hover) ease;
+    border-color var(--ui-duration-hover) ease;
 }
 
 .app-shell .ui-page-card:hover {
@@ -424,7 +422,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 
 .ui-section-card-header {
@@ -502,7 +499,7 @@
   align-items: center;
   justify-content: center;
   padding: var(--ui-space-lg);
-  background: var(--ui-bg-scrim, rgba(0, 0, 0, 0.45));
+  background: var(--ui-backdrop);
   box-sizing: border-box;
 }
 
@@ -511,11 +508,6 @@
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-primary);
-  border-radius: var(--ui-radius-2xl);
-  border: 1px solid var(--ui-border-subtle);
-  box-shadow: var(--ui-elevation-overlay, 0 20px 48px -12px rgba(0, 0, 0, 0.25));
   overflow: hidden;
 }
 
@@ -610,13 +602,12 @@
 @media (max-width: 768px) {
   .ui-dialog-overlay {
     padding: var(--ui-mobile-page-gutter);
+    padding-bottom: max(var(--ui-mobile-page-gutter), env(safe-area-inset-bottom, 0px));
     align-items: flex-end;
   }
 
   .ui-dialog-frame:is(.size-sm, .size-md, .size-lg, .size-xl, .size-full) {
     max-width: 100%;
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
   }
 
   .ui-dialog-header {
@@ -671,8 +662,12 @@
     margin-bottom: var(--ui-space-md);
   }
 
-  .app-shell .ui-page-search {
+  .ui-page-search[data-slot='label'] {
     min-height: var(--ui-control-touch);
+  }
+
+  .ui-page-search input {
+    font-size: max(1rem, var(--ui-font-size-md));
   }
 
   .ui-page-tabs {
@@ -692,29 +687,4 @@
     height: auto;
     flex: 0 0 auto;
   }
-}
-
-/* The SDK Input carries its own outlined field; inside the shared search pill
-   the pill is the field, so the inner frame must not draw a second outline
-   (UI v3 regression: a rounded box showed inside the pill). */
-.app-shell .ui-page-search > :not(svg) {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-}
-
-/* Exam setup is an AppPage; the runner remains a focused surface. The shared
-   page frame owns the setup column while the shared header replaces the
-   legacy hero embedded in the cross-platform exam form. */
-.exam-view-body.is-setup {
-  align-items: stretch;
-  padding: 0;
-}
-.exam-view-body.is-setup > .exam-root-slot > .exam-setup-page {
-  max-width: var(--ui-page-width);
 }

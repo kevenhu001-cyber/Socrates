@@ -1,5 +1,5 @@
-import { Input as ShadcnInput } from '../ui/v3/input';
-import { Button as UiButton } from '../ui/Button';
+import { Input } from '../ui/v3/input';
+import { Button } from '../ui/v3/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { shareText } from './shareText';
 
@@ -64,7 +64,8 @@ export function ShareLinkPanel({
   return (
     <>
       <div className={`share-link-area${hasLink ? '' : ' hidden'}`} id="shareLinkArea">
-        <ShadcnInput
+        <Input
+          pill
           className="share-link-input"
           id="shareLinkInput"
           name="shareLinkInput"
@@ -75,7 +76,8 @@ export function ShareLinkPanel({
           aria-label={shareText('sidebar.shareLink', 'Share link')}
           value={shareUrl}
         />
-        <UiButton
+        <Button
+          variant="default"
           type="button"
           className="share-copy-btn"
           id="shareCopyBtn"
@@ -84,7 +86,7 @@ export function ShareLinkPanel({
           }}
         >
           {copyLabel}
-        </UiButton>
+        </Button>
       </div>
 
       <div
@@ -92,9 +94,9 @@ export function ShareLinkPanel({
         id="shareRevokeArea"
         style={hasLink ? { textAlign: 'center' } : undefined}
       >
-        <UiButton type="button" className="share-revoke" onClick={onRevoke}>
-          {'× ' + shareText('share.revoke', 'Revoke share link')}
-        </UiButton>
+        <Button variant="destructive" type="button" size="sm" onClick={onRevoke}>
+          {shareText('share.revoke', 'Revoke share link')}
+        </Button>
       </div>
 
       <div className={`share-error${error ? '' : ' hidden'}`} id="shareError">
@@ -105,16 +107,15 @@ export function ShareLinkPanel({
       </div>
 
       <div id="shareCreateArea" style={{ textAlign: 'center', marginTop: 4 }}>
-        <UiButton
+        <Button
           variant="outline"
           type="button"
-          className="btn"
           id="shareCreateBtn"
           onClick={onCreate}
           style={{ marginTop: 8 }}
         >
           {shareText('share.create', 'Create share link')}
-        </UiButton>
+        </Button>
       </div>
     </>
   );

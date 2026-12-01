@@ -1,41 +1,20 @@
-/*
- * styles/components/input.css
- *
- * Owns `.auth-input`, `.profile-input`, `.composer-input-wrap` and related
- * input / textarea rules.
- *
- * ── Focus contract ───────────────────────────────────────────────────────
- * foundations/base.css owns the focus indicator: one double ring painted as
- * a two-layer box-shadow (`--ui-focus-shadow`). foundations/base.css keeps the
- * matching outline transparent, so the only painted indicator is that ring.
- *
- * This file handles the remaining half of the problem: an input that is
- * embedded in a container which already reacts to focus must not draw a ring
- * of its own. The container's border / background / glow *is* the focus
- * indicator, and a second rectangle inside it reads as a border, not as
- * focus — the "white frame inside the pill" that showed up on the scheduled
- * task composer.
- *
- * Scope is deliberately narrow: only fields whose container carries a
- * verified focus treatment are listed. `.workspace-field input` is NOT in
- * this list — it reacts to focus on its own (border colour plus a
- * background step) and keeps the shared ring, like every other field.
- * Standalone inputs (the auth gate lives outside .app-shell, and `.exam-input`
- * has no focus styling of its own) keep the ring too, so keyboard focus is
- * never made invisible. Intelligent UI ranges draw their keyboard focus
- * ring on the thumb, so the native input must not add one.
- *
- * The rule clears `box-shadow` rather than `outline`: the indicator lives in
- * a box-shadow now, so an outline rule would no longer suppress it.
- *
- * Specificity follows the convention documented in polish/index.css: the
- * impossible :not() ids are specificity shims only — they do not change
- * which root element matches. The field tails live inside :is() so .app-shell
- * and the id-level specificity each appear only once in the full rule,
- * keeping both debt counters flat. No `!important` is needed here: the
- * transparent outline in foundations/base.css wins on its own, and its
- * forced-colours counterpart stays in charge of the outline.
- */
+/* Shared field focus uses the frame. Compound controls style their own
+ * container and use a plain native input for text entry. */
+
+/* The app focus ring sits on the same frame as the SDK field's inset border. */
+.ui-input-frame:has(> :is(input, textarea):focus-visible) {
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.ui-input-frame:has(> :is(input, textarea):focus-visible)[data-invalid] {
+  box-shadow:
+    inset 0 0 0 1px var(--ui-danger),
+    var(--ui-focus-shadow);
+}
+
+.ui-input-frame:focus-within > :is(input, textarea) {
+  box-shadow: none;
+}
 
 :root:not(#_focus-a):not(#_focus-b)
   .app-shell

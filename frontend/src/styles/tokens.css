@@ -133,6 +133,7 @@
   --ui-icon-stroke: 1.5px;
   --ui-sidebar-mobile-rail: 50px;
   --ui-sidebar-mobile: 254px;
+  --ui-desktop-header: 52px;
   --ui-mobile-header: 56px;
   --ui-mobile-page-gutter: 16px;
   /* Phone type steps measured off the ChatGPT phone reference (390px wide) by

@@ -163,8 +163,9 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
   `PageFrame` 负责页面列（1040 / 32 gutter / 42 top），`PageHeader` 是唯一页头与 `h1`，
   `PageToolbar` / `PageSearchField` / `PageTabs` / `PageEmptyState` 提供固定的工具栏、搜索、
   范围标签和空态语法。目录页家族（Projects、Library、Plugins、Scheduled）已完成收敛；
-  Creation / Settings / Profile / Admin / Exam 仍按计划逐步迁移，迁移时只把页面外观收进 Page Kit，
-  不新建第二套控件或调色板。桌面目录页隐藏空的 topbar，手机保留 56px header；
+  设置页使用 `PageHeader`、`PageSearchField` 和共享页面宽度，桌面页头与对话顶栏共用高度令牌，
+  手机保留分类索引与详情导航。模型选择器也使用 `PageSearchField`，模型选项、设置分类和服务商导航
+  共用 `ui-choice-row` 的悬停、按下和选中状态。桌面目录页隐藏空的 topbar，手机保留 56px header；
   `#mainInner` 的聊天 `5vh` 上留白不再作用于目录页。
 - 桌面 sidebar / topbar / composer / transcript 的样式由 parity 持有。桌面侧栏折叠为图标窄栏，手机侧栏用单列抽屉展示导航、项目、对话和账户，样式由 `polish/mobile-sidebar.css` 持有。移动目录密度遵循固定参考。
 - 桌面主区域使用网格：顶部栏和聊天内容共用左列，工作台位于右列并跨两行；
@@ -172,6 +173,10 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
 - 语义按钮和表单从 `react/ui/v3/` 进入，按钮由 OpenAI Apps SDK UI 渲染。带专用几何的控件
   通过同一个按钮适配器保留原生 DOM 和所在表面的样式。菜单与弹窗通过 `FoundationMenu`
   和 `FoundationDialog` 接入 Base UI，分别保留定位、焦点和遮罩契约。旧 shadcn 注册源已退役。
+- 普通 `Input` 和 `Textarea` 的边框与焦点由 SDK 容器统一绘制。嵌入搜索栏等复合控件时，
+  使用 `variant="plain"` 渲染原生输入，由外层控件绘制边框和焦点。
+- 桌面目录卡片使用中性底色和一层细边框。弹窗、命令面板和工作区浮层共用
+  `features/surfaces.css` 的弹窗外观。浮层阴影只绘制投影，键盘焦点使用主题的焦点令牌。
 - `styles/foundations/ui.css` 加载 Tailwind 和 Apps SDK UI，并将共用语义令牌映射到
   Socrates 主题。按钮默认使用 `type="button"`，表单提交控件显式声明 `type="submit"`。
 - 浏览器支持听写时，输入框只展示一个语音入口。空白草稿使用主按钮听写，已有内容时主按钮发送，

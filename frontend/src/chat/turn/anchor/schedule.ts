@@ -10,7 +10,6 @@ import { writeScrollTop } from '../scrollCoordinator.ts';
 import { suppressScrollPositionIntent } from '../scrollPill.ts';
 import { planSendGlide } from '../../../ui/motion/index.ts';
 import type { MessageEntry } from '../messageActions.ts';
-import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 import {
   BUBBLE_FADE_MAX_MS,
   TURN_ANCHOR_MIN_RESERVE,

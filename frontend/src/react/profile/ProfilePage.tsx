@@ -1,6 +1,6 @@
 import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect } from 'react';
-import { Settings2Icon } from 'lucide-react';
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
@@ -38,9 +38,15 @@ function ProfilePage() {
           backId="profileBackBtn"
           onBack={dispatch.close}
         >
-          <Button variant="ghost" onClick={() => openSettings({ section: 'account' })}>
-            <Settings2Icon aria-hidden />
-            {label('账户设置', 'Account settings')}
+          <Button
+            variant="ghost"
+            pill
+            className="profile-settings-action"
+            aria-label={label('账户设置', 'Account settings')}
+            onClick={() => openSettings({ section: 'account' })}
+          >
+            <Icon name="gear" size={20} />
+            <span className="profile-settings-label">{label('账户设置', 'Account settings')}</span>
           </Button>
         </AccountPageHeader>
         <div className="profile-page-body">

@@ -23,6 +23,7 @@ export function CmdKSearchInput({ inputRef, onInput, onKey }: CmdKSearchInputPro
         <Icon name="search" size={20} className="cmd-k-icon" />
       </span>
       <ShadcnInput
+        variant="plain"
         ref={inputRef}
         type="text"
         id="cmdKInput"

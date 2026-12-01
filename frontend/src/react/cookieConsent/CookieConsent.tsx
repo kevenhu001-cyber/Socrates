@@ -70,9 +70,9 @@ export function CookieConsent() {
       </p>
       <div className="socrates-cookie-consent-actions">
         <Button
-          variant="secondary"
+          variant="outline"
           type="button"
-          className="socrates-cookie-consent-btn secondary"
+          className="socrates-cookie-consent-btn"
           data-consent-choice={CONSENT_ESSENTIAL}
           onClick={() => choose(CONSENT_ESSENTIAL)}
         >
@@ -81,7 +81,7 @@ export function CookieConsent() {
         <Button
           variant="default"
           type="button"
-          className="socrates-cookie-consent-btn primary"
+          className="socrates-cookie-consent-btn"
           data-consent-choice={CONSENT_ACCEPT}
           onClick={() => choose(CONSENT_ACCEPT)}
         >

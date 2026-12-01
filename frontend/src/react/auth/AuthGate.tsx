@@ -51,6 +51,7 @@ function AuthInput(props: ComponentProps<typeof Input> & { id: string }) {
   const value = useAuthUi((state) => state.fields[props.id] || '');
   return (
     <Input
+      variant="plain"
       {...props}
       value={value}
       onChange={(event) => setAuthField(props.id, event.currentTarget.value)}

@@ -554,12 +554,6 @@ body.sidebar-resizing {
   border-radius: var(--ui-radius-xs);
 }
 
-@media (min-width: 769px) {
-  .sidebar.collapsed ~ .main {
-    padding-left: 0;
-  }
-}
-
 /*
  * parity/sidebar.css — the desktop (>= 769px) sidebar, aligned with
  * chatgpt.com (docs/ref/chatgpt-parity.md): 260px column on the page color

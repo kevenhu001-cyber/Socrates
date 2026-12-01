@@ -33,6 +33,8 @@ export interface FoundationMenuProps {
   initialItem?: 'first' | 'last';
   contentKey?: string;
   focusTarget?: RefObject<HTMLElement | null>;
+  anchor?: Menu.Positioner.Props['anchor'];
+  finalFocus?: Menu.Popup.Props['finalFocus'];
 }
 
 /** Socrates owns the surface and motion; Base UI owns menu interactions.
@@ -50,6 +52,8 @@ export function FoundationMenu({
   initialItem = 'first',
   contentKey,
   focusTarget,
+  anchor,
+  finalFocus,
 }: FoundationMenuProps) {
   const generatedId = useId();
   const initialItemRef = useRef(initialItem);
@@ -74,6 +78,7 @@ export function FoundationMenu({
       {host && (
         <Menu.Portal data-slot="dropdown-menu-portal" container={host}>
           <Menu.Positioner
+            anchor={anchor}
             positionMethod="fixed"
             side={above ? 'top' : 'bottom'}
             align={phoneSpill ? 'start' : align}
@@ -84,6 +89,7 @@ export function FoundationMenu({
             style={{ zIndex: 'var(--ui-z-popover)' }}
           >
             <Menu.Popup
+              finalFocus={finalFocus}
               data-slot="dropdown-menu-content"
               className={cn('anchored-menu', className)}
               aria-label={label}

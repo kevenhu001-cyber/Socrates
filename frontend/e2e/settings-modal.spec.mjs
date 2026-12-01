@@ -1064,7 +1064,14 @@ test('settings category load failure stays local and can be retried', async ({ p
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
   const report = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        process.env.SOCRATES_E2E_DIST || '../dist',
+        '.vite/entry-graph.json',
+      ),
+      'utf8',
+    ),
   );
   const pane = report.modules.find(
     (module) => module.id === 'src/react/settings/DisplaySettingsPane.tsx',
@@ -1184,18 +1191,28 @@ test('settings preference controls use capsule selects and reachable switches', 
   const [trackRect, thumbRect] = await Promise.all([toggle.boundingBox(), thumb.boundingBox()]);
   expect(thumbRect.x).toBeGreaterThanOrEqual(trackRect.x);
   expect(thumbRect.x + thumbRect.width).toBeLessThanOrEqual(trackRect.x + trackRect.width);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect
+    .poll(() => toggle.evaluate((node) => node.offsetWidth / node.offsetHeight))
+    .toBeGreaterThan(1);
 });
 
-test('desktop settings has a compact neutral panel with aligned category glyphs', async ({
+test('desktop settings shares the chat canvas and header rhythm with aligned category glyphs', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const panel = page.locator('#settingsPage .settings-page');
   await expect(panel).toBeVisible();
-  const box = await panel.boundingBox();
-  expect(box.width).toBeLessThanOrEqual(880);
-  expect(box.height).toBeLessThanOrEqual(680);
+  await expect(panel).toHaveCSS('max-width', '1040px');
+  await expect(panel).toHaveCSS('box-shadow', 'none');
+  await expect(panel.locator('.account-page-header')).toHaveCSS('height', '52px');
+  const search = panel.getByRole('searchbox', { name: 'Search settings' });
+  await expect(search).toHaveCSS('border-width', '0px');
+  await expect(search).toHaveCSS('box-shadow', 'none');
+  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-width', '1px');
+  await search.focus();
+  await expect(search).toHaveCSS('box-shadow', 'none');
   const row = panel.locator('.settings-nav-item[data-section="general"]');
   const glyph = row.locator('.settings-category-icon svg');
   const [r, g] = await Promise.all([row.boundingBox(), glyph.boundingBox()]);
@@ -1203,7 +1220,7 @@ test('desktop settings has a compact neutral panel with aligned category glyphs'
   expect(g.height).toBe(20);
   expect(Math.abs(r.y + r.height / 2 - g.y - g.height / 2)).toBeLessThanOrEqual(1);
   await expect(panel.locator('.settings-index-group-label')).toHaveCount(3);
-  await page.screenshot({ path: 'test-results/settings-web-compact.png' });
+  await page.screenshot({ path: 'test-results/settings-web.png' });
 });
 
 test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ page }) => {
