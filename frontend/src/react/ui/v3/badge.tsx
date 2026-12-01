@@ -35,6 +35,7 @@ export function Badge({
       color={mappedColor}
       size={size}
       pill={pill}
+      data-slot="badge"
       {...(rest as Record<string, unknown>)}
     >
       {children}

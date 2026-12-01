@@ -19,6 +19,8 @@
   padding: 12px;
   border-radius: var(--ui-radius-popover);
   box-shadow: var(--ui-shadow-popover);
+  /* `session/organize.ts` caps the box at the room below its row. */
+  overflow-y: auto;
 }
 /* ── Tag editor popover rows ── */
 .tag-editor-popover input {

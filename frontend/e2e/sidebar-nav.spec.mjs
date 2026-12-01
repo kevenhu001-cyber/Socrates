@@ -214,7 +214,11 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  await page.locator('#navPlugins').click();
+  /* The drawer's own nav keeps only `new` and `projects` on a phone; every
+     other destination moved to the rail, so that is where a destination is
+     pressed from here. */
+  await expect(page.locator('#sidebarNav #navPlugins')).toBeHidden();
+  await page.locator('#sidebarRailPlugins').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);

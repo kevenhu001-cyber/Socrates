@@ -90,13 +90,20 @@ function positionTagPopover(pop: HTMLElement, id: string, e?: TagEditorEvent | n
     document.querySelector('.recent-item[data-recent-actual="' + CSS.escape(id) + '"]');
   if (row) {
     const r = row.getBoundingClientRect();
+    const top = Math.max(8, r.bottom + 6);
     pop.style.transform = '';
-    pop.style.top = Math.min(window.innerHeight - 300, r.bottom + 6) + 'px';
+    pop.style.top = top + 'px';
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 340, r.right - 340)) + 'px';
+    /* The contents are React, so the box's height is only known after the
+       commit. Cap it against the space that is left instead of guessing a
+       height: the popover stays below its row and scrolls, where a guessed
+       value pushed it up over the row that opened it. */
+    pop.style.maxHeight = Math.max(160, window.innerHeight - top - 8) + 'px';
   } else {
     pop.style.top = '20vh';
     pop.style.left = '50%';
     pop.style.transform = 'translateX(-50%)';
+    pop.style.maxHeight = '';
   }
 }
 
