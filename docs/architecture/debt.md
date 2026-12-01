@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 11 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 2 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -27,7 +27,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
 | 指向 `src/legacy/` 的 import 边数 | 333 | 333 | 333 |
 | `src/legacy/` 之外的 `getElementById` 调用 | 166 | 166 | 166 |
-| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 11 | 11 | 11 |
+| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 2 | 2 | 2 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
 
@@ -44,6 +44,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | `vendor` | 写入的 HTML 由第三方渲染器产生：KaTeX 的 HTML 字符串、Mermaid 的完整 `<svg>`、mammoth 转出的 docx HTML、扩展提供的 SVG 图标、沙箱 iframe 经 `postMessage` 回传的 HTML |
 | `parse` | 值只被解析进游离的 `<template>` / `document.implementation`，用于读文本或 diff，从不渲染到活动节点 |
 | `contenteditable` | React 无法拥有 `contentEditable` 子树，粘贴内容的规范化只能替换编辑器自己的 DOM |
+| `renderer` | 命令式绘图引擎输出文档字符串：语义图 / 结构图的 SVG，以及单元格里已含 KaTeX 标记的数据表 |
 
 写法：标记放在写入行或上一行，必须带理由。
 
@@ -52,15 +53,14 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 content.innerHTML = html;
 ```
 
-标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 13 处（`vendor` 8、`parse` 4、`contenteditable` 1），`--report` 逐条列出。
+标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 18 处（`vendor` 10、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
 
 `innerHTML` / `insertAdjacentHTML` 写入最集中的文件：
 
-| 文件 | 写入数 |
-|---|---:|
-| `src/render/visualization.ts` | 9 |
-| `src/chat/templateSlash.ts` | 1 |
-| `src/render/katexRefresh.ts` | 1 |
+| 文件 | 写入数 | 性质 |
+|---|---:|---|
+| `src/chat/templateSlash.ts` | 1 | 斜杠面板的 HTML 模板，待改节点构造 |
+| `src/render/katexRefresh.ts` | 1 | 旧行 `.msg-body` 的 KaTeX 重绘，随 `src/legacy/` 一起消失 |
 
 `getElementById` 最集中的文件：
 
@@ -79,6 +79,7 @@ content.innerHTML = html;
 | 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
 | 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
 | 2026-12-01 | 宿主归属从 `legacy/` 移到中立层 `ui/transcriptHost.ts`；读取方改为向 owner 要宿主（`transcriptHost()`），不再各自查 DOM | `legacyFiles` 82 → 81，`legacyImporters` 193 → 192，`legacyImports` 341 → 334，`domLookups` 182 → 166 |
+| 2026-12-01 | 可视化卡片的壳与降级提示改为节点构造（`createVisualizationCard`、新增 `fallbackNotice`），数据表清空改用 `replaceChildren`；文档型写入（扩展 iframe、模型提供的 SVG、语义图 SVG、含 KaTeX 的数据表）标为 `vendor` / `renderer` | `domHtmlWrites` 11 → 2 |
 | 2026-12-01 | 第一方模板改为节点构造：`pageLoader` 的加载骨架、`vizStubs` 的错误卡（新增 `vizErrorNode`，字符串版改为它的 `outerHTML`）、`vizMermaidQueue` 的降级 `<pre><code>`；`CanvasBlock` 的 seed 改走 `dangerouslySetInnerHTML`，不再用 layout effect 写 DOM | `domHtmlWrites` 23 → 12 |
 | 2026-12-01 | 边界标记扩展到三类（`vendor` / `parse` / `contenteditable`），13 处逐条带理由 | `domHtmlWrites` 12 → 11 |
 | 2026-12-01 | 守卫区分「第一方写入」与「供应商边界」：KaTeX / Mermaid / 沙箱 `postMessage` 回传的 HTML 带 `dom-html: vendor` 理由标记后不计入基线，`--report` 单独列出；无理由或悬空的标记直接失败 | `domHtmlWrites` 28 → 23（另有 5 处供应商边界） |
@@ -131,7 +132,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 11 处 HTML 写入**"，不能说"清理完了"。
+只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 2 处 HTML 写入**"，不能说"清理完了"。
 
 ## 五、收敛顺序
 

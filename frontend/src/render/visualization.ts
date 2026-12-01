@@ -284,18 +284,36 @@ function createVisualizationCard(
   card.dataset.visualizationId = cardId;
   card.setAttribute('aria-label', spec.title + '. ' + spec.accessibilitySummary);
   mounting.set(cardId, card);
-  card.innerHTML =
-    '<header class="visualization-header"><div><h3>' +
-    esc(spec.title) +
-    '</h3></div></header><div class="visualization-summary sr-only">' +
-    esc(spec.accessibilitySummary) +
-    '</div><figure class="visualization-figure"><div class="visualization-stage skeleton-shimmer"><p class="visualization-stage-progress" role="status">' +
-    esc(vizT('viz.state.loadingRenderer', 'Loading the chart renderer…')) +
-    '</p></div>' +
-    (spec.caption
-      ? '<figcaption class="visualization-caption">' + esc(spec.caption) + '</figcaption>'
-      : '') +
-    '</figure><div class="visualization-data" hidden></div>';
+  const header = document.createElement('header');
+  header.className = 'visualization-header';
+  const headingHost = document.createElement('div');
+  const heading = document.createElement('h3');
+  heading.textContent = spec.title || '';
+  headingHost.appendChild(heading);
+  header.appendChild(headingHost);
+  const summary = document.createElement('div');
+  summary.className = 'visualization-summary sr-only';
+  summary.textContent = spec.accessibilitySummary || '';
+  const figure = document.createElement('figure');
+  figure.className = 'visualization-figure';
+  const stage = document.createElement('div');
+  stage.className = 'visualization-stage skeleton-shimmer';
+  const progress = document.createElement('p');
+  progress.className = 'visualization-stage-progress';
+  progress.setAttribute('role', 'status');
+  progress.textContent = vizT('viz.state.loadingRenderer', 'Loading the chart renderer…');
+  stage.appendChild(progress);
+  figure.appendChild(stage);
+  if (spec.caption) {
+    const caption = document.createElement('figcaption');
+    caption.className = 'visualization-caption';
+    caption.textContent = spec.caption;
+    figure.appendChild(caption);
+  }
+  const data = document.createElement('div');
+  data.className = 'visualization-data';
+  data.hidden = true;
+  card.append(header, summary, figure, data);
   host.appendChild(card);
   mounting.delete(cardId);
 
@@ -400,6 +418,22 @@ function fallbackReasonOf(error: unknown): FallbackReason {
    card switches to it automatically (the numbers are still readable) and
    says why; otherwise it states the reason. Never the old fixed
    "视觉内容暂未渲染" with the accessibility summary in place of a reason. */
+/** A chart that cannot draw still explains itself; the action buttons mount
+ * into `[data-viz-fallback-root]` afterwards. */
+function fallbackNotice(title: string, reasonText: string): HTMLElement {
+  const root = document.createElement('div');
+  root.className = 'visualization-fallback';
+  const line = document.createElement('p');
+  line.setAttribute('role', 'status');
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  line.append(strong, document.createTextNode(' ' + reasonText));
+  const actions = document.createElement('div');
+  actions.setAttribute('data-viz-fallback-root', '');
+  root.append(line, actions);
+  return root;
+}
+
 function renderVisualizationFailure(
   spec: VizSpec,
   host: HTMLElement,
@@ -414,27 +448,19 @@ function renderVisualizationFailure(
   const reasonText = vizT('viz.state.reasonLabel', 'Reason: ') + vizT(reason[0], reason[1]);
   card.dataset.visualizationState = hasTable ? 'fallback-table' : 'failed';
   stage.classList.add('visualization-stage-collapsed');
-  if (hasTable && table) {
-    table.hidden = false;
-    stage.innerHTML =
-      '<div class="visualization-fallback"><p role="status"><strong>' +
-      esc(
-        vizT(
-          'viz.state.fellBack',
-          'The chart could not be displayed, so the data is shown as a table.',
-        ),
-      ) +
-      '</strong> ' +
-      esc(reasonText) +
-      '</p><div data-viz-fallback-root></div></div>';
-  } else {
-    stage.innerHTML =
-      '<div class="visualization-fallback"><p role="status"><strong>' +
-      esc(vizT('viz.state.failedTitle', 'The chart could not be drawn')) +
-      '</strong> ' +
-      esc(reasonText) +
-      '</p><div data-viz-fallback-root></div></div>';
-  }
+  const fellBack = !!(hasTable && table);
+  if (fellBack && table) table.hidden = false;
+  stage.replaceChildren(
+    fallbackNotice(
+      fellBack
+        ? vizT(
+            'viz.state.fellBack',
+            'The chart could not be displayed, so the data is shown as a table.',
+          )
+        : vizT('viz.state.failedTitle', 'The chart could not be drawn'),
+      reasonText,
+    ),
+  );
   mountFallbackActions(card, host, spec, options, error);
 }
 
@@ -532,6 +558,7 @@ function mountExtensionRenderer(
   stage: HTMLElement,
   cardId: string,
 ) {
+  // dom-html: vendor — the extension renderer returns a sandboxed iframe document
   stage.innerHTML = renderExtension(spec, cardId, esc);
   const frame = stage.querySelector('iframe')!;
   const receiveExtensionMsg = function (
@@ -653,6 +680,7 @@ function mountSemanticRenderer(spec: VizSpec, stage: HTMLElement) {
   )
     stage.dataset.semanticLayout = 'narrow';
   else delete stage.dataset.semanticLayout;
+  // dom-html: renderer — the SVG drawing engine returns a document string
   stage.innerHTML =
     semanticSvg ||
     renderStructureVisualization(
@@ -684,6 +712,7 @@ function mountNativeSvgIllustration(spec: VizSpec, card: VisualizationCard, stag
       inlineStyle +
       '"',
   );
+  // dom-html: vendor — the card draws an SVG document authored by the model
   stage.innerHTML = cleanSvg;
   // SVG's implicit black fill disappears on the dark canvas. Inherit the
   // card's text colour unless the author supplied a fill on the root.
@@ -772,6 +801,7 @@ function updateChartCardMetadata(card: VisualizationCard, next: VizSpec): void {
   card.querySelector('.visualization-summary')!.textContent = next.accessibilitySummary || '';
   card.setAttribute('aria-label', (next.title || '') + '. ' + (next.accessibilitySummary || ''));
   try {
+    // dom-html: renderer — table cells carry KaTeX markup from renderInlineMathHtml
     card.querySelector('.visualization-data')!.innerHTML = renderVisualizationTable(
       next,
       esc,
@@ -899,6 +929,7 @@ export async function mountVisualization(
   /* The table and the chart fail independently: a table error used to throw
      before the chart was even tried, taking a drawable chart down with it. */
   try {
+    // dom-html: renderer — table cells carry KaTeX markup from renderInlineMathHtml
     card.querySelector('.visualization-data')!.innerHTML = renderVisualizationTable(
       spec,
       esc,
@@ -906,7 +937,7 @@ export async function mountVisualization(
     );
   } catch (error) {
     reportSwallow(error, 'visualization/' + spec.template + '/table_failure', 'recoverable');
-    card.querySelector('.visualization-data')!.innerHTML = '';
+    card.querySelector('.visualization-data')!.replaceChildren();
   }
   try {
     const cancelled = await mountTemplateRenderer(

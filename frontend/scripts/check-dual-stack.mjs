@@ -113,7 +113,7 @@ function analyse(file, text) {
   const specifiers = [];
   const dom = { lookups: 0, htmlWrites: 0, boundaries: {} };
   const lines = text.split('\n');
-  const marker = /dom-html:\s*(vendor|parse|contenteditable)\s*[—–-]\s*\S/;
+  const marker = /dom-html:\s*(vendor|parse|contenteditable|renderer)\s*[—–-]\s*\S/;
   const usedMarkerLines = new Set();
 
   /* Some writes are not debt and can never reach zero:
@@ -121,6 +121,8 @@ function analyse(file, text) {
        parse           the value is parsed into a detached <template>, never
                        rendered into a live surface
        contenteditable React cannot own a contentEditable subtree
+       renderer        an imperative drawing engine emits a document string
+                       (SVG, or a table whose cells already hold KaTeX markup)
      Each needs a reason next to it, is counted separately, and stays out of
      the baseline — otherwise the ledger's target is unreachable and every
      session can pick whichever number suits its conclusion. */
