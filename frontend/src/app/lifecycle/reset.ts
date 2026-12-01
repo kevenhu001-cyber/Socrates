@@ -13,7 +13,7 @@ import {
   resetComposerForNewSession,
   focusComposerForNewSession,
 } from '../../react/composer-input/lifecycle.ts';
-import { clearLegacyMsgListChildren } from '../../legacy/messageListDom.ts';
+import { resetTranscriptHost } from '../../legacy/msgListMount.ts';
 import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
 import { resetShareToken, toggleShareBtn } from '../../legacy/share.ts';
 import { clearSessionRouteInURL } from '../../session/store.ts';
@@ -99,7 +99,7 @@ function renderTopicSetupAfterReset() {
   } catch (error) {
     reportSwallow(error, 'app/lifecycle.resetApp.renderGreeting');
   }
-  clearLegacyMsgListChildren();
+  resetTranscriptHost();
   resetComposerForNewSession();
 }
 

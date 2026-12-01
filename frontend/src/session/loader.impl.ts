@@ -32,7 +32,7 @@ import {
   type AppMode,
 } from '../config/providers.ts';
 import { pushChatIdToURL, pushExamIdToURL } from './store.ts';
-import { clearLegacyMsgListChildren } from '../legacy/messageListDom.ts';
+import { resetTranscriptHost } from '../legacy/msgListMount.ts';
 import { buildTeachingPlanFromKB, syncCurrentNodeFromTeachingPlan } from '../chat/teachingPlan.ts';
 import { stateView } from '../tutor/diagnosticFlow.ts';
 import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
@@ -321,7 +321,7 @@ function clearMissingSessionUrl(): void {
 function resetMissingSessionView(): void {
   try {
     endHistoryPaging();
-    clearLegacyMsgListChildren();
+    resetTranscriptHost();
     dispatchPatches({
       session: { currentSessionId: null, topic: '', phase: 'topic' },
       kb: { kbNodes: [] },
@@ -500,7 +500,7 @@ function restoreLoadedChat(
   activateMainView('chatView', document);
   recovery.previousMessages = sessionStore.getState().messages.slice();
   recovery.historyRebuildStarted = true;
-  clearLegacyMsgListChildren();
+  resetTranscriptHost();
 
   const restoredMessages = (session.messages || []).map(restoreSessionMessage);
   /* R7 phase 2 — open the paging walk before the rows publish, so the list's

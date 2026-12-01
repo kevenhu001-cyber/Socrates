@@ -118,15 +118,8 @@ export function rollbackMessagesAfter(userMessageId: string): MessageEntry[] {
     toDrop.push(messages[i]);
   }
   dispatchSession({ type: 'session/truncate-messages-after', index: startIdx });
-  toDrop.forEach(function (m) {
-    if (!m || !m.clientId) return;
-    const div = document.querySelector('[data-client-id="' + m.clientId + '"]');
-    /* React-owned bubbles are removed by React itself when the
-       state-synced event below re-renders from the spliced state.
-       Detaching them here would crash React's next commit. */
-    if (div && div.hasAttribute('data-react-owned')) return;
-    if (div && div.parentNode) div.parentNode.removeChild(div);
-  });
+  /* Rows are React-owned. The state-synced event below re-renders them from
+     the spliced state; detaching a node here would crash React's next commit. */
   publishReactChatRuntime({ type: 'state-synced', reason: 'rollback' });
   return toDrop;
 }
@@ -136,8 +129,6 @@ export function deleteUserMessage(messageId: string): void {
   const idx = findMessageIndex(messageId);
   if (idx < 0) return;
   dispatchSession({ type: 'session/remove-message-at', index: idx, clientId: messageId });
-  const div = document.querySelector('[data-client-id="' + messageId + '"]');
-  if (div && !div.hasAttribute('data-react-owned')) div.remove();
   publishReactChatRuntime({ type: 'state-synced', reason: 'message-deleted' });
   apiFetch(messageApiPath(messageId), {
     method: 'DELETE',

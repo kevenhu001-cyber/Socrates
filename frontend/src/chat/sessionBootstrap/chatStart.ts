@@ -10,7 +10,7 @@ import { addMessage } from '../messages.ts';
 import { activateMainView } from '../../legacy/mainViewController.ts';
 import { clearComposer } from '../../composer/controller.ts';
 import { playSendGlyph } from '../../legacy/sendGlyph.ts';
-import { clearLegacyMsgListChildren } from '../../legacy/messageListDom.ts';
+import { resetTranscriptHost } from '../../legacy/msgListMount.ts';
 import { buildMessageContent, resetAttachments } from '../../attachments/index.ts';
 import { renderAttachmentChips } from '../../attachments/render.ts';
 import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
@@ -84,7 +84,7 @@ export async function startChatSession(context: SessionStartContext): Promise<vo
   } catch (error) {
     reportSwallow(error, 'chat/sessionBootstrap.clearTopicComposer');
   }
-  clearLegacyMsgListChildren();
+  resetTranscriptHost();
 
   const userClientId = addMessage(
     'user',

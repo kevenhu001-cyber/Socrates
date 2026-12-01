@@ -67,9 +67,9 @@ function _mountingFor(host: HTMLElement) {
   return map;
 }
 
-/* Run a card's renderer cleanup exactly once. Never touches the DOM: legacy
- * callers (messageListDom, share) dispose cards that React may still own, and
- * removing those nodes behind React's back would crash its next commit. */
+/* Run a card's renderer cleanup exactly once. Never touches the DOM: the
+ * transcript reset and share takeover dispose cards that React may still own,
+ * and removing those nodes behind React's back would crash its next commit. */
 function cleanupCard(card: VisualizationCard) {
   if (!card || card._visualizationDisposed) return;
   card._visualizationDisposed = true;

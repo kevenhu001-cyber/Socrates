@@ -32,7 +32,7 @@ import { showConfirm } from '../legacy/confirm.js';
 import { showToast } from '../legacy/toast.js';
 import { clearComposer } from '../composer/controller.ts';
 import { clearComposerPlugins } from '../composer/pluginSelection.ts';
-import { clearLegacyMsgListChildren } from '../legacy/messageListDom.ts';
+import { resetTranscriptHost } from '../legacy/msgListMount.ts';
 import { turnState } from '../chat/turn/state.ts';
 import { detachActiveTurn } from '../chat/turn/cancelActiveTurn.ts';
 import { activateMainView } from '../legacy/mainViewController.ts';
@@ -639,7 +639,7 @@ function exitSessionIfCurrent(
   toggleShareBtn();
   setChatIdInURL(null);
   activateMainView('topicSetup', document);
-  clearLegacyMsgListChildren();
+  resetTranscriptHost();
   publishReactChatRuntime({ type: 'state-synced', reason: 'removed-session-reset' });
   clearComposer('topic');
   clearComposerPlugins('topic');
