@@ -51,6 +51,7 @@ interface CacheEntry {
   htmlLen: number;
   tools: number;
   calls: unknown[] | null;
+  metadata: string;
   fp: string;
 }
 
@@ -92,6 +93,7 @@ function matchesFingerprintEntry(
   htmlLen: number,
   tools: number,
   calls: unknown[] | null,
+  metadata: string,
 ): entry is CacheEntry {
   return (
     !!entry &&
@@ -99,6 +101,7 @@ function matchesFingerprintEntry(
     entry.type === type &&
     entry.htmlLen === htmlLen &&
     entry.tools === tools &&
+    entry.metadata === metadata &&
     sameToolCalls(entry.calls, calls)
   );
 }
@@ -108,6 +111,7 @@ export function messageFingerprint(m: MessageLike | null | undefined): string {
   const clientId = m.clientId || m.id || '';
   const raw = m.rawText || '';
   const calls = Array.isArray(m.toolCalls) ? m.toolCalls : [];
+  const metadata = messageMetadata(m);
   return (
     clientId +
     ':' +
@@ -121,8 +125,21 @@ export function messageFingerprint(m: MessageLike | null | undefined): string {
     ':' +
     calls.length +
     ':' +
-    toolCallsFingerprint(calls)
+    toolCallsFingerprint(calls) +
+    ':' + stateFingerprint(metadata)
   );
+}
+
+function messageMetadata(message: MessageLike): unknown[] {
+  return [
+    message.html,
+    message.role,
+    message.sources,
+    message.reasoningContent,
+    message.turnRuntime,
+    message.attachments,
+    message.summary,
+  ];
 }
 
 /** Fingerprint an arbitrary tutor-state value (teachingPlan, boundariesHistory). */
@@ -156,6 +173,7 @@ export function createFingerprintCache(cap?: number): FingerprintCache {
       const htmlLen = (m.html || '').length;
       const calls = Array.isArray(m.toolCalls) ? m.toolCalls : null;
       const tools = calls ? calls.length : 0;
+      const metadata = stateFingerprint(messageMetadata(m));
       /* Every field the fingerprint covers must also be part of the
          memo comparison, not just rawText. A message that gains its
          rendered html, or flips from a streaming placeholder to a
@@ -165,7 +183,7 @@ export function createFingerprintCache(cap?: number): FingerprintCache {
          update. Tool-call entries are replaced on result updates; comparing
          member identities also covers shallow-copied arrays in save snapshots. */
       const hit = cache.get(clientId);
-      if (matchesFingerprintEntry(hit, raw, type, htmlLen, tools, calls)) {
+      if (matchesFingerprintEntry(hit, raw, type, htmlLen, tools, calls, metadata)) {
         return hit.fp;
       }
       const toolsSig = toolCallsFingerprint(calls);
@@ -183,9 +201,10 @@ export function createFingerprintCache(cap?: number): FingerprintCache {
         tools +
         ':' +
         toolsSig;
+      const completeFingerprint = fp + ':' + metadata;
       if (cache.size > max) cache.clear();
-      cache.set(clientId, { raw, type, htmlLen, tools, calls, fp });
-      return fp;
+      cache.set(clientId, { raw, type, htmlLen, tools, calls, metadata, fp: completeFingerprint });
+      return completeFingerprint;
     },
   };
 }

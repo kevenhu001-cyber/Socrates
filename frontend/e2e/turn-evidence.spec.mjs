@@ -137,11 +137,9 @@ for (const theme of ['light', 'dark'])
         expect(panelBox.x + panelBox.width).toBeLessThanOrEqual((await page.viewportSize()).width);
       }
       if (theme === 'light') {
-        await page.screenshot({
-          path: mobile
-            ? 'test-results/sources-panel-light-mobile.png'
-            : 'test-results/sources-panel-light-desktop.png',
-        });
+        if (mobile)
+          await page.screenshot({ path: 'test-results/sources-panel-light-mobile.png' });
+        else await page.screenshot({ path: 'test-results/sources-panel-light-desktop.png' });
       }
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();

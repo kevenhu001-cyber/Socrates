@@ -15,7 +15,6 @@ import { pushChatIdToURL } from './store.ts';
 import { serverCache } from './serverCache.ts';
 import { flushRecentsReconcile, scheduleRecentsReconcile } from './recents.ts';
 import { patchSessionRow, type SavedSession } from './recentsReconcile.ts';
-import { buildBeaconPayload, type BeaconPayload } from './beacon.ts';
 import {
   buildDeltaPayload,
   commitSynced,
@@ -812,21 +811,21 @@ export function installUnloadSave(): void {
     /* Only fire if we have data worth saving and a save is pending. */
     if (!saveState.saveInFlight || !sessionStore.getState().currentSessionId || !getCurrentUser())
       return;
-    /* F3: payload shape lives in session/beacon.ts (unit-tested); the
-       keepalive wiring stays here because it runs during page teardown. */
-    const payload = buildBeaconPayload({
-      sessionId: sessionStore.getState().currentSessionId as string,
-      topic: sessionStore.getState().topic as string,
-      sessionTitle: sessionStore.getState().sessionTitle as string,
-      appMode: _appMode(),
-      messages: sessionStore.getState().messages,
-    });
-    if (!payload) return;
+    /* pagehide must send the complete session fields and changed message rows.
+       A message-only beacon is parsed as a full save by the API and would
+       reset tutor progress, pinned state, and other session fields. */
+    const snapshot = captureSessionPayload();
+    if (!snapshot.id || !snapshot.messages.length) return;
+    const payload = buildDeltaPayload(
+      snapshot,
+      _syncedFor(snapshot.id),
+      _fingerprints,
+    ) as SessionPostPayload;
     _beaconPost(payload);
   }
   /* Raw keepalive fetch — apiFetch uses AbortController + JSON parsing which
      is incompatible with keepalive during pagehide. */
-  function _beaconPost(payload: SessionPostPayload | BeaconPayload): void {
+  function _beaconPost(payload: SessionPostPayload): void {
     const csrf = _beaconCsrf();
     try {
       fetch('/api/v2/sessions', {

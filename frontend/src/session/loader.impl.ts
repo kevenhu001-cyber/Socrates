@@ -392,7 +392,8 @@ function beginSessionLoad(id: string): AbortController {
   flushDeferredSessionSave();
   saveState.loadingSession = true;
   saveState.saveDirty = false;
-  saveState.pendingSnapshot = null;
+  /* A save for the session being left may still be in flight. Keep its
+     captured payload so drainSaveQueue can post it after this load starts. */
 
   detachActiveTurn('session-switch');
 

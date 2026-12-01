@@ -64,6 +64,7 @@ const MAX_OPS = 500;
 export type MessageOpType = 'patch' | 'delete';
 
 export interface MessageOp {
+  opId?: string;
   sessionId: string | null;
   id: string;
   type: MessageOpType;
@@ -81,6 +82,12 @@ function isMessageOp(op: unknown): op is MessageOp {
     typeof candidate.id === 'string' &&
     (candidate.type === 'patch' || candidate.type === 'delete')
   );
+}
+
+function operationId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function readQueue(): MessageOp[] {
@@ -145,7 +152,14 @@ export function queueMessageOp(
   if (!id || (type !== 'patch' && type !== 'delete')) return;
   if (type === 'patch' && typeof content !== 'string') return;
   const ops = readQueue();
-  ops.push({ sessionId: sessionId || null, id, type, content, queuedAt: Date.now() });
+  ops.push({
+    opId: operationId(),
+    sessionId: sessionId || null,
+    id,
+    type,
+    content,
+    queuedAt: Date.now(),
+  });
   writeQueue(ops);
 }
 
@@ -206,7 +220,15 @@ export async function drainMessageOutbox(): Promise<number> {
       done = i + 1;
       /* Persist progress as we go, not at the end: a drain interrupted by
          a tab close must not replay ops the server already accepted. */
-      writeQueue(ops.slice(i + 1));
+      const completed = op.opId
+        ? (candidate: MessageOp) => candidate.opId === op.opId
+        : (candidate: MessageOp) =>
+            candidate.opId === undefined &&
+            candidate.queuedAt === op.queuedAt &&
+            candidate.id === op.id &&
+            candidate.type === op.type &&
+            candidate.content === op.content;
+      writeQueue(readQueue().filter((candidate) => !completed(candidate)));
     }
     return done;
   } finally {
