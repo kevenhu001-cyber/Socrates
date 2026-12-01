@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEventHandler,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEventHandler } from 'react';
 
 import type { ChatMessage } from '../types/domain';
 import { setComposerMarkdown } from '../../composer/controller.ts';
@@ -64,23 +57,22 @@ export function CanvasBlock({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isFullscreen]);
 
-  /* Seed the contenteditable body from sanitized html on first mount and
-     whenever the underlying html changes (e.g. session restore). Editing
-     in this surface mutates the DOM directly; we only re-seed when the
-     upstream html actually changes. */
-  useLayoutEffect(() => {
-    if (!innerRef.current) return;
-    const seed = message.editedText && message.editedText.length > 0 ? message.editedText : html;
-    innerRef.current.innerHTML = sanitizeHtml(seed);
+  /* The contenteditable body is seeded declaratively. React only rewrites it
+     when the sanitized string changes, which is exactly the re-seed trigger
+     (session restore, a new canvas); user edits stay in the DOM because the
+     prop does not change while they type. */
+  const seed = message.editedText && message.editedText.length > 0 ? message.editedText : html;
+  const safeSeed = useMemo(() => sanitizeHtml(seed), [seed]);
+  useEffect(() => {
     if (message.editedText) setHasEdited(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [html, canvasId]);
+  }, [message.editedText]);
 
   const toggleEdit = useCallback(() => {
     if (mode === 'edit') {
       /* Commit: sanitize and persist. */
       const dom = innerRef.current?.innerHTML ?? '';
       const safe = sanitizeHtml(dom);
+      // dom-html: contenteditable — React cannot own a contentEditable subtree, so pasted markup is normalised by replacing the editor's own DOM
       if (innerRef.current) innerRef.current.innerHTML = safe;
       setHasEdited(persistCanvasEdit(canvasId, safe));
       setMode('view-edited');
@@ -161,6 +153,7 @@ export function CanvasBlock({
           contentEditable={mode === 'edit'}
           suppressContentEditableWarning
           aria-label={t('composer.canvas.edit', 'Canvas body')}
+          dangerouslySetInnerHTML={{ __html: safeSeed }}
         />
       )}
     </div>

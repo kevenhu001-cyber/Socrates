@@ -344,6 +344,7 @@ async function mountMermaid(
     const id = `socrates-mermaid-${Math.random().toString(36).slice(2)}`;
     const { svg, bindFunctions } = await mermaid.render(id, text);
     if (disposed || mine !== generation) return;
+    // dom-html: vendor — Mermaid returns a complete <svg> document
     stage.innerHTML = svg;
     // Mermaid escapes its #NN; label syntax once more in SVG text mode.
     // Restore text nodes only: assigning HTML would reinterpret user labels.

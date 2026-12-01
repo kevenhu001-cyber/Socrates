@@ -137,6 +137,7 @@ function reconcile(current: Node, next: Node, inTable = false, root = false): vo
 
 export function updateProseDom(host: HTMLElement, html: string): void {
   const template = host.ownerDocument.createElement('template');
+  // dom-html: parse — template parses the next tree; reconcile() moves nodes
   template.innerHTML = html;
   const next = host.cloneNode(false) as HTMLElement;
   next.append(template.content);

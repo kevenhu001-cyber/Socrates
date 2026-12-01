@@ -798,6 +798,7 @@ function applyAutoRenderedMath(html: string, bank: PlaceholderBank): string {
   if (!/\$|\\\(|\\\[/.test(clean)) return bank.restoreViz(clean);
   try {
     const host = document.createElement('div');
+    // dom-html: parse — detached probe host for the math walk
     host.innerHTML = clean;
     window.renderMathInElement(host, {
       delimiters: [

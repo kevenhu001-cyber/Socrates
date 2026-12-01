@@ -151,21 +151,30 @@ function vizActions(
   );
 }
 
+export function vizErrorNode(message: string, source: unknown): HTMLElement {
+  const root = document.createElement('div');
+  root.className = 'viz-error';
+  const icon = document.createElement('span');
+  icon.className = 'viz-error-icon';
+  icon.textContent = '!';
+  const text = document.createElement('span');
+  text.className = 'viz-error-msg';
+  text.textContent = String(message || '');
+  const actions = document.createElement('div');
+  actions.className = 'viz-error-action-host';
+  actions.setAttribute('data-viz-error-actions-root', '');
+  const pre = document.createElement('pre');
+  pre.className = 'viz-error-source';
+  pre.hidden = true;
+  pre.textContent = String(source || '');
+  root.append(icon, text, actions, pre);
+  return root;
+}
+
+/** String form for the markdown pipeline, which composes card HTML before it
+ * reaches the DOM. */
 export function vizErrorHtml(message: string, source: unknown) {
-  const msg = esc(message || '');
-  const src = esc(source || '');
-  return (
-    '<div class="viz-error">' +
-    '<span class="viz-error-icon">!</span>' +
-    '<span class="viz-error-msg">' +
-    msg +
-    '</span>' +
-    '<div class="viz-error-action-host" data-viz-error-actions-root></div>' +
-    '<pre class="viz-error-source" hidden>' +
-    src +
-    '</pre>' +
-    '</div>'
-  );
+  return vizErrorNode(message, source).outerHTML;
 }
 
 function vizLoadingHtml() {

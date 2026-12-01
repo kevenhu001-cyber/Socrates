@@ -200,6 +200,7 @@ function canvasEditedText(html: string): string {
      nodes avoids regex-based HTML filtering, which can leave a malformed
      multi-character tag active in the history sent back to the model. */
   const template = document.createElement('template');
+  // dom-html: parse — inert template; only text nodes are read back
   template.innerHTML = sanitizeHtml(String(html ?? ''), { keepContent: false });
   const blockTags = new Set([
     'ADDRESS',

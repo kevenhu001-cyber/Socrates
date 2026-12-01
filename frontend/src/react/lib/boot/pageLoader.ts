@@ -28,9 +28,19 @@ export function loadPage(
   if (!current.pending) {
     if (!current.loaded) {
       host.classList.remove('visually-hidden');
-      host.innerHTML =
-        '<div class="workspace-chunk-loading" role="status"><span class="workspace-chunk-loading-label shimmer-text"></span><span class="workspace-chunk-loading-line workspace-skeleton-shimmer"></span><span class="workspace-chunk-loading-line workspace-skeleton-shimmer workspace-chunk-loading-line-short"></span></div>';
-      host.querySelector('.workspace-chunk-loading-label')!.textContent = t('common.loading');
+      const skeleton = document.createElement('div');
+      skeleton.className = 'workspace-chunk-loading';
+      skeleton.setAttribute('role', 'status');
+      const label = document.createElement('span');
+      label.className = 'workspace-chunk-loading-label shimmer-text';
+      label.textContent = t('common.loading');
+      const line = document.createElement('span');
+      line.className = 'workspace-chunk-loading-line workspace-skeleton-shimmer';
+      const shortLine = document.createElement('span');
+      shortLine.className =
+        'workspace-chunk-loading-line workspace-skeleton-shimmer workspace-chunk-loading-line-short';
+      skeleton.append(label, line, shortLine);
+      host.replaceChildren(skeleton);
       host.setAttribute('aria-busy', 'true');
     }
     current.pending = Promise.resolve()

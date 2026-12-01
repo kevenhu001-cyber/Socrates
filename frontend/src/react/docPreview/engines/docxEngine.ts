@@ -13,6 +13,7 @@ export async function loadDocxEngine(
   const { value } = await mammoth.convertToHtml({ arrayBuffer: data });
   const host = document.createElement('div');
   host.className = 'doc-preview-docx';
+  // dom-html: vendor — mammoth converts the .docx to an HTML string
   host.innerHTML = `<div class="docx-body">${sanitizeHtml(value)}</div>`;
   container.replaceChildren(host);
   callbacks.onReady();

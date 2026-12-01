@@ -111,28 +111,33 @@ function analyse(file, text) {
   const scriptKind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind);
   const specifiers = [];
-  const dom = { lookups: 0, htmlWrites: 0, vendorWrites: 0 };
+  const dom = { lookups: 0, htmlWrites: 0, boundaries: {} };
   const lines = text.split('\n');
-  const marker = /dom-html:\s*vendor\s*[—–-]\s*\S/;
+  const marker = /dom-html:\s*(vendor|parse|contenteditable)\s*[—–-]\s*\S/;
   const usedMarkerLines = new Set();
 
-  /* A vendor boundary is a write whose value is HTML produced by a third-party
-     renderer (KaTeX, Mermaid) that has no DOM or React output. Those can never
-     reach zero, so they are marked with a reason and counted separately —
-     otherwise the ledger's completion target is unreachable and every session
-     can pick whichever number suits its conclusion. */
-  const isVendorWrite = (node) => {
+  /* Some writes are not debt and can never reach zero:
+       vendor          the value is HTML from a third-party renderer
+       parse           the value is parsed into a detached <template>, never
+                       rendered into a live surface
+       contenteditable React cannot own a contentEditable subtree
+     Each needs a reason next to it, is counted separately, and stays out of
+     the baseline — otherwise the ledger's target is unreachable and every
+     session can pick whichever number suits its conclusion. */
+  const boundaryKind = (node) => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
     for (const index of [line, line - 1]) {
       if (index < 0) continue;
-      if (!marker.test(lines[index] || '')) continue;
+      const match = marker.exec(lines[index] || '');
+      if (!match) continue;
       usedMarkerLines.add(index);
-      return true;
+      return match[1];
     }
-    return false;
+    return null;
   };
   const countWrite = (node) => {
-    if (isVendorWrite(node)) dom.vendorWrites += 1;
+    const kind = boundaryKind(node);
+    if (kind) dom.boundaries[kind] = (dom.boundaries[kind] || 0) + 1;
     else dom.htmlWrites += 1;
   };
 
@@ -191,7 +196,7 @@ let domLookups = 0;
 let domHtmlWrites = 0;
 const lookupFiles = new Map();
 const writeFiles = new Map();
-const vendorSites = [];
+const boundarySites = [];
 const markerProblems = [];
 
 for (const file of files) {
@@ -211,7 +216,9 @@ for (const file of files) {
     domHtmlWrites += dom.htmlWrites;
     if (dom.lookups) lookupFiles.set(file, dom.lookups);
     if (dom.htmlWrites) writeFiles.set(file, dom.htmlWrites);
-    if (dom.vendorWrites) vendorSites.push(`${rel(file)} ×${dom.vendorWrites}`);
+    for (const [kind, count] of Object.entries(dom.boundaries)) {
+      boundarySites.push(`${kind}  ${rel(file)} ×${count}`);
+    }
   }
 }
 
@@ -236,7 +243,7 @@ if (REPORT) {
     const base = baseline && typeof baseline[key] === 'number' ? baseline[key] : current[key];
     console.log(`| ${LABELS[key]} | ${current[key]} | ${base} | ${current[key]} |`);
   }
-  const worstWrites = [...writeFiles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const worstWrites = [...writeFiles.entries()].sort((a, b) => b[1] - a[1]);
   const worstLookups = [...lookupFiles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   if (worstWrites.length) {
     console.log('\ninnerHTML / insertAdjacentHTML 写入最集中的文件：');
@@ -246,9 +253,9 @@ if (REPORT) {
     console.log('\ngetElementById 最集中的文件：');
     for (const [file, count] of worstLookups) console.log(`- ${rel(file)}: ${count}`);
   }
-  if (vendorSites.length) {
-    console.log('\n已标记的供应商边界（第三方渲染器返回 HTML，不参与基线）：');
-    for (const site of vendorSites) console.log(`- ${site}`);
+  if (boundarySites.length) {
+    console.log('\n已标记的边界（不参与基线，必须有理由）：');
+    for (const site of boundarySites) console.log(`- ${site}`);
   }
   process.exit(0);
 }

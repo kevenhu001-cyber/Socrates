@@ -74,6 +74,7 @@ export const ExtensionToken = Node.create<ExtensionTokenOptions>({
       const icon = document.createElement('span');
       icon.className = 'composer-extension-token-icon';
       icon.setAttribute('aria-hidden', 'true');
+      // dom-html: vendor — the icon is an SVG document supplied by the extension
       icon.innerHTML = safeIconMarkup(attrs.icon);
 
       const label = document.createElement('span');

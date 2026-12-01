@@ -2,7 +2,7 @@
 import { ensureMermaid } from '../vendor/lazy.ts';
 import { esc } from './text.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { _pendingMermaid, validMermaid, vizErrorHtml, takePendingMermaid } from './vizStubs.ts';
+import { _pendingMermaid, validMermaid, vizErrorNode, takePendingMermaid } from './vizStubs.ts';
 import { installVisualizationMath } from './visualizationMath.ts';
 
 /** The vendored Mermaid global, injected by the lazy loader. */
@@ -70,7 +70,12 @@ function renderMermaidFallback(item: MermaidItem): void {
   if (!el) return;
   const body = el.querySelector('.viz-body');
   if (!body) return;
-  body.innerHTML = '<pre><code class="language-mermaid">' + esc(item.code) + '</code></pre>';
+  const pre = document.createElement('pre');
+  const code = document.createElement('code');
+  code.className = 'language-mermaid';
+  code.textContent = item.code;
+  pre.append(code);
+  body.replaceChildren(pre);
   el.setAttribute('data-viz-state', 'ready');
   _rememberLiveVizCard?.(item.id, el);
 }
@@ -229,7 +234,7 @@ function renderMermaidError(
 ): HTMLElement | null {
   const card = findMermaidCard(item.id);
   if (!card) return null;
-  card.body.innerHTML = vizErrorHtml(message, source);
+  card.body.replaceChildren(vizErrorNode(message, source));
   card.el.setAttribute('data-viz-state', 'error');
   _processPendingVizActions?.(card.body);
   return card.el;

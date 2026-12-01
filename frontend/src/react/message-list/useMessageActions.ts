@@ -28,6 +28,7 @@ function stripHtmlToText(html: string): string {
   try {
     const doc = document.implementation.createHTMLDocument('');
     const container = doc.createElement('div');
+    // dom-html: parse — detached document used to read text, never mounted
     container.innerHTML = html;
     const brs = container.querySelectorAll('br');
     for (let i = 0; i < brs.length; i++) {
