@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const { attachmentsState, publishAttachmentsState } =
-  await import('../src/legacy/attachmentsState.ts');
+  await import('../src/attachments/attachmentsState.ts');
 
 test('attachment publisher shares immutable array snapshots with subscribers', () => {
   attachmentsState.__resetForTests();

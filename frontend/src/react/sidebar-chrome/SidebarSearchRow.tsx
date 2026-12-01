@@ -4,7 +4,7 @@ import { Input } from '../ui/v3/input';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { useAllSessionMistakes } from '../tutor/useAllSessionMistakes';
-import { renderRecents, setRecentsSearch } from '../../legacy/recentsView.ts';
+import { renderRecents, setRecentsSearch } from '../../session/recentsView';
 import {
   setSidebarPanelView,
   setSidebarSearchOpen,

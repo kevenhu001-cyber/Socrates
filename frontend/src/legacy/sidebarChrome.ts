@@ -5,7 +5,7 @@
 import { dismissSidebarOnMobile, projectSidebarOpen } from '../sidebar/sidebar.service.ts';
 import { isMobileViewport } from '../sidebar/breakpoints.ts';
 import { setSidebarSearchOpen, toggleSidebarPanelView } from '../sidebar/sidebar.store.ts';
-import { renderRecents } from './recentsView.ts';
+import { renderRecents } from '../session/recentsView.ts';
 import { trapFocus } from './modalA11y.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 

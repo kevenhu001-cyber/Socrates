@@ -27,7 +27,7 @@ import {
   confirmPurgeSession,
   flushRecentsReconcile,
 } from '../session/recents.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from '../session/recentsView';
 import { openNav } from '../sidebar/navigation.service.ts';
 import { closeConfirm, showConfirm } from '../legacy/confirm.js';
 import { deleteUserMessage, sendFeedback } from '../legacy/messageActions.ts';
@@ -101,7 +101,7 @@ import { stripChatArtifacts } from '../util/stripChatArtifacts.ts';
 import { decideLiveApproval } from '../chat/liveTurn.ts';
 import { startSession } from '../chat/sessionBootstrap/index.ts';
 import { submitChatMessage } from '../chat/sendPipeline.ts';
-import { setRecentsSearch } from '../legacy/recentsView.ts';
+import { setRecentsSearch } from '../session/recentsView';
 import { setLang } from '../i18n/index.ts';
 import { setLegacyActions } from '../react/legacy/gateway.ts';
 import type { LegacyActions } from '../react/legacy/types.ts';

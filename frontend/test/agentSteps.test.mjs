@@ -7,7 +7,7 @@ import {
   agentStepMeta,
   formatElapsed,
   truncateAgentText,
-} from '../src/legacy/agentSteps.ts';
+} from '../src/chat/toolRuntime/agentSteps.ts';
 
 function step(overrides = {}) {
   return {

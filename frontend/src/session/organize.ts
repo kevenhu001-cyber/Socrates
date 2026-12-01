@@ -14,7 +14,7 @@ import type {
   TagEditorPopoverProps,
 } from '../react/session-tags/TagEditorPopover.tsx';
 import { t } from '../i18n/index.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from './recentsView';
 
 /** The subset of an event the tag popover consumes. */
 interface TagEditorEvent {

@@ -14,7 +14,7 @@ import { apiFetch } from '../util/api/index.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { getAppMode } from '../config/providers.ts';
 import { flushRecentsReconcile } from '../session/recents.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from '../session/recentsView';
 
 let _examAnswerSaveTimer: number | null | undefined = null;
 let _examSaveInFlight: Promise<void> | null = null;

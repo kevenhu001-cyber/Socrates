@@ -39,7 +39,7 @@ import { activateMainView } from '../legacy/mainViewController.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { t } from '../i18n/index.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from './recentsView';
 import { renderArchivedList } from '../legacy/storage.ts';
 
 /* RN-14: a deleted session's mistakes leave the cross-session book. */

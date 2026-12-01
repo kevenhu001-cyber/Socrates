@@ -9,7 +9,7 @@ import { resetCmdKSearchState } from '../../legacy/cmdK.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { clearUserMemories } from './userMemory.ts';
 import { resetExamSaveStateIfLoaded } from './examSaveReset.ts';
-import { renderRecents } from '../../legacy/recentsView.ts';
+import { renderRecents } from '../../session/recentsView';
 
 function attemptCleanup(
   context: string,

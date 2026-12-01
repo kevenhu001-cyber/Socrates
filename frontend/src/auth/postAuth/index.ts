@@ -18,7 +18,7 @@ import { clearPerUserClientState, isInAuthGraceWindow } from '../../app/lifecycl
 import { saveCurrentSession } from '../../session/persistence.ts';
 import { fetchWithAuthGraceRetry, restoreRoutedSession } from './flow.ts';
 import { migrateLegacyStorage } from './migration.ts';
-import { renderRecents } from '../../legacy/recentsView.ts';
+import { renderRecents } from '../../session/recentsView';
 import { restoreComposerReloadDrafts } from '../../composer/reloadDrafts.ts';
 import { refreshServerSessions } from '../../session/recents.ts';
 

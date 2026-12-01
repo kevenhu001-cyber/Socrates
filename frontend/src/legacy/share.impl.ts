@@ -24,7 +24,7 @@ import { readTopbarState, setTopbarState } from '../react/topbar/topbarStore.ts'
 import { hideGate } from '../auth/index.ts';
 import { dispatchExam, dispatchUi } from '../store/index.ts';
 import type { ExamQuestion } from '../exam/types.ts';
-import { renderRecents } from './recentsView.ts';
+import { renderRecents } from '../session/recentsView.ts';
 import { t } from '../i18n/index.ts';
 
 interface SharedMessage extends MessageEntry {

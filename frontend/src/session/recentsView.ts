@@ -1,13 +1,13 @@
-/* legacy/recentsView.ts — extracted from legacy entry.
- * Recents list rendering (rAF throttle + module-state publish + filter chips).
- * Zero-behavior-change lift. Session list data comes from session modules;
- * the window.renderRecents bridge in app entry stays as the public entry.
+/* session/recentsView.ts — recents list state publishing.
+ * rAF throttle + module-state publish + filter chips. Session list data comes
+ * from session modules; the window.renderRecents bridge in app entry stays as
+ * the public entry.
  */
-import { publishSessionList } from '../session/sessionListPublisher.ts';
+import { publishSessionList } from './sessionListPublisher.ts';
 import { hasCachedProjects, loadCachedProjects } from '../projects/projectCache.ts';
 import { refreshRecentsFilterChipData } from '../sidebar/sidebar.service.ts';
 import { apiFetch } from '../util/api/index.ts';
-import { setSessionListSearchQuery } from '../session/sessionListState.ts';
+import { setSessionListSearchQuery } from './sessionListState.ts';
 
 let _renderRecentsPending = false;
 
@@ -21,12 +21,11 @@ export function renderRecents() {
 }
 
 export function doRenderRecents() {
-  const cont = document.getElementById('recentsList');
-  if (!cont) return;
-  /* React owns the session list. Publish the snapshot through shared state
-     so React re-renders from the module store. The legacy innerHTML rendering
-     was reachable only when session-list was not migrated, which is
-     no longer possible after the always-on React runtime landed. */
+  /* React owns the session list; publishing through shared state is safe
+     before the list host binds, so this module needs no DOM handle. The
+     legacy innerHTML rendering was reachable only when session-list was
+     not migrated, which is no longer possible after the always-on React
+     runtime landed. */
   publishSessionList();
   refreshRecentsFilterData();
 }

@@ -30,8 +30,11 @@ import {
   secondLevelDomainOf,
   toolRunGroupLabel,
   toolRunLabel,
-} from '../src/legacy/toolPresentationModel.ts';
-import { connectorActivityOf, connectorToolIdOf } from '../src/legacy/toolActivity.ts';
+} from '../src/chat/toolPresentation/toolPresentationModel.ts';
+import {
+  connectorActivityOf,
+  connectorToolIdOf,
+} from '../src/chat/toolPresentation/toolActivity.ts';
 
 const RAW = 'First paragraph.\n\nSecond paragraph here.';
 

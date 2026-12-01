@@ -13,7 +13,7 @@ import { publishSidebarChrome, closeProfile } from './profile.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { t } from '../i18n/index.ts';
 import { resetApp, setCurrentUser } from '../app/lifecycle/index.ts';
-import { renderRecents } from './recentsView.ts';
+import { renderRecents } from '../session/recentsView.ts';
 import { showGate, showAuthSignin } from '../auth/index.ts';
 
 export function confirmClearCache(): void {

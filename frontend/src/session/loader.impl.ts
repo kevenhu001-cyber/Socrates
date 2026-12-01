@@ -60,7 +60,7 @@ import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type { ExamQuestion } from '../exam/types.ts';
 import { clearActiveTemplate } from '../chat/templateSlash.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from './recentsView';
 import { t } from '../i18n/index.ts';
 
 export { reattachPendingTurn };

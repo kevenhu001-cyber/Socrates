@@ -29,7 +29,7 @@ import { reportSwallow } from '../../util/reportSwallow.ts';
 import { translateLifecycleText } from './translate.ts';
 import { shouldConfirmReset } from './resetDecision.ts';
 import { clearActiveTemplate } from '../../chat/templateSlash.ts';
-import { renderRecents } from '../../legacy/recentsView.ts';
+import { renderRecents } from '../../session/recentsView';
 
 function readResetDecision(options?: ResetOptions) {
   const examWasOpen =

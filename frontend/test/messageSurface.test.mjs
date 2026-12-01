@@ -6,7 +6,7 @@ import {
   isMsgListMounted,
   isSharedMessageList,
   takeOverSharedMessageList,
-} from '../src/legacy/msgListMount.ts';
+} from '../src/ui/transcriptHost.ts';
 import {
   registerAssistantTurnRenderer,
   renderSharedAssistantTurn,

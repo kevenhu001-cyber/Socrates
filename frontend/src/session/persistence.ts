@@ -33,7 +33,7 @@ import { apiFetch } from '../util/api/index.ts';
 import { detailCache } from './detailCache.ts';
 import { appMode } from '../config/providers.ts';
 import { t } from '../i18n/index.ts';
-import { renderRecents } from '../legacy/recentsView.ts';
+import { renderRecents } from './recentsView';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 /** A message row in the save payload (html/rawText both travel). */
