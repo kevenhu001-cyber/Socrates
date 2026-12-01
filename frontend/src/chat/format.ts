@@ -2,6 +2,7 @@
  * Three chat-formatting helpers extracted from legacy entry.
  */
 
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import { callBridge, dispatchCall } from '../store/index.ts';
 import { isUserAbort } from './retryPolicy.ts';
 import { scheduleTurnToTopForMessage } from './turn/anchor/schedule.ts';
@@ -199,7 +200,7 @@ function handleChatApiResult(
       );
       {
         const clientId = addMessage('assistant', '(response interrupted — no content received)');
-        const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+        const list = transcriptHost();
         scheduleTurnToTopForMessage(list, clientId);
       }
     }

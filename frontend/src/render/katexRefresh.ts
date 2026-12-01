@@ -2,6 +2,7 @@
  * KaTeX-lazy re-render.
  * Zero-behavior-change lift.
  */
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import { onKatexReady } from '../vendor/lazy.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
@@ -137,7 +138,7 @@ function repaintMathTarget(
 export function rerenderMathAfterKatex(): void {
   try {
     const rev = bumpMathRenderRevision();
-    const list = document.getElementById('msgList');
+    const list = transcriptHost();
     if (!list) return;
     /* The declarative renderer paints prose from rawText through a per-turn
        cache of settled HTML (react/tool-run/AssistantTurn), so a re-render

@@ -10,7 +10,7 @@ import { addMessage } from '../messages.ts';
 import { activateMainView } from '../../legacy/mainViewController.ts';
 import { clearComposer } from '../../composer/controller.ts';
 import { playSendGlyph } from '../../legacy/sendGlyph.ts';
-import { resetTranscriptHost } from '../../legacy/msgListMount.ts';
+import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
 import { buildMessageContent, resetAttachments } from '../../attachments/index.ts';
 import { renderAttachmentChips } from '../../attachments/render.ts';
 import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';

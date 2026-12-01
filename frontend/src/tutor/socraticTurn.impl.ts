@@ -9,6 +9,7 @@ import {
   kbBridge,
   sessionBridge,
 } from '../store/index.ts';
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import { hasUsableActive } from '../config/providers.ts';
 import { extractHistory } from '../chat/history.ts';
 import type { HistoryEntry } from '../chat/history.ts';
@@ -188,7 +189,7 @@ function _addStreamingMessage(opts: { onRetry: () => void }) {
 }
 function _addAnchoredAssistant(text: unknown) {
   const clientId = _addMessage('assistant', text);
-  const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+  const list = transcriptHost();
   scheduleTurnToTopForMessage(list, clientId);
   return clientId;
 }

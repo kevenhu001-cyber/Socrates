@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 82 个模块、被 193 个第一方文件 import 341 次，`src/legacy/` 之外还有 182 处 `getElementById` 调用和 38 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 334 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 38 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -23,10 +23,10 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 | 指标 | 当前 | 基线 | 归零还差 |
 |---|---:|---:|---:|
-| `src/legacy/` 下的模块数 | 82 | 82 | 82 |
-| import `src/legacy/` 的第一方文件数 | 193 | 193 | 193 |
-| 指向 `src/legacy/` 的 import 边数 | 341 | 341 | 341 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 182 | 182 | 182 |
+| `src/legacy/` 下的模块数 | 81 | 81 | 81 |
+| import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
+| 指向 `src/legacy/` 的 import 边数 | 334 | 334 | 334 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 166 | 166 | 166 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 38 | 38 | 38 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
@@ -49,7 +49,8 @@ DOM 写入最集中的文件（`--report` 输出，随代码变化）：
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
 | 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
-| 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `msgListMount.ts` 的 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
+| 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
+| 2026-12-01 | 宿主归属从 `legacy/` 移到中立层 `ui/transcriptHost.ts`；读取方改为向 owner 要宿主（`transcriptHost()`），不再各自查 DOM | `legacyFiles` 82 → 81，`legacyImporters` 193 → 192，`legacyImports` 341 → 334，`domLookups` 182 → 166 |
 
 ## 二、CSS 债务（机器守卫，未归零）
 
@@ -98,14 +99,15 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 82 个模块 / 182 处 DOM 查找 / 38 处 HTML 写入**"，不能说"清理完了"。
+只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 38 处 HTML 写入**"，不能说"清理完了"。
 
 ## 五、收敛顺序
 
 1. **冻结（已生效）**：新代码不得 import `src/legacy/`，不得新增 `getElementById` / `innerHTML` 写入；守卫会失败。
 2. ~~**附件**~~（已完成 2026-12-01）：`attachments/render.ts` 的接线改由 composer 宿主显式绑定和释放。
-3. ~~**消息三态**~~（已核实收敛 2026-12-01）：live 与 share 都由 React 渲染，`#msgList` 没有 legacy 行写入者。**剩余的是读取方，不是写入方**：约 22 个文件各自 `getElementById('msgList')` 取宿主做滚动、测量、后处理。正确做法是让 `msgListMount` 成为宿主引用的唯一持有者（`transcriptHost()`），读取方向它要，而不是每次查 DOM；但 `main.ts` 的滚动条初始化发生在 React 挂载之前，必须保留自己的查找。
-4. **分享只读**：接管顺序固定为「标记只读 → 释放聊天 root → 释放工具 turn 与可视化资源 → 清空并渲染」。`takeOverSharedMessageList` 已经保证这个顺序，剩余工作是把 `sharedHost` 也纳入 `transcriptHost()`，让读取方在只读视图里同样不查 DOM。
+3. ~~**消息三态**~~（已完成 2026-12-01）：live 与 share 都由 React 渲染，`#msgList` 没有 legacy 行写入者。宿主归属已移到中立层 `ui/transcriptHost.ts`，16 个读取方改为向 owner 要宿主，不再各自查 DOM。
+   仍保留的 `#msgList` 查找只剩五类合法用途：挂载函数本身（`MessageList.tsx` 的 `mount*` 与分享恢复守卫）、挂载重试守卫（`specs.tsx`）、React 挂载前的启动路径（`main.ts` 滚动条、`legacy/scroll.ts` 的 composer reserve、`legacy/keyboard` 的锚点回调）、流式管线里必须非空的宿主（`chat/turn/streaming.ts`）、以及 `render/markdownCodeCopy.ts` 的初始化观察器（它在 React 认领前就要挂上，回退到 body 会改变观察范围）。
+4. ~~**分享只读**~~（已完成 2026-12-01）：`takeOverSharedMessageList` 保证「标记只读 → 释放聊天 root → 释放工具 turn 与可视化资源 → 清空并渲染」的顺序；`sharedHost` 已纳入 `transcriptHost()`，只读视图里的 KaTeX 重绘与代码复制仍走同一入口。
 5. **删除 `src/legacy/`**：当 `legacyImporters = 0` 时目录才可删。
 
 每完成一项：跑 `--update` 收紧基线 → 用 `--report` 刷新本表 → 在提交信息里写上指标的增减。

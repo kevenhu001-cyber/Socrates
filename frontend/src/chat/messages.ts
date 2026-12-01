@@ -2,6 +2,7 @@
  * Authoritative message append path for the chat session.
  * Manages message normalization, scaffold HTML rendering, and store commit.
  */
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import {
   dispatchBatch,
   dispatchSession,
@@ -52,7 +53,7 @@ function prepareUserMessageFollow(role: string): void {
   /* The previous answer's viewport reserve is retired by the send-time
      anchor (chat/turn/anchor/) after it glides past the reserve. */
   try {
-    clearTurnViewportOwner(document.getElementById('msgList'));
+    clearTurnViewportOwner(transcriptHost());
   } catch {
     // empty-catch: intentional — viewport-owner cleanup is best effort.
   }

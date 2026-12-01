@@ -32,7 +32,7 @@ import {
   type AppMode,
 } from '../config/providers.ts';
 import { pushChatIdToURL, pushExamIdToURL } from './store.ts';
-import { resetTranscriptHost } from '../legacy/msgListMount.ts';
+import { resetTranscriptHost } from '../ui/transcriptHost.ts';
 import { buildTeachingPlanFromKB, syncCurrentNodeFromTeachingPlan } from '../chat/teachingPlan.ts';
 import { stateView } from '../tutor/diagnosticFlow.ts';
 import { publishReactChatRuntime } from '../legacy/reactBridge.ts';

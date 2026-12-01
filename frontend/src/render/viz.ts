@@ -29,6 +29,7 @@
  *   that works across all browsers under that sandbox.
  */
 
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import { esc } from './text.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { createElement, ReactNode } from 'react';
@@ -363,7 +364,7 @@ function _markReady(id: string) {
   // Clamped to the same bounds viz-resize uses so a pathological
   // document can't grow a card without limit.
   if (entry.lastHeight && entry.lastHeight > 16) {
-    const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+    const list = transcriptHost();
     const wasNearBottom = Boolean(
       list &&
       list.scrollHeight - list.scrollTop - list.clientHeight <= 128 &&
@@ -493,7 +494,7 @@ function _handleVizResize(
   const height = Number(data.h);
   if (!isFinite(height)) return;
   const clamped = Math.min(Math.max(height, VIZ_IFRAME_MIN_H), VIZ_IFRAME_MAX_H);
-  const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+  const list = transcriptHost();
   const wasNearBottom = Boolean(
     list &&
     list.scrollHeight - list.scrollTop - list.clientHeight <= 128 &&

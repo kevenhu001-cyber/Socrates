@@ -1,3 +1,4 @@
+import { transcriptHost } from './ui/transcriptHost.ts';
 import { dispatchKb, dispatchSession, kbStore, sessionStore } from './store/index.ts';
 import { addMessage } from './chat/messages.ts';
 import { scheduleTurnToTopForMessage } from './chat/turn/anchor/schedule.ts';
@@ -175,7 +176,7 @@ const tutorSocraticRuntime = (function () {
       },
     ];
     const clientId = addMessage('assistant', msg, 'suggest', actions);
-    const list = document.getElementById('msgList');
+    const list = transcriptHost();
     scheduleTurnToTopForMessage(list, clientId);
   }
 
@@ -222,7 +223,7 @@ const tutorSocraticRuntime = (function () {
       },
     ];
     const clientId = addMessage('assistant', msg, 'suggest', actions);
-    const list = document.getElementById('msgList');
+    const list = transcriptHost();
     scheduleTurnToTopForMessage(list, clientId);
     try {
       dispatchSession({

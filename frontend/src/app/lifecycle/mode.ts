@@ -1,3 +1,4 @@
+import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { kbBridge, sessionBridge } from '../../store/index.ts';
 import { appMode, setAppMode, syncAppModeUI, syncSidebarForMode } from '../../config/providers.ts';
 import { showConfirm } from '../../legacy/confirm.js';
@@ -9,7 +10,7 @@ import { hasActiveModeSession, resolveNextAppMode } from './modeDecision.ts';
 import type { AppMode } from '../../config/providers.ts';
 
 function activeConversationIsInView() {
-  const messageList = document.getElementById('msgList');
+  const messageList = transcriptHost();
   const hasRealMessages =
     messageList &&
     Array.from(messageList.children).some(

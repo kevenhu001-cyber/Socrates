@@ -12,7 +12,8 @@ import {
   isSharedMessageList,
   registerSharedMessageListRestorer,
   takeOverSharedMessageList,
-} from '../../legacy/msgListMount.ts';
+  transcriptHost,
+} from '../../ui/transcriptHost.ts';
 import { entryId } from './messageIdentity';
 import { updateScrollFadeMask } from './messageScroll';
 import { useProgressiveMessageMount } from './useProgressiveMessageMount';
@@ -104,7 +105,7 @@ function MessageList({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
   );
 
   useEffect(() => {
-    const list = document.getElementById(MSG_LIST_ID);
+    const list = transcriptHost();
     if (!list) return undefined;
     let frame = 0;
     const update = () => {

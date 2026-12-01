@@ -1,3 +1,4 @@
+import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { appMode, webSearchOn } from '../../config/providers.ts';
 import { isDeepResearchEnabled } from '../../config/deepResearchMode.ts';
@@ -52,7 +53,7 @@ export function addAnchoredAssistant(
   actions?: unknown,
 ): string {
   const clientId = addMessage('assistant', text, type, actions) as string;
-  const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+  const list = transcriptHost();
   scheduleTurnToTopForMessage(list, clientId);
   return clientId;
 }

@@ -10,6 +10,10 @@ import { reportSwallow } from '../util/reportSwallow.ts';
 
 let current: { host: HTMLElement; release: () => void } | null = null;
 const sharedHosts = new WeakSet<HTMLElement>();
+/* The read-only host, tracked separately because a WeakSet cannot be
+   enumerated. Readers need it too: KaTeX repaint and code-copy wiring run on
+   the shared transcript as well as the live one. */
+let sharedHost: HTMLElement | null = null;
 let restoreSharedRoot: ((host: HTMLElement) => void) | null = null;
 let cleanupSharedView: (() => void) | null = null;
 
@@ -26,9 +30,15 @@ export function isMsgListMounted(): boolean {
   return !!current && current.host.isConnected && !sharedHosts.has(current.host);
 }
 
-/** The host the live renderer claimed, or null when React does not own it. */
+/** The transcript host, whoever owns it, or null when nothing has claimed it.
+ *
+ * Callers must handle null: before the live list mounts (a send that starts on
+ * the landing page), the shell node exists but no renderer owns it, so there is
+ * no transcript to read or measure yet. */
 export function transcriptHost(): HTMLElement | null {
-  return current && current.host.isConnected ? current.host : null;
+  if (current && current.host.isConnected) return current.host;
+  if (sharedHost && sharedHost.isConnected) return sharedHost;
+  return null;
 }
 
 /** The disposer is scoped to this claim, so old cleanup cannot clear a new one. */
@@ -49,6 +59,7 @@ export function isSharedMessageList(host: HTMLElement): boolean {
 /** Release React before a share renderer replaces the host's children. */
 export function takeOverSharedMessageList(host: HTMLElement): void {
   sharedHosts.add(host);
+  sharedHost = host;
   if (current?.host === host) current.release();
 }
 
@@ -56,6 +67,7 @@ export function takeOverSharedMessageList(host: HTMLElement): void {
 export function restoreLiveMessageList(host: HTMLElement): void {
   if (!sharedHosts.has(host)) return;
   sharedHosts.delete(host);
+  if (sharedHost === host) sharedHost = null;
   cleanupSharedView?.();
   restoreSharedRoot?.(host);
 }
@@ -68,12 +80,12 @@ export function restoreLiveMessageList(host: HTMLElement): void {
  * React replaces the rows when the caller dispatches the new message list.
  */
 export function resetTranscriptHost(): void {
-  const host = transcriptHost() ?? document.getElementById('msgList');
+  const host = transcriptHost();
   if (!host) return;
   restoreLiveMessageList(host);
   try {
     disposeVisualizations(host);
   } catch (error) {
-    reportSwallow(error, 'legacy/msgListMount.resetTranscriptHost', 'expected');
+    reportSwallow(error, 'ui/transcriptHost.resetTranscriptHost', 'expected');
   }
 }

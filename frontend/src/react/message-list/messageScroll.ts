@@ -1,7 +1,7 @@
+import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { scrollIntentRevision, writeScrollTop } from '../../legacy/scrollCoordinator.ts';
 import { sessionStore } from '../../store/index.ts';
 
-const MSG_LIST_ID = 'msgList';
 const STICKY_MS = 4000;
 
 interface Sticky {
@@ -32,7 +32,7 @@ function currentSessionId() {
 }
 
 export function scrollHost(): HTMLElement | null {
-  return typeof document === 'undefined' ? null : document.getElementById(MSG_LIST_ID);
+  return transcriptHost();
 }
 
 export function releaseSticky(): void {

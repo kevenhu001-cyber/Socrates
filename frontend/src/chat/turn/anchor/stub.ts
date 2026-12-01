@@ -2,6 +2,7 @@
  * Superseded placeholder rows: hide them without moving the transcript, then
  * drop them from the session state.
  */
+import { transcriptHost } from '../../../ui/transcriptHost.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
 import { publishReactChatRuntime } from '../../../legacy/reactBridge.ts';
 import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
@@ -35,10 +36,7 @@ function removeSupersededMessage(id: string): void {
  * compensation write cannot cancel the motion; safe to call repeatedly.
  */
 export function removeSupersededStub(clientId: string): void {
-  const list =
-    typeof document !== 'undefined'
-      ? (document.getElementById('msgList') as TurnAnchorList | null)
-      : null;
+  const list = transcriptHost() as TurnAnchorList | null;
   if (!list) return;
   if (list.dataset && list.dataset.turnAnchorSettling === 'true') {
     setTimeout(() => removeSupersededStub(clientId), 300);

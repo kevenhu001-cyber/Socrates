@@ -1,5 +1,6 @@
 /* Single-turn chat orchestration. Prompt assembly, linked-page preparation,
    and shared stream callbacks live in focused modules beside this entry. */
+import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { kbStore, sessionStore } from '../../store/index.ts';
 import { addStreamingMessage } from './loadStreamingTurn.ts';
 import { turnState, type StreamingTurnController } from './state.ts';
@@ -41,7 +42,7 @@ interface PendingClientTurn {
 
 function addAnchoredAssistant(text: string): string {
   const clientId = addMessage('assistant', text);
-  const list = typeof document !== 'undefined' ? document.getElementById('msgList') : null;
+  const list = transcriptHost();
   scheduleTurnToTopForMessage(list, clientId);
   return clientId;
 }

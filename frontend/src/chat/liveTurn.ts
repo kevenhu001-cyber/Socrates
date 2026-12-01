@@ -3,6 +3,7 @@
  * message lookup, approval checks, search-retry wiring.
  * Zero-behavior-change lift; state lives in turn/state.ts.
  */
+import { transcriptHost } from '../ui/transcriptHost.ts';
 import { sessionBridge } from '../store/index.ts';
 import { streamRetryViewport, turnState } from './turn/state.ts';
 import type { ActiveChatController, LiveTurnRuntime } from './turn/state.ts';
@@ -53,8 +54,8 @@ export function retryLiveTurn(messageId?: string | null): boolean {
 /** Preserve the visible error-row offset before React's Retry button takes focus. */
 export function captureLiveRetryViewport(messageId: string): void {
   if (!messageId || typeof document === 'undefined') return;
-  const list = document.getElementById('msgList');
-  streamRetryViewport.captureViewport(list, messageId);
+  const list = transcriptHost();
+  if (list) streamRetryViewport.captureViewport(list, messageId);
 }
 
 const recoveredRetries = new Map<string, () => void>();

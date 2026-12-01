@@ -13,7 +13,7 @@ import {
   resetComposerForNewSession,
   focusComposerForNewSession,
 } from '../../react/composer-input/lifecycle.ts';
-import { resetTranscriptHost } from '../../legacy/msgListMount.ts';
+import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
 import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
 import { resetShareToken, toggleShareBtn } from '../../legacy/share.ts';
 import { clearSessionRouteInURL } from '../../session/store.ts';

@@ -8,6 +8,7 @@
  * already-rendered markdown/KaTeX/code DOM without re-rendering.
  */
 
+import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { flushDeferredMessageRows, restoreDeferredMessageRows } from '../message-list/deferredRows';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { cancelScrollAnimation } from '../../legacy/scroll.ts';
@@ -19,7 +20,7 @@ let _findIndex = -1;
 let _findQuery = '';
 
 function msgList(): HTMLElement | null {
-  return document.getElementById('msgList');
+  return transcriptHost();
 }
 
 function wrapMatchesInTextNode(node: Text, needle: string): void {
