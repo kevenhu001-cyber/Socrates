@@ -97,8 +97,12 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
       else globalThis[key] = previous[key];
     }
   }
+  /* Frame timestamps must advance: the content-follow animation keeps a
+     ~300 ms idle window after reaching the bottom before it settles, so a
+     constant timestamp would keep scheduling frames forever. */
+  let frameClock = 0;
   function flushFrames() {
-    while (frames.length) frames.shift()(0);
+    while (frames.length) frames.shift()((frameClock += 16));
   }
   function fireGrowth({ grow = true, scrollBeforeResize = false, amount = 20, flush = true } = {}) {
     const messageObserver = observers.find((observer) => observer.targets.includes(message));
