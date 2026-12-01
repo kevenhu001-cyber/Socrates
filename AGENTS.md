@@ -139,9 +139,11 @@ them — those files are dated snapshots, not current state.
   [`docs/architecture/README.md`](docs/architecture/README.md). `docs/audits/**` and `docs/plans/**`
   are dated snapshots; do not treat them as current reality (see
   [`docs/audits/README.md`](docs/audits/README.md)).
-- Frontend behaviour/UI: build first, then run a focused Playwright spec; inspect a screenshot for
-  visual work. Choose `test:e2e:smoke`, `test:e2e:regression`, `test:e2e:theme` or `test:e2e:visual`
-  for one tier; `test:e2e:required` runs smoke + regression + theme.
+- Frontend behaviour/UI: `typecheck` first; run a focused Playwright spec only under the ceiling in
+  [Verification budget](#verification-budget-hard-ceiling). Inspect a screenshot for visual work
+  rather than re-running the suite. `test:e2e:required` is a CI tier, not a local default.
+- Migration, cleanup or "convergence" work: read [`docs/architecture/debt.md`](docs/architecture/debt.md)
+  and report its machine-checked counts. "Done" without a number is not a result.
 - Server or schema: run typecheck and focused tests; document migration and rollback implications.
 - Cross-client API changes: update the OpenAPI description and check `apps/socrates-android/` plus
   `packages/contracts` compatibility.
@@ -186,6 +188,7 @@ migrations; completed migrations use fixed invariants without an update mode.
 | `check-e2e-artifacts.mjs` | e2e writes screenshots under `test-results/`, never to absolute paths like `/tmp` (which break on non-POSIX runners and leak across runs) |
 | `check-chat-layering.mjs` | `src/chat/**` must not import `src/react/**`; `src/react/types/**` is the allowed shared contract. Baseline 0, shrink-only |
 | `check-orphans.mjs` | Every module under `frontend/src` has at least one inbound import from `src`, `test`, `e2e` or `scripts`. Baseline 0, shrink-only (also `lint:orphans`) |
+| `check-dual-stack.mjs` | The static-shell/React dual stack only shrinks: modules under `src/legacy/`, the first-party files importing it, the import edges into it, and DOM writes outside it (`getElementById`, `innerHTML`, `insertAdjacentHTML`) stay at or below their frozen counts. `--update` refuses to raise; `--report` prints the ledger table (also `lint:dual-stack`). The numbers live in [`docs/architecture/debt.md`](docs/architecture/debt.md) |
 | `check-external-hosts.mjs` | The SPA keeps every runtime byte on our own origin. Scans `index.html` + `src/**` (comments stripped, `vendor-files/**` skipped) and fails on any absolute `http(s)` host that is not allowlisted — our domains, provider base URLs shown as placeholder text, `www.w3.org` namespaces, and GeoGebra's CDN (the one remaining third-party host, lazily loaded for `math_construction` cards). Baseline empty, shrink-only (also `lint:external-hosts`) |
 | `check-ui-entry.mjs` | `frontend/src` may only import narrow `@socrates/ui/*` subpaths; any import from the removed root barrel `@socrates/ui` fails with `file:line` (also `lint:ui-entry`) |
 | `../scripts/check-packages-dom.mjs` | `packages/*` stay DOM-free (no `document`/`window`/`localStorage`/`react-dom`); platform diffs live in host adapters such as `frontend/src/react/rn/` (also `lint:packages-dom`) |
@@ -209,38 +212,49 @@ and prints what it dropped, so a shrinking ratchet is an explicit act.
 non-code surfaces (`site/`, `docs/`, `apps/`, `tools-rust/`, Markdown) are excluded so a format pass
 cannot invalidate a byte-identical generator or a CSP hash.
 
-## Incremental testing (required)
+## Verification budget (hard ceiling)
 
-**Strict rule — no massive test suites (user directive).**
-**严禁随意运行全量或大范围测试套件！**
+Verification is a **budget with a ceiling**, not a coverage exercise. The default answer to
+"should I run this?" is no. The user has said explicitly that per-change test runs slow delivery
+down; iteration speed is a requirement, not a trade-off.
 
-- 严禁跑完整的 `npm run test:unit`（1400+ 测试，耗时数分钟）或大范围 Playwright 套件，长周期测试会严重拖慢开发与交付进度。
-- **如果有测试需要，必须只做针对性的小测试**：仅针对本次修改涉及的具体模块运行单个测试文件（例如 `npm run test:one -- test/<specific>.test.mjs`）或单个相关 Playwright spec（如 `npx playwright test e2e/<specific>.spec.mjs`）。
-- 优先保持开发迭代节奏，切勿把时间耗费在全量测试等待上。
+**Default gate for any change: `npm run typecheck`.** Nothing else unless a clause below applies.
 
-**Testing cadence (user instruction).** Complete all planned changes in the current pass before
-starting builds or tests, then run one consolidated verification pass scoped to the final diff. Do
-not alternate between small implementation batches and testing each one. After a failure, fix the
-issue and rerun only the affected checks. This timing rule takes precedence over any earlier
-instruction to build or test during implementation.
-
-Use the affected-test runner instead of guessing:
-
-- `npm run test:fast` — only the test files affected by the current git changes (staged, unstaged,
-  untracked).
-- `node scripts/run-affected-tests.mjs --dry-run` — inspect the mapping without executing.
-- `node scripts/run-affected-tests.mjs --e2e` — also include affected Playwright specs.
-- `npm run test:fast -- <path>` — test specific modified files.
-
-When running manually, map the diff to specs:
-
-| Changed | Run |
+| Situation | Ceiling |
 | --- | --- |
-| `frontend/src/styles*` (tokens/themes/shell CSS) | `e2e/landing-light-visual`, `e2e/chat-light-palette`, `e2e/theme-system`, `e2e/chat-workbench`, `e2e/home-customization` |
-| `frontend/src/ui/sidebarResize.ts`, sidebar chrome/nav | `e2e/sidebar-resize`, `e2e/sidebar-compat`, `e2e/sidebar-nav` |
-| composer (`react/composer-input`, `ui/composerTools`, `#chatInputWrap`) | `e2e/composer-*`, `e2e/chat-workbench`, `e2e/repro-input-overlap` |
-| `frontend/src/chat/*`, `frontend/src/render/*` | `e2e/chat-send`, `e2e/chat-stop-resend`, `e2e/streaming-render`, `e2e/message-list-compat`, plus `test/<module>.test.mjs` |
-| new module with no matching spec | the smallest relevant `test:one` file, and add a focused spec instead of relying on the full suite |
+| Any change | `npm run typecheck` |
+| The touched module has a directly corresponding `test/<name>.test.mjs` | that **one** file: `npm run test:one -- test/<name>.test.mjs` |
+| Change lands on `styles/parity/**`, composer, transcript, or streaming render | **one** Playwright spec |
+| You changed a guard, a baseline, or a `package.json` script | that guard alone: `npm run lint:<name>` |
+| Release handoff / CI | the full `npm run lint` chain |
+
+**严禁随意运行全量或大范围测试套件。** Do not run `npm run test:unit` in full, the whole
+Playwright suite, or `test:e2e:required` on your own initiative.
+
+Rules:
+
+- **Batch first, verify once.** Complete all planned changes in the current pass, then run one
+  consolidated pass scoped to the final diff. Do not alternate small implementation batches with
+  test runs. After a failure, fix the issue and rerun only the affected checks.
+- Do not run e2e to "see if it still works". A spec runs when the user asks, or when the change is
+  on one of the regression-sensitive surfaces above.
+- When a task is a migration or cleanup, report the machine-checked count from
+  [`docs/architecture/debt.md`](docs/architecture/debt.md) — never "done" without a number.
+
+If you must run one spec, pick it from this table. It is a lookup, not a checklist:
+
+| Changed | The one spec worth running |
+| --- | --- |
+| `frontend/src/styles/parity/**`, tokens, themes | `e2e/theme-system` |
+| sidebar chrome / nav | `e2e/sidebar-nav` |
+| composer (`react/composer-input`, `#chatInputWrap`) | `e2e/chat-send` |
+| `frontend/src/chat/*`, streaming | `e2e/streaming-render` |
+| share / read-only transcript | `e2e/share-view` |
+| boot / mount registry / storage order | `e2e/boot` or `e2e/storage-bootstrap` |
+| new module with no matching spec | the smallest relevant `test:one` file; do not add a suite to prove it |
+
+`npm run test:fast` and `node scripts/run-affected-tests.mjs --dry-run` are lookup tools for when
+you genuinely need the mapping — they are not a default step.
 
 Bare `node --experimental-strip-types --test` cannot resolve the `@socrates/*` and `@/*` imports —
 those packages are published by path (tsconfig `paths`, no npm entry for all of them), so per-file

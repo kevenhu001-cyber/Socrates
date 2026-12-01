@@ -25,6 +25,9 @@ describe structures that no longer exist.
 - [`mental-model.md`](./mental-model.md) — the shortest accurate map of the
   running system: composition roots, one chat turn, the state model, and the
   client boundaries. **Start here** if you are new to the codebase.
+- [`debt.md`](./debt.md) — the single debt ledger. Machine-checked counts for
+  the static-shell/React dual stack and CSS, plus the definition of "cleanup
+  complete". **Read this before reporting any migration as done.**
 - [`naming.md`](./naming.md) — the naming and file-layout rules: what
   `.store.ts` / `.service.ts` / `.bridge.ts` / `.impl.ts` mean, the canonical
   message and turn shapes, and the dialects that are forbidden in new code.
