@@ -36,6 +36,7 @@ import {
 } from '../chat-configuration/chatConfiguration.bridge';
 import { useVoiceInputStore } from '../../legacy/voiceInput.store.ts';
 import { voiceInputUnavailableReason } from '../../legacy/voiceInputAvailability.ts';
+import { attachComposerAttachments } from '../../attachments/render.ts';
 
 interface ComposerShellProps {
   placeholder: string;
@@ -366,10 +367,13 @@ export function ComposerShell({
   }, [canSend]);
 
   useEffect(() => {
-    /* Attachment wiring runs at DOMContentLoaded. The file input is created
-       here, after the authenticated shell becomes visible, so ask that module
-       to retry against the committed React tree. */
-    document.dispatchEvent(new CustomEvent('socrates:composerready'));
+    /* The composer owns its attachment nodes: bind on mount, release on
+       unmount. A remount re-binds to the new nodes, so no document lookup and
+       no readiness event are needed. */
+    const input = anchor('composerAttachInput') as HTMLInputElement | null;
+    const wrap = anchor('composerInputWrap');
+    if (!input || !wrap) return;
+    return attachComposerAttachments({ input, wrap });
   }, []);
 
   void languageRevision;

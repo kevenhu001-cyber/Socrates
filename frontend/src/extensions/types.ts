@@ -73,7 +73,7 @@ export interface ExtensionContext {
   // ── legacy bridge (optional per extension) ──────────────────────────────
   openNav?(page: string): void;
   openPromptTemplatesModal?(): void;
-  openAttachmentPicker?(mode: 'topic' | 'chat'): void;
+  openAttachmentPicker?(): void;
   /** Toggle the canonical web-search preference and refresh its UI. */
   toggleWebSearch?(): void;
   /** Legacy quick-chip sync (reflects webSearchOn and the module-owned Deep Research mode). */

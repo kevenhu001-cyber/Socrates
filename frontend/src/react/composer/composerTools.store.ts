@@ -51,7 +51,7 @@ function openMobileAttachmentPicker(
     composer.openMediaPicker(kind);
     return;
   }
-  composer.openAttachmentPicker('composerAttachInput');
+  composer.openAttachmentPicker();
 }
 
 type LegacyActionContext = ReturnType<typeof getLegacyActions>;

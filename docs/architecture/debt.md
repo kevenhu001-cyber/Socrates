@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 83 个模块、被 193 个第一方文件 import 341 次，`src/legacy/` 之外还有 192 处 `getElementById` 调用和 38 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 83 个模块、被 193 个第一方文件 import 341 次，`src/legacy/` 之外还有 182 处 `getElementById` 调用和 38 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -26,7 +26,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | `src/legacy/` 下的模块数 | 83 | 83 | 83 |
 | import `src/legacy/` 的第一方文件数 | 193 | 193 | 193 |
 | 指向 `src/legacy/` 的 import 边数 | 341 | 341 | 341 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 192 | 192 | 192 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 182 | 182 | 182 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 38 | 38 | 38 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的 192 不是同一个数，不要混用。
@@ -36,11 +36,17 @@ DOM 写入最集中的文件（`--report` 输出，随代码变化）：
 | 文件 | 写入数 |
 |---|---:|
 | `src/react/pages/workspace/workspace.dialogs.tsx` | 11 |
-| `src/attachments/render.ts` | 10 |
 | `src/chat/templateSlash.ts` | 10 |
 | `src/react/lib/boot/specs.tsx` | 9 |
 | `src/render/visualization.ts` | 9 |
 | `src/render/viz.ts` | 9 |
+| `src/render/vizMermaidQueue.ts` | 8 |
+
+### 已完成的收口
+
+| 日期 | 范围 | 指标变化 |
+|---|---|---|
+| 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
 
 ## 二、CSS 债务（机器守卫，未归零）
 

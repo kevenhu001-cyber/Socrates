@@ -101,9 +101,9 @@ export function buildExtensionContext(surface: ComposerSurface): ExtensionContex
     // ── legacy bridge passthroughs ──
     openNav: (page) => openNav(page),
     openPromptTemplatesModal: () => openPromptTemplatesModal(),
-    openAttachmentPicker: (_mode) => {
-      // Legacy picker takes an element id — one composer, one input.
-      openAttachmentPicker('composerAttachInput');
+    openAttachmentPicker: () => {
+      // The composer host registers its own file input; no element id needed.
+      openAttachmentPicker();
     },
     toggleWebSearch: () => toggleWebSearch(),
   };

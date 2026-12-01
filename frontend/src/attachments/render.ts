@@ -1,29 +1,31 @@
-// src/attachments/render.ts — Phase C-2.4 extraction
-// DOM-side rendering and event wiring for the attachment chip strip
-// above the single composer. Module state (the pending attachments
-// array) lives in src/attachments.ts; this module just mirrors it
-// into the DOM and wires the paperclip button + drag/drop + paste.
-// The composer shell moves between the landing slot and the chat slot
-// () but stays one node, so one wiring covers both.
+// src/attachments/render.ts — attachment intake for the single composer.
 //
-// Application callers use direct module imports; React attachment actions
-// use the typed legacy composer gateway.
+// Ownership: the React composer host owns its DOM nodes, so it binds this
+// module explicitly on mount and releases it on unmount
+// (`attachComposerAttachments`). This module no longer searches the document
+// for composer ids, and no longer waits for `DOMContentLoaded` or a
+// `socrates:composerready` event: a shell that mounts later simply calls attach
+// again with its own elements.
+//
+// Module state (the pending attachments array) lives in
+// `src/attachments/index.ts`; this module only mirrors it into the published
+// state store and wires the hidden file input, drag/drop and paste.
 import { attachments, addFiles, retryAttachment } from '../attachments/index.ts';
 import { showToast } from '../legacy/toast.js';
-import { reportSwallow } from '../util/reportSwallow.ts';
 import { createAttachmentMediaInput } from '../react/attachments/mediaPickerInputHost.tsx';
 import { publishAttachmentsState } from '../legacy/attachmentsState.ts';
 
-type WiredInput = {
-  btnId?: string;
-  inputId: string;
-  wrapId: string;
-  textareaId: string | null;
-  barId: string | string[] | null;
-  chipsId: string | null;
-  wrapEl?: HTMLElement | null;
-  barEls?: HTMLElement[];
+export type AttachmentBinding = {
+  /** Hidden `<input type="file">` owned by the composer host. */
+  input: HTMLInputElement;
+  /** Composer container: drop zone, paste target, drag-over hint. */
+  wrap: HTMLElement;
 };
+
+/* Every attached composer. One composer ships today, but the list keeps the
+   document-level drag handler correct if a second surface ever attaches. */
+type WiredInput = AttachmentBinding;
+const WIRED_INPUTS: WiredInput[] = [];
 
 /* Rejections surface per-file through addFiles' onRejected callback
    (showToast) so a slow in-flight upload never delays them. Identical
@@ -41,27 +43,15 @@ function dedupToast(msg: string) {
   showToast(text);
 }
 
-/* every composer that wants attachments
-   registers itself here. setupAttachmentInput pushes onto the list;
-   document-level drag/drop iterates over the list to decide which
-   wrap (if any) the user dropped onto, and renderAttachmentChips()
-   writes the shared `attachments` array into every chips container
-   so the user sees pending files regardless of which composer they
-   attached them from. Each entry is a small DOM-id bag; the doc-
-   level handler keeps a single set of listeners (added once) and
-   decides per-event which wrap is in scope. */
-const WIRED_INPUTS: WiredInput[] = [];
-
-/* Render the pending-attachment chip strip into every wired chips
-   container. Called after addFiles / removeAttachment /
-   resetAttachments. */
+/* Publish the pending-attachment snapshot. Called after addFiles /
+   removeAttachment / resetAttachments. */
 export function renderAttachmentChips() {
   publishAttachmentsState(attachments);
 }
 
-/* RAF-throttled full rebuild — called on structural changes (add /
+/* RAF-throttled full refresh — called on structural changes (add /
    remove / reset). Coalesces rapid progress-fire into a single anim
-   frame so the DOM isn't rebuilt 30× per second per file. */
+   frame so the store isn't republished 30× per second per file. */
 let _renderRAF: number | null = null;
 function renderAndRefresh() {
   if (_renderRAF) return;
@@ -91,7 +81,7 @@ export async function addComposerFiles(files: File[], source: string) {
 
 /* Lightweight progress-only update — rAF-coalesced module-store publish so the
    React chip row re-renders the "Uploading… n%" meta at most once per
-   frame instead of rebuilding DOM per progress event. */
+   frame instead of republishing per progress event. */
 let _progressRAF: number | null = null;
 function updateProgressOnly() {
   if (_progressRAF) return;
@@ -101,82 +91,28 @@ function updateProgressOnly() {
   });
 }
 
-/* Bar ids for the doc-level drop hint. Accepts one id or an array —
-   hidden ancestors never paint, so the single wiring names both the
-   landing and chat containers and the visible one lights up. */
-function wiredBarIds(w: Pick<WiredInput, 'barId'>) {
-  if (!w.barId) return [];
-  return Array.isArray(w.barId) ? w.barId : [w.barId];
+/* The composer shell is one node that moves between the landing slot and the
+   chat slot, so its drop-hint ancestor changes with it. Resolve it per event
+   instead of caching an id list that goes stale after the move. */
+function dropHintBars(w: WiredInput): HTMLElement[] {
+  const bar = w.wrap.closest('#chatInputBar, #topicSetup');
+  return bar instanceof HTMLElement ? [bar] : [];
 }
 
-function getWiredWrapEl(w: WiredInput): HTMLElement | null {
-  if (w.wrapEl && w.wrapEl.isConnected) return w.wrapEl;
-  w.wrapEl = document.getElementById(w.wrapId);
-  return w.wrapEl;
-}
-
-function getWiredBarEls(w: WiredInput): HTMLElement[] {
-  if (w.barEls && w.barEls.length && w.barEls.every((b) => b.isConnected)) return w.barEls;
-  const barIds = wiredBarIds(w);
-  w.barEls = barIds
-    .map((barId) => document.getElementById(barId))
-    .filter((el): el is HTMLElement => Boolean(el));
-  return w.barEls;
-}
-
-/* Returns the wired-input whose wrap contains the event target, or
-   null if the event happened outside every registered wrap. */
+/* Returns the wired input whose wrap contains the event target, or
+   null if the event happened outside every attached wrap. */
 function findWiredForTarget(target: EventTarget | null) {
   if (!target) return null;
   for (let i = 0; i < WIRED_INPUTS.length; i++) {
     const w = WIRED_INPUTS[i];
-    const el = getWiredWrapEl(w);
-    if (el && el.contains(target as Node | null)) return w;
+    if (w.wrap.contains(target as Node | null)) return w;
   }
   return null;
 }
 
-function wirePickerButton(btn: HTMLElement | null, input: HTMLElement) {
-  if (!btn) return;
-  btn.onclick = function () {
-    (input as HTMLInputElement).value = '';
-    input.click();
-  };
-}
-
-function wireInputFileChange(input: HTMLElement, btn: HTMLElement | null) {
-  input.onchange = async function () {
-    const files = (input as HTMLInputElement).files;
-    if (!files || !files.length) return;
-    const result = await addFiles(files, renderAndRefresh, updateProgressOnly, dedupToast);
-    if (!result.rejected.length || !btn) return;
-    btn.classList.add('has-error');
-    setTimeout(function () {
-      btn.classList.remove('has-error');
-    }, 1500);
-  };
-}
-
-function wireComposerDrop(wrap: HTMLElement) {
-  ['dragenter', 'dragover'].forEach(function (eventName) {
-    wrap.addEventListener(eventName, function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      wrap.classList.add('drag-over');
-    });
-  });
-  ['dragleave', 'drop'].forEach(function (eventName) {
-    wrap.addEventListener(eventName, function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-      wrap.classList.remove('drag-over');
-    });
-  });
-  wrap.addEventListener('drop', async function (event) {
-    const files = event.dataTransfer?.files;
-    if (!files || !files.length) return;
-    await addFiles(files, renderAndRefresh, updateProgressOnly, dedupToast);
-  });
+async function intakeFiles(files: FileList | null | undefined) {
+  if (!files || !files.length) return;
+  await addFiles(files, renderAndRefresh, updateProgressOnly, dedupToast);
 }
 
 async function handlePasteFiles(event: ClipboardEvent) {
@@ -202,71 +138,132 @@ async function handlePasteFiles(event: ClipboardEvent) {
   }
 }
 
-function wirePasteHandler(textarea: HTMLElement | null, wrap: HTMLElement) {
-  const target = textarea || wrap;
-  target.addEventListener('paste', function (event) {
+/* Document-level drag feedback, wired once for the page lifetime. It reads
+   WIRED_INPUTS live, so attach/detach needs no listener bookkeeping. */
+let docDragWired = false;
+function wireDocumentDrag() {
+  if (docDragWired) return;
+  docDragWired = true;
+
+  let docDragCount = 0;
+  const hasFile = (e: DragEvent) => {
+    if (!e.dataTransfer || !e.dataTransfer.types) return false;
+    for (let di = 0; di < e.dataTransfer.types.length; di++) {
+      if (e.dataTransfer.types[di] === 'Files') return true;
+    }
+    return false;
+  };
+  const clearHint = () => {
+    WIRED_INPUTS.forEach(function (w) {
+      w.wrap.classList.remove('drag-over');
+      dropHintBars(w).forEach(function (bar) {
+        bar.classList.remove('drag-over-doc');
+      });
+    });
+  };
+
+  document.addEventListener('dragenter', function (e) {
+    if (!hasFile(e)) return;
+    docDragCount++;
+    if (docDragCount !== 1) return;
+    // Highlight every attached wrap + bar so the user sees feedback
+    // anywhere on the page.
+    WIRED_INPUTS.forEach(function (w) {
+      w.wrap.classList.add('drag-over');
+      dropHintBars(w).forEach(function (bar) {
+        bar.classList.add('drag-over-doc');
+      });
+    });
+  });
+  document.addEventListener('dragleave', function (e) {
+    if (!hasFile(e)) return;
+    docDragCount--;
+    if (docDragCount > 0) return;
+    docDragCount = 0;
+    clearHint();
+  });
+  document.addEventListener('drop', async function (e) {
+    if (!hasFile(e)) return;
+    // If the drop landed on a specific composer, that composer's own
+    // handler already processed it. Otherwise the drop is on the page
+    // background — adopt it for whichever composer the user is looking at.
+    const insideComposer = findWiredForTarget(e.target);
+    clearHint();
+    if (insideComposer) return;
+    const dt = e.dataTransfer;
+    if (!dt || !dt.files || !dt.files.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    await addFiles(dt.files, renderAndRefresh, updateProgressOnly, dedupToast);
+  });
+}
+
+/**
+ * Bind attachment intake to one composer's nodes.
+ *
+ * Returns a disposer that removes every listener it added and drops the
+ * composer from the document-level drag handler. The React host calls this in
+ * an effect and returns the disposer as its cleanup, so a remount re-binds to
+ * the new nodes instead of leaving listeners on detached ones.
+ */
+export function attachComposerAttachments({ input, wrap }: AttachmentBinding): () => void {
+  const record: WiredInput = { input, wrap };
+  WIRED_INPUTS.push(record);
+  wireDocumentDrag();
+
+  const onFileChange = function () {
+    void intakeFiles(input.files);
+  };
+  const onDragEnter = function (event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    wrap.classList.add('drag-over');
+  };
+  const onDragOver = onDragEnter;
+  const onDragLeave = function (event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    wrap.classList.remove('drag-over');
+  };
+  const onDrop = function (event: DragEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    wrap.classList.remove('drag-over');
+    void intakeFiles(event.dataTransfer?.files);
+  };
+  const onPaste = function (event: Event) {
     void handlePasteFiles(event as ClipboardEvent);
-  });
+  };
+
+  input.addEventListener('change', onFileChange);
+  wrap.addEventListener('dragenter', onDragEnter);
+  wrap.addEventListener('dragover', onDragOver);
+  wrap.addEventListener('dragleave', onDragLeave);
+  wrap.addEventListener('drop', onDrop);
+  wrap.addEventListener('paste', onPaste);
+
+  return function dispose() {
+    input.removeEventListener('change', onFileChange);
+    wrap.removeEventListener('dragenter', onDragEnter);
+    wrap.removeEventListener('dragover', onDragOver);
+    wrap.removeEventListener('dragleave', onDragLeave);
+    wrap.removeEventListener('drop', onDrop);
+    wrap.removeEventListener('paste', onPaste);
+    wrap.classList.remove('drag-over');
+    dropHintBars(record).forEach(function (bar) {
+      bar.classList.remove('drag-over-doc');
+    });
+    const index = WIRED_INPUTS.indexOf(record);
+    if (index >= 0) WIRED_INPUTS.splice(index, 1);
+  };
 }
 
-function isWiredAlready(chipsId: string | null | undefined): boolean {
-  return Boolean(chipsId && WIRED_INPUTS.some((w) => w.chipsId === chipsId));
-}
-
-function resolveBarEls(barId: string | string[] | null | undefined): HTMLElement[] {
-  if (!barId) return [];
-  const list = Array.isArray(barId) ? barId : [barId];
-  return list
-    .map((id) => document.getElementById(id))
-    .filter((el): el is HTMLElement => Boolean(el));
-}
-
-/* Wire one composer. opts:
- *   btnId        — paperclip button id (opens the hidden file input)
- *   inputId      — hidden file input id
- *   wrapId       — composer container (drop zone + visual hint)
- *   textareaId   — textarea id (clipboard paste handler)
- *   barId        — input bar id(s) for the full-doc drop visual hint;
- *                  accepts one id or an array — hidden ancestors never
- *                  paint, so naming both the landing and chat containers
- *                  keeps the hint working wherever the shell is parked
- *   chipsId      — chips container id (renderAttachmentChips target)
- * Called once for the single composer; safe to call multiple times for
- * the same ids (de-duplicated by chipsId). */
-export function setupAttachmentInput(opts: WiredInput) {
-  if (!opts?.inputId || !opts?.wrapId) return;
-  if (isWiredAlready(opts.chipsId)) return;
-
-  const input = document.getElementById(opts.inputId);
-  const wrap = document.getElementById(opts.wrapId);
-  if (!input || !wrap) return;
-
-  const btn = opts.btnId ? document.getElementById(opts.btnId) : null;
-  const textarea = opts.textareaId ? document.getElementById(opts.textareaId) : null;
-  const barEls = resolveBarEls(opts.barId);
-
-  WIRED_INPUTS.push({
-    btnId: opts.btnId,
-    inputId: opts.inputId,
-    wrapId: opts.wrapId,
-    textareaId: opts.textareaId ?? null,
-    barId: opts.barId ?? null,
-    chipsId: opts.chipsId ?? null,
-    wrapEl: wrap,
-    barEls,
-  });
-  wirePickerButton(btn, input);
-  wireInputFileChange(input, btn);
-  wireComposerDrop(wrap);
-  wirePasteHandler(textarea, wrap);
-}
-
-/* The compact composer menu owns the visible + button; file upload is one
- * of its actions rather than the only action. */
-export function openAttachmentPicker(inputId: string) {
-  const input = document.getElementById(inputId);
+/* Open the hidden file input. The composer host registers its own input, so
+   callers no longer need to know the element id. */
+export function openAttachmentPicker() {
+  const input = WIRED_INPUTS[0]?.input;
   if (!input) return;
-  (input as HTMLInputElement).value = '';
+  input.value = '';
   input.click();
 }
 
@@ -299,147 +296,4 @@ export function openMediaPicker(kind: string) {
   const input = mediaInput(kind === 'camera' ? 'camera' : 'photos');
   input.value = '';
   input.click();
-}
-
-/* Hook into module load — wire document-level drag/drop once,
- * then call setupAttachmentInput for each known composer. */
-let docDragWired = false;
-function wireDocumentDrag() {
-  if (docDragWired) return;
-  docDragWired = true;
-
-  let docDragCount = 0;
-  document.addEventListener('dragenter', function (e) {
-    if (!e.dataTransfer || !e.dataTransfer.types) return;
-    let hasFile = false;
-    for (let di = 0; di < e.dataTransfer.types.length; di++) {
-      if (e.dataTransfer.types[di] === 'Files') {
-        hasFile = true;
-        break;
-      }
-    }
-    if (!hasFile) return;
-    docDragCount++;
-    if (docDragCount === 1) {
-      // Highlight every wired wrap + bar so the user sees feedback
-      // anywhere on the page.
-      WIRED_INPUTS.forEach(function (w) {
-        const el = getWiredWrapEl(w);
-        if (el) el.classList.add('drag-over');
-        getWiredBarEls(w).forEach(function (bar) {
-          bar.classList.add('drag-over-doc');
-        });
-      });
-    }
-  });
-  document.addEventListener('dragleave', function (e) {
-    if (!e.dataTransfer || !e.dataTransfer.types) return;
-    let hasFile = false;
-    for (let di = 0; di < e.dataTransfer.types.length; di++) {
-      if (e.dataTransfer.types[di] === 'Files') {
-        hasFile = true;
-        break;
-      }
-    }
-    if (!hasFile) return;
-    docDragCount--;
-    if (docDragCount <= 0) {
-      docDragCount = 0;
-      WIRED_INPUTS.forEach(function (w) {
-        const el = getWiredWrapEl(w);
-        if (el) el.classList.remove('drag-over');
-        getWiredBarEls(w).forEach(function (bar) {
-          bar.classList.remove('drag-over-doc');
-        });
-      });
-    }
-  });
-  document.addEventListener('drop', async function (e) {
-    if (!e.dataTransfer || !e.dataTransfer.types) return;
-    let hasFile = false;
-    for (let di = 0; di < e.dataTransfer.types.length; di++) {
-      if (e.dataTransfer.types[di] === 'Files') {
-        hasFile = true;
-        break;
-      }
-    }
-    if (!hasFile) return;
-    // Clear doc-level visual hint on every wired bar.
-    WIRED_INPUTS.forEach(function (w) {
-      getWiredBarEls(w).forEach(function (bar) {
-        bar.classList.remove('drag-over-doc');
-      });
-    });
-    // If the drop landed on a specific composer, that composer's
-    // own handler already processed it. Otherwise the drop is on
-    // the page background — adopt it for whichever composer the user
-    // is currently looking at (the active one).
-    if (findWiredForTarget(e.target)) return;
-    const dt = e.dataTransfer;
-    if (!dt || !dt.files || !dt.files.length) return;
-    e.preventDefault();
-    e.stopPropagation();
-    await addFiles(dt.files, renderAndRefresh, updateProgressOnly, dedupToast);
-  });
-}
-
-let booted = false;
-function autoWire() {
-  if (booted) return;
-  // The authenticated React shell is mounted after DOMContentLoaded. Keep the
-  // early pass cheap and retry when ComposerShell commits its native picker.
-  if (
-    !document.getElementById('composerAttachInput') ||
-    !document.getElementById('composerInputWrap')
-  )
-    return;
-  booted = true;
-  wireDocumentDrag();
-  /* one shell, one wiring. barId names both view
-     containers; only the visible one paints the drop hint. The React tools
-     button owns its click handler; this wiring owns the hidden file input,
-     drop and paste only. */
-  setupAttachmentInput({
-    inputId: 'composerAttachInput',
-    wrapId: 'composerInputWrap',
-    textareaId: null,
-    barId: ['chatInputBar', 'topicSetup'],
-    chipsId: 'composerAttachmentChips',
-  });
-}
-/* the Vite IIFE evaluates before the DOM is ready,
- * so any module-level code that queries getElementById returns null.
- * The only reliable way to wire DOM-dependent behaviour is
- * DOMContentLoaded, which fires once after the document is fully
- * parsed — see DOMContentLoaded support table. */
-let dclRan = false;
-function dcl() {
-  if (dclRan) return;
-  dclRan = true;
-  autoWire();
-}
-function onComposerReady() {
-  try {
-    autoWire();
-  } catch (error) {
-    reportSwallow(error, 'attachments/render.ts:composerready');
-  }
-}
-if (
-  typeof window !== 'undefined' &&
-  typeof window.addEventListener === 'function' &&
-  typeof document !== 'undefined' &&
-  typeof document.addEventListener === 'function'
-) {
-  window.addEventListener('DOMContentLoaded', dcl);
-  document.addEventListener('socrates:composerready', onComposerReady);
-  /* If the script runs after DOMContentLoaded (rare — Vite HMR,
-     extension injection, SSR hydration), fire immediately. */
-  if (document.readyState !== 'loading') {
-    try {
-      dcl();
-    } catch (error) {
-      reportSwallow(error, 'attachments/render.ts:403');
-    }
-  }
 }

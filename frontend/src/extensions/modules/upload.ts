@@ -17,6 +17,6 @@ export const uploadExtension: ExtensionDefinition = {
   icon: UPLOAD_ICON,
   placement: { tools: 1 },
   onActivate(ctx) {
-    ctx.openAttachmentPicker?.(ctx.surface);
+    ctx.openAttachmentPicker?.();
   },
 };

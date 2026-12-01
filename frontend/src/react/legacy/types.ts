@@ -71,7 +71,7 @@ export interface LegacySessions {
 }
 
 export interface LegacyComposer {
-  openAttachmentPicker(mode: string): void;
+  openAttachmentPicker(): void;
   openMediaPicker?(kind: 'camera' | 'photos'): void;
   toggleWebSearch?(): void;
   exploreAction?(): void;
