@@ -67,6 +67,7 @@ async function openConnectedPluginDetail(page) {
     'account',
   );
   await expect(page.locator('#plugin-detail-title')).toHaveAttribute('data-page-title', '');
+  await expect(page.locator('.plugin-detail-view .ui-page-eyebrow')).toHaveText('Workspace');
 }
 
 test('plugin directory search and card surfaces follow shared responsive tokens', async ({
@@ -78,6 +79,7 @@ test('plugin directory search and card surfaces follow shared responsive tokens'
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.locator('#navPlugins').click();
+  await expect(page.locator('.plugin-directory .ui-page-eyebrow')).toHaveText('Workspace');
   const search = page.locator('.plugin-directory-search');
   const row = page.locator('.plugin-directory-row').first();
   await expect(search).toBeVisible();

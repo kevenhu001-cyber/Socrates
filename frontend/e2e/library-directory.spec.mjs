@@ -67,6 +67,10 @@ test.beforeEach(async ({ page }) => {
 
 const row = (page, name) => page.locator('.library-row', { hasText: name });
 
+test('library directory keeps the workspace section eyebrow', async ({ page }) => {
+  await expect(page.locator('.library-directory .ui-page-eyebrow')).toHaveText('Workspace');
+});
+
 test('file previews share the detail shell and ignore stale content responses', async ({
   page,
 }) => {
@@ -281,15 +285,15 @@ test('phone library filters actual images and selects only visible rows', async 
     if (sidebar && !sidebar.classList.contains('collapsed'))
       window.__socratesTestState.actions.toggleSidebar?.();
   });
-  // The phone drawer is min(420px, 80vw) wide and parks one control step
-  // outside the viewport when closed: -(312 + 32) = -344 at 390px.
+  // The phone drawer parks the 50px icon rail past the viewport edge when
+  // closed: -326 - 50 = -376 at 390px.
   const closedDrawerX = await page.evaluate(() => {
     const sidebar = document.getElementById('sidebar');
     const width = sidebar?.getBoundingClientRect().width ?? 0;
-    const control = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--ui-control-sm'),
+    const rail = parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--ui-sidebar-mobile-rail'),
     );
-    return Math.round(-(width + control));
+    return Math.round(-(width + rail));
   });
   await expect
     .poll(async () => Math.round((await page.locator('#sidebar').boundingBox())?.x ?? 0))

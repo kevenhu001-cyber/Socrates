@@ -41,6 +41,7 @@ function ScheduledDiscoveryView({
       {phone ? <PhoneSidebarToggle /> : null}
       <div className="scheduled-hero">
         <CalendarCheck className="scheduled-hero-icon" size={40} strokeWidth={1.75} aria-hidden />
+        <p className="ui-page-eyebrow">{scheduledText('sidebar.group.workspace', 'Workspace')}</p>
         <h1 id="scheduled-directory-title" data-page-title="">
           {title}
         </h1>
@@ -81,6 +82,7 @@ export function ScheduledPage() {
         titleId="scheduled-directory-title"
         title={title}
         description={description}
+        eyebrow={scheduledText('sidebar.group.workspace', 'Workspace')}
         className="scheduled-directory"
       >
         <Alert color="danger" variant="soft" description={snap.error} className="scheduled-empty" />
@@ -107,6 +109,7 @@ export function ScheduledPage() {
       titleId="scheduled-directory-title"
       title={title}
       description={description}
+      eyebrow={scheduledText('sidebar.group.workspace', 'Workspace')}
       className="scheduled-directory"
       actions={
         <Button

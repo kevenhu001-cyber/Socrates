@@ -10,8 +10,8 @@ function readActiveTemplate(page) {
    app-owned surfaces at the same mobile and desktop sizes as the supplied
    references without committing generated artefacts to the repository. */
 
-/* The phone reference leaves a tenth of the covered page visible. */
-const MOBILE_DRAWER = 390 * 0.74;
+/* The phone reference uses a 50px rail plus a 275px panel. */
+const MOBILE_DRAWER = 326;
 const REFERENCE_CONNECTORS = [
   {
     id: 'gmail',

@@ -99,6 +99,7 @@ export function PluginDirectory({
       <PageHeader
         titleId={titleId}
         title={i18n('sidebar.plugins.title', 'Plugins')}
+        eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
         description={i18n(
           'plugins.directoryDesc',
           'Connect apps so Socrates can use them in chat.',

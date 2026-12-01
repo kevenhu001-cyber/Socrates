@@ -3,6 +3,7 @@ import { CheckIcon } from 'lucide-react';
 import { Button } from '../ui/v3/button';
 import { getAvailablePresets } from '../../config/tonePresets.ts';
 import type { SettingsLabel } from './settings.types';
+import { SettingsSection } from './SettingsSection';
 
 export function PersonalizationToneSection({
   language,
@@ -16,11 +17,10 @@ export function PersonalizationToneSection({
   onSelect: (tone: string) => void;
 }) {
   return (
-    <section className="settings-section">
-      <div className="settings-section-head">
-        <h3>{label('助手语调风格', 'Tone & voice')}</h3>
-        <p>{label('选择助手的说话风格。', 'Choose how Socrates speaks in a session.')}</p>
-      </div>
+    <SettingsSection
+      title={label('助手语调风格', 'Tone & voice')}
+      description={label('选择助手的说话风格。', 'Choose how Socrates speaks in a session.')}
+    >
       <div
         role="radiogroup"
         className="tone-preset-options w-full"
@@ -60,6 +60,6 @@ export function PersonalizationToneSection({
           );
         })}
       </div>
-    </section>
+    </SettingsSection>
   );
 }

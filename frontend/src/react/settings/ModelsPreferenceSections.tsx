@@ -7,6 +7,7 @@ import { getCurrentUser } from '../legacy/gateway.ts';
 import { confirmClearSettings } from '../../legacy/dangerConfirms.ts';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
+import { SettingsSection } from './SettingsSection';
 
 const SAVE_BTN_ID = 'saveSettingsBtn';
 
@@ -60,16 +61,13 @@ export function ImageVoiceSettingsSection({
 
   return (
     <>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('图片模型', 'Image model')}</h3>
-          <p>
-            {label(
-              '填写当前图片服务支持的模型 ID。',
-              'Enter the model ID supported by your image provider.',
-            )}
-          </p>
-        </div>
+      <SettingsSection
+        title={label('图片模型', 'Image model')}
+        description={label(
+          '填写当前图片服务支持的模型 ID。',
+          'Enter the model ID supported by your image provider.',
+        )}
+      >
         <Field className="settings-image-model-field">
           <FieldLabel htmlFor="settings-image-model">{label('模型 ID', 'Model ID')}</FieldLabel>
           <div className="settings-inline-action">
@@ -84,11 +82,14 @@ export function ImageVoiceSettingsSection({
             </Button>
           </div>
         </Field>
-      </section>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('语音输入语言', 'Voice input language')}</h3>
-        </div>
+      </SettingsSection>
+      <SettingsSection
+        title={label('语音输入语言', 'Voice input language')}
+        description={label(
+          '选择听写使用的识别语言。',
+          'Choose the recognition language used for dictation.',
+        )}
+      >
         <PreferenceSelect
           id="settings-voice-language"
           label={label('识别语言', 'Recognition language')}
@@ -100,7 +101,7 @@ export function ImageVoiceSettingsSection({
           ]}
           onValueChange={updateVoiceLanguage}
         />
-      </section>
+      </SettingsSection>
     </>
   );
 }

@@ -4,6 +4,9 @@ import { Label as ShadcnLabel } from '../ui/v3/form';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
+import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import {
   DISPLAY_FONT_STEPS,
   DISPLAY_WIDTH_STEPS,
@@ -18,23 +21,69 @@ import type { SettingsPaneProps } from './settings.types';
  * through `settingsPreferenceActions`, so the value comes back from one store
  * instead of a local copy that could lag behind the document.
  */
+function BackgroundColorRow({
+  label,
+  tone,
+  value,
+  onChange,
+  onReset,
+}: {
+  label: (zh: string, en: string) => string;
+  tone: 'dark' | 'light';
+  value: string;
+  onChange: (value: string) => void;
+  onReset: () => void;
+}) {
+  return (
+    <SettingsRow
+      label={label(
+        tone === 'dark' ? '深色背景' : '浅色背景',
+        tone === 'dark' ? 'Dark background' : 'Light background',
+      )}
+      labelClassName="settings-choice-label"
+      className="settings-choice settings-choice--color"
+      control={
+        <div className="settings-bg-pickers">
+          <ShadcnLabel className="settings-bg-picker">
+            <ShadcnNativeControl
+              type="color"
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+            />
+            <span>
+              {label(tone === 'dark' ? '深色' : '浅色', tone === 'dark' ? 'Dark' : 'Light')}
+            </span>
+          </ShadcnLabel>
+          <Button variant="outline" type="button" onClick={onReset}>
+            {label('重置', 'Reset')}
+          </Button>
+        </div>
+      }
+    />
+  );
+}
+
 export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
   const display = useSettingsPreferencesStore((state) => state);
   const gridLabel = label('对话背景网格', 'Conversation grid');
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('显示', 'Display')}</h2>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('阅读与版式', 'Reading & layout')}</h3>
-          <p>
-            {label(
-              '调整对话文字大小、内容宽度和背景。',
-              'Adjust conversation text size, content width, and background.',
-            )}
-          </p>
-        </div>
+      <SettingsPaneHeader
+        title={label('显示', 'Display')}
+        eyebrow={settingsGroupLabel('display', label)}
+        description={label(
+          '控制对话的阅读密度、内容宽度与背景。',
+          'Control reading density, content width, and the conversation background.',
+        )}
+      />
+      <SettingsSection
+        title={label('阅读与版式', 'Reading & layout')}
+        description={label(
+          '调整对话文字大小、内容宽度和背景。',
+          'Adjust conversation text size, content width, and background.',
+        )}
+      >
         <SettingsRow
           labelId="settings-font-size-label"
           label={label('文字大小', 'Text size')}
@@ -82,59 +131,21 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
             />
           }
         />
-        <SettingsRow
-          label={label('深色背景', 'Dark background')}
-          labelClassName="settings-choice-label"
-          className="settings-choice settings-choice--color"
-          control={
-            <div className="settings-bg-pickers">
-              <ShadcnLabel className="settings-bg-picker">
-                <ShadcnNativeControl
-                  type="color"
-                  value={display.darkBg || '#09090b'}
-                  onChange={(event) =>
-                    settingsPreferenceActions.setDarkBackground(event.target.value)
-                  }
-                />
-                <span>{label('深色', 'Dark')}</span>
-              </ShadcnLabel>
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => settingsPreferenceActions.resetDarkBackground()}
-              >
-                {label('重置', 'Reset')}
-              </Button>
-            </div>
-          }
+        <BackgroundColorRow
+          label={label}
+          tone="dark"
+          value={display.darkBg || '#09090b'}
+          onChange={settingsPreferenceActions.setDarkBackground}
+          onReset={settingsPreferenceActions.resetDarkBackground}
         />
-        <SettingsRow
-          label={label('浅色背景', 'Light background')}
-          labelClassName="settings-choice-label"
-          className="settings-choice settings-choice--color"
-          control={
-            <div className="settings-bg-pickers">
-              <ShadcnLabel className="settings-bg-picker">
-                <ShadcnNativeControl
-                  type="color"
-                  value={display.lightBg || '#ffffff'}
-                  onChange={(event) =>
-                    settingsPreferenceActions.setLightBackground(event.target.value)
-                  }
-                />
-                <span>{label('浅色', 'Light')}</span>
-              </ShadcnLabel>
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => settingsPreferenceActions.resetLightBackground()}
-              >
-                {label('重置', 'Reset')}
-              </Button>
-            </div>
-          }
+        <BackgroundColorRow
+          label={label}
+          tone="light"
+          value={display.lightBg || '#ffffff'}
+          onChange={settingsPreferenceActions.setLightBackground}
+          onReset={settingsPreferenceActions.resetLightBackground}
         />
-      </section>
+      </SettingsSection>
     </section>
   );
 }

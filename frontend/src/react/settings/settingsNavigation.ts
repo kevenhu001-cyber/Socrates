@@ -109,6 +109,34 @@ export interface SettingsCategory {
   description: string;
 }
 
+const SETTINGS_GROUPS: ReadonlyArray<{
+  key: 'preferences' | 'models' | 'data';
+  sections: readonly SettingsSection[];
+}> = [
+  { key: 'preferences', sections: ['general', 'display', 'personalization', 'notifications'] },
+  { key: 'models', sections: ['models', 'apps'] },
+  { key: 'data', sections: ['data', 'account'] },
+];
+
+/** The group a settings subpage belongs to, used by the pane eyebrow. */
+export function settingsGroupOf(section: SettingsSection): 'preferences' | 'models' | 'data' {
+  return SETTINGS_GROUPS.find((group) => group.sections.includes(section))?.key ?? 'preferences';
+}
+
+export function settingsGroupLabel(
+  section: SettingsSection,
+  label: (zh: string, en: string) => string,
+): string {
+  switch (settingsGroupOf(section)) {
+    case 'models':
+      return label('模型与服务', 'Models & services');
+    case 'data':
+      return label('数据与账户', 'Data & account');
+    default:
+      return label('偏好设置', 'Preferences');
+  }
+}
+
 function searchCategories(categories: SettingsCategory[], query: string): SettingsCategory[] {
   const normalizedQuery = normalizeQuery(query);
   if (!normalizedQuery) return categories;

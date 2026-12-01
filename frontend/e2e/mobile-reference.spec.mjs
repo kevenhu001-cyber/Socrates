@@ -36,7 +36,7 @@ test('reference home keeps its bottom composer and phone configuration usable', 
   expect(compact.width).toBe(288);
   expect(compact.y + compact.height).toBeLessThanOrEqual(568);
   await page.locator('#sidebarOpenBtn').click();
-  await page.locator('.sidebar-account-trigger').click();
+  await page.locator('#sidebarMobileRailRoot .sidebar-account-trigger').click();
   const menu = await page.locator('.sidebar-account-menu').boundingBox();
   expect(menu.x).toBeGreaterThanOrEqual(0);
   expect(menu.y).toBeGreaterThanOrEqual(0);
@@ -50,7 +50,7 @@ test('mobile account menu opens settings and restores keyboard focus', async ({ 
   await page.goto('/');
   await waitForAppShell(page);
   await page.locator('#sidebarOpenBtn').click();
-  const trigger = page.locator('.sidebar-account-trigger');
+  const trigger = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
   await trigger.click();
   const menu = page.locator('.sidebar-account-menu');
   await expect(menu).toBeInViewport();

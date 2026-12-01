@@ -34,18 +34,48 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
   expect(visibleIds).toEqual([
     'navNew',
     'navSearch',
-    'navPlugins',
     'navLibrary',
+    'navProjects',
     'navScheduled',
+    'navPlugins',
     'navSites',
     'navMore',
-    'navProjects',
   ]);
+
+  await expect
+    .poll(() => page.locator('#sidebarNav .sidebar-nav-group-label').allTextContents())
+    .toEqual(['Chats', 'Workspace', 'Explore']);
 
   for (const id of ['navExam', 'navImages', 'navAssistants', 'navSkills']) {
     await expect(page.locator(`#${id}`)).toBeHidden();
   }
   await expect(page.locator('#navMore')).toHaveCount(1);
+});
+
+test('sidebar groups fold, remember the fold, and open in the collapsed rail', async ({ page }) => {
+  const chats = page.locator('#sidebarNav .sidebar-nav-group-label[data-nav-group="chats"]');
+  await chats.click();
+  await expect(chats).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#navNew')).toBeHidden();
+
+  await page.reload();
+  await waitForAppShell(page);
+  const restored = page.locator('#sidebarNav .sidebar-nav-group-label[data-nav-group="chats"]');
+  await expect(restored).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#navNew')).toBeHidden();
+
+  /* The 52px rail has no shelf labels to fold against: force every icon
+     back into one strip, then restore the reader's fold on expand. */
+  await page.locator('#sidebarCloseBtn').click();
+  await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
+  await expect(page.locator('#navNew')).toBeVisible();
+  await page.locator('#sidebarCloseBtn').click();
+  await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
+  await expect(page.locator('#navNew')).toBeHidden();
+
+  await restored.click();
+  await expect(restored).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#navNew')).toBeVisible();
 });
 
 test('the recent-session window reuses its row observer across rapid scrolling', async ({
@@ -324,8 +354,29 @@ test('collapsed sidebar rail keeps only the avatar of the account row', async ({
   expect(fit.offCentre).toBeLessThanOrEqual(4);
 });
 
-test('phone drawer keeps nav glyphs aligned and account menu in view', async ({ page }) => {
+test('phone drawer matches the two-part rail and keeps account and More menus in view', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 769 });
+  // The default shared mock intentionally exercises the free account. Give
+  // this focused case an eligible tier so it can verify the mobile Sites
+  // fallback remains available from More after leaving the primary panel.
+  await page.route(/\/api\/(?:v2\/)?auth\/me(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        user: {
+          id: 'u-test-1',
+          email: 'smoke@example.test',
+          name: 'Smoke Test',
+          verifiedAt: '2026-01-01T00:00:00Z',
+          plan: 'descartes',
+          tier: 'descartes',
+          customInstructions: '',
+          webSearchOn: true,
+        },
+      },
+    }),
+  );
   // Boot at the phone width. A late desktop-to-phone resize event otherwise
   // closes the drawer after the open-state check below.
   await page.reload();
@@ -336,38 +387,66 @@ test('phone drawer keeps nav glyphs aligned and account menu in view', async ({ 
       window.__socratesTestState.actions.toggleSidebar?.();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  const rows = await page.locator('#sidebarNav .sidebar-nav-btn:visible').evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const row = button.getBoundingClientRect();
-      const glyph = button.querySelector('svg')?.getBoundingClientRect();
-      const label = button.querySelector('[data-i18n-key]')?.getBoundingClientRect();
-      return {
-        id: button.id,
-        height: row.height,
-        glyphCenter: glyph && glyph.y + glyph.height / 2,
-        labelCenter: label && label.y + label.height / 2,
-      };
-    }),
-  );
-  expect(rows.map(({ id }) => id).sort()).toEqual([
-    'navLibrary',
-    'navMore',
-    'navNew',
-    'navPlugins',
-    'navProjects',
-    'navScheduled',
-    'navSearch',
+  await expect
+    .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
+    .toBe(0);
+  const geometry = await page.evaluate(() => {
+    const box = (selector) => {
+      const { x, width } = document.querySelector(selector).getBoundingClientRect();
+      return { x: Math.round(x), width: Math.round(width) };
+    };
+    return {
+      drawer: box('#sidebar'),
+      rail: box('#sidebarMobileRailRoot'),
+      panel: box('.sidebar-inner'),
+    };
+  });
+  expect(geometry).toEqual({
+    drawer: { x: 0, width: 326 },
+    rail: { x: 0, width: 50 },
+    panel: { x: 50, width: 275 },
+  });
+  const rows = await page
+    .locator('#sidebarNav .sidebar-nav-btn:visible')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => ({ id: button.id, height: button.getBoundingClientRect().height })),
+    );
+  expect(rows).toEqual([
+    { id: 'navNew', height: 36 },
+    { id: 'navProjects', height: 36 },
   ]);
-  for (const row of rows) {
-    expect(row.height).toBe(44);
-    expect(Math.abs(row.glyphCenter - row.labelCenter)).toBeLessThanOrEqual(2);
-  }
+  expect(
+    await page
+      .locator('#sidebarMobileRailRoot nav button')
+      .evaluateAll((buttons) => buttons.map((button) => button.id)),
+  ).toEqual([
+    'sidebarRailClose',
+    'sidebarRailHome',
+    'sidebarRailLibrary',
+    'sidebarRailScheduled',
+    'sidebarRailPlugins',
+    'sidebarRailMore',
+  ]);
+
   // Portaled account menus stay inside the phone viewport.
-  const accountRow = page.locator('#sidebarUserRow .sidebar-account-trigger');
+  const accountRow = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
   await expect(accountRow).toBeInViewport();
   await accountRow.click();
   await expect(page.locator('.sidebar-account-menu')).toBeInViewport();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.sidebar-account-menu')).toBeHidden();
+  const more = page.locator('#sidebarRailMore');
+  await more.click();
+  const moreMenu = page.locator('#moreNavPopover');
+  await expect(moreMenu).toBeVisible();
+  await expect(moreMenu).toHaveAttribute('aria-labelledby', 'sidebarRailMore');
+  const menuBox = await moreMenu.boundingBox();
+  expect(menuBox.x).toBeGreaterThanOrEqual(0);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
+  const sites = moreMenu.getByRole('menuitem', { name: /^(Sites|站点)$/ });
+  await expect(sites).toBeVisible();
+  await sites.click();
+  await expect(page.locator('#sitesPanel')).toBeVisible();
   await page.screenshot({ path: 'test-results/socrates-reference-mobile-account-390x769.png' });
 });
 

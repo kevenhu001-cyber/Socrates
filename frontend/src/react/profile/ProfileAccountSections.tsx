@@ -6,7 +6,14 @@ import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 
 export function ProfileAccountSection({ user }: Readonly<{ user: ProfileUserSnapshot }>) {
   return (
-    <SectionCard className="profile-section" title={profileText('profile.account', 'Account')}>
+    <SectionCard
+      className="profile-section"
+      title={profileText('profile.account', 'Account')}
+      description={profileText(
+        'profile.accountDesc',
+        'When the account was created and how its email is verified.',
+      )}
+    >
       <div className="profile-row">
         <span className="profile-row-label">{profileText('profile.joined', 'Joined')}</span>
         <span className="profile-row-value" id="profileJoined">
@@ -42,6 +49,10 @@ export function ProfileSubscriptionSection({ user }: Readonly<{ user: ProfileUse
     <SectionCard
       className="profile-section"
       title={profileText('profile.subscription', 'Subscription')}
+      description={profileText(
+        'profile.subscriptionDesc',
+        'Your current plan and the next renewal date.',
+      )}
     >
       <div className="profile-row">
         <span className="profile-row-label">

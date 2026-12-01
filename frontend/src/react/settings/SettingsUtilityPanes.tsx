@@ -1,5 +1,8 @@
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
+import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { BellIcon, DatabaseIcon, PlugZapIcon } from 'lucide-react';
 import type { SettingsPaneProps } from './settings.types';
@@ -7,8 +10,21 @@ import type { SettingsPaneProps } from './settings.types';
 export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) {
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('通知', 'Notifications')}</h2>
-      <section className="settings-section">
+      <SettingsPaneHeader
+        title={label('通知', 'Notifications')}
+        eyebrow={settingsGroupLabel('notifications', label)}
+        description={label(
+          'Socrates 只在浏览器或系统允许时发送通知。',
+          'Socrates only sends notifications when the browser or system permits them.',
+        )}
+      />
+      <SettingsSection
+        title={label('通知权限', 'Notification permissions')}
+        description={label(
+          '推送与通知由操作系统或浏览器统一管理。',
+          'Push and notification permissions are managed by the operating system or browser.',
+        )}
+      >
         <SettingsRow
           leading={<BellIcon size={18} aria-hidden />}
           label={label('系统通知权限', 'Notification permissions')}
@@ -19,7 +35,7 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
           className="settings-choice"
           control={<span className="settings-info-badge">{label('系统管理', 'System')}</span>}
         />
-      </section>
+      </SettingsSection>
     </section>
   );
 }
@@ -27,8 +43,21 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
 export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps) {
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('应用与连接', 'Apps & connections')}</h2>
-      <section className="settings-section">
+      <SettingsPaneHeader
+        title={label('应用与连接', 'Apps & connections')}
+        eyebrow={settingsGroupLabel('apps', label)}
+        description={label(
+          '连接外部服务，让 Socrates 在对话中使用它们。',
+          'Connect external services so Socrates can use them in chat.',
+        )}
+      />
+      <SettingsSection
+        title={label('插件与服务', 'Plugins & services')}
+        description={label(
+          '浏览可用连接，并管理已配置的插件。',
+          'Browse available connections and manage configured plugins.',
+        )}
+      >
         <SettingsRow
           leading={<PlugZapIcon size={18} aria-hidden />}
           label={label('插件与服务', 'Plugins & services')}
@@ -50,7 +79,7 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
             </Button>
           }
         />
-      </section>
+      </SettingsSection>
     </section>
   );
 }
@@ -58,17 +87,21 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
 export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('数据管理', 'Data controls')}</h2>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('对话记录', 'Chat history')}</h3>
-          <p>
-            {label(
-              '查看、恢复或永久删除已归档的对话。',
-              'View, restore, or permanently delete archived chats.',
-            )}
-          </p>
-        </div>
+      <SettingsPaneHeader
+        title={label('数据管理', 'Data controls')}
+        eyebrow={settingsGroupLabel('data', label)}
+        description={label(
+          '管理归档对话和资料库中的文件。',
+          'Manage archived chats and the files saved in your Library.',
+        )}
+      />
+      <SettingsSection
+        title={label('对话记录', 'Chat history')}
+        description={label(
+          '查看、恢复或永久删除已归档的对话。',
+          'View, restore, or permanently delete archived chats.',
+        )}
+      >
         <SettingsRow
           label={label('已归档会话', 'Archived sessions')}
           className="settings-choice"
@@ -103,7 +136,7 @@ export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
             </Button>
           }
         />
-      </section>
+      </SettingsSection>
     </section>
   );
 }

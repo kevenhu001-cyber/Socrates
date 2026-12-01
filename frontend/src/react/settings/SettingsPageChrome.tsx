@@ -251,7 +251,7 @@ export function SettingsNavigation({
         {groups.map((group, index) =>
           group.length ? (
             <div className="settings-index-group" key={settingsGroups[index][0]}>
-              {mobile && !query.trim() ? (
+              {!query.trim() ? (
                 <p className="settings-index-group-label">{groupLabels[index]}</p>
               ) : null}
               {group.map(renderCategory)}

@@ -2,8 +2,52 @@ import { Input as ShadcnInput } from '../ui/v3/input';
 import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
+import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import { useProfileDispatch, useProfileSnapshot } from '../profile/profile.store';
 import type { SettingsPaneProps } from './settings.types';
+
+function AccountDetailRows({
+  profile,
+  label,
+}: {
+  profile: ReturnType<typeof useProfileSnapshot>;
+  label: SettingsPaneProps['label'];
+}) {
+  return (
+    <>
+      <SettingsRow
+        label={label('加入时间', 'Joined')}
+        className="settings-choice"
+        control={<span className="settings-choice-value">{profile.user.joinedAt || '—'}</span>}
+      />
+      <SettingsRow
+        label={label('邮箱验证', 'Email verified')}
+        className="settings-choice"
+        control={
+          <span className={'settings-choice-value' + (profile.user.verifiedAt ? ' is-yes' : '')}>
+            {profile.user.verifiedAt
+              ? label('已验证', 'Verified')
+              : label('未验证', 'Not verified')}
+          </span>
+        }
+      />
+      <SettingsRow
+        label={label('用户 ID', 'User ID')}
+        className="settings-choice"
+        control={
+          <span className="settings-choice-value settings-mono">{profile.user.userId || '—'}</span>
+        }
+      />
+      <SettingsRow
+        label={label('续期', 'Renewal')}
+        className="settings-choice"
+        control={<span className="settings-choice-value">{profile.user.subEnd || '—'}</span>}
+      />
+    </>
+  );
+}
 
 export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
   const profile = useProfileSnapshot();
@@ -11,7 +55,14 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('账户', 'Account')}</h2>
+      <SettingsPaneHeader
+        title={label('账户', 'Account')}
+        eyebrow={settingsGroupLabel('account', label)}
+        description={label(
+          '管理个人资料、用量与会话安全。',
+          'Manage your profile, usage, and session security.',
+        )}
+      />
       <div className="settings-account-card">
         <span className="user-avatar settings-account-avatar">{profile.user.initials || '?'}</span>
         <div className="settings-account-id">
@@ -35,45 +86,22 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
           {profile.user.tier.charAt(0).toUpperCase() + profile.user.tier.slice(1)}
         </Badge>
       </div>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('账户详情', 'Account details')}</h3>
-        </div>
-        <SettingsRow
-          label={label('加入时间', 'Joined')}
-          className="settings-choice"
-          control={<span className="settings-choice-value">{profile.user.joinedAt || '—'}</span>}
-        />
-        <SettingsRow
-          label={label('邮箱验证', 'Email verified')}
-          className="settings-choice"
-          control={
-            <span className={'settings-choice-value' + (profile.user.verifiedAt ? ' is-yes' : '')}>
-              {profile.user.verifiedAt
-                ? label('已验证', 'Verified')
-                : label('未验证', 'Not verified')}
-            </span>
-          }
-        />
-        <SettingsRow
-          label={label('用户 ID', 'User ID')}
-          className="settings-choice"
-          control={
-            <span className="settings-choice-value settings-mono">
-              {profile.user.userId || '—'}
-            </span>
-          }
-        />
-        <SettingsRow
-          label={label('续期', 'Renewal')}
-          className="settings-choice"
-          control={<span className="settings-choice-value">{profile.user.subEnd || '—'}</span>}
-        />
-      </section>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('用量', 'Usage')}</h3>
-        </div>
+      <SettingsSection
+        title={label('账户详情', 'Account details')}
+        description={label(
+          '这些信息由账户服务维护，不能在此修改。',
+          'These details are maintained by the account service and cannot be edited here.',
+        )}
+      >
+        <AccountDetailRows profile={profile} label={label} />
+      </SettingsSection>
+      <SettingsSection
+        title={label('用量', 'Usage')}
+        description={label(
+          '查看本月 Token 消耗与配额。',
+          'Review this month’s token usage and quota.',
+        )}
+      >
         <SettingsRow
           label={label('Token 用量', 'Token usage')}
           className="settings-choice"
@@ -83,11 +111,14 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
             </Button>
           }
         />
-      </section>
-      <section className="settings-section">
-        <div className="settings-section-head">
-          <h3>{label('会话', 'Session')}</h3>
-        </div>
+      </SettingsSection>
+      <SettingsSection
+        title={label('会话', 'Session')}
+        description={label(
+          '结束当前设备上的登录状态，其他设备不受影响。',
+          'End the signed-in session on this device; other devices stay signed in.',
+        )}
+      >
         <SettingsRow
           label={label('退出当前设备上的登录状态', 'End the session on this device')}
           className="settings-choice"
@@ -97,11 +128,15 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
             </Button>
           }
         />
-      </section>
-      <section className="settings-section settings-danger-zone">
-        <div className="settings-section-head">
-          <h3>{label('危险区', 'Danger zone')}</h3>
-        </div>
+      </SettingsSection>
+      <SettingsSection
+        title={label('危险区', 'Danger zone')}
+        description={label(
+          '此操作不可撤销，账户和全部数据会被永久删除。',
+          'This cannot be undone. The account and all of its data are permanently deleted.',
+        )}
+        danger
+      >
         <SettingsRow
           label={label('永久删除账户及全部数据', 'Permanently delete your account and all data')}
           labelClassName="settings-danger-text"
@@ -112,7 +147,7 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
             </Button>
           }
         />
-      </section>
+      </SettingsSection>
     </section>
   );
 }

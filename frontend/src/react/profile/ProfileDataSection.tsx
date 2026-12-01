@@ -31,7 +31,14 @@ function ProfileActionRow({
 
 export function ProfileDataSection({ dispatch }: Readonly<{ dispatch: ProfileDispatch }>) {
   return (
-    <SectionCard className="profile-section" title={profileText('profile.data', 'Data')}>
+    <SectionCard
+      className="profile-section"
+      title={profileText('profile.data', 'Data')}
+      description={profileText(
+        'profile.dataDesc',
+        'Usage, archived chats, and the local data you can clear.',
+      )}
+    >
       <ProfileActionRow
         title={profileText('profile.usage', 'Token usage')}
         description={profileText(

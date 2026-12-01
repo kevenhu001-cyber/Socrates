@@ -1115,7 +1115,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   const overlay = page.locator('#settingsPage');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  await expect(overlay.locator('.settings-index-group-label')).toHaveCount(0);
+  await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
   await expect(overlay.locator('.settings-nav [data-section="general"]')).toHaveAttribute(
     'aria-current',
     'page',
@@ -1202,7 +1202,7 @@ test('desktop settings has a compact neutral panel with aligned category glyphs'
   expect(g.width).toBe(20);
   expect(g.height).toBe(20);
   expect(Math.abs(r.y + r.height / 2 - g.y - g.height / 2)).toBeLessThanOrEqual(1);
-  await expect(panel.locator('.settings-index-group-label')).toHaveCount(0);
+  await expect(panel.locator('.settings-index-group-label')).toHaveCount(3);
   await page.screenshot({ path: 'test-results/settings-web-compact.png' });
 });
 

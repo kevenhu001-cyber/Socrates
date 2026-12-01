@@ -8,6 +8,7 @@ import { DeferredMenu } from '../menu/DeferredMenu';
 import { useSessionOrganization, type SessionOrganization } from '../../sidebar/organization.store';
 import { useMobileViewport } from './useMobileViewport.ts';
 import { SidebarSectionLabel } from '@socrates/ui/shell';
+import { closeSidebarOnMobile } from '../../sidebar/sidebar.service.ts';
 
 export function RecentsHeader() {
   const isMobile = useMobileViewport();
@@ -29,6 +30,27 @@ export function RecentsHeader() {
         {i18n('sidebar.recentSessions', 'Recents')}
       </SidebarSectionLabel>
       <span className="recents-header-actions">
+        {isMobile ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="recents-new-chat"
+            id="recentsNewChatBtn"
+            aria-label={i18n('sidebar.nav.new', 'New chat')}
+            title={i18n('sidebar.nav.new', 'New chat')}
+            data-i18n-aria="sidebar.nav.new"
+            data-i18n-title="sidebar.nav.new"
+            onClick={() => {
+              void getLegacyActions()
+                .navigation.startNewChat()
+                .then((started) => {
+                  if (started) closeSidebarOnMobile();
+                });
+            }}
+          >
+            <Icon name="newChat" />
+          </Button>
+        ) : null}
         <DeferredMenu
           open={open}
           onOpenChange={setOpen}

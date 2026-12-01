@@ -629,12 +629,6 @@ body[data-app-mode='tutor']
 .sidebar-project-nav {
   display: contents;
 }
-.sidebar-project-heading {
-  grid-column: 1 / -1;
-  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xxs);
-  color: var(--ui-text-muted);
-  font-size: var(--ui-font-size-xs);
-}
 
 .sidebar-more-popover[data-open='false'] {
   visibility: hidden;
@@ -1088,7 +1082,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     background: var(--ui-fill);
     color: var(--ui-text-primary);
   }
-  .app-shell .sidebar.collapsed :is(.sidebar-project-heading, .sidebar-project-create) {
+  .app-shell .sidebar.collapsed .sidebar-project-create {
     display: none;
   }
 
@@ -1849,4 +1843,69 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 .app-shell .sidebar .recents-top .sidebar-search-row {
   margin-inline: 0;
   padding: 0 0 6px;
+}
+
+/* ── Primary navigation groups ──────────────────────────────────────────
+ * The rail reads as three scans: start a conversation, browse the
+ * workspace, then secondary destinations. The label is a quiet shelf, not
+ * a row: it takes no resting fill, and the collapsed 52px rail hides it
+ * entirely so the icon strip stays one vertical line. */
+.app-shell .sidebar-nav-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.app-shell .sidebar-nav-group-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.app-shell .sidebar-nav-group-body[hidden] {
+  display: none;
+}
+.app-shell .sidebar-nav-group-label {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 24px;
+  margin: 0;
+  padding: 10px 10px 2px;
+  border: 0;
+  border-radius: var(--ui-radius-row);
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  font: inherit;
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+}
+.app-shell .sidebar-nav-group-label svg {
+  flex: none;
+  opacity: 0.72;
+}
+.app-shell .sidebar-nav-group-label:hover {
+  color: var(--ui-text-secondary);
+}
+.app-shell .sidebar-nav-group-label:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+}
+.app-shell .sidebar-nav-group-label:first-child {
+  padding-top: 2px;
+}
+.app-shell .sidebar.collapsed .sidebar-nav-group-label {
+  display: none;
+}
+@media (max-width: 768px) {
+  .app-shell .sidebar-nav-group-label {
+    padding: 10px 12px 2px;
+  }
 }

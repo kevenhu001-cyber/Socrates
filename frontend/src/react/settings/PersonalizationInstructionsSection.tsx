@@ -3,6 +3,7 @@ import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { useEffect, useRef } from 'react';
 import { buildCustomInstructionsString } from '../../config/customInstructions.ts';
 import type { SaveSettingsPreference, SettingsLabel } from './settings.types';
+import { SettingsSection } from './SettingsSection';
 
 export function PersonalizationInstructionsSection({
   language,
@@ -48,16 +49,14 @@ export function PersonalizationInstructionsSection({
   };
 
   return (
-    <section className="settings-section">
-      <div className="settings-section-head">
-        <h3>{label('自定义指令', 'Custom instructions')}</h3>
-        <p id="settings-custom-instructions-description">
-          {label(
-            '希望助手了解你什么，或者以怎样的风格与格式回答。',
-            'What would you like the assistant to know about you to provide better responses.',
-          )}
-        </p>
-      </div>
+    <SettingsSection
+      title={label('自定义指令', 'Custom instructions')}
+      descriptionId="settings-custom-instructions-description"
+      description={label(
+        '希望助手了解你什么，或者以怎样的风格与格式回答。',
+        'What would you like the assistant to know about you to provide better responses.',
+      )}
+    >
       <FieldGroup>
         <Field>
           <FieldLabel className="sr-only" htmlFor="settings-custom-instructions">
@@ -78,6 +77,6 @@ export function PersonalizationInstructionsSection({
           />
         </Field>
       </FieldGroup>
-    </section>
+    </SettingsSection>
   );
 }

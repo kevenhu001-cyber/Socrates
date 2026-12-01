@@ -51,6 +51,7 @@ async function openProjects(page, { withProjects }) {
   await waitForAppShell(page);
   await page.click('#navProjects');
   await expect(page.locator('#projects-directory-title')).toBeVisible();
+  await expect(page.locator('.projects-directory .ui-page-eyebrow')).toHaveText('Workspace');
 }
 
 test('projects directory header, tabs, and search keep compact geometry', async ({ page }) => {
@@ -84,8 +85,9 @@ test('projects directory header, tabs, and search keep compact geometry', async 
     };
   });
 
-  /* Header: title + one-line description, not the old oversized block. */
-  expect(geometry.head?.height ?? 0).toBeLessThanOrEqual(72);
+  /* Header: group eyebrow + title + one-line description, not the old
+     oversized block. The eyebrow adds one 18px line to the compact stack. */
+  expect(geometry.head?.height ?? 0).toBeLessThanOrEqual(96);
   expect(geometry.descHeight ?? 99).toBeLessThanOrEqual(24);
   expect(geometry.descWraps).toBe(false);
   /* Search stays the compact field inside the header row. */

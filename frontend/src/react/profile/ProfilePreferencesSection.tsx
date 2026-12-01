@@ -30,6 +30,10 @@ export function ProfilePreferencesSection({
     <SectionCard
       className="profile-section"
       title={profileText('profile.preferences', 'Preferences')}
+      description={profileText(
+        'profile.preferencesDesc',
+        'Language, web search, and how you want answers to be written.',
+      )}
     >
       <div className="profile-row" id="profileLangToggle">
         <span className="profile-row-label">{profileText('profile.language', 'Language')}</span>

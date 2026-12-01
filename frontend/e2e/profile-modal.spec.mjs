@@ -49,7 +49,7 @@ test('profile page renders account, subscription, preferences, and data sections
   await expect(account).toBeFocused();
 });
 
-test('phone profile fits a narrow viewport and keeps the account identity visible in the drawer', async ({
+test('phone profile fits a narrow viewport and keeps account access on the reference rail', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 780 });
@@ -61,9 +61,9 @@ test('phone profile fits a narrow viewport and keeps the account identity visibl
   await waitForAppShell(page);
 
   await page.locator('#sidebarOpenBtn').click();
-  const account = page.locator('.sidebar-account-trigger');
-  await expect(account.locator('.user-name')).toHaveText('手机端测试用户');
-  await expect(account.locator('.user-name')).toBeVisible();
+  const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
+  await expect(account.locator('.user-name')).toHaveCount(0);
+  await expect(account).toHaveAttribute('aria-label', /手机端测试用户/);
   await account.click();
   await page.getByRole('menuitem', { name: '个人资料', exact: true }).click();
 

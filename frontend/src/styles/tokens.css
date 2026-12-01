@@ -131,6 +131,7 @@
   --ui-icon-signifier: 14px;
   --ui-icon-micro: 12px;
   --ui-icon-stroke: 1.5px;
+  --ui-sidebar-mobile-rail: 50px;
   --ui-sidebar-mobile: 254px;
   --ui-mobile-header: 56px;
   --ui-mobile-page-gutter: 16px;
@@ -280,7 +281,7 @@
 
 @media (max-width: 768px) {
   :root {
-    /* Leave a tappable strip of the covered page outside the phone drawer. */
-    --ui-sidebar-mobile: min(88vw, clamp(16rem, 74vw, 20rem));
+    /* 50px rail + 275px panel, with a narrow-screen bound from the reference. */
+    --ui-sidebar-mobile: min(326px, 86vw);
   }
 }

@@ -10,18 +10,28 @@ import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 
-function UserIdentityPill({ user, tier }: { user: ReturnType<typeof useUserInfo>; tier: string }) {
+function UserIdentityPill({
+  user,
+  tier,
+  compact = false,
+}: {
+  user: ReturnType<typeof useUserInfo>;
+  tier: string;
+  compact?: boolean;
+}) {
   return (
     <>
       <span className="user-avatar" aria-hidden="true">
         {user.initials}
       </span>
-      <span className="user-identity">
-        <span className="user-name">{user.displayName}</span>
-        <span className="user-plan">
-          <span className={`tier-badge ${user.tier}`}>{tier}</span>
+      {!compact ? (
+        <span className="user-identity">
+          <span className="user-name">{user.displayName}</span>
+          <span className="user-plan">
+            <span className={`tier-badge ${user.tier}`}>{tier}</span>
+          </span>
         </span>
-      </span>
+      ) : null}
     </>
   );
 }
@@ -101,7 +111,7 @@ function AccountMenuItems({
  * The account menu (profile · personalization · settings · help · sign out).
  * Both the desktop sidebar and the phone drawer show the account identity.
  */
-function SidebarAccountMenu() {
+export function SidebarAccountMenu({ compact = false }: Readonly<{ compact?: boolean }>) {
   useLocaleRefresh();
   const user = useUserInfo();
   const [open, setOpen] = useState(false);
@@ -130,12 +140,12 @@ function SidebarAccountMenu() {
           ref={accountTrigger}
           variant="ghost"
           type="button"
-          className="sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0"
+          className={`sidebar-account-trigger active:not-aria-[haspopup]:translate-y-0${compact ? ' sidebar-account-trigger--compact' : ''}`}
           title={user.displayName}
           aria-label={[user.displayName, tier].filter(Boolean).join(' · ')}
         >
-          <UserIdentityPill user={user} tier={tier} />
-          <Icon name="chevronDown" className="sidebar-account-chevron" />
+          <UserIdentityPill user={user} tier={tier} compact={compact} />
+          {!compact ? <Icon name="chevronDown" className="sidebar-account-chevron" /> : null}
         </Button>
       }
     >

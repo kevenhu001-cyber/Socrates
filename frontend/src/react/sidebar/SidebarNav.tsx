@@ -1,3 +1,4 @@
+import { Fragment, useEffect, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../../legacy/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
@@ -9,76 +10,179 @@ import { i18n } from '../../ui/legacyI18n.ts';
 import { closeSidebarOnMobile } from '../../sidebar/sidebar.service';
 import { openNav } from '../../sidebar/navigation.service';
 import { useNavigationStore } from '../../sidebar/navigation.store';
+import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { SidebarNavButton } from './SidebarNavButton';
-import { BUTTONS, NAV_ID } from './sidebarNav.items';
+import {
+  BUTTONS,
+  NAV_GROUPS,
+  NAV_ID,
+  type NavButtonSpec,
+  type NavGroupKey,
+} from './sidebarNav.items';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
-import { SidebarSectionLabel } from '@socrates/ui/shell';
+import { reportSwallow } from '../../util/reportSwallow';
+
+/**
+ * Group collapse is a per-device reading preference, not account state: the
+ * rail is dense on a laptop and roomy on a phone, so each browser remembers
+ * its own shape. `true` means the group is folded; a missing key is open.
+ */
+const GROUP_STATE_KEY = 'socrates-sidebar-groups-v1';
+
+type CollapsedGroups = Record<NavGroupKey, boolean>;
+
+const GROUPS_OPEN: CollapsedGroups = { chats: false, workspace: false, explore: false };
+
+function readCollapsedGroups(): CollapsedGroups {
+  try {
+    const raw = localStorage.getItem(GROUP_STATE_KEY);
+    if (!raw) return GROUPS_OPEN;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return GROUPS_OPEN;
+    const value = parsed as Record<string, unknown>;
+    return {
+      chats: value.chats === true,
+      workspace: value.workspace === true,
+      explore: value.explore === true,
+    };
+  } catch {
+    return GROUPS_OPEN;
+  }
+}
+
+function persistCollapsedGroups(next: CollapsedGroups): void {
+  try {
+    localStorage.setItem(GROUP_STATE_KEY, JSON.stringify(next));
+  } catch (error) {
+    // Private browsing and embedded contexts may block storage; the toggle
+    // still works for this session.
+    reportSwallow(error, 'react/sidebar/SidebarNav.persistGroups', 'expected');
+  }
+}
+
+const GROUP_ORDER: readonly NavGroupKey[] = ['chats', 'workspace', 'explore'];
 
 export function SidebarNav() {
   useLocaleRefresh();
   const active = useNavigationStore((state) => state.activeDestination);
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
+  const sidebarOpen = useSidebarStore((state) => state.isOpen);
+  const mobile = useMobileViewport();
+  const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
+
+  /* A route change can land inside a folded group (settings, a plugin
+     detail, the command palette). Reveal that group once, without turning
+     an explicit fold of the current destination back into an open group on
+     every render. */
+  useEffect(() => {
+    if (!active) return;
+    const group = BUTTONS.find((button) => button.key === active)?.group;
+    if (!group) return;
+    setCollapsedGroups((current) => {
+      if (!current[group]) return current;
+      const next = { ...current, [group]: false };
+      persistCollapsedGroups(next);
+      return next;
+    });
+  }, [active]);
+
+  const toggleGroup = (key: NavGroupKey) => {
+    setCollapsedGroups((current) => {
+      const next = { ...current, [key]: !current[key] };
+      persistCollapsedGroups(next);
+      return next;
+    });
+  };
+
+  const renderButton = (button: NavButtonSpec) => {
+    const navigation = (
+      <SidebarNavButton
+        key={button.key}
+        item={button}
+        active={active === button.key}
+        expanded={button.key === 'more' ? moreOpen : undefined}
+        onClick={() => {
+          if (button.key === 'new') {
+            void getLegacyActions()
+              .navigation.startNewChat()
+              .then((started) => {
+                if (started) closeSidebarOnMobile();
+              });
+          } else if (button.key === 'search') {
+            closeSidebarOnMobile();
+            getLegacyActions().cmdK.openCmdK();
+          } else if (button.key === 'skills') {
+            getLegacyActions().navigation.openPromptTemplatesModal();
+          } else {
+            openNav(button.key);
+          }
+        }}
+      />
+    );
+    if (button.key !== 'projects') return navigation;
+    return (
+      <div className="sidebar-project-nav" key={button.key}>
+        {navigation}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="sidebar-project-create"
+          data-i18n-aria="projects.create"
+          data-i18n-title="projects.create"
+          aria-label={i18n('projects.create', 'Create project')}
+          title={i18n('projects.create', 'Create project')}
+          onClick={() => {
+            openNav('projects');
+            void import('../pages/workspace/workspace.dialogs')
+              .then(({ openProjectForm }) => openProjectForm())
+              .catch(() =>
+                getLegacyActions().messages.showToast?.(
+                  i18n(
+                    'sidebar.projectOpenFailed',
+                    'Could not open the project form. Please try again.',
+                  ),
+                ),
+              );
+          }}
+        >
+          <Icon name="plus" />
+        </Button>
+      </div>
+    );
+  };
 
   return (
     <WebUiTheme>
-      {BUTTONS.map((button) => {
-        const isActive = active === button.key;
-        const navigation = (
-          <SidebarNavButton
-            key={button.key}
-            item={button}
-            active={isActive}
-            expanded={button.key === 'more' ? moreOpen : undefined}
-            onClick={() => {
-              if (button.key === 'new') {
-                void getLegacyActions()
-                  .navigation.startNewChat()
-                  .then((started) => {
-                    if (started) closeSidebarOnMobile();
-                  });
-              } else if (button.key === 'search') {
-                closeSidebarOnMobile();
-                getLegacyActions().cmdK.openCmdK();
-              } else if (button.key === 'skills') {
-                getLegacyActions().navigation.openPromptTemplatesModal();
-              } else {
-                openNav(button.key);
-              }
-            }}
-          />
-        );
-        if (button.key !== 'projects') return navigation;
+      {GROUP_ORDER.map((groupKey) => {
+        const group = NAV_GROUPS[groupKey];
+        const items = BUTTONS.filter((button) => button.group === groupKey);
+        /* The 52px rail has no labels to toggle: force every group open so
+           its icons stay in one vertical strip, and restore the reader's
+           folds when the sidebar expands again. */
+        const collapsed = !mobile && sidebarOpen && collapsedGroups[groupKey];
+        const bodyId = `sidebarNavGroup-${groupKey}`;
         return (
-          <div className="sidebar-project-nav" key={button.key}>
-            <SidebarSectionLabel hostStyle="sidebar-project-heading" i18nKey="sidebar.nav.projects">
-              {i18n('sidebar.nav.projects', 'Projects')}
-            </SidebarSectionLabel>
-            {navigation}
+          <section className="sidebar-nav-group" key={groupKey} data-nav-group={groupKey}>
             <Button
+              type="button"
               variant="ghost"
-              size="icon-sm"
-              className="sidebar-project-create"
-              data-i18n-aria="projects.create"
-              data-i18n-title="projects.create"
-              aria-label={i18n('projects.create', 'Create project')}
-              title={i18n('projects.create', 'Create project')}
-              onClick={() => {
-                openNav('projects');
-                void import('../pages/workspace/workspace.dialogs')
-                  .then(({ openProjectForm }) => openProjectForm())
-                  .catch(() =>
-                    getLegacyActions().messages.showToast?.(
-                      i18n(
-                        'sidebar.projectOpenFailed',
-                        'Could not open the project form. Please try again.',
-                      ),
-                    ),
-                  );
-              }}
+              size="sm"
+              className="sidebar-nav-group-label"
+              data-nav-group={groupKey}
+              aria-expanded={!collapsed}
+              aria-controls={bodyId}
+              onClick={() => toggleGroup(groupKey)}
             >
-              <Icon name="plus" />
+              <span>{i18n(group.i18nKey, group.label)}</span>
+              <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} size={14} />
             </Button>
-          </div>
+            <div className="sidebar-nav-group-body" id={bodyId} hidden={collapsed}>
+              {items.map((button) => (
+                <Fragment key={button.key}>{renderButton(button)}</Fragment>
+              ))}
+            </div>
+          </section>
         );
       })}
     </WebUiTheme>

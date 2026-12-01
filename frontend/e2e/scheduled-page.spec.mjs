@@ -82,6 +82,7 @@ test('scheduled task list searches, filters active tasks, and dispatches row act
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.locator('#navScheduled').click();
+  await expect(page.locator('.scheduled-directory .ui-page-eyebrow')).toHaveText('Workspace');
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   await expect(page.locator('.task-row')).toHaveCount(3);
   await expect(page.locator('.scheduled-recommendation').first()).toBeVisible();

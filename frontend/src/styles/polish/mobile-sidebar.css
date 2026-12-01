@@ -569,15 +569,6 @@
     ) {
     display: none;
   }
-  :root .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='sites'] {
-    display: none;
-  }
-  :root[data-user-tier]:not([data-user-tier='diophantus']):not([data-user-tier='free'])
-    .app-shell
-    .sidebar-nav
-    .sidebar-nav-btn[data-nav='sites'] {
-    display: grid;
-  }
   .app-shell .sidebar-nav .sidebar-nav-btn.active {
     background: var(--ui-bg-panel);
   }
@@ -844,5 +835,306 @@
   .app-shell .sidebar-search input {
     font-size: max(16px, var(--ui-font-size-md));
     border-radius: var(--ui-radius-control);
+  }
+}
+
+/* ChatGPT phone drawer reference: a 50px destination rail beside the 275px
+   session panel. Keep this in the mobile owner so it cannot alter desktop
+   geometry or the main conversation surface. */
+.sidebar-mobile-rail-root {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-shell .sidebar {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    width: var(--ui-sidebar-mobile);
+    min-width: var(--ui-sidebar-mobile);
+    background: var(--ui-bg-page);
+  }
+
+  .app-shell .sidebar.collapsed {
+    transform: translateX(calc(-100% - var(--ui-sidebar-mobile-rail)));
+  }
+
+  .app-shell .sidebar-mobile-rail-root {
+    display: flex;
+    flex: 0 0 var(--ui-sidebar-mobile-rail);
+    box-sizing: border-box;
+    width: var(--ui-sidebar-mobile-rail);
+    min-width: var(--ui-sidebar-mobile-rail);
+    padding-top: env(safe-area-inset-top, 0px);
+    border-inline-end: 1px solid var(--ui-sidebar-border);
+  }
+
+  .app-shell .sidebar-mobile-rail {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .app-shell .sidebar-mobile-rail-actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    width: 100%;
+    padding: 6px 0 0;
+  }
+
+  .app-shell .sidebar-mobile-rail-btn {
+    position: relative;
+    display: grid;
+    flex: 0 0 var(--ui-control-desktop);
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+    box-shadow: none;
+  }
+
+  .app-shell .sidebar-mobile-rail-btn::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+
+  .app-shell .sidebar-mobile-rail-btn:is(:hover, :focus-visible) {
+    background: var(--ui-bg-hover);
+  }
+
+  .app-shell .sidebar-mobile-rail-btn:active,
+  .app-shell .sidebar-mobile-rail-btn[aria-expanded='true'],
+  .app-shell .sidebar-mobile-rail-btn.is-active {
+    background: var(--ui-bg-selected);
+  }
+
+  .app-shell .sidebar-mobile-rail-btn.is-active svg path {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .app-shell .sidebar-mobile-rail-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .app-shell .sidebar-mobile-rail-divider {
+    display: block;
+    flex: 0 0 1px;
+    width: 24px;
+    margin-top: -4px;
+    background: var(--ui-border-subtle);
+  }
+
+  .app-shell .sidebar-mobile-rail-account {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 100%;
+    padding: 0 0 max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .app-shell .sidebar-mobile-rail-account .sidebar-account-trigger--compact {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-desktop);
+    min-width: var(--ui-control-desktop);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+  }
+
+  .app-shell
+    .sidebar-mobile-rail-account
+    .sidebar-account-trigger--compact:is(:hover, [aria-expanded='true']) {
+    background: var(--ui-bg-hover);
+  }
+
+  .app-shell .sidebar-mobile-rail-account .user-avatar {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--ui-radius-pill);
+    font-size: var(--ui-font-size-xxs);
+  }
+
+  .app-shell .sidebar-inner {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    padding: 0 8px 0 12px;
+  }
+
+  .app-shell .sidebar-header {
+    --sidebar-icon-action-size: var(--ui-control-desktop);
+    min-height: calc(48px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 0 0;
+  }
+
+  .app-shell .sidebar-nav {
+    flex: 0 0 auto;
+    gap: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .app-shell .sidebar-nav-group-label {
+    display: none;
+  }
+
+  .app-shell .sidebar-nav-group-body {
+    gap: 0;
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn:not([data-nav='new']):not([data-nav='projects']) {
+    display: none;
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    margin-bottom: 8px;
+  }
+
+  .app-shell .sidebar-nav .sidebar-project-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ui-control-sm);
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
+    grid-template-columns: minmax(0, 1fr);
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding-inline: 10px 0;
+    color: var(--ui-text-secondary);
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] [data-part='nav-glyph'] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-shell .sidebar-project-create {
+    grid-column: 2;
+    width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    border-radius: var(--ui-radius-pill);
+  }
+
+  .app-shell .sidebar-project-create svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .app-shell .recents-top {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .app-shell .recents-header {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    margin-top: 20px;
+    padding: 0 0 0 4px;
+  }
+
+  .app-shell .recents-title {
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-sm);
+    font-weight: var(--ui-font-weight-regular);
+  }
+
+  .app-shell .recents-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .app-shell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) {
+    display: grid;
+    place-items: center;
+    width: var(--ui-control-sm);
+    min-width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    min-height: var(--ui-control-sm);
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    color: var(--ui-text-primary);
+  }
+
+  .app-shell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .app-shell .recent-item {
+    height: var(--ui-control-desktop);
+    min-height: var(--ui-control-desktop);
+    padding-left: 4px;
+    font-size: var(--ui-font-size-md);
+    background: transparent;
+  }
+
+  .app-shell .recent-item-text {
+    font-size: inherit;
+    line-height: 20px;
+  }
+
+  .app-shell .recent-item-meta,
+  .app-shell .recent-item-tags,
+  .app-shell .recents-time-label,
+  .app-shell .recents-filter-chips {
+    display: none;
+  }
+
+  .app-shell .recent-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    opacity: 1;
+  }
+
+  .app-shell :is(.recent-item-overflow, .recent-item-pin-toggle) {
+    display: grid;
+    flex: 0 0 var(--ui-control-sm);
+    place-items: center;
+    width: var(--ui-control-sm);
+    min-width: var(--ui-control-sm);
+    height: var(--ui-control-sm);
+    min-height: var(--ui-control-sm);
+    padding: 0;
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+
+  .app-shell :is(.recent-item-overflow, .recent-item-pin-toggle) svg {
+    width: var(--ui-icon-affordance);
+    height: var(--ui-icon-affordance);
+  }
+
+  .app-shell .sidebar-footer {
+    display: none;
   }
 }

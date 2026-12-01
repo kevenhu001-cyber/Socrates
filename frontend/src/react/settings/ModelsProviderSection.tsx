@@ -4,6 +4,7 @@ import { useProviderListState } from './useProviderListState';
 import { SettingsModelActions } from './ModelsPreferenceSections';
 import type { SettingsLabel } from './settings.types';
 import { PlusIcon } from 'lucide-react';
+import { SettingsSection } from './SettingsSection';
 
 const PROVIDER_LIST_ID = 'providerList';
 
@@ -27,17 +28,13 @@ export function ModelsProviderSection({
   onSave: () => void | Promise<void>;
 }) {
   return (
-    <section className="settings-section">
-      <div className="settings-section-head settings-section-head--actions">
-        <div>
-          <h3>{label('模型服务商', 'Model providers')}</h3>
-          <p>
-            {label(
-              '添加服务商或选择当前使用的模型。',
-              'Add a provider or choose the active model.',
-            )}
-          </p>
-        </div>
+    <SettingsSection
+      title={label('模型服务商', 'Model providers')}
+      description={label(
+        '添加服务商或选择当前使用的模型。',
+        'Add a provider or choose the active model.',
+      )}
+      actions={
         <Button
           variant="outline"
           id="addProviderBtn"
@@ -47,7 +44,8 @@ export function ModelsProviderSection({
           <PlusIcon data-icon="inline-start" aria-hidden />
           {label('添加服务商', 'Add provider')}
         </Button>
-      </div>
+      }
+    >
       <ProviderList
         id={PROVIDER_LIST_ID}
         providers={providers}
@@ -61,6 +59,6 @@ export function ModelsProviderSection({
         onRemove={providerState.onRemove}
       />
       <SettingsModelActions label={label} saving={saving} onSave={onSave} />
-    </section>
+    </SettingsSection>
   );
 }

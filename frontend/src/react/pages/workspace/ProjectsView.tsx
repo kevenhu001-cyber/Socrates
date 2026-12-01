@@ -130,6 +130,7 @@ function ProjectsView({
     <PageShell
       titleId="projects-directory-title"
       title={i18n('sidebar.spaces.title', 'Projects')}
+      eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
       description={i18n(
         'projects.directoryDesc',
         'Keep related chats, files, and instructions together.',

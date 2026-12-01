@@ -24,6 +24,9 @@ export function useMorePopoverDispatch(): { pick: (action: MorePopoverAction) =>
         case 'plugins':
           nav.openNav('plugins');
           return;
+        case 'sites':
+          nav.openNav('sites');
+          return;
         case 'exam':
           nav.openNav('exam');
           return;

@@ -112,7 +112,12 @@ for (const variant of ['light', 'dark', 'mobile']) {
       },
       variant === 'dark' ? 'dark' : 'light',
     );
-    await page.locator('.sidebar-account-trigger').click();
+    const trigger = page.locator(
+      variant === 'mobile'
+        ? '#sidebarMobileRailRoot .sidebar-account-trigger'
+        : '.sidebar-account-trigger',
+    );
+    await trigger.click();
     const menu = page.locator('.sidebar-account-menu');
     await expect(menu).toBeVisible();
     // Wait for entrance motion to finish before measuring the actual surface.

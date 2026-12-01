@@ -11,6 +11,7 @@ import { showConfirm } from '../../legacy/confirm.ts';
 import type { SettingsLabel, SettingsMemory } from './settings.types';
 import { PersonalizationMemoryAddForm } from './PersonalizationMemoryAddForm';
 import { PersonalizationMemoryList } from './PersonalizationMemoryList';
+import { SettingsSection } from './SettingsSection';
 
 function isServerMemoryId(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
@@ -95,18 +96,14 @@ export function PersonalizationMemorySection({
   };
 
   return (
-    <section className="settings-section">
-      <div className="settings-section-head settings-memory-head">
-        <div>
-          <h3>{label('跨会话记忆', 'Memory')}</h3>
-          <p>
-            {label(
-              '助手在对话中自动沉淀的关于你的背景与偏好。',
-              'Things the assistant has learned about you across conversations.',
-            )}
-          </p>
-        </div>
-        {memories.length > 0 && (
+    <SettingsSection
+      title={label('跨会话记忆', 'Memory')}
+      description={label(
+        '助手在对话中自动沉淀的关于你的背景与偏好。',
+        'Things the assistant has learned about you across conversations.',
+      )}
+      actions={
+        memories.length > 0 ? (
           <Button
             variant="destructive"
             type="button"
@@ -126,10 +123,11 @@ export function PersonalizationMemorySection({
           >
             {label('清空全部', 'Clear all')}
           </Button>
-        )}
-      </div>
+        ) : undefined
+      }
+    >
       <PersonalizationMemoryList memories={memories} label={label} onDelete={deleteMemory} />
       <PersonalizationMemoryAddForm label={label} onAdd={addMemory} />
-    </section>
+    </SettingsSection>
   );
 }

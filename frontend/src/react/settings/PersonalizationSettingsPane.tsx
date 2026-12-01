@@ -12,6 +12,8 @@ import type { SettingsLabel, SettingsMemory, SaveSettingsPreference } from './se
 import { PersonalizationInstructionsSection } from './PersonalizationInstructionsSection';
 import { PersonalizationMemorySection } from './PersonalizationMemorySection';
 import { PersonalizationToneSection } from './PersonalizationToneSection';
+import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { settingsGroupLabel } from './settingsNavigation';
 
 interface PersonalizationSettingsPaneProps {
   hidden: boolean;
@@ -88,7 +90,14 @@ export function PersonalizationSettingsPane({
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <h2>{label('个性化', 'Personalization')}</h2>
+      <SettingsPaneHeader
+        title={label('个性化', 'Personalization')}
+        eyebrow={settingsGroupLabel('personalization', label)}
+        description={label(
+          '设定回答语气、自定义指令和跨会话记忆。',
+          'Set the response tone, custom instructions, and cross-session memory.',
+        )}
+      />
       <PersonalizationToneSection
         language={language}
         label={label}

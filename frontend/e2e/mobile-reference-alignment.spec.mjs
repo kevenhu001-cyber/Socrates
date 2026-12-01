@@ -28,6 +28,23 @@ const FILES = [
 ];
 
 async function openNav(page, id) {
+  const mobileRail = {
+    navNew: 'sidebarRailHome',
+    navLibrary: 'sidebarRailLibrary',
+    navScheduled: 'sidebarRailScheduled',
+    navPlugins: 'sidebarRailPlugins',
+  }[id];
+  if (mobileRail && (await page.evaluate(() => innerWidth <= 768))) {
+    if (await page.locator('#sidebar').evaluate((node) => node.classList.contains('collapsed'))) {
+      await page
+        .locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible')
+        .first()
+        .click();
+      await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
+    }
+    await page.locator(`#${mobileRail}`).click();
+    return;
+  }
   await page.evaluate((id) => document.getElementById(id)?.click(), id);
 }
 
@@ -116,8 +133,11 @@ for (const mode of ['dark', 'light']) {
       .toBe(0);
     const drawer = page.locator('#sidebar');
     const width = (await drawer.boundingBox()).width;
-    expect(width).toBeGreaterThan(390 * 0.6);
-    expect(width).toBeLessThan(390 * 0.75);
+    expect(width).toBe(326);
+    const rail = await page.locator('#sidebarMobileRailRoot').boundingBox();
+    const panel = await page.locator('.sidebar-inner').boundingBox();
+    expect(rail).toMatchObject({ x: 0, width: 50 });
+    expect(panel).toMatchObject({ x: 50, width: 275 });
     const searchRow = page.locator('#sidebarSearchRow');
     /* Phones commit the row with display: none so the recents list never
        resizes frame by frame while the drawer opens. */
@@ -130,24 +150,29 @@ for (const mode of ['dark', 'light']) {
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows.slice(0, 5)).toEqual([
-      'navNew',
-      'navSearch',
-      'navPlugins',
-      'navLibrary',
-      'navScheduled',
+    expect(panelRows).toEqual(['navNew', 'navProjects']);
+    const railIds = await page
+      .locator('#sidebarMobileRailRoot nav button')
+      .evaluateAll((nodes) => nodes.map((node) => node.id));
+    expect(railIds).toEqual([
+      'sidebarRailClose',
+      'sidebarRailHome',
+      'sidebarRailLibrary',
+      'sidebarRailScheduled',
+      'sidebarRailPlugins',
+      'sidebarRailMore',
     ]);
-    expect(panelRows.slice(-2)).toEqual(['navMore', 'navProjects']);
-    await expect(page.locator('.sidebar-project-heading')).toBeVisible();
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
     expect((await recent.boundingBox()).height).toBe(36);
     await expect(recent.locator('.recent-item-glyph')).toBeHidden();
     await expect(page.locator('.sidebar-logo [data-part="brand-name"]')).toBeVisible();
     await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
-    await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
-    const account = page.locator('#sidebarUserRow .sidebar-account-trigger');
+    await expect(page.locator('#sidebarRailClose')).toBeVisible();
+    await expect(page.locator('#sidebarFooter')).toBeHidden();
+    const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
     await expect(account).toBeInViewport();
+    expect((await account.locator('.user-avatar').boundingBox()).width).toBe(24);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-drawer.png`,
     });
@@ -164,13 +189,12 @@ for (const mode of ['dark', 'light']) {
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    await page.locator('#navSearch').click();
+    await page.keyboard.press('Control+k');
     await expect(page.locator('#cmdKOverlay')).toBeVisible();
-    await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
+    await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
     await page.keyboard.press('Escape');
     await expect(page.locator('#cmdKOverlay')).toBeHidden();
-    await page.locator('#sidebarOpenBtn').click();
-    await page.locator('#sidebarUserRow .sidebar-account-trigger').click();
+    await account.click();
     await page.locator('.sidebar-account-menu').getByRole('menuitem', { name: '设置' }).click();
     const settings = page.locator('#settingsPage');
     await expect(settings).toBeVisible();
@@ -250,7 +274,7 @@ for (const mode of ['dark', 'light']) {
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-library-320.png`,
     });
     await page.locator('.library-directory .ui-page-sidebar-toggle').click();
-    await page.getByRole('button', { name: '新聊天', exact: true }).click();
+    await page.locator('#sidebarNav #navNew').click();
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
     await expect(page.locator('.library-row').first()).toBeHidden();
     await expect(page.locator('#topicTitle')).toBeVisible();

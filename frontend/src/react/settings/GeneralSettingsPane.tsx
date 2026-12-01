@@ -3,6 +3,9 @@ import { FieldGroup } from '../ui/v3/form';
 import { Switch } from '../ui/v3/switch';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
+import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import {
   getReplyLanguage,
@@ -35,76 +38,91 @@ export function GeneralSettingsPane({
   const [replyLanguage, setReplyLanguageState] = useState<ReplyLanguage>(getReplyLanguage);
   return (
     <section className="settings-pane settings-general" hidden={hidden}>
-      <h2>{label('常规', 'General')}</h2>
-      <FieldGroup className="settings-preference-fields">
-        <PreferenceSelect
-          id="settings-appearance"
-          label={label('主题', 'Theme')}
-          value={appearance}
-          options={[
-            { value: 'system', label: label('系统', 'System') },
-            { value: 'light', label: label('浅色', 'Light') },
-            { value: 'dark', label: label('深色', 'Dark') },
-          ]}
-          onValueChange={(theme) => {
-            settingsPreferenceActions.setTheme(theme);
-            void savePreference({ theme });
-          }}
-        />
-        <PreferenceSelect
-          id="settings-language"
-          label={label('语言', 'Language')}
-          value={language}
-          options={[
-            { value: 'zh', label: '中文' },
-            { value: 'en', label: 'English' },
-          ]}
-          onValueChange={onLanguageChange}
-        />
-        <SettingsRow
-          htmlFor="settings-show-math"
-          label={mathLabel}
-          className="settings-choice settings-choice--switch"
-          control={
-            <Switch
-              id="settings-show-math"
-              className="settings-math-switch"
-              aria-label={mathLabel}
-              checked={showMath}
-              onCheckedChange={settingsPreferenceActions.setShowMath}
-            />
-          }
-        />
-      </FieldGroup>
-      <details className="settings-general-more">
-        <summary>{label('更多外观与语言选项', 'More appearance and language options')}</summary>
+      <SettingsPaneHeader
+        title={label('常规', 'General')}
+        eyebrow={settingsGroupLabel('general', label)}
+        description={label(
+          '选择界面外观、语言和公式显示方式。',
+          'Choose how the interface looks, the language, and how formulas appear.',
+        )}
+      />
+      <SettingsSection
+        title={label('外观与语言', 'Appearance & language')}
+        description={label(
+          '这些偏好会立即应用，并同步到你的账户。',
+          'These preferences apply immediately and sync to your account.',
+        )}
+      >
         <FieldGroup className="settings-preference-fields">
           <PreferenceSelect
-            id="settings-theme-style"
-            label={label('主题风格', 'Theme style')}
-            value={style}
+            id="settings-appearance"
+            label={label('主题', 'Theme')}
+            value={appearance}
             options={[
-              { value: 'socrates', label: label('现代科技', 'Modern') },
-              { value: 'philosophy', label: label('古典哲学', 'Philosophy') },
+              { value: 'system', label: label('系统', 'System') },
+              { value: 'light', label: label('浅色', 'Light') },
+              { value: 'dark', label: label('深色', 'Dark') },
             ]}
-            onValueChange={settingsPreferenceActions.setThemeStyle}
+            onValueChange={(theme) => {
+              settingsPreferenceActions.setTheme(theme);
+              void savePreference({ theme });
+            }}
           />
           <PreferenceSelect
-            id="settings-reply-language"
-            label={label('回答语言', 'Answer language')}
-            value={replyLanguage}
+            id="settings-language"
+            label={label('语言', 'Language')}
+            value={language}
             options={[
-              { value: 'auto', label: label('跟随输入', 'Match my writing') },
               { value: 'zh', label: '中文' },
               { value: 'en', label: 'English' },
             ]}
-            onValueChange={(next) => {
-              setReplyLanguageState(next as ReplyLanguage);
-              setReplyLanguage(next as ReplyLanguage);
-            }}
+            onValueChange={onLanguageChange}
+          />
+          <SettingsRow
+            htmlFor="settings-show-math"
+            label={mathLabel}
+            className="settings-choice settings-choice--switch"
+            control={
+              <Switch
+                id="settings-show-math"
+                className="settings-math-switch"
+                aria-label={mathLabel}
+                checked={showMath}
+                onCheckedChange={settingsPreferenceActions.setShowMath}
+              />
+            }
           />
         </FieldGroup>
-      </details>
+        <details className="settings-general-more">
+          <summary>{label('更多外观与语言选项', 'More appearance and language options')}</summary>
+          <FieldGroup className="settings-preference-fields">
+            <PreferenceSelect
+              id="settings-theme-style"
+              label={label('主题风格', 'Theme style')}
+              value={style}
+              options={[
+                { value: 'socrates', label: label('现代科技', 'Modern') },
+                { value: 'philosophy', label: label('古典哲学', 'Philosophy') },
+              ]}
+              onValueChange={settingsPreferenceActions.setThemeStyle}
+            />
+            <PreferenceSelect
+              id="settings-reply-language"
+              label={label('回答语言', 'Answer language')}
+              value={replyLanguage}
+              options={[
+                { value: 'auto', label: label('跟随输入', 'Match my writing') },
+                { value: 'zh', label: '中文' },
+                { value: 'en', label: 'English' },
+              ]}
+              onValueChange={(next) => {
+                setReplyLanguageState(next as ReplyLanguage);
+                setReplyLanguage(next as ReplyLanguage);
+              }}
+            />
+          </FieldGroup>
+        </details>
+      </SettingsSection>
     </section>
   );
 }

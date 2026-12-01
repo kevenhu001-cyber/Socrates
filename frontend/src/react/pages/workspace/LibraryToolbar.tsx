@@ -103,6 +103,7 @@ export function LibraryToolbar({
       <PageHeader
         titleId="library-directory-title"
         title={i18n('sidebar.library.title', '资料库')}
+        eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
         description={i18n('library.directoryDesc', 'Files and items you have added or created.')}
         actions={<LibraryNewAction />}
       />
