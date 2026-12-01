@@ -26,9 +26,9 @@ test('mobile composer groups tools and reflects the active tool', async ({ page 
   await expect(
     menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]'),
   ).toBeVisible();
-  await expect(
-    menu.locator('.composer-tools-mobile-items [data-composer-action="write"]'),
-  ).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.locator('[data-composer-action="write"]')).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Back to tools' }).click();
 
   await menu.locator('.composer-tools-mobile-items [data-composer-action="webSearch"]').click();
   await expect(menu).toHaveClass(/hidden/);
@@ -62,6 +62,7 @@ test('mobile Plugins shortcut opens the connector directory', async ({ page }) =
   await page.locator('#composerToolsBtn').click();
 
   const menu = page.locator('#composerToolsMenu');
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   const plugins = menu.getByRole('menuitem', { name: /^Plugins$/ });
   await expect(plugins).toBeVisible();
   await plugins.click();

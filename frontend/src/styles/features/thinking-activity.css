@@ -294,9 +294,19 @@
   will-change: transform, opacity;
 }
 
+.activity-waiting-dot {
+  width: var(--ui-space-sm);
+  height: var(--ui-space-sm);
+  border-radius: var(--ui-radius-pill);
+  background: currentColor;
+}
+.rn-turn-activity button.rn-turn-activity-toggle:has(.activity-waiting-dot) {
+  box-shadow: none;
+}
+
 /* Only plain generic captions shimmer; two-tone tool captions keep distinct inks. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  [data-turn-surface-part='activity'][data-live='true']
+  [data-turn-surface-part='activity'][data-live='true']:not(:has(.activity-waiting-dot))
     [data-testid='turn-activity-label']:not(:has(.activity-caption-target)) {
     background: currentcolor
       linear-gradient(to left, currentcolor, var(--ui-text-primary) 50%, currentcolor);

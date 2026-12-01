@@ -49,7 +49,7 @@ export interface TopBarActionProps {
   id: string;
   icon: UiGlyphName;
   label: string;
-  /** Visible caption next to the glyph (desktop share keeps icon-only). */
+  /** Visible caption next to the glyph. */
   caption?: string;
   pressed?: boolean;
   visible?: boolean;

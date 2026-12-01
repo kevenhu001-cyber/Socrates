@@ -1594,7 +1594,7 @@ export const zh = {
   'incognito.off': '无痕模式已关闭',
   'common.retry': '重试',
   'common.truncated': '（已截断）',
-  'common.downloadFile': '[下载 {type}]',
+  'common.downloadFile': '下载 {name}',
   'tool.noOutput': '（无输出）',
   'tool.running': '工具运行中…',
   'tool.showFullOutput': '显示全部输出',

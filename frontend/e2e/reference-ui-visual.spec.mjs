@@ -219,6 +219,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   await expect(toolsMenu).toBeHidden();
   // Skills must remain reachable through the visible phone composer menu.
   await page.locator('#composerToolsBtn').click();
+  await toolsMenu.getByRole('menuitem', { name: 'More tools' }).click();
   await toolsMenu.locator('.composer-tools-mobile-items [data-composer-action="skills"]').click();
   await expect(page.locator('#promptTemplatesOverlay')).toBeVisible();
   await page.locator('#promptTemplatesOverlay [data-prompt-command="close"]').click();

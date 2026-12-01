@@ -12,17 +12,22 @@ test('a new conversation is saved once before its first model request', async ({
   await mockAuthedApp(page);
   const saves = [];
   let atStreamStart;
+  let releaseStream;
+  const heldStream = new Promise((resolve) => {
+    releaseStream = resolve;
+  });
   await page.route(/\/api\/(?:v2\/)?sessions(?:\?|$)/, (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const { id } = route.request().postDataJSON();
     saves.push(id);
     return route.fulfill({ json: { id } });
   });
-  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) => {
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, async (route) => {
     atStreamStart = {
       saves: [...saves],
       sessionId: route.request().postDataJSON().sessionId,
     };
+    await heldStream;
     return route.fulfill({
       contentType: 'text/event-stream',
       body: textFrame('First answer.') + completeFrame(),
@@ -32,9 +37,32 @@ test('a new conversation is saved once before its first model request', async ({
   await waitForAppShell(page);
   const input = page.locator('#composerRoot .rich-composer-editor');
   await input.fill('Start a new conversation.');
-  await input.press('Enter');
+  const answer = page.locator('#msgList .msg.assistant').last();
+  try {
+    await input.press('Enter');
+    await expect(answer.locator('.activity-waiting-dot')).toBeVisible();
+    await expect(answer.getByRole('status')).toHaveText('Waiting for the response.');
+    await expect(answer.locator('.msg-toolbar button')).toHaveCount(0);
+  } finally {
+    releaseStream();
+  }
 
-  await expect(page.locator('#msgList .msg.assistant').last()).toContainText('First answer.');
+  await expect(answer).toContainText('First answer.');
+  await expect(answer.locator('.activity-waiting-dot')).toHaveCount(0);
+  const controls = answer.locator('.msg-toolbar button');
+  await expect(controls).toHaveCount(6);
+  expect(
+    await controls.evaluateAll((buttons) => buttons.map((button) => button.ariaLabel)),
+  ).toEqual([
+    'Copy',
+    'Read aloud',
+    'Helpful',
+    'Not helpful',
+    'Regenerate response',
+    'More actions',
+  ]);
+  await answer.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Share conversation' })).toBeVisible();
   const sessionId = await page.evaluate(
     () => window.__socratesTestState.session().currentSessionId,
   );

@@ -85,7 +85,12 @@ function titleOf(node: IntelligentUiNode, context: RenderContext): string {
 
 function descriptionOf(node: IntelligentUiNode, context: RenderContext): string {
   const title = titleOf(node, context);
-  for (const field of ['description', 'caption', 'subtitle']) {
+  // Native visualization figures render their own caption.
+  const fields =
+    node.type === 'visualization' && (isRecord(node.payload) || isRecord(node.data))
+      ? ['description', 'subtitle']
+      : ['description', 'caption', 'subtitle'];
+  for (const field of fields) {
     const value = text(node[field], context);
     if (value && value !== title) return value;
   }

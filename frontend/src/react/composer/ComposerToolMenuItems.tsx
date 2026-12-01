@@ -18,27 +18,49 @@ import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 
 const PRIMARY_TOOLS = ['webSearch', 'createImage', 'deepResearch'];
 const DESKTOP_PRIMARY_TOOLS = ['upload', ...PRIMARY_TOOLS];
-const MOBILE_WORKFLOW_TOOLS = [
-  'createImage',
-  'webSearch',
-  'deepResearch',
-  'write',
-  'analyze',
-  'explore',
-  'createSite',
-  'exam',
-  'skills',
-];
+const MOBILE_MORE_TOOLS = ['write', 'analyze', 'explore', 'createSite', 'exam', 'skills'];
 
 const MOBILE_MEDIA_BY_ACTION = new Map(MOBILE_MEDIA_ACTIONS.map((item) => [item.action, item]));
 
-function MobileToolsFlatList({
+function MoreTools({ onMore, phone = false }: { onMore: () => void; phone?: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant="surface"
+      size="surface"
+      className={`composer-tools-item composer-tools-more${phone ? ' composer-tools-row-item' : ''}`}
+      role="menuitem"
+      onClick={(event) => {
+        event.stopPropagation();
+        onMore();
+      }}
+    >
+      <span
+        className={phone ? 'composer-tools-icon composer-tools-row-icon' : 'composer-tools-icon'}
+      >
+        <Icon name="more" size={18} />
+      </span>
+      <span className={phone ? 'composer-tools-row-title' : 'composer-tools-title'}>
+        {i18n('composer.tools.headingHint', 'More tools')}
+      </span>
+      <Icon
+        name="chevronRight"
+        size={16}
+        className={phone ? 'composer-tools-row-arrow' : undefined}
+      />
+    </Button>
+  );
+}
+
+function MobileToolsMenu({
   primarySpecs,
   secondarySpecs,
   renderMobileItem,
   onPick,
   isOpen,
   mode,
+  more,
+  onMore,
 }: Readonly<{
   primarySpecs: MenuItemSpec[];
   secondarySpecs: MenuItemSpec[];
@@ -46,6 +68,8 @@ function MobileToolsFlatList({
   onPick: (action: ComposerToolsAction) => void;
   isOpen: boolean;
   mode: 'topic' | 'chat' | null;
+  more: boolean;
+  onMore: () => void;
 }>) {
   const mobileMediaRow = (action: 'photos' | 'upload' | 'camera' | 'wechatFiles') => {
     const item = MOBILE_MEDIA_BY_ACTION.get(action);
@@ -60,12 +84,27 @@ function MobileToolsFlatList({
       />
     );
   };
+  if (!more) {
+    return (
+      <div className="composer-tools-mobile-items">
+        <div
+          className="composer-tools-group"
+          role="group"
+          aria-label={i18n('composer.tools.group.context', 'Add context')}
+        >
+          {mobileMediaRow('photos')}
+          {mobileMediaRow('upload')}
+          {mobileMediaRow('camera')}
+        </div>
+        <div className="composer-tools-group">
+          {primarySpecs.map(renderMobileItem)}
+          <MoreTools phone onMore={onMore} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="composer-tools-mobile-items">
-      {mobileMediaRow('photos')}
-      {mobileMediaRow('upload')}
-      {primarySpecs.map(renderMobileItem)}
-      {mobileMediaRow('camera')}
       {mobileMediaRow('wechatFiles')}
       {secondarySpecs.map(renderMobileItem)}
       <MobileToolRow
@@ -122,13 +161,15 @@ export function ComposerToolMenuItems({
   };
   if (isPhone) {
     return (
-      <MobileToolsFlatList
-        primarySpecs={findTools(MOBILE_WORKFLOW_TOOLS.slice(0, 3))}
-        secondarySpecs={findTools(MOBILE_WORKFLOW_TOOLS.slice(3))}
+      <MobileToolsMenu
+        primarySpecs={findTools(PRIMARY_TOOLS)}
+        secondarySpecs={findTools(MOBILE_MORE_TOOLS)}
         renderMobileItem={renderMobileItem}
         onPick={onPick}
         isOpen={isOpen}
         mode={mode}
+        more={more}
+        onMore={onMore}
       />
     );
   }
@@ -157,25 +198,7 @@ export function ComposerToolMenuItems({
       {more ? (
         <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
       ) : (
-        <Button
-          type="button"
-          variant="surface"
-          size="surface"
-          className="composer-tools-item composer-tools-more"
-          role="menuitem"
-          onClick={(event) => {
-            event.stopPropagation();
-            onMore();
-          }}
-        >
-          <span className="composer-tools-icon">
-            <Icon name="more" size={18} />
-          </span>
-          <span className="composer-tools-title">
-            {i18n('composer.tools.headingHint', 'More tools')}
-          </span>
-          <Icon name="chevronRight" size={16} />
-        </Button>
+        <MoreTools onMore={onMore} />
       )}
     </div>
   );

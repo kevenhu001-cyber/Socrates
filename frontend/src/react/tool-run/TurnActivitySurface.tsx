@@ -286,6 +286,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     live && (status?.phase === 'tool-running' || status?.phase === 'tool-awaiting');
   const headerTool = live ? (liveToolPhase ? activeTool : undefined) : latestTool;
   const working = live && status?.phase !== 'answering' && status?.phase !== 'tool-awaiting';
+  const waiting = working && status?.phase === 'waiting' && !expandable;
   const startedAt =
     status?.phase === 'tool-running' ? runStartedAt(activeTool) : props.activityStartedAt || 0;
   const elapsedMs = useElapsed(startedAt, working);
@@ -378,7 +379,13 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           durationLabel={durationLabel}
           durationClassName="activity-duration"
           live={working}
-          indicator={working ? <ThinkingSpark size={16} /> : undefined}
+          indicator={
+            waiting ? (
+              <span className="activity-waiting-dot" />
+            ) : working ? (
+              <ThinkingSpark size={16} />
+            ) : undefined
+          }
           icon={headerIcon}
           iconWidth={16}
           fullWidth={false}

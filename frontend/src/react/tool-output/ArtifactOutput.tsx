@@ -12,6 +12,8 @@ import { openArtifactPreview } from '../../legacy/artifactPreview.ts';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
+import { getFileExtension } from '../attachments/FileCard';
+import { FileIcon } from '../attachments/FileIcon';
 import { ArtifactControl } from '../toolArtifacts/ArtifactControl';
 import type { ArtifactOutput as ArtifactOutputData } from '../tool-run/toolRunModel';
 
@@ -45,12 +47,12 @@ const ArtifactErrorIcon = (
 );
 
 function useArtifactAvailability(url: string, skipCheck: boolean) {
-  const [failure, setFailure] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     if (skipCheck) {
-      setFailure(null);
+      setUnavailable(false);
       return undefined;
     }
 
@@ -63,7 +65,7 @@ function useArtifactAvailability(url: string, skipCheck: boolean) {
       })
         .then((response) => {
           if (!controller.signal.aborted) {
-            setFailure(response.ok ? null : `HTTP ${response.status}`);
+            setUnavailable(!response.ok);
           }
         })
         .catch((error: unknown) => {
@@ -79,37 +81,66 @@ function useArtifactAvailability(url: string, skipCheck: boolean) {
   }, [retryVersion, skipCheck, url]);
 
   return {
-    failure,
+    unavailable,
     retry: () => setRetryVersion((version) => version + 1),
   };
 }
 
+function ArtifactIdentity({
+  name,
+  extension = '',
+  description,
+  unavailable = false,
+}: {
+  name: string;
+  extension?: string;
+  description: string;
+  unavailable?: boolean;
+}) {
+  return (
+    <span className="exec-artifact-identity" role={unavailable ? 'status' : undefined}>
+      <span className="exec-artifact-file-icon" aria-hidden="true">
+        {unavailable ? ArtifactErrorIcon : <FileIcon ext={extension} />}
+      </span>
+      <span className="exec-artifact-file-copy">
+        <bdi className="exec-artifact-file-name">{name}</bdi>
+        <span className="exec-artifact-file-description">{description}</span>
+      </span>
+    </span>
+  );
+}
+
 function ArtifactErrorView({
-  output,
+  fileId,
+  name,
   url,
   onRetry,
 }: Readonly<{
-  output: ArtifactOutputData;
+  fileId: string;
+  name: string;
   url: string;
   onRetry: () => void;
 }>) {
   return (
-    <div className="artifact-error" data-artifact-id={output.fileId} role="status">
-      {ArtifactErrorIcon}
-      <span className="artifact-error-text">
-        {i18n('artifact.loadFailed', 'This file is temporarily unavailable.')}
-      </span>
-      <a className="artifact-error-open" href={url} target="_blank" rel="noopener" download>
-        {i18n('artifact.openFile', 'Open file')}
-      </a>
-      <span className="artifact-error-retry-host">
+    <div className="artifact-error" data-artifact-id={fileId}>
+      <div className="exec-artifact-meta">
+        <ArtifactIdentity
+          name={name}
+          description={i18n('artifact.loadFailed', 'This file is temporarily unavailable.')}
+          unavailable
+        />
+      </div>
+      <div className="artifact-error-actions">
+        <a className="artifact-error-open" href={url} target="_blank" rel="noopener" download>
+          {i18n('artifact.openFile', 'Open file')}
+        </a>
         <ArtifactControl
           kind="retry"
           className="artifact-error-retry"
           label={i18n('artifact.retry', 'Retry')}
           onClick={onRetry}
         />
-      </span>
+      </div>
     </div>
   );
 }
@@ -120,13 +151,27 @@ export function ArtifactOutput({ output }: Readonly<ArtifactOutputProps>) {
   const isHtml = mimeType.toLowerCase().startsWith('text/html');
   const isImage = /^image\//i.test(mimeType);
   const displayName = output.name?.trim() || artifactName(output.fileId);
-  const { failure, retry } = useArtifactAvailability(url, isHtml || isImage);
+  const extension = getFileExtension(output.name?.trim());
+  const { unavailable, retry } = useArtifactAvailability(url, isHtml || isImage);
 
   if (isImage) return null;
 
   if (isHtml) {
     return (
       <figure className="exec-artifact exec-artifact-html" data-artifact-id={output.fileId}>
+        <figcaption className="exec-artifact-meta">
+          <ArtifactIdentity
+            name={displayName}
+            extension={extension}
+            description={i18n('artifact.htmlMeta', 'Sandboxed HTML preview')}
+          />
+          <ArtifactControl
+            kind="open"
+            className="exec-artifact-open"
+            label={i18n('artifact.openPreview', 'Open in Artifacts')}
+            onClick={() => openArtifactPreview({ url, mimeType, name: displayName })}
+          />
+        </figcaption>
         <iframe
           className="exec-artifact-html-frame"
           {...nativeIslandFrameAttributes({
@@ -136,27 +181,16 @@ export function ArtifactOutput({ output }: Readonly<ArtifactOutputProps>) {
           })}
           loading="lazy"
         />
-        <figcaption className="exec-artifact-meta">
-          <span className="exec-artifact-meta-name">{displayName}</span>
-          <ArtifactControl
-            kind="open"
-            className="exec-artifact-open"
-            label={i18n('artifact.openPreview', 'Open in Artifacts')}
-            onClick={() => openArtifactPreview({ url, mimeType, name: displayName })}
-          />
-        </figcaption>
       </figure>
     );
   }
 
-  if (failure) {
-    return <ArtifactErrorView output={output} url={url} onRetry={retry} />;
+  if (unavailable) {
+    return (
+      <ArtifactErrorView fileId={output.fileId} name={displayName} url={url} onRetry={retry} />
+    );
   }
 
-  const downloadText = i18n('common.downloadFile', '[download {type}]').replace(
-    '{type}',
-    mimeType || 'file',
-  );
   return (
     <a
       className="exec-artifact-link"
@@ -165,22 +199,13 @@ export function ArtifactOutput({ output }: Readonly<ArtifactOutputProps>) {
       target="_blank"
       rel="noopener"
       download
+      aria-label={i18n('common.downloadFile', 'Download {name}').replace('{name}', displayName)}
     >
-      <span className="exec-artifact-file-icon" aria-hidden="true">
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h6" />
-        </svg>
-      </span>
-      <span className="exec-artifact-file-name">{output.name?.trim() || downloadText}</span>
+      <ArtifactIdentity
+        name={displayName}
+        extension={extension}
+        description={extension || i18n('artifact.title', 'Artifact')}
+      />
       <svg
         className="exec-artifact-download-icon"
         viewBox="0 0 24 24"

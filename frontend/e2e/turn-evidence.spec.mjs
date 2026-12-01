@@ -93,6 +93,10 @@ for (const theme of ['light', 'dark'])
       await expect(panel.locator('.source-card')).toHaveCount(1);
       await expect(sourcesButton.locator('.turn-sources-mark')).toHaveCount(1);
       await expect(panel).toHaveAttribute('role', 'dialog');
+      await expect(panel.getByRole('list', { name: 'Sources' })).toHaveCSS(
+        'border-top-width',
+        '1px',
+      );
       await expect(panel.locator('.source-card-title')).toHaveText(source.title);
       await expect(panel.locator('.source-card-snippet')).toHaveText(source.snippet);
       await expect(panel.locator('.source-card')).toHaveAttribute('href', source.url);
@@ -118,6 +122,7 @@ for (const theme of ['light', 'dark'])
         expect(box.x).toBe(0);
         expect(box.width).toBe((await page.viewportSize()).width);
         expect(box.y).toBeGreaterThan(0);
+        expect(box.height).toBeLessThan((await page.viewportSize()).height / 2);
         await expect(panel).toHaveAttribute('aria-modal', 'true');
         await panel.locator('.source-card').last().focus();
         await page.keyboard.press('Tab');
@@ -130,6 +135,13 @@ for (const theme of ['light', 'dark'])
         ]);
         expect(panelBox.x).toBeGreaterThanOrEqual(chatBox.x + chatBox.width - 1);
         expect(panelBox.x + panelBox.width).toBeLessThanOrEqual((await page.viewportSize()).width);
+      }
+      if (theme === 'light') {
+        await page.screenshot({
+          path: mobile
+            ? 'test-results/sources-panel-light-mobile.png'
+            : 'test-results/sources-panel-light-desktop.png',
+        });
       }
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
@@ -229,4 +241,9 @@ test('adjacent source markers collapse into one pill with +N and a glyph fallbac
   const preview = page.getByRole('dialog', { name: 'Source preview' });
   await expect(preview).toContainText(source.title);
   await expect(preview).toContainText(second.title);
+  await page.keyboard.press('Escape');
+  await bubble.locator('.turn-sources').click();
+  const list = page.locator('#sourcesPanel').getByRole('list', { name: 'Sources' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByRole('listitem').last()).toHaveCSS('border-top-width', '1px');
 });

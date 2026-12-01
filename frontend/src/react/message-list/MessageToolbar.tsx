@@ -232,9 +232,12 @@ function MessageToolbarActions({
       )}
       {role === 'assistant' && (
         <>
-          {/* 2026-11-26 reference answer row, left to right: copy · feedback ·
-              read aloud · share · regenerate · more. Branch and re-explain
-              live in the overflow. */}
+          <ToolButton
+            label={i18n('message.readAloud', 'Read aloud')}
+            onClick={(event: React.MouseEvent<HTMLButtonElement>) => callbacks.onReadAloud?.(event)}
+          >
+            {toolbarIcon('speaker')}
+          </ToolButton>
           <span className="msg-toolbar-feedback">
             <ToolButton
               label={i18n('message.helpful', 'Helpful')}
@@ -252,27 +255,13 @@ function MessageToolbarActions({
             </ToolButton>
           </span>
           <ToolButton
-            label={i18n('message.readAloud', 'Read aloud')}
-            onClick={(event: React.MouseEvent<HTMLButtonElement>) => callbacks.onReadAloud?.(event)}
-          >
-            {toolbarIcon('speaker')}
-          </ToolButton>
-          <ToolButton
-            label={i18n('message.share', 'Share conversation')}
-            onClick={() => callbacks.onShare?.()}
-          >
-            {toolbarIcon('share')}
-          </ToolButton>
-          <ToolButton
             label={i18n('message.regenerate', 'Regenerate response')}
             onClick={() => callbacks.onRegenerate?.()}
           >
             {toolbarIcon('regenerate')}
           </ToolButton>
           <MessageOverflow
-            actions={secondaryActions.filter(
-              (action) => action.icon !== ShareIcon && action.icon !== ReadAloudIcon,
-            )}
+            actions={secondaryActions.filter((action) => action.icon !== ReadAloudIcon)}
           />
         </>
       )}

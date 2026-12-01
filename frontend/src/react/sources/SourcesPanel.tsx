@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { SourceAvatar } from './SourceAvatar';
 import { MathText } from '../rn/useInlineMath';
+import { Icon } from '../../legacy/Icon';
 import { closeSources, useSourcesPanel, type SourcesPanelItem } from './sourcesStore';
 
 const rootSlot = createRootSlot('sources-panel');
@@ -32,7 +33,7 @@ function hostOf(item: SourcesPanelItem): string {
   }
 }
 
-function SourceCard({ item, index }: Readonly<{ item: SourcesPanelItem; index: number }>) {
+function SourceCard({ item }: Readonly<{ item: SourcesPanelItem }>) {
   const host = hostOf(item);
   return (
     <li className="sources-list-item">
@@ -50,15 +51,14 @@ function SourceCard({ item, index }: Readonly<{ item: SourcesPanelItem; index: n
             className="source-card-avatar"
             imageClassName="source-card-favicon"
           />
-          <span className="source-card-index">{index + 1}</span>
         </span>
         <span className="source-card-copy">
+          <span className="source-card-title">
+            <MathText text={item.title} />
+          </span>
           <span className="source-card-site">
             {item.source || host}
             {item.date ? <span className="source-card-date"> · {item.date}</span> : null}
-          </span>
-          <span className="source-card-title">
-            <MathText text={item.title} />
           </span>
           {item.snippet ? (
             <span className="source-card-snippet">
@@ -172,21 +172,7 @@ export function SourcesPanel({
     <div className="sources-panel-inner">
       <header className="sources-panel-header">
         <div className="sources-panel-heading">
-          <svg
-            className="sources-panel-icon"
-            viewBox="0 0 16 16"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 2.5h5.5L12 5v8.5H4z" />
-            <path d="M9.5 2.5V5H12M6 8h4M6 10.5h4" />
-          </svg>
+          <Icon name="document" size={16} className="sources-panel-icon" />
           <h2 id="sourcesPanelTitle" className="sources-panel-title">
             {entry.title}
           </h2>
@@ -202,26 +188,15 @@ export function SourcesPanel({
           aria-label={i18n('sources.close', 'Close sources')}
           title={i18n('sources.close', 'Close sources')}
         >
-          <svg
-            viewBox="0 0 16 16"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="m4 4 8 8M12 4l-8 8" />
-          </svg>
+          <Icon name="close" size={16} />
         </Button>
       </header>
       <div className="sources-panel-body">
-        <ol className="sources-list" aria-label={entry.title}>
-          {entry.items.map((item, index) => (
-            <SourceCard key={item.id} item={item} index={index} />
+        <ul className="sources-list" role="list" aria-label={entry.title}>
+          {entry.items.map((item) => (
+            <SourceCard key={item.id} item={item} />
           ))}
-        </ol>
+        </ul>
       </div>
     </div>
   );

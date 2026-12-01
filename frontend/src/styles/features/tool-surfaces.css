@@ -414,13 +414,11 @@
   box-shadow: none;
   color: var(--foreground);
 }
-/* Tool charts and their status states sit in the answer flow, not inside a
-   second dashboard card. Their data, controls, and chart grid remain intact.
-   A chart the tutor writes as an ```openui fence in the prose follows the
-   same rule: no frame, and no header band (the dark theme painted one). */
+/* Visuals embedded in prose use the text column directly. Tool output cards
+   have a bounded surface, so their controls and caption belong to the result. */
 .app-shell
-  :is(.tool-inline-attachments, .intui-openui [data-openui-visualization], .msg-body)
-  .visualization-card {
+  :is(.intui-openui [data-openui-visualization], .msg-body)
+  .visualization-card:not(:where(.tool-inline-attachments *)) {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -432,16 +430,16 @@
   margin-block: var(--ui-space-xs);
 }
 .app-shell
-  :is(.tool-inline-attachments, .intui-openui [data-openui-visualization], .msg-body)
-  .visualization-header {
+  :is(.intui-openui [data-openui-visualization], .msg-body)
+  .visualization-header:not(:where(.tool-inline-attachments *)) {
   min-height: 0;
   padding: 0 0 var(--ui-space-xs);
   border-bottom: 0;
   background: transparent;
 }
 .app-shell
-  :is(.tool-inline-attachments, .intui-openui [data-openui-visualization], .msg-body)
-  :is(.visualization-header, .visualization-caption) {
+  :is(.intui-openui [data-openui-visualization], .msg-body)
+  :is(.visualization-header, .visualization-caption):not(:where(.tool-inline-attachments *)) {
   padding-inline: 0;
 }
 .app-shell
@@ -450,6 +448,28 @@
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   overflow-wrap: anywhere;
+}
+.app-shell .msg-body .tool-inline-attachments .visualization-card {
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bg-surface);
+  box-shadow: none;
+}
+.app-shell .msg-body .tool-inline-attachments .visualization-header {
+  min-height: 0;
+  gap: var(--ui-space-xs) var(--ui-space-md);
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  border-block-end: 1px solid var(--ui-border-subtle);
+  background: transparent;
+}
+.tool-inline-attachments
+  [data-header-hidden]
+  .visualization-header:not(:has(.visualization-actions)) {
+  display: none;
+}
+.app-shell .msg-body .tool-inline-attachments .visualization-card .visualization-caption {
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  border-block-start: 1px solid var(--ui-border-subtle);
 }
 .app-shell .tool-inline-attachments .viz-state,
 .app-shell .intui-openui [data-openui-visualization] .viz-state {

@@ -123,7 +123,7 @@
     color-mix(in srgb, var(--ui-border-default) calc(var(--ui-border-alpha) * 100%), transparent);
   margin: 14px 0;
 }
-.msg-body a {
+.msg-body a:not(:where(.exec-artifact-link)) {
   color: var(--ui-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -359,7 +359,10 @@
     border: 0;
     border-top: 1px solid var(--border);
   }
-  .app-shell .msg-list .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']) {
+  .app-shell
+    .msg-list
+    .msg-body
+    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(:where(.exec-artifact-link)) {
     color: inherit;
     font-weight: var(--ui-font-weight-medium);
     text-decoration: underline;
@@ -367,7 +370,12 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
-  .app-shell .msg-list .msg-body a:not(.code-block-copy):not([href^='#socrates-citation-']):hover {
+  .app-shell
+    .msg-list
+    .msg-body
+    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(
+      :where(.exec-artifact-link)
+    ):hover {
     text-decoration-color: currentColor;
   }
   .app-shell .msg-list .msg-body blockquote {

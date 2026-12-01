@@ -89,8 +89,8 @@
   overflow: auto;
   box-sizing: border-box;
   padding: var(--ui-space-md);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-lg);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-bubble);
   background: var(--popover);
   color: var(--foreground);
   box-shadow: var(--ui-shadow-popover);
@@ -138,7 +138,7 @@
   align-items: center;
   gap: var(--ui-space-xxs);
   color: var(--foreground);
-  font-weight: var(--ui-font-weight-medium);
+  font-weight: var(--ui-font-weight-semibold);
   text-decoration: none;
   overflow-wrap: anywhere;
 }

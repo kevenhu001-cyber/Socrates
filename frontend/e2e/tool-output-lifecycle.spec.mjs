@@ -601,6 +601,8 @@ test('HTML artifacts render in React with a sandboxed preview action', async ({ 
     'allow-scripts allow-forms allow-modals allow-popups',
   );
   await expect(body.locator('[data-artifact-id="html-report"]')).toHaveCount(1);
+  await expect(body.locator('.exec-artifact > :first-child')).toContainText('report.html');
+  await expect(body.locator('.exec-artifact')).toHaveCSS('border-top-width', '1px');
   await expectFullWidthOutput(body, frame);
   expect((await frame.boundingBox()).height).toBeGreaterThanOrEqual(320);
   await body.locator('.exec-artifact-open').click();
@@ -632,7 +634,10 @@ test('download artifacts use a React-owned link for legacy saved calls', async (
   await expect(link.locator('.exec-artifact-download-icon')).toBeVisible();
   await expect(link.locator('.exec-artifact-file-name')).toBeVisible();
   await expectFullWidthOutput(body, link);
-  await expect(link).toHaveText('summary.csv');
+  await expect(link).toHaveAccessibleName('Download summary.csv');
+  await expect(link).toHaveCSS('text-decoration-line', 'none');
+  await expect(link.locator('.exec-artifact-file-name')).toHaveText('summary.csv');
+  await expect(link.locator('.exec-artifact-file-description')).toHaveText('CSV');
   expect(await page.evaluate(() => window.__legacyArtifactAppenderPresent)).toBe(false);
 });
 
@@ -666,7 +671,8 @@ test('a missing download shows a local error and retries its availability check'
 
   const error = body.locator('.artifact-error');
   await expect(error).toBeVisible();
-  await expect(error).toContainText('HTTP 404');
+  await expect(error.getByRole('status')).toContainText('report.pdf');
+  await expect(error.getByRole('status')).toContainText('This file is temporarily unavailable.');
   await error.getByRole('button', { name: 'Retry' }).click();
   await expect.poll(() => headAttempts).toBe(2);
   await expect(error).toHaveCount(0);
@@ -691,6 +697,8 @@ test('visible activities with a real chart do not overflow a 390px viewport', as
 
   const card = body.locator('.visualization-card');
   await expect(card).toBeVisible();
+  await expect(card).toHaveCSS('border-top-width', '1px');
+  await expect(body.getByText('A probe chart', { exact: true })).toHaveCount(1);
   await expect(card.locator('svg path')).not.toHaveCount(0);
   await expectFullWidthOutput(body, card);
   const overflow = await page.evaluate(

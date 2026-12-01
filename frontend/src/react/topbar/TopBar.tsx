@@ -418,6 +418,7 @@ function TopBarRight({
           id="shareBtn"
           icon="share"
           label={t('chrome.shareConversation', 'Share this conversation')}
+          caption={phone ? undefined : t('sidebar.share', 'Share')}
           touch={phone}
           visible={conversationActions && !sharedView}
           onPress={() => openShareModal()}

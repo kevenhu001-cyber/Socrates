@@ -71,14 +71,16 @@ export function ToolRunApproval({
     >
       <WebUiTheme>
         <div className="tool-approval-card" data-testid="tool-approval">
-          <div className="tool-approval-heading" data-testid="tool-approval-title">
-            {view.title}
+          <div className="tool-approval-summary">
+            <div className="tool-approval-heading" data-testid="tool-approval-title">
+              {view.title}
+            </div>
+            {view.state === 'pending' ? (
+              <p className="tool-approval-description">
+                {i18n('tool.codexApprovalCopy', 'Review the action before it continues.')}
+              </p>
+            ) : null}
           </div>
-          {view.state === 'pending' ? (
-            <p className="tool-approval-description">
-              {i18n('tool.codexApprovalCopy', 'Review the action before it continues.')}
-            </p>
-          ) : null}
           {view.state === 'pending' && view.facts.length ? (
             <dl className="tool-approval-facts">
               {view.facts.map((fact) => (

@@ -1565,7 +1565,7 @@ export const en = {
   'common.noResponseTimeout': 'No response for {sec}s — check API availability',
   'common.retry': 'Retry',
   'common.truncated': '(truncated)',
-  'common.downloadFile': '[download {type}]',
+  'common.downloadFile': 'Download {name}',
   'confirm.newSession.title': 'Start a new session?',
   'confirm.newSession.msg':
     'You have an active session. Starting a new one will save your progress to Recents.',

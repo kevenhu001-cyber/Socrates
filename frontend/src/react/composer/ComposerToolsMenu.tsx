@@ -143,9 +143,8 @@ function ComposerToolsMenu() {
   const pendingFocus = useRef<string | null>(null);
   const phone = useMobileViewport();
   const more =
-    !phone &&
-    (moreRevision === snapshot.revision ||
-      (!snapshot.isOpen && moreRevision === snapshot.revision - 1));
+    moreRevision === snapshot.revision ||
+    (!snapshot.isOpen && moreRevision === snapshot.revision - 1);
   const heading = more
     ? i18n('composer.tools.headingHint', 'More tools')
     : i18n('composer.tools.heading', 'Add to chat');
@@ -220,7 +219,7 @@ function ComposerToolsMenu() {
         aria-hidden={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >
-        {!phone ? (
+        {!phone || more ? (
           <div className="composer-tools-header">
             {more ? (
               <Button

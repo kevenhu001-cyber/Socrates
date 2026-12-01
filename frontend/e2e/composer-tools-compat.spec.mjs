@@ -33,14 +33,20 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await expect(mobileActions).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(desktopActions).toHaveCount(0);
-  await expect(mobileActions).toHaveCount(15);
+  await expect(mobileActions).toHaveCount(6);
   expect(await actionKeys(mobileActions)).toEqual([
     'photos',
     'upload',
-    'createImage',
-    'webSearch',
-    'deepResearch',
     'camera',
+    'webSearch',
+    'createImage',
+    'deepResearch',
+  ]);
+  const trigger = page.locator('#composerToolsBtn');
+  await trigger.click();
+  const more = menu.getByRole('menuitem', { name: 'More tools' });
+  await more.click();
+  expect(await actionKeys(mobileActions)).toEqual([
     'wechatFiles',
     'write',
     'analyze',
@@ -51,6 +57,10 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
     'managePlugins',
     'extensiveThinking',
   ]);
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('#composerToolsBtn').click();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
@@ -271,9 +281,7 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
   await expect(photos).toHaveCSS('min-height', '40px');
   expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.53 + 1);
-  await expect(
-    menu.locator('.composer-tools-mobile-items [data-composer-action="extensiveThinking"]'),
-  ).toBeAttached();
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(page.locator('.composer-tools-backdrop')).toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',
