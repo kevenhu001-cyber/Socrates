@@ -129,7 +129,7 @@ function runMountSpecs(
     if (spec.ensureHost) {
       spec.ensureHost(document);
     }
-    const host = shellHost(spec.hostId);
+    const host = shellHost(spec.hostId, document);
     if (!host) {
       skipped.push(spec);
       continue;
@@ -149,7 +149,7 @@ function runMountSpecs(
         return;
       }
       if (ownsHost(host, spec.label)) clearHostMounted(host);
-      if (shellHost(spec.hostId) !== host || hostIsMounted(host)) return;
+      if (shellHost(spec.hostId, document) !== host || hostIsMounted(host)) return;
       try {
         clearRecovery(host);
         const dispose = options.onFailure?.({
@@ -159,7 +159,7 @@ function runMountSpecs(
           retry: () => {
             if (
               !mountRegistry.includes(spec) ||
-              shellHost(spec.hostId) !== host ||
+              shellHost(spec.hostId, document) !== host ||
               hostIsMounted(host) ||
               hasOwnedRoot(host)
             )
@@ -215,7 +215,7 @@ function runMountSpecs(
  * that need to decide whether React owns a legacy host.
  */
 export function hostIsMountedBy(document: Document, hostId: string, label: string): boolean {
-  const host = shellHost(hostId);
+  const host = shellHost(hostId, document);
   return ownsHost(host, label);
 }
 

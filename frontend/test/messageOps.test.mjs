@@ -33,7 +33,7 @@ test('findMessageIndex resolves client ids and misses unknown ones', () => {
   assert.equal(findMessageIndex('find-missing'), -1);
 });
 
-test('rollbackMessagesAfter drops later turns but spares React rows', () => {
+test('rollbackMessagesAfter drops later turns from state without detaching React rows', () => {
   appendMessage('rb-u1', 'user', 'q');
   appendMessage('rb-a1', 'assistant', 'a');
   appendMessage('rb-u2', 'user', 'q2');
@@ -49,8 +49,10 @@ test('rollbackMessagesAfter drops later turns but spares React rows', () => {
       dropped.map((m) => m.clientId),
       ['rb-a1', 'rb-u2'],
     );
-    assert.equal(legacyRow.parentNode, null);
-    assert.notEqual(reactRow.parentNode, null);
+    /* Rows are React-owned: the state truncation is the contract and the
+       renderer removes them on its next commit. Detaching here would crash it. */
+    assert.equal(legacyRow.parentNode, dom.window.document.body);
+    assert.equal(reactRow.parentNode, dom.window.document.body);
     const ids = sessionStore.getState().messages.map((m) => m && m.clientId);
     assert.ok(!ids.includes('rb-a1'));
     assert.ok(!ids.includes('rb-u2'));
@@ -60,11 +62,11 @@ test('rollbackMessagesAfter drops later turns but spares React rows', () => {
   }
 });
 
-test('deleteUserMessage removes the entry and its row', () => {
+test('deleteUserMessage removes the entry from state and leaves the row to React', () => {
   appendMessage('del-u1', 'user', 'bye');
   const row = mountRow('del-u1', false);
   deleteUserMessage('del-u1');
-  assert.equal(row.parentNode, null);
+  assert.equal(row.parentNode, dom.window.document.body);
   const ids = sessionStore.getState().messages.map((m) => m && m.clientId);
   assert.ok(!ids.includes('del-u1'));
 });

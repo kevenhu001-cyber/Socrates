@@ -15,7 +15,9 @@ function autoSelectors(rules) {
 
 for (const tailRole of ['assistant', 'user']) {
   test(`size-skipping selectors exclude the ${tailRole} tail and previous row but retain older history`, () => {
-    const dom = new JSDOM('<div id="appShell"><div id="msgList"></div></div>');
+    const dom = new JSDOM(
+      '<div id="appShell" class="app-shell"><div id="msgList" class="msg-list"></div></div>',
+    );
     try {
       const { document } = dom.window;
       const style = document.createElement('style');
