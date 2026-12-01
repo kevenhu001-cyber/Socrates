@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 334 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 38 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 28 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -25,24 +25,35 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 |---|---:|---:|---:|
 | `src/legacy/` 下的模块数 | 81 | 81 | 81 |
 | import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
-| 指向 `src/legacy/` 的 import 边数 | 334 | 334 | 334 |
+| 指向 `src/legacy/` 的 import 边数 | 333 | 333 | 333 |
 | `src/legacy/` 之外的 `getElementById` 调用 | 166 | 166 | 166 |
-| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 38 | 38 | 38 |
+| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 28 | 28 | 28 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
 
 **两个口径不要互相折算**：`domLookups` / `domHtmlWrites` 只统计 `src/legacy/` **之外**。删掉一个 legacy 模块会降低 `legacyFiles` / `legacyImports`，但不会降低 `domLookups`；反过来，把 React 里的 DOM 写入搬进 `src/legacy/` 会让 DOM 指标"变好"而债务变重。所以五项要一起看，单看一项都会得出错误结论。
 
-DOM 写入最集中的文件（`--report` 输出，随代码变化）：
+**写入与查找分开排名**。`--report` 输出两张表，不要把它们相加——2026-12-01 之前的报告把两者按文件求和后贴上"DOM 写入最集中"的标题，导致 `templateSlash.ts` 被当成"10 处写入"，实际是 1 处写入 + 9 处查找。按错误的排名施工会挑错文件。
+
+`innerHTML` / `insertAdjacentHTML` 写入最集中的文件：
 
 | 文件 | 写入数 |
 |---|---:|
-| `src/react/pages/workspace/workspace.dialogs.tsx` | 11 |
-| `src/chat/templateSlash.ts` | 10 |
-| `src/react/lib/boot/specs.tsx` | 9 |
 | `src/render/visualization.ts` | 9 |
-| `src/render/viz.ts` | 9 |
-| `src/render/vizMermaidQueue.ts` | 8 |
+| `src/render/vizMermaidQueue.ts` | 3 |
+| `src/react/canvas/CanvasBlock.tsx` | 2 |
+| `src/render/visualizationMath.ts` | 2 |
+| `src/render/visualizationSandboxMath.ts` | 2 |
+
+`getElementById` 最集中的文件：
+
+| 文件 | 查找数 |
+|---|---:|
+| `src/chat/templateSlash.ts` | 9 |
+| `src/react/lib/boot/specs.tsx` | 9 |
+| `src/session/organize.ts` | 8 |
+| `src/react/tool-run/ThoughtsPanel.tsx` | 7 |
+| `src/render/viz.ts` | 7 |
 
 ### 已完成的收口
 
@@ -51,6 +62,7 @@ DOM 写入最集中的文件（`--report` 输出，随代码变化）：
 | 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
 | 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
 | 2026-12-01 | 宿主归属从 `legacy/` 移到中立层 `ui/transcriptHost.ts`；读取方改为向 owner 要宿主（`transcriptHost()`），不再各自查 DOM | `legacyFiles` 82 → 81，`legacyImporters` 193 → 192，`legacyImports` 341 → 334，`domLookups` 182 → 166 |
+| 2026-12-01 | 工作区弹窗的四个区域改为自持状态的 React 视图：library 文件预览、项目 run 历史、arXiv 搜索、Zotero 搜索。`#libraryFilePreviewBody` / `#projectRunHistory` / `#arxivPapers` / `#zoteroItems` 四个交接 id 与 `loadLibraryFileContent`、`renderProjectRunHistory` 一起删除 | `domHtmlWrites` 38 → 28，`legacyImports` 334 → 333（不再需要 `renderActionButton`） |
 
 ## 二、CSS 债务（机器守卫，未归零）
 
@@ -99,7 +111,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 38 处 HTML 写入**"，不能说"清理完了"。
+只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 28 处 HTML 写入**"，不能说"清理完了"。
 
 ## 五、收敛顺序
 

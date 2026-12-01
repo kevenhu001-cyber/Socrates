@@ -156,6 +156,7 @@ let legacyImports = 0;
 let domLookups = 0;
 let domHtmlWrites = 0;
 const lookupFiles = new Map();
+const writeFiles = new Map();
 
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
@@ -171,9 +172,8 @@ for (const file of files) {
     }
     domLookups += dom.lookups;
     domHtmlWrites += dom.htmlWrites;
-    if (dom.lookups || dom.htmlWrites) {
-      lookupFiles.set(file, dom.lookups + dom.htmlWrites);
-    }
+    if (dom.lookups) lookupFiles.set(file, dom.lookups);
+    if (dom.htmlWrites) writeFiles.set(file, dom.htmlWrites);
   }
 }
 
@@ -198,10 +198,15 @@ if (REPORT) {
     const base = baseline && typeof baseline[key] === 'number' ? baseline[key] : current[key];
     console.log(`| ${LABELS[key]} | ${current[key]} | ${base} | ${current[key]} |`);
   }
-  const worst = [...lookupFiles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  if (worst.length) {
-    console.log('\nDOM 写入最集中的文件：');
-    for (const [file, count] of worst) console.log(`- ${rel(file)}: ${count}`);
+  const worstWrites = [...writeFiles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const worstLookups = [...lookupFiles.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  if (worstWrites.length) {
+    console.log('\ninnerHTML / insertAdjacentHTML 写入最集中的文件：');
+    for (const [file, count] of worstWrites) console.log(`- ${rel(file)}: ${count}`);
+  }
+  if (worstLookups.length) {
+    console.log('\ngetElementById 最集中的文件：');
+    for (const [file, count] of worstLookups) console.log(`- ${rel(file)}: ${count}`);
   }
   process.exit(0);
 }

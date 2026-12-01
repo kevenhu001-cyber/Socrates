@@ -1,22 +1,23 @@
-import { createElement, type ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { getLegacyActions } from '../../legacy/gateway.ts';
-import { connectorIconWithFallback } from '../../../sidebar/connectorIconLoader.ts';
 import { apiFetch } from '../../../util/api/index.ts';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { getCachedProjects } from '../../../projects/projectCache.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
 import { openDetailSurface } from '../../../legacy/detailSurface.ts';
 import { mountDialogCard, unmountDialogCard } from './workspace.dialogHost';
-import { renderActionButton } from '../../../legacy/actionButton.ts';
 import {
   AgentRunView,
   ArxivSearchView,
   ConnectorCredentialsView,
+  LibraryFilePreview,
   ManageConnectorView,
   ProjectFormView,
   ProjectWorkspaceView,
   ScheduledTaskFormView,
   ZoteroSearchView,
+  runStatusLabel,
+  timeLabel,
 } from './workspace.dialogViews';
 import { useWorkspaceStore } from './workspace.store';
 import {
@@ -30,57 +31,36 @@ import { deleteScheduledTask, saveScheduledTask } from '../scheduled/scheduled.s
 import { useScheduledStore } from '../scheduled/scheduled.store';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 
-function openLibraryDetail(title: string, meta: string, markup: string, closeLabel: string) {
-  const content = createElement('div', {
-    className: 'artifact-preview-body library-detail-content',
-    dangerouslySetInnerHTML: { __html: markup },
+function openLibraryDetail(
+  title: string,
+  meta: string,
+  content: ReactNode,
+  closeLabel: string,
+): Promise<boolean> {
+  return openDetailSurface({
+    owner: 'library',
+    title,
+    meta,
+    closeLabel,
+    content: <div className="artifact-preview-body library-detail-content">{content}</div>,
   });
-  return openDetailSurface({ owner: 'library', title, meta, closeLabel, content });
-}
-
-interface ProjectRunSummary {
-  id: string;
-  task?: string;
-  status?: string;
-  startedAt?: string | number;
-  summary?: string;
-  error?: string;
 }
 
 interface ProjectRunDetails {
-  run?: ProjectRunSummary;
+  run?: {
+    id: string;
+    task?: string;
+    status?: string;
+    startedAt?: string | number;
+    summary?: string;
+    error?: string;
+  };
   artifacts?: Array<{ id: string; name?: string }>;
   events?: Array<{ event?: string; data?: { command?: string; delta?: unknown } }>;
 }
 
-interface PaperSummary {
-  title?: string;
-  authors?: string[];
-  publishedAt?: string;
-  categories?: string[];
-  abstractUrl?: string;
-  pdfUrl?: string;
-  summary?: string;
-}
-
-interface ReferenceSummary {
-  title?: string;
-  itemType?: string;
-  creators?: string[];
-  date?: string;
-}
-
 function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
-}
-
-function escapeHtml(value: unknown): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function toast(message: string): void {
@@ -127,7 +107,7 @@ export function closeWorkspaceDialog(): void {
   if (!dialog) return;
   dialog.classList.add('hidden');
   unmountDialogCard();
-  dialog.innerHTML = '';
+  dialog.replaceChildren();
 }
 
 type CachedProject = ReturnType<typeof getCachedProjects>[number];
@@ -169,38 +149,29 @@ function libraryFilePreviewBody(
   mime: string,
   name: string,
   rawUrl: string,
-): { html: string; isMedia: boolean } {
-  if (mime.startsWith('image/')) {
-    return {
-      html: `<div class="library-file-preview-media"><img src="${escapeHtml(rawUrl)}" alt="${escapeHtml(name)}" /></div>`,
-      isMedia: true,
-    };
-  }
-  if (mime === 'application/pdf') {
-    return {
-      html: `<iframe class="library-file-preview-frame" src="${escapeHtml(rawUrl)}" title="${escapeHtml(name)}"></iframe>`,
-      isMedia: true,
-    };
-  }
-  if (mime.startsWith('video/')) {
-    return {
-      html: `<div class="library-file-preview-media"><video controls preload="metadata" src="${escapeHtml(rawUrl)}"></video></div>`,
-      isMedia: true,
-    };
-  }
-  if (mime.startsWith('audio/')) {
-    return {
-      html: `<div class="library-file-preview-audio"><audio controls preload="metadata" src="${escapeHtml(rawUrl)}"></audio></div>`,
-      isMedia: true,
-    };
-  }
-  return {
-    html:
-      '<div id="libraryFilePreviewBody" class="library-file-preview-loading">' +
-      i18n('library.preview.loading', 'Loading file content…') +
-      '</div>',
-    isMedia: false,
-  };
+  fileId: string,
+): ReactNode {
+  if (mime.startsWith('image/'))
+    return (
+      <div className="library-file-preview-media">
+        <img src={rawUrl} alt={name} />
+      </div>
+    );
+  if (mime === 'application/pdf')
+    return <iframe className="library-file-preview-frame" src={rawUrl} title={name} />;
+  if (mime.startsWith('video/'))
+    return (
+      <div className="library-file-preview-media">
+        <video controls preload="metadata" src={rawUrl} />
+      </div>
+    );
+  if (mime.startsWith('audio/'))
+    return (
+      <div className="library-file-preview-audio">
+        <audio controls preload="metadata" src={rawUrl} />
+      </div>
+    );
+  return <LibraryFilePreview fileId={fileId} />;
 }
 
 function openLibraryArtifact(
@@ -209,7 +180,9 @@ function openLibraryArtifact(
   openLibraryDetail(
     artifact.title || artifact.name || i18n('library.untitled', 'Untitled'),
     i18n('library.preview.artifactSource', 'Created item source'),
-    `<pre class="library-file-preview-text library-artifact-source">${escapeHtml(artifact.source || '')}</pre>`,
+    <pre className="library-file-preview-text library-artifact-source">
+      {artifact.source || ''}
+    </pre>,
     i18n('dialog.close', 'Close'),
   );
 }
@@ -247,40 +220,21 @@ export function openLibraryItem(id: string, _kind: string, collection?: string):
   // Content-Disposition server-side; the `download` attribute covers the
   // inline-served kinds (images/PDF/media) so every preview can be saved.
   const downloadUrl = '/api/v2/files/' + encodeURIComponent(file.id) + '/raw';
-  const { html: body, isMedia } = libraryFilePreviewBody(mime, name, rawUrl);
+  const preview = libraryFilePreviewBody(mime, name, rawUrl, String(file.id));
 
-  const downloadRow = `<div class="library-file-download"><a class="workspace-row-action" href="${escapeHtml(downloadUrl)}" download="${escapeHtml(name)}">${escapeHtml(i18n('library.download', 'Download original'))}</a></div>`;
-  const detailReady = openLibraryDetail(
+  void openLibraryDetail(
     name,
     mime || i18n('library.preview.file', 'File'),
-    downloadRow + body,
+    <>
+      <div className="library-file-download">
+        <a className="workspace-row-action" href={downloadUrl} download={name}>
+          {i18n('library.download', 'Download original')}
+        </a>
+      </div>
+      {preview}
+    </>,
     i18n('dialog.close', 'Close'),
   );
-  if (!isMedia)
-    void detailReady.then((opened) => {
-      if (opened) return loadLibraryFileContent(file.id);
-    });
-}
-
-async function loadLibraryFileContent(id: string): Promise<void> {
-  const body = byId('libraryFilePreviewBody');
-  if (!body) return;
-  try {
-    const request = apiFetch;
-    const result = await request<{
-      ok?: boolean;
-      error?: string;
-      text?: string;
-      truncated?: boolean;
-    }>('/api/files/' + encodeURIComponent(id) + '/content');
-    if (byId('libraryFilePreviewBody') !== body) return;
-    if (!result || result.ok === false)
-      throw new Error(result?.error || i18n('library.preview.failed', 'Could not load this file.'));
-    body.innerHTML = `<pre class="library-file-preview-text">${escapeHtml(result.text || '')}</pre>${result.truncated ? `<p class="workspace-note library-file-preview-note">${i18n('library.preview.truncated', 'Only the first part of this file is shown.')}</p>` : ''}`;
-  } catch (error) {
-    if (byId('libraryFilePreviewBody') !== body) return;
-    body.innerHTML = `<div class="workspace-empty library-file-preview-error"><strong>${i18n('library.preview.failed', 'Could not load this file.')}</strong><span>${escapeHtml(error instanceof Error ? error.message : '')}</span></div>`;
-  }
 }
 
 export async function openProjectWorkspace(projectId: string): Promise<void> {
@@ -288,11 +242,15 @@ export async function openProjectWorkspace(projectId: string): Promise<void> {
   if (!project) return;
   const dialog = showWorkspaceDialogView(
     <ProjectWorkspaceView
+      projectId={projectId}
       name={String(project.name)}
       description={String(
         project.description ||
           i18n('dialog.project.defaultDesc', 'A focused place for related work.'),
       )}
+      onOpenRun={(runId) => {
+        void openAgentRunDetails(runId);
+      }}
     />,
   );
   dialog.querySelector('[data-action="new-chat"]')?.addEventListener('click', async () => {
@@ -315,97 +273,6 @@ export async function openProjectWorkspace(projectId: string): Promise<void> {
       toast(i18n('toast.chatMoveFailed', 'Could not move the current chat'));
     }
   });
-  void renderProjectRunHistory(projectId);
-}
-
-function timeLabel(value: unknown): string {
-  if (!value) return '';
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString([], {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      });
-}
-
-function runStatusLabel(status: unknown): string {
-  const labels: Record<string, string> = {
-    completed: 'Completed',
-    running: 'Running',
-    starting: 'Starting',
-    planning: 'Planning',
-    awaiting_approval: 'Needs approval',
-    disconnected: 'Ready to resume',
-    failed: 'Failed',
-    interrupted: 'Stopped',
-  };
-  return labels[String(status || '')] || String(status || 'Unknown');
-}
-
-async function renderProjectRunHistory(projectId: string): Promise<void> {
-  const host = byId('projectRunHistory');
-  if (!host) return;
-  host.innerHTML = `<div class="workspace-loading">${escapeHtml(i18n('dialog.project.runsLoading', 'Loading agent runs…'))}</div>`;
-  try {
-    const result = await apiFetch<{ runs?: ProjectRunSummary[] }>(
-      '/api/agent-runs?projectId=' + encodeURIComponent(projectId) + '&limit=8',
-    );
-    const current = byId('projectRunHistory');
-    if (!current) return;
-    current.replaceChildren();
-    const heading = document.createElement('div');
-    heading.className = 'project-runtime-heading';
-    heading.textContent = i18n('dialog.project.runsTitle', 'Workspace agent runs');
-    current.appendChild(heading);
-    const runs = Array.isArray(result?.runs) ? result.runs : [];
-    if (!runs.length) {
-      const empty = document.createElement('p');
-      empty.className = 'workspace-note';
-      empty.textContent = i18n(
-        'dialog.project.runsEmpty',
-        'Runs, approvals, and generated artifacts will appear here.',
-      );
-      current.appendChild(empty);
-      return;
-    }
-    runs.forEach((run) => {
-      const row = document.createElement('div');
-      row.className = 'project-run-row';
-      const copy = document.createElement('div');
-      copy.className = 'project-run-copy';
-      const title = document.createElement('strong');
-      title.textContent = run.task || i18n('dialog.project.untitledRun', 'Untitled agent task');
-      const status = document.createElement('span');
-      status.textContent =
-        runStatusLabel(run.status) +
-        (timeLabel(run.startedAt) ? ' · ' + timeLabel(run.startedAt) : '');
-      copy.append(title, status);
-      const openHost = document.createElement('span');
-      openHost.style.display = 'contents';
-      row.append(copy, openHost);
-      renderActionButton(openHost, {
-        type: 'button',
-        variant: 'outline',
-        size: 'sm',
-        className: 'workspace-row-action project-run-open',
-        onClick: () => {
-          void openAgentRunDetails(String(run.id));
-        },
-        children: i18n('dialog.project.viewRun', 'View run'),
-      });
-      current.appendChild(row);
-    });
-  } catch {
-    const current = byId('projectRunHistory');
-    if (current)
-      current.textContent = i18n(
-        'dialog.project.runsFailed',
-        'Run history is unavailable right now.',
-      );
-  }
 }
 
 function appendRunArtifacts(host: HTMLElement, artifacts: ProjectRunDetails['artifacts']): void {
@@ -651,82 +518,9 @@ export function openProjectConnectorForm(id: string): void {
 }
 
 export function openArxivSearch(): void {
-  const dialog = showWorkspaceDialogView(<ArxivSearchView />);
-  dialog
-    .querySelector<HTMLFormElement>('#arxivSearchForm')
-    ?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget as HTMLFormElement;
-      const list = dialog.querySelector<HTMLElement>('#arxivPapers');
-      const query = String(new FormData(form).get('query') || '');
-      if (list)
-        list.innerHTML = `<div class="workspace-loading">${i18n('connectors.arxivSearching', 'Searching arXiv…')}</div>`;
-      try {
-        const result = await apiFetch<{ papers?: PaperSummary[] }>(
-          '/api/connectors/arxiv/papers?query=' + encodeURIComponent(query),
-        );
-        if (!list) return;
-        const papers = Array.isArray(result?.papers) ? result.papers : [];
-        list.innerHTML = papers.length
-          ? papers
-              .map((paper) => {
-                const meta = [
-                  paper.authors?.join(', '),
-                  paper.publishedAt ? new Date(paper.publishedAt).getFullYear() : '',
-                  paper.categories?.slice(0, 2).join(', '),
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-                const links =
-                  (paper.abstractUrl
-                    ? `<a class="workspace-row-action" href="${escapeHtml(paper.abstractUrl)}" target="_blank" rel="noopener noreferrer">Abstract</a>`
-                    : '') +
-                  (paper.pdfUrl
-                    ? `<a class="workspace-row-action" href="${escapeHtml(paper.pdfUrl)}" target="_blank" rel="noopener noreferrer">PDF</a>`
-                    : '');
-                return `<div class="workspace-row arxiv-paper"><span class="workspace-row-icon connector-icon connector-arxiv">${connectorIconWithFallback('arxiv')}</span><div class="workspace-row-copy"><strong>${escapeHtml(paper.title || 'Untitled paper')}</strong><span>${escapeHtml(meta || 'arXiv preprint')}</span>${paper.summary ? `<p class="arxiv-summary">${escapeHtml(paper.summary)}</p>` : ''}</div><span class="connector-actions">${links}</span></div>`;
-              })
-              .join('')
-          : `<div class="workspace-empty"><strong>${i18n('connectors.arxivNone', 'No matching papers')}</strong><span>${i18n('connectors.arxivNoneHint', 'Try another research topic or author.')}</span></div>`;
-      } catch (error) {
-        if (list)
-          list.innerHTML = `<div class="workspace-empty"><strong>${i18n('connectors.arxivError', 'arXiv could not be searched')}</strong><span>${escapeHtml(error instanceof Error ? error.message : i18n('connectors.tryAgain', 'Try again shortly.'))}</span></div>`;
-      }
-    });
+  showWorkspaceDialogView(<ArxivSearchView />);
 }
 
 export function openZoteroLibrary(): void {
-  const dialog = showWorkspaceDialogView(<ZoteroSearchView />);
-  const load = async (query: string) => {
-    const list = dialog.querySelector<HTMLElement>('#zoteroItems');
-    if (list)
-      list.innerHTML = `<div class="workspace-loading">${i18n('connectors.zoteroLoading', 'Loading references…')}</div>`;
-    try {
-      const result = await apiFetch<{ items?: ReferenceSummary[] }>(
-        '/api/connectors/zotero/items?query=' + encodeURIComponent(query),
-      );
-      if (!list) return;
-      const items = Array.isArray(result?.items) ? result.items : [];
-      list.innerHTML = items.length
-        ? items
-            .map((item) => {
-              const details = [item.itemType, item.creators?.join(', '), item.date]
-                .filter(Boolean)
-                .join(' · ');
-              return `<div class="workspace-row zotero-item"><span class="workspace-row-icon connector-icon connector-zotero">${connectorIconWithFallback('zotero')}</span><div class="workspace-row-copy"><strong>${escapeHtml(item.title || 'Untitled item')}</strong><span>${escapeHtml(details || 'Zotero item')}</span></div></div>`;
-            })
-            .join('')
-        : `<div class="workspace-empty"><strong>${i18n('connectors.zoteroNone', 'No matching references')}</strong><span>${i18n('connectors.zoteroNoneHint', 'Try a title, author, or year.')}</span></div>`;
-    } catch (error) {
-      if (list)
-        list.innerHTML = `<div class="workspace-empty"><strong>${i18n('connectors.zoteroError', 'References could not be loaded')}</strong><span>${escapeHtml(error instanceof Error ? error.message : i18n('connectors.zoteroRetryHint', 'Try reconnecting Zotero.'))}</span></div>`;
-    }
-  };
-  dialog
-    .querySelector<HTMLFormElement>('#zoteroSearchForm')
-    ?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      void load(String(new FormData(event.currentTarget as HTMLFormElement).get('query') || ''));
-    });
-  void load('');
+  showWorkspaceDialogView(<ZoteroSearchView />);
 }

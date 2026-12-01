@@ -1,6 +1,8 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { getCachedProjects } from '../../../projects/projectCache.ts';
+import { apiFetch } from '../../../util/api/index.ts';
+import { connectorIconWithFallback } from '../../../sidebar/connectorIconLoader.ts';
 import { Button } from '../../ui/v3/button';
 import { Input } from '../../ui/v3/input';
 import { Label } from '../../ui/v3/form';
@@ -305,7 +307,229 @@ function dateTimeLocalValue(value: string | number | null): string {
   return `${date.getFullYear()}-${part(date.getMonth() + 1)}-${part(date.getDate())}T${part(date.getHours())}:${part(date.getMinutes())}`;
 }
 
-export function ProjectWorkspaceView({ name, description }: { name: string; description: string }) {
+type SearchState<T> =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; items: T[] }
+  | { status: 'error'; message: string };
+
+interface PaperSummary {
+  title?: string;
+  authors?: string[];
+  publishedAt?: string;
+  categories?: string[];
+  abstractUrl?: string;
+  pdfUrl?: string;
+  summary?: string;
+}
+
+interface ReferenceSummary {
+  title?: string;
+  itemType?: string;
+  creators?: string[];
+  date?: string;
+}
+
+interface ProjectRunSummary {
+  id: string;
+  task?: string;
+  status?: string;
+  startedAt?: string | number;
+  summary?: string;
+  error?: string;
+}
+
+/** The connector marks come from a lazily loaded brand-icon module, so the
+ * markup is trusted local HTML rather than user input. */
+function ConnectorMark({ provider }: { provider: string }) {
+  return (
+    <span
+      className={`workspace-row-icon connector-icon connector-${provider}`}
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: connectorIconWithFallback(provider) }}
+    />
+  );
+}
+
+export function timeLabel(value: unknown): string {
+  if (!value) return '';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+}
+
+export function runStatusLabel(status: unknown): string {
+  const labels: Record<string, string> = {
+    completed: 'Completed',
+    running: 'Running',
+    starting: 'Starting',
+    planning: 'Planning',
+    awaiting_approval: 'Needs approval',
+    disconnected: 'Ready to resume',
+    failed: 'Failed',
+    interrupted: 'Stopped',
+  };
+  return labels[String(status || '')] || String(status || 'Unknown');
+}
+
+function ProjectRunHistory({
+  projectId,
+  onOpenRun,
+}: {
+  projectId: string;
+  onOpenRun: (runId: string) => void;
+}) {
+  const [runs, setRuns] = useState<ProjectRunSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRuns(null);
+    setFailed(false);
+    apiFetch<{ runs?: ProjectRunSummary[] }>(
+      '/api/agent-runs?projectId=' + encodeURIComponent(projectId) + '&limit=8',
+    )
+      .then((result) => {
+        if (cancelled) return;
+        setRuns(Array.isArray(result?.runs) ? result.runs : []);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  return (
+    <div className="project-run-history">
+      <div className="project-runtime-heading">
+        {i18n('dialog.project.runsTitle', 'Workspace agent runs')}
+      </div>
+      {failed ? (
+        <p className="workspace-note">
+          {i18n('dialog.project.runsFailed', 'Run history is unavailable right now.')}
+        </p>
+      ) : null}
+      {!failed && runs === null ? (
+        <div className="workspace-loading">
+          {i18n('dialog.project.runsLoading', 'Loading agent runs…')}
+        </div>
+      ) : null}
+      {!failed && runs !== null && runs.length === 0 ? (
+        <p className="workspace-note">
+          {i18n(
+            'dialog.project.runsEmpty',
+            'Runs, approvals, and generated artifacts will appear here.',
+          )}
+        </p>
+      ) : null}
+      {runs?.map((run) => (
+        <div className="project-run-row" key={run.id}>
+          <div className="project-run-copy">
+            <strong>{run.task || i18n('dialog.project.untitledRun', 'Untitled agent task')}</strong>
+            <span>
+              {runStatusLabel(run.status) +
+                (timeLabel(run.startedAt) ? ' · ' + timeLabel(run.startedAt) : '')}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="workspace-row-action project-run-open"
+            onClick={() => onOpenRun(String(run.id))}
+          >
+            {i18n('dialog.project.viewRun', 'View run')}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type FileContentState =
+  | { status: 'loading' }
+  | { status: 'ready'; text: string; truncated: boolean }
+  | { status: 'error'; message: string };
+
+/** Text previews fetch their own body; media previews are plain elements, so
+ * only the text kinds mount this component. */
+export function LibraryFilePreview({ fileId }: { fileId: string }) {
+  const [state, setState] = useState<FileContentState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: 'loading' });
+    apiFetch<{ ok?: boolean; error?: string; text?: string; truncated?: boolean }>(
+      '/api/files/' + encodeURIComponent(fileId) + '/content',
+    )
+      .then((result) => {
+        if (cancelled) return;
+        if (!result || result.ok === false)
+          throw new Error(
+            result?.error || i18n('library.preview.failed', 'Could not load this file.'),
+          );
+        setState({
+          status: 'ready',
+          text: result.text || '',
+          truncated: Boolean(result.truncated),
+        });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setState({
+          status: 'error',
+          message: error instanceof Error ? error.message : '',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fileId]);
+
+  if (state.status === 'loading')
+    return (
+      <div className="library-file-preview-loading">
+        {i18n('library.preview.loading', 'Loading file content…')}
+      </div>
+    );
+  if (state.status === 'error')
+    return (
+      <div className="workspace-empty library-file-preview-error">
+        <strong>{i18n('library.preview.failed', 'Could not load this file.')}</strong>
+        <span>{state.message}</span>
+      </div>
+    );
+  return (
+    <>
+      <pre className="library-file-preview-text">{state.text}</pre>
+      {state.truncated ? (
+        <p className="workspace-note library-file-preview-note">
+          {i18n('library.preview.truncated', 'Only the first part of this file is shown.')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function ProjectWorkspaceView({
+  projectId,
+  name,
+  description,
+  onOpenRun,
+}: {
+  projectId: string;
+  name: string;
+  description: string;
+  onOpenRun: (runId: string) => void;
+}) {
   return (
     <>
       <DialogHeader title={name} subtitle={description} />
@@ -328,7 +552,7 @@ export function ProjectWorkspaceView({ name, description }: { name: string; desc
           'Project instructions are saved with this project. Files and chats remain available as shared context for future work.',
         )}
       </p>
-      <div id="projectRunHistory" className="project-run-history" />
+      <ProjectRunHistory projectId={projectId} onOpenRun={onOpenRun} />
     </>
   );
 }
@@ -448,6 +672,31 @@ export function ManageConnectorView({
 }
 
 export function ArxivSearchView() {
+  const [state, setState] = useState<SearchState<PaperSummary>>({ status: 'idle' });
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = String(new FormData(event.currentTarget).get('query') || '');
+    setState({ status: 'loading' });
+    apiFetch<{ papers?: PaperSummary[] }>(
+      '/api/connectors/arxiv/papers?query=' + encodeURIComponent(query),
+    )
+      .then((result) =>
+        setState({
+          status: 'ready',
+          items: Array.isArray(result?.papers) ? result.papers : [],
+        }),
+      )
+      .catch((error: unknown) =>
+        setState({
+          status: 'error',
+          message:
+            error instanceof Error
+              ? error.message
+              : i18n('connectors.tryAgain', 'Try again shortly.'),
+        }),
+      );
+  };
+
   return (
     <>
       <DialogHeader
@@ -457,7 +706,7 @@ export function ArxivSearchView() {
           'Explore public research preprints. No account connection is needed.',
         )}
       />
-      <form id="arxivSearchForm" className="workspace-form">
+      <form id="arxivSearchForm" className="workspace-form" onSubmit={search}>
         <div className="workspace-form-grid">
           <Field label={i18n('connectors.researchTopic', 'Research topic')}>
             <Input
@@ -477,19 +726,113 @@ export function ArxivSearchView() {
           </div>
         </div>
       </form>
-      <div id="arxivPapers" className="marketplace-list">
-        <div className="workspace-empty">
-          <strong>{i18n('connectors.arxivEmptyTitle', 'Find a paper')}</strong>
-          <span>
-            {i18n('connectors.arxivEmptyHint', 'Search by topic, method, author, or year.')}
-          </span>
-        </div>
+      <div className="marketplace-list">
+        {state.status === 'idle' ? (
+          <div className="workspace-empty">
+            <strong>{i18n('connectors.arxivEmptyTitle', 'Find a paper')}</strong>
+            <span>
+              {i18n('connectors.arxivEmptyHint', 'Search by topic, method, author, or year.')}
+            </span>
+          </div>
+        ) : null}
+        {state.status === 'loading' ? (
+          <div className="workspace-loading">
+            {i18n('connectors.arxivSearching', 'Searching arXiv…')}
+          </div>
+        ) : null}
+        {state.status === 'error' ? (
+          <div className="workspace-empty">
+            <strong>{i18n('connectors.arxivError', 'arXiv could not be searched')}</strong>
+            <span>{state.message}</span>
+          </div>
+        ) : null}
+        {state.status === 'ready' && state.items.length === 0 ? (
+          <div className="workspace-empty">
+            <strong>{i18n('connectors.arxivNone', 'No matching papers')}</strong>
+            <span>{i18n('connectors.arxivNoneHint', 'Try another research topic or author.')}</span>
+          </div>
+        ) : null}
+        {state.status === 'ready'
+          ? state.items.map((paper, index) => (
+              <PaperRow key={paper.abstractUrl || paper.title || index} paper={paper} />
+            ))
+          : null}
       </div>
     </>
   );
 }
 
+function PaperRow({ paper }: { paper: PaperSummary }) {
+  const meta = [
+    paper.authors?.join(', '),
+    paper.publishedAt ? new Date(paper.publishedAt).getFullYear() : '',
+    paper.categories?.slice(0, 2).join(', '),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div className="workspace-row arxiv-paper">
+      <ConnectorMark provider="arxiv" />
+      <div className="workspace-row-copy">
+        <strong>{paper.title || 'Untitled paper'}</strong>
+        <span>{meta || 'arXiv preprint'}</span>
+        {paper.summary ? <p className="arxiv-summary">{paper.summary}</p> : null}
+      </div>
+      <span className="connector-actions">
+        {paper.abstractUrl ? (
+          <a
+            className="workspace-row-action"
+            href={paper.abstractUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Abstract
+          </a>
+        ) : null}
+        {paper.pdfUrl ? (
+          <a
+            className="workspace-row-action"
+            href={paper.pdfUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            PDF
+          </a>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
 export function ZoteroSearchView() {
+  const [state, setState] = useState<SearchState<ReferenceSummary>>({ status: 'loading' });
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: 'loading' });
+    apiFetch<{ items?: ReferenceSummary[] }>(
+      '/api/connectors/zotero/items?query=' + encodeURIComponent(query),
+    )
+      .then((result) => {
+        if (cancelled) return;
+        setState({ status: 'ready', items: Array.isArray(result?.items) ? result.items : [] });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setState({
+          status: 'error',
+          message:
+            error instanceof Error
+              ? error.message
+              : i18n('connectors.zoteroRetryHint', 'Try reconnecting Zotero.'),
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [query]);
+
   return (
     <>
       <DialogHeader
@@ -499,7 +842,14 @@ export function ZoteroSearchView() {
           'Search the references connected to this account.',
         )}
       />
-      <form id="zoteroSearchForm" className="workspace-form">
+      <form
+        id="zoteroSearchForm"
+        className="workspace-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(String(new FormData(event.currentTarget).get('query') || ''));
+        }}
+      >
         <div className="workspace-form-grid">
           <Field label={i18n('connectors.search', 'Search')}>
             <Input
@@ -517,10 +867,39 @@ export function ZoteroSearchView() {
           </div>
         </div>
       </form>
-      <div id="zoteroItems" className="marketplace-list">
-        <div className="workspace-loading">
-          {i18n('connectors.zoteroLoading', 'Loading references…')}
-        </div>
+      <div className="marketplace-list">
+        {state.status === 'loading' ? (
+          <div className="workspace-loading">
+            {i18n('connectors.zoteroLoading', 'Loading references…')}
+          </div>
+        ) : null}
+        {state.status === 'error' ? (
+          <div className="workspace-empty">
+            <strong>{i18n('connectors.zoteroError', 'References could not be loaded')}</strong>
+            <span>{state.message}</span>
+          </div>
+        ) : null}
+        {state.status === 'ready' && state.items.length === 0 ? (
+          <div className="workspace-empty">
+            <strong>{i18n('connectors.zoteroNone', 'No matching references')}</strong>
+            <span>{i18n('connectors.zoteroNoneHint', 'Try a title, author, or year.')}</span>
+          </div>
+        ) : null}
+        {state.status === 'ready'
+          ? state.items.map((item, index) => (
+              <div className="workspace-row zotero-item" key={item.title || index}>
+                <ConnectorMark provider="zotero" />
+                <div className="workspace-row-copy">
+                  <strong>{item.title || 'Untitled item'}</strong>
+                  <span>
+                    {[item.itemType, item.creators?.join(', '), item.date]
+                      .filter(Boolean)
+                      .join(' · ') || 'Zotero item'}
+                  </span>
+                </div>
+              </div>
+            ))
+          : null}
       </div>
     </>
   );
