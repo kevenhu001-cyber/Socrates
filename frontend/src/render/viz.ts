@@ -157,16 +157,20 @@ function unmountVizReactSurface(host: HTMLElement | null) {
 function mountVizCardControls(host: Element | null) {
   if (!host || !host.isConnected) return;
   if (!isHTMLElement(host)) return;
+  /* The toolbar is mounted inside the card it controls, so that card is this
+     host's ancestor. Resolving it once here is not just cheaper than an id
+     lookup per click: it cannot act on a different card that happens to share
+     the id in the read-only share transcript. */
+  const found = host.closest('.viz');
+  const card = isHTMLElement(found) ? found : null;
   const cardId = host.getAttribute('data-viz-card-id') || '';
   const content = createElement(VizCardControls, {
     cardId: cardId,
-    diagram: host.closest('.viz')?.getAttribute('data-viz-kind') === 'mermaid',
-    initialView:
-      host.closest('.viz')?.getAttribute('data-viz-view') === 'code' ? 'code' : 'preview',
+    diagram: card?.getAttribute('data-viz-kind') === 'mermaid',
+    initialView: card?.getAttribute('data-viz-view') === 'code' ? 'code' : 'preview',
     showSource: host.getAttribute('data-viz-show-source') === 'true',
     viewToggle: host.getAttribute('data-viz-view-toggle') === 'true',
     onViewChange: function (view) {
-      const card = document.getElementById(cardId);
       if (!card) return;
       card.setAttribute('data-viz-view', view);
       // Diagram view is local; it must not change the default for HTML canvases.
@@ -179,7 +183,6 @@ function mountVizCardControls(host: Element | null) {
       }
     },
     onSource: function () {
-      const card = document.getElementById(cardId);
       if (!card) return;
       const frame = card.querySelector('iframe');
       openVizSourceModal(
@@ -188,10 +191,9 @@ function mountVizCardControls(host: Element | null) {
       );
     },
     onReload: function () {
-      reloadVizCard(document.getElementById(cardId));
+      reloadVizCard(card);
     },
     onExpand: function () {
-      const card = document.getElementById(cardId);
       if (!card) return;
       const frame = card.querySelector('iframe');
       openVizModal((frame && frame.dataset.srcdoc) || '', card.dataset.title || 'Canvas');
