@@ -22,6 +22,7 @@ export function visualizationSandboxMath(cardId: string, nonce: string, mathPatt
   function applySpanMath(node: Text, html: string) {
     const span = document.createElement('span');
     span.dataset.vizMath = '';
+    // dom-html: vendor — KaTeX markup rendered inside the sandbox and posted back
     span.innerHTML = html;
     node.replaceWith(span);
   }
@@ -46,6 +47,7 @@ export function visualizationSandboxMath(cardId: string, nonce: string, mathPatt
     const content = document.createElement('div');
     content.style.color = getComputedStyle(svgText).fill;
     content.style.fontSize = getComputedStyle(svgText).fontSize;
+    // dom-html: vendor — same sandboxed KaTeX output, placed in the SVG overlay
     content.innerHTML = html;
     overlay.append(content);
     svgText.after(overlay);

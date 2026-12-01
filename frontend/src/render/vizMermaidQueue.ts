@@ -241,6 +241,7 @@ function renderMermaidResult(
 ): void {
   const card = findMermaidCard(item.id);
   if (!card) return;
+  // dom-html: vendor — Mermaid returns a complete <svg> document as a string
   card.body.innerHTML = result.svg;
   card.el.setAttribute('data-viz-state', 'ready');
   _rememberLiveVizCard?.(item.id, card.el);

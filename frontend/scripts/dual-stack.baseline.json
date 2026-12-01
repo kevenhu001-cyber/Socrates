@@ -3,7 +3,7 @@
   "legacyImporters": 192,
   "legacyImports": 333,
   "domLookups": 166,
-  "domHtmlWrites": 28,
+  "domHtmlWrites": 23,
   "note": "Static-shell/React dual-stack debt. Every count may only go down.",
   "generatedBy": "check-dual-stack.mjs --update"
 }

@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 28 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 23 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -27,7 +27,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
 | 指向 `src/legacy/` 的 import 边数 | 333 | 333 | 333 |
 | `src/legacy/` 之外的 `getElementById` 调用 | 166 | 166 | 166 |
-| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 28 | 28 | 28 |
+| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 23 | 23 | 23 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
 
@@ -35,15 +35,26 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 **写入与查找分开排名**。`--report` 输出两张表，不要把它们相加——2026-12-01 之前的报告把两者按文件求和后贴上"DOM 写入最集中"的标题，导致 `templateSlash.ts` 被当成"10 处写入"，实际是 1 处写入 + 9 处查找。按错误的排名施工会挑错文件。
 
+### 供应商边界（`dom-html: vendor`）
+
+有些写入的 HTML 来自第三方渲染器，永远不可能变成 React 节点：KaTeX 返回 HTML 字符串，Mermaid 返回完整 `<svg>` 文档，沙箱 iframe 通过 `postMessage` 回传的也是 HTML。把它们算作债务会让"归零"这个目标永远无法达成——于是每轮 AI 又能各自选一个数字。
+
+这些位置必须带标记和理由，不计入基线，`--report` 单独列出：
+
+```ts
+// dom-html: vendor — KaTeX returns an HTML string; there is no React tree to build
+content.innerHTML = html;
+```
+
+标记本身也有约束：没有理由的标记直接失败，挂在一个不含写入的行上也失败。目前 5 处：`render/visualizationMath.ts` ×2、`render/visualizationSandboxMath.ts` ×2、`render/vizMermaidQueue.ts` ×1。
+
 `innerHTML` / `insertAdjacentHTML` 写入最集中的文件：
 
 | 文件 | 写入数 |
 |---|---:|
 | `src/render/visualization.ts` | 9 |
-| `src/render/vizMermaidQueue.ts` | 3 |
 | `src/react/canvas/CanvasBlock.tsx` | 2 |
-| `src/render/visualizationMath.ts` | 2 |
-| `src/render/visualizationSandboxMath.ts` | 2 |
+| `src/render/vizMermaidQueue.ts` | 2 |
 
 `getElementById` 最集中的文件：
 
@@ -62,6 +73,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
 | 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
 | 2026-12-01 | 宿主归属从 `legacy/` 移到中立层 `ui/transcriptHost.ts`；读取方改为向 owner 要宿主（`transcriptHost()`），不再各自查 DOM | `legacyFiles` 82 → 81，`legacyImporters` 193 → 192，`legacyImports` 341 → 334，`domLookups` 182 → 166 |
+| 2026-12-01 | 守卫区分「第一方写入」与「供应商边界」：KaTeX / Mermaid / 沙箱 `postMessage` 回传的 HTML 带 `dom-html: vendor` 理由标记后不计入基线，`--report` 单独列出；无理由或悬空的标记直接失败 | `domHtmlWrites` 28 → 23（另有 5 处供应商边界） |
 | 2026-12-01 | 工作区弹窗的四个区域改为自持状态的 React 视图：library 文件预览、项目 run 历史、arXiv 搜索、Zotero 搜索。`#libraryFilePreviewBody` / `#projectRunHistory` / `#arxivPapers` / `#zoteroItems` 四个交接 id 与 `loadLibraryFileContent`、`renderProjectRunHistory` 一起删除 | `domHtmlWrites` 38 → 28，`legacyImports` 334 → 333（不再需要 `renderActionButton`） |
 
 ## 二、CSS 债务（机器守卫，未归零）
@@ -106,12 +118,12 @@ cat frontend/scripts/css-debt.baseline.json
 
 必须同时满足四条：
 
-1. 第一节的五个指标**全部为 0**；
+1. 第一节的五个指标**全部为 0**（`dom-html: vendor` 标记的供应商边界不计入，但每一处都必须有理由）；
 2. 第二节各项归零，或在文件里逐条写明"有意保留"及理由；
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 28 处 HTML 写入**"，不能说"清理完了"。
+只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 23 处 HTML 写入**"，不能说"清理完了"。
 
 ## 五、收敛顺序
 

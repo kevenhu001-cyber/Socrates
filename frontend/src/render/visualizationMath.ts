@@ -63,6 +63,7 @@ function typesetSvgText(
   content.style.justifyContent = alignment === 1 ? 'flex-end' : alignment ? 'center' : 'flex-start';
   content.style.color = style.fill;
   content.style.fontSize = style.fontSize;
+  // dom-html: vendor — KaTeX returns an HTML string; there is no React tree to build
   content.innerHTML = html;
   overlay.append(content);
   text.after(overlay);
@@ -85,6 +86,7 @@ function typesetTextLeaves(host: Node, render: Typeset): void {
     if (!html) continue;
     const span = host.ownerDocument!.createElement('span');
     span.dataset.vizMath = '';
+    // dom-html: vendor — same KaTeX output, injected as a leaf span
     span.innerHTML = html;
     item.replaceWith(span);
   }

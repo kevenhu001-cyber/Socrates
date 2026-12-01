@@ -111,7 +111,30 @@ function analyse(file, text) {
   const scriptKind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind);
   const specifiers = [];
-  const dom = { lookups: 0, htmlWrites: 0 };
+  const dom = { lookups: 0, htmlWrites: 0, vendorWrites: 0 };
+  const lines = text.split('\n');
+  const marker = /dom-html:\s*vendor\s*[—–-]\s*\S/;
+  const usedMarkerLines = new Set();
+
+  /* A vendor boundary is a write whose value is HTML produced by a third-party
+     renderer (KaTeX, Mermaid) that has no DOM or React output. Those can never
+     reach zero, so they are marked with a reason and counted separately —
+     otherwise the ledger's completion target is unreachable and every session
+     can pick whichever number suits its conclusion. */
+  const isVendorWrite = (node) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
+    for (const index of [line, line - 1]) {
+      if (index < 0) continue;
+      if (!marker.test(lines[index] || '')) continue;
+      usedMarkerLines.add(index);
+      return true;
+    }
+    return false;
+  };
+  const countWrite = (node) => {
+    if (isVendorWrite(node)) dom.vendorWrites += 1;
+    else dom.htmlWrites += 1;
+  };
 
   const visit = (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -134,7 +157,7 @@ function analyse(file, text) {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const name = node.expression.name.text;
       if (name === 'getElementById') dom.lookups += 1;
-      else if (name === 'insertAdjacentHTML') dom.htmlWrites += 1;
+      else if (name === 'insertAdjacentHTML') countWrite(node);
     }
     if (
       ts.isBinaryExpression(node) &&
@@ -142,13 +165,24 @@ function analyse(file, text) {
       ts.isPropertyAccessExpression(node.left) &&
       node.left.name.text === 'innerHTML'
     ) {
-      dom.htmlWrites += 1;
+      countWrite(node);
     }
 
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { specifiers, dom };
+
+  const problems = [];
+  lines.forEach((line, index) => {
+    if (!line.includes('dom-html:')) return;
+    if (usedMarkerLines.has(index)) return;
+    problems.push(
+      marker.test(line)
+        ? `${rel(file)}:${index + 1}: dom-html marker is not attached to an innerHTML / insertAdjacentHTML write`
+        : `${rel(file)}:${index + 1}: dom-html marker needs a reason — "// dom-html: vendor — why this cannot be markup"`,
+    );
+  });
+  return { specifiers, dom, problems };
 }
 
 const importers = new Set();
@@ -157,11 +191,14 @@ let domLookups = 0;
 let domHtmlWrites = 0;
 const lookupFiles = new Map();
 const writeFiles = new Map();
+const vendorSites = [];
+const markerProblems = [];
 
 for (const file of files) {
   const text = readFileSync(file, 'utf8');
-  const { specifiers, dom } = analyse(file, text);
+  const { specifiers, dom, problems } = analyse(file, text);
   const fromLegacy = isLegacyFile(file);
+  markerProblems.push(...problems);
 
   if (!fromLegacy) {
     for (const specifier of specifiers) {
@@ -174,6 +211,7 @@ for (const file of files) {
     domHtmlWrites += dom.htmlWrites;
     if (dom.lookups) lookupFiles.set(file, dom.lookups);
     if (dom.htmlWrites) writeFiles.set(file, dom.htmlWrites);
+    if (dom.vendorWrites) vendorSites.push(`${rel(file)} ×${dom.vendorWrites}`);
   }
 }
 
@@ -208,7 +246,17 @@ if (REPORT) {
     console.log('\ngetElementById 最集中的文件：');
     for (const [file, count] of worstLookups) console.log(`- ${rel(file)}: ${count}`);
   }
+  if (vendorSites.length) {
+    console.log('\n已标记的供应商边界（第三方渲染器返回 HTML，不参与基线）：');
+    for (const site of vendorSites) console.log(`- ${site}`);
+  }
   process.exit(0);
+}
+
+if (markerProblems.length) {
+  console.error('dual-stack check FAILED: dom-html marker problems');
+  for (const problem of markerProblems) console.error(`  - ${problem}`);
+  process.exit(1);
 }
 
 if (UPDATE) {
