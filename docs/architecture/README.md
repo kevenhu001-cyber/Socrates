@@ -31,6 +31,8 @@ describe structures that no longer exist.
 - [`naming.md`](./naming.md) — the naming and file-layout rules: what
   `.store.ts` / `.service.ts` / `.bridge.ts` / `.impl.ts` mean, the canonical
   message and turn shapes, and the dialects that are forbidden in new code.
+- [`design-system.md`](./design-system.md) — the current SPA design language,
+  theme and token ownership, surface boundaries, and change workflow (Chinese).
 - [`ui-structure.md`](./ui-structure.md) — the frontend UI architecture in
   detail (Chinese): client responsibilities, the SPA entry point and
   dependency direction, React root lifecycle, the page-loading protocol,

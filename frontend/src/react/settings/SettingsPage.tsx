@@ -44,9 +44,7 @@ function SettingsPage() {
 
   useEffect(() => {
     if (!active) return;
-    const mobileBack = isMobileLayout()
-      ? body.current?.querySelector<HTMLElement>('#settingsMobileBack')
-      : null;
+    const mobileBack = isMobileLayout() ? shellHost('settingsMobileBack') : null;
     (mobileBack?.getClientRects().length ? mobileBack : shellHost('settingsTitle'))?.focus({
       preventScroll: true,
     });
@@ -94,6 +92,9 @@ function SettingsPage() {
   };
 
   const mobileIndex = mobile && !mobileDetail;
+  const mobileSectionTitle = getSettingsNavigation(preferences.label, section, '').categories.find(
+    (category) => category.key === section,
+  )?.name;
   const saveError = preferences.saveError ? (
     <p className="settings-save-error" role="status">
       {preferences.saveError}
@@ -105,7 +106,11 @@ function SettingsPage() {
       <div className="settings-page account-page-content" data-mobile-index={String(!mobileDetail)}>
         <AccountPageHeader
           titleId="settingsTitle"
-          title={preferences.label('设置', 'Settings')}
+          title={
+            mobile && mobileDetail
+              ? (mobileSectionTitle ?? preferences.label('设置', 'Settings'))
+              : preferences.label('设置', 'Settings')
+          }
           backLabel={
             mobile
               ? preferences.label('返回', 'Back')
@@ -121,6 +126,8 @@ function SettingsPage() {
               open={searchOpen || Boolean(query)}
               onToggle={toggleSearch}
             />
+          ) : mobile && mobileDetail ? (
+            <SettingsMobileBack label={preferences.label} onBack={backToIndex} />
           ) : null}
         </AccountPageHeader>
         <div className="settings-shell">
@@ -141,7 +148,6 @@ function SettingsPage() {
             role="region"
             aria-label={preferences.label('设置内容', 'Settings content')}
           >
-            <SettingsMobileBack label={preferences.label} onBack={backToIndex} />
             <SettingsPanes
               open={active}
               section={section}

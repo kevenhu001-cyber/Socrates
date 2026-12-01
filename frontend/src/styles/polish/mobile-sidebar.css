@@ -1138,3 +1138,16 @@
     display: none;
   }
 }
+
+@media (max-width: 768px) {
+  .app-shell .sidebar-header .sidebar-search-btn {
+    border: 1px solid var(--ui-border-subtle);
+    background: var(--ui-bg-raised);
+  }
+
+  .app-shell .recents-panel {
+    border-top: 1px solid var(--ui-border-subtle);
+    margin-top: var(--ui-space-md);
+    padding-top: var(--ui-space-sm);
+  }
+}

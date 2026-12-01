@@ -981,10 +981,34 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
 }
 
 @media (max-width: 768px) {
+  .settings-page[data-mobile-index='false'] .account-page-header > [data-slot='button'] {
+    display: none;
+  }
+  .settings-page[data-mobile-index='false'] .account-page-title {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .settings-page[data-mobile-index='false'] .account-page-actions {
+    grid-column: 1;
+    grid-row: 1;
+  }
   .settings-host .settings-mobile-back {
+    display: inline-grid;
+    place-items: center;
+    width: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
-    padding-inline: 0;
-    color: var(--ui-text-secondary);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-bg-raised);
+    color: var(--ui-text-primary);
+  }
+  .settings-page[data-mobile-index='false'] .settings-pane-header h2,
+  .settings-page[data-mobile-index='false'] .settings-pane-eyebrow {
+    display: none;
   }
   .settings-host .settings-pane-header {
     margin-block: var(--ui-space-xs) var(--ui-space-md);
@@ -1016,6 +1040,44 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
 
 .settings-page .settings-general [data-slot='select-trigger']:hover {
   background: var(--ui-bg-hover);
+}
+
+/* Phone settings use grouped surfaces, while desktop keeps its settings rail. */
+@media (max-width: 768px) {
+  .settings-page .settings-index-identity,
+  .settings-page .settings-index-group,
+  .settings-page .settings-index-appearance,
+  .settings-page .settings-general .settings-preference-fields {
+    overflow: hidden;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-lg);
+    background: var(--ui-bg-raised);
+  }
+
+  .settings-page .settings-index-group-label {
+    margin: var(--ui-space-md) var(--ui-space-md) var(--ui-space-xs);
+  }
+
+  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item {
+    border-top: 1px solid var(--ui-border-subtle);
+  }
+
+  .settings-page .settings-index-appearance {
+    border-radius: var(--ui-radius-lg);
+  }
+
+  .settings-page .settings-general .settings-preference-fields {
+    gap: 0;
+  }
+
+  .settings-page .settings-general .settings-choice {
+    padding: var(--ui-space-sm) var(--ui-space-md);
+  }
+
+  .settings-page .settings-general .settings-choice [data-slot='label'] {
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-regular);
+  }
 }
 
 /* The SDK Switch paints its track from --switch-track-color, but the app's

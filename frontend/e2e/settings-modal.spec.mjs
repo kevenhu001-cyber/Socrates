@@ -45,6 +45,8 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
     : undefined;
   await mockAuthedApp(page, { apiKeys, user, lang: hydrateSettings ? false : undefined });
+  // Vite source paths may contain /api/ but are not HTTP API calls.
+  await page.route('**/src/**', (route) => route.continue());
   await gotoAndSettle(page, '/');
   await login(page);
 });
@@ -308,7 +310,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(accountTab).toHaveClass(/settings-index-identity/);
   await expect(accountTab.locator('.settings-identity-avatar')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
-  await expect(overlay.locator('.settings-index-group').first()).toHaveCSS(
+  await expect(overlay.locator('.settings-index-group').first()).not.toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',
   );
@@ -1154,7 +1156,8 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await expect(themeOptions.locator('button:focus')).toHaveAttribute('aria-checked', 'true');
   await expect(overlay.locator('.settings-theme-preview')).toHaveCount(0);
   await overlay.locator('.settings-nav [data-section="general"]').click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toBeVisible();
+  await expect(overlay.locator('#settingsTitle')).toHaveText('General');
+  await expect(back).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

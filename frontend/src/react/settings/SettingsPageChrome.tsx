@@ -135,9 +135,9 @@ export function SettingsMobileBack({
       variant="ghost"
       className="settings-mobile-back"
       onClick={onBack}
+      aria-label={label('所有设置', 'All settings')}
     >
       <Icon name="chevronLeft" size={20} />
-      {label('所有设置', 'All settings')}
     </Button>
   );
 }

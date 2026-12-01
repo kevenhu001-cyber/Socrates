@@ -5,8 +5,8 @@
  * theme values (light/dark/accent) live in themes.css; this file owns
  * theme-independent product geometry and aliases to the generated foundation.
  *
- * Keep the names here aligned with src/legacy/tokens.ts so JS-driven and
- * CSS-driven values agree on the same vocabulary.
+ * Shared foundation values are generated from packages/theme; product
+ * geometry and aliases are maintained here.
  */
 
 @layer theme, base, components, utilities;
