@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
@@ -46,10 +47,7 @@ function SettingsPage() {
     const mobileBack = isMobileLayout()
       ? body.current?.querySelector<HTMLElement>('#settingsMobileBack')
       : null;
-    (mobileBack?.getClientRects().length
-      ? mobileBack
-      : document.getElementById('settingsTitle')
-    )?.focus({
+    (mobileBack?.getClientRects().length ? mobileBack : shellHost('settingsTitle'))?.focus({
       preventScroll: true,
     });
   }, [active]);
@@ -62,7 +60,7 @@ function SettingsPage() {
     if (body.current) body.current.scrollTop = 0;
     if (mobile) {
       window.requestAnimationFrame(() =>
-        document.getElementById('settingsMobileBack')?.focus({ preventScroll: true }),
+        shellHost('settingsMobileBack')?.focus({ preventScroll: true }),
       );
     }
   };
@@ -89,7 +87,7 @@ function SettingsPage() {
     const willOpen = !searchOpen && !query;
     setSearchOpen(willOpen);
     if (willOpen) {
-      window.requestAnimationFrame(() => document.getElementById('settingsSearchInput')?.focus());
+      window.requestAnimationFrame(() => shellHost('settingsSearchInput')?.focus());
     } else {
       changeQuery('');
     }
@@ -165,6 +163,6 @@ function SettingsPage() {
 }
 
 export function mountSettingsPage(): void {
-  const host = document.getElementById('settingsPage');
+  const host = shellHost('settingsPage');
   if (host) mountOwnedRoot(host, 'settings-page', <SettingsPage />);
 }

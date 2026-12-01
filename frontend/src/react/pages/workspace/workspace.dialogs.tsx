@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ReactElement, ReactNode } from 'react';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { apiFetch } from '../../../util/api/index.ts';
@@ -60,7 +61,7 @@ interface ProjectRunDetails {
 }
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
-  return document.getElementById(id) as T | null;
+  return shellHost(id) as T | null;
 }
 
 function toast(message: string): void {

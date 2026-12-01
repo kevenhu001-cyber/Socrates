@@ -3,6 +3,7 @@
  * app-local turn entries (askChatTurn, saveCurrentSession, resetApp)
  * resolve via window.* at call time to avoid circular imports.
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import {
   dispatchPatches,
   dispatchSession,
@@ -335,9 +336,9 @@ export function branchFromMessage(messageId: string, opts: { reExplain?: boolean
       publishReactChatRuntime({ type: 'state-synced', reason: 'branch-context-restored' });
       /* Clear the greeting/topic setup so the user sees the
          branched conversation immediately. */
-      const ts = document.getElementById('topicSetup');
+      const ts = shellHost('topicSetup');
       if (ts) ts.classList.add('hidden');
-      const cv = document.getElementById('chatView');
+      const cv = shellHost('chatView');
       if (cv) cv.classList.remove('hidden');
       /* P1.1 — when reExplain is set, append a follow-up message that
          prompts the model to re-explain the last assistant message from

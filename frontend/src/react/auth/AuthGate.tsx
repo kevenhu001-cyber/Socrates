@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import {
   useEffect,
   useSyncExternalStore,
@@ -100,7 +101,7 @@ function handleAuthLink(event: ReactMouseEvent<HTMLAnchorElement>, action: () =>
 export function AuthGate() {
   const focusRequest = useAuthUi((state) => state.focusRequest);
   useEffect(() => {
-    if (focusRequest) document.getElementById(focusRequest.id)?.focus();
+    if (focusRequest) shellHost(focusRequest.id)?.focus();
   }, [focusRequest]);
 
   const activeTab = useAuthUi((state) => state.activeTab);

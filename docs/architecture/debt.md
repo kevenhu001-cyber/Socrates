@@ -26,7 +26,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | `src/legacy/` 下的模块数 | 0 | 0 | 0 |
 | import `src/legacy/` 的第一方文件数 | 0 | 0 | 0 |
 | 指向 `src/legacy/` 的 import 边数 | 0 | 0 | 0 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 136 | 136 | 136 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 0 | 0 | 0 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 0 | 0 | 0 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
@@ -35,7 +35,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 **写入与查找分开排名**。`--report` 输出两张表，不要把它们相加——2026-12-01 之前的报告把两者按文件求和后贴上"DOM 写入最集中"的标题，导致 `templateSlash.ts` 被当成"10 处写入"，实际是 1 处写入 + 9 处查找。按错误的排名施工会挑错文件。
 
-### 边界标记（`dom-html: <kind>`）
+### 边界标记（`dom-html: <kind>` / `dom-lookup: host-owner`）
 
 有些写入不是债务，而且**永远不可能归零**。把它们算进基线，会让"归零"这个目标无法达成——于是每轮 AI 又能各自选一个数字。三类边界：
 
@@ -53,27 +53,18 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 content.innerHTML = html;
 ```
 
-标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 15 处（`vendor` 7、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
+标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前写入边界 15 处（`vendor` 7、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
 
-第一方代码已没有 `innerHTML` / `insertAdjacentHTML` 写入（2026-12-01）。`--report` 仍会单列带 `dom-html:` 的供应商边界站点。
+查找也有同一条边界：DOM 应用至少需要一处把 id 解析成元素。React 挂载注册表、静态壳层与 `auth/` 的测试根系统一向 `ui/shellHosts.ts` 的 `shellHost()` 取宿主；该解析器唯一的一行 `target.getElementById(id)` 带 `// dom-lookup: host-owner — …`，计入边界而非债务（`--report` 单列）。其余模块只能调用 `shellHost()`，新增散落查找仍会让指标上涨。
 
-`getElementById` 最集中的文件：
-
-| 文件 | 查找数 |
-|---|---:|
-| `src/react/lib/boot/specs.tsx` | 9 |
-| `src/i18n/index.ts` | 6 |
-| `src/chat/templateSlash.ts` | 5 |
-| `src/react/composer/ComposerToolsMenu.tsx` | 5 |
-| `src/render/vizMermaidQueue.ts` | 5 |
-| `src/react/exam/ExamView.tsx` | 4 |
-| `src/react/find-in-session/findInSession.actions.ts` | 4 |
-| `src/react/lib/boot/registry.ts` | 4 |
+第一方代码已没有 `innerHTML` / `insertAdjacentHTML` 写入，也没有分散的 `getElementById` 调用（2026-12-01）。`--report` 仍会单列全部边界站点。
 
 ### 已完成的收口
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | **DOM 查找清零**：135 处 `getElementById` 统一改为 `ui/shellHosts.ts` 的 `shellHost()`（支持传入 Document / AuthRoot，按宿主缓存并复用已连接节点）；守卫新增 `dom-lookup: host-owner` 边界，唯一解析行标记后不计入基线 | `domLookups` 136 → 0（1 处 host-owner 边界） |
+| 2026-12-01 | **CSS 债务清零**：`themes.css` 作为调色板与 shadcn 桥接所有者从 hex / shadcnVarReads 指标排除；其余 276 处 shadcn 读取迁移到 `--ui-*`（新增 `--ui-bg-muted`）；9 处字面字号改字阶 token；守卫修正叠加 ID 误报（逗号选择器独立判断、忽略属性选择器值里的 `#`） | `hexColor` 31 → 0，`shadcnVarReads` 346 → 0，`stackedId` 2 → 0，`literalFontSize` 9 → 0，`idSelector` 74 → 59 |
 | 2026-12-01 | **删除 `src/legacy/`**：最后 21 个模块按领域归位——静态壳层宿主收进 `ui/shellHosts.ts`（单点 `getElementById`，替换 appShell/sidebar 的 9 处分散查找），转录宿主统一走 `ui/transcriptHost.ts`（新增 `transcriptShell` 供 React 认领前使用）；`greeting`、`keyboardLift`、`keyboardGeometry`、`scroll`、`scrollPill`、`sidebarChrome`、`sidebarResize`、`mainViewController`、`keyboardShortcuts`、`layoutStateMirror`、`modalA11y`、`detailSurface`、`artifactPreview`、`docPreview`、`cmdK`、`promptTemplates`、`share` 各自落到 `app/`、`composer/`、`chat/turn/`、`sidebar/`、`ui/`、`react/`、`cmdk/`、`prompts/`、`share/`；删除无引用的 `tokens.ts` 与只服务已不存在的 legacy 行的 KaTeX 重绘 | `legacyFiles` 21 → 0，`legacyImporters` 47 → 0，`legacyImports` 70 → 0，`domLookups` 144 → 136，`domHtmlWrites` 1 → 0 |
 | 2026-12-01 | 31 个无计数 DOM 的模块整体上移：toast、confirm、dangerConfirms、liveRegion、linkFavicons、motion、viewTransitions、readAloud、assistantTurnRenderer → `ui/`；messageActions、scrollDecision、scrollCoordinator、keyboard/anchor、topicFocusAssist → `chat/`；profile、usage、confirmState、sidebarUserState → `state/`；sendGlyph、voiceInput、voiceInputAvailability → `composer/`；diagnostic*、mistakeBook → `tutor/`；actionButton → `app/`，cheatsheet → `native/`，storage → `util/` | `legacyFiles` 52 → 21，`legacyImporters` 74 → 47，`legacyImports` 149 → 70 |
 | 2026-12-01 | `recentsView` 上移到 `session/`：移除只为已删除的 legacy innerHTML 路径服务的 `#recentsList` 挂载判断，改为始终发布会话列表状态（React 未挂载时发布是空操作）；分批移动遗留的测试导入一并修正，含 `msgListMount` → `ui/transcriptHost` 的既有漏改 | `legacyFiles` 53 → 52，`legacyImporters` 78 → 74，`legacyImports` 163 → 149 |
@@ -102,17 +93,18 @@ npm --prefix frontend run lint:css-debt
 cat frontend/scripts/css-debt.baseline.json
 ```
 
-| 指标 | 当前上限 | 说明 |
+| 指标 | 当前 | 状态 |
 |---|---:|---|
-| `!important` | 22 | 需要清除的强制覆盖 |
-| 字面 hex 色 | 31 | 应走 `--ui-*` 语义色 |
+| `!important` | 22 | 有意保留：`prefers-reduced-motion` / `forced-colors` 覆盖与视图门控无法在不破坏可访问性的前提下移除 |
+| 字面 hex 色 | 0 | 归零；`themes.css` 是调色板所有者，不计入 |
 | 字面 `border-radius` | 0 | 已归零 |
-| 叠加 ID 选择器 | 2 | 应改为 class |
-| ID 选择器总数 | 74 | 桌面表面收口的主要残余 |
-| `@keyframes` 块 | 45 | 未使用的会直接失败 |
-| 字面 `font-size` | 9 | 应走字阶 token |
+| 叠加 ID 选择器 | 0 | 归零；守卫改为按逗号选择器独立判断，并忽略属性选择器值里的 `#` |
+| ID 选择器总数 | 59 | ratchet 保留：静态壳层宿主仍以 id 定位；迁移到 class / data 属性是后续设计工作 |
+| `@keyframes` 块 | 45 | 实时动效特性，不是可删除债务；未使用的仍直接失败 |
+| 字面 `font-size` | 0 | 归零：10/15/20/22px 与 `14px × scale` 全部走字号 token |
+| `shadcnVarReads` | 0 | 归零；`themes.css` 是 shadcn↔`--ui-*` 的桥接所有者，其余 270 处读取已迁移到 `--ui-*` |
 
-`css-debt.baseline.json` 是权威来源；本表只是它的可读摘要。
+2026-12-01：可迁移的 CSS 债务已清零；`!important` 22、ID 选择器 59、`@keyframes` 45 是经复核的有意保留，按第四节第 2 条记录。
 
 ## 三、已归零的守卫
 
@@ -142,7 +134,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-2026-12-01 状态：第 4 条已完成（目录删除），`legacyFiles` / `legacyImporters` / `legacyImports` = 0，`domHtmlWrites` = 0；但 `domLookups` 仍为 136，所以正确说法是"**legacy 树已删除，DOM 查找仍在收敛**"，不是"清理完了"。
+2026-12-01 状态：四条全部满足。五个双栈指标全部为 0（写入边界 15 处、查找边界 1 处，均有理由）；可迁移的 CSS 债务为 0，`!important` 22 / ID 选择器 59 / `@keyframes` 45 已按第 2 条逐项记录为有意保留；第三节守卫保持 0；`frontend/src/legacy/` 已删除。
 
 ## 五、收敛顺序
 

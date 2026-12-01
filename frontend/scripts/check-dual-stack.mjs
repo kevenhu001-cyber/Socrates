@@ -111,10 +111,12 @@ function analyse(file, text) {
   const scriptKind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind);
   const specifiers = [];
-  const dom = { lookups: 0, htmlWrites: 0, boundaries: {} };
+  const dom = { lookups: 0, htmlWrites: 0, boundaries: {}, lookupBoundaries: 0 };
   const lines = text.split('\n');
   const marker = /dom-html:\s*(vendor|parse|contenteditable|renderer)\s*[—–-]\s*\S/;
+  const lookupMarker = /dom-lookup:\s*host-owner\s*[—–-]\s*\S/;
   const usedMarkerLines = new Set();
+  const usedLookupMarkerLines = new Set();
 
   /* Some writes are not debt and can never reach zero:
        vendor          the value is HTML from a third-party renderer
@@ -142,6 +144,20 @@ function analyse(file, text) {
     if (kind) dom.boundaries[kind] = (dom.boundaries[kind] || 0) + 1;
     else dom.htmlWrites += 1;
   };
+  /* One host resolver must exist for a DOM app: React receives most hosts,
+     but the static shell still needs a single place that turns an id into an
+     element. Markers keep that owner explicit and reviewable without letting
+     scattered lookups hide behind the same exemption. */
+  const isHostOwnerLookup = (node) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
+    for (const index of [line, line - 1]) {
+      if (index < 0) continue;
+      if (!lookupMarker.test(lines[index] || '')) continue;
+      usedLookupMarkerLines.add(index);
+      return true;
+    }
+    return false;
+  };
 
   const visit = (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -163,8 +179,10 @@ function analyse(file, text) {
 
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const name = node.expression.name.text;
-      if (name === 'getElementById') dom.lookups += 1;
-      else if (name === 'insertAdjacentHTML') countWrite(node);
+      if (name === 'getElementById') {
+        if (isHostOwnerLookup(node)) dom.lookupBoundaries += 1;
+        else dom.lookups += 1;
+      } else if (name === 'insertAdjacentHTML') countWrite(node);
     }
     if (
       ts.isBinaryExpression(node) &&
@@ -187,6 +205,15 @@ function analyse(file, text) {
       marker.test(line)
         ? `${rel(file)}:${index + 1}: dom-html marker is not attached to an innerHTML / insertAdjacentHTML write`
         : `${rel(file)}:${index + 1}: dom-html marker needs a reason — "// dom-html: vendor — why this cannot be markup"`,
+    );
+  });
+  lines.forEach((line, index) => {
+    if (!line.includes('dom-lookup:')) return;
+    if (usedLookupMarkerLines.has(index)) return;
+    problems.push(
+      lookupMarker.test(line)
+        ? `${rel(file)}:${index + 1}: dom-lookup marker is not attached to a getElementById call`
+        : `${rel(file)}:${index + 1}: dom-lookup marker needs a reason — "// dom-lookup: host-owner — why this is the one resolver"`,
     );
   });
   return { specifiers, dom, problems };
@@ -221,6 +248,7 @@ for (const file of files) {
     for (const [kind, count] of Object.entries(dom.boundaries)) {
       boundarySites.push(`${kind}  ${rel(file)} ×${count}`);
     }
+    if (dom.lookupBoundaries) boundarySites.push(`lookup  ${rel(file)} ×${dom.lookupBoundaries}`);
   }
 }
 

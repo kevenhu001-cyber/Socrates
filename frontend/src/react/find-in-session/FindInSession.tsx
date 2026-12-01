@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, CompositionEvent, KeyboardEvent } from 'react';
@@ -31,7 +32,7 @@ export function FindInSession() {
   }, [snapshot.isOpen]);
 
   useEffect(() => {
-    containerRef.current = document.getElementById(FIND_BAR_ID);
+    containerRef.current = shellHost(FIND_BAR_ID);
   }, []);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export function FindInSession() {
      plugins, …) so it never floats over another page. */
   useEffect(() => {
     if (!snapshot.isOpen) return undefined;
-    const chatView = document.getElementById('chatView');
+    const chatView = shellHost('chatView');
     if (!chatView) return undefined;
     const sync = () => {
       if (chatView.classList.contains('hidden')) closeFindInSession(false);
@@ -167,7 +168,7 @@ export interface FindInSessionReactRootHandle {
  * Idempotent — a second call returns the existing handle.
  */
 export function hydrateFindInSession(): FindInSessionReactRootHandle | null {
-  const bar = document.getElementById(FIND_BAR_ID);
+  const bar = shellHost(FIND_BAR_ID);
   if (!bar) return null;
   // Keep the fixed search bar outside the main content stacking context.
   if (bar.parentElement !== document.body) document.body.appendChild(bar);

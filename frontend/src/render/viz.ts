@@ -29,6 +29,7 @@
  *   that works across all browsers under that sandbox.
  */
 
+import { shellHost } from '../ui/shellHosts.ts';
 import { transcriptHost } from '../ui/transcriptHost.ts';
 import { esc } from './text.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -242,7 +243,7 @@ export function processPendingViz(root?: ParentNode) {
   }
   const pending = takePendingViz();
   pending.forEach(function (item: { id: string }) {
-    const el = document.getElementById(item.id);
+    const el = shellHost(item.id);
     if (!el) return;
     /* A card adopted from the live registry already completed its
        handshake — re-registering would slap a loading handshake + 5s
@@ -440,7 +441,7 @@ function _markError(id: string, message: unknown) {
      a card that should be GC-able. */
   const entry = _pendingReady[id] || _vizCards[id];
   let card: HTMLElement | null | undefined = entry && entry.card;
-  if (!card) card = document.getElementById(id);
+  if (!card) card = shellHost(id);
   if (!card) {
     _dropErrorRegistry(id);
     return;
@@ -612,7 +613,7 @@ export function processPendingVizActions(root?: ParentNode) {
   }
   const pending = takePendingActions();
   pending.forEach(function (item) {
-    const card = document.getElementById(item && item.id);
+    const card = shellHost(item && item.id);
     if (!card) return;
     mountVizCardControls(card.querySelector('[data-viz-actions-root]'));
     const errorHosts = card.querySelectorAll('.viz-error [data-viz-error-actions-root]');

@@ -661,7 +661,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
        on every frame of the width animation. */
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     font-family: var(--font-sans);
     font-size: var(--ui-text-ui);
     line-height: var(--ui-text-ui-line);
@@ -698,7 +698,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     align-items: center;
     min-width: 0;
     border-radius: var(--ui-radius-row);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     font-family: var(--font-sans);
     white-space: nowrap;
   }
@@ -729,7 +729,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   }
   .app-shell .sidebar-close-btn:hover {
     background: var(--ui-bg-hover);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 
   /* ── Rows (primary nav, search, history) ─────────────────────────────── */
@@ -1038,14 +1038,14 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     height: var(--ui-control-sm);
     min-width: var(--ui-control-sm);
     border-radius: var(--ui-radius-control);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
   .app-shell .sidebar-footer .sidebar-footer-actions > button:hover {
     background: var(--ui-fill);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-footer .sidebar-footer-actions > button svg {
     width: var(--ui-icon-affordance);
@@ -1053,7 +1053,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   }
   [data-mode='light'] .sidebar-close-btn,
   [data-mode='light'] .sidebar-footer .sidebar-footer-actions > button {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 
   .app-shell .sidebar:not(.collapsed) .sidebar-project-nav {
@@ -1145,8 +1145,8 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     left: calc(100% + 10px);
     top: 50%;
     transform: translateY(-50%);
-    background: var(--popover);
-    color: var(--foreground);
+    background: var(--ui-bg-overlay);
+    color: var(--ui-text-primary);
     padding: var(--ui-tooltip-padding);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-tooltip-radius);
@@ -1274,7 +1274,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
 .app-shell .user-row .user-name {
   max-width: 100%;
   overflow: hidden;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);
   line-height: 17px;
@@ -1318,8 +1318,8 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   box-sizing: border-box;
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-radius-control);
-  background: var(--secondary);
-  color: var(--foreground);
+  background: var(--ui-bg-control);
+  color: var(--ui-text-primary);
   font: inherit;
   padding: 4px;
 }
@@ -1495,7 +1495,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar-close-btn {
     border-radius: var(--ui-radius-pill);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
       color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
@@ -1504,7 +1504,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar-close-btn:hover,
   .app-shell .sidebar-close-btn:focus-visible {
     background: var(--ui-bg-hover);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-close-btn:active {
     transform: scale(0.94);
@@ -1555,7 +1555,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
        a fill on hover, which made it hard to read as a text field at rest. */
     /* Border, radius and fill are owned by parity/sidebar.css. Keep
        geometry and palette single-sourced to satisfy surface ownership. */
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     box-shadow: none;
     transition:
       background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
@@ -1565,7 +1565,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar .sidebar-search:hover {
     border-color: var(--ui-border-default);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     box-shadow: none;
   }
   /* The pill carries the focus treatment for its bare input (the input has
@@ -1578,21 +1578,21 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar .sidebar-search:focus-within {
     border-color: var(--ui-border-strong);
     background: var(--ui-bg-surface);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar .sidebar-search svg {
     width: 16px;
     height: 16px;
     flex-basis: 16px;
-    color: var(--muted-foreground);
+    color: var(--ui-text-secondary);
     transition: color var(--ui-duration-hover) ease;
   }
   .app-shell .sidebar .sidebar-search:hover svg,
   .app-shell .sidebar .sidebar-search:focus-within svg {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-search input {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     font-size: var(--ui-text-ui);
   }
   .app-shell .sidebar-search input::placeholder {
@@ -1650,13 +1650,13 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar .recent-item {
     gap: 0;
     padding-inline: 10px;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) var(--ui-ease-apple, ease),
       color var(--ui-duration-hover) var(--ui-ease-apple, ease);
   }
   .app-shell .sidebar .recent-item-text {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     font-size: var(--ui-text-ui);
     line-height: var(--ui-text-ui-line);
     letter-spacing: -0.01em;
@@ -1665,12 +1665,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar .recent-item:hover,
   .app-shell .sidebar .recent-item:focus-within {
     background: var(--ui-fill);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar .recent-item.active,
   .app-shell .sidebar .recent-item[aria-current='true'] {
     background: var(--ui-bg-row-selected);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar .recent-item-actions {
     margin-inline-start: 4px;
@@ -1678,7 +1678,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar .recent-item-overflow {
     border-radius: var(--ui-radius-sm);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
@@ -1690,8 +1690,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     pointer-events: auto;
   }
   .app-shell .sidebar .recent-item-overflow:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
   }
 
   /* The footer is the last navigation row, not a separate card. Space is
@@ -1712,7 +1712,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     padding: 0 var(--ui-space-sm);
     justify-content: flex-start;
     border-radius: var(--ui-radius-row);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) var(--ui-ease-apple, ease),
       color var(--ui-duration-hover) var(--ui-ease-apple, ease);
@@ -1720,8 +1720,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar-account-trigger:hover,
   .app-shell .sidebar-account-trigger:focus-visible,
   .app-shell .sidebar-account-trigger[aria-expanded='true'] {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
   }
   .app-shell .user-row .user-avatar {
     flex-basis: 28px;
@@ -1765,7 +1765,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar-account-menu :is(button, a):hover {
     background: var(--ui-fill);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-account-menu svg {
     width: var(--ui-icon-affordance);

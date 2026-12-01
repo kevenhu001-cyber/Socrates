@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
@@ -85,7 +86,7 @@ function useNarrowPhone(): boolean {
 }
 
 function anchor(id: string): HTMLElement | null {
-  return document.getElementById(id);
+  return shellHost(id);
 }
 
 /* ── Left: sidebar toggle · model switcher · tutor pill · exam title ───── */
@@ -446,7 +447,7 @@ export function TopBar() {
 }
 
 export function mountTopBar(): boolean {
-  const host = document.getElementById('topBar');
+  const host = shellHost('topBar');
   if (!host) return false;
   mountOwnedRoot(host, 'top-bar', <TopBar />);
   return true;

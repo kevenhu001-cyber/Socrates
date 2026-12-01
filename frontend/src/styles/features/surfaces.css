@@ -21,7 +21,7 @@
 
 .app-shell .exam-view h1,
 .app-shell .modal-head h2 {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-weight: var(--ui-font-weight-medium);
   letter-spacing: -0.02em;
@@ -42,7 +42,7 @@
 .app-shell .connector-row:hover,
 .app-shell .library-row:hover,
 .app-shell .project-row:hover {
-  background: var(--accent);
+  background: var(--ui-bg-hover);
 }
 
 /* The React connector directory mounts straight into .plugins-panel. The
@@ -104,12 +104,12 @@
 
 /* Field labels follow the shadcn form grammar: 14px medium, sentence case. */
 .app-shell .workspace-field {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
 }
 .app-shell .workspace-field em {
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-regular);
 }
@@ -167,7 +167,7 @@
 .app-shell .visualization-header h3 {
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-semibold);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   margin: 0;

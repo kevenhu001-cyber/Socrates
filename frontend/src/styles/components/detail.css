@@ -113,21 +113,21 @@
   flex: 1;
   min-height: 0;
   border: 0;
-  background: var(--background);
+  background: var(--ui-bg-page);
 }
 .artifact-preview-fallback {
   display: grid;
   place-items: center;
   gap: var(--ui-space-md);
   padding: var(--ui-space-xl);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
 }
 .artifact-preview-fallback svg {
   width: 24px;
   height: 24px;
 }
 .artifact-preview-fallback a {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 .library-detail-content .library-file-preview-text {
   max-height: none;

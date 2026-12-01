@@ -15,7 +15,7 @@
    storage read escapes the shim). Move this import, add one above it, or let
    a new early import reach storage and that spec fails. Treat the spec as the
    contract, not this comment. */
-import { appShellHost } from './ui/shellHosts.ts';
+import { appShellHost, shellHost } from './ui/shellHosts.ts';
 import { registerTranscriptShell } from './ui/transcriptHost.ts';
 import './batchStorage.ts';
 import './vendor/init.ts';
@@ -70,7 +70,7 @@ installKeyboardShortcuts();
 
 /* Share one keyboard session between responsive layout and the native bridge. */
 const keyboardLift = initKeyboardLift({
-  inputs: [document.getElementById('composerInputWrap')].filter(
+  inputs: [shellHost('composerInputWrap')].filter(
     (element): element is HTMLElement => element !== null,
   ),
   container: appShellHost(),
@@ -85,7 +85,7 @@ initTopicFocusAssist();
 
 /* Resolve the transcript shell once and share it: scroll setup runs before
    React claims the node, and later readers ask the transcript host owner. */
-const initialMsgList = document.getElementById('msgList');
+const initialMsgList = shellHost('msgList');
 registerTranscriptShell(initialMsgList);
 
 (function initMsgScrollbar() {

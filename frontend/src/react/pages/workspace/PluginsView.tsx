@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PluginDetailView } from './PluginDetailView';
 import { PluginDirectory, ConnectorMark, dedupePlugins } from './PluginDirectory';
@@ -18,7 +19,7 @@ function PluginsView({
   const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
   const directoryScroll = useRef(0);
   useLayoutEffect(() => {
-    const panel = document.getElementById('pluginsPanel');
+    const panel = shellHost('pluginsPanel');
     if (panel) panel.scrollTop = selectedPluginId ? 0 : directoryScroll.current;
   }, [selectedPluginId]);
   const catalog = useMemo(() => dedupePlugins(plugins), [plugins]);
@@ -47,7 +48,7 @@ function PluginsView({
           openConnectorAvailable={openConnectorAvailable}
           dispatch={dispatch}
           onSelectPlugin={(id) => {
-            directoryScroll.current = document.getElementById('pluginsPanel')?.scrollTop ?? 0;
+            directoryScroll.current = shellHost('pluginsPanel')?.scrollTop ?? 0;
             setSelectedPluginId(id);
           }}
         />

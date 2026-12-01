@@ -283,30 +283,32 @@ function countMetric(re, text) {
  * not styling, it is winning a cascade fight by brute force. Each new one
  * makes the next legitimate rule harder to place, which is how
  * The retired restore/ layer accumulated 21 of them. The count is ratcheted exactly
- * like the other metrics so it can only shrink. */
+ * like the other metrics so it can only shrink.
+ *
+ * Each comma-separated selector is judged on its own: `#topicSetup` once in
+ * three different selectors is not a stack, and `#` inside an attribute
+ * selector value (`[href^='#citation-']`) is not an id selector at all. */
+function stripAttributeSelectors(selector) {
+  return selector.replace(/\[[^\]]*\]/g, '');
+}
+
 function countStackedIdSelectors(text) {
   let n = 0;
-  let selectorStart = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '}') {
-      selectorStart = i + 1;
-      continue;
-    }
-    if (text[i] !== '{') continue;
-    const ids = text.slice(selectorStart, i).match(/#[A-Za-z][A-Za-z0-9_-]*/g);
-    selectorStart = i + 1;
-    if (!ids) continue;
-    const counts = new Map();
-    for (const raw of ids) {
-      const id = raw.slice(1);
-      counts.set(id, (counts.get(id) || 0) + 1);
-    }
-    for (const count of counts.values()) {
-      if (count >= 3) {
-        n += 1;
-        break;
+  try {
+    postcss.parse(text).walkRules((rule) => {
+      for (const selector of rule.selectors) {
+        const counts = new Map();
+        for (const match of stripAttributeSelectors(selector).matchAll(/#[A-Za-z][\w-]*/g)) {
+          counts.set(match[0], (counts.get(match[0]) || 0) + 1);
+        }
+        if ([...counts.values()].some((count) => count >= 3)) {
+          n += 1;
+          break;
+        }
       }
-    }
+    });
+  } catch {
+    return 0;
   }
   return n;
 }
@@ -314,12 +316,15 @@ function countStackedIdSelectors(text) {
 /* Every `#id` occurrence in a selector, not just repeated ones. IDs are valid
  * DOM hooks (tests, JS mounts) but styling through them makes every later
  * rule fight specificity. The migration direction is a stable class or data
- * attribute on the same host; this counter makes that movement visible. */
+ * attribute on the same host; this counter makes that movement visible.
+ * Attribute-selector values such as `[href^='#citation-']` are not ids. */
 function countIdSelectors(text) {
   try {
     let n = 0;
     postcss.parse(text).walkRules((rule) => {
-      n += (rule.selector.match(/#[A-Za-z][A-Za-z0-9_-]*/g) || []).length;
+      for (const selector of rule.selectors) {
+        n += (stripAttributeSelectors(selector).match(/#[A-Za-z][A-Za-z0-9_-]*/g) || []).length;
+      }
     });
     return n;
   } catch {
@@ -571,6 +576,10 @@ function collectCounts() {
     if (GENERATED_TOKEN_FILES.has(rel)) continue;
     const css = stripComments(readFileSync(file, 'utf8'));
     for (const [metric, matcher] of Object.entries(METRICS)) {
+      /* themes.css is the sole palette owner and the sanctioned shadcn
+         bridge: its literal colours and shadcn reads are the source of
+         truth every other sheet projects from, not debt to migrate. */
+      if ((metric === 'hexColor' || metric === 'shadcnVarReads') && rel === 'themes.css') continue;
       totals[metric] += typeof matcher === 'function' ? matcher(css) : countMetric(matcher, css);
     }
   }

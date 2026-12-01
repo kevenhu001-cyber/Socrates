@@ -121,8 +121,8 @@ html[data-show-grid='false'] .main-bg {
 .app-shell .main,
 .app-shell .main-bg,
 .app-shell .main-content {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--ui-bg-page);
+  color: var(--ui-text-primary);
 }
 
 .app-shell .main-bg {
@@ -179,7 +179,7 @@ html[data-show-grid='true'] .app-shell .main-bg {
     display: block;
     animation: none;
     padding: 0;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     /* No font-family here on purpose. One face is declared once in
      themes.css (--font-sans); a second family here only made the shell look
      like it had two typefaces. */

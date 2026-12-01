@@ -126,6 +126,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * steps too, so they carry a fixed relationship to the surfaces they
    * sit on instead of drifting with a percentage mix. */
   --ui-bg-page: var(--background);
+  --ui-bg-muted: var(--muted);
   --ui-bg-rail: var(--sidebar);
   --ui-bg-panel: var(--geist-gray-200);
   --ui-bg-elevated: var(--geist-gray-300);
@@ -329,6 +330,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * background-100 → background-200 → gray-100. The surface-ladder guard
    * accepts the shared paper through the baseline's `paperCanvas` policy. */
   --ui-bg-page: var(--background);
+  --ui-bg-muted: var(--muted);
   --ui-bg-rail: var(--sidebar);
   --ui-bg-panel: var(--geist-gray-100);
   --ui-bg-elevated: var(--geist-background-100);
@@ -589,6 +591,7 @@ html[data-theme='philosophy'][data-mode='light'] {
   --border: rgba(120, 100, 80, 0.14);
   --sidebar: rgb(240 236 225);
   --ui-bg-page: var(--background);
+  --ui-bg-muted: var(--muted);
   --ui-bg-rail: var(--sidebar);
   --ui-bg-sidebar: var(--ui-bg-rail);
   --ui-bg-panel: rgb(232 227 214);
@@ -647,6 +650,7 @@ html[data-theme='philosophy'][data-mode='dark'] {
   --border: rgba(230, 215, 190, 0.12);
   --sidebar: rgb(24 23 21);
   --ui-bg-page: var(--background);
+  --ui-bg-muted: var(--muted);
   --ui-bg-rail: var(--sidebar);
   --ui-bg-sidebar: var(--ui-bg-rail);
   --ui-bg-panel: rgb(32 30 27);

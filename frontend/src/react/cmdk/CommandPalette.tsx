@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef } from 'react';
 import type { Root } from 'react-dom/client';
 import { cn } from 'cn';
@@ -137,7 +138,7 @@ export function unmountCmdK(): void {
  */
 export function hydrateCmdKOverlay(): CmdKReactRootHandle | null {
   mountCmdK();
-  const overlay = document.getElementById(OVERLAY_ID);
+  const overlay = shellHost(OVERLAY_ID);
   if (!overlay) return null;
   return {
     overlay,

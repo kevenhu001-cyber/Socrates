@@ -1334,7 +1334,7 @@
    double the page frame's own gutter. Migrated from restore/chatgpt-parity.css. */
 body.workspace-active .app-shell .main-page:not(.creation-panel) {
   padding: 0;
-  background: var(--background);
+  background: var(--ui-bg-page);
 }
 
 /* The plugin directory is a fixed-chrome page: keep the main scroll host from

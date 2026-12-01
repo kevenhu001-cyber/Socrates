@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { t } from '../../../i18n/index';
 import { reportSwallow } from '../../../util/reportSwallow';
 import { hasOwnedRoot } from './ownedRoot';
@@ -16,7 +17,7 @@ export function loadPage(
   load: () => Promise<PageMount>,
   afterMount?: () => void | Promise<void>,
 ): Promise<boolean> {
-  const host = document.getElementById(hostId);
+  const host = shellHost(hostId);
   if (!host) return Promise.resolve(false);
   let state = pages.get(host);
   if (!state) {
@@ -24,7 +25,7 @@ export function loadPage(
     pages.set(host, state);
   }
   const current = state;
-  const isCurrentHost = () => document.getElementById(hostId) === host;
+  const isCurrentHost = () => shellHost(hostId) === host;
   if (!current.pending) {
     if (!current.loaded) {
       host.classList.remove('visually-hidden');

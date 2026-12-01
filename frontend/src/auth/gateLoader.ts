@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import { retryImport } from '../util/retryImport.ts';
 import { showMountRecovery } from '../react/ui/mountRecovery';
 import { i18n } from '../ui/legacyI18n.ts';
@@ -9,7 +10,7 @@ const recoveries = new WeakMap<HTMLElement, () => void>();
 /** The gate's state lives outside React. Only visitors who need account
  * access download its view; retain a usable native retry surface if loading fails. */
 export function requestAuthGateMount(): void {
-  const host = document.getElementById('authGate');
+  const host = shellHost('authGate');
   if (!host || host.dataset.authGateReady === 'true' || pending.has(host)) return;
   recoveries.get(host)?.();
   recoveries.delete(host);
@@ -22,7 +23,7 @@ export function requestAuthGateMount(): void {
 
   void retryImport(() => import('../react/auth/authGateHost.tsx'))
     .then(({ mountAuthGate }) => {
-      if (host.isConnected && document.getElementById('authGate') === host) mountAuthGate();
+      if (host.isConnected && shellHost('authGate') === host) mountAuthGate();
     })
     .catch((error: unknown) => {
       reportSwallow(error, 'auth/gate.load');

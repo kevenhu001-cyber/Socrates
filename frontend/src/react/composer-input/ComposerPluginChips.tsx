@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
@@ -101,7 +102,7 @@ function ComposerPluginChips({ surface }: { surface: ComposerSurface }) {
   const visiblePlugins = plugins.slice(0, 4);
   const hiddenCount = Math.max(0, plugins.length - visiblePlugins.length);
   const openTools = () => {
-    const trigger = document.getElementById('composerToolsBtn');
+    const trigger = shellHost('composerToolsBtn');
     if (trigger) toggleComposerTools(trigger, surface);
   };
 

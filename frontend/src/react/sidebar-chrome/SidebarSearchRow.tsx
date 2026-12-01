@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
@@ -51,7 +52,7 @@ export function SidebarSearchRow() {
   };
   const dismissSearch = () => {
     setSidebarSearchOpen(false);
-    const trigger = document.getElementById('sidebarSearchBtn');
+    const trigger = shellHost('sidebarSearchBtn');
     if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
   };
   useEffect(() => {

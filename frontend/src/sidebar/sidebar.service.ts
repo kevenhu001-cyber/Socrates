@@ -1,4 +1,4 @@
-import { sidebarHost } from '../ui/shellHosts.ts';
+import { sidebarHost, shellHost } from '../ui/shellHosts.ts';
 import {
   bumpRecentsVersion,
   setSidebarOpen,
@@ -124,7 +124,7 @@ export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = 
     sidebar.classList.toggle('collapsed', !open);
     sidebar.inert = mobile && !open;
   }
-  document.getElementById('sidebarBackdrop')?.classList.toggle('show', mobile && open);
+  shellHost('sidebarBackdrop')?.classList.toggle('show', mobile && open);
   setSidebarOpen(open);
   if (opts.persist) {
     try {
@@ -164,7 +164,7 @@ export function toggleSidebar(): void {
   } else if (keyboardOpening) {
     requestAnimationFrame(() => {
       if (isMobileViewport() && useSidebarStore.getState().isOpen) {
-        document.getElementById('sidebarCloseBtn')?.focus({ preventScroll: true });
+        shellHost('sidebarCloseBtn')?.focus({ preventScroll: true });
       }
     });
   }
@@ -189,7 +189,7 @@ export function dismissSidebarOnMobile(): boolean {
   if (!closeSidebarOnMobile()) return false;
   requestAnimationFrame(() => {
     if (isMobileViewport() && !useSidebarStore.getState().isOpen) {
-      document.getElementById('sidebarOpenBtn')?.focus({ preventScroll: true });
+      shellHost('sidebarOpenBtn')?.focus({ preventScroll: true });
     }
   });
   return true;

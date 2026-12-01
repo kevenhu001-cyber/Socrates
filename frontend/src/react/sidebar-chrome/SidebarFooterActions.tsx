@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -120,10 +121,7 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) return;
-      if (
-        popoverRef.current?.contains(target) ||
-        document.getElementById('displayPrefsBtn')?.contains(target)
-      )
+      if (popoverRef.current?.contains(target) || shellHost('displayPrefsBtn')?.contains(target))
         return;
       onClose();
     };
@@ -134,7 +132,7 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
   useLayoutEffect(() => {
     if (!open) return;
     const popover = popoverRef.current;
-    const trigger = document.getElementById('displayPrefsBtn');
+    const trigger = shellHost('displayPrefsBtn');
     if (!popover || !(trigger instanceof HTMLElement)) return;
 
     const rect = restingRect(trigger);

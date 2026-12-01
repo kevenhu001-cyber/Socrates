@@ -1,4 +1,4 @@
-import { appShellHost } from '../../ui/shellHosts.ts';
+import { appShellHost, shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/Button';
@@ -13,15 +13,12 @@ let mounted = false;
 
 export function mountSourcesPanel(): void {
   if (mounted) return;
-  const host = document.getElementById('sourcesPanel');
+  const host = shellHost('sourcesPanel');
   if (!host) return;
   /* The host and its backdrop are static shell markup so the panel can occupy
      the transcript's second grid column; hand them in rather than looking the
      same ids up again from inside the component. */
-  rootSlot.mount(
-    host,
-    <SourcesPanel host={host} backdrop={document.getElementById('sourcesBackdrop')} />,
-  );
+  rootSlot.mount(host, <SourcesPanel host={host} backdrop={shellHost('sourcesBackdrop')} />);
   mounted = true;
 }
 

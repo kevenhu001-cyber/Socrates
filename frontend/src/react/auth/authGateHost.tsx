@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { flushSync } from 'react-dom';
 import { mountOwnedRoot, type OwnedRootHandle } from '../lib/boot/ownedRoot';
 import { applyLegacyI18n } from '../../ui/legacyI18n.ts';
@@ -15,7 +16,7 @@ let gateHost: HTMLElement | null = null;
  * replay it after React has mounted the elements that carry translation keys.
  */
 export function mountAuthGate(): OwnedRootHandle | null {
-  const host = document.getElementById('authGate');
+  const host = shellHost('authGate');
   if (!host) return null;
   if (gateHost !== host) unmountAuthGate();
   if (!gateRoot) {

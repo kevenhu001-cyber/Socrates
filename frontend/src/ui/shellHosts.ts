@@ -11,15 +11,19 @@
  * it is still connected; a replaced shell is re-resolved.
  */
 
-const hosts = new WeakMap<Document, Map<string, HTMLElement>>();
+/** The Document surface host resolution needs; `auth/shell.ts` passes a
+ * DOM-like test root through here instead of resolving ids itself. */
+type HostDocument = Pick<Document, 'getElementById'>;
 
-function currentDocument(doc?: Document | null): Document | null {
+const hosts = new WeakMap<HostDocument, Map<string, HTMLElement>>();
+
+function currentDocument(doc?: HostDocument | null): HostDocument | null {
   if (doc) return doc;
   return typeof document !== 'undefined' ? document : null;
 }
 
 /** The element with `id` under `doc`, or null before the shell renders it. */
-export function shellHost(id: string, doc?: Document | null): HTMLElement | null {
+export function shellHost(id: string, doc?: HostDocument | null): HTMLElement | null {
   const target = currentDocument(doc);
   if (!target) return null;
   let byId = hosts.get(target);
@@ -29,16 +33,17 @@ export function shellHost(id: string, doc?: Document | null): HTMLElement | null
   }
   const cached = byId.get(id);
   if (cached?.isConnected) return cached;
+  // dom-lookup: host-owner — the single resolver all shell readers share
   const element = target.getElementById(id);
   if (element) byId.set(id, element);
   else byId.delete(id);
   return element;
 }
 
-export function appShellHost(doc?: Document | null): HTMLElement | null {
+export function appShellHost(doc?: HostDocument | null): HTMLElement | null {
   return shellHost('appShell', doc);
 }
 
-export function sidebarHost(doc?: Document | null): HTMLElement | null {
+export function sidebarHost(doc?: HostDocument | null): HTMLElement | null {
   return shellHost('sidebar', doc);
 }

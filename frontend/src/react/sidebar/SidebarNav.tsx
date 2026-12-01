@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { Fragment, useEffect, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
@@ -208,7 +209,7 @@ export interface SidebarNavHandle {
  * React reads active destination state from the typed navigation store.
  */
 export function mountSidebarNav(): SidebarNavHandle | null {
-  const nav = document.getElementById(NAV_ID);
+  const nav = shellHost(NAV_ID);
   if (!nav) return null;
   return { nav, ...mountOwnedRoot(nav, 'sidebar-nav', <SidebarNav />) };
 }

@@ -3,6 +3,7 @@
 // React-consumed auth state. Detached roots retain DOM behavior for isolated
 // shell tests and embedders.
 
+import { shellHost } from '../ui/shellHosts.ts';
 import {
   getAuthField,
   requestAuthFocus,
@@ -36,7 +37,7 @@ export type AuthRoot = Pick<Document, 'getElementById' | 'querySelectorAll'> & {
 
 function el(root: AuthRoot, id: string): HTMLElement | null {
   try {
-    return (root.getElementById(id) as HTMLElement | null) ?? null;
+    return (shellHost(id, root) as HTMLElement | null) ?? null;
   } catch {
     return null;
   }

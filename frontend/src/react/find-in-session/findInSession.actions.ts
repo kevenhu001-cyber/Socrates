@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { installFindInSessionBridge, getFindInSessionSnapshot } from './find.bridge';
 import { runHighlightQuery, navigateNext, navigatePrev, closeHighlights } from './findHighlight';
 import { FIND_BAR_ID, FIND_INPUT_ID } from './findInSession.constants';
@@ -18,22 +19,20 @@ export function openFindInSession(): void {
   if (!isFindOpen()) {
     const focused = document.activeElement;
     returnFocus =
-      focused instanceof HTMLElement && focused !== document.body
-        ? focused
-        : document.getElementById('findBtn');
+      focused instanceof HTMLElement && focused !== document.body ? focused : shellHost('findBtn');
     publishFind({ isOpen: true, query: '', matchCount: 0, activeIndex: -1 });
   }
   /* Reveal and focus synchronously, inside the click gesture: mobile
      browsers only raise the soft keyboard for a focus() that happens
      during the user activation, not in a later effect tick. */
-  document.getElementById(FIND_BAR_ID)?.classList.remove('hidden');
-  const input = document.getElementById(FIND_INPUT_ID) as HTMLInputElement | null;
+  shellHost(FIND_BAR_ID)?.classList.remove('hidden');
+  const input = shellHost(FIND_INPUT_ID) as HTMLInputElement | null;
   input?.focus({ preventScroll: true });
   input?.select();
 }
 
 export function closeFindInSession(restoreFocus = true): void {
-  const bar = document.getElementById(FIND_BAR_ID);
+  const bar = shellHost(FIND_BAR_ID);
   const shouldRestore = restoreFocus && bar?.contains(document.activeElement);
   closeHighlights();
   bar?.classList.add('hidden');

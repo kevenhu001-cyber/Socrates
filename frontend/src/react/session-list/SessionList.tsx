@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/v3/button';
@@ -166,7 +167,7 @@ const LIST_ID = 'recentsList';
 
 /** Mount React into the empty legacy-owned session-list host. Idempotent. */
 export function mountSessionList(): void {
-  const container = document.getElementById(LIST_ID);
+  const container = shellHost(LIST_ID);
   if (!container) return;
   mountOwnedRoot(
     container,

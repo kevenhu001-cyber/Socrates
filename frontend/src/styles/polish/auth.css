@@ -77,7 +77,7 @@ html[data-boot-state='auth'] .boot-loading {
   padding-inline: max(var(--ui-space-lg), env(safe-area-inset-left, 0px))
     max(var(--ui-space-lg), env(safe-area-inset-right, 0px));
   background: var(--ui-bg-page);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-family: var(--font-sans);
 }
 
@@ -103,7 +103,7 @@ html[data-boot-state='auth'] .boot-loading {
   justify-content: center;
   gap: var(--ui-space-sm);
   margin-bottom: var(--ui-space-xxl);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-lg);
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.02em;
@@ -111,7 +111,7 @@ html[data-boot-state='auth'] .boot-loading {
 
 .auth-gate .auth-title {
   margin: 0 0 var(--ui-space-lg);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-2xl);
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.025em;
@@ -142,7 +142,7 @@ html[data-boot-state='auth'] .boot-loading {
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: transparent;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   white-space: normal;
 }
@@ -153,7 +153,7 @@ html[data-boot-state='auth'] .boot-loading {
 
 .auth-gate .auth-tab.active {
   background: var(--ui-bg-surface);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   box-shadow: var(--ui-elevation-ring);
 }
 
@@ -174,7 +174,7 @@ html[data-boot-state='auth'] .boot-loading {
 
 .auth-gate .auth-label {
   margin: var(--ui-space-xxs) 0 0;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
   letter-spacing: 0;
@@ -191,7 +191,7 @@ html[data-boot-state='auth'] .boot-loading {
   border: 1px solid var(--ui-border-strong);
   border-radius: var(--ui-input-radius);
   background: transparent;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: max(1rem, var(--ui-font-size-md));
   box-shadow: none;
 }
@@ -238,12 +238,12 @@ html[data-boot-state='auth'] .boot-loading {
 }
 
 .auth-gate .auth-btn.primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--ui-accent-strong);
+  color: var(--ui-on-accent);
 }
 
 .auth-gate .auth-btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 88%, var(--ui-bg-page));
+  background: color-mix(in srgb, var(--ui-accent-strong) 88%, var(--ui-bg-page));
 }
 
 .auth-gate .auth-btn:disabled {
@@ -254,7 +254,7 @@ html[data-boot-state='auth'] .boot-loading {
 .auth-gate .auth-btn.secondary {
   border: 1px solid var(--ui-border-strong);
   background: transparent;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 
 .auth-gate .auth-btn.secondary:hover {
@@ -270,7 +270,7 @@ html[data-boot-state='auth'] .boot-loading {
   margin: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-hover);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 
 .auth-gate .auth-icon-warn {
@@ -319,7 +319,7 @@ html[data-boot-state='auth'] .boot-loading {
 }
 
 .auth-gate :is(.auth-foot a, .auth-inline-link, .auth-back-link) {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   text-decoration: none;
   cursor: pointer;
@@ -347,7 +347,7 @@ html[data-boot-state='auth'] .boot-loading {
 }
 
 .auth-gate .auth-error {
-  color: var(--destructive);
+  color: var(--ui-danger);
   font-size: var(--ui-font-size-xs);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -363,7 +363,7 @@ html[data-boot-state='auth'] .boot-loading {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   background: var(--ui-bg-raised);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   text-align: center;
 }

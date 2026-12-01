@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import type { SessionStartContext } from './input.ts';
 type TutorStartContext = SessionStartContext & { sessionId: string | null };
 import {
@@ -108,7 +109,7 @@ function cancelDiagnostic() {
       .catch((error) => reportSwallow(error, 'chat/sessionBootstrap.deleteSession.recentsChain'));
   }
 
-  const diagnosticView = document.getElementById('diagnosticView');
+  const diagnosticView = shellHost('diagnosticView');
   if (diagnosticView) clearDiagnosticScreen();
   activateMainView('topicSetup', document);
   clearComposerPlugins('topic');
@@ -117,7 +118,7 @@ function cancelDiagnostic() {
 }
 
 function renderDiagnosticFailure(fallbackError: unknown) {
-  if (!document.getElementById('diagnosticView')) return;
+  if (!shellHost('diagnosticView')) return;
   const reason = callBridge.getSnapshot().lastCallError || fallbackError || '';
   showDiagnosticError(String(reason));
 }

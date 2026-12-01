@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
 import { useEffect, useReducer, useSyncExternalStore } from 'react';
@@ -70,7 +71,7 @@ export interface RecentsChipsHandle {
  * renderer reads the ownership registry so the two never fight.
  */
 export function hydrateRecentsFilterChips(): RecentsChipsHandle | null {
-  const target = document.getElementById(TARGET_ID);
+  const target = shellHost(TARGET_ID);
   if (!target) return null;
   return {
     target,

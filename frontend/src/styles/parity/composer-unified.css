@@ -50,7 +50,7 @@
   border-radius: var(--ui-radius-card);
   background: transparent;
   box-shadow: none;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 /* One ring contract for both themes: transparent at rest in dark (the fill
    is the edge), a hairline in light, and the same strong hairline on focus. */
@@ -203,7 +203,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-regular);
@@ -259,7 +259,7 @@
   margin: 0.35em 0;
   padding-left: 10px;
   border-left: 2px solid var(--ui-border-subtle);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
 }
 .app-shell .composer-shell .rich-composer-editor pre {
   margin: 0.4em 0;
@@ -319,7 +319,7 @@
 }
 .app-shell .composer-shell .composer-plugin-chip-fallback {
   background: var(--ui-bg-raised);
-  font-size: 10px;
+  font-size: var(--ui-font-size-caption);
 }
 .app-shell .composer-shell .composer-plugin-chip-remove svg {
   width: 14px;

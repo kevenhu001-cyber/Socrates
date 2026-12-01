@@ -6,6 +6,7 @@
  * the bootstrap sequence (required roots first, global React roots last).
  */
 
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { StrictMode } from 'react';
 import { hydrateOwnedRoot, mountOwnedRoot } from './ownedRoot';
 
@@ -41,10 +42,10 @@ function ensureBodyChild(doc: Document, id: string): HTMLElement {
 }
 
 function ensureWorkflowHost(doc: Document): HTMLElement | null {
-  let host = doc.getElementById('workflowLayerReactRoot');
+  let host = shellHost('workflowLayerReactRoot', doc);
   if (host) return host;
-  const chatView = doc.getElementById('chatView');
-  const chatInputBar = doc.getElementById('chatInputBar');
+  const chatView = shellHost('chatView', doc);
+  const chatInputBar = shellHost('chatInputBar', doc);
   if (!chatView || !chatInputBar) return null;
   host = doc.createElement('div');
   host.id = 'workflowLayerReactRoot';
@@ -169,7 +170,7 @@ function composerShellSpec(
       }, 300);
       try {
         const { ComposerShell } = await retryImport(() => import('../../composer-input'));
-        if (document.getElementById('composerInputWrap') !== host) {
+        if (shellHost('composerInputWrap') !== host) {
           releaseBasicComposer(host);
           return false;
         }
@@ -206,7 +207,7 @@ export function mountRegistryList(): MountSpec[] {
       mount: (host) =>
         retryImport(() => import('../../message-list/MessageList')).then(({ mountMessageList }) => {
           // A read-only shared transcript intentionally retains its own owner.
-          return document.getElementById('msgList') === host && mountMessageList().root !== null;
+          return shellHost('msgList') === host && mountMessageList().root !== null;
         }),
     },
     {
@@ -229,7 +230,7 @@ export function mountRegistryList(): MountSpec[] {
       label: 'sidebar-nav',
       mount: (host) =>
         retryImport(() => import('../../sidebar/SidebarNav')).then(({ mountSidebarNav }) => {
-          return document.getElementById('sidebarNav') === host && mountSidebarNav();
+          return shellHost('sidebarNav') === host && mountSidebarNav();
         }),
     },
     chrome('sidebarSearchRow', 'sidebar-search-row', () =>
@@ -251,7 +252,7 @@ export function mountRegistryList(): MountSpec[] {
       label: 'top-bar',
       mount: (host) =>
         retryImport(() => import('../../topbar/TopBar')).then(({ mountTopBar }) => {
-          return document.getElementById('topBar') === host && mountTopBar();
+          return shellHost('topBar') === host && mountTopBar();
         }),
     },
     {
@@ -278,7 +279,7 @@ export function mountRegistryList(): MountSpec[] {
       label: 'sidebar-chrome',
       mount: (host) =>
         import('../../sidebar-chrome/mount').then(({ mountSidebarChrome }) => {
-          if (document.getElementById('sidebarHeader') !== host) return false;
+          if (shellHost('sidebarHeader') !== host) return false;
           mountSidebarChrome();
         }),
     },
@@ -294,7 +295,7 @@ export function mountRegistryList(): MountSpec[] {
       label: 'session-list',
       mount: (host) =>
         import('../../session-list').then(({ mountSessionList }) => {
-          if (document.getElementById('recentsList') !== host) return false;
+          if (shellHost('recentsList') !== host) return false;
           mountSessionList();
         }),
     },

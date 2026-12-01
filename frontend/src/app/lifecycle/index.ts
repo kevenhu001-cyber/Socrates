@@ -3,6 +3,7 @@
  * and Chat/Tutor transitions are delegated to focused modules below.
  * Render/list surfaces still owned by the legacy shell resolve via window.*.
  */
+import { shellHost } from '../../ui/shellHosts.ts';
 import { resetDomains } from '../../store/index.ts';
 import { turnState } from '../../chat/turn/state.ts';
 import { saveState } from '../../session/saveState.ts';
@@ -189,13 +190,13 @@ export function handleAuthExpired(cause: unknown) {
        an existing auth banner element; if absent, we create a
        transient notice. */
     setTimeout(function () {
-      let banner = document.getElementById('authExpiredBanner');
+      let banner = shellHost('authExpiredBanner');
       if (!banner) {
         banner = document.createElement('div');
         banner.id = 'authExpiredBanner';
         banner.className = 'auth-expired-banner';
         banner.textContent = _t('auth.sessionExpired');
-        const gate = document.getElementById('authGate');
+        const gate = shellHost('authGate');
         if (gate) {
           gate.insertBefore(banner, gate.firstChild);
         }

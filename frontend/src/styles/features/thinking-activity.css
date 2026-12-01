@@ -101,13 +101,13 @@
 /* Compatibility aliases resolve to the sole theme palette. */
 :root {
   --tool-activity-border: var(--ui-border-subtle);
-  --tool-activity-text: var(--foreground);
-  --tool-activity-row: var(--muted-foreground);
-  --tool-activity-row-hover: var(--foreground);
+  --tool-activity-text: var(--ui-text-primary);
+  --tool-activity-row: var(--ui-text-secondary);
+  --tool-activity-row-hover: var(--ui-text-primary);
   --tool-activity-focus: var(--ui-border-strong);
   --tool-activity-code-bg: var(--ui-bg-raised);
-  --tool-activity-danger: var(--destructive);
-  --tool-activity-danger-bg: color-mix(in srgb, var(--destructive) 8%, var(--background));
+  --tool-activity-danger: var(--ui-danger);
+  --tool-activity-danger-bg: color-mix(in srgb, var(--ui-danger) 8%, var(--ui-bg-page));
 }
 
 /* Terminal state: a neutral, compact surface; semantic color is confined
@@ -123,7 +123,7 @@
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-raised);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   line-height: var(--ui-text-ui-line);
 }
@@ -131,7 +131,7 @@
   flex: 0 0 20px;
   width: 20px;
   height: 20px;
-  color: var(--destructive);
+  color: var(--ui-danger);
   margin-top: 1px;
 }
 .msg-status-copy {
@@ -145,7 +145,7 @@
   font-size: var(--ui-font-size-sm);
   line-height: 1.4;
   font-weight: var(--ui-font-weight-semibold);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 .msg-error-text {
   flex: 1 1 auto;
@@ -176,8 +176,8 @@
   padding: 0 12px;
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-pill);
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--ui-bg-page);
+  color: var(--ui-text-primary);
   font: inherit;
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);

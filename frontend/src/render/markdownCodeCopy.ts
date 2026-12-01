@@ -1,4 +1,5 @@
 /* Mount and release React controls for Markdown code-block headers. */
+import { shellHost } from '../ui/shellHosts.ts';
 import { createElement } from 'react';
 import { createRootGroup } from '../react/lib/boot/ownedRoot';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -103,7 +104,7 @@ export function installCodeBlockCopy(): void {
        querySelectorAll per added node. The document-wide pass below stays
        as the one-time initial wire for restored history. The body fallback
        preserves the old behavior if the host is ever absent. */
-    const host = document.getElementById('msgList');
+    const host = shellHost('msgList');
     observer.observe(host ?? document.body, { childList: true, subtree: true });
     wireCodeBlockActions(document);
   };

@@ -1,4 +1,4 @@
-import { appShellHost } from '../../ui/shellHosts.ts';
+import { appShellHost, shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/Button';
@@ -15,8 +15,8 @@ let mounted = false;
  * transcript's second grid column without remounting the shell. They are
  * handed to the component instead of being looked up again inside it. */
 function ensureThoughtsHost(): { host: HTMLElement; backdrop: HTMLElement } | null {
-  let host = document.getElementById('thoughtsPanel');
-  let backdrop = document.getElementById('thoughtsBackdrop');
+  let host = shellHost('thoughtsPanel');
+  let backdrop = shellHost('thoughtsBackdrop');
   const parent = document.querySelector('main.main') || document.body;
   if (!parent) return null;
   if (!host) {

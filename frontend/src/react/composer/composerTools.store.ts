@@ -1,5 +1,6 @@
 /** React hooks and action routing for the composer tools menu. */
 
+import { shellHost } from '../../ui/shellHosts.ts';
 import {
   getComposerToolsSnapshot as readComposerToolsSnapshot,
   publishComposerToolsState,
@@ -127,7 +128,7 @@ export function useComposerToolsDispatch(): {
          never leave the menu open behind the camera or file chooser. */
       closeComposerTools();
       if (action === 'model' || action === 'reasoningEffort') {
-        const trigger = snap.triggerId ? document.getElementById(snap.triggerId) : null;
+        const trigger = snap.triggerId ? shellHost(snap.triggerId) : null;
         if (trigger) {
           openChatConfiguration(trigger, action === 'reasoningEffort' ? 'effort' : 'main');
         }

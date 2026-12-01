@@ -1,8 +1,9 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import { prefersReducedMotion } from '../ui/motion/index.ts';
 import { examBridge } from '../store/index.ts';
 
 export function examNavCurrentIdx() {
-  const container = document.getElementById('examQuestionsContainer');
+  const container = shellHost('examQuestionsContainer');
   if (!container) return 0;
   const cards = container.querySelectorAll('[data-exam-q]');
   if (!cards.length) return 0;
@@ -21,8 +22,7 @@ export function examNavCurrentIdx() {
 
 export function examNavJump(index: string | number) {
   const card =
-    document.getElementById('examQ' + index) ||
-    document.querySelector('[data-exam-q="' + index + '"]');
+    shellHost('examQ' + index) || document.querySelector('[data-exam-q="' + index + '"]');
   if (!card) return;
   card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 }

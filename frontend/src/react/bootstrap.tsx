@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import {
   configureMountRegistry,
   runMountRegistry,
@@ -65,7 +66,7 @@ export function bootstrapReactCompatibilityRuntime(): void {
   registerSlashPaletteView();
   publishReactChatRuntime({ type: 'state-synced', reason: 'react-bootstrap' });
   for (const id of ['newReplyPill', 'composerInputWrap']) {
-    if (!document.getElementById(id)) throw new Error(`React mount target "#${id}" was not found.`);
+    if (!shellHost(id)) throw new Error(`React mount target "#${id}" was not found.`);
   }
   configureMountRegistry(mountRegistryList());
   /* The app shell is hidden until authBoot resolves. Running the full

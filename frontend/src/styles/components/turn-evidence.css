@@ -76,7 +76,7 @@
 .app-shell .msg-list .turn-evidence a[href^='#socrates-citation-']:focus-visible,
 .turn-evidence a[href^='#socrates-citation-']:hover,
 .turn-evidence a[href^='#socrates-citation-']:focus-visible {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   background: var(--ui-bg-pill-selected);
   text-decoration: none;
 }
@@ -91,8 +91,8 @@
   padding: var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-bubble);
-  background: var(--popover);
-  color: var(--foreground);
+  background: var(--ui-bg-overlay);
+  color: var(--ui-text-primary);
   box-shadow: var(--ui-shadow-popover);
   font-size: var(--ui-font-size-sm);
   outline: none;
@@ -137,7 +137,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-xxs);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-weight: var(--ui-font-weight-semibold);
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -158,7 +158,7 @@
 .turn-source-preview p,
 .turn-sources p {
   margin: var(--ui-space-xs) 0 0;
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-normal);
   display: -webkit-box;
@@ -175,7 +175,7 @@
   padding-inline: var(--ui-space-sm);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-pill);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   background: transparent;
   font: inherit;
   font-size: var(--ui-font-size-sm);
@@ -187,14 +187,14 @@
     border-color 160ms ease;
 }
 .turn-sources:hover {
-  border-color: var(--border);
-  color: var(--foreground);
-  background: var(--accent);
+  border-color: var(--ui-border-default);
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-hover);
 }
 .turn-sources.is-active {
-  border-color: var(--border);
-  color: var(--foreground);
-  background: var(--accent);
+  border-color: var(--ui-border-default);
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-hover);
 }
 .turn-sources-icon {
   flex: 0 0 auto;
@@ -226,11 +226,11 @@
   height: 20px;
   flex: none;
   overflow: hidden;
-  border: 1px solid var(--background);
+  border: 1px solid var(--ui-bg-page);
   border-radius: 50%;
   background: var(--ui-bg-raised);
   color: var(--ui-text-secondary);
-  font-size: 10px;
+  font-size: var(--ui-font-size-caption);
   line-height: 1;
 }
 .turn-sources-mark + .turn-sources-mark {

@@ -1,4 +1,5 @@
 /* Viewport-gated, frame-budgeted Mermaid rendering queue. */
+import { shellHost } from '../ui/shellHosts.ts';
 import { ensureMermaid } from '../vendor/lazy.ts';
 import { esc } from './text.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -66,7 +67,7 @@ const _mermaidInFlight: Record<
 > = Object.create(null);
 
 function renderMermaidFallback(item: MermaidItem): void {
-  const el = document.getElementById(item.id);
+  const el = shellHost(item.id);
   if (!el) return;
   const body = el.querySelector('.viz-body');
   if (!body) return;
@@ -221,7 +222,7 @@ function _holdMermaidUntilVisible(item: MermaidItem, el: Element): boolean {
 }
 
 function findMermaidCard(id: string): { el: HTMLElement; body: HTMLElement } | null {
-  const el = document.getElementById(id);
+  const el = shellHost(id);
   if (!el) return null;
   const body = el.querySelector<HTMLElement>('.viz-body');
   return body ? { el, body } : null;
@@ -306,7 +307,7 @@ function applyMermaidTheme(): void {
 }
 
 function renderPendingMermaidItem(item: MermaidItem): void {
-  const liveEl = document.getElementById(item.id);
+  const liveEl = shellHost(item.id);
   /* A card reclaimed from the live-card registry is already rendered —
      re-rendering it would flash its SVG away and back. */
   if (liveEl && liveEl.getAttribute('data-viz-state') !== 'loading') return;
@@ -335,7 +336,7 @@ function renderPendingMermaidItem(item: MermaidItem): void {
 }
 
 function holdOffscreenMermaidItem(item: MermaidItem): boolean {
-  const el = item ? document.getElementById(item.id) : null;
+  const el = item ? shellHost(item.id) : null;
   return Boolean(el && !_mermaidCardIsNearViewport(el) && _holdMermaidUntilVisible(item, el));
 }
 
@@ -345,7 +346,7 @@ function drainNextMermaidItem(counts: {
   missing: number;
 }): boolean {
   const item = _pendingMermaid[0] as MermaidItem;
-  if (!document.getElementById(item.id)) {
+  if (!shellHost(item.id)) {
     _pendingMermaid.shift();
     _pendingMermaid.push(item);
     return ++counts.missing < MERMAID_GATE_SCAN_MAX;

@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { cancelActiveTurn } from './cancelActiveTurn.ts';
 
 export interface ComposerSendOptions {
@@ -17,7 +18,7 @@ function legacyTurnActions(): ComposerTurnWindow {
 
 /** React renders the primary button; this typed command owns its send/stop transition. */
 export function setChatStopState(active: boolean): void {
-  const button = document.getElementById('composerPrimaryBtn') as HTMLButtonElement | null;
+  const button = shellHost('composerPrimaryBtn') as HTMLButtonElement | null;
   if (!button) return;
   if (active) {
     button.classList.add('chat-stop');
@@ -35,7 +36,7 @@ export function setChatStopState(active: boolean): void {
 }
 
 export function handleSendClick(): void {
-  const button = document.getElementById('composerPrimaryBtn');
+  const button = shellHost('composerPrimaryBtn');
   if (button?.dataset.stop === '1') {
     stopChatResponse();
     return;

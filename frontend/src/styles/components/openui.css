@@ -10,7 +10,7 @@
   --iui-canvas: var(--ui-bg-surface);
   --iui-surface: var(--ui-bg-raised);
   --iui-surface-strong: var(--ui-bg-control);
-  --iui-border: var(--border);
+  --iui-border: var(--ui-border-default);
   --iui-info: var(--ui-info);
   --iui-success: var(--ui-success);
   --iui-warning: var(--ui-warning);
@@ -296,8 +296,8 @@
   color: inherit;
 }
 .intui-openui .is-selected {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--ui-accent-strong);
+  color: var(--ui-on-accent);
   border-color: transparent;
 }
 .intui-openui .iui-radio-group {
@@ -472,8 +472,8 @@
   padding: var(--ui-space-xs) var(--ui-space-sm);
   border: var(--iui-hairline) solid var(--iui-border);
   border-radius: var(--ui-radius-md);
-  background: var(--popover, var(--iui-canvas));
-  color: var(--popover-foreground, var(--iui-ink));
+  background: var(--ui-bg-overlay, var(--iui-canvas));
+  color: var(--ui-text-primary, var(--iui-ink));
   pointer-events: none;
   font-size: var(--ui-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -695,8 +695,8 @@
 }
 .intui-openui .iui-calculator .iui-calculator-equals {
   grid-column: span 2;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--ui-accent-strong);
+  color: var(--ui-on-accent);
 }
 
 /* A streamed program never drops below the skeleton it replaced. */

@@ -33,7 +33,7 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   background: var(--ui-bg-surface);
-  font-size: 22px;
+  font-size: var(--ui-font-size-xl);
 }
 .app-shell .creation-site-banner strong,
 .app-shell .creation-site-banner small {
@@ -314,7 +314,7 @@
   border-radius: var(--ui-radius-md);
   color: var(--ui-text-primary);
   background: transparent;
-  font-size: 20px;
+  font-size: var(--ui-font-size-xl);
   cursor: pointer;
 }
 .app-shell .creation-image-reference button:hover {
@@ -358,7 +358,7 @@
   border-radius: var(--ui-radius-md);
   color: var(--ui-text-primary);
   background: transparent;
-  font-size: 22px;
+  font-size: var(--ui-font-size-xl);
   cursor: pointer;
 }
 .creation-editor header button:hover {
@@ -471,7 +471,7 @@
 .app-shell .sites-panel .creation-sites-table .creation-row-actions > button {
   min-width: var(--ui-control-sm);
   min-height: var(--ui-control-sm);
-  font-size: 20px;
+  font-size: var(--ui-font-size-xl);
 }
 
 @media (max-width: 768px) {

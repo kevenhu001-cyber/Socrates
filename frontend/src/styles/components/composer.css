@@ -269,7 +269,7 @@
   box-sizing: border-box;
   padding-inline: var(--ui-mobile-page-gutter);
   padding-bottom: var(--ui-safe-bottom);
-  background: linear-gradient(to bottom, transparent, var(--background) 24px);
+  background: linear-gradient(to bottom, transparent, var(--ui-bg-page) 24px);
 }
 
 @media (min-width: 769px) {

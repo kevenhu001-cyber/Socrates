@@ -1,9 +1,10 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ChangeEvent } from 'react';
 import { NativeControl } from '../../ui/NativeControl';
 import { uploadLibraryFiles } from './workspace.service';
 
 export function triggerLibraryUpload(): void {
-  document.getElementById('libraryUploadInput')?.click();
+  shellHost('libraryUploadInput')?.click();
 }
 
 export function LibraryUploadInput() {

@@ -8,7 +8,7 @@
    in cascade old→new order, so every historical tie keeps its winner. */
 @media (max-width: 768px) {
   .app-shell .sidebar {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 }
 
@@ -26,7 +26,7 @@
 
 @media (max-width: 768px) {
   .app-shell .sidebar-header .icon-btn:hover {
-    background: var(--accent);
+    background: var(--ui-bg-hover);
   }
 }
 
@@ -62,7 +62,7 @@
 @media (max-width: 768px) {
   .app-shell .recent-item:hover,
   .app-shell .recent-item.active {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 }
 
@@ -153,7 +153,7 @@
   .app-shell .sidebar-nav-btn {
     /* Reference drawer renders nav labels and glyphs at primary brightness,
      same as the session titles below them. */
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-fast) ease,
       color var(--ui-duration-fast) ease;
@@ -162,15 +162,15 @@
 
 @media (max-width: 768px) {
   .app-shell .sidebar-nav-btn:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
   }
 }
 
 @media (max-width: 768px) {
   .app-shell .sidebar-nav-btn.active {
     background: var(--ui-bg-surface);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 }
 
@@ -218,8 +218,8 @@
 
 @media (max-width: 768px) {
   .app-shell .sidebar-search input {
-    color: var(--foreground);
-    background: color-mix(in srgb, var(--foreground) 1%, transparent);
+    color: var(--ui-text-primary);
+    background: color-mix(in srgb, var(--ui-text-primary) 1%, transparent);
   }
 }
 
@@ -266,7 +266,7 @@
      clear WCAG AA on the light sidebar rail, and keep its 12px size. The phone
      drawer used to drop to 11px here while the desktop rail stayed at 12px,
      so the same "Today" group header changed size with the viewport. */
-    color: var(--muted-foreground);
+    color: var(--ui-text-secondary);
     font-size: var(--ui-font-size-xxs);
     font-weight: var(--ui-font-weight-medium);
     letter-spacing: 0.04em;
@@ -302,7 +302,7 @@
   /* Reference drawer titles sit at primary brightness; keep the pinned
    accent intact by scoping the raise to non-pinned rows. */
   .app-shell .recent-item:not(.pinned) .recent-item-text {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 }
 
@@ -354,14 +354,14 @@
 @media (max-width: 768px) {
   .app-shell .sidebar-footer .icon-btn {
     border-radius: var(--ui-radius-control, 8px);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
 }
 
 @media (max-width: 768px) {
   .app-shell .sidebar-footer .icon-btn:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--ui-bg-hover);
+    color: var(--ui-text-primary);
   }
 }
 
@@ -382,12 +382,12 @@
     gap: 12px;
     padding: 36px 24px;
     text-align: center;
-    color: var(--muted-foreground);
+    color: var(--ui-text-secondary);
     font-size: var(--ui-font-size-xs);
     line-height: 20px;
   }
   .app-shell .recents-empty-text a {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -445,7 +445,7 @@
   }
   .app-shell .sidebar-logo > span {
     display: inline-block;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-semibold);
     line-height: 28px;
@@ -453,7 +453,7 @@
   }
   .app-shell .sidebar-header [data-sidebar-action] {
     position: relative;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-header [data-sidebar-action]::before {
     content: '';
@@ -473,7 +473,7 @@
   .app-shell .sidebar-header .sidebar-search-btn svg {
     width: 20px;
     height: 20px;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-header .sidebar-close-btn {
     border-radius: var(--ui-radius-pill);
@@ -542,7 +542,7 @@
     border: 0;
     border-radius: var(--ui-radius-sidebar-row);
     background: transparent;
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     cursor: pointer;
     transition:
       background-color var(--ui-duration-hover) ease,
@@ -553,7 +553,7 @@
     height: var(--ui-icon-affordance);
   }
   .app-shell .sidebar-project-create:hover {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
     background: var(--ui-fill);
   }
   .app-shell .sidebar-project-create:active {
@@ -602,10 +602,10 @@
     font-weight: var(--ui-font-weight-medium);
     line-height: 20px;
     letter-spacing: 0;
-    color: var(--muted-foreground);
+    color: var(--ui-text-secondary);
   }
   .app-shell .recents-head-btn {
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .sidebar-nav-sep {
     display: none;
@@ -665,12 +665,12 @@
   .app-shell .recent-item-overflow:is(:hover, [aria-expanded='true']),
   .app-shell .recent-item-pin-toggle:hover {
     background: var(--ui-fill);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .recent-item-overflow:is(:active, .is-pressed),
   .app-shell .recent-item-pin-toggle:active {
     background: var(--ui-fill-pressed);
-    color: var(--foreground);
+    color: var(--ui-text-primary);
   }
   .app-shell .recent-item.active {
     background: var(--ui-bg-row-selected);

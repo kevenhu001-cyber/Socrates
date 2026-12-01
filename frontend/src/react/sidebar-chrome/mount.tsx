@@ -2,6 +2,7 @@
    they render under a single React root: the footer is portaled into its
    own static host element. One reconciliation tree, two DOM hosts. */
 
+import { shellHost } from '../../ui/shellHosts.ts';
 import { createPortal } from 'react-dom';
 
 import { clearHostMounted, markHostMountedBy } from '../lib/boot/ownership';
@@ -19,10 +20,10 @@ let portalHosts: {
 } | null = null;
 
 export function mountSidebarChrome(): void {
-  const headHost = document.getElementById('sidebarHeader');
-  const footHost = document.getElementById('sidebarUserRow');
+  const headHost = shellHost('sidebarHeader');
+  const footHost = shellHost('sidebarUserRow');
   const recentsHost = document.querySelector<HTMLElement>('#sidebar .recents-top .recents-header');
-  const railHost = document.getElementById('sidebarMobileRailRoot');
+  const railHost = shellHost('sidebarMobileRailRoot');
   if (!headHost || !footHost) {
     rootSlot.destroy();
     portalHosts = null;
@@ -30,7 +31,9 @@ export function mountSidebarChrome(): void {
   }
   if (
     portalHosts &&
-    (portalHosts.footer !== footHost || portalHosts.recents !== recentsHost || portalHosts.rail !== railHost)
+    (portalHosts.footer !== footHost ||
+      portalHosts.recents !== recentsHost ||
+      portalHosts.rail !== railHost)
   )
     rootSlot.destroy();
   portalHosts = { footer: footHost, recents: recentsHost, rail: railHost };

@@ -357,7 +357,7 @@
     height: 0;
     margin: 24px 0;
     border: 0;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--ui-border-default);
   }
   .app-shell
     .msg-list
@@ -529,7 +529,7 @@
     background: var(--ui-bg-code);
     color: var(--ui-text-primary);
     font-family: var(--font-mono);
-    font-size: calc(14px * var(--app-type-scale));
+    font-size: var(--ui-font-size-sm);
     line-height: 1.5;
   }
   .app-shell .msg-list .msg-body .code-block-header + pre {
@@ -556,7 +556,7 @@
     margin: 0 0 16px;
     border: 0;
     border-collapse: collapse;
-    font-size: calc(14px * var(--app-type-scale));
+    font-size: var(--ui-font-size-sm);
     line-height: 1.5;
   }
   .app-shell .msg-list .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
@@ -1157,14 +1157,14 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .msg-toast {
   border-radius: var(--ui-radius-lg);
   border-color: var(--ui-border-subtle);
-  background: var(--popover);
+  background: var(--ui-bg-overlay);
   color: var(--ui-text-primary);
   box-shadow: var(--ui-shadow-toast);
 }
 .msg-toast.msg-toast-error {
-  border-color: color-mix(in srgb, var(--destructive) 40%, transparent);
-  background: color-mix(in srgb, var(--destructive) 10%, var(--popover));
-  color: var(--destructive);
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-bg-overlay));
+  color: var(--ui-danger);
 }
 
 /* Tool rows, group headers and the technical-details toggle are owned by

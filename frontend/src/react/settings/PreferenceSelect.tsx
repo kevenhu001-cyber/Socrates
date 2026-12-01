@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef } from 'react';
 import { SettingsRow } from '../layout/SettingsRow';
 import { Select } from '@openai/apps-sdk-ui/components/Select';
@@ -28,7 +29,7 @@ export function PreferenceSelect({
      and expose the style hook the settings CSS expects on the element the
      user actually focuses. */
   useEffect(() => {
-    const trigger = document.getElementById(id)?.closest<HTMLElement>('[role="button"]');
+    const trigger = shellHost(id)?.closest<HTMLElement>('[role="button"]');
     if (!trigger) return;
     triggerRef.current = trigger;
     trigger.setAttribute('aria-label', label);

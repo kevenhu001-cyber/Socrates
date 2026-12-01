@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorBoundary } from '../../ErrorBoundary';
@@ -73,7 +74,7 @@ export function createMountContainer(label: string) {
       async mount(host) {
         const Component = await load();
         const doc = host.ownerDocument;
-        if (doc.getElementById(hostId) !== host || !hostIsMountedBy(host, ownership)) return false;
+        if (shellHost(hostId, doc) !== host || !hostIsMountedBy(host, ownership)) return false;
         const container = getContainer(doc);
         // createRoot used to replace any static shell fallback on first render.
         // A portal appends to its target, so clear the fallback before adoption.
@@ -87,7 +88,7 @@ export function createMountContainer(label: string) {
 
 /** Ensure a body-level container exists for portals/dialog roots. */
 export function ensureBodyContainer(id: string, doc: Document = document): HTMLElement {
-  let host = doc.getElementById(id);
+  let host = shellHost(id, doc);
   if (!host) {
     host = doc.createElement('div');
     host.id = id;

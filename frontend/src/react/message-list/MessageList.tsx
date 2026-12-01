@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import type { Root } from 'react-dom/client';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
@@ -178,7 +179,7 @@ const sharedRootSlot = createRootSlot('shared-msg-list');
 
 /** Mount React rows without replacing the transcript shell or a shared view. */
 export function mountMessageList(): { root: Root | null } {
-  const container = document.getElementById(MSG_LIST_ID);
+  const container = shellHost(MSG_LIST_ID);
   if (!container) {
     rootSlot.destroy();
     return { root: null };
@@ -197,7 +198,7 @@ export function mountMessageList(): { root: Root | null } {
 
 /** React owns public shared transcripts too; their rows omit live actions. */
 export function mountSharedMessageList(): { root: Root | null } {
-  const container = document.getElementById(MSG_LIST_ID);
+  const container = shellHost(MSG_LIST_ID);
   if (!container) {
     sharedRootSlot.destroy();
     return { root: null };
@@ -215,7 +216,7 @@ export function mountSharedMessageList(): { root: Root | null } {
 }
 
 registerSharedMessageListRestorer((host) => {
-  if (document.getElementById(MSG_LIST_ID) !== host) return;
+  if (shellHost(MSG_LIST_ID) !== host) return;
   sharedRootSlot.destroy();
   mountMessageList();
 });

@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
@@ -35,7 +36,7 @@ function useComposerToolsPositionEffect(
 ) {
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    const trigger = triggerId ? document.getElementById(triggerId) : null;
+    const trigger = triggerId ? shellHost(triggerId) : null;
     if (!isOpen || !menu || !trigger) return undefined;
 
     let frame = 0;
@@ -83,13 +84,13 @@ function useComposerToolsDismissalEffect(
           : event.target instanceof Node
             ? event.target.parentElement
             : null;
-      const trigger = triggerId ? document.getElementById(triggerId) : null;
+      const trigger = triggerId ? shellHost(triggerId) : null;
       if (target && (menuRef.current?.contains(target) || trigger?.contains(target))) return;
       closeComposerTools();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
-      const trigger = triggerId ? document.getElementById(triggerId) : null;
+      const trigger = triggerId ? shellHost(triggerId) : null;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (back) back();
@@ -175,7 +176,7 @@ function ComposerToolsMenu() {
   const closeAndRestore = () => {
     closeComposerTools();
     if (!hasMobileComposerFocus() && snapshot.triggerId) {
-      document.getElementById(snapshot.triggerId)?.focus({ preventScroll: true });
+      shellHost(snapshot.triggerId)?.focus({ preventScroll: true });
     }
   };
   useComposerToolsDismissalEffect(
@@ -189,7 +190,7 @@ function ComposerToolsMenu() {
     const menu = menuRef.current;
     if (!menu || !snapshot.isOpen) return;
     menu.scrollTop = 0;
-    const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
+    const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
     const target =
       pendingFocus.current ??
       (trigger?.matches(':focus-visible')

@@ -8,6 +8,7 @@
  * already-rendered markdown/KaTeX/code DOM without re-rendering.
  */
 
+import { shellHost } from '../../ui/shellHosts.ts';
 import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { flushDeferredMessageRows, restoreDeferredMessageRows } from '../message-list/deferredRows';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
@@ -139,7 +140,7 @@ function revealMatch(match: HTMLElement): void {
   if (!list) return;
   const row = match.getBoundingClientRect();
   const viewport = list.getBoundingClientRect();
-  const findBar = document.getElementById('findBar')?.getBoundingClientRect();
+  const findBar = shellHost('findBar')?.getBoundingClientRect();
   const top = Math.max(viewport.top, findBar?.bottom ?? viewport.top);
   if (row.top >= top && row.bottom <= viewport.bottom) return;
 

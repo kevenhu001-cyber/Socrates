@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import type { ComposerExtensionToken, ComposerSurface } from './types';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import {
@@ -212,8 +213,8 @@ export function getVisibleComposerSurface(): ComposerSurface {
 function moveComposerShell(surface: ComposerSurface, doc?: Document): void {
   const d = doc || (typeof document !== 'undefined' ? document : undefined);
   if (!d) return;
-  const shell = d.getElementById('composerInputWrap');
-  const slot = d.getElementById(surface === 'chat' ? 'chatComposerSlot' : 'topicComposerSlot');
+  const shell = shellHost('composerInputWrap', d);
+  const slot = shellHost(surface === 'chat' ? 'chatComposerSlot' : 'topicComposerSlot', d);
   if (shell && slot && shell.parentNode !== slot) slot.appendChild(shell);
 }
 

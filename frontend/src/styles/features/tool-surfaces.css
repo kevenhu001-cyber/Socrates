@@ -255,21 +255,21 @@
 }
 [data-theme='socrates'][data-mode='dark'] {
   --tool-card-bg: var(--ui-bg-raised);
-  --tool-card-bg-hover: var(--accent);
-  --tool-card-bg-sunken: var(--background);
+  --tool-card-bg-hover: var(--ui-bg-hover);
+  --tool-card-bg-sunken: var(--ui-bg-page);
   --tool-card-surface: var(--ui-bg-surface);
   --tool-card-border: var(--ui-border-subtle);
-  --tool-card-border-strong: var(--border);
-  --tool-card-text: var(--foreground);
-  --tool-card-text-muted: var(--muted-foreground);
+  --tool-card-border-strong: var(--ui-border-default);
+  --tool-card-text: var(--ui-text-primary);
+  --tool-card-text-muted: var(--ui-text-secondary);
   --tool-card-text-subtle: var(--ui-text-tertiary);
   --tool-card-icon: var(--ui-text-tertiary);
-  --tool-card-icon-hover: var(--foreground);
+  --tool-card-icon-hover: var(--ui-text-primary);
   --tool-card-focus: var(--ui-border-strong);
   --tool-card-shadow: var(--ui-shadow-popover);
-  --tool-card-danger: var(--destructive);
-  --tool-card-danger-soft: color-mix(in srgb, var(--destructive) 12%, var(--background));
-  --tool-card-danger-soft-strong: color-mix(in srgb, var(--destructive) 22%, var(--background));
+  --tool-card-danger: var(--ui-danger);
+  --tool-card-danger-soft: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-bg-page));
+  --tool-card-danger-soft-strong: color-mix(in srgb, var(--ui-danger) 22%, var(--ui-bg-page));
 }
 
 /* Menus and card surfaces */
@@ -331,10 +331,10 @@
   display: inline-flex;
   align-items: center;
   padding: 1px 6px;
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
   border: 1px solid var(--tool-card-border);
   border-radius: var(--ui-radius-control);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-medium);
@@ -412,7 +412,7 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 /* Visuals embedded in prose use the text column directly. Tool output cards
    have a bounded surface, so their controls and caption belong to the result. */
@@ -520,7 +520,7 @@
 }
 .rn-tool-row button.tool-run-trigger:hover,
 .rn-tool-row button.tool-run-trigger:focus-visible {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 .tool-run-trigger .tool-run-label {
   flex: 1 1 auto;
@@ -599,7 +599,7 @@
   transition: color var(--ui-duration-fast) var(--ui-ease-out);
 }
 .tool-run-group-trigger:hover {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
 }
 .tool-run-group-trigger:focus-visible {
   outline: none;
@@ -654,7 +654,7 @@
 .rn-tool-row[data-error='1'] .tool-inline-tool-icon,
 .rn-tool-row[data-error='1'] .tool-run-label,
 .rn-tool-row[data-error='1'] .tool-run-state {
-  color: var(--destructive);
+  color: var(--ui-danger);
 }
 
 .tool-file-list {

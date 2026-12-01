@@ -1,13 +1,13 @@
 {
   "totals": {
     "important": 22,
-    "hexColor": 31,
+    "hexColor": 0,
     "literalRadius": 0,
-    "stackedId": 2,
-    "idSelector": 74,
+    "stackedId": 0,
+    "idSelector": 59,
     "keyframes": 45,
-    "literalFontSize": 9,
-    "shadcnVarReads": 350
+    "literalFontSize": 0,
+    "shadcnVarReads": 0
   },
   "generatedBy": "check-css-debt.mjs --update"
 }

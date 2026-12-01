@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { Button as UiButton } from '../ui/v3/button';
 import { PageShell } from '../layout/PageShell';
 import { t } from '../../i18n/index';
@@ -90,7 +91,7 @@ export function AdminPage() {
 const rootSlot = createRootSlot('admin-page');
 
 export function mountAdminPage(): void {
-  const container = document.getElementById('adminPanel');
+  const container = shellHost('adminPanel');
   if (!container) {
     rootSlot.destroy();
     return;

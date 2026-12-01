@@ -1,4 +1,4 @@
-import { sidebarHost } from '../ui/shellHosts.ts';
+import { sidebarHost, shellHost } from '../ui/shellHosts.ts';
 import { pushHomeRoute, pushWorkspaceRoute, workspaceForPath } from '../app/router.ts';
 import { activateMainView, getVisibleCoreView } from './mainViewController.ts';
 import { getActiveDestination, setActiveDestination } from './navigation.store.ts';
@@ -46,7 +46,7 @@ export function openNav(name: string, options?: { fromRoute?: boolean }): void {
 
   if (isPageDestination(destination)) {
     const coreView = getVisibleCoreView(document);
-    if (!document.getElementById(coreView)?.classList.contains('hidden')) homeReturnView = coreView;
+    if (!shellHost(coreView)?.classList.contains('hidden')) homeReturnView = coreView;
     if (!fromRoute) pushWorkspaceRoute(destination, isAccountPage(destination));
     setActiveNav(destination);
     activateMainView(DESTINATIONS[destination].host, document);

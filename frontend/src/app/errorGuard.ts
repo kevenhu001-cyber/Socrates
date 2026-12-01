@@ -2,6 +2,7 @@
  * Global error / unhandledrejection guard with correlation banner.
  * Zero-behavior-change lift; self-contained (window/document only).
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import { CLIENT_ERROR_PATH } from '../util/clientErrorReporter.ts';
 import { renderActionButton } from './actionButton.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
@@ -68,7 +69,7 @@ function shortCorrel() {
 }
 
 function ensureBanner() {
-  let el = document.getElementById('__socrates_global_err_banner');
+  let el = shellHost('__socrates_global_err_banner');
   if (el) return el;
   el = document.createElement('div');
   el.id = '__socrates_global_err_banner';

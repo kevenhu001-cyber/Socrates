@@ -31,6 +31,7 @@
  *    decisions, rather than inspecting migration attributes in the DOM.
  */
 
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { reportSwallow } from '../../../util/reportSwallow';
 import {
   clearHostMounted,
@@ -128,7 +129,7 @@ function runMountSpecs(
     if (spec.ensureHost) {
       spec.ensureHost(document);
     }
-    const host = document.getElementById(spec.hostId);
+    const host = shellHost(spec.hostId);
     if (!host) {
       skipped.push(spec);
       continue;
@@ -148,7 +149,7 @@ function runMountSpecs(
         return;
       }
       if (ownsHost(host, spec.label)) clearHostMounted(host);
-      if (document.getElementById(spec.hostId) !== host || hostIsMounted(host)) return;
+      if (shellHost(spec.hostId) !== host || hostIsMounted(host)) return;
       try {
         clearRecovery(host);
         const dispose = options.onFailure?.({
@@ -158,7 +159,7 @@ function runMountSpecs(
           retry: () => {
             if (
               !mountRegistry.includes(spec) ||
-              document.getElementById(spec.hostId) !== host ||
+              shellHost(spec.hostId) !== host ||
               hostIsMounted(host) ||
               hasOwnedRoot(host)
             )
@@ -214,7 +215,7 @@ function runMountSpecs(
  * that need to decide whether React owns a legacy host.
  */
 export function hostIsMountedBy(document: Document, hostId: string, label: string): boolean {
-  const host = document.getElementById(hostId);
+  const host = shellHost(hostId);
   return ownsHost(host, label);
 }
 

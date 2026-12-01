@@ -5,6 +5,7 @@
  * loadSession no longer waits on the save pipeline — the
  * save queue posts a self-contained snapshot (see session/saveState.ts).
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import { afterSessionPaint } from './afterSessionPaint.ts';
 import {
   dispatchExam,
@@ -180,8 +181,7 @@ export async function loadExamSession(session: LoadedSession): Promise<void> {
   restoreExamState(session, questions);
   toggleShareBtn();
   _renderRecents();
-  const scroller =
-    document.getElementById('scrollContainer') || document.getElementById('msgScroll');
+  const scroller = shellHost('scrollContainer') || shellHost('msgScroll');
   if (scroller) scroller.scrollTop = 0;
 }
 /* F2c — clear every cross-round transient so a previous session's

@@ -75,8 +75,8 @@
 }
 
 :is(.sources-panel-close, .thoughts-panel-close):is(:hover, :focus-visible) {
-  background: var(--accent);
-  color: var(--foreground);
+  background: var(--ui-bg-hover);
+  color: var(--ui-text-primary);
 }
 :is(.sources-panel-close, .thoughts-panel-close):focus-visible {
   outline: none;
@@ -180,7 +180,7 @@
 }
 
 .source-card-title {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-semibold);
   line-height: var(--ui-line-height-normal);
@@ -193,7 +193,7 @@
 
 .source-card-snippet {
   margin-top: 2px;
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-relaxed);
   overflow-wrap: anywhere;
@@ -270,7 +270,7 @@
     z-index: var(--ui-z-sheet);
     display: flex;
     flex-direction: column;
-    background: var(--background);
+    background: var(--ui-bg-page);
     border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
     overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom, 0px);

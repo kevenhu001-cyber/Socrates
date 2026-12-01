@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect } from 'react';
 import { Settings2Icon } from 'lucide-react';
 import { Button } from '../ui/v3/button';
@@ -21,7 +22,7 @@ function ProfilePage() {
   const dispatch = useProfileDispatch();
 
   useEffect(() => {
-    if (active) document.getElementById('profileTitle')?.focus({ preventScroll: true });
+    if (active) shellHost('profileTitle')?.focus({ preventScroll: true });
   }, [active]);
 
   const language = getCurrentLang();
@@ -70,6 +71,6 @@ function ProfilePage() {
 }
 
 export function mountProfilePage(): void {
-  const host = document.getElementById('profilePage');
+  const host = shellHost('profilePage');
   if (host) mountOwnedRoot(host, 'profile-page', <ProfilePage />);
 }

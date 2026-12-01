@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
 import type { MessageOwnership } from './messageOwnership.ts';
 import type { ToolRuntime } from '../toolRuntime/index.ts';
@@ -108,7 +109,7 @@ function _smoothStreamEnabled() {
 }
 
 function prepareStreamingShell(opts: StreamingOptions) {
-  const list = document.getElementById('msgList')!;
+  const list = shellHost('msgList')!;
   const clientId = opts.clientId ? opts.clientId : 'msg-' + generateId();
   dispatchBatch({
     ui: { type: 'ui/set', key: '_userScrolledAway', value: false },

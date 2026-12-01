@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { lazy, Suspense } from 'react';
 import { ErrorBoundary } from '../ErrorBoundary';
@@ -21,7 +22,7 @@ export function setDiagnosticCommandHandler(handler: DiagnosticCommandHandler): 
  * can `innerHTML` the tree out from under React.
  */
 export function renderDiagnostic(screen: DiagnosticScreen): void {
-  const host = document.getElementById('diagnosticView');
+  const host = shellHost('diagnosticView');
   if (!host) return;
   host.classList.remove('hidden');
   const loadingText =

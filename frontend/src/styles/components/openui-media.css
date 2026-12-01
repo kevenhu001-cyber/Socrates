@@ -5,7 +5,7 @@
 }
 .intui-openui .iui-search-image-frame {
   overflow: hidden;
-  background: var(--secondary);
+  background: var(--ui-bg-control);
 }
 .intui-openui .iui-search-image-frame img {
   display: block;
@@ -21,7 +21,7 @@
   min-height: 10rem;
   height: 100%;
   padding: var(--ui-space-md);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
 }
 .intui-openui .iui-search-image-caption {
   display: flex;
@@ -29,7 +29,7 @@
   align-items: center;
   gap: var(--ui-space-xs);
   padding-top: var(--ui-space-xs);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 .intui-openui .iui-search-image-caption a {
@@ -54,7 +54,7 @@
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
-  background: var(--secondary);
+  background: var(--ui-bg-control);
 }
 .intui-openui .iui-map-surface {
   position: absolute;
@@ -79,7 +79,7 @@
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-control);
   background: var(--ui-bg-surface);
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   font: inherit;
 }
 .intui-openui .iui-map-pin {
@@ -107,7 +107,7 @@
   padding: var(--ui-space-sm);
   border-radius: var(--ui-radius-md);
   background: var(--ui-bg-surface);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 .intui-openui .iui-map-places {
@@ -139,7 +139,7 @@
   text-align: start;
 }
 .intui-openui .iui-map-places button[aria-pressed='true'] {
-  background: var(--secondary);
+  background: var(--ui-bg-control);
   border-color: var(--ui-ink);
 }
 .intui-openui .maplibregl-ctrl-group {
@@ -154,7 +154,7 @@
 .intui-openui .maplibregl-ctrl-attrib {
   max-width: calc(100% - var(--ui-control-touch));
   background: var(--ui-bg-surface);
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
 }
 .intui-openui .maplibregl-ctrl-attrib a {
   color: var(--ui-link);

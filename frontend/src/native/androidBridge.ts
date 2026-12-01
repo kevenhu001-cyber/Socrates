@@ -12,6 +12,7 @@
  * 4. Safe-area insets: Maps notch and gesture bars into CSS variables.
  */
 
+import { shellHost } from '../ui/shellHosts.ts';
 import { closeAccountPage } from '../sidebar/navigation.service.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { closeCmdK } from '../cmdk/cmdK.ts';
@@ -81,7 +82,7 @@ export function triggerHaptic(type: HapticType = 'tick'): void {
 
 function isElementVisible(id: string): boolean {
   if (typeof document === 'undefined') return false;
-  const element = document.getElementById(id);
+  const element = shellHost(id);
   return Boolean(element && !element.classList.contains('hidden'));
 }
 

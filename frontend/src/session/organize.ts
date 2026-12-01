@@ -2,6 +2,7 @@
  * Session tags, project cycling and context-menu actions.
  * Zero-behavior-change lift. Render surfaces resolve via window.*.
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { serverCache } from './serverCache.ts';
 import { findServerSessionIndex, getKnownTags, flushRecentsReconcile } from './recents.ts';
@@ -68,7 +69,7 @@ let tagPopover: HTMLElement | null = null;
 
 function ensureTagPopover(): HTMLElement {
   if (tagPopover && tagPopover.isConnected) return tagPopover;
-  let pop = document.getElementById('tagEditorPopover');
+  let pop = shellHost('tagEditorPopover');
   if (!pop) {
     pop = document.createElement('div');
     pop.id = 'tagEditorPopover';

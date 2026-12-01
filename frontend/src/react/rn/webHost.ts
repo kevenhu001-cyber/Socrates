@@ -8,6 +8,7 @@
  *
  * `useDomTitle` sets the native tooltip: RNW does not forward `title`.
  */
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
 type CompiledStyle = never;
@@ -19,7 +20,7 @@ export function webClass(...names: Array<string | false | null | undefined>): Co
 /** Keeps the native tooltip of the element with `id` in sync (RNW drops `title`). */
 export function useDomTitle(id: string, title: string): void {
   useLayoutEffect(() => {
-    document.getElementById(id)?.setAttribute('title', title);
+    shellHost(id)?.setAttribute('title', title);
   });
 }
 

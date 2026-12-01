@@ -203,7 +203,7 @@
 }
 
 .docx-body a {
-  color: var(--foreground);
+  color: var(--ui-text-primary);
   text-decoration: underline;
 }
 
@@ -291,16 +291,16 @@
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-control);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   cursor: pointer;
   transition: background-color var(--ui-duration-fast, 150ms) var(--ui-ease-out);
 }
 
 .xlsx-tab[aria-selected='true'] {
-  background: var(--muted);
-  border-color: var(--border);
-  color: var(--foreground);
+  background: var(--ui-bg-muted);
+  border-color: var(--ui-border-default);
+  color: var(--ui-text-primary);
 }
 
 .xlsx-grid {
@@ -312,8 +312,8 @@
 
 .xlsx-table {
   border-collapse: collapse;
-  background: var(--card);
-  color: var(--foreground);
+  background: var(--ui-bg-panel);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-xs);
 }
 
@@ -331,7 +331,7 @@
 .xlsx-table th {
   position: sticky;
   top: 0;
-  background: var(--muted);
+  background: var(--ui-bg-muted);
   font-weight: var(--ui-font-weight-medium);
 }
 
@@ -346,8 +346,8 @@
   padding: var(--ui-space-lg);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
-  background: var(--card);
-  color: var(--foreground);
+  background: var(--ui-bg-panel);
+  color: var(--ui-text-primary);
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-xs);
   line-height: 1.6;
@@ -358,7 +358,7 @@
 .doc-preview-note {
   max-width: 860px;
   margin: var(--ui-space-md) auto 0;
-  color: var(--muted-foreground);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 
@@ -372,8 +372,8 @@
   gap: var(--ui-space-md);
   padding: var(--ui-space-xl);
   text-align: center;
-  color: var(--muted-foreground);
-  background: var(--background);
+  color: var(--ui-text-secondary);
+  background: var(--ui-bg-page);
 }
 
 .doc-preview-status .file-card-spinner {

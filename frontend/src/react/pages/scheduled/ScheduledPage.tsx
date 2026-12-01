@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { CalendarCheck, Plus } from 'lucide-react';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '../../ui/v3/button';
@@ -172,7 +173,7 @@ export function ScheduledPage() {
 const rootSlot = createRootSlot('scheduled-page');
 
 export function mountScheduledPage(): void {
-  const panel = document.getElementById(PANEL_ID);
+  const panel = shellHost(PANEL_ID);
   if (!panel) {
     rootSlot.destroy();
     return;

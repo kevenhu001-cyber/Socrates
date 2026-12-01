@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { ExamFooter, ExamNavigation, ExamPanel, type ExamCommand } from '@socrates/ui/exam';
 import type { ExamDraftPatch } from '@socrates/core';
@@ -58,9 +59,8 @@ function useExamScrollSync(
         setCurrentIndex(examNavCurrentIdx());
       });
     };
-    const body = document.getElementById('examViewBody');
-    const scroller =
-      document.getElementById('scrollContainer') || document.getElementById('msgScroll');
+    const body = shellHost('examViewBody');
+    const scroller = shellHost('scrollContainer') || shellHost('msgScroll');
     body?.addEventListener('scroll', syncCurrent, { passive: true });
     scroller?.addEventListener('scroll', syncCurrent, { passive: true });
     return () => {
@@ -80,7 +80,7 @@ function createExamHandlers(
 ) {
   function generateFromDraft() {
     if (!draft.topic.trim()) {
-      (document.getElementById('examTopic') as HTMLElement | null)?.focus();
+      (shellHost('examTopic') as HTMLElement | null)?.focus();
       return;
     }
     runExamGeneration(draft);

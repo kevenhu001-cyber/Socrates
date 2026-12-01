@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import {
   useEffect,
   useLayoutEffect,
@@ -70,7 +71,7 @@ function useComposerPhone(): boolean {
 function useEditorFocus(keepControlsInPlace: boolean): boolean {
   const [focused, setFocused] = useState(false);
   useEffect(() => {
-    const host = document.getElementById('composerInputWrap');
+    const host = shellHost('composerInputWrap');
     if (!host) return undefined;
     const isEditor = (target: EventTarget | null) =>
       target instanceof Element && Boolean(target.closest('.rich-composer-editor'));
@@ -100,7 +101,7 @@ function useEditorFocus(keepControlsInPlace: boolean): boolean {
 }
 
 function anchor(id: string): HTMLElement | null {
-  return document.getElementById(id);
+  return shellHost(id);
 }
 
 /** 控件栏图标按钮的已翻译名称（同时用作 aria-label 与 title）。 */
@@ -340,7 +341,7 @@ export function ComposerShell({
   }, []);
 
   useLayoutEffect(() => {
-    const host = document.getElementById('composerInputWrap');
+    const host = shellHost('composerInputWrap');
     if (!host) return;
     host.classList.toggle('voice-recording-active', voiceRecording);
     if (voiceRecording) host.setAttribute('data-voice-recording', 'true');

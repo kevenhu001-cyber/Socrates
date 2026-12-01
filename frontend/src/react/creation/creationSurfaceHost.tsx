@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { CreationSurfaceView } from './CreationSurface';
 import type { CreationName } from './creationModel';
@@ -6,7 +7,7 @@ const roots = new Map<CreationName, ReturnType<typeof createRootSlot>>();
 const openRevisions = new Map<CreationName, number>();
 
 export function mountCreationSurface(name: CreationName) {
-  const host = document.getElementById(`${name}Panel`);
+  const host = shellHost(`${name}Panel`);
   if (!host) throw new Error(`Missing React creation host #${name}Panel.`);
   let root = roots.get(name);
   if (!root) {

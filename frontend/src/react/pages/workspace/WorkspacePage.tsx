@@ -1,3 +1,4 @@
+import { shellHost } from '../../../ui/shellHosts.ts';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
 import { useWorkspaceSnapshot, useWorkspaceDispatch } from './workspace.hooks';
 import { WorkspaceLoadingView } from './WorkspaceLoadingView';
@@ -46,7 +47,7 @@ const roots = new Map<WorkspacePageKey, ReturnType<typeof createRootSlot>>();
 export function mountWorkspacePage(page: WorkspacePageKey): void {
   if (!isWorkspacePage(page)) return;
   const panelId = DESTINATIONS[page].host;
-  const panel = document.getElementById(panelId);
+  const panel = shellHost(panelId);
   if (!panel) {
     unmountWorkspacePage(page);
     return;

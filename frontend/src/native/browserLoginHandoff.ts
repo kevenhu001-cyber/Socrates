@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import type { OwnedRootHandle } from '../react/lib/boot/ownedRoot';
 import type { BrowserLoginDialogProps } from '../react/browserLogin/BrowserLoginDialog';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -200,7 +201,7 @@ export function captureBrowserLoginRequest(): void {
 
 /** Every successful auth path calls this, including existing-cookie boot. */
 export function offerBrowserLoginHandoff(): void {
-  if (location.origin !== ORIGIN || document.getElementById('androidLoginHandoff')) return;
+  if (location.origin !== ORIGIN || shellHost('androidLoginHandoff')) return;
   let pending: BrowserLoginRequest | null;
   try {
     pending = readBrowserLoginRequest(sessionStorage);

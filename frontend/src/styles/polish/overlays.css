@@ -1184,7 +1184,7 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   aspect-ratio: 1;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-avatar-bg);
-  color: var(--primary-foreground);
+  color: var(--ui-on-accent);
   font-weight: var(--ui-font-weight-semibold);
 }
 .profile-identity-copy {

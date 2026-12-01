@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button as UiButton } from '../ui/Button';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
@@ -20,10 +21,10 @@ const GAP = 8;
 
 function visibleTrigger(): HTMLElement | null {
   for (const id of TRIGGER_IDS) {
-    const element = document.getElementById(id);
+    const element = shellHost(id);
     if (element && element.getClientRects().length > 0) return element;
   }
-  return document.getElementById('navMore');
+  return shellHost('navMore');
 }
 
 interface MenuItemSpec {
@@ -248,7 +249,7 @@ export interface MorePopoverHandle {
  * visibility, placement, dismissal listeners, accessible state, and items.
  */
 export function hydrateMorePopover(): MorePopoverHandle | null {
-  const host = document.getElementById('moreNavPopoverRoot');
+  const host = shellHost('moreNavPopoverRoot');
   if (!host) return null;
   return { popover: host, ...mountOwnedRoot(host, 'more-popover', <MorePopover />) };
 }

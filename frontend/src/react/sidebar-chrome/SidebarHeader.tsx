@@ -1,4 +1,4 @@
-import { sidebarHost } from '../../ui/shellHosts.ts';
+import { sidebarHost, shellHost } from '../../ui/shellHosts.ts';
 import { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../../ui/legacyI18n.ts';
@@ -66,8 +66,7 @@ export function SidebarHeader() {
           onPress={() => {
             // Reveal and focus in the same tap so mobile browsers can open the keyboard.
             flushSync(() => setSidebarSearchOpen(!searchOpen));
-            if (!searchOpen)
-              document.getElementById('sidebarSearch')?.focus({ preventScroll: true });
+            if (!searchOpen) shellHost('sidebarSearch')?.focus({ preventScroll: true });
           }}
         />
         <SidebarIconAction

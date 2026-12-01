@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { getCurrentLanguage, setCurrentLanguage } from './languageState.ts';
 import { publishLocale } from './localeRevision.ts';
@@ -62,7 +63,7 @@ export function t(key: string) {
 }
 function syncLanguageToggleOptions(lang: string) {
   for (let i = 0; i < LANG_OPTION_IDS.length; i++) {
-    const el = document.getElementById(LANG_OPTION_IDS[i]);
+    const el = shellHost(LANG_OPTION_IDS[i]);
     if (!el) continue;
     const optLang = LANG_OPTION_IDS[i].replace('profileLang', '').toLowerCase();
     const active = optLang === lang;
@@ -103,7 +104,7 @@ export function setLang(lang: string) {
   /* Update the small "EN/中" label in the sidebar header so the
      quick-toggle button reflects the active language. */
   try {
-    const lbl = document.getElementById('langToggleLabel');
+    const lbl = shellHost('langToggleLabel');
     if (lbl) {
       if (lang === 'zh') lbl.textContent = '中';
       else lbl.textContent = 'EN';
@@ -147,16 +148,16 @@ function refreshThemeLabel() {
 }
 
 function updateComposerLabels() {
-  const ch = document.getElementById('chatInputHint');
+  const ch = shellHost('chatInputHint');
   if (ch) ch.textContent = t('chat.hint');
 }
 
 function updateTopicSetupCopy() {
-  const tt = document.getElementById('topicTitle');
+  const tt = shellHost('topicTitle');
   if (tt && tt.hasAttribute('data-greeting-static')) {
     tt.textContent = t('topic.title');
   }
-  const ts = document.getElementById('topicSub');
+  const ts = shellHost('topicSub');
   if (ts) ts.textContent = t('topic.subtitle');
 }
 
@@ -270,7 +271,7 @@ _initialLocaleReady.then(function () {
    setLang() on arrival and applies every data-i18n string before auth boot
    reveals the app or gate. */
 try {
-  const lbl = document.getElementById('langToggleLabel');
+  const lbl = shellHost('langToggleLabel');
   if (lbl) lbl.textContent = getCurrentLanguage() === 'en' ? 'EN' : '中';
   document.documentElement.lang = getCurrentLanguage() === 'zh' ? 'zh' : 'en';
   if (I18N[getCurrentLanguage()]) applyI18n();

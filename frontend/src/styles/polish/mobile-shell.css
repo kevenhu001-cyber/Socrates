@@ -9,7 +9,7 @@
       max(8px, env(safe-area-inset-left, 0px));
     gap: 8px;
     border: 0;
-    background: var(--background);
+    background: var(--ui-bg-page);
   }
   .app-shell .top-bar-left,
   .app-shell .top-bar-right {

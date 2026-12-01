@@ -165,7 +165,7 @@
   }
   .app-shell .recent-item.active {
     box-shadow: none;
-    background: var(--accent);
+    background: var(--ui-bg-hover);
   }
   /* The tier badge size is owned by polish/mobile-sidebar.css:78 (14px, set
      with .user-plan). This block used to restate it as 13px on the same
@@ -181,7 +181,7 @@
   .app-shell .sidebar-account-menu .user-avatar {
     place-items: center;
     background: var(--ui-avatar-bg);
-    color: var(--primary-foreground);
+    color: var(--ui-on-accent);
   }
   .app-shell .sidebar-account-menu .user-identity {
     display: flex;

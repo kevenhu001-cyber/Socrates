@@ -1,3 +1,4 @@
+import { shellHost } from './ui/shellHosts.ts';
 import { reportSwallow } from './util/reportSwallow.ts';
 
 /* Cookie consent manager
@@ -245,8 +246,7 @@ export function initCookieConsent(options: { _queued?: boolean; privacyUrl?: str
     }
     return { shown: false };
   }
-  if (_cookieConsentInitialized || document.getElementById('socratesCookieConsent'))
-    return { shown: false };
+  if (_cookieConsentInitialized || shellHost('socratesCookieConsent')) return { shown: false };
   _cookieConsentInitialized = true;
   _cookieConsentPrivacyUrl = options.privacyUrl || '/privacy';
   return { shown: !getConsentPreference() };

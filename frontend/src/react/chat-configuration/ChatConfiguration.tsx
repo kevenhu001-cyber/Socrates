@@ -1,3 +1,4 @@
+import { shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
@@ -88,7 +89,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     if (!menu) return;
     let frame = 0;
     const update = () => {
-      const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
+      const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
       const anchor = trigger?.getClientRects().length ? restingRect(trigger) : snapshot.anchorRect;
       if (!anchor) return;
       const next = popoverStyle(anchor, snapshot.triggerId);
@@ -105,7 +106,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       frame = requestAnimationFrame(update);
     };
     const observer = new ResizeObserver(schedule);
-    const trigger = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
+    const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
     if (trigger) {
       observer.observe(trigger);
       const composer = trigger.closest('#composerInputWrap');
@@ -189,7 +190,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   };
 
   const openModelSettings = () => {
-    const returnFocus = snapshot.triggerId ? document.getElementById(snapshot.triggerId) : null;
+    const returnFocus = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
     closeChatConfiguration(false);
     void openSettings({ section: 'models', returnFocus });
   };

@@ -2,6 +2,7 @@
  * Template mode state + slash-command palette + composer blur helper.
  * Template state is module-local. Consumers read it via templateSystemPrompt.ts.
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import { ActiveTemplate, configureTemplateSystemPrompt } from './templateSystemPrompt.ts';
 import { toggleWebSearch } from './webSearchToggle.ts';
 import { webSearchOn, extensiveThinkingOn, setExtensiveThinkingOn } from '../config/providers.ts';
@@ -263,7 +264,7 @@ let _paletteHost: HTMLElement | null = null;
 
 function slashPaletteHost(): HTMLElement {
   if (_paletteHost && _paletteHost.isConnected) return _paletteHost;
-  let p = document.getElementById('slashCommandPalette');
+  let p = shellHost('slashCommandPalette');
   if (!p) {
     p = document.createElement('div');
     p.id = 'slashCommandPalette';
@@ -304,8 +305,7 @@ export function positionSlashCommandPalette() {
   const p = _paletteHost;
   if (!p) return;
   /* one shell; anchor to it wherever it is parked. */
-  const anchor =
-    document.getElementById('composerInputWrap') || document.getElementById('composerRoot');
+  const anchor = shellHost('composerInputWrap') || shellHost('composerRoot');
   if (!anchor) {
     p.style.left = '50%';
     p.style.right = '';
@@ -472,8 +472,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
    click-send. The `:focus-within` on `.composer-input-wrap` covers all
    descendants, so we must clear focus everywhere inside that wrap. */
 export function blurChatComposer() {
-  const rootEl = document.getElementById('composerRoot');
-  const wrapEl = document.getElementById('composerInputWrap');
+  const rootEl = shellHost('composerRoot');
+  const wrapEl = shellHost('composerInputWrap');
   const active = document.activeElement;
   const withinComposer = (rootEl && rootEl.contains(active)) || (wrapEl && wrapEl.contains(active));
   if (withinComposer && typeof (active as HTMLElement)!.blur === 'function') {
