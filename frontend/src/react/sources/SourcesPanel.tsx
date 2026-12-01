@@ -11,9 +11,15 @@ let mounted = false;
 
 export function mountSourcesPanel(): void {
   if (mounted) return;
-  const container = document.getElementById('sourcesPanel');
-  if (!container) return;
-  rootSlot.mount(container, <SourcesPanel />);
+  const host = document.getElementById('sourcesPanel');
+  if (!host) return;
+  /* The host and its backdrop are static shell markup so the panel can occupy
+     the transcript's second grid column; hand them in rather than looking the
+     same ids up again from inside the component. */
+  rootSlot.mount(
+    host,
+    <SourcesPanel host={host} backdrop={document.getElementById('sourcesBackdrop')} />,
+  );
   mounted = true;
 }
 
@@ -79,26 +85,29 @@ function SourceCard({ item, index }: Readonly<{ item: SourcesPanelItem; index: n
   );
 }
 
-export function SourcesPanel() {
+export function SourcesPanel({
+  host,
+  backdrop,
+}: {
+  host: HTMLElement;
+  backdrop: HTMLElement | null;
+}) {
   const { isOpen, entry } = useSourcesPanel();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const wasOpen = useRef(false);
   const [, setLanguageRevision] = useState(0);
 
-  /* The host is static markup outside React so the panel can occupy the
-     transcript's second grid column without remounting the app shell. */
   useEffect(() => {
-    const host = document.getElementById('sourcesPanel');
-    const backdrop = document.getElementById('sourcesBackdrop');
+    /* The shell owns the grid column, so it stays a document lookup. */
     const shell = document.getElementById('appShell');
-    host?.classList.toggle('hidden', !isOpen);
-    host?.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    host.classList.toggle('hidden', !isOpen);
+    host.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
     backdrop?.classList.toggle('hidden', !isOpen);
     backdrop?.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
     shell?.classList.toggle('has-sources-open', isOpen);
     if (isOpen && !wasOpen.current) closeRef.current?.focus({ preventScroll: true });
     wasOpen.current = isOpen;
-  }, [isOpen]);
+  }, [isOpen, host, backdrop]);
 
   useEffect(() => {
     const refresh = () => setLanguageRevision((revision) => revision + 1);
@@ -108,13 +117,12 @@ export function SourcesPanel() {
 
   useEffect(() => {
     if (!isOpen) return;
-    const host = document.getElementById('sourcesPanel');
     const media = window.matchMedia('(max-width: 768px)');
     const syncRole = () => {
-      host?.setAttribute('role', 'dialog');
-      host?.setAttribute('aria-labelledby', 'sourcesPanelTitle');
-      if (media.matches) host?.setAttribute('aria-modal', 'true');
-      else host?.removeAttribute('aria-modal');
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-labelledby', 'sourcesPanelTitle');
+      if (media.matches) host.setAttribute('aria-modal', 'true');
+      else host.removeAttribute('aria-modal');
     };
     syncRole();
     media.addEventListener('change', syncRole);
@@ -125,7 +133,7 @@ export function SourcesPanel() {
         return;
       }
       // Desktop is non-modal; the phone sheet keeps keyboard navigation inside.
-      if (event.key !== 'Tab' || !media.matches || !host) return;
+      if (event.key !== 'Tab' || !media.matches) return;
       const focusable = Array.from(
         host.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]'),
       );
@@ -145,19 +153,18 @@ export function SourcesPanel() {
     return () => {
       document.removeEventListener('keydown', dismiss);
       media.removeEventListener('change', syncRole);
-      host?.removeAttribute('aria-modal');
-      host?.removeAttribute('role');
-      host?.removeAttribute('aria-labelledby');
+      host.removeAttribute('aria-modal');
+      host.removeAttribute('role');
+      host.removeAttribute('aria-labelledby');
     };
-  }, [isOpen]);
+  }, [isOpen, host]);
 
   useEffect(() => {
-    const backdrop = document.getElementById('sourcesBackdrop');
     if (!backdrop) return;
     const dismiss = () => closeSources();
     backdrop.addEventListener('pointerdown', dismiss);
     return () => backdrop.removeEventListener('pointerdown', dismiss);
-  }, []);
+  }, [backdrop]);
 
   if (!isOpen || !entry) return null;
 

@@ -10,7 +10,10 @@ import { closeThoughts, useThoughtsPanel } from './thoughtsStore';
 const rootSlot = createRootSlot('thoughts-panel');
 let mounted = false;
 
-function ensureThoughtsHost(): HTMLElement | null {
+/** The aside and its backdrop live outside React so the panel can occupy the
+ * transcript's second grid column without remounting the shell. They are
+ * handed to the component instead of being looked up again inside it. */
+function ensureThoughtsHost(): { host: HTMLElement; backdrop: HTMLElement } | null {
   let host = document.getElementById('thoughtsPanel');
   let backdrop = document.getElementById('thoughtsBackdrop');
   const parent = document.querySelector('main.main') || document.body;
@@ -29,14 +32,14 @@ function ensureThoughtsHost(): HTMLElement | null {
     backdrop.setAttribute('aria-hidden', 'true');
     parent.appendChild(backdrop);
   }
-  return host;
+  return { host, backdrop };
 }
 
 export function mountThoughtsPanel(): void {
   if (mounted) return;
-  const container = ensureThoughtsHost();
-  if (!container) return;
-  rootSlot.mount(container, <ThoughtsPanel />);
+  const parts = ensureThoughtsHost();
+  if (!parts) return;
+  rootSlot.mount(parts.host, <ThoughtsPanel host={parts.host} backdrop={parts.backdrop} />);
   mounted = true;
 }
 
@@ -71,32 +74,32 @@ function useThoughtsDialogLifecycle(
   isOpen: boolean,
   closeRef: { current: HTMLButtonElement | null },
   resetDrag: () => void,
+  host: HTMLElement,
+  backdrop: HTMLElement,
 ) {
   const wasOpen = useRef(false);
 
   useEffect(() => {
-    const host = document.getElementById('thoughtsPanel');
-    const backdrop = document.getElementById('thoughtsBackdrop');
+    /* The shell owns the grid column, so it stays a document lookup. */
     const shell = document.getElementById('appShell');
-    host?.classList.toggle('hidden', !isOpen);
-    host?.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-    backdrop?.classList.toggle('hidden', !isOpen);
-    backdrop?.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    host.classList.toggle('hidden', !isOpen);
+    host.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    backdrop.classList.toggle('hidden', !isOpen);
+    backdrop.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
     shell?.classList.toggle('has-thoughts-open', isOpen);
     if (!isOpen) resetDrag();
     if (isOpen && !wasOpen.current) closeRef.current?.focus({ preventScroll: true });
     wasOpen.current = isOpen;
-  }, [isOpen, closeRef, resetDrag]);
+  }, [isOpen, closeRef, resetDrag, host, backdrop]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const host = document.getElementById('thoughtsPanel');
     const media = window.matchMedia('(max-width: 768px)');
     const syncRole = () => {
-      host?.setAttribute('role', 'dialog');
-      host?.setAttribute('aria-labelledby', 'thoughtsPanelTitle');
-      if (media.matches) host?.setAttribute('aria-modal', 'true');
-      else host?.removeAttribute('aria-modal');
+      host.setAttribute('role', 'dialog');
+      host.setAttribute('aria-labelledby', 'thoughtsPanelTitle');
+      if (media.matches) host.setAttribute('aria-modal', 'true');
+      else host.removeAttribute('aria-modal');
     };
     syncRole();
     media.addEventListener('change', syncRole);
@@ -105,29 +108,27 @@ function useThoughtsDialogLifecycle(
     return () => {
       document.removeEventListener('keydown', dismiss);
       media.removeEventListener('change', syncRole);
-      host?.removeAttribute('aria-modal');
-      host?.removeAttribute('role');
-      host?.removeAttribute('aria-labelledby');
+      host.removeAttribute('aria-modal');
+      host.removeAttribute('role');
+      host.removeAttribute('aria-labelledby');
     };
-  }, [isOpen]);
+  }, [isOpen, host]);
 
   useEffect(() => {
-    const backdrop = document.getElementById('thoughtsBackdrop');
-    if (!backdrop) return;
     const dismiss = () => closeThoughts();
     backdrop.addEventListener('pointerdown', dismiss);
     return () => backdrop.removeEventListener('pointerdown', dismiss);
-  }, []);
+  }, [backdrop]);
 }
 
-export function ThoughtsPanel() {
+export function ThoughtsPanel({ host, backdrop }: { host: HTMLElement; backdrop: HTMLElement }) {
   const { isOpen, entry } = useThoughtsPanel();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const dragStartY = useRef<number | null>(null);
   const [dragOffsetY, setDragOffsetY] = useState(0);
   const [, setLanguageRevision] = useState(0);
 
-  useThoughtsDialogLifecycle(isOpen, closeRef, () => setDragOffsetY(0));
+  useThoughtsDialogLifecycle(isOpen, closeRef, () => setDragOffsetY(0), host, backdrop);
 
   useEffect(() => {
     const refresh = () => setLanguageRevision((revision) => revision + 1);

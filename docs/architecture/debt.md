@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 166 处 `getElementById` 调用和 2 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 159 处 `getElementById` 调用和 2 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -26,7 +26,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 | `src/legacy/` 下的模块数 | 81 | 81 | 81 |
 | import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
 | 指向 `src/legacy/` 的 import 边数 | 333 | 333 | 333 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 166 | 166 | 166 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 159 | 159 | 159 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 2 | 2 | 2 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
@@ -69,13 +69,14 @@ content.innerHTML = html;
 | `src/chat/templateSlash.ts` | 9 |
 | `src/react/lib/boot/specs.tsx` | 9 |
 | `src/session/organize.ts` | 8 |
-| `src/react/tool-run/ThoughtsPanel.tsx` | 7 |
 | `src/render/viz.ts` | 7 |
+| `src/i18n/index.ts` | 6 |
 
 ### 已完成的收口
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | 侧面板不再反查自己的宿主：`ThoughtsPanel` / `SourcesPanel` 的宿主与遮罩改为 props，组件体内的 `getElementById` 由 12 处降到 6 处（剩下的是 `#appShell` 与建节点那一步） | `domLookups` 166 → 159 |
 | 2026-12-01 | 附件接线改由 composer 宿主显式绑定 / 释放，删除 `socrates:composerready` 事件与 `DOMContentLoaded` 自动接线 | `domLookups` 192 → 182 |
 | 2026-12-01 | 消息三态核实为已收敛：live 与 share 都由 React 渲染，`#msgList` 不再有 legacy 行写入者。删除 `legacy/messageListDom.ts`（并入 `resetTranscriptHost`），删除三处已死的非 React 行移除分支 | `legacyFiles` 83 → 82 |
 | 2026-12-01 | 宿主归属从 `legacy/` 移到中立层 `ui/transcriptHost.ts`；读取方改为向 owner 要宿主（`transcriptHost()`），不再各自查 DOM | `legacyFiles` 82 → 81，`legacyImporters` 193 → 192，`legacyImports` 341 → 334，`domLookups` 182 → 166 |
@@ -132,7 +133,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 166 处 DOM 查找 / 2 处 HTML 写入**"，不能说"清理完了"。
+只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 159 处 DOM 查找 / 2 处 HTML 写入**"，不能说"清理完了"。
 
 ## 五、收敛顺序
 
