@@ -53,7 +53,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 content.innerHTML = html;
 ```
 
-标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 18 处（`vendor` 10、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
+标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 15 处（`vendor` 7、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
 
 第一方代码已没有 `innerHTML` / `insertAdjacentHTML` 写入（2026-12-01）。`--report` 仍会单列带 `dom-html:` 的供应商边界站点。
 
