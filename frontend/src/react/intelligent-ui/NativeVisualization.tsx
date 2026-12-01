@@ -185,6 +185,7 @@ export function NativeVisualization({
       {streaming || phase.kind === 'loading' ? (
         <VisualizationSkeleton
           title={props.title}
+          titlePromoted={hideHeader}
           template={props.template}
           caption={props.caption}
           phase={streaming ? 'receiving' : 'loading'}

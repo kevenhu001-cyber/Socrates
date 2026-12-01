@@ -136,6 +136,8 @@ export function VisualizationTable({ rows }: { rows: Array<Array<string | number
 
 export interface VisualizationSkeletonProps {
   title?: string | null;
+  /** The outer result already renders the title and its header. */
+  titlePromoted?: boolean;
   /** 'receiving' while arguments stream, 'loading' while the renderer loads. */
   phase: 'receiving' | 'loading';
   /** The template decides the engine, and the engine the card's stage height. */
@@ -151,6 +153,7 @@ export interface VisualizationSkeletonProps {
  */
 export function VisualizationSkeleton({
   title,
+  titlePromoted = false,
   phase,
   template,
   caption,
@@ -165,16 +168,22 @@ export function VisualizationSkeleton({
       data-viz-state={phase}
       data-renderer={visualizationRendererKind(template)}
     >
-      <header className="viz-skeleton-header">
-        {title ? (
-          <h3 className="viz-skeleton-title">
-            <MathText text={title} />
-          </h3>
-        ) : null}
-        <p className="viz-skeleton-status" role="status">
+      {titlePromoted ? (
+        <span className="visually-hidden" role="status">
           {label}
-        </p>
-      </header>
+        </span>
+      ) : (
+        <header className="viz-skeleton-header">
+          {title ? (
+            <h3 className="viz-skeleton-title">
+              <MathText text={title} />
+            </h3>
+          ) : null}
+          <p className="viz-skeleton-status" role="status">
+            {label}
+          </p>
+        </header>
+      )}
       <div className="viz-skeleton-stage" aria-hidden="true">
         <div className="viz-skeleton-bars">
           <span className="viz-skeleton-bar" style={{ height: '42%' }} />

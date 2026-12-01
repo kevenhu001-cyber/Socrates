@@ -687,6 +687,9 @@
   gap: var(--ui-space-xs);
   min-width: 0;
 }
+.intui-gallery-strip {
+  display: contents;
+}
 .intui .intui-image-gallery figure {
   display: grid;
   gap: var(--ui-space-xs);
@@ -723,6 +726,20 @@
   }
   .intui .intui-image-gallery {
     grid-template-columns: 1fr;
+  }
+  .intui-gallery-strip {
+    display: flex;
+    gap: var(--ui-space-xs);
+    overflow-x: auto;
+    padding: var(--ui-space-xxs);
+    scroll-padding-inline: var(--ui-space-xxs);
+    scroll-snap-type: inline proximity;
+    scrollbar-width: thin;
+  }
+  .intui .intui-gallery-strip figure {
+    flex: 0 0 min(30%, 6rem);
+    align-content: start;
+    scroll-snap-align: start;
   }
 }
 
@@ -1469,8 +1486,9 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--ui-space-sm) var(--ui-space-md);
-  background: rgba(0, 0, 0, 0.4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-primary);
+  border-bottom: 1px solid var(--ui-border-default);
   min-height: 3rem;
   flex-wrap: wrap;
   gap: var(--ui-space-xs);
@@ -1482,10 +1500,11 @@
   gap: var(--ui-space-sm);
   min-width: 0;
   overflow: hidden;
+  flex: 1 1 12rem;
 }
 .intui-lightbox-counter {
   font-size: var(--ui-font-size-xs);
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--ui-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .intui-lightbox-title {
@@ -1503,33 +1522,32 @@
   margin-inline-start: auto;
 }
 .intui-lightbox-actions button {
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--ui-text-primary);
   border-radius: var(--ui-button-radius);
   min-height: var(--ui-control-sm);
 }
 .intui-lightbox-actions button:hover {
-  color: var(--ui-on-action);
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--ui-bg-hover);
 }
 .intui-lightbox-zoom-level {
   font-size: var(--ui-font-size-xxs);
   font-variant-numeric: tabular-nums;
   min-width: 2.5rem;
   text-align: center;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--ui-text-secondary);
 }
 .intui-lightbox-link-btn {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--ui-text-primary);
   font-size: var(--ui-font-size-xxs);
   padding: 4px 8px;
   border-radius: var(--ui-radius-sm);
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--ui-bg-control);
   transition: background 0.15s ease;
 }
 .intui-lightbox-link-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--ui-on-action);
+  background: var(--ui-bg-hover);
+  color: var(--ui-text-primary);
 }
 .intui-lightbox-content {
   flex: 1 1 auto;
@@ -1560,11 +1578,12 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
-  width: 2.75rem;
-  height: 2.75rem;
-  font-size: 1.5rem;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(0, 0, 0, 0.4);
+  width: var(--ui-control-touch);
+  height: var(--ui-control-touch);
+  padding: 0;
+  border: 1px solid var(--ui-border-default);
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-surface);
   border-radius: var(--ui-radius-pill);
   display: flex;
   align-items: center;
@@ -1575,8 +1594,11 @@
     color 0.15s ease;
 }
 .intui-lightbox-nav:hover {
-  background: rgba(0, 0, 0, 0.75);
-  color: var(--ui-on-action);
+  background: var(--ui-bg-hover);
+}
+.intui-lightbox-nav:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
 }
 .intui-lightbox-prev {
   left: var(--ui-space-md);
@@ -1595,6 +1617,9 @@
   padding-bottom: max(var(--ui-space-sm), env(safe-area-inset-bottom, 0px));
 }
 @media (max-width: 768px) {
+  .intui-lightbox-meta {
+    flex-basis: 100%;
+  }
   .intui-lightbox-actions button,
   .intui-lightbox-link-btn {
     min-height: var(--ui-control-touch);

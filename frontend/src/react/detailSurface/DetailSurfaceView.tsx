@@ -7,6 +7,7 @@ export interface DetailSurfaceOptions {
   meta?: string;
   closeLabel: string;
   content: ReactNode;
+  actions?: ReactNode;
   onClose?: () => void;
 }
 
@@ -41,24 +42,27 @@ export function DetailSurfaceView({
               {options?.meta ?? ''}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="detail-close artifact-preview-close"
-            aria-label={closeLabel}
-            onClick={onClose}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
+          <div className="detail-actions">
+            {options?.actions}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="detail-close artifact-preview-close"
+              aria-label={closeLabel}
+              onClick={onClose}
             >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </Button>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </Button>
+          </div>
         </header>
         <div className="detail-body">{options?.content}</div>
       </aside>

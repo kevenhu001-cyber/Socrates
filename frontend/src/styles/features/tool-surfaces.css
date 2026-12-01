@@ -449,13 +449,14 @@
   font-size: var(--ui-font-size-xs);
   overflow-wrap: anywhere;
 }
-.app-shell .msg-body .tool-inline-attachments .visualization-card {
+.app-shell .msg-body .tool-inline-attachments :is(.visualization-card, .viz-state-skeleton) {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-bubble);
   background: var(--ui-bg-surface);
   box-shadow: none;
+  overflow: hidden;
 }
-.app-shell .msg-body .tool-inline-attachments .visualization-header {
+.app-shell .msg-body .tool-inline-attachments :is(.visualization-header, .viz-skeleton-header) {
   min-height: 0;
   gap: var(--ui-space-xs) var(--ui-space-md);
   padding: var(--ui-space-sm) var(--ui-space-md);
@@ -467,9 +468,12 @@
   .visualization-header:not(:has(.visualization-actions)) {
   display: none;
 }
-.app-shell .msg-body .tool-inline-attachments .visualization-card .visualization-caption {
+.app-shell .msg-body .tool-inline-attachments :is(.visualization-caption, .viz-skeleton-caption) {
   padding: var(--ui-space-sm) var(--ui-space-md);
   border-block-start: 1px solid var(--ui-border-subtle);
+}
+.tool-inline-attachments .viz-skeleton-stage {
+  border-radius: 0;
 }
 .app-shell .tool-inline-attachments .viz-state,
 .app-shell .intui-openui [data-openui-visualization] .viz-state {

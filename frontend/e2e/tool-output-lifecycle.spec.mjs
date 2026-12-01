@@ -606,7 +606,15 @@ test('HTML artifacts render in React with a sandboxed preview action', async ({ 
   await expectFullWidthOutput(body, frame);
   expect((await frame.boundingBox()).height).toBeGreaterThanOrEqual(320);
   await body.locator('.exec-artifact-open').click();
-  await expect(page.locator('[data-detail-owner="artifact"]')).toBeVisible();
+  const detail = page.locator('[data-detail-owner="artifact"]');
+  await expect(detail).toBeVisible();
+  const download = detail.getByRole('link', { name: 'Download report.html' });
+  await expect(download).toHaveAttribute('download', 'report.html');
+  await expect(download).toHaveAttribute('href', /\/api\/files\/html-report\/raw$/);
+  await expect(detail.getByRole('button', { name: 'Close artifact preview' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+  await expect(body.locator('.exec-artifact-open')).toBeFocused();
   expect(await page.evaluate(() => window.__legacyArtifactAppenderPresent)).toBe(false);
 });
 
@@ -692,14 +700,40 @@ test('visible activities with a real chart do not overflow a 390px viewport', as
       userMessage(),
       assistantMessage([searchCall('search-1', 'parabola'), vizCall('viz-1', 'Real parabola')]),
     ],
-    { probe: false },
+    {
+      probe: false,
+      beforeLoadSession: () =>
+        page.evaluate(() => {
+          const bridge = window.__socratesLegacy.postRender;
+          const mount = bridge.mountVisualization;
+          const loading = new Promise((resolve) => {
+            window.__releaseChartRenderer = resolve;
+          });
+          bridge.mountVisualization = async (...args) => {
+            await loading;
+            return mount(...args);
+          };
+        }),
+    },
   );
 
+  const skeleton = body.locator('.viz-state-skeleton');
+  let placeholderBox;
+  try {
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveCSS('border-top-width', '1px');
+    await expect(body.getByText('Real parabola', { exact: true })).toHaveCount(1);
+    placeholderBox = await skeleton.boundingBox();
+  } finally {
+    await page.evaluate(() => window.__releaseChartRenderer());
+  }
   const card = body.locator('.visualization-card');
   await expect(card).toBeVisible();
   await expect(card).toHaveCSS('border-top-width', '1px');
   await expect(body.getByText('A probe chart', { exact: true })).toHaveCount(1);
   await expect(card.locator('svg path')).not.toHaveCount(0);
+  const cardBox = await card.boundingBox();
+  expect(Math.abs(placeholderBox.height - cardBox.height)).toBeLessThanOrEqual(2);
   await expectFullWidthOutput(body, card);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

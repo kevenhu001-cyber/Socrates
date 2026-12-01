@@ -855,11 +855,44 @@ function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: R
   );
   const style = { '--intui-gallery-columns': columns } as CSSProperties;
   const label = asProse(resolve(node.label || node.title, context));
+  const renderImage = (image: GalleryImage, index: number) => (
+    <figure
+      key={`${node.id}-image-${index}`}
+      className="intui-gallery-item-clickable"
+      onClick={() => setLightboxIndex(index)}
+      role="button"
+      tabIndex={0}
+      aria-label={
+        image.alt ||
+        i18n('intui.previewImage', 'Preview image {n}').replace('{n}', String(index + 1))
+      }
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          setLightboxIndex(index);
+        }
+      }}
+    >
+      <img
+        src={image.src}
+        alt={image.alt}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        draggable={false}
+      />
+      {image.caption ? (
+        <figcaption>
+          <MathText text={image.caption} />
+        </figcaption>
+      ) : null}
+    </figure>
+  );
   return (
     <section
       className="intui-image-gallery-wrap"
       data-intui-id={node.id}
-      aria-label={label || 'Image gallery'}
+      aria-label={label || i18n('intui.imageGallery', 'Image gallery')}
     >
       {label ? (
         <div className="intui-gallery-label">
@@ -870,40 +903,17 @@ function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: R
         <div className="intui-image-loading" role="status">
           <span className="thinking-ring thinking-ring-sm" aria-hidden="true" />
           <span className="intui-image-loading-text">
-            {query ? `Searching images for "${query}"…` : 'Loading gallery…'}
+            {i18n('intui.imageLoading', 'Finding images…')}
           </span>
         </div>
       ) : (
         <div className="intui-image-gallery" style={style}>
-          {images.map((image, index) => (
-            <figure
-              key={`${node.id}-image-${index}`}
-              className="intui-gallery-item-clickable"
-              onClick={() => setLightboxIndex(index)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setLightboxIndex(index);
-                }
-              }}
-            >
-              <img
-                src={image.src}
-                alt={image.alt}
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                draggable={false}
-              />
-              {image.caption ? (
-                <figcaption>
-                  <MathText text={image.caption} />
-                </figcaption>
-              ) : null}
-            </figure>
-          ))}
+          {images[0] ? renderImage(images[0], 0) : null}
+          {images.length > 1 ? (
+            <div className="intui-gallery-strip">
+              {images.slice(1).map((image, index) => renderImage(image, index + 1))}
+            </div>
+          ) : null}
         </div>
       )}
       {lightboxIndex !== null && (

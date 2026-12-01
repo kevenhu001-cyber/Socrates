@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react';
+import { Download } from 'lucide-react';
 import { STROKE_ICONS } from './icons/toolIcons.ts';
 import { openDetailSurface, closeDetailSurface } from './detailSurface.ts';
 import { t } from '../i18n/index.ts';
@@ -49,6 +50,25 @@ export function openArtifactPreview(options?: {
   const mime = String(opts.mimeType || 'application/octet-stream');
   const kind =
     mime.indexOf('image/') === 0 ? 'image' : mime.indexOf('text/html') === 0 ? 'html' : 'file';
+  const title = String(opts.name || translate('artifact.title', 'Artifact'));
+  const downloadLabel = translate('common.downloadFile', 'Download {name}').replace(
+    '{name}',
+    title,
+  );
+  const actions =
+    kind === 'html' && new URL(url).origin === window.location.origin
+      ? createElement(
+          'a',
+          {
+            className: 'detail-download',
+            href: url,
+            download: opts.name?.trim() || '',
+            'aria-label': downloadLabel,
+            title: downloadLabel,
+          },
+          createElement(Download, { size: 18, 'aria-hidden': true }),
+        )
+      : undefined;
   let content: ReactNode;
   if (mime.indexOf('image/') === 0) {
     content = createElement(
@@ -98,7 +118,7 @@ export function openArtifactPreview(options?: {
 
   openDetailSurface({
     owner: 'artifact',
-    title: String(opts.name || translate('artifact.title', 'Artifact')),
+    title,
     meta:
       kind === 'html'
         ? translate('artifact.htmlMeta', 'Sandboxed HTML preview')
@@ -107,5 +127,6 @@ export function openArtifactPreview(options?: {
           : mime,
     closeLabel: translate('artifact.close', 'Close artifact preview'),
     content,
+    actions,
   });
 }

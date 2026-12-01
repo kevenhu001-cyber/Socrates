@@ -49,16 +49,34 @@
 .detail-heading h2 {
   margin: 0;
   font-size: var(--ui-font-size-md);
-  font-weight: var(--ui-font-weight-medium);
+  font-weight: var(--ui-font-weight-semibold);
   overflow-wrap: anywhere;
 }
 .detail-meta {
-  margin: var(--ui-space-xs) 0 0;
-  color: var(--ui-text-tertiary);
+  margin: var(--ui-space-xxs) 0 0;
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
-.detail-close {
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
   flex: 0 0 auto;
+}
+.detail-download {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ui-control-sm);
+  height: var(--ui-control-sm);
+  border-radius: var(--ui-button-radius);
+  color: var(--ui-text-primary);
+}
+.detail-download:hover {
+  background: var(--ui-bg-hover);
+}
+.detail-download:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
 }
 .detail-close svg {
   width: 18px;
@@ -142,6 +160,13 @@
   }
 }
 @media (max-width: 768px) {
+  .detail-header {
+    padding: var(--ui-space-sm) var(--ui-space-md);
+  }
+  .detail-actions > :is(.detail-close, .detail-download) {
+    width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+  }
   /* The phone drawer is a full-bleed sheet: no corner, no edge. */
   .detail-surface {
     width: 100%;

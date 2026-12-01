@@ -4,6 +4,7 @@ import { Icon } from '../../legacy/Icon';
 import { Button as BaseButton } from '../ui/Button';
 import { MathText } from '../rn/useInlineMath';
 import { reportSwallow } from '../../util/reportSwallow.ts';
+import { i18n } from '../../ui/legacyI18n.ts';
 
 export interface LightboxImageItem {
   src: string;
@@ -77,6 +78,9 @@ function LightboxToolbar({
   handleCopy,
   onClose,
 }: LightboxToolbarProps) {
+  const title =
+    currentImage.title || currentImage.alt || i18n('intui.imagePreview', 'Image preview');
+  const copyLabel = i18n('intui.copyImageLink', 'Copy image link');
   return (
     <div className="intui-lightbox-toolbar">
       <div className="intui-lightbox-meta">
@@ -85,11 +89,9 @@ function LightboxToolbar({
             {currentIndex + 1} / {imagesCount}
           </span>
         )}
-        {currentImage.title && (
-          <span className="intui-lightbox-title">
-            <MathText text={currentImage.title} />
-          </span>
-        )}
+        <span className="intui-lightbox-title">
+          <MathText text={title} />
+        </span>
       </div>
 
       <div className="intui-lightbox-actions">
@@ -99,8 +101,8 @@ function LightboxToolbar({
           size="sm"
           onClick={handleZoomOut}
           disabled={zoom <= 0.6}
-          aria-label="Zoom out"
-          title="Zoom out (-)"
+          aria-label={i18n('docPreview.zoomOut', 'Zoom out')}
+          title={i18n('docPreview.zoomOut', 'Zoom out')}
         >
           <span>−</span>
         </BaseButton>
@@ -111,8 +113,8 @@ function LightboxToolbar({
           size="sm"
           onClick={handleZoomIn}
           disabled={zoom >= 3}
-          aria-label="Zoom in"
-          title="Zoom in (+)"
+          aria-label={i18n('docPreview.zoomIn', 'Zoom in')}
+          title={i18n('docPreview.zoomIn', 'Zoom in')}
         >
           <span>+</span>
         </BaseButton>
@@ -122,8 +124,8 @@ function LightboxToolbar({
             variant="ghost"
             size="sm"
             onClick={handleResetZoom}
-            aria-label="Reset zoom"
-            title="Reset zoom (0)"
+            aria-label={i18n('intui.resetZoom', 'Reset zoom')}
+            title={i18n('intui.resetZoom', 'Reset zoom')}
           >
             1:1
           </BaseButton>
@@ -134,10 +136,12 @@ function LightboxToolbar({
           variant="ghost"
           size="sm"
           onClick={handleCopy}
-          aria-label="Copy image link"
-          title={copied ? 'Link copied!' : 'Copy link'}
+          aria-label={copyLabel}
+          title={copyLabel}
         >
-          <span>{copied ? '✓' : 'Copy'}</span>
+          <span aria-live="polite">
+            {copied ? i18n('message.copied', 'Copied') : i18n('message.copy', 'Copy')}
+          </span>
         </BaseButton>
 
         {currentImage.sourceUrl && (
@@ -146,9 +150,9 @@ function LightboxToolbar({
             target="_blank"
             rel="noopener noreferrer"
             className="intui-lightbox-link-btn"
-            title="View source page"
+            title={i18n('intui.imageSource', 'Image source')}
           >
-            Source ↗
+            {i18n('intui.imageSource', 'Image source')}
           </a>
         )}
 
@@ -157,7 +161,7 @@ function LightboxToolbar({
           variant="ghost"
           size="sm"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={i18n('common.close', 'Close')}
           className="intui-lightbox-close"
         >
           <Icon name="close" size={16} />
@@ -194,20 +198,19 @@ function LightboxImageStage({
       {imagesCount > 1 && (
         <BaseButton
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="plain"
           className="intui-lightbox-nav intui-lightbox-prev"
           onClick={handlePrev}
-          aria-label="Previous image"
+          aria-label={i18n('intui.previousImage', 'Previous image')}
         >
-          ‹
+          <Icon name="chevronLeft" size={20} />
         </BaseButton>
       )}
 
       <div className="intui-lightbox-img-wrapper" style={{ transform: `scale(${zoom})` }}>
         <img
           src={currentImage.src}
-          alt={currentImage.alt || currentImage.caption || 'Image'}
+          alt={currentImage.alt || currentImage.caption || ''}
           referrerPolicy="no-referrer"
           draggable={false}
         />
@@ -216,13 +219,12 @@ function LightboxImageStage({
       {imagesCount > 1 && (
         <BaseButton
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="plain"
           className="intui-lightbox-nav intui-lightbox-next"
           onClick={handleNext}
-          aria-label="Next image"
+          aria-label={i18n('intui.nextImage', 'Next image')}
         >
-          ›
+          <Icon name="chevronRight" size={20} />
         </BaseButton>
       )}
     </div>
@@ -293,7 +295,7 @@ export function ImageLightbox({ images, initialIndex = 0, open, onClose }: Image
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      reportSwallow(error, 'react/intelligent-ui/ImageLightbox.tsx:61', 'expected');
+      reportSwallow(error, 'react/intelligent-ui/ImageLightbox.copyImageLink', 'expected');
     }
   };
 
@@ -315,7 +317,12 @@ export function ImageLightbox({ images, initialIndex = 0, open, onClose }: Image
       className="intui-lightbox-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={currentImage.title || currentImage.caption || 'Image preview'}
+      aria-label={
+        currentImage.title ||
+        currentImage.caption ||
+        currentImage.alt ||
+        i18n('intui.imagePreview', 'Image preview')
+      }
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -342,11 +349,12 @@ export function ImageLightbox({ images, initialIndex = 0, open, onClose }: Image
         onClose={onClose}
       />
 
-      {currentImage.caption && (
-        <div className="intui-lightbox-caption">
-          <MathText text={currentImage.caption} />
-        </div>
-      )}
+      {currentImage.caption &&
+        currentImage.caption !== (currentImage.title || currentImage.alt) && (
+          <div className="intui-lightbox-caption">
+            <MathText text={currentImage.caption} />
+          </div>
+        )}
     </div>,
     document.body,
   );
