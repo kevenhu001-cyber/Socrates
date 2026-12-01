@@ -16,7 +16,7 @@ import {
   type UsageCalendarDay,
   type UsagePeriod,
 } from '../../state/usageModel';
-import { loadUsagePeriod } from '../../legacy/usage.ts';
+import { loadUsagePeriod } from '../../state/usage.ts';
 import { useUsageDispatch, useUsageSnapshot } from './usageModal.store';
 
 const OVERLAY_ID = 'usageOverlay';

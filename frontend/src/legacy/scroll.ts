@@ -1,4 +1,4 @@
-import type { ScrollOwner } from './scrollCoordinator.ts';
+import type { ScrollOwner } from '../chat/turn/scrollCoordinator.ts';
 interface ScrollPlan {
   duration: number;
   snap?: boolean;
@@ -74,9 +74,13 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   stop: () => void;
   onScroll: () => void;
 }
-import { planMotionForUser, easeOutHouse } from './motion/index.ts';
-import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from './scrollDecision.ts';
-import { beginScrollOwner, endScrollOwner, writeScrollTop } from './scrollCoordinator.ts';
+import { planMotionForUser, easeOutHouse } from '../ui/motion/index.ts';
+import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from '../chat/turn/scrollDecision.ts';
+import {
+  beginScrollOwner,
+  endScrollOwner,
+  writeScrollTop,
+} from '../chat/turn/scrollCoordinator.ts';
 import { uiBridge } from '../store/index.ts';
 import { TurnAnchorList } from '@/chat/turn/anchor/ownership.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';

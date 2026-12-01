@@ -7,10 +7,10 @@ import { dispatchSession, sessionStore, uiStore } from '../../../store/index.ts'
 import { subscribeLegacyState } from '../../../store/legacyListeners.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from '../messageSnapshot';
-import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
+import { writeScrollTop } from '../scrollCoordinator.ts';
 import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
 import { getKeyboardLift } from '../../../legacy/keyboard/index.ts';
-import type { MessageEntry } from '../../../legacy/messageActions.ts';
+import type { MessageEntry } from '../messageActions.ts';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 import {
   clearTurnViewportOwner,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dispatchSession, resetDomains } from '../src/store/index.ts';
-import { writeScrollTop } from '../src/legacy/scrollCoordinator.ts';
+import { writeScrollTop } from '../src/chat/turn/scrollCoordinator.ts';
 
 function box(top = 0) {
   return { top, bottom: top + 500, height: 500 };

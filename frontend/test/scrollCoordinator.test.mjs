@@ -5,8 +5,8 @@ import {
   beginScrollOwner,
   endScrollOwner,
   writeScrollTop,
-} from '../src/legacy/scrollCoordinator.ts';
-import { recordScrollIntent } from '../src/legacy/scrollCoordinator.ts';
+} from '../src/chat/turn/scrollCoordinator.ts';
+import { recordScrollIntent } from '../src/chat/turn/scrollCoordinator.ts';
 import {
   captureScrollAnchor,
   correctScrollAnchor,

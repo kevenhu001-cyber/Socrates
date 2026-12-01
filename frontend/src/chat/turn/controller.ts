@@ -19,7 +19,7 @@ import { ensureSessionSavedBeforeStream, saveCurrentSession } from '../../sessio
 import { i18n } from '../../ui/legacyI18n.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { isImportLoadError } from '../../util/retryImport.ts';
-import { showToast } from '../../legacy/toast.ts';
+import { showToast } from '../../ui/toast.ts';
 import { learningTurnOptions } from '../../tutor/learningModeState.ts';
 import { buildChatTurnMessages } from './prompt.ts';
 import { applyTurnPageContext, prepareTurnPageContext } from './pageContext.ts';

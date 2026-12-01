@@ -1,4 +1,4 @@
-import type { ActionButtonProps } from '../react/legacy-controls/ActionButton';
+import type { ActionButtonProps } from '../react/legacy-controls/ActionButton.tsx';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 const requests = new WeakMap<HTMLElement, number>();

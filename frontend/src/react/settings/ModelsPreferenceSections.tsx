@@ -4,7 +4,7 @@ import { Button } from '../ui/v3/button';
 import { Field, FieldLabel } from '../ui/v3/form';
 import { useState } from 'react';
 import { getCurrentUser } from '../legacy/gateway.ts';
-import { confirmClearSettings } from '../../legacy/dangerConfirms.ts';
+import { confirmClearSettings } from '../../ui/dangerConfirms.ts';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { SettingsSection } from './SettingsSection';

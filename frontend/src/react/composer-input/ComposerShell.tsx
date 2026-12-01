@@ -17,7 +17,7 @@ import { useComposerSurface } from './useComposerSurface';
 import { readComposerSurface } from '../../composer/controller.ts';
 import { composerLifecycleStore } from '../../composer/lifecycle.store.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
-import { useSendGlyphStore } from '../../legacy/sendGlyph.store.ts';
+import { useSendGlyphStore } from '../../composer/sendGlyph.store.ts';
 import { toggleComposerTools, useComposerToolsSnapshot } from '../composer/composerTools.store';
 import { getAppMode, subscribeAppMode } from '../../config/providers.ts';
 import { useStore } from 'zustand';
@@ -34,8 +34,8 @@ import {
   useChatConfigurationSnapshot,
   useChatConfigurationView,
 } from '../chat-configuration/chatConfiguration.bridge';
-import { useVoiceInputStore } from '../../legacy/voiceInput.store.ts';
-import { voiceInputUnavailableReason } from '../../legacy/voiceInputAvailability.ts';
+import { useVoiceInputStore } from '../../composer/voiceInput.store.ts';
+import { voiceInputUnavailableReason } from '../../composer/voiceInputAvailability.ts';
 import { attachComposerAttachments } from '../../attachments/render.ts';
 
 interface ComposerShellProps {
@@ -193,7 +193,7 @@ function usePrimaryClickHandler(
 
 function toggleVoice(): void {
   const target = readComposerSurface();
-  void import('../../legacy/voiceInput.ts')
+  void import('../../composer/voiceInput.ts')
     .then(({ toggleSpeechInput }) => toggleSpeechInput(target))
     .catch((error) => reportSwallow(error, 'react/composer-input.voiceInput'));
 }

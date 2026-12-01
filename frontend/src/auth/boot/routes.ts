@@ -3,7 +3,7 @@ import {
   setBuiltInProviderModel,
   setServerBuiltInKeyAvailable,
 } from '../../config/providerConfig.service.ts';
-import { showToast } from '../../legacy/toast.js';
+import { showToast } from '../../ui/toast.js';
 import { loadSharedSession } from '../../legacy/share.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import {

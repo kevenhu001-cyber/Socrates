@@ -9,7 +9,7 @@ import { learnerStorageKeys } from '../tutor/learnerStorage.ts';
 import { dispatchSession, resetDomains } from '../store/index.ts';
 import { showConfirm } from './confirm.ts';
 import { clearProviderConfig } from '../config/providerConfig.service.ts';
-import { publishSidebarChrome, closeProfile } from './profile.ts';
+import { publishSidebarChrome, closeProfile } from '../state/profile.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { t } from '../i18n/index.ts';
 import { resetApp, setCurrentUser } from '../app/lifecycle/index.ts';

@@ -8,7 +8,7 @@ import {
 } from '../../store/index.ts';
 import { turnState } from '../../chat/turn/state.ts';
 import { detachActiveTurn } from '../../chat/turn/cancelActiveTurn.ts';
-import { showConfirm } from '../../legacy/confirm.js';
+import { showConfirm } from '../../ui/confirm.js';
 import {
   resetComposerForNewSession,
   focusComposerForNewSession,

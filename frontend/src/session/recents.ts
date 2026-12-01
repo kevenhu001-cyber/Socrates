@@ -28,8 +28,8 @@ import { detailCache } from './detailCache.ts';
 import { clearLocalMemory } from '../storage/localMemory.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { resetShareToken, toggleShareBtn } from '../legacy/share.ts';
-import { showConfirm } from '../legacy/confirm.js';
-import { showToast } from '../legacy/toast.js';
+import { showConfirm } from '../ui/confirm.js';
+import { showToast } from '../ui/toast.js';
 import { clearComposer } from '../composer/controller.ts';
 import { clearComposerPlugins } from '../composer/pluginSelection.ts';
 import { resetTranscriptHost } from '../ui/transcriptHost.ts';
@@ -40,7 +40,7 @@ import { reportSwallow } from '../util/reportSwallow.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { t } from '../i18n/index.ts';
 import { renderRecents } from './recentsView';
-import { renderArchivedList } from '../legacy/storage.ts';
+import { renderArchivedList } from '../util/storage.ts';
 
 /* RN-14: a deleted session's mistakes leave the cross-session book. */
 function forgetSessionMistakes(id: string): void {

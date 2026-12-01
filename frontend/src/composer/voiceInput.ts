@@ -3,8 +3,8 @@ import type {
   SpeechRecognitionRuntime,
   SpeechResultEvent,
 } from '../types/speechRuntime.ts';
-import { getComposerMarkdown, insertComposerText } from '../composer/controller.ts';
-import { showToast } from './toast.js';
+import { getComposerMarkdown, insertComposerText } from './controller.ts';
+import { showToast } from '../ui/toast.js';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { t } from '../i18n/index.ts';
 import { useVoiceInputStore } from './voiceInput.store.ts';

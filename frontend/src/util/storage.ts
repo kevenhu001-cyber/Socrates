@@ -3,8 +3,8 @@
  * The modal DOM is fully owned by React (frontend/src/react/storageModal/StorageModal.tsx)
  * via FoundationDialog.
  */
-import { installStorageBridge } from '../react/storageModal/storageModal.bridge';
-import { ensureArchivedSessions, getArchivedSessions } from '../session/recents';
+import { installStorageBridge } from '../react/storageModal/storageModal.bridge.ts';
+import { ensureArchivedSessions, getArchivedSessions } from '../session/recents.ts';
 
 let _storageOpen = false;
 
@@ -46,7 +46,7 @@ export function renderArchivedList(): void {
   _publishStorageState();
 }
 
-export function loadStorageImpl(): Promise<typeof import('./storage')> {
+export function loadStorageImpl(): Promise<typeof import('./storage.ts')> {
   return Promise.resolve({
     openStorageModal,
     closeStorageModal,

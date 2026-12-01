@@ -26,7 +26,7 @@ import {
   MIN_STABLE_VISUAL_HEIGHT,
   type ViewportLike,
 } from './geometry.ts';
-import { TranscriptAnchor } from './anchor.ts';
+import { TranscriptAnchor } from '../../chat/turn/anchor/keyboard.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 
 /* A restored (zero-coverage) read must persist this long before the lift is

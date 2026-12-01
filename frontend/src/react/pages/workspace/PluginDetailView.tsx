@@ -11,7 +11,7 @@ import type { PluginDetailViewProps } from './pluginDetail.types';
 import { PluginDetailHeader } from './PluginDetailHeader';
 import { PluginDetailSections } from './PluginDetailSections';
 import { detailText, pluginDescription } from './pluginDetailContent';
-import { showToast } from '../../../legacy/toast.ts';
+import { showToast } from '../../../ui/toast.ts';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 
 export function PluginDetailView({

@@ -9,7 +9,7 @@
 // read by addStreamingMessage (in app entry) to decide whether to auto
 // snap-to-bottom.
 import { cancelScrollAnimation, scrollContainer, smoothScrollToBottom } from './scroll.ts';
-import { recordScrollIntent } from './scrollCoordinator.ts';
+import { recordScrollIntent } from '../chat/turn/scrollCoordinator.ts';
 import { dispatchUi, uiStore } from '../store/index.ts';
 
 const SCROLL_SLACK = 64; /* pixels from bottom considered "pinned" */

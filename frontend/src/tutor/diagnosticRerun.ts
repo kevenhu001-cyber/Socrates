@@ -12,7 +12,7 @@ import {
   showDiagnosticError,
   showDiagnosticLoading,
   updateDiagnosticProgress,
-} from '../legacy/diagnosticScreen.ts';
+} from './diagnosticScreen.ts';
 import { registerDiagnosticActions } from './diagnosticRegistry.ts';
 import { renderDiagQuestion } from './diagnosticFlow.ts';
 import { buildFallbackDiagnosticQuestions } from './policy.ts';

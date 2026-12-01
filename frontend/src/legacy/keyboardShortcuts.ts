@@ -5,18 +5,18 @@
  * otherwise via window.* / typeof-guarded globals at event time.
  */
 import { sessionBridge } from '../store/index.ts';
-import { showToast } from './toast.js';
-import { openCheatsheet, closeCheatsheet } from './cheatsheet.js';
+import { showToast } from '../ui/toast.js';
+import { openCheatsheet, closeCheatsheet } from '../native/cheatsheet.js';
 import { toggleTheme } from '../displayPrefs.ts';
 import { dismissSidebarOnMobile, toggleSidebar } from '../sidebar/sidebar.service.ts';
 import { closeAccountPage, openNav } from '../sidebar/navigation.service.ts';
 import { openShareModal, closeShareModal } from './share.ts';
 /* closeUsageModal resolves via window.* — legacy/usage.ts is lazy-loaded and
    the overlay can only be visible after the module mounted. */
-import { closeStorageModal } from './storage.js';
+import { closeStorageModal } from '../util/storage.js';
 import { closePromptTemplatesModal } from './promptTemplates.ts';
 import { closeSettings, openSettings } from '../react/settings/settings.service.ts';
-import { closeProfile, openProfile, toggleProfileWebSearch } from './profile.ts';
+import { closeProfile, openProfile, toggleProfileWebSearch } from '../state/profile.ts';
 import {
   closeFindInSession,
   isFindOpen,
@@ -70,7 +70,7 @@ function closeOpenModal(event: KeyboardEvent) {
     [
       'usageOverlay',
       () => {
-        void import('./usage.ts')
+        void import('../state/usage.ts')
           .then((module) => module.closeUsageModal())
           .catch((error) => reportSwallow(error, 'keyboardShortcuts.closeUsageModal'));
       },

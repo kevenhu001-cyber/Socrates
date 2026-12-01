@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 52 个模块、被 74 个第一方文件 import 149 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 21 个模块、被 47 个第一方文件 import 70 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -23,9 +23,9 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 | 指标 | 当前 | 基线 | 归零还差 |
 |---|---:|---:|---:|
-| `src/legacy/` 下的模块数 | 52 | 52 | 52 |
-| import `src/legacy/` 的第一方文件数 | 74 | 74 | 74 |
-| 指向 `src/legacy/` 的 import 边数 | 149 | 149 | 149 |
+| `src/legacy/` 下的模块数 | 21 | 21 | 21 |
+| import `src/legacy/` 的第一方文件数 | 47 | 47 | 47 |
+| 指向 `src/legacy/` 的 import 边数 | 70 | 70 | 70 |
 | `src/legacy/` 之外的 `getElementById` 调用 | 144 | 144 | 144 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 1 | 1 | 1 |
 
@@ -76,6 +76,7 @@ content.innerHTML = html;
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | 31 个无计数 DOM 的模块整体上移：toast、confirm、dangerConfirms、liveRegion、linkFavicons、motion、viewTransitions、readAloud、assistantTurnRenderer → `ui/`；messageActions、scrollDecision、scrollCoordinator、keyboard/anchor、topicFocusAssist → `chat/`；profile、usage、confirmState、sidebarUserState → `state/`；sendGlyph、voiceInput、voiceInputAvailability → `composer/`；diagnostic*、mistakeBook → `tutor/`；actionButton → `app/`，cheatsheet → `native/`，storage → `util/` | `legacyFiles` 52 → 21，`legacyImporters` 74 → 47，`legacyImports` 149 → 70 |
 | 2026-12-01 | `recentsView` 上移到 `session/`：移除只为已删除的 legacy innerHTML 路径服务的 `#recentsList` 挂载判断，改为始终发布会话列表状态（React 未挂载时发布是空操作）；分批移动遗留的测试导入一并修正，含 `msgListMount` → `ui/transcriptHost` 的既有漏改 | `legacyFiles` 53 → 52，`legacyImporters` 78 → 74，`legacyImports` 163 → 149 |
 | 2026-12-01 | 运行时桥接与快照上移：`reactBridge` → `ui/chatRuntimePublisher.ts`，`chatRuntimeStore`、`chatRuntimeSnapshot` → `store/`，`messageSnapshot` → `chat/turn/`；`reactBridge` 的 DOM 仅 `window` 事件，不进入 `domLookups`；相关单测路径同步 | `legacyFiles` 57 → 53，`legacyImporters` 93 → 78，`legacyImports` 199 → 163 |
 | 2026-12-01 | 10 个纯模型/状态模块上移：工具呈现簇（`toolActivity`、`toolPresentationModel`、`toolPresentationState`、`turnActivityModel`）→ `chat/toolPresentation/`；`usageModel`、`usageState`、`greetingState` → `state/`；`mistakeBookCommands`、`knowledgePanelCommands` → `tutor/`；`linkPreviews` → `util/` | `legacyFiles` 67 → 57，`legacyImporters` 111 → 93，`legacyImports` 226 → 199 |

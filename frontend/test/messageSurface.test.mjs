@@ -11,7 +11,7 @@ import {
   registerAssistantTurnRenderer,
   renderSharedAssistantTurn,
   releaseSharedAssistantTurns,
-} from '../src/legacy/assistantTurnRenderer.ts';
+} from '../src/ui/assistantTurnRenderer.ts';
 
 test('transcript claims follow actual hosts and stale cleanup cannot release a replacement', () => {
   const dom = new JSDOM('<div id="msgList"></div>');

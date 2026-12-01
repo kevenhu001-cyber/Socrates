@@ -13,7 +13,7 @@ import {
   endScrollOwner,
   scrollOwnerOf,
   writeScrollTop,
-} from '../../legacy/scrollCoordinator.ts';
+} from './scrollCoordinator.ts';
 import { readTurnMessage } from './runtimeState.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';

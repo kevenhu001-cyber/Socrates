@@ -1,7 +1,7 @@
 {
-  "legacyFiles": 52,
-  "legacyImporters": 74,
-  "legacyImports": 149,
+  "legacyFiles": 21,
+  "legacyImporters": 47,
+  "legacyImports": 70,
   "domLookups": 144,
   "domHtmlWrites": 1,
   "note": "Static-shell/React dual-stack debt. Every count may only go down.",

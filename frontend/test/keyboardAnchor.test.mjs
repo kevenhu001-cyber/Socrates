@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import fc from 'fast-check';
 
-import { KEYBOARD_PIN_SLACK, decideKeyboardAnchorAction } from '../src/legacy/scrollDecision.ts';
+import { KEYBOARD_PIN_SLACK, decideKeyboardAnchorAction } from '../src/chat/turn/scrollDecision.ts';
 
 /*
  * The keyboard-transition anchor contract:

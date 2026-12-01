@@ -11,7 +11,7 @@
  */
 
 import { normalizeChineseProse } from '../util/chineseTypography.ts';
-import { publishConfirmState } from './confirmState.ts';
+import { publishConfirmState } from '../state/confirmState.ts';
 
 let _confirmResolve: ((value: boolean) => void) | null = null;
 let _state = { open: false, title: '', msg: '', danger: false };

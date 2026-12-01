@@ -34,7 +34,7 @@ import {
   showDiagnosticError,
   showDiagnosticLoading,
   updateDiagnosticProgress,
-} from '../../legacy/diagnosticScreen.ts';
+} from '../../tutor/diagnosticScreen.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { isWebSearchOn, renderRecents, translate } from './runtime.ts';
 import { registerDiagnosticActions } from '../../tutor/diagnosticRegistry.ts';

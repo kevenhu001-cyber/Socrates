@@ -12,7 +12,7 @@ import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { flushDeferredMessageRows, restoreDeferredMessageRows } from '../message-list/deferredRows';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { cancelScrollAnimation } from '../../legacy/scroll.ts';
-import { recordScrollIntent, writeScrollTop } from '../../legacy/scrollCoordinator.ts';
+import { recordScrollIntent, writeScrollTop } from '../../chat/turn/scrollCoordinator.ts';
 import { dispatchUi } from '../../store/index.ts';
 
 let _findMatches: HTMLElement[] = [];

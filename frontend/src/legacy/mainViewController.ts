@@ -1,6 +1,6 @@
 import { activateComposerSurface } from '../composer/controller.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { prefersReducedMotion } from './motion/index.ts';
+import { prefersReducedMotion } from '../ui/motion/index.ts';
 import { closeDetailSurface } from './detailSurface.ts';
 import { CORE_VIEW_IDS, MAIN_PAGE_IDS } from '../sidebar/navigation.destinations.ts';
 import { dispatchUi, uiStore } from '../store/index.ts';

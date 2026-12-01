@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../react/types/domain';
+import type { ChatMessage } from '../react/types/domain.ts';
 
 interface AssistantTurnRenderer {
   mount: (host: HTMLElement, message: ChatMessage, options: { readOnly: boolean }) => boolean;

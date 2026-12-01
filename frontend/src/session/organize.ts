@@ -7,7 +7,7 @@ import { serverCache } from './serverCache.ts';
 import { findServerSessionIndex, getKnownTags, flushRecentsReconcile } from './recents.ts';
 import { getCachedProjects } from '../projects/projectCache.ts';
 import { apiFetch } from '../util/api/index.ts';
-import { showToast } from '../legacy/toast.js';
+import { showToast } from '../ui/toast.js';
 import { renderTagEditor } from '../react/session-tags/tagEditorHost.tsx';
 import type {
   TagEditorLabels,

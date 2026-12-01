@@ -15,12 +15,12 @@
 import { closeAccountPage } from '../sidebar/navigation.service.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { closeCmdK } from '../legacy/cmdK.ts';
-import { closeStorageModal } from '../legacy/storage.ts';
+import { closeStorageModal } from '../util/storage.ts';
 import { closePromptTemplatesModal } from '../legacy/promptTemplates.ts';
-import { closeCheatsheet } from '../legacy/cheatsheet.ts';
+import { closeCheatsheet } from './cheatsheet.ts';
 import { closeShareModal } from '../legacy/share.ts';
 import { closeTagEditor } from '../session/organizeRuntime.ts';
-import { closeConfirm } from '../legacy/confirm.ts';
+import { closeConfirm } from '../ui/confirm.ts';
 import { isFindOpen, closeFindInSession } from '../react/find-in-session/findInSession.actions.ts';
 import { getKeyboardLift } from '../legacy/keyboard/index.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -119,7 +119,7 @@ export function handleBackPress(): boolean {
     return true;
   }
   if (isElementVisible('usageOverlay')) {
-    void import('../legacy/usage.ts')
+    void import('../state/usage.ts')
       .then((m) => m.closeUsageModal())
       .catch((err) => reportSwallow(err, 'androidBridge.closeUsageModal'));
     return true;

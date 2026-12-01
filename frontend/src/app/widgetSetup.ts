@@ -17,7 +17,7 @@ import { t } from '../i18n/index.ts';
 import { addAssistantUiMessage } from '../chat/messages.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
-type MistakeBook = ReturnType<(typeof import('../legacy/mistakeBook.ts'))['createMistakeBook']>;
+type MistakeBook = ReturnType<(typeof import('../tutor/mistakeBook.ts'))['createMistakeBook']>;
 type MistakeRecord = Parameters<MistakeBook['recordMistake']>[0];
 let _installedBook: MistakeBook | null = null;
 let _bookLoad: Promise<MistakeBook> | null = null;
@@ -29,7 +29,7 @@ let _facadeInstalled = false;
    every call runs synchronously as before. Calls made while the module is
    in flight are replayed in order on the same promise. */
 function loadMistakeBook(): Promise<MistakeBook> {
-  _bookLoad ??= import('../legacy/mistakeBook.ts')
+  _bookLoad ??= import('../tutor/mistakeBook.ts')
     .then(({ createMistakeBook }) => {
       _installedBook = createMistakeBook({
         state: {

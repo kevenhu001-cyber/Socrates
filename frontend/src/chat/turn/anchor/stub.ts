@@ -5,9 +5,9 @@
 import { transcriptHost } from '../../../ui/transcriptHost.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
-import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
+import { writeScrollTop } from '../scrollCoordinator.ts';
 import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
-import type { MessageEntry } from '../../../legacy/messageActions.ts';
+import type { MessageEntry } from '../messageActions.ts';
 import type { TurnAnchorList } from './ownership.ts';
 
 function hideStubAndPreserveScroll(list: TurnAnchorList, row: HTMLElement): void {

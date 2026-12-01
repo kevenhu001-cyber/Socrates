@@ -16,7 +16,7 @@ import { buildAssistantHtml } from '../render/assistantHtml.ts';
 import { generateId } from '../util/ids.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { registerRecoveredTurnRetry } from '../chat/liveTurn.ts';
-import { showToast } from '../legacy/toast.js';
+import { showToast } from '../ui/toast.js';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { t } from '../i18n/index.ts';
 

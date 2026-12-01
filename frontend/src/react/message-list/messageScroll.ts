@@ -1,5 +1,5 @@
 import { transcriptHost } from '../../ui/transcriptHost.ts';
-import { scrollIntentRevision, writeScrollTop } from '../../legacy/scrollCoordinator.ts';
+import { scrollIntentRevision, writeScrollTop } from '../../chat/turn/scrollCoordinator.ts';
 import { sessionStore } from '../../store/index.ts';
 
 const STICKY_MS = 4000;

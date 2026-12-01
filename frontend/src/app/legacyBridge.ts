@@ -29,10 +29,10 @@ import {
 } from '../session/recents.ts';
 import { renderRecents } from '../session/recentsView';
 import { openNav } from '../sidebar/navigation.service.ts';
-import { closeConfirm, showConfirm } from '../legacy/confirm.js';
-import { deleteUserMessage, sendFeedback } from '../legacy/messageActions.ts';
+import { closeConfirm, showConfirm } from '../ui/confirm.js';
+import { deleteUserMessage, sendFeedback } from '../chat/turn/messageActions.ts';
 import { buildAssistantHtml as renderAssistantHTML } from '../render/assistantHtml.ts';
-import { showToast } from '../legacy/toast.ts';
+import { showToast } from '../ui/toast.ts';
 import { addMessage } from '../chat/messages.ts';
 import { askNextQuestion } from '../tutor/socraticTurn.ts';
 import { saveCurrentSession } from '../session/persistence.ts';
@@ -51,13 +51,13 @@ import {
   toggleProfileWebSearch,
   openProfile,
   closeProfile,
-} from '../legacy/profile.ts';
+} from '../state/profile.ts';
 import {
   regenerateAssistantMessage,
   branchFromMessage,
   switchMessageBranch,
 } from '../chat/editBranch.ts';
-import { toggleReadAloud } from '../legacy/readAloud.ts';
+import { toggleReadAloud } from '../ui/readAloud.ts';
 import {
   selectShareVis,
   openShareModal,
@@ -65,7 +65,7 @@ import {
   createShareLink,
   revokeShareLink,
 } from '../legacy/share.ts';
-import { openCheatsheet, closeCheatsheet } from '../legacy/cheatsheet.js';
+import { openCheatsheet, closeCheatsheet } from '../native/cheatsheet.js';
 import { closeMorePopover } from '../sidebar/morePopover.ts';
 import {
   composeAction,
@@ -76,7 +76,7 @@ import {
   dispatchExtension,
 } from '../extensions/index.ts';
 import { toggleDisplayPrefs } from '../displayPrefs.ts';
-import { openStorageModal, closeStorageModal } from '../legacy/storage.js';
+import { openStorageModal, closeStorageModal } from '../util/storage.js';
 import { openPromptTemplatesModal, closePromptTemplatesModal } from '../legacy/promptTemplates.ts';
 import { toggleWebSearch } from '../chat/webSearchToggle.ts';
 import { openCmdK, closeCmdK, onCmdKInput, onCmdKKey, openCmdKResult } from '../legacy/cmdK.ts';
@@ -106,11 +106,11 @@ import { setLang } from '../i18n/index.ts';
 import { setLegacyActions } from '../react/legacy/gateway.ts';
 import type { LegacyActions } from '../react/legacy/types.ts';
 
-type DangerConfirmsModule = typeof import('../legacy/dangerConfirms.ts');
+type DangerConfirmsModule = typeof import('../ui/dangerConfirms.ts');
 let _dangerImport: Promise<DangerConfirmsModule> | null = null;
 function _loadDangerConfirms() {
   if (!_dangerImport) {
-    _dangerImport = import('../legacy/dangerConfirms.ts');
+    _dangerImport = import('../ui/dangerConfirms.ts');
     _dangerImport.catch(function (err) {
       _dangerImport = null;
       console.error('[dangerConfirms] failed to load', err);
@@ -171,8 +171,8 @@ const legacyActions: LegacyActions = {
       import('../react/settings/settings.service.ts').then((module) => module.openSettings()),
     openProfile,
     closeProfile,
-    openUsageModal: () => import('../legacy/usage.ts').then((module) => module.openUsageModal()),
-    closeUsageModal: () => import('../legacy/usage.ts').then((module) => module.closeUsageModal()),
+    openUsageModal: () => import('../state/usage.ts').then((module) => module.openUsageModal()),
+    closeUsageModal: () => import('../state/usage.ts').then((module) => module.closeUsageModal()),
     openStorageModal,
     closeStorageModal,
     openPromptTemplatesModal,

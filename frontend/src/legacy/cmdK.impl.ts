@@ -1,5 +1,5 @@
 import { sessionBridge } from '../store/index.ts';
-import { showToast } from './toast.js';
+import { showToast } from '../ui/toast.js';
 import { loadSession } from '../session/loader.ts';
 import { ensureFuse } from '../vendor/lazy.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';

@@ -6,8 +6,8 @@ import {
   syncPromptTemplates,
 } from '../chat/promptTemplates.ts';
 import type { PromptTemplate } from '../chat/promptTemplates.ts';
-import { showToast } from './toast.js';
-import { showConfirm } from './confirm.js';
+import { showToast } from '../ui/toast.js';
+import { showConfirm } from '../ui/confirm.js';
 import { t } from '../i18n/index.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
 import {

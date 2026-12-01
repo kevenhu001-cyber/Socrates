@@ -3,7 +3,7 @@
  * The UI is fully rendered by React (frontend/src/react/cheatsheet/Cheatsheet.tsx)
  * through FoundationDialog.
  */
-import { installCheatsheetBridge } from '../react/cheatsheet/cheatsheet.bridge';
+import { installCheatsheetBridge } from '../react/cheatsheet/cheatsheet.bridge.ts';
 
 export function openCheatsheet(): void {
   installCheatsheetBridge().publish({ open: true });
@@ -20,7 +20,7 @@ export function buildCheatsheetSection(
   return Promise.resolve('');
 }
 
-export function loadCheatsheetImpl(): Promise<typeof import('./cheatsheet')> {
+export function loadCheatsheetImpl(): Promise<typeof import('./cheatsheet.ts')> {
   return Promise.resolve({
     openCheatsheet,
     closeCheatsheet,

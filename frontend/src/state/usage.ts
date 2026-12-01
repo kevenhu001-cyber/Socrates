@@ -7,8 +7,8 @@ import {
   publishUsageError,
   publishUsageLoading,
   setUsageOpen,
-} from '../state/usageState.ts';
-import type { UsageEntry, UsageLimits, UsagePeriod } from '../state/usageModel.ts';
+} from './usageState.ts';
+import type { UsageEntry, UsageLimits, UsagePeriod } from './usageModel.ts';
 
 interface UsageDailyResponse {
   entries: UsageEntry[];

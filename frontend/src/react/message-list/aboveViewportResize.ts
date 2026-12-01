@@ -25,7 +25,7 @@ import {
   scrollIntentRevision,
   scrollOwnerOf,
   writeScrollTop,
-} from '../../legacy/scrollCoordinator.ts';
+} from '../../chat/turn/scrollCoordinator.ts';
 
 interface Keeper {
   host: HTMLElement;

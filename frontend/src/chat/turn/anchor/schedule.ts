@@ -6,10 +6,10 @@ import { dispatchUi, sessionStore, uiStore } from '../../../store/index.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from '../messageSnapshot';
 import { cancelScrollAnimation, velocityScrollTo } from '../../../legacy/scroll.ts';
-import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
+import { writeScrollTop } from '../scrollCoordinator.ts';
 import { hideNewReplyPill, suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
-import { planSendGlide } from '../../../legacy/motion/index.ts';
-import type { MessageEntry } from '../../../legacy/messageActions.ts';
+import { planSendGlide } from '../../../ui/motion/index.ts';
+import type { MessageEntry } from '../messageActions.ts';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 import {
   BUBBLE_FADE_MAX_MS,

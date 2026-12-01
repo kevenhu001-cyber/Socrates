@@ -1,7 +1,7 @@
 import { dispatchSession, sessionStore } from '../../store/index.ts';
 import { turnState } from '../turn/state.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
-import { showToast } from '../../legacy/toast.js';
+import { showToast } from '../../ui/toast.js';
 import { stripTemplateBodyPrefix, blurChatComposer } from '../templateSlash.ts';
 import { getActiveTemplate } from '../templateSystemPrompt.ts';
 import { clearComposer, focusComposer, getComposerMarkdown } from '../../composer/controller.ts';
@@ -15,7 +15,7 @@ import {
 } from '../../attachments/index.ts';
 import { renderAttachmentChips } from '../../attachments/render.ts';
 import { addMessage } from '../messages.ts';
-import { playSendGlyph } from '../../legacy/sendGlyph.js';
+import { playSendGlyph } from '../../composer/sendGlyph.js';
 import { askChatTurn } from '../turn/controller.ts';
 import { addStreamingMessage } from '../turn/loadStreamingTurn.ts';
 import { getAppMode, isDeepResearchOn, translate } from './runtime.ts';

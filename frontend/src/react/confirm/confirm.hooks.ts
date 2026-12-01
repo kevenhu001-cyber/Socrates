@@ -1,6 +1,6 @@
 import { useBridge } from '../../store/useBridge.ts';
-import { confirmState, getConfirmReturnFocus } from '../../legacy/confirmState.ts';
-import type { ConfirmSnapshot } from '../../legacy/confirmState.ts';
+import { confirmState, getConfirmReturnFocus } from '../../state/confirmState.ts';
+import type { ConfirmSnapshot } from '../../state/confirmState.ts';
 
 export { getConfirmReturnFocus };
 

@@ -20,8 +20,8 @@ import { setSidebarPanelView } from './sidebar.store';
 import { activateMainView } from '../legacy/mainViewController.ts';
 import { DESTINATIONS } from './navigation.destinations';
 import { loadSettingsPage } from '../react/settings/settings.preload';
-import { publishProfileSnapshot } from '../legacy/profile';
-import { showToast } from '../legacy/toast.js';
+import { publishProfileSnapshot } from '../state/profile.ts';
+import { showToast } from '../ui/toast.js';
 import { t } from '../i18n';
 
 function closeAllPanels(): void {

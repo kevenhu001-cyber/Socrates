@@ -36,7 +36,7 @@ import { createElement, ReactNode } from 'react';
 import { mountOwnedRoot } from '../react/lib/boot/ownedRoot';
 import { VizCardControls, VizErrorActions } from '../react/visualization/VizCardControls.tsx';
 import { decodeSrcdoc, openVizModal, openVizSourceModal } from './vizModals.ts';
-import { writeScrollTop } from '../legacy/scrollCoordinator.ts';
+import { writeScrollTop } from '../chat/turn/scrollCoordinator.ts';
 import { uiBridge } from '../store/index.ts';
 import {
   configureVizCardRegistry,

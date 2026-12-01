@@ -11,7 +11,7 @@
 // `src/attachments/index.ts`; this module only mirrors it into the published
 // state store and wires the hidden file input, drag/drop and paste.
 import { attachments, addFiles, retryAttachment } from '../attachments/index.ts';
-import { showToast } from '../legacy/toast.js';
+import { showToast } from '../ui/toast.js';
 import { createAttachmentMediaInput } from '../react/attachments/mediaPickerInputHost.tsx';
 import { publishAttachmentsState } from './attachmentsState';
 

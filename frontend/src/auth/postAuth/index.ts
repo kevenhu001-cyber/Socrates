@@ -7,7 +7,7 @@ import {
   setExamIdInURL,
 } from '../../session/store.ts';
 import { loadSession } from '../../session/loader.ts';
-import { loadUserMemories, publishSidebarChrome } from '../../legacy/profile.ts';
+import { loadUserMemories, publishSidebarChrome } from '../../state/profile.ts';
 import { refreshApiConfig, syncAppModeUI, syncSidebarForMode } from '../../config/providers.ts';
 import { syncWorkspaceRoute } from '../../sidebar/navigation.service.ts';
 import { toggleShareBtn } from '../../legacy/share.ts';

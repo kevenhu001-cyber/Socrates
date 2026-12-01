@@ -282,7 +282,7 @@ function refreshRepeatedMistake(
   state.setMistakes([refreshed, ...existing.filter((item) => item.id !== same.id)]);
   saveCurrentSession();
   if (!answerChanged) return;
-  void import('../tutor/mistakeAnalysis.ts')
+  void import('./mistakeAnalysis.ts')
     .then(({ analyzeMistake }) => analyzeMistake(same.id))
     .catch((error) => reportSwallow(error, 'legacy/mistakeBook.reanalyze'));
 }
@@ -348,7 +348,7 @@ export function createMistakeBook({
     });
     saveCurrentSession();
     /* RN-6: the model writes "where it went wrong" and "the right way". */
-    void import('../tutor/mistakeAnalysis.ts')
+    void import('./mistakeAnalysis.ts')
       .then(({ analyzeMistake }) => analyzeMistake(mistake.id))
       .catch((error) => reportSwallow(error, 'legacy/mistakeBook.analyze'));
   }

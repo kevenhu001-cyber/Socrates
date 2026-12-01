@@ -28,7 +28,7 @@ import { generateSessionTitle } from '../chat/sessionTitle.ts';
 import { markCmdKIndexDirty } from '../legacy/cmdK.ts';
 import { toggleShareBtn } from '../legacy/share.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
-import { showToast } from '../legacy/toast.js';
+import { showToast } from '../ui/toast.js';
 import { apiFetch } from '../util/api/index.ts';
 import { detailCache } from './detailCache.ts';
 import { appMode } from '../config/providers.ts';
