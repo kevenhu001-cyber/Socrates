@@ -1,3 +1,4 @@
+import { sidebarHost } from '../ui/shellHosts.ts';
 import {
   bumpRecentsVersion,
   setSidebarOpen,
@@ -117,7 +118,7 @@ export function refreshRecentsFilterChipData(): void {
  * desktop FLIP on top.
  */
 export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = {}): void {
-  const sidebar = document.getElementById('sidebar');
+  const sidebar = sidebarHost();
   const mobile = isMobileViewport();
   if (sidebar) {
     sidebar.classList.toggle('collapsed', !open);
@@ -140,7 +141,7 @@ export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = 
 }
 
 export function toggleSidebar(): void {
-  const sidebar = document.getElementById('sidebar');
+  const sidebar = sidebarHost();
   if (!sidebar) return;
   const desktop = window.innerWidth >= DESKTOP_VIEWPORT_MIN_PX;
   const main = desktop ? document.querySelector<HTMLElement>('#appShell .main') : null;

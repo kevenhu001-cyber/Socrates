@@ -1,4 +1,4 @@
-import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
+import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
 
 /**
  * legacy/keyboard/geometry.ts — pure keyboard-occlusion geometry.
@@ -184,10 +184,11 @@ export function isEditableWithin(eventTarget: unknown, trackedInputs: readonly u
  * from another text field or a deliberate keyboard-navigation action. */
 export function hasMobileComposerFocus(): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
-  const root = document.getElementById('composerInputWrap');
+  const active = document.activeElement;
+  const root = active instanceof Element ? active.closest('#composerInputWrap') : null;
   return Boolean(
     root &&
-    isEditableWithin(document.activeElement, [root]) &&
+    isEditableWithin(active, [root]) &&
     (document.documentElement.dataset.keyboardOpen === 'true' ||
       window.matchMedia('(max-width: 768px)').matches ||
       window.matchMedia('(pointer: coarse)').matches),

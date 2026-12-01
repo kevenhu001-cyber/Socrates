@@ -4,7 +4,7 @@ interface DiagnosticQuestionState {
   diagIndex: number;
 }
 
-import { scrollContainer } from '../legacy/scroll.js';
+import { scrollContainer } from '../chat/turn/scroll.js';
 import { renderDiagnostic } from '../react/tutor/diagnosticHost.tsx';
 
 /* The question card is a React view; `tutor/diagnosticFlow.js` keeps the

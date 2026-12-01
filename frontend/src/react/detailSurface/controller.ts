@@ -1,12 +1,13 @@
+import { appShellHost, sidebarHost } from '../../ui/shellHosts.ts';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
-import { mountOwnedRoot, type OwnedRootHandle } from '../react/lib/boot/ownedRoot';
-import type { DetailSurfaceOptions } from '../react/detailSurface/DetailSurfaceView';
-import { reportSwallow } from '../util/reportSwallow.ts';
+import { mountOwnedRoot, type OwnedRootHandle } from '../lib/boot/ownedRoot.ts';
+import type { DetailSurfaceOptions } from './DetailSurfaceView.tsx';
+import { reportSwallow } from '../../util/reportSwallow.ts';
 
 /** Reusable detail shell for artifact previews. */
 type DetailOptions = DetailSurfaceOptions;
-type DetailView = typeof import('../react/detailSurface/DetailSurfaceView').DetailSurfaceView;
+type DetailView = typeof import('./DetailSurfaceView.tsx').DetailSurfaceView;
 
 type Surface = {
   root: HTMLElement;
@@ -26,8 +27,8 @@ const pendingOptions = new WeakMap<Document, DetailOptions>();
 const openRequests = new WeakMap<Document, number>();
 
 function syncLayout(doc: Document, surface: Surface) {
-  const app = surface.appShell ?? doc.getElementById('appShell');
-  const sidebar = surface.sidebar ?? doc.getElementById('sidebar');
+  const app = surface.appShell ?? appShellHost(doc);
+  const sidebar = surface.sidebar ?? sidebarHost(doc);
   const available =
     (doc.defaultView?.innerWidth ?? 0) - (sidebar?.getBoundingClientRect().width ?? 0);
   const docked = available >= 1060;
@@ -56,8 +57,8 @@ function ensureSurface(doc: Document, DetailSurfaceView: DetailView): Surface {
       createElement(DetailSurfaceView, { options: null, onClose }),
     );
   });
-  const appShell = doc.getElementById('appShell');
-  const sidebar = doc.getElementById('sidebar');
+  const appShell = appShellHost(doc);
+  const sidebar = sidebarHost(doc);
   const surface: Surface = {
     root,
     reactRoot,
@@ -125,7 +126,7 @@ export function openDetailSurface(
     const request = (openRequests.get(doc) || 0) + 1;
     openRequests.set(doc, request);
     pendingOptions.set(doc, options);
-    return import('../react/detailSurface/DetailSurfaceView')
+    return import('./DetailSurfaceView.tsx')
       .then(({ DetailSurfaceView }) => {
         if (openRequests.get(doc) !== request) return false;
         const pending = pendingOptions.get(doc);
@@ -213,7 +214,7 @@ export function closeDetailSurface(
   );
   delete doc.documentElement.dataset.detailOpen;
   delete doc.documentElement.dataset.detailLayout;
-  const app = surface.appShell ?? doc.getElementById('appShell');
+  const app = surface.appShell ?? appShellHost(doc);
   if (app && surface.inert !== null) app.inert = surface.inert;
   surface.inert = null;
   previous.onClose?.();

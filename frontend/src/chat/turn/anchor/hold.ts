@@ -8,8 +8,8 @@ import { subscribeLegacyState } from '../../../store/legacyListeners.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from '../messageSnapshot';
 import { writeScrollTop } from '../scrollCoordinator.ts';
-import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
-import { getKeyboardLift } from '../../../legacy/keyboard/index.ts';
+import { suppressScrollPositionIntent } from '../scrollPill.ts';
+import { getKeyboardLift } from '../../../composer/keyboardLift.ts';
 import type { MessageEntry } from '../messageActions.ts';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
 import {

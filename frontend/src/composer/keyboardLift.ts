@@ -17,6 +17,8 @@
  * the measured value.
  */
 
+import { transcriptShell } from '../ui/transcriptHost.ts';
+import { appShellHost } from '../ui/shellHosts.ts';
 import {
   getKeyboardInset,
   hasMobileComposerFocus,
@@ -25,9 +27,9 @@ import {
   KEYBOARD_OPEN_THRESHOLD_PX,
   MIN_STABLE_VISUAL_HEIGHT,
   type ViewportLike,
-} from './geometry.ts';
-import { TranscriptAnchor } from '../../chat/turn/anchor/keyboard.ts';
-import { reportSwallow } from '../../util/reportSwallow.ts';
+} from './keyboardGeometry.ts';
+import { TranscriptAnchor } from '../chat/turn/anchor/keyboard.ts';
+import { reportSwallow } from '../util/reportSwallow.ts';
 
 /* A restored (zero-coverage) read must persist this long before the lift is
  * released. Shorter than one real close animation step, longer than an IME
@@ -101,7 +103,7 @@ class KeyboardLiftController implements KeyboardLift {
     this.anchor = new TranscriptAnchor({
       listFor: () => {
         try {
-          return document.getElementById('msgList');
+          return transcriptShell();
         } catch {
           return null;
         }
@@ -174,7 +176,7 @@ class KeyboardLiftController implements KeyboardLift {
   }
 
   private shellElement(): HTMLElement {
-    return this.container || document.getElementById('appShell') || this.root;
+    return this.container || appShellHost() || this.root;
   }
 
   private isFocused(): boolean {

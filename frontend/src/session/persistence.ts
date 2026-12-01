@@ -25,8 +25,8 @@ import {
   type MessageLike,
 } from './saveDelta.ts';
 import { generateSessionTitle } from '../chat/sessionTitle.ts';
-import { markCmdKIndexDirty } from '../legacy/cmdK.ts';
-import { toggleShareBtn } from '../legacy/share.ts';
+import { markCmdKIndexDirty } from '../cmdk/cmdK.ts';
+import { toggleShareBtn } from '../share/share.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { showToast } from '../ui/toast.js';
 import { apiFetch } from '../util/api/index.ts';

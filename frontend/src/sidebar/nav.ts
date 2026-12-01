@@ -3,7 +3,7 @@ import {
   installComposerPluginSelectionBridge,
 } from '../composer/pluginSelection.ts';
 import { getComposerMarkdown, setComposerMarkdown } from '../composer/controller.ts';
-import { activateMainView } from '../legacy/mainViewController.ts';
+import { activateMainView } from './mainViewController.ts';
 import { loadSession } from '../session/loader.ts';
 import { workspaceForPath, replaceRoute } from '../app/router.ts';
 import { openNav } from './navigation.service.ts';

@@ -6,7 +6,7 @@
  * unlike the cold-start diagnostic it never deletes the session.
  */
 import { callBridge, dispatchPatches, dispatchSession, sessionBridge } from '../store/index.ts';
-import { activateMainView } from '../legacy/mainViewController.ts';
+import { activateMainView } from '../sidebar/mainViewController.ts';
 import {
   clearDiagnosticScreen,
   showDiagnosticError,

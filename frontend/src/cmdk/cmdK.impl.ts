@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import { sessionBridge } from '../store/index.ts';
 import { showToast } from '../ui/toast.js';
 import { loadSession } from '../session/loader.ts';
@@ -87,11 +88,11 @@ export function resetCmdKSearchState() {
 let _cmdKOpen = false;
 
 function getCmdKOverlay(): HTMLElement | null {
-  return document.getElementById('cmdKOverlay');
+  return shellHost('cmdKOverlay');
 }
 
 function getCmdKInput(): HTMLInputElement | null {
-  return document.getElementById('cmdKInput') as HTMLInputElement | null;
+  return shellHost('cmdKInput') as HTMLInputElement | null;
 }
 
 function _publishCmdKState() {

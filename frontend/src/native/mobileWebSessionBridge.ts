@@ -1,4 +1,4 @@
-import { openPromptTemplatesModal } from '../legacy/promptTemplates.ts';
+import { openPromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import { openNav } from '../sidebar/navigation.service.ts';
 import { toggleDisplayPrefs } from '../displayPrefs.ts';
 import { openCheatsheet } from './cheatsheet.js';

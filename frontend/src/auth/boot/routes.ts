@@ -4,7 +4,7 @@ import {
   setServerBuiltInKeyAvailable,
 } from '../../config/providerConfig.service.ts';
 import { showToast } from '../../ui/toast.js';
-import { loadSharedSession } from '../../legacy/share.ts';
+import { loadSharedSession } from '../../share/share.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import {
   clearAuthTabSelection,

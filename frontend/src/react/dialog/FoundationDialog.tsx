@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 import { Dialog } from '@base-ui/react/dialog';
-import { setModalOpen } from '../../legacy/modalA11y';
+import { setModalOpen } from '../../ui/modalA11y.ts';
 
 /* The CSS exit is a 150ms scrim fade. Base UI unmounts a closed portal on the
    same tick, so the closing frame never exists unless the host keeps the root

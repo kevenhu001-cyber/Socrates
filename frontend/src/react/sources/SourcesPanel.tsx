@@ -1,3 +1,4 @@
+import { appShellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/Button';
@@ -99,7 +100,7 @@ export function SourcesPanel({
 
   useEffect(() => {
     /* The shell owns the grid column, so it stays a document lookup. */
-    const shell = document.getElementById('appShell');
+    const shell = appShellHost();
     host.classList.toggle('hidden', !isOpen);
     host.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
     backdrop?.classList.toggle('hidden', !isOpen);

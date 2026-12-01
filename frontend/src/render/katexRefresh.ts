@@ -6,13 +6,6 @@ import { transcriptHost } from '../ui/transcriptHost.ts';
 import { onKatexReady } from '../vendor/lazy.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
-import {
-  processPendingMermaid,
-  processPendingViz,
-  processPendingVizActions,
-  reclaimVizCards,
-} from './vizStubs.ts';
-import { wireCodeBlockHeaders } from './postRender.ts';
 import { bumpMathRenderRevision } from './mathRevision.ts';
 
 /** The subset of a session message this repaint touches. */
@@ -74,41 +67,6 @@ function collectMathRepaintTargets(
   return targets;
 }
 
-function repaintLegacyMathNode(list: HTMLElement, clientId: string, html: string): void {
-  const escapedId =
-    typeof CSS !== 'undefined' && CSS.escape
-      ? CSS.escape(clientId)
-      : clientId.replace(/["\\]/g, '\\$&');
-  const node = list.querySelector('[data-client-id="' + escapedId + '"] .msg-body');
-  if (!node || node.closest('[data-react-owned]')) return;
-  node.innerHTML = html;
-  try {
-    reclaimVizCards(node);
-  } catch {
-    /* empty-catch: intentional — best-effort repaint */
-  }
-  try {
-    processPendingMermaid();
-  } catch {
-    /* empty-catch: intentional — best-effort repaint */
-  }
-  try {
-    processPendingViz();
-  } catch {
-    /* empty-catch: intentional — best-effort repaint */
-  }
-  try {
-    processPendingVizActions();
-  } catch {
-    /* empty-catch: intentional — best-effort repaint */
-  }
-  try {
-    wireCodeBlockHeaders(node);
-  } catch {
-    /* empty-catch: intentional — best-effort repaint */
-  }
-}
-
 function repaintMathTarget(
   list: HTMLElement,
   target: MathRepaintTarget,
@@ -130,8 +88,6 @@ function repaintMathTarget(
     clientId: target.clientId,
     patch: { html, _katexRenderedRev: revision },
   });
-  const id = live.clientId || live.id || '';
-  if (id) repaintLegacyMathNode(list, id, html);
   return true;
 }
 

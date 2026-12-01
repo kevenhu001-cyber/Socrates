@@ -1,5 +1,6 @@
+import { sidebarHost } from '../ui/shellHosts.ts';
 import { pushHomeRoute, pushWorkspaceRoute, workspaceForPath } from '../app/router.ts';
-import { activateMainView, getVisibleCoreView } from '../legacy/mainViewController.ts';
+import { activateMainView, getVisibleCoreView } from './mainViewController.ts';
 import { getActiveDestination, setActiveDestination } from './navigation.store.ts';
 import { DESTINATIONS, isPageDestination } from './navigation.destinations';
 import { toggleSidebar } from './sidebar.service';
@@ -26,7 +27,7 @@ let accountReturnFocus: HTMLElement | null = null;
 
 function closeMobileSidebarAfterNavigation(destination: NavigationTarget): void {
   if (destination === 'more' || !isMobileViewport()) return;
-  const sidebar = document.getElementById('sidebar');
+  const sidebar = sidebarHost();
   if (sidebar && !sidebar.classList.contains('collapsed')) toggleSidebar();
 }
 

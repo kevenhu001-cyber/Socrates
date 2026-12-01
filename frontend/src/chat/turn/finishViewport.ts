@@ -7,7 +7,7 @@
  */
 import { sessionBridge, uiBridge } from '../../store/index.ts';
 import { updateMessageSnapshot } from './messageSnapshot';
-import { cancelScrollAnimation } from '../../legacy/scroll.ts';
+import { cancelScrollAnimation } from './scroll.ts';
 import {
   beginScrollOwner,
   endScrollOwner,

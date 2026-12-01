@@ -4,17 +4,18 @@
  * Cross-module actions resolve via direct imports where available,
  * otherwise via window.* / typeof-guarded globals at event time.
  */
+import { shellHost } from '../ui/shellHosts.ts';
 import { sessionBridge } from '../store/index.ts';
 import { showToast } from '../ui/toast.js';
 import { openCheatsheet, closeCheatsheet } from '../native/cheatsheet.js';
 import { toggleTheme } from '../displayPrefs.ts';
 import { dismissSidebarOnMobile, toggleSidebar } from '../sidebar/sidebar.service.ts';
 import { closeAccountPage, openNav } from '../sidebar/navigation.service.ts';
-import { openShareModal, closeShareModal } from './share.ts';
+import { openShareModal, closeShareModal } from '../share/share.ts';
 /* closeUsageModal resolves via window.* — legacy/usage.ts is lazy-loaded and
    the overlay can only be visible after the module mounted. */
 import { closeStorageModal } from '../util/storage.js';
-import { closePromptTemplatesModal } from './promptTemplates.ts';
+import { closePromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import { closeSettings, openSettings } from '../react/settings/settings.service.ts';
 import { closeProfile, openProfile, toggleProfileWebSearch } from '../state/profile.ts';
 import {
@@ -22,14 +23,14 @@ import {
   isFindOpen,
   openFindInSession,
 } from '../react/find-in-session/findInSession.actions.ts';
-import { closeCmdK, openCmdK } from './cmdK.ts';
+import { closeCmdK, openCmdK } from '../cmdk/cmdK.ts';
 import { getComposerMarkdown, setComposerMarkdown, focusComposer } from '../composer/controller.ts';
 import { cycleActiveProject, closeTagEditor } from '../session/organizeRuntime.ts';
 import { findLastUserMessage } from '../render/markdown.ts';
 import { findLastAssistantMessage } from '../render/markdownText.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { t } from '../i18n/index.ts';
-import { startNewChat } from '../app/lifecycle/index.ts';
+import { startNewChat } from './lifecycle/index.ts';
 import { startSession } from '../chat/sessionBootstrap/index.ts';
 import { submitChatMessage } from '../chat/sendPipeline.ts';
 
@@ -43,7 +44,7 @@ function isCommandShortcut(event: KeyboardEvent, key: string, shiftKey = false) 
 }
 
 function isVisible(id: string) {
-  const overlay = document.getElementById(id);
+  const overlay = shellHost(id);
   return Boolean(overlay && !overlay.hidden && !overlay.classList.contains('hidden'));
 }
 
@@ -84,7 +85,7 @@ function closeOpenModal(event: KeyboardEvent) {
   /* The phone drawer's own Escape listener only sees events that originate
      inside it. A click-opened drawer keeps focus on the opener, so dismiss it
      here and restore focus to #sidebarOpenBtn. */
-  if (document.getElementById('sidebarBackdrop')?.classList.contains('show')) {
+  if (shellHost('sidebarBackdrop')?.classList.contains('show')) {
     event.preventDefault();
     dismissSidebarOnMobile();
     return true;
@@ -110,7 +111,7 @@ function handleCmdK(event: KeyboardEvent) {
 
 function handleFind(event: KeyboardEvent) {
   if (!isCommandShortcut(event, 'f')) return false;
-  const chatView = document.getElementById('chatView');
+  const chatView = shellHost('chatView');
   if (!chatView || chatView.classList.contains('hidden')) return false;
   event.preventDefault();
   openFindInSession();

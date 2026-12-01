@@ -3,7 +3,7 @@ import type { Root } from 'react-dom/client';
 import { cn } from 'cn';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
-import { installModalA11y } from '../../legacy/modalA11y.ts';
+import { installModalA11y } from '../../ui/modalA11y.ts';
 
 import { useCmdKCommands, useCmdKSnapshot } from './cmdk.store';
 import { CmdKSearchInput } from './CmdKSearchInput';

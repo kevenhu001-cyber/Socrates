@@ -4,7 +4,7 @@
    ============================================================ */
 
 import { applyCustomBg, removeCustomBg, parseHexColor } from './util/colors.ts';
-import { scrollToBottomIfPinned } from './legacy/scroll.ts';
+import { scrollToBottomIfPinned } from './chat/turn/scroll.ts';
 import { withViewTransition } from './ui/viewTransitions.ts';
 import { reportSwallow as reportEmptyCatch } from './util/reportSwallow.ts';
 

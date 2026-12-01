@@ -14,7 +14,7 @@ export function shouldRetryInterruptedStream(decision: StreamRetryDecision): boo
 
 import { dispatchSession, dispatchUi, sessionStore, uiStore } from '../store/index.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
-import { smoothScrollToBottom } from '../legacy/scroll.ts';
+import { smoothScrollToBottom } from './turn/scroll.ts';
 
 /** A captured viewport offset for one message row. */
 export interface RetryViewportSnapshot {

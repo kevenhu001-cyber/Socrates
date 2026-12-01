@@ -1,9 +1,9 @@
 import { createElement } from 'react';
-import { openDetailSurface } from './detailSurface.ts';
-import { i18n } from '../ui/legacyI18n.ts';
-import { getFileExtension, formatFileSize } from '../react/attachments/FileCard.tsx';
-import { previewKindFor } from '../react/docPreview/kinds.ts';
-import type { DocumentPreviewSource, PreviewKind } from '../react/docPreview/types.ts';
+import { openDetailSurface } from '../detailSurface/controller.ts';
+import { i18n } from '../../ui/legacyI18n.ts';
+import { getFileExtension, formatFileSize } from '../attachments/FileCard.tsx';
+import { previewKindFor } from '../docPreview/kinds.ts';
+import type { DocumentPreviewSource, PreviewKind } from '../docPreview/types.ts';
 
 /** Nothing to preview (no engine and no server text) — callers keep the
     plain download link. Exported so the message list gates with the same
@@ -33,7 +33,7 @@ function previewMeta(source: DocumentPreviewSource, kind: PreviewKind): string {
 export function openDocumentPreview(source: DocumentPreviewSource): Promise<boolean> {
   const kind = previewKindFor(source.name, source.mime, source.docKind);
   if (kind === 'unsupported' || !source.fileId) return Promise.resolve(false);
-  return import('../react/docPreview/DocumentPreviewView')
+  return import('../docPreview/DocumentPreviewView.tsx')
     .then(({ DocumentPreviewView }) =>
       openDetailSurface({
         owner: 'doc-preview',

@@ -22,7 +22,7 @@ import { applyDiagnosticResults } from '../chat/diagnosticResults.ts';
 import { buildTeachingPlanFromKB, syncCurrentNodeFromTeachingPlan } from '../chat/teachingPlan.ts';
 import { renderDiagResultsScreen } from './diagnosticResults.ts';
 import { renderDiagQuestion as renderDiagQuestionUI } from './diagnosticQuestion.ts';
-import { activateMainView } from '../legacy/mainViewController.ts';
+import { activateMainView } from '../sidebar/mainViewController.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { saveCurrentSession } from '../session/persistence.ts';
 import { askNextQuestion } from './socraticTurn.ts';

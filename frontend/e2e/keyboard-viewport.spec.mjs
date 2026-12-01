@@ -4,7 +4,7 @@ import {
   getKeyboardInset,
   isTrackedInputFocused,
   measureKeyboard,
-} from '../src/legacy/keyboard/geometry.ts';
+} from '../src/composer/keyboardGeometry.ts';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 test('normalizes virtual-keyboard measurements without double-counting layout resize', () => {

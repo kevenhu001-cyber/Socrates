@@ -5,9 +5,9 @@
 import { dispatchUi, sessionStore, uiStore } from '../../../store/index.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from '../messageSnapshot';
-import { cancelScrollAnimation, velocityScrollTo } from '../../../legacy/scroll.ts';
+import { cancelScrollAnimation, velocityScrollTo } from '../scroll.ts';
 import { writeScrollTop } from '../scrollCoordinator.ts';
-import { hideNewReplyPill, suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
+import { suppressScrollPositionIntent } from '../scrollPill.ts';
 import { planSendGlide } from '../../../ui/motion/index.ts';
 import type { MessageEntry } from '../messageActions.ts';
 import { reportSwallow as reportEmptyCatch } from '../../../util/reportSwallow.ts';
@@ -407,12 +407,6 @@ export function scheduleActiveTurnToTop(
   if (list && !retryViewport) {
     if (list.dataset) list.dataset.turnAnchorSettling = 'true';
     cancelScrollAnimation(list);
-    try {
-      hideNewReplyPill();
-    } catch (_) {
-      reportEmptyCatch(_, 'empty catch: chat/turn/anchor/schedule.ts');
-      /* pill not mounted */
-    }
   }
   const messages = sessionStore.getState().messages as MessageEntry[];
   let message: MessageEntry | null = msgIdx >= 0 && messages[msgIdx] ? messages[msgIdx] : null;

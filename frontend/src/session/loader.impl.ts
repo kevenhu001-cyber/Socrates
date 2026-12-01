@@ -53,8 +53,8 @@ import {
 } from './historyPaging.ts';
 import { normalizeDetailPage, olderRowCount, sessionDetailPath } from './historyPagingState.ts';
 import { flushDeferredSessionSave, seedSyncedMessages } from './persistence.ts';
-import { toggleShareBtn } from '../legacy/share.ts';
-import { activateMainView } from '../legacy/mainViewController.ts';
+import { toggleShareBtn } from '../share/share.ts';
+import { activateMainView } from '../sidebar/mainViewController.ts';
 import { clearComposer } from '../composer/controller.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';

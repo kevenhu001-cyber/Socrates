@@ -11,7 +11,7 @@ import { showGate, showAuthSignin } from '../../auth/index.ts';
 import { showToast } from '../../ui/toast.js';
 import { startNewComposerSession } from '../../react/composer-input/lifecycle.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
-import { resetShareToken } from '../../legacy/share.ts';
+import { resetShareToken } from '../../share/share.ts';
 import { saveCurrentSession } from '../../session/persistence.ts';
 import { publishSidebarChrome } from '../../state/profile.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';

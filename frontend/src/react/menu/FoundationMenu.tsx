@@ -1,3 +1,4 @@
+import { appShellHost } from '../../ui/shellHosts.ts';
 import { Button as UiButton } from '../ui/Button';
 import {
   useId,
@@ -60,7 +61,7 @@ export function FoundationMenu({
   }, [contentKey, focusTarget, open]);
   const triggerId = trigger.props.id || generatedId;
   const phoneSpill = spill && window.innerWidth <= MENU_PHONE_BREAKPOINT;
-  const host = document.getElementById('appShell');
+  const host = appShellHost();
   return (
     <Menu.Root
       data-slot="dropdown-menu"

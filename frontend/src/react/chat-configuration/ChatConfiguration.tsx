@@ -29,7 +29,7 @@ import type {
   ChatConfigurationSnapshot,
   ChatConfigurationView,
 } from './types';
-import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
+import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are

@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import {
   deleteCustomTemplate,
   findTemplateByShortcut,
@@ -120,7 +121,7 @@ function openPromptTemplateEditor(id?: string) {
   /* React renders the published HTML asynchronously; wait a tick
      before focusing the title input. */
   setTimeout(function () {
-    const title = document.getElementById('ptTitle');
+    const title = shellHost('ptTitle');
     if (title) {
       title.focus();
       (title as HTMLInputElement).select();
@@ -129,7 +130,7 @@ function openPromptTemplateEditor(id?: string) {
 }
 
 function readPromptEditorValue(id: string, fallback = '') {
-  return ((document.getElementById(id) || {}) as HTMLInputElement).value || fallback;
+  return ((shellHost(id) || {}) as HTMLInputElement).value || fallback;
 }
 
 function onPromptTemplateEditorSave(id: string) {

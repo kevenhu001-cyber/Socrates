@@ -9,8 +9,8 @@
 // read by addStreamingMessage (in app entry) to decide whether to auto
 // snap-to-bottom.
 import { cancelScrollAnimation, scrollContainer, smoothScrollToBottom } from './scroll.ts';
-import { recordScrollIntent } from '../chat/turn/scrollCoordinator.ts';
-import { dispatchUi, uiStore } from '../store/index.ts';
+import { recordScrollIntent } from './scrollCoordinator.ts';
+import { dispatchUi, uiStore } from '../../store/index.ts';
 
 const SCROLL_SLACK = 64; /* pixels from bottom considered "pinned" */
 
@@ -41,16 +41,6 @@ export function suppressScrollPositionIntent(ms: number) {
   const duration = Number(ms);
   positionIntentSuppressedUntil =
     Date.now() + (Number.isFinite(duration) && duration > 0 ? duration : 120);
-}
-
-export function showNewReplyPill() {
-  const pill = document.getElementById('newReplyPill');
-  if (pill) pill.classList.add('visible');
-}
-
-export function hideNewReplyPill() {
-  const pill = document.getElementById('newReplyPill');
-  if (pill) pill.classList.remove('visible');
 }
 
 function isOverlayControl(target: EventTarget | null): boolean {
@@ -249,11 +239,7 @@ export function wireScrollPill() {
          the streaming snap fighting the user, not the user returning. */
         if (Date.now() - upIntentAt < UP_INTENT_GUARD_MS) return;
         dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: false });
-        hideNewReplyPill();
       } else {
-        if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > SCROLL_SLACK * 2) {
-          showNewReplyPill();
-        }
         if (!uiStore.getState()._userScrolledAway) {
           /* Only an upward position change means the reader left the latest
            answer. Composer growth, keyboard avoidance, and late rich-content
@@ -291,7 +277,6 @@ export function wireScrollPill() {
     upIntentAt = 0;
     markUserScrollIntent();
     dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: false });
-    hideNewReplyPill();
   }
 
   document.addEventListener('click', function (ev) {

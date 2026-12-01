@@ -1,3 +1,4 @@
+import { shellHost } from '../ui/shellHosts.ts';
 /* legacy/layoutStateMirror.ts — mirror a few shell visibility states onto <html>.
  *
  * Why this exists ()
@@ -76,15 +77,15 @@ export function syncLayoutStateMirror(doc?: Document | null) {
   const els: Record<string, HTMLElement | null> = {};
   for (let i = 0; i < MIRRORS.length; i++) {
     const m = MIRRORS[i];
-    const el = d.getElementById(m.id);
+    const el = shellHost(m.id, d);
     els[m.id] = el;
     setFlag(root, m.attr, !!el && m.on(el));
   }
   /* the flag keeps its landing-only meaning: the
      single shell sets it only while parked in the visible topic setup,
      so focusing the chat composer never trips landing rules. */
-  const wrap = d.getElementById('composerInputWrap');
-  const ts = els['topicSetup'] ?? d.getElementById('topicSetup');
+  const wrap = shellHost('composerInputWrap', d);
+  const ts = els['topicSetup'] ?? shellHost('topicSetup', d);
   const topicVisible = !!ts && !ts.classList.contains('hidden');
   setFlag(
     root,
@@ -93,8 +94,8 @@ export function syncLayoutStateMirror(doc?: Document | null) {
   );
   /* Compat resync: legacy/test writers may toggle #chatView.hidden without
      going through mainViewController — keep #chatPage's gate aligned. */
-  const chatView = els['chatView'] ?? d.getElementById('chatView');
-  const chatPage = d.getElementById('chatPage');
+  const chatView = els['chatView'] ?? shellHost('chatView', d);
+  const chatPage = shellHost('chatPage', d);
   if (chatView && chatPage) {
     chatPage.classList.toggle('hidden', chatView.classList.contains('hidden'));
   }
@@ -113,19 +114,19 @@ export function installLayoutStateMirror(doc?: Document | null) {
       syncLayoutStateMirror(d);
     });
     for (let i = 0; i < MIRRORS.length; i++) {
-      const el = d.getElementById(MIRRORS[i].id);
+      const el = shellHost(MIRRORS[i].id, d);
       if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] });
     }
   }
   /* :focus-within replacement for the single composer shell. focusout
      fires before the new target is focused, so read relatedTarget rather
      than activeElement. Landing-only, like the mirror above. */
-  const wrap = d.getElementById('composerInputWrap');
+  const wrap = shellHost('composerInputWrap', d);
   if (wrap) {
     let cachedTopicSetup: HTMLElement | null = null;
     const getTopicSetup = () => {
       if (cachedTopicSetup?.isConnected) return cachedTopicSetup;
-      cachedTopicSetup = d.getElementById('topicSetup');
+      cachedTopicSetup = shellHost('topicSetup', d);
       return cachedTopicSetup;
     };
     wrap.addEventListener('focusin', function () {

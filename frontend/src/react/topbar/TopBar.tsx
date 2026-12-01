@@ -17,7 +17,7 @@ import { toggleSidebar } from '../../sidebar/sidebar.service.ts';
 import { startNewChat, toggleIncognito } from '../../app/lifecycle/index.ts';
 import { toggleAppMode } from '../../app/lifecycle/mode.ts';
 import { openFindInSession } from '../find-in-session/findInSession.actions.ts';
-import { openShareModal } from '../../legacy/share.ts';
+import { openShareModal } from '../../share/share.ts';
 import { useAppMode } from '../app-mode/useAppMode.ts';
 import { useIncognito } from '../app-mode/useIncognito.ts';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';

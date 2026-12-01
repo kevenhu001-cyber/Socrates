@@ -11,10 +11,11 @@
  * remains the owner of share actions and API requests.
  */
 
+import { shellHost } from '../ui/shellHosts.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { dispatchPatches, dispatchSession, sessionStore } from '../store/index.ts';
 import { showToast } from '../ui/toast.js';
-import { activateMainView } from './mainViewController.ts';
+import { activateMainView } from '../sidebar/mainViewController.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher.ts';
 import { registerSharedViewCleanup } from '../ui/transcriptHost.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -269,7 +270,7 @@ function _renderSharedMessageList() {
 }
 function displayReadOnlyBanner(banner: HTMLElement | null): void {
   if (!banner) return;
-  document.getElementById('chatPage')?.prepend(banner);
+  shellHost('chatPage')?.prepend(banner);
   banner.classList.remove('hidden');
   const label = banner.querySelector("[data-i18n-key='share.readOnlyBanner']");
   if (label) {
@@ -341,12 +342,12 @@ function applySharedViewOverrides(
 
 function _switchToSharedChatView() {
   restoreSharedViewShell();
-  const banner = document.getElementById('sharedBanner');
+  const banner = shellHost('sharedBanner');
   const bannerParent = banner?.parentElement || null;
   const bannerNextSibling = banner?.nextSibling || null;
-  const inputBar = document.getElementById('chatInputBar');
-  const composer = document.getElementById('composerRoot');
-  const recentsPane = document.getElementById('recentsPane');
+  const inputBar = shellHost('chatInputBar');
+  const composer = shellHost('composerRoot');
+  const recentsPane = shellHost('recentsPane');
 
   const saved = captureSharedViewShell(inputBar, composer, recentsPane);
   activateMainView('chatView', document);

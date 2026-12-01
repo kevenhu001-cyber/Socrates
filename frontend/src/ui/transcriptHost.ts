@@ -30,6 +30,23 @@ export function isMsgListMounted(): boolean {
   return !!current && current.host.isConnected && !sharedHosts.has(current.host);
 }
 
+/** The shell's transcript node before any renderer claims it.
+ *
+ * Boot registers the node it already resolved so scroll setup can run before
+ * React mounts, without every caller re-querying `#msgList`. `transcriptHost()`
+ * wins once a renderer owns the node. */
+let shellHost: HTMLElement | null = null;
+
+export function registerTranscriptShell(host: HTMLElement | null): void {
+  shellHost = host;
+}
+
+export function transcriptShell(): HTMLElement | null {
+  const owned = transcriptHost();
+  if (owned) return owned;
+  return shellHost?.isConnected ? shellHost : null;
+}
+
 /** The transcript host, whoever owns it, or null when nothing has claimed it.
  *
  * Callers must handle null: before the live list mounts (a send that starts on

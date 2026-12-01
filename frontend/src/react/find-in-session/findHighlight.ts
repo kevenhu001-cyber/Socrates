@@ -11,7 +11,7 @@
 import { transcriptHost } from '../../ui/transcriptHost.ts';
 import { flushDeferredMessageRows, restoreDeferredMessageRows } from '../message-list/deferredRows';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
-import { cancelScrollAnimation } from '../../legacy/scroll.ts';
+import { cancelScrollAnimation } from '../../chat/turn/scroll.ts';
 import { recordScrollIntent, writeScrollTop } from '../../chat/turn/scrollCoordinator.ts';
 import { dispatchUi } from '../../store/index.ts';
 

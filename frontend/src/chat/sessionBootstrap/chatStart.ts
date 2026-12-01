@@ -7,7 +7,7 @@ import { loadStreamingTurn } from '../turn/loadStreamingTurn.ts';
 import { isExpectedTurnAbort } from '../turn/ui.ts';
 import { setActiveTemplate } from '../templateSlash.ts';
 import { addMessage } from '../messages.ts';
-import { activateMainView } from '../../legacy/mainViewController.ts';
+import { activateMainView } from '../../sidebar/mainViewController.ts';
 import { clearComposer } from '../../composer/controller.ts';
 import { playSendGlyph } from '../../composer/sendGlyph.ts';
 import { resetTranscriptHost } from '../../ui/transcriptHost.ts';

@@ -1,3 +1,4 @@
+import { sidebarHost } from '../../ui/shellHosts.ts';
 import { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../../ui/legacyI18n.ts';
@@ -25,7 +26,7 @@ export function SidebarHeader() {
   /* The fold is store state; the `#sidebar` host (outside React) only
      mirrors it as a class to reveal the search row. */
   useLayoutEffect(() => {
-    document.getElementById('sidebar')?.classList.toggle('search-open', searchOpen);
+    sidebarHost()?.classList.toggle('search-open', searchOpen);
   }, [searchOpen]);
   const isMobile = useMobileViewport();
   const closeButtonHidden = isMobile && !sidebarOpen;

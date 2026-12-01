@@ -4,8 +4,8 @@
 // the hero read as two clauses ("下午好，Jiacheng。准备好开始了吗？") and
 // fought the reference composition, which is a single calm line.
 
-import { appMode } from '../config/providers.ts';
-import { setGreeting } from '../state/greetingState.ts';
+import { appMode } from '../../config/providers.ts';
+import { setGreeting } from '../../state/greetingState.ts';
 
 const POOL_SCAN = 16;
 const _lastPick: Record<string, number> = { chat: -1, tutor: -1 };
@@ -46,12 +46,6 @@ export function renderGreeting(): void {
     text = pool[idx];
   }
   setGreeting(text);
-  /* Before the React Native hero mounts, #topicTitle is the static
-     placeholder from index.html and still shows the line directly. Once the
-     hero owns the node, React renders the published text; writing the DOM
-     here would detach React's text node. */
-  const el = document.getElementById('topicTitle');
-  if (el?.hasAttribute('data-greeting-static')) el.textContent = text;
 }
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

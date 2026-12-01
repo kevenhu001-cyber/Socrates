@@ -22,7 +22,7 @@ import type { ComposerMode } from './types';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
-import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
+import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 
 const MENU_ID = 'composerToolsMenu';
 

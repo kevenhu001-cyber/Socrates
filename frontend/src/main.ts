@@ -15,6 +15,8 @@
    storage read escapes the shim). Move this import, add one above it, or let
    a new early import reach storage and that spec fails. Treat the spec as the
    contract, not this comment. */
+import { appShellHost } from './ui/shellHosts.ts';
+import { registerTranscriptShell } from './ui/transcriptHost.ts';
 import './batchStorage.ts';
 import './vendor/init.ts';
 /* Auth boot owns the preflight → reveal sequence. */
@@ -27,17 +29,17 @@ import './app/errorGuard.ts';
 import './render/katexRefresh.js';
 import { preloadRenderRuntime } from './render/preloadRuntime.ts';
 import { initCookieConsent } from './cookieConsent.ts';
-import { initChatComposerReserve } from './legacy/scroll.ts';
-import { initKeyboardLift } from './legacy/keyboard/index.ts';
+import { initChatComposerReserve } from './chat/turn/scroll.ts';
+import { initKeyboardLift } from './composer/keyboardLift.ts';
 import { initAndroidBridge } from './native/androidBridge.ts';
 import { initTopicFocusAssist } from './chat/topicFocusAssist.ts';
-import { installKeyboardShortcuts } from './legacy/keyboardShortcuts.ts';
-import { initSidebarDrag } from './legacy/sidebarResize.ts';
-import { initSidebarChrome } from './legacy/sidebarChrome.ts';
-import { wireScrollPill } from './legacy/scrollPill.ts';
+import { installKeyboardShortcuts } from './app/keyboardShortcuts.ts';
+import { initSidebarDrag } from './sidebar/sidebarResize.ts';
+import { initSidebarChrome } from './sidebar/sidebarChrome.ts';
+import { wireScrollPill } from './chat/turn/scrollPill.ts';
 import { loadMemories } from './storage/memoryStore.ts';
 import { initLinkFavicons } from './ui/linkFavicons.ts';
-import { installLayoutStateMirror } from './legacy/layoutStateMirror.ts';
+import { installLayoutStateMirror } from './app/layoutStateMirror.ts';
 import { installDiagnosticFlowActions } from './tutor/diagnosticFlow.ts';
 import { isInAuthGraceWindow, handleAuthExpired } from './app/lifecycle/index.ts';
 import { installLiveTurnRetryListener } from './chat/liveTurn.ts';
@@ -71,7 +73,7 @@ const keyboardLift = initKeyboardLift({
   inputs: [document.getElementById('composerInputWrap')].filter(
     (element): element is HTMLElement => element !== null,
   ),
-  container: document.getElementById('appShell'),
+  container: appShellHost(),
 });
 
 if (typeof window !== 'undefined') {
@@ -81,8 +83,13 @@ if (typeof window !== 'undefined') {
 initAndroidBridge();
 initTopicFocusAssist();
 
+/* Resolve the transcript shell once and share it: scroll setup runs before
+   React claims the node, and later readers ask the transcript host owner. */
+const initialMsgList = document.getElementById('msgList');
+registerTranscriptShell(initialMsgList);
+
 (function initMsgScrollbar() {
-  const ml = document.getElementById('msgList');
+  const ml = initialMsgList;
   if (!ml) return;
   let timer: number | null | undefined = null;
   let ticking = false;
@@ -113,7 +120,7 @@ initTopicFocusAssist();
     { passive: true },
   );
 })();
-initChatComposerReserve();
+initChatComposerReserve({ list: initialMsgList });
 
 installDiagnosticFlowActions();
 

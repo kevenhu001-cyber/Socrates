@@ -4,7 +4,7 @@ import { apiFetch } from '../../../util/api/index.ts';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { getCachedProjects } from '../../../projects/projectCache.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
-import { openDetailSurface } from '../../../legacy/detailSurface.ts';
+import { openDetailSurface } from '../../detailSurface/controller.ts';
 import { mountDialogCard, unmountDialogCard } from './workspace.dialogHost';
 import {
   AgentRunView,

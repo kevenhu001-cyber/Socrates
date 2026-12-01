@@ -83,7 +83,7 @@ test('scrollToBottomIfPinned is preserved (regression)', async () => {
      font-size and content-width changes — these run after the
      velocity-based rAF path, so the snap path must NOT have been
      removed. */
-  const mod = await import('../src/legacy/scroll.ts');
+  const mod = await import('../src/chat/turn/scroll.ts');
   assert.equal(typeof mod.scrollToBottomIfPinned, 'function');
 });
 
@@ -92,7 +92,7 @@ test('velocityScrollTo cancels an in-flight chain when called twice in a row (mo
      verify that the function returns a Promise and that the
      dataset auto-scrolling flag is set immediately, which is the
      contract callers depend on for cancel timing. */
-  const mod = await import('../src/legacy/scroll.ts');
+  const mod = await import('../src/chat/turn/scroll.ts');
   const stub = {
     scrollHeight: 5000,
     scrollTop: 0,

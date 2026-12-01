@@ -1,4 +1,4 @@
-import { scrollContainer } from '../legacy/scroll.js';
+import { scrollContainer } from '../chat/turn/scroll.js';
 import { t } from '../i18n/index.ts';
 import { renderDiagnostic } from '../react/tutor/diagnosticHost.tsx';
 import type { DiagnosticInsight } from '@socrates/ui/study';

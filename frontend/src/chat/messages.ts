@@ -13,7 +13,6 @@ import {
   type UiAction,
 } from '../store/index.ts';
 import type { ChatMessageShape } from '../state/session.ts';
-import { hideNewReplyPill } from '../legacy/scrollPill.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { appendLocalMemory } from '../storage/localMemory.ts';
 import { formatMsg } from '../render/markdown.ts';
@@ -49,7 +48,6 @@ function prepareUserMessageFollow(role: string): void {
   if (role !== 'user') return;
   streamRetryViewport.clearPendingViewport();
   dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: false });
-  hideNewReplyPill();
   /* The previous answer's viewport reserve is retired by the send-time
      anchor (chat/turn/anchor/) after it glides past the reserve. */
   try {

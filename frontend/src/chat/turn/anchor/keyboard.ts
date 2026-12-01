@@ -18,9 +18,9 @@
  */
 
 import { decideKeyboardAnchorAction, KEYBOARD_PIN_SLACK } from '../scrollDecision.ts';
-import { smoothScrollToBottom } from '../../../legacy/scroll.ts';
+import { smoothScrollToBottom } from '../scroll.ts';
 import { writeScrollTop } from '../scrollCoordinator.ts';
-import { getLastScrollIntentAt, suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
+import { getLastScrollIntentAt, suppressScrollPositionIntent } from '../scrollPill.ts';
 import { uiBridge } from '../../../store/index.ts';
 
 /* Sub-4px offsetTop deltas are DPR rounding noise, not a real pan — feeding

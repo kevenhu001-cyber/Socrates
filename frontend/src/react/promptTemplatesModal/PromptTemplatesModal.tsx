@@ -24,7 +24,7 @@ import {
   onPromptTemplateEditorSave,
   openPromptTemplateEditor,
   renderPromptTemplatesModal,
-} from '../../legacy/promptTemplates.ts';
+} from '../../prompts/promptTemplates.ts';
 import { usePromptTemplatesDispatch, usePromptTemplatesSnapshot } from './promptTemplates.store';
 import type { PromptTemplateData } from './types';
 

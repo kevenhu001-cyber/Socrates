@@ -2,11 +2,11 @@
  * Sidebar chrome: mobile drawer dismissal and the native view-switch adapter.
  * React owns the search row, panel selection, and panel visibility.
  */
-import { dismissSidebarOnMobile, projectSidebarOpen } from '../sidebar/sidebar.service.ts';
-import { isMobileViewport } from '../sidebar/breakpoints.ts';
-import { setSidebarSearchOpen, toggleSidebarPanelView } from '../sidebar/sidebar.store.ts';
+import { dismissSidebarOnMobile, projectSidebarOpen } from './sidebar.service.ts';
+import { isMobileViewport } from './breakpoints.ts';
+import { setSidebarSearchOpen, toggleSidebarPanelView, useSidebarStore } from './sidebar.store.ts';
 import { renderRecents } from '../session/recentsView.ts';
-import { trapFocus } from './modalA11y.ts';
+import { trapFocus } from '../ui/modalA11y.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 /* Mobile viewport predicate lives in sidebar/breakpoints.ts so the drawer
@@ -31,7 +31,6 @@ function isInteractiveControl(target: Element): boolean {
 /* Sidebar persisted state + mobile drawer listeners. Called once from app entry at the same position the inline block used to run, so eval
    order is unchanged. */
 export function initSidebarChrome() {
-  const sidebar = document.getElementById('sidebar');
   try {
     const sbPref = localStorage.getItem('socrates-sb');
     /* Tablets and landscape phones sit between the phone drawer and a
@@ -49,21 +48,24 @@ export function initSidebarChrome() {
     reportSwallow(error, 'legacy/sidebarChrome.ts:111', 'expected');
   }
 
+  /* Clicks are read from the event target, so the drawer and its backdrop
+     never need a per-element lookup. */
   document.addEventListener('click', function (e) {
-    const sbEl = sidebar ?? document.getElementById('sidebar');
-    if (!sbEl || sbEl.classList.contains('collapsed')) return;
-    const target = (e.target as Element)?.closest
-      ? (e.target as Element)
-      : ((e.target as Node)?.parentElement as Element | null);
-    if (!target?.closest || isInteractiveControl(target)) return;
+    const target = e.target as Element | null;
+    if (target?.closest?.('#sidebarBackdrop')) {
+      e.stopPropagation();
+      dismissSidebarOnMobile();
+      return;
+    }
+    if (!useSidebarStore.getState().isOpen) return;
+    const node = target?.closest
+      ? target
+      : ((e.target as Node | null)?.parentElement as Element | null);
+    if (!node?.closest || isInteractiveControl(node)) return;
     dismissSidebarOnMobile();
   });
-  const sbBackdrop = document.getElementById('sidebarBackdrop');
-  sbBackdrop?.addEventListener('click', (event) => {
-    event.stopPropagation();
-    dismissSidebarOnMobile();
-  });
-  sidebar?.addEventListener('keydown', (event) => {
+
+  document.addEventListener('keydown', function (event) {
     if (
       event.key !== 'Escape' ||
       event.isComposing ||
@@ -71,9 +73,12 @@ export function initSidebarChrome() {
       !isMobileViewport()
     )
       return;
-    if (event.target === document.getElementById('sidebarSearch')) {
+    const target = event.target as Element | null;
+    const drawer = target?.closest?.<HTMLElement>('#sidebar');
+    if (!drawer) return;
+    if (target?.closest?.('#sidebarSearch')) {
       setSidebarSearchOpen(false);
-      document.getElementById('sidebarSearchBtn')?.focus({ preventScroll: true });
+      drawer.querySelector<HTMLElement>('#sidebarSearchBtn')?.focus({ preventScroll: true });
     } else if (!dismissSidebarOnMobile()) {
       return;
     }
@@ -85,12 +90,13 @@ export function initSidebarChrome() {
      Keep Tab inside it while open; click-opened drawers leave focus on the
      opener, which is outside the panel. Menus and dialogs portaled out of the
      sidebar keep their own focus management. */
-  document.addEventListener('keydown', (event) => {
+  document.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
-    const drawer = sidebar ?? document.getElementById('sidebar');
-    if (!drawer || !isMobileViewport() || drawer.classList.contains('collapsed')) return;
+    if (!isMobileViewport() || !useSidebarStore.getState().isOpen) return;
     const active = document.activeElement;
     if (active?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+    const drawer = active instanceof Element ? active.closest<HTMLElement>('#sidebar') : null;
+    if (!drawer) return;
     trapFocus(event, drawer);
   });
 }

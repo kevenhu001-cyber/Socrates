@@ -6,7 +6,7 @@ import { transcriptHost } from '../../../ui/transcriptHost.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
 import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { writeScrollTop } from '../scrollCoordinator.ts';
-import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
+import { suppressScrollPositionIntent } from '../scrollPill.ts';
 import type { MessageEntry } from '../messageActions.ts';
 import type { TurnAnchorList } from './ownership.ts';
 

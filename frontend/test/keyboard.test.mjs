@@ -8,7 +8,7 @@ import {
   isTrackedInputFocused,
   isEditableWithin,
   MIN_STABLE_VISUAL_HEIGHT,
-} from '../src/legacy/keyboard/geometry.ts';
+} from '../src/composer/keyboardGeometry.ts';
 
 /*
  * Pure helpers — no DOM, no window. The DOM-touching initKeyboardLift

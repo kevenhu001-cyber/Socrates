@@ -22,6 +22,7 @@
  * Every mode lives in Tutor mode, so choosing one from Chat switches modes
  * through the existing toggle (the header Chat / Tutor switch is unchanged).
  */
+import { sidebarHost } from '../ui/shellHosts.ts';
 import { learningModeAction, type LearningModeId } from '@socrates/core/thinkModel';
 import { setLearningMode } from './learningModeState.ts';
 import { focusComposer, type ComposerSurface } from '../composer/controller.ts';
@@ -35,7 +36,7 @@ export { getLearningMode, setLearningMode, subscribeLearningMode } from './learn
 /** Show a tutor side panel, opening the sidebar first when it is collapsed. */
 export async function openTutorPanel(panel: 'knowledge' | 'mistakes'): Promise<void> {
   setSidebarPanelView(panel);
-  const sidebar = document.getElementById('sidebar');
+  const sidebar = sidebarHost();
   if (sidebar?.classList.contains('collapsed')) {
     const { toggleSidebar } = await import('../sidebar/sidebar.service.ts');
     toggleSidebar();

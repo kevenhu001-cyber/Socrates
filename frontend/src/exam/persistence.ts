@@ -8,7 +8,7 @@ import {
 } from '../store/index.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { pushExamIdToURL } from '../session/store.ts';
-import { toggleShareBtn } from '../legacy/share.ts';
+import { toggleShareBtn } from '../share/share.ts';
 import { prefersReducedMotion } from '../ui/motion/index.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';

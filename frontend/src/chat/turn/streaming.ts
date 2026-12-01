@@ -51,7 +51,6 @@ import { turnState, streamRetryViewport } from './state.ts';
 import { setChatStopState, markTurnInProgress, quietTurn } from './ui.ts';
 import { registerLiveTurnRuntime, claimLiveSearchRetry } from '../liveTurn.ts';
 import { generateId } from '../../util/ids.ts';
-import { hideNewReplyPill } from '../../legacy/scrollPill.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from './messageSnapshot';
 import { createStreamPlayer } from '../../render/streamPlayer.js';
@@ -109,7 +108,6 @@ function _smoothStreamEnabled() {
 }
 
 function prepareStreamingShell(opts: StreamingOptions) {
-  hideNewReplyPill();
   const list = document.getElementById('msgList')!;
   const clientId = opts.clientId ? opts.clientId : 'msg-' + generateId();
   dispatchBatch({

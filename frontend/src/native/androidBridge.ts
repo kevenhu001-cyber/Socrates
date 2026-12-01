@@ -14,15 +14,15 @@
 
 import { closeAccountPage } from '../sidebar/navigation.service.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
-import { closeCmdK } from '../legacy/cmdK.ts';
+import { closeCmdK } from '../cmdk/cmdK.ts';
 import { closeStorageModal } from '../util/storage.ts';
-import { closePromptTemplatesModal } from '../legacy/promptTemplates.ts';
+import { closePromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import { closeCheatsheet } from './cheatsheet.ts';
-import { closeShareModal } from '../legacy/share.ts';
+import { closeShareModal } from '../share/share.ts';
 import { closeTagEditor } from '../session/organizeRuntime.ts';
 import { closeConfirm } from '../ui/confirm.ts';
 import { isFindOpen, closeFindInSession } from '../react/find-in-session/findInSession.actions.ts';
-import { getKeyboardLift } from '../legacy/keyboard/index.ts';
+import { getKeyboardLift } from '../composer/keyboardLift.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 export interface SystemInsets {

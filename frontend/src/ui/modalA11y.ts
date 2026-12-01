@@ -1,3 +1,4 @@
+import { appShellHost, shellHost } from './shellHosts.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 /* ── Modal focus + Esc helper ──
@@ -35,7 +36,7 @@ type ModalElement = HTMLElement & {
 
 function updateAppShellInert() {
   if (typeof document === 'undefined') return;
-  const appShell = document.getElementById('appShell');
+  const appShell = appShellHost();
   if (!appShell) return;
   if (_openTracker.size > 0) {
     appShell.setAttribute('inert', '');
@@ -124,7 +125,7 @@ if (typeof document !== 'undefined') {
       const keys = Array.from(_openTracker.keys());
       const activeOverlayId = keys[keys.length - 1];
       if (_managedFocus.has(activeOverlayId)) return;
-      const overlay = document.getElementById(activeOverlayId);
+      const overlay = shellHost(activeOverlayId);
       if (overlay && !overlay.classList.contains('hidden')) {
         trapFocus(e, overlay);
       }
@@ -198,7 +199,7 @@ export function installModalA11y(opts: {
   onClose?: () => void;
   skipObserve?: boolean;
 }) {
-  const overlay = document.getElementById(opts.overlayId);
+  const overlay = shellHost(opts.overlayId);
   if (!overlay || _wired[opts.overlayId]) return;
   _wired[opts.overlayId] = true;
 

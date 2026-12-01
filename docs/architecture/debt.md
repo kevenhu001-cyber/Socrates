@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 21 个模块、被 47 个第一方文件 import 70 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
+- **结构扫描（2026-12-01 起点）**：`src/legacy/` 当时有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 148 处 `getElementById` 调用和 2 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -23,11 +23,11 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 | 指标 | 当前 | 基线 | 归零还差 |
 |---|---:|---:|---:|
-| `src/legacy/` 下的模块数 | 21 | 21 | 21 |
-| import `src/legacy/` 的第一方文件数 | 47 | 47 | 47 |
-| 指向 `src/legacy/` 的 import 边数 | 70 | 70 | 70 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 144 | 144 | 144 |
-| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 1 | 1 | 1 |
+| `src/legacy/` 下的模块数 | 0 | 0 | 0 |
+| import `src/legacy/` 的第一方文件数 | 0 | 0 | 0 |
+| 指向 `src/legacy/` 的 import 边数 | 0 | 0 | 0 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 136 | 136 | 136 |
+| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 0 | 0 | 0 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
 
@@ -55,27 +55,26 @@ content.innerHTML = html;
 
 标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前 18 处（`vendor` 10、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
 
-`innerHTML` / `insertAdjacentHTML` 写入最集中的文件：
-
-| 文件 | 写入数 | 性质 |
-|---|---:|---|
-| `src/chat/templateSlash.ts` | 1 | 斜杠面板的 HTML 模板，待改节点构造 |
-| `src/render/katexRefresh.ts` | 1 | 旧行 `.msg-body` 的 KaTeX 重绘，随 `src/legacy/` 一起消失 |
+第一方代码已没有 `innerHTML` / `insertAdjacentHTML` 写入（2026-12-01）。`--report` 仍会单列带 `dom-html:` 的供应商边界站点。
 
 `getElementById` 最集中的文件：
 
 | 文件 | 查找数 |
 |---|---:|
-| `src/chat/templateSlash.ts` | 9 |
 | `src/react/lib/boot/specs.tsx` | 9 |
 | `src/i18n/index.ts` | 6 |
+| `src/chat/templateSlash.ts` | 5 |
 | `src/react/composer/ComposerToolsMenu.tsx` | 5 |
 | `src/render/vizMermaidQueue.ts` | 5 |
+| `src/react/exam/ExamView.tsx` | 4 |
+| `src/react/find-in-session/findInSession.actions.ts` | 4 |
+| `src/react/lib/boot/registry.ts` | 4 |
 
 ### 已完成的收口
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | **删除 `src/legacy/`**：最后 21 个模块按领域归位——静态壳层宿主收进 `ui/shellHosts.ts`（单点 `getElementById`，替换 appShell/sidebar 的 9 处分散查找），转录宿主统一走 `ui/transcriptHost.ts`（新增 `transcriptShell` 供 React 认领前使用）；`greeting`、`keyboardLift`、`keyboardGeometry`、`scroll`、`scrollPill`、`sidebarChrome`、`sidebarResize`、`mainViewController`、`keyboardShortcuts`、`layoutStateMirror`、`modalA11y`、`detailSurface`、`artifactPreview`、`docPreview`、`cmdK`、`promptTemplates`、`share` 各自落到 `app/`、`composer/`、`chat/turn/`、`sidebar/`、`ui/`、`react/`、`cmdk/`、`prompts/`、`share/`；删除无引用的 `tokens.ts` 与只服务已不存在的 legacy 行的 KaTeX 重绘 | `legacyFiles` 21 → 0，`legacyImporters` 47 → 0，`legacyImports` 70 → 0，`domLookups` 144 → 136，`domHtmlWrites` 1 → 0 |
 | 2026-12-01 | 31 个无计数 DOM 的模块整体上移：toast、confirm、dangerConfirms、liveRegion、linkFavicons、motion、viewTransitions、readAloud、assistantTurnRenderer → `ui/`；messageActions、scrollDecision、scrollCoordinator、keyboard/anchor、topicFocusAssist → `chat/`；profile、usage、confirmState、sidebarUserState → `state/`；sendGlyph、voiceInput、voiceInputAvailability → `composer/`；diagnostic*、mistakeBook → `tutor/`；actionButton → `app/`，cheatsheet → `native/`，storage → `util/` | `legacyFiles` 52 → 21，`legacyImporters` 74 → 47，`legacyImports` 149 → 70 |
 | 2026-12-01 | `recentsView` 上移到 `session/`：移除只为已删除的 legacy innerHTML 路径服务的 `#recentsList` 挂载判断，改为始终发布会话列表状态（React 未挂载时发布是空操作）；分批移动遗留的测试导入一并修正，含 `msgListMount` → `ui/transcriptHost` 的既有漏改 | `legacyFiles` 53 → 52，`legacyImporters` 78 → 74，`legacyImports` 163 → 149 |
 | 2026-12-01 | 运行时桥接与快照上移：`reactBridge` → `ui/chatRuntimePublisher.ts`，`chatRuntimeStore`、`chatRuntimeSnapshot` → `store/`，`messageSnapshot` → `chat/turn/`；`reactBridge` 的 DOM 仅 `window` 事件，不进入 `domLookups`；相关单测路径同步 | `legacyFiles` 57 → 53，`legacyImporters` 93 → 78，`legacyImports` 199 → 163 |
@@ -143,15 +142,15 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-只满足第 1 条时，正确说法是"**双栈已冻结，还剩 81 个模块 / 148 处 DOM 查找 / 2 处 HTML 写入**"，不能说"清理完了"。
+2026-12-01 状态：第 4 条已完成（目录删除），`legacyFiles` / `legacyImporters` / `legacyImports` = 0，`domHtmlWrites` = 0；但 `domLookups` 仍为 136，所以正确说法是"**legacy 树已删除，DOM 查找仍在收敛**"，不是"清理完了"。
 
 ## 五、收敛顺序
 
 1. **冻结（已生效）**：新代码不得 import `src/legacy/`，不得新增 `getElementById` / `innerHTML` 写入；守卫会失败。
 2. ~~**附件**~~（已完成 2026-12-01）：`attachments/render.ts` 的接线改由 composer 宿主显式绑定和释放。
 3. ~~**消息三态**~~（已完成 2026-12-01）：live 与 share 都由 React 渲染，`#msgList` 没有 legacy 行写入者。宿主归属已移到中立层 `ui/transcriptHost.ts`，16 个读取方改为向 owner 要宿主，不再各自查 DOM。
-   仍保留的 `#msgList` 查找只剩五类合法用途：挂载函数本身（`MessageList.tsx` 的 `mount*` 与分享恢复守卫）、挂载重试守卫（`specs.tsx`）、React 挂载前的启动路径（`main.ts` 滚动条、`legacy/scroll.ts` 的 composer reserve、`legacy/keyboard` 的锚点回调）、流式管线里必须非空的宿主（`chat/turn/streaming.ts`）、以及 `render/markdownCodeCopy.ts` 的初始化观察器（它在 React 认领前就要挂上，回退到 body 会改变观察范围）。
+   宿主查找已集中：`ui/transcriptHost.ts` 拥有转录宿主（React 认领前后），`ui/shellHosts.ts` 拥有 app shell / sidebar / 静态视图；`main.ts` 只解析一次并把节点交给 owner。
 4. ~~**分享只读**~~（已完成 2026-12-01）：`takeOverSharedMessageList` 保证「标记只读 → 释放聊天 root → 释放工具 turn 与可视化资源 → 清空并渲染」的顺序；`sharedHost` 已纳入 `transcriptHost()`，只读视图里的 KaTeX 重绘与代码复制仍走同一入口。
-5. **删除 `src/legacy/`**：当 `legacyImporters = 0` 时目录才可删。
+5. ~~**删除 `src/legacy/`**~~（已完成 2026-12-01）：`legacyImporters = 0` 后目录已删除；剩余 DOM 查找集中在 `ui/shellHosts.ts`、`ui/transcriptHost.ts` 与 React 挂载注册表等具名宿主上。
 
 每完成一项：跑 `--update` 收紧基线 → 用 `--report` 刷新本表 → 在提交信息里写上指标的增减。

@@ -64,7 +64,7 @@ import {
   closeShareModal,
   createShareLink,
   revokeShareLink,
-} from '../legacy/share.ts';
+} from '../share/share.ts';
 import { openCheatsheet, closeCheatsheet } from '../native/cheatsheet.js';
 import { closeMorePopover } from '../sidebar/morePopover.ts';
 import {
@@ -77,9 +77,9 @@ import {
 } from '../extensions/index.ts';
 import { toggleDisplayPrefs } from '../displayPrefs.ts';
 import { openStorageModal, closeStorageModal } from '../util/storage.js';
-import { openPromptTemplatesModal, closePromptTemplatesModal } from '../legacy/promptTemplates.ts';
+import { openPromptTemplatesModal, closePromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import { toggleWebSearch } from '../chat/webSearchToggle.ts';
-import { openCmdK, closeCmdK, onCmdKInput, onCmdKKey, openCmdKResult } from '../legacy/cmdK.ts';
+import { openCmdK, closeCmdK, onCmdKInput, onCmdKKey, openCmdKResult } from '../cmdk/cmdK.ts';
 import { loadWebSearch } from '../chat/webSearchLoader.ts';
 /* legacy/dangerConfirms.js is lazy — confirm actions import it on demand. */
 import {

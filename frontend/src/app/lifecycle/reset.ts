@@ -15,12 +15,12 @@ import {
 } from '../../react/composer-input/lifecycle.ts';
 import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
-import { resetShareToken, toggleShareBtn } from '../../legacy/share.ts';
+import { resetShareToken, toggleShareBtn } from '../../share/share.ts';
 import { clearSessionRouteInURL } from '../../session/store.ts';
-import { scrollContainer } from '../../legacy/scroll.ts';
+import { scrollContainer } from '../../chat/turn/scroll.ts';
 import { saveSessionBeforeReset } from '../../session/persistence.ts';
-import { renderGreeting } from '../../legacy/greeting.js';
-import { activateMainView } from '../../legacy/mainViewController.ts';
+import { renderGreeting } from './greeting.js';
+import { activateMainView } from '../../sidebar/mainViewController.ts';
 import { setActiveNav } from '../../sidebar/navigation.service.ts';
 import { projectSidebarOpen } from '../../sidebar/sidebar.service.ts';
 import { isMobileViewport } from '../../sidebar/breakpoints.ts';

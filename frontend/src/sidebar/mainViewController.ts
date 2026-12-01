@@ -1,11 +1,12 @@
+import { shellHost } from '../ui/shellHosts.ts';
 import { activateComposerSurface } from '../composer/controller.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { prefersReducedMotion } from '../ui/motion/index.ts';
-import { closeDetailSurface } from './detailSurface.ts';
-import { CORE_VIEW_IDS, MAIN_PAGE_IDS } from '../sidebar/navigation.destinations.ts';
+import { closeDetailSurface } from '../react/detailSurface/controller.ts';
+import { CORE_VIEW_IDS, MAIN_PAGE_IDS } from './navigation.destinations.ts';
 import { dispatchUi, uiStore } from '../store/index.ts';
 import { setTopbarState } from '../react/topbar/topbarStore.ts';
-import { toggleShareBtn } from './share.ts';
+import { toggleShareBtn } from '../share/share.ts';
 
 export { CORE_VIEW_IDS, MAIN_PAGE_IDS };
 
@@ -42,7 +43,7 @@ function resolveDocument(doc?: Document | null) {
 
 function setHidden(doc: Document, ids: readonly string[], hidden: boolean) {
   ids.forEach((id) => {
-    const element = doc.getElementById(id);
+    const element = shellHost(id, doc);
     if (element && element.classList.contains('hidden') !== hidden)
       element.classList.toggle('hidden', hidden);
   });
@@ -64,8 +65,8 @@ function resetShellState(doc: Document) {
 }
 
 function syncChatPageGate(doc: Document) {
-  const chatPage = doc.getElementById('chatPage');
-  const chatView = doc.getElementById('chatView');
+  const chatPage = shellHost('chatPage', doc);
+  const chatView = shellHost('chatView', doc);
   if (chatPage && chatView)
     chatPage.classList.toggle('hidden', chatView.classList.contains('hidden'));
 }
@@ -82,7 +83,7 @@ export function getVisibleCoreView(doc?: Document | null) {
   const currentDocument = resolveDocument(doc);
   if (!currentDocument) return 'topicSetup';
   for (const id of CORE_VIEW_IDS) {
-    const element = currentDocument.getElementById(id);
+    const element = shellHost(id, currentDocument);
     if (element && !element.classList.contains('hidden')) return id;
   }
   return 'topicSetup';
@@ -104,7 +105,7 @@ function applyWorkspaceClasses(doc: Document, viewId: string): void {
 export function activateMainView(viewId: string, doc?: Document | null) {
   const currentDocument = resolveDocument(doc);
   if (!currentDocument || !VIEW_IDS.has(viewId)) return false;
-  const target = currentDocument.getElementById(viewId);
+  const target = shellHost(viewId, currentDocument);
   if (!target) return false;
   if (viewId !== 'examView' && uiStore.getState()._examInView) {
     dispatchUi({ type: 'ui/set', key: '_examInView', value: false });
@@ -142,7 +143,7 @@ export function activateMainView(viewId: string, doc?: Document | null) {
     }
   }
 
-  const mainInner = currentDocument.getElementById('mainInner');
+  const mainInner = shellHost('mainInner', currentDocument);
   if (mainInner) mainInner.classList.toggle('hidden', viewId === 'examView');
 
   applyWorkspaceClasses(currentDocument, viewId);

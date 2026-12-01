@@ -13,9 +13,9 @@
 // chrome can render the correct controls after a viewport transition.
 
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { useSidebarStore } from '../sidebar/sidebar.store.ts';
-import { projectSidebarOpen } from '../sidebar/sidebar.service.ts';
-import { isMobileViewport } from '../sidebar/breakpoints.ts';
+import { useSidebarStore } from './sidebar.store.ts';
+import { projectSidebarOpen } from './sidebar.service.ts';
+import { isMobileViewport } from './breakpoints.ts';
 
 const SIDEBAR_MIN_PX = 200;
 const SIDEBAR_MAX_PX = 480;
@@ -23,6 +23,7 @@ const SIDEBAR_DEFAULT_PX = 260; /* ChatGPT-style desktop shell */
 const STORAGE_KEY = 'socrates-sidebar-width';
 
 let sidebarWidthPx = SIDEBAR_DEFAULT_PX;
+let activeHandle: HTMLElement | null = null;
 let dragging = false;
 let startX = 0;
 let startW = 0;
@@ -45,9 +46,11 @@ export function loadSidebarWidth() {
 export function applySidebarWidth() {
   document.documentElement.style.setProperty('--app-sidebar-width', sidebarWidthPx + 'px');
   /* The handle is a focusable separator, not a decorative strip: expose the
-     live width so assistive tech can announce the value while arrowing. */
-  const handle = document.getElementById('sidebarResizeHandle');
-  if (handle) handle.setAttribute('aria-valuenow', String(Math.round(sidebarWidthPx)));
+     live width so assistive tech can announce the value while arrowing. The
+     static markup declares tabindex and the min/max range; the element is
+     captured from the gesture that starts a resize. */
+  if (activeHandle?.isConnected)
+    activeHandle.setAttribute('aria-valuenow', String(Math.round(sidebarWidthPx)));
 }
 
 export function saveSidebarWidth(width?: number) {
@@ -88,17 +91,17 @@ function scheduleDragFrame() {
 /* Wire mouse + touch + keyboard drag. Idempotent: a second call
    from app entry's hot-reload no-ops the listeners. */
 export function initSidebarDrag() {
-  const handle = document.getElementById('sidebarResizeHandle');
-  if (!handle) return;
   loadSidebarWidth();
+  applySidebarWidth();
 
-  function onDown(e: { clientX: number; preventDefault?: () => void }) {
+  function onDown(handle: HTMLElement, e: { clientX: number; preventDefault?: () => void }) {
     if (isMobileViewport()) return; /* mobile: no resize */
+    activeHandle = handle;
     dragging = true;
     startX = e.clientX;
     startW = sidebarWidthPx;
     dragTargetPx = startW;
-    handle!.classList.add('dragging');
+    handle.classList.add('dragging');
     document.body.classList.add('sidebar-resizing');
     e.preventDefault?.();
     scheduleDragFrame();
@@ -115,7 +118,7 @@ export function initSidebarDrag() {
   function onUp() {
     if (!dragging) return;
     dragging = false;
-    handle!.classList.remove('dragging');
+    activeHandle?.classList.remove('dragging');
     document.body.classList.remove('sidebar-resizing');
     /* Commit the value under the pointer, not a later animation target. */
     if (dragFrame) {
@@ -125,46 +128,33 @@ export function initSidebarDrag() {
     sidebarWidthPx = dragTargetPx;
     applySidebarWidth();
     saveSidebarWidth(dragTargetPx);
+    activeHandle = null;
   }
-  handle.addEventListener('mousedown', onDown);
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
-  /* A release that lands outside the window never reaches the mouseup
-     listener, and a drag that stays "held" would keep the frame loop
-     running forever. Treat losing the pointer or the window as a release. */
-  window.addEventListener('blur', onUp);
-  document.addEventListener('mouseleave', onUp);
-  /* Touch support so tablets can drag too. */
-  handle.addEventListener(
-    'touchstart',
+
+  /* Pointer events cover mouse, touch and pen; the handle is found from the
+     event target instead of a document lookup. */
+  document.addEventListener(
+    'pointerdown',
     function (e) {
-      if (e.touches.length !== 1) return;
-      onDown({
-        clientX: e.touches[0].clientX,
-        preventDefault: function () {
-          e.preventDefault();
-        },
-      });
+      const handle = (e.target as Element | null)?.closest?.<HTMLElement>('#sidebarResizeHandle');
+      if (handle) onDown(handle, e);
     },
     { passive: false },
   );
-  window.addEventListener(
-    'touchmove',
-    function (e) {
-      if (!dragging || e.touches.length !== 1) return;
-      onMove({ clientX: e.touches[0].clientX });
-    },
-    { passive: true },
-  );
-  window.addEventListener('touchend', onUp);
-  window.addEventListener('touchcancel', onUp);
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  /* A release that lands outside the window never reaches pointerup, and a
+     drag that stays "held" would keep the frame loop running forever. */
+  window.addEventListener('blur', onUp);
+  document.addEventListener('mouseleave', onUp);
+
   /* Keyboard: focused handle, arrow keys nudge. A keyboard step is a
-     discrete command and lands at once. Home/End reach the endpoints so a
-     keyboard user is not forced to hold the arrow key for 35 steps. */
-  handle.setAttribute('aria-valuemin', String(SIDEBAR_MIN_PX));
-  handle.setAttribute('aria-valuemax', String(SIDEBAR_MAX_PX));
-  handle.tabIndex = 0;
-  handle.addEventListener('keydown', function (e) {
+     discrete command and lands at once. Home/End reach the endpoints. */
+  document.addEventListener('keydown', function (e) {
+    const handle = (e.target as Element | null)?.closest?.<HTMLElement>('#sidebarResizeHandle');
+    if (!handle) return;
+    activeHandle = handle;
     const step = e.shiftKey ? 32 : 8;
     const direction = getComputedStyle(document.documentElement).direction === 'rtl' ? -1 : 1;
     let next: number | null = null;
@@ -174,13 +164,14 @@ export function initSidebarDrag() {
     else if (e.key === 'End') next = SIDEBAR_MAX_PX;
     if (next === null) return;
     /* A keyboard step takes over from the pointer: drop the pending
-     * drag write and take the drag chrome off. */
+       drag write and take the drag chrome off. */
     cancelDragFrame();
     handle.classList.remove('dragging');
     document.body.classList.remove('sidebar-resizing');
     sidebarWidthPx = Math.max(SIDEBAR_MIN_PX, Math.min(SIDEBAR_MAX_PX, next));
     applySidebarWidth();
     saveSidebarWidth();
+    activeHandle = null;
     e.preventDefault();
   });
 }

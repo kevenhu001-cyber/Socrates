@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { openArtifactPreview } from '../../legacy/artifactPreview.ts';
+import { openArtifactPreview } from './artifactPreview.ts';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { i18n } from '../../ui/legacyI18n.ts';

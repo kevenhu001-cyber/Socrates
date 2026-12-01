@@ -1,5 +1,5 @@
 import { toggleMorePopover } from './morePopover.ts';
-import { openPromptTemplatesModal } from '../legacy/promptTemplates.ts';
+import { openPromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import {
   mountAdminPage,
   mountScheduledPage,
@@ -17,7 +17,7 @@ import { restoreConnectorReturnContext } from './nav.ts';
 import { ensureConnectorIcons } from './connectorIconLoader.ts';
 import { getActiveDestination } from './navigation.store';
 import { setSidebarPanelView } from './sidebar.store';
-import { activateMainView } from '../legacy/mainViewController.ts';
+import { activateMainView } from './mainViewController.ts';
 import { DESTINATIONS } from './navigation.destinations';
 import { loadSettingsPage } from '../react/settings/settings.preload';
 import { publishProfileSnapshot } from '../state/profile.ts';

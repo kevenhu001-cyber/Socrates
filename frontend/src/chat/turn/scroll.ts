@@ -1,4 +1,6 @@
-import type { ScrollOwner } from '../chat/turn/scrollCoordinator.ts';
+import { transcriptShell } from '../../ui/transcriptHost.ts';
+import { shellHost } from '../../ui/shellHosts.ts';
+import type { ScrollOwner } from './scrollCoordinator.ts';
 interface ScrollPlan {
   duration: number;
   snap?: boolean;
@@ -74,16 +76,12 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   stop: () => void;
   onScroll: () => void;
 }
-import { planMotionForUser, easeOutHouse } from '../ui/motion/index.ts';
-import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from '../chat/turn/scrollDecision.ts';
-import {
-  beginScrollOwner,
-  endScrollOwner,
-  writeScrollTop,
-} from '../chat/turn/scrollCoordinator.ts';
-import { uiBridge } from '../store/index.ts';
+import { planMotionForUser, easeOutHouse } from '../../ui/motion/index.ts';
+import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from './scrollDecision.ts';
+import { beginScrollOwner, endScrollOwner, writeScrollTop } from './scrollCoordinator.ts';
+import { uiBridge } from '../../store/index.ts';
 import { TurnAnchorList } from '@/chat/turn/anchor/ownership.ts';
-import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
+import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
 /* Re-export the pure auto-scroll decision predicates through scroll.js so
    the DOM-wiring callers (app entrypoint) import the "where do I scroll" surface
@@ -128,7 +126,7 @@ export { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK };
    "where do I scroll" question so we don't have to chase it every
    time we add a new auto-scroll point. */
 export function scrollContainer() {
-  const ml = document.getElementById('msgList');
+  const ml = transcriptShell() ?? shellHost('msgList');
   /* A visible chat always owns scrolling, even before its first overflow.
      Falling back to #mainContent at the exact non-scrollable -> scrollable
      boundary makes the first long reply target the wrong element and leaves
@@ -136,7 +134,7 @@ export function scrollContainer() {
   if (ml && ml.offsetParent !== null) {
     return ml;
   }
-  return document.getElementById('mainContent');
+  return transcriptShell()?.closest<HTMLElement>('#mainContent') ?? null;
 }
 
 /* Detect reduced-motion preference once and cache it. Browsers do not
@@ -893,7 +891,7 @@ function createComposerFollowController(
 
 export function initChatComposerReserve(options: { list?: TurnAnchorList | null } = {}) {
   options = options || {};
-  const list = options.list || document.getElementById('msgList');
+  const list = options.list || transcriptShell() || shellHost('msgList');
   if (!list) return () => undefined;
 
   let contentFrame = 0;
