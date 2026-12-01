@@ -24,7 +24,6 @@ function isInteractiveControl(target: Element): boolean {
   return Boolean(
     target.closest('#sidebar') ||
     target.closest('.toggle-sidebar') ||
-    target.closest('#sessionContextMenu') ||
     target.closest('input, textarea, select, button, a, [role=button], [role=option]'),
   );
 }
@@ -52,8 +51,7 @@ export function initSidebarChrome() {
 
   document.addEventListener('click', function (e) {
     const sbEl = sidebar ?? document.getElementById('sidebar');
-    if (!sbEl || sbEl.classList.contains('collapsed') || sbEl.classList.contains('ctx-menu-block'))
-      return;
+    if (!sbEl || sbEl.classList.contains('collapsed')) return;
     const target = (e.target as Element)?.closest
       ? (e.target as Element)
       : ((e.target as Node)?.parentElement as Element | null);
@@ -70,8 +68,7 @@ export function initSidebarChrome() {
       event.key !== 'Escape' ||
       event.isComposing ||
       event.defaultPrevented ||
-      !isMobileViewport() ||
-      sidebar.classList.contains('ctx-menu-block')
+      !isMobileViewport()
     )
       return;
     if (event.target === document.getElementById('sidebarSearch')) {
@@ -91,13 +88,7 @@ export function initSidebarChrome() {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
     const drawer = sidebar ?? document.getElementById('sidebar');
-    if (
-      !drawer ||
-      !isMobileViewport() ||
-      drawer.classList.contains('collapsed') ||
-      drawer.classList.contains('ctx-menu-block')
-    )
-      return;
+    if (!drawer || !isMobileViewport() || drawer.classList.contains('collapsed')) return;
     const active = document.activeElement;
     if (active?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
     trapFocus(event, drawer);

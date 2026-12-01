@@ -330,12 +330,6 @@ body.sidebar-resizing {
   text-overflow: ellipsis;
 }
 
-/* Block pointer events on all recent items while context menu is
-   open. Prevents mobile synthetic clicks from navigating. */
-.sidebar.ctx-menu-block .recent-item {
-  pointer-events: none;
-}
-
 .recents-title {
   font-size: calc(var(--ui-font-size-caption) * var(--sidebar-font-scale));
   font-weight: var(--ui-font-weight-medium);

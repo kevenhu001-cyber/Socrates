@@ -10,15 +10,11 @@ import { capSessions, type SessionRow } from './store.ts';
 export interface ServerCache {
   sessions: SessionRow[];
   fetchFailed: boolean;
-  /* Session context-menu guard: while non-null, clicks on the matching
-     recent-item are suppressed (mobile long-press synthetic click). */
-  ctxMenuSessionId: string | null;
 }
 
 export const serverCache: ServerCache = {
   sessions: [],
   fetchFailed: false,
-  ctxMenuSessionId: null,
 };
 
 try {

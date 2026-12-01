@@ -60,7 +60,14 @@ function tagEditorLabels(): TagEditorLabels {
   };
 }
 
+/* The popover is a body-level singleton that this module creates and never
+   removes, so the module holds the one reference instead of every caller
+   re-querying `#tagEditorPopover`. `isConnected` keeps a detached node (a
+   full body replace, a test harness) from being reused. */
+let tagPopover: HTMLElement | null = null;
+
 function ensureTagPopover(): HTMLElement {
+  if (tagPopover && tagPopover.isConnected) return tagPopover;
   let pop = document.getElementById('tagEditorPopover');
   if (!pop) {
     pop = document.createElement('div');
@@ -68,6 +75,7 @@ function ensureTagPopover(): HTMLElement {
     pop.className = 'tag-editor-popover';
     document.body.appendChild(pop);
   }
+  tagPopover = pop;
   return pop;
 }
 
@@ -111,7 +119,7 @@ function tagEditorProps(id: string): TagEditorPopoverProps {
 
 /* Re-render an already-open popover from the cache after a tag mutation. */
 function refreshTagEditor(id: string): void {
-  const pop = document.getElementById('tagEditorPopover');
+  const pop = tagPopover;
   if (!pop || !pop.classList.contains('visible') || pop.dataset.sessionId !== id) return;
   renderTagEditor(pop, tagEditorProps(id));
 }
@@ -139,7 +147,7 @@ function bindTagEditorDismiss(): void {
     if (body._tagEditorClickBound) return;
     body._tagEditorClickBound = true;
     document.addEventListener('click', function (ev) {
-      const p = document.getElementById('tagEditorPopover');
+      const p = tagPopover;
       const target = ev.target as Element | null;
       if (
         p &&
@@ -155,8 +163,7 @@ function bindTagEditorDismiss(): void {
 }
 
 export function closeTagEditor(): void {
-  const pop = document.getElementById('tagEditorPopover');
-  if (pop) pop.classList.remove('visible');
+  if (tagPopover) tagPopover.classList.remove('visible');
 }
 export function addTagToSession(id: string, tag: string | null): void {
   if (!tag) return;
@@ -197,39 +204,6 @@ export function removeTagFromSession(id: string, tag: string | null): void {
   _renderRecents();
   refreshTagEditor(id);
 }
-function closeSessionContextMenu(): void {
-  serverCache.ctxMenuSessionId = null;
-  const sb = document.getElementById('sidebar');
-  if (sb) sb.classList.remove('ctx-menu-block');
-  const pop = document.getElementById('sessionContextMenu');
-  if (pop) {
-    pop.classList.remove('visible');
-    setTimeout(function () {
-      if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
-    }, 200);
-  }
-}
-
-/* Click-outside dismiss for context menu.
-   When ctx-menu-block is active (synthetic click from long-press),
-   clicks inside #sidebar are ignored — they passed through the
-   pointer-events:none barrier and are not intentional. */
-(function () {
-  document.addEventListener('click', function (ev) {
-    const pop = document.getElementById('sessionContextMenu');
-    const target = ev.target as Element | null;
-    if (!pop || !pop.classList.contains('visible')) return;
-    if (target && pop.contains(target)) return;
-    const sb = document.getElementById('sidebar');
-    if (sb) {
-      /* If the block class is active and the click is inside the
-         sidebar, it's a synthetic click from long-press — ignore. */
-      if (sb.classList.contains('ctx-menu-block') && target && sb.contains(target)) return;
-    }
-    closeSessionContextMenu();
-  });
-})();
-
 /** Cycle the current conversation through the cached projects. */
 export function cycleActiveProject(): void {
   const projects = getCachedProjects();

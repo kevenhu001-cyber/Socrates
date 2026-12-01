@@ -540,9 +540,6 @@ function restoreLoadedChat(
 }
 
 export async function loadSession(id: string): Promise<void> {
-  /* A context-menu click during long-press is synthetic; keep the current view. */
-  if (serverCache.ctxMenuSessionId === id) return;
-
   /* Phone recents live in the overlay drawer: picking one has to reveal the
      conversation it just loaded. No-op on desktop and when already closed. */
   try {

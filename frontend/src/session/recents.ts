@@ -645,13 +645,3 @@ function exitSessionIfCurrent(
   clearComposerPlugins('topic');
   clearComposerPlugins('chat');
 }
-
-/* ─── Session context menu (long-press / right-click) ───
-   Delete, pin/unpin, and custom label via a floating popover.
-   Uses touch timer for mobile, contextmenu for desktop. */
-
-/* When non-null, the context menu is open for this session id.
-   While set, click events on the corresponding .recent-item are
-   blocked via pointer-events:none on the row element, preventing
-   the synthetic click from navigating. */
-/* B2: _ctxMenuSessionId centralized as serverCache.ctxMenuSessionId. */
