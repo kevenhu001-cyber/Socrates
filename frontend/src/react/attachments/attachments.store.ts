@@ -1,7 +1,7 @@
 import { useBridgeSelector } from '../../store/index.ts';
-import { attachmentsState } from '../../legacy/attachmentsState.ts';
+import { attachmentsState } from '../../attachments/attachmentsState';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import type { AttachmentEntry, AttachmentsSnapshot } from '../../legacy/attachmentsState.ts';
+import type { AttachmentEntry, AttachmentsSnapshot } from '../../attachments/attachmentsState';
 
 export function getAttachmentsSnapshot(): AttachmentsSnapshot {
   return attachmentsState.getSnapshot();

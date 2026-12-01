@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useBridge, useBridgeSelector } from '../../store/index.ts';
-import { cmdKState } from '../../legacy/cmdKState.ts';
+import { cmdKState } from '../../state/cmdKState';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import type { CmdKHit, CmdKSnapshot } from '../../legacy/cmdKState.ts';
+import type { CmdKHit, CmdKSnapshot } from '../../state/cmdKState';
 
 export function getCmdKSnapshot(): CmdKSnapshot {
   return cmdKState.getSnapshot();

@@ -1,4 +1,4 @@
-import type { SessionItem } from '../../legacy/sessionListState.ts';
+import type { SessionItem } from '../../session/sessionListState';
 
 export interface SessionProjectGroup {
   id: string;

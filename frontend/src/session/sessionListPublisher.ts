@@ -2,11 +2,11 @@ import { sessionBridge } from '../store/index.ts';
 import { getRecents } from './recents.ts';
 import type { SessionRow } from './store.ts';
 import { getRecentsFilter } from '../sidebar/sidebar.service.ts';
-import { filterRecentsByChip } from '../legacy/recentsModel.ts';
-import type { SessionItem } from '../legacy/sessionListState.ts';
+import { filterRecentsByChip } from './recentsModel';
+import type { SessionItem } from './sessionListState';
 import { sameSessionRow, sessionRowFields } from './sessionRowModel.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
-import { getSessionListSearchQuery, publishSessionListState } from '../legacy/sessionListState.ts';
+import { getSessionListSearchQuery, publishSessionListState } from './sessionListState';
 import { serverCache } from './serverCache.ts';
 
 export { sameSessionRow, sessionRowFields };

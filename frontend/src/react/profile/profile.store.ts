@@ -1,5 +1,5 @@
 import { useBridge } from '../../store/useBridge.ts';
-import { profileState } from '../../legacy/profileState.ts';
+import { profileState } from '../../state/profileState';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import type { ProfileDispatch } from './types';
 

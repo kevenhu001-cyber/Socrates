@@ -7,7 +7,7 @@
  * Touches via window.*:
  *   state, CURRENT_USER, apiFetch, esc, formatMsg, t, showToast
  *
- * React subscribes to the typed state in `legacy/shareState.ts`; this module
+ * React subscribes to the typed state in `state/shareState.ts`; this module
  * remains the owner of share actions and API requests.
  */
 
@@ -18,7 +18,7 @@ import { activateMainView } from './mainViewController.ts';
 import { publishReactChatRuntime } from './reactBridge.ts';
 import { registerSharedViewCleanup } from '../ui/transcriptHost.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { publishShareState, type ShareVisibility } from './shareState.ts';
+import { publishShareState, type ShareVisibility } from '../state/shareState.ts';
 import type { MessageEntry } from './messageActions.ts';
 import { readTopbarState, setTopbarState } from '../react/topbar/topbarStore.ts';
 import { hideGate } from '../auth/index.ts';

@@ -10,7 +10,10 @@ import { showToast } from './toast.js';
 import { showConfirm } from './confirm.js';
 import { t } from '../i18n/index.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
-import { publishPromptTemplatesState, type PromptTemplateData } from './promptTemplatesState.ts';
+import {
+  publishPromptTemplatesState,
+  type PromptTemplateData,
+} from '../state/promptTemplatesState.ts';
 
 /* legacy/promptTemplates.ts
  * Prompt-templates modal: lists built-in and user templates, with edit and

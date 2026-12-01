@@ -22,7 +22,7 @@ import {
   patchSessionListPaging,
   resetSessionListPaging,
 } from './sessionListPagingState.ts';
-import { getKnownTagsFromSessions } from '../legacy/recentsModel.ts';
+import { getKnownTagsFromSessions } from './recentsModel';
 import { apiFetch } from '../util/api/index.ts';
 import { detailCache } from './detailCache.ts';
 import { clearLocalMemory } from '../storage/localMemory.ts';

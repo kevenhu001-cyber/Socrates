@@ -1,4 +1,4 @@
-export type { ProfileSnapshot, ProfileUserSnapshot } from '../../legacy/profileState.ts';
+export type { ProfileSnapshot, ProfileUserSnapshot } from '../../state/profileState';
 
 export interface ProfileDispatch {
   close: () => void;

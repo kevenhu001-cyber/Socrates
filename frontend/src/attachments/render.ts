@@ -13,7 +13,7 @@
 import { attachments, addFiles, retryAttachment } from '../attachments/index.ts';
 import { showToast } from '../legacy/toast.js';
 import { createAttachmentMediaInput } from '../react/attachments/mediaPickerInputHost.tsx';
-import { publishAttachmentsState } from '../legacy/attachmentsState.ts';
+import { publishAttachmentsState } from './attachmentsState';
 
 export type AttachmentBinding = {
   /** Hidden `<input type="file">` owned by the composer host. */

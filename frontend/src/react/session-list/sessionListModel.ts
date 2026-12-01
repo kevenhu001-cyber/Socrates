@@ -1,4 +1,4 @@
-import type { SessionItem } from '../../legacy/sessionListState.ts';
+import type { SessionItem } from '../../session/sessionListState';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const MONTH_NAMES = [

@@ -11,7 +11,7 @@ import {
 import type { TurnRuntime } from '@socrates/contracts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { SourceAvatar } from '../sources/SourceAvatar';
-import { faviconProxyUrl } from '../../legacy/faviconProxy';
+import { faviconProxyUrl } from '../../util/faviconProxy';
 import { secondLevelDomainOf } from '../../legacy/toolPresentationModel.ts';
 import { MathText } from '../rn/useInlineMath';
 import { TurnSources } from './TurnSources';

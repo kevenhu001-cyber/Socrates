@@ -2,7 +2,7 @@
 import { webSearchOn, setWebSearchOn } from '../config/providers.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { getCurrentLanguage } from '../i18n/languageState.ts';
-import { publishProfileState } from './profileState.ts';
+import { publishProfileState } from '../state/profileState.ts';
 import { publishSidebarUser } from './sidebarUserState.ts';
 import { setUserMemories } from '../app/lifecycle/userMemory.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { SessionItem } from '../../legacy/sessionListState.ts';
+import type { SessionItem } from '../../session/sessionListState';
 import { SessionGroupHeading } from './SessionGroupHeading';
 
 export type TimelineEntry = {

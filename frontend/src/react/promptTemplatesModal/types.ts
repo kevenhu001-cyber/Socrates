@@ -1,7 +1,4 @@
-export type {
-  PromptTemplateData,
-  PromptTemplatesSnapshot,
-} from '../../legacy/promptTemplatesState.ts';
+export type { PromptTemplateData, PromptTemplatesSnapshot } from '../../state/promptTemplatesState';
 
 declare global {
   interface Window {

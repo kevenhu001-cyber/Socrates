@@ -1,4 +1,4 @@
-import type { AgentPlanData, AgentStepData } from '../../legacy/agentSteps.ts';
+import type { AgentPlanData, AgentStepData } from './agentSteps';
 
 /** `event: agent_step` — one projected workspace-agent step. */
 export interface AgentStepFrame extends AgentStepData {

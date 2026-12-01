@@ -1,5 +1,5 @@
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
-import type { ShareVisibility } from '../../legacy/shareState.ts';
+import type { ShareVisibility } from '../../state/shareState';
 import { shareText } from './shareText';
 
 /* The SDK forwards unknown props to Radix but omits `orientation` from its

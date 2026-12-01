@@ -6,8 +6,8 @@ import { reportSwallow } from '../util/reportSwallow.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { serverCache } from '../session/serverCache.ts';
-import { publishCmdKState } from './cmdKState.ts';
-import type { CmdKDoc, CmdKRemoteDoc, CmdKHit } from './cmdKState.ts';
+import { publishCmdKState } from '../state/cmdKState.ts';
+import type { CmdKDoc, CmdKRemoteDoc, CmdKHit } from '../state/cmdKState.ts';
 
 /* Deferred Cmd-K search runtime. */
 function isRecord(value: unknown): value is Record<string, unknown> {

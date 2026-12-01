@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 76 个模块、被 141 个第一方文件 import 268 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 67 个模块、被 111 个第一方文件 import 226 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -23,9 +23,9 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 | 指标 | 当前 | 基线 | 归零还差 |
 |---|---:|---:|---:|
-| `src/legacy/` 下的模块数 | 76 | 76 | 76 |
-| import `src/legacy/` 的第一方文件数 | 141 | 141 | 141 |
-| 指向 `src/legacy/` 的 import 边数 | 268 | 268 | 268 |
+| `src/legacy/` 下的模块数 | 67 | 67 | 67 |
+| import `src/legacy/` 的第一方文件数 | 111 | 111 | 111 |
+| 指向 `src/legacy/` 的 import 边数 | 226 | 226 | 226 |
 | `src/legacy/` 之外的 `getElementById` 调用 | 144 | 144 | 144 |
 | `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 1 | 1 | 1 |
 
@@ -76,6 +76,7 @@ content.innerHTML = html;
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | 9 个无 DOM、无 React 的模型/状态模块从 `legacy/` 按领域归位：`sessionListState`、`recentsModel` → `session/`，`attachmentsState` → `attachments/`，`agentSteps` → `chat/toolRuntime/`，`faviconProxy` → `util/`，`cmdKState`、`shareState`、`promptTemplatesState`、`profileState` → `state/` | `legacyFiles` 76 → 67，`legacyImporters` 141 → 111，`legacyImports` 268 → 226 |
 | 2026-12-01 | 图标几何与字符串渲染器（`interfaceIcons`、`openaiGlyphs`、`toolIcons` 及随附 license）从 `legacy/icons/` 移到中立层 `ui/icons/`：无 DOM、无 React，供 React 与非 React 代码共用，`legacy/icons/` 目录删除 | `legacyFiles` 79 → 76，`legacyImporters` 156 → 141，`legacyImports` 286 → 268 |
 | 2026-12-01 | `Icon` 与 `iconRegistry` 是 React 组件/注册表（消费者全部在 `src/react/`），从 `legacy/` 移到 `react/icons/`；共享 glyph 几何 `legacy/icons/interfaceIcons` 留在原处供非 React 代码使用 | `legacyFiles` 81 → 79，`legacyImporters` 192 → 156，`legacyImports` 333 → 286 |
 | 2026-12-01 | 斜杠命令面板的内容改为 React 渲染：`chat/templateSlash.ts` 只发布快照并持有 shell，删除 `renderSlashCommandPalette` 的 HTML 拼接与逐行 DOM 查询 | `domLookups` 148 → 144，`domHtmlWrites` 2 → 1 |

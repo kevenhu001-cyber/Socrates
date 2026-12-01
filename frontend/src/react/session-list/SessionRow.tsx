@@ -4,7 +4,7 @@ import type React from 'react';
 import { ConversationRow } from '@socrates/ui/shell';
 import { t } from '../../ui/legacyI18n.ts';
 import { detailCache } from '../../session/detailCache.ts';
-import type { SessionItem } from '../../legacy/sessionListState.ts';
+import type { SessionItem } from '../../session/sessionListState';
 import { Icon } from '../icons/Icon';
 import { useDomRowHost, webClass } from '../rn/webHost';
 import { buildMeta, modeLabel, safeId } from './sessionListModel';

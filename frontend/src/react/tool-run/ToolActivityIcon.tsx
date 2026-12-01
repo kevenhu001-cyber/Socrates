@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SourceAvatar } from '../sources/SourceAvatar';
-import { faviconProxyUrl } from '../../legacy/faviconProxy';
+import { faviconProxyUrl } from '../../util/faviconProxy';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { toolIcon } from '../../ui/icons/toolIcons.ts';
 import { connectorActivityOf, connectorToolIdOf } from '../../legacy/toolActivity.ts';

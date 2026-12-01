@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { MistakeBook, defaultMistakeStrings, type MistakeStrings } from '@socrates/ui/study';
 import { dispatchKb, useKbStore } from '../../store/index.ts';
-import { formatRelativeTime } from '../../legacy/recentsModel.ts';
+import { formatRelativeTime } from '../../session/recentsModel';
 import {
   getPendingNextQuestion,
   subscribePendingNextQuestion,

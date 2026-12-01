@@ -1,7 +1,7 @@
 import { useBridge } from '../../store/useBridge.ts';
-import { promptTemplatesState } from '../../legacy/promptTemplatesState.ts';
+import { promptTemplatesState } from '../../state/promptTemplatesState';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import type { PromptTemplatesSnapshot } from '../../legacy/promptTemplatesState.ts';
+import type { PromptTemplatesSnapshot } from '../../state/promptTemplatesState';
 
 export function getPromptTemplatesSnapshot(): PromptTemplatesSnapshot {
   return promptTemplatesState.getSnapshot();

@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer, useSyncExternalStore, useMemo } from 'react';
-import type { SessionItem } from '../../legacy/sessionListState.ts';
+import type { SessionItem } from '../../session/sessionListState';
 import type { SessionRowProps } from './SessionRow';
 import { SessionRow } from './SessionRow';
 import { formatRelativeTimeLabel, timeGroupLabel } from './sessionListModel';

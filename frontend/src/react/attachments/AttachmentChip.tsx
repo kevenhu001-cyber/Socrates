@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FileCard } from './FileCard';
 import { getAttachmentIcon } from './fileIcons';
 import { t as translate } from '../../ui/legacyI18n.ts';
-import type { AttachmentEntry } from '../../legacy/attachmentsState.ts';
+import type { AttachmentEntry } from '../../attachments/attachmentsState';
 
 interface AttachmentChipProps {
   entry: AttachmentEntry;

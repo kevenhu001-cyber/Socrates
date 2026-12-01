@@ -5,7 +5,7 @@ import {
   formatElapsed,
   type AgentPlanData,
   type AgentStepData,
-} from '../../legacy/agentSteps.ts';
+} from '../../chat/toolRuntime/agentSteps';
 import { agentStepIcon } from '../../ui/icons/toolIcons.ts';
 import type { ToolRunView } from './toolRunModel';
 import { i18n } from '../../ui/legacyI18n.ts';

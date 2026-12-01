@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { faviconProxyUrl } from '../../legacy/faviconProxy';
+import { faviconProxyUrl } from '../../util/faviconProxy';
 
 /** Shared source avatar: stable dimensions and a host monogram on image failure. */
 export function SourceAvatar({
