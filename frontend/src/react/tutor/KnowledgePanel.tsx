@@ -9,7 +9,7 @@ import {
   patchKnowledgeNode,
   saveKnowledgeBoundarySnapshot,
   updateKnowledgeNodeNote,
-} from '../../legacy/knowledgePanelCommands.ts';
+} from '../../tutor/knowledgePanelCommands';
 import { getConceptMapStatus, subscribeConceptMapStatus } from '../../tutor/conceptMap.ts';
 import { practiceKnowledgeNode } from '../../tutor/knowledgePractice.ts';
 

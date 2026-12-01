@@ -6,7 +6,7 @@ import {
   hostOf,
   secondLevelDomainOf,
   translate,
-} from '../../legacy/toolPresentationModel.ts';
+} from '../../chat/toolPresentation/toolPresentationModel';
 import { openExternal } from './copyText';
 import type { PublicToolDetail } from './publicToolDetail';
 import type { DetailSection as Section, SourceItem } from './toolRunModel';

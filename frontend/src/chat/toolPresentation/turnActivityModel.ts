@@ -1,5 +1,5 @@
 import type { PublicTurnActivity } from '@socrates/contracts';
-import type { ChatMessage, LiveTurnStatus } from '../react/types/domain';
+import type { ChatMessage, LiveTurnStatus } from '../../react/types/domain';
 import { toolRunStateOf } from './toolPresentationState';
 import { toolRunLabel, translate, type ToolCallLike } from './toolPresentationModel';
 

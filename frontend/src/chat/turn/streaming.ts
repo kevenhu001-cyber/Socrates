@@ -45,7 +45,7 @@ interface StreamingContext {
  *   replaceWithError body — chat/turn/errorPath.js
  */
 import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
-import { normalizePublicTurnActivity } from '../../legacy/turnActivityModel';
+import { normalizePublicTurnActivity } from '../toolPresentation/turnActivityModel';
 import { dispatchBatch, sessionBridge, updateSessionMessage } from '../../store/index.ts';
 import { turnState, streamRetryViewport } from './state.ts';
 import { setChatStopState, markTurnInProgress, quietTurn } from './ui.ts';
@@ -69,7 +69,7 @@ import { createAbortPath } from './abortPath.ts';
 import { createErrorPath } from './errorPath.ts';
 import { createMessageOwnership } from './messageOwnership.ts';
 import { createFinishLifecycle } from './finishLifecycle.ts';
-import { toolRunLabel } from '../../legacy/toolPresentationModel';
+import { toolRunLabel } from '../toolPresentation/toolPresentationModel';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { addMessage } from '../messages.ts';
 import { t } from '../../i18n/index.ts';

@@ -1,4 +1,4 @@
-import { isTerminalToolPhase } from '../chat/toolRunState.ts';
+import { isTerminalToolPhase } from '../toolRunState.ts';
 import type { ToolCallLike } from './toolPresentationModel';
 
 type ToolRunState = 'running' | 'done' | 'error' | 'stopped' | 'awaiting';

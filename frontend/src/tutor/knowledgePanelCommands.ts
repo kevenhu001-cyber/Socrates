@@ -1,7 +1,7 @@
 import { dispatchKb, dispatchSession, kbStore } from '../store/index.ts';
 import type { BoundarySnapshot, KbNode } from '../state/kb.ts';
 import { saveCurrentSession } from '../session/persistence.ts';
-import { askNextQuestion } from '../tutor/socraticTurn.ts';
+import { askNextQuestion } from './socraticTurn.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 let noteSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -10,7 +10,7 @@ function saveCurrentSessionSafely(): void {
   try {
     saveCurrentSession();
   } catch (error) {
-    reportSwallow(error, 'legacy/knowledgePanelCommands.saveCurrentSession');
+    reportSwallow(error, 'tutor/knowledgePanelCommands.saveCurrentSession');
   }
 }
 

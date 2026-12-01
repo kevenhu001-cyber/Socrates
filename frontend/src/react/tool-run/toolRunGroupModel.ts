@@ -1,6 +1,10 @@
 import { toolCategory } from '../../render/toolCategory.ts';
-import { formatSeconds, toolRunGroupLabel, translate } from '../../legacy/toolPresentationModel.ts';
-import { durationOf, toolRunStateOf } from '../../legacy/toolPresentationState.ts';
+import {
+  formatSeconds,
+  toolRunGroupLabel,
+  translate,
+} from '../../chat/toolPresentation/toolPresentationModel';
+import { durationOf, toolRunStateOf } from '../../chat/toolPresentation/toolPresentationState';
 import {
   filePathSummaries,
   fileSummaryOf,

@@ -11,7 +11,7 @@ import { useSyncExternalStore } from 'react';
 import { WebUiTheme, useLocaleRefresh } from '../rn/WebUiTheme';
 import { HomeHero } from '@socrates/ui/home';
 import { i18n } from '../../ui/legacyI18n.ts';
-import { getGreeting, subscribeGreeting } from '../../legacy/greetingState.ts';
+import { getGreeting, subscribeGreeting } from '../../state/greetingState';
 import { DISPLAY_PREFS_CHANGE_EVENT, getThemeStyle } from '../../displayPrefs.ts';
 
 function t(key: string, fallback: string): string {

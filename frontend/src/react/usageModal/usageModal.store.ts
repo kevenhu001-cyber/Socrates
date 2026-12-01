@@ -1,5 +1,5 @@
 import { useBridge } from '../../store/useBridge.ts';
-import { usageState } from '../../legacy/usageState.ts';
+import { usageState } from '../../state/usageState';
 import { getLegacyActions } from '../legacy/gateway.ts';
 
 export function useUsageSnapshot() {

@@ -7,9 +7,9 @@ import {
   type ThinkingStep,
 } from '@socrates/ui/turn';
 import type { TurnActivityEntry } from '@socrates/contracts';
-import type { TurnActivityStatus } from '../../legacy/turnActivityModel';
+import type { TurnActivityStatus } from '../../chat/toolPresentation/turnActivityModel';
 import { i18n } from '../../ui/legacyI18n.ts';
-import { clip, liveToolParts, tf } from '../../legacy/toolPresentationModel.ts';
+import { clip, liveToolParts, tf } from '../../chat/toolPresentation/toolPresentationModel';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';

@@ -1,5 +1,5 @@
 import type { AgentPlanData, AgentStepData } from '../../chat/toolRuntime/agentSteps';
-import type { ToolCallLike } from '../../legacy/toolPresentationModel.ts';
+import type { ToolCallLike } from '../../chat/toolPresentation/toolPresentationModel';
 
 export type ToolRunState = 'running' | 'done' | 'error' | 'stopped' | 'awaiting';
 

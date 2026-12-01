@@ -1,7 +1,7 @@
 /**
  * RN-5 adapter for the shared mistake book (packages/ui/src/study): reads the
  * KB store, writes the filter back, and hands "Redo" to the existing redo
- * command (legacy/mistakeBookCommands → the widget runtime re-mounts the item).
+ * command (tutor/mistakeBookCommands → the widget runtime re-mounts the item).
  */
 import { useSyncExternalStore } from 'react';
 import { MistakeBook, defaultMistakeStrings, type MistakeStrings } from '@socrates/ui/study';

@@ -8,7 +8,7 @@ import {
   queryOf,
   translate,
   urlOf,
-} from '../../legacy/toolPresentationModel.ts';
+} from '../../chat/toolPresentation/toolPresentationModel';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';

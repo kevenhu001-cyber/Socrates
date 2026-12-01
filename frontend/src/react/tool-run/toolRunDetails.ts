@@ -8,8 +8,8 @@ import {
   queryOf,
   toolRunLabel,
   translate,
-} from '../../legacy/toolPresentationModel.ts';
-import { durationOf, toolRunStateOf } from '../../legacy/toolPresentationState.ts';
+} from '../../chat/toolPresentation/toolPresentationModel';
+import { durationOf, toolRunStateOf } from '../../chat/toolPresentation/toolPresentationState';
 import type {
   ApprovalDecision,
   ApprovalView,

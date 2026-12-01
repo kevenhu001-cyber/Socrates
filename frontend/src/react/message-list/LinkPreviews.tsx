@@ -1,4 +1,4 @@
-import type { LinkPreviewItem } from '../../legacy/linkPreviews.ts';
+import type { LinkPreviewItem } from '../../util/linkPreviews';
 
 function LinkIcon() {
   return (

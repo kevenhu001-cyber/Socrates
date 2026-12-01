@@ -3,8 +3,8 @@ import { SourceAvatar } from '../sources/SourceAvatar';
 import { faviconProxyUrl } from '../../util/faviconProxy';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { toolIcon } from '../../ui/icons/toolIcons.ts';
-import { connectorActivityOf, connectorToolIdOf } from '../../legacy/toolActivity.ts';
-import { hostOf, urlOf } from '../../legacy/toolPresentationModel';
+import { connectorActivityOf, connectorToolIdOf } from '../../chat/toolPresentation/toolActivity';
+import { hostOf, urlOf } from '../../chat/toolPresentation/toolPresentationModel';
 import { normalizeSources, type ToolCallRecord } from './toolRunModel';
 
 // Reuse local vendor marks, loaded only for connector activity.

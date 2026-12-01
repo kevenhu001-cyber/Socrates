@@ -12,7 +12,7 @@ import { configureAssistantHtml } from '../render/assistantHtml.ts';
 import { configureTurnAnchor } from '../chat/turn/anchor/ownership.ts';
 import { isMsgListMounted } from '../ui/transcriptHost.ts';
 import { submitChatMessage } from '../chat/sendPipeline.ts';
-import { registerMistakeRedoAction } from '../legacy/mistakeBookCommands.ts';
+import { registerMistakeRedoAction } from '../tutor/mistakeBookCommands';
 import { t } from '../i18n/index.ts';
 import { addAssistantUiMessage } from '../chat/messages.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';

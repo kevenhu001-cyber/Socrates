@@ -10,7 +10,7 @@ export {
   agentRunStateOf,
   runStartedAt,
   toolRunStateOf,
-} from '../../legacy/toolPresentationState.ts';
+} from '../../chat/toolPresentation/toolPresentationState';
 export {
   buildTurnLayout,
   findThinkRanges,

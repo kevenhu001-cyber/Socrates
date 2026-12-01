@@ -1,4 +1,4 @@
-import { sanitizeUrl } from '../util/safe.ts';
+import { sanitizeUrl } from './safe.ts';
 
 export interface LinkPreviewResult {
   ok?: boolean;

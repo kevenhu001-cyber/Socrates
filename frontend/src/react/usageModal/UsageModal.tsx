@@ -15,7 +15,7 @@ import {
   usageMonthLabels,
   type UsageCalendarDay,
   type UsagePeriod,
-} from '../../legacy/usageModel.ts';
+} from '../../state/usageModel';
 import { loadUsagePeriod } from '../../legacy/usage.ts';
 import { useUsageDispatch, useUsageSnapshot } from './usageModal.store';
 

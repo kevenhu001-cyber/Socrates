@@ -11,9 +11,9 @@
  * when `window.t` is absent, so Node unit tests can assert copy without a DOM.
  */
 
-import { isInlineSearchTool, toolCategory } from '../render/toolCategory.ts';
+import { isInlineSearchTool, toolCategory } from '../../render/toolCategory.ts';
 import { connectorActivityOf } from './toolActivity';
-import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
+import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
 export interface ToolCallLike {
   id?: string;
@@ -55,7 +55,7 @@ export function translate(key: string, fallback: string): string {
       if (s && s !== key) return s;
     }
   } catch (_) {
-    reportEmptyCatch(_, 'empty catch: legacy/toolPresentationModel.ts');
+    reportEmptyCatch(_, 'empty catch: chat/toolPresentation/toolPresentationModel.ts');
     /* non-browser harness */
   }
   return fallback;
@@ -125,7 +125,7 @@ export function hostOf(url: string): string {
   try {
     if (/^https?:\/\//i.test(raw)) return new URL(raw).hostname.replace(/^www\./i, '');
   } catch (_) {
-    reportEmptyCatch(_, 'empty catch: legacy/toolPresentationModel.ts');
+    reportEmptyCatch(_, 'empty catch: chat/toolPresentation/toolPresentationModel.ts');
     /* fall through */
   }
   const noProto = raw.replace(/^[a-z]+:\/\//i, '');

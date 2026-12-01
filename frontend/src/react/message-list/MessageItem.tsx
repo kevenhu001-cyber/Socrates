@@ -1,7 +1,7 @@
 import { memo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 import type { ChatMessage } from '../types/domain';
-import { deriveTurnPresentationState } from '../../legacy/turnActivityModel';
+import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
 import { useMessageContextMenu } from './useMessageContextMenu';
 import { TutorMessageActions } from './TutorMessageActions';
 import { MessageToolbar } from './MessageToolbar';

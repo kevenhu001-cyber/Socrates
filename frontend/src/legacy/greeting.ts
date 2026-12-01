@@ -5,7 +5,7 @@
 // fought the reference composition, which is a single calm line.
 
 import { appMode } from '../config/providers.ts';
-import { setGreeting } from './greetingState.ts';
+import { setGreeting } from '../state/greetingState.ts';
 
 const POOL_SCAN = 16;
 const _lastPick: Record<string, number> = { chat: -1, tutor: -1 };

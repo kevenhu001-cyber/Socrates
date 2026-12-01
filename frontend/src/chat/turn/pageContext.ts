@@ -6,7 +6,7 @@ import {
   looksLikeUserMentionedSite,
   type FetchedPage,
 } from '../webLinks.ts';
-import { buildLinkPreviewItems } from '../../legacy/linkPreviews.ts';
+import { buildLinkPreviewItems } from '../../util/linkPreviews';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { dispatchSession, sessionStore } from '../../store/index.ts';
 import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
