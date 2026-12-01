@@ -6,6 +6,7 @@ import {
 import { mountRegistryList } from './lib/boot/specs';
 import { mountAssistantTurn, releaseAssistantTurns } from './tool-run/mountTurn';
 import { registerAssistantTurnRenderer } from '../legacy/assistantTurnRenderer';
+import { registerSlashPaletteView } from './slash/slashPaletteHost';
 import { publishReactChatRuntime } from '../legacy/reactBridge';
 import { mountBasicComposer } from './ui/composerRecovery';
 import { showMountRecovery } from './ui/mountRecovery';
@@ -59,6 +60,9 @@ const mountOptions: MountRegistryOptions = {
 
 export function bootstrapReactCompatibilityRuntime(): void {
   registerAssistantTurnRenderer({ mount: mountAssistantTurn, releaseAll: releaseAssistantTurns });
+  /* The slash palette's shell, state and keyboard handling stay in
+     `chat/templateSlash.ts`; this installs the view it publishes to. */
+  registerSlashPaletteView();
   publishReactChatRuntime({ type: 'state-synced', reason: 'react-bootstrap' });
   for (const id of ['newReplyPill', 'composerInputWrap']) {
     if (!document.getElementById(id)) throw new Error(`React mount target "#${id}" was not found.`);

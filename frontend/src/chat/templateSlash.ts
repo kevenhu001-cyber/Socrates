@@ -15,8 +15,9 @@ import {
 } from '../composer/controller.ts';
 import { loadPromptTemplates } from './promptTemplates.ts';
 import type { PromptTemplate } from './promptTemplates.ts';
-import { esc } from '../render/text.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
+import { publishSlashPalette } from '../ui/slashPaletteView.ts';
+import type { SlashPaletteRow } from '../ui/slashPaletteView.ts';
 import { setDeepResearchEnabled } from '../config/deepResearchMode.ts';
 import { batchSetItem } from '../batchStorage.ts';
 import { getSlashApps, ensureSlashApps } from '../sidebar/nav.ts';
@@ -254,7 +255,14 @@ export function _filterSlashList(query: string): SlashEntry[] {
     return s.indexOf(query) >= 0 || title.indexOf(query) >= 0 || desc.indexOf(query) >= 0;
   });
 }
-export function openSlashCommandPalette() {
+/* The palette shell is a body-level singleton this module creates and never
+   removes, so the module holds the one reference instead of every open, close,
+   filter and position call re-querying `#slashCommandPalette`. `isConnected`
+   keeps a detached node from being reused. */
+let _paletteHost: HTMLElement | null = null;
+
+function slashPaletteHost(): HTMLElement {
+  if (_paletteHost && _paletteHost.isConnected) return _paletteHost;
   let p = document.getElementById('slashCommandPalette');
   if (!p) {
     p = document.createElement('div');
@@ -262,6 +270,12 @@ export function openSlashCommandPalette() {
     p.className = 'slash-command-palette';
     document.body.appendChild(p);
   }
+  _paletteHost = p;
+  return p;
+}
+
+export function openSlashCommandPalette() {
+  const p = slashPaletteHost();
   const q = _currentSlashQuery();
   _slashQuery = q ? q.query : '';
   _slashList = _filterSlashList(_slashQuery);
@@ -276,12 +290,10 @@ export function openSlashCommandPalette() {
   });
 }
 export function isSlashCommandPaletteOpen() {
-  const p = document.getElementById('slashCommandPalette');
-  return !!(p && p.classList && p.classList.contains('visible'));
+  return !!_paletteHost && _paletteHost.classList.contains('visible');
 }
 export function closeSlashCommandPalette() {
-  const p = document.getElementById('slashCommandPalette');
-  if (p) p.classList.remove('visible');
+  if (_paletteHost) _paletteHost.classList.remove('visible');
 }
 /* Anchor the palette to the chat input bar. Computing on
    open + on every filter change means the palette stays
@@ -289,7 +301,7 @@ export function closeSlashCommandPalette() {
    window or scrolls. Falls back to the original centred-
    bottom layout if the input element can't be measured. */
 export function positionSlashCommandPalette() {
-  const p = document.getElementById('slashCommandPalette');
+  const p = _paletteHost;
   if (!p) return;
   /* one shell; anchor to it wherever it is parked. */
   const anchor =
@@ -336,74 +348,37 @@ export function updateSlashCommandPaletteFilter() {
   positionSlashCommandPalette();
 }
 export function renderSlashCommandPalette() {
-  const p = document.getElementById('slashCommandPalette');
-  if (!p) return;
-  const html = [];
-  html.push(
-    '<div class="slash-command-head">Commands' +
-      (_slashQuery ? ' — filter: /' + esc(_slashQuery) : '') +
-      '</div>',
-  );
-  if (!_slashList.length) {
-    const emptyMsg = _slashQuery
-      ? 'No commands matching "/' + esc(_slashQuery) + '". Press Esc to close.'
-      : 'No templates yet. Connect an app in Plugins or add a template in Profile → Data.';
-    html.push('<div class="slash-command-empty">' + emptyMsg + '</div>');
-  } else {
-    let lastKind = '';
-    _slashList.forEach(function (t, i) {
-      if (t._kind !== lastKind) {
-        lastKind = t._kind;
-        html.push(
-          '<div class="slash-command-group">' +
-            (t._kind === 'app' ? 'Connected apps' : 'Prompt templates') +
-            '</div>',
-        );
-      }
-      html.push(
-        '<div class="slash-command-row ' +
-          (i === _slashSelected ? 'selected' : '') +
-          '" data-slash-index="' +
-          i +
-          '">' +
-          '<span class="slash-command-icon">' +
-          (t.icon && t.icon.indexOf('<svg') === 0 ? t.icon : esc(t.icon || 'pg')) +
-          '</span>' +
-          '<div class="slash-command-main">' +
-          '<div class="slash-command-title">' +
-          esc(t.title) +
-          ' <span class="slash-command-shortcut">' +
-          esc(t.shortcut) +
-          '</span></div>' +
-          '<div class="slash-command-desc">' +
-          esc(t.description || '') +
-          '</div>' +
-          '</div>' +
-          '</div>',
-      );
-    });
-  }
-  html.push(
-    '<div class="slash-command-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> insert</span><span><kbd>esc</kbd> close</span></div>',
-  );
-  p.innerHTML = html.join('');
-  p.querySelectorAll('.slash-command-row').forEach(function (row) {
-    const index = Number(row.getAttribute('data-slash-index'));
-    row.addEventListener('click', function () {
-      onSlashRowClick(index);
-    });
-    row.addEventListener('mouseenter', function () {
-      _slashSelected = index;
-      updateSlashSelected();
-    });
+  publishSlashPalette(slashPaletteHost(), {
+    query: _slashQuery,
+    rows: _slashList.map(paletteRow),
+    selected: _slashSelected,
+    onPick: onSlashRowClick,
+    onHover: selectSlashRow,
   });
 }
+
+/* The palette draws titles and shortcuts; the template body and its system
+   prompt stay in this module. */
+function paletteRow(entry: SlashEntry): SlashPaletteRow {
+  return {
+    kind: entry._kind,
+    title: entry.title,
+    shortcut: entry.shortcut,
+    description: entry.description || '',
+    icon: entry.icon || '',
+  };
+}
+
+function selectSlashRow(index: number) {
+  _slashSelected = index;
+  updateSlashSelected();
+}
+
+/* The selected row is a prop now, so highlighting it — and scrolling it into
+   view — is one render rather than a sweep over the document's rows. */
 export function updateSlashSelected() {
-  const rows = document.querySelectorAll('#slashCommandPalette .slash-command-row');
-  rows.forEach(function (r, i) {
-    r.classList.toggle('selected', i === _slashSelected);
-    if (i === _slashSelected) r.scrollIntoView({ block: 'nearest' });
-  });
+  if (!isSlashCommandPaletteOpen()) return;
+  renderSlashCommandPalette();
 }
 export function onSlashRowClick(i: number) {
   _slashSelected = i;
