@@ -1,5 +1,5 @@
-import { sessionStore, updateSessionMessage } from '../store/index.ts';
-import { publishReactChatRuntime } from './reactBridge.ts';
+import { sessionStore, updateSessionMessage } from '../../store/index.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher.ts';
 
 interface LiveStatusSnapshot {
   phase?: unknown;

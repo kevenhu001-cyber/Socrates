@@ -6,7 +6,7 @@
  * bottom is never a reason to move the reader to a different paragraph.
  */
 import { sessionBridge, uiBridge } from '../../store/index.ts';
-import { updateMessageSnapshot } from '../../legacy/messageSnapshot.ts';
+import { updateMessageSnapshot } from './messageSnapshot';
 import { cancelScrollAnimation } from '../../legacy/scroll.ts';
 import {
   beginScrollOwner,

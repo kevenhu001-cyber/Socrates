@@ -3,8 +3,8 @@
  * and settle the active turn at its target offset.
  */
 import { dispatchUi, sessionStore, uiStore } from '../../../store/index.ts';
-import { publishReactChatRuntime } from '../../../legacy/reactBridge.ts';
-import { updateMessageSnapshot } from '../../../legacy/messageSnapshot.ts';
+import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
+import { updateMessageSnapshot } from '../messageSnapshot';
 import { cancelScrollAnimation, velocityScrollTo } from '../../../legacy/scroll.ts';
 import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
 import { hideNewReplyPill, suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';

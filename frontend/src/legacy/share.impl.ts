@@ -15,7 +15,7 @@ import { apiFetch } from '../util/api/index.ts';
 import { dispatchPatches, dispatchSession, sessionStore } from '../store/index.ts';
 import { showToast } from './toast.js';
 import { activateMainView } from './mainViewController.ts';
-import { publishReactChatRuntime } from './reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher.ts';
 import { registerSharedViewCleanup } from '../ui/transcriptHost.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { publishShareState, type ShareVisibility } from '../state/shareState.ts';

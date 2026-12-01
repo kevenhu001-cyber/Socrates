@@ -7,7 +7,7 @@ import { mountRegistryList } from './lib/boot/specs';
 import { mountAssistantTurn, releaseAssistantTurns } from './tool-run/mountTurn';
 import { registerAssistantTurnRenderer } from '../legacy/assistantTurnRenderer';
 import { registerSlashPaletteView } from './slash/slashPaletteHost';
-import { publishReactChatRuntime } from '../legacy/reactBridge';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { mountBasicComposer } from './ui/composerRecovery';
 import { showMountRecovery } from './ui/mountRecovery';
 import { i18n } from '../ui/legacyI18n.ts';

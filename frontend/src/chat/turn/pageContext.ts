@@ -9,7 +9,7 @@ import {
 import { buildLinkPreviewItems } from '../../util/linkPreviews';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { dispatchSession, sessionStore } from '../../store/index.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import type { ChatMessage } from '../../react/types/domain';
 
 export interface TurnPageContext {

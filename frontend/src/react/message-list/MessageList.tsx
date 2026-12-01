@@ -2,7 +2,7 @@ import type { Root } from 'react-dom/client';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 
-import { subscribeToChatRuntime } from '../../legacy/chatRuntimeStore';
+import { subscribeToChatRuntime } from '../../store/chatRuntimeStore';
 import { ErrorBoundary } from '../ErrorBoundary';
 import type { ChatMessage } from '../types/domain';
 import { reportSwallow } from '../../util/reportSwallow.ts';

@@ -13,7 +13,7 @@ import { playSendGlyph } from '../../legacy/sendGlyph.ts';
 import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
 import { buildMessageContent, resetAttachments } from '../../attachments/index.ts';
 import { renderAttachmentChips } from '../../attachments/render.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import type { SessionStartContext } from './input.ts';
 

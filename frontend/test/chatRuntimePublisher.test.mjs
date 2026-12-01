@@ -11,8 +11,8 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.CustomEvent = dom.window.CustomEvent;
 
-const { publishReactChatRuntime } = await import('../src/legacy/reactBridge.ts');
-const { chatRuntimeStore } = await import('../src/legacy/chatRuntimeStore.ts');
+const { publishReactChatRuntime } = await import('../src/ui/chatRuntimePublisher.ts');
+const { chatRuntimeStore } = await import('../src/store/chatRuntimeStore.ts');
 
 test('publishes into the in-process chat runtime store', () => {
   chatRuntimeStore.__resetForTests();

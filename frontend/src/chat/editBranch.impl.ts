@@ -23,7 +23,7 @@ import { formatMsg } from '../render/markdown.ts';
 import { buildUserContentParts } from '../chat/history.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { showToast } from '../legacy/toast.js';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { queueMessageOp } from '../session/mutationOutbox.ts';
 import {
   prepareUserEditBranch,

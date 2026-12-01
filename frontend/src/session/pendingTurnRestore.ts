@@ -4,7 +4,7 @@ import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
 import { sessionBridge, updateSessionMessage } from '../store/index.ts';
 import { quietTurn } from '../chat/turn/ui.ts';
 import { buildUserContentParts } from '../chat/history.ts';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import {
   bumpPendingSeq,
   clearPendingTurn,

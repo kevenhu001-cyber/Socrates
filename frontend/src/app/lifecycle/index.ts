@@ -10,7 +10,7 @@ import { apiFetch } from '../../util/api/index.ts';
 import { showGate, showAuthSignin } from '../../auth/index.ts';
 import { showToast } from '../../legacy/toast.js';
 import { startNewComposerSession } from '../../react/composer-input/lifecycle.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { resetShareToken } from '../../legacy/share.ts';
 import { saveCurrentSession } from '../../session/persistence.ts';
 import { publishSidebarChrome } from '../../legacy/profile.ts';

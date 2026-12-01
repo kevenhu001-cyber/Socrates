@@ -5,7 +5,7 @@
 import { transcriptHost } from '../ui/transcriptHost.ts';
 import { onKatexReady } from '../vendor/lazy.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import {
   processPendingMermaid,
   processPendingViz,

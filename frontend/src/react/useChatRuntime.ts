@@ -3,7 +3,7 @@ import {
   chatRuntimeStore,
   getChatRuntimeSnapshot,
   subscribeToChatRuntime,
-} from '../legacy/chatRuntimeStore';
+} from '../store/chatRuntimeStore';
 import type { ChatRuntimeSnapshot, ChatStreamStatus } from './types/domain';
 
 const chatRuntimeImmutableBridge = chatRuntimeStore;

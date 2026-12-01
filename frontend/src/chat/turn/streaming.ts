@@ -52,8 +52,8 @@ import { setChatStopState, markTurnInProgress, quietTurn } from './ui.ts';
 import { registerLiveTurnRuntime, claimLiveSearchRetry } from '../liveTurn.ts';
 import { generateId } from '../../util/ids.ts';
 import { hideNewReplyPill } from '../../legacy/scrollPill.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
-import { updateMessageSnapshot } from '../../legacy/messageSnapshot.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
+import { updateMessageSnapshot } from './messageSnapshot';
 import { createStreamPlayer } from '../../render/streamPlayer.js';
 import { scheduleActiveTurnToTop } from './anchor/schedule.ts';
 import {

@@ -1,5 +1,5 @@
 import { dispatchSession, sessionStore } from '../../store/index.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import type { ChatMessage } from '../types/domain';
 
 /** Persist a canvas edit through the session reducer and refresh React's chat snapshot. */

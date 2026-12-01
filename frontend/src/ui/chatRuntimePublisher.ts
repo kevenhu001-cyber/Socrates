@@ -1,5 +1,5 @@
 import type { ChatRuntimeEvent } from '../react/types/domain.ts';
-import { chatRuntimeStore } from './chatRuntimeStore.ts';
+import { chatRuntimeStore } from '../store/chatRuntimeStore.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 const CHAT_RUNTIME_PUBLISH_EVENT = 'socrates:chat-runtime-publish';
@@ -11,7 +11,7 @@ export function publishReactChatRuntime(event: ChatRuntimeEvent) {
   try {
     if (event && typeof event === 'object') chatRuntimeStore.publish(event);
   } catch (error) {
-    reportSwallow(error, 'legacy/reactBridge.publishRuntimeEvent');
+    reportSwallow(error, 'ui/chatRuntimePublisher.publishRuntimeEvent');
     /* A store subscriber must not break the legacy producer. */
   }
   try {
@@ -23,7 +23,7 @@ export function publishReactChatRuntime(event: ChatRuntimeEvent) {
       );
     }
   } catch (error) {
-    reportSwallow(error, 'legacy/reactBridge.dispatchRuntimeEvent', 'expected');
+    reportSwallow(error, 'ui/chatRuntimePublisher.dispatchRuntimeEvent', 'expected');
     /* No-op when CustomEvent is unavailable. */
   }
 }

@@ -14,7 +14,7 @@ import {
   focusComposerForNewSession,
 } from '../../react/composer-input/lifecycle.ts';
 import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { resetShareToken, toggleShareBtn } from '../../legacy/share.ts';
 import { clearSessionRouteInURL } from '../../session/store.ts';
 import { scrollContainer } from '../../legacy/scroll.ts';

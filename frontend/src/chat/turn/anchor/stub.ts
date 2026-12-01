@@ -4,7 +4,7 @@
  */
 import { transcriptHost } from '../../../ui/transcriptHost.ts';
 import { dispatchSession, sessionStore } from '../../../store/index.ts';
-import { publishReactChatRuntime } from '../../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
 import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
 import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
 import type { MessageEntry } from '../../../legacy/messageActions.ts';

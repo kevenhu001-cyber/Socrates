@@ -27,7 +27,7 @@ const { dispatchPatches, dispatchSession, updateSessionMessage } =
 dispatchPatches({ session: { currentSessionId: 's-1', phase: 'chat' } });
 
 const { chatRuntimeStore, getChatRuntimeSnapshot } =
-  await import('../src/legacy/chatRuntimeStore.ts');
+  await import('../src/store/chatRuntimeStore.ts');
 
 function runFrames() {
   const pending = [...frames.values()];
@@ -285,7 +285,7 @@ test('retry replacement removes the failed row and clears its terminal stream st
 });
 
 test('the module store is a singleton shared by publishers and React adapters', async () => {
-  const again = (await import('../src/legacy/chatRuntimeStore.ts')).chatRuntimeStore;
+  const again = (await import('../src/store/chatRuntimeStore.ts')).chatRuntimeStore;
   assert.equal(again, chatRuntimeStore);
   assert.equal(getChatRuntimeSnapshot(), again.getSnapshot());
 });

@@ -14,7 +14,7 @@ import { formatMsg } from '../render/markdown.ts';
 import { esc } from '../render/text.ts';
 import { buildAssistantHtml } from '../render/assistantHtml.ts';
 import { generateId } from '../util/ids.ts';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { registerRecoveredTurnRetry } from '../chat/liveTurn.ts';
 import { showToast } from '../legacy/toast.js';
 import { reportSwallow } from '../util/reportSwallow.ts';

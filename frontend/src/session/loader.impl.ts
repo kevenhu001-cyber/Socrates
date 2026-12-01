@@ -35,7 +35,7 @@ import { pushChatIdToURL, pushExamIdToURL } from './store.ts';
 import { resetTranscriptHost } from '../ui/transcriptHost.ts';
 import { buildTeachingPlanFromKB, syncCurrentNodeFromTeachingPlan } from '../chat/teachingPlan.ts';
 import { stateView } from '../tutor/diagnosticFlow.ts';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { showToast } from '../legacy/toast.js';
 import { detailCache, type CacheEntry } from './detailCache.ts';
 import {

@@ -2,7 +2,7 @@
 import { kbBridge, sessionBridge } from '../../store/index.ts';
 import { turnState } from '../turn/state.ts';
 import { setChatStopState, markTurnEnded } from '../turn/ui.ts';
-import { publishReactChatRuntime } from '../../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { announceTranscript } from '../../legacy/liveRegion.js';
 import { saveCurrentSessionAfterPaint } from '../../session/persistence.ts';
 import { appendLocalMemory } from '../../storage/localMemory.ts';

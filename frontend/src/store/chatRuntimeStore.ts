@@ -27,7 +27,7 @@
  */
 
 import { getStreamRenderInterval } from '../render/streaming.ts';
-import { sessionBridge } from '../store/index.ts';
+import { sessionBridge } from './index.ts';
 import { reconcileMessageSnapshots } from './chatRuntimeSnapshot.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type {
@@ -243,7 +243,7 @@ function commit(
       listener();
     } catch (error) {
       /* A detached React subscriber must not break the legacy producer. */
-      reportSwallow(error, 'legacy/chatRuntimeStore.notifySubscriber');
+      reportSwallow(error, 'store/chatRuntimeStore.notifySubscriber');
     }
   });
 }
@@ -475,7 +475,7 @@ export const chatRuntimeStore = {
       try {
         listener();
       } catch (error) {
-        reportSwallow(error, 'legacy/chatRuntimeStore.resetSubscriber');
+        reportSwallow(error, 'store/chatRuntimeStore.resetSubscriber');
       }
     });
   },

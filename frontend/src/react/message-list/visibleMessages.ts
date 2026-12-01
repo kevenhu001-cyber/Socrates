@@ -1,4 +1,4 @@
-import { getChatRuntimeSnapshot } from '../../legacy/chatRuntimeStore.ts';
+import { getChatRuntimeSnapshot } from '../../store/chatRuntimeStore';
 import type { ChatMessage } from '../types/domain';
 import { entryId } from './messageIdentity.ts';
 

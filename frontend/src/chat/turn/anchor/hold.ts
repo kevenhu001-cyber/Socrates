@@ -5,8 +5,8 @@
  */
 import { dispatchSession, sessionStore, uiStore } from '../../../store/index.ts';
 import { subscribeLegacyState } from '../../../store/legacyListeners.ts';
-import { publishReactChatRuntime } from '../../../legacy/reactBridge.ts';
-import { updateMessageSnapshot } from '../../../legacy/messageSnapshot.ts';
+import { publishReactChatRuntime } from '../../../ui/chatRuntimePublisher';
+import { updateMessageSnapshot } from '../messageSnapshot';
 import { writeScrollTop } from '../../../legacy/scrollCoordinator.ts';
 import { suppressScrollPositionIntent } from '../../../legacy/scrollPill.ts';
 import { getKeyboardLift } from '../../../legacy/keyboard/index.ts';

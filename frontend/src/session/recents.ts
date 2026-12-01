@@ -26,7 +26,7 @@ import { getKnownTagsFromSessions } from './recentsModel';
 import { apiFetch } from '../util/api/index.ts';
 import { detailCache } from './detailCache.ts';
 import { clearLocalMemory } from '../storage/localMemory.ts';
-import { publishReactChatRuntime } from '../legacy/reactBridge.ts';
+import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { resetShareToken, toggleShareBtn } from '../legacy/share.ts';
 import { showConfirm } from '../legacy/confirm.js';
 import { showToast } from '../legacy/toast.js';
