@@ -1,6 +1,6 @@
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
-import type { IconProps } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
+import type { IconProps } from '../icons/Icon';
 import { menuCopy, workflowGlyph, type MenuItemSpec } from './composerToolsMenuData';
 import type { ComposerToolsAction } from './types';
 

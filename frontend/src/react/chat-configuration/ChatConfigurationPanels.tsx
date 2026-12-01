@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button as UiButton } from '../ui/Button';
 import { Input } from '../ui/v3/input';

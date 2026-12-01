@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { Button } from '../ui/Button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { WebUiTheme } from '../rn/WebUiTheme';
 import { ToolRunDisclosureProvider } from './ToolRunDisclosure';

@@ -1,5 +1,5 @@
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { i18n } from './workspaceUi';
 import {

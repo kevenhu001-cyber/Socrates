@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SourceAvatar } from '../sources/SourceAvatar';
 import { faviconProxyUrl } from '../../legacy/faviconProxy';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
-import { toolIcon } from '../../legacy/icons/toolIcons.ts';
+import { toolIcon } from '../../ui/icons/toolIcons.ts';
 import { connectorActivityOf, connectorToolIdOf } from '../../legacy/toolActivity.ts';
 import { hostOf, urlOf } from '../../legacy/toolPresentationModel';
 import { normalizeSources, type ToolCallRecord } from './toolRunModel';

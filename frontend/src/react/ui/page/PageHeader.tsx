@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { toggleSidebar } from '../../../sidebar/sidebar.service.ts';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';

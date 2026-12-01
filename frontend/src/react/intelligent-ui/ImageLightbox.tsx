@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { Button as BaseButton } from '../ui/Button';
 import { MathText } from '../rn/useInlineMath';
 import { reportSwallow } from '../../util/reportSwallow.ts';

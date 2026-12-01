@@ -20,7 +20,7 @@ import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { positionComposerToolsMenu } from './composerTools.position';
 import type { ComposerMode } from './types';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { hasMobileComposerFocus } from '../../legacy/keyboard/geometry';
 

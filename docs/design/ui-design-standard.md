@@ -124,7 +124,7 @@ npm install @openai/apps-sdk-ui
 | :--- | :--- | :--- |
 | 按钮与链接按钮 | `Button`、`ButtonLink` | `polish/buttons.css`、手写 `.btn-*` |
 | 状态标签 | `Badge` | 各页面散装 `.pill` / `.status-chip` |
-| 图标 | `Icon`（缺失业务图标由 `lucide-react` 统一 `16px/18px`、`strokeWidth={1.75}` 补齐） | `src/legacy/icons/openaiGlyphs.ts`（720 行） |
+| 图标 | `Icon`（缺失业务图标由 `lucide-react` 统一 `16px/18px`、`strokeWidth={1.75}` 补齐） | `src/ui/icons/openaiGlyphs.ts`（720 行） |
 | 弹窗与浮层 | `Modal`、`Popover`、`Menu`、`Tooltip` | `src/legacy/modalA11y.ts`、`polish/overlays.css` |
 | 表单与切换 | `Input`、`Textarea`、`Select`、`SegmentedControl`、`Switch`、`Slider`、`Checkbox`、`RadioGroup` | `src/react/legacy-controls/*`、旧设置控件 |
 | 空状态与加载 | `EmptyMessage`、`Indicator` | `LibraryEmptyState` / `ScheduledEmptyState` 自定义样式、6 套自定义 spinner |
@@ -186,7 +186,7 @@ npm install @openai/apps-sdk-ui
 | 类别 | 目标路径 | 清理时机 |
 | :--- | :--- | :--- |
 | **重叠覆盖层** | `frontend/src/styles/parity/**`、`frontend/src/styles/polish/**`、`frontend/src/styles/critical-1..7.css` | 随对应模块重写逐个删除，最终整目录移除 |
-| **旧 UI 原语与图标** | `frontend/src/legacy/icons/openaiGlyphs.ts`、`modalA11y.ts`、`pressFeedback.ts`、`motion/index.ts`、`tokens.ts` | 第 2 阶段动效与组件收敛完成即删除 |
+| **旧 UI 原语与图标** | `frontend/src/ui/icons/openaiGlyphs.ts`、`modalA11y.ts`、`pressFeedback.ts`、`motion/index.ts`、`tokens.ts` | 第 2 阶段动效与组件收敛完成即删除 |
 | **旧 React 桥接层** | `frontend/src/react/legacy/**`、`frontend/src/react/legacy-controls/**` | 第 4 阶段子页面与设置页切换完成即删除 |
 | **无引用遗留脚本** | `frontend/src/legacy/**`（当前 89 文件 / 13,313 行） | 通过依赖图扫描，无入口引用的文件立即清理，剩余业务服务迁入 `src/services/` |
 

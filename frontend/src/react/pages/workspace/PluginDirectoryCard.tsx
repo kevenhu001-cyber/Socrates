@@ -1,4 +1,4 @@
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { i18n, MoreIcon, PlusIcon } from './workspaceUi';
 import { ConnectorMark } from './ConnectorMark';

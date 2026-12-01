@@ -1,4 +1,4 @@
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { t as _t } from '../../../ui/legacyI18n.ts';
 
 function i18n(key: string, fallback: string): string {

@@ -1,5 +1,5 @@
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { i18n } from './composerToolsMenuData';

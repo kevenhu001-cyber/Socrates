@@ -3,7 +3,7 @@ import { registry } from '../../extensions/registry';
 import { extensiveThinkingExtension } from '../../extensions/modules/extensiveThinking';
 import type { ExtensionDefinition } from '../../extensions/types';
 
-import type { IconName } from '../../legacy/iconRegistry';
+import type { IconName } from '../icons/iconRegistry';
 
 export type MenuItemSpec = ExtensionDefinition;
 

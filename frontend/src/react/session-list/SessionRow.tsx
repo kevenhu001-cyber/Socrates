@@ -5,7 +5,7 @@ import { ConversationRow } from '@socrates/ui/shell';
 import { t } from '../../ui/legacyI18n.ts';
 import { detailCache } from '../../session/detailCache.ts';
 import type { SessionItem } from '../../legacy/sessionListState.ts';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useDomRowHost, webClass } from '../rn/webHost';
 import { buildMeta, modeLabel, safeId } from './sessionListModel';
 import { SessionRenameField, SessionTagPills } from './SessionRowDetails';

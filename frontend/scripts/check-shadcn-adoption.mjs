@@ -101,6 +101,36 @@ function collect(dir, results = []) {
 }
 
 /**
+ * Blank comments without shifting offsets, so a doc comment that mentions
+ * `<input type="file">` is prose, not a control. The TypeScript scanner is used
+ * rather than a regex because it never mistakes `//` inside a string or a URL
+ * for a line comment.
+ */
+function stripComments(source) {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    false,
+    ts.LanguageVariant.Standard,
+    source,
+  );
+  let out = '';
+  let cursor = 0;
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (
+      token !== ts.SyntaxKind.SingleLineCommentTrivia &&
+      token !== ts.SyntaxKind.MultiLineCommentTrivia
+    )
+      continue;
+    const start = scanner.getTokenPos();
+    const end = scanner.getTextPos();
+    out += source.slice(cursor, start);
+    out += source.slice(start, end).replace(/[^\n]/g, ' ');
+    cursor = end;
+  }
+  return out + source.slice(cursor);
+}
+
+/**
  * The React tree is componentised, but retained markup and the legacy DOM
  * layer still hand-roll controls. These counts are the shrink-only ratchet
  * for the convergence plan (`docs/plans/2026-10-28-shadcn-full-convergence.md`):
@@ -124,7 +154,7 @@ function collectRetained() {
     // are allowed to render native markup on purpose.
     if (name.startsWith('src/vendor-files/')) continue;
     if (!/\.(?:mjs|js|ts|tsx)$/.test(name)) continue;
-    const source = readFileSync(path, 'utf8');
+    const source = stripComments(readFileSync(path, 'utf8'));
     const templateControls = (source.match(/<(?:button|input|select|textarea)\b/g) || []).length;
     if (name.startsWith('src/react/')) {
       if (!name.startsWith('src/react/ui/')) counts.reactTemplateControls += templateControls;

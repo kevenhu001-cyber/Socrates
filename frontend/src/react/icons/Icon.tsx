@@ -22,7 +22,7 @@
  */
 
 import React from 'react';
-import { INTERFACE_ICON_STROKE } from './icons/interfaceIcons';
+import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
 
 import { type IconName } from './iconRegistry';
 import { getIconDescriptor } from './iconRegistry';

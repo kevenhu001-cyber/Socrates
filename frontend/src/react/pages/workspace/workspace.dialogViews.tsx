@@ -8,7 +8,7 @@ import { Input } from '../../ui/v3/input';
 import { Label } from '../../ui/v3/form';
 import { NativeSelect, NativeSelectOption } from '../../ui/v3/native-select';
 import { Textarea } from '../../ui/v3/textarea';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 
 /**
  * The workspace dialogs' form surface. The binders in `workspace.dialogs.ts`

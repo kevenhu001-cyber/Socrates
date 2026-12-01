@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { Icon } from '../../legacy/Icon';
-import { categoryIcon } from '../../legacy/icons/toolIcons.ts';
+import { Icon } from '../icons/Icon';
+import { categoryIcon } from '../../ui/icons/toolIcons.ts';
 import { toolCategory } from '../../render/toolCategory.ts';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolRunRow } from './ToolRunRow';

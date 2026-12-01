@@ -3,7 +3,7 @@ import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
 import { Download } from 'lucide-react';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { LibraryDisplayItem } from './library.types';

@@ -12,7 +12,7 @@ import { i18n } from '../../ui/legacyI18n.ts';
 import { clip, liveToolParts, tf } from '../../legacy/toolPresentationModel.ts';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { ThinkingSpark } from './ThinkingSpark';
 import { toggleThoughtsPanel } from './mountThoughts';
 import { closeThoughtsIfKey, updateThoughts, useThoughtsPanel } from './thoughtsStore';

@@ -13,7 +13,7 @@ import {
 } from './composerToolsMenuData';
 import type { ComposerToolsAction } from './types';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 
 const PRIMARY_TOOLS = ['webSearch', 'createImage', 'deepResearch'];

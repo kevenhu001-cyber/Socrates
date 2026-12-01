@@ -1,6 +1,6 @@
 import { useState, type Ref, type SyntheticEvent } from 'react';
 import { PanelsTopLeft, Trash2, X } from 'lucide-react';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/v3/button';

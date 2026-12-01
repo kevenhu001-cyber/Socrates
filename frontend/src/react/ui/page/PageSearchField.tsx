@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Input } from '../v3/input';
 import { Label } from '../v3/form';
 import { cn } from 'cn';

@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
-import { STROKE_ICONS } from './icons/toolIcons.ts';
+import { STROKE_ICONS } from '../ui/icons/toolIcons.ts';
 import { openDetailSurface, closeDetailSurface } from './detailSurface.ts';
 import { t } from '../i18n/index.ts';
 

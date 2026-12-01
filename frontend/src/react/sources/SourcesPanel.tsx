@@ -4,7 +4,7 @@ import { Button } from '../ui/Button';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { SourceAvatar } from './SourceAvatar';
 import { MathText } from '../rn/useInlineMath';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { closeSources, useSourcesPanel, type SourcesPanelItem } from './sourcesStore';
 
 const rootSlot = createRootSlot('sources-panel');

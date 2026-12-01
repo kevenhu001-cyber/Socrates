@@ -1,4 +1,4 @@
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { cn } from 'cn';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';

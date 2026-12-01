@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { useNavigationStore } from '../../sidebar/navigation.store.ts';
 import { closeSidebarOnMobile, dismissSidebarOnMobile } from '../../sidebar/sidebar.service.ts';
 import { openNav } from '../../sidebar/navigation.service.ts';
-import type { IconName } from '../../legacy/iconRegistry';
+import type { IconName } from '../icons/iconRegistry';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { toggleMorePopover } from '../../sidebar/morePopover.ts';

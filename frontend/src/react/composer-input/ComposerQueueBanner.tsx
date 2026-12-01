@@ -9,7 +9,7 @@ import {
 } from '../../chat/promptQueue.ts';
 import { setComposerMarkdown, focusComposer } from '../../composer/controller.ts';
 import { useCurrentSessionId } from '../session-list/sessionList.store.ts';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import type { ComposerSurface } from '../../composer/types.ts';
 

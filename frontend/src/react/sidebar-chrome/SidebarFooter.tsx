@@ -1,6 +1,6 @@
 import { Separator as ShadcnSeparator } from '../ui/Separator';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useCallback, useRef, useState } from 'react';
 import { useUserInfo } from './sidebarChrome.store';
 import { getLegacyActions } from '../legacy/gateway.ts';

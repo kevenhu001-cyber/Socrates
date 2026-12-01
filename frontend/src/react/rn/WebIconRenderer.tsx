@@ -5,7 +5,7 @@
  * glyphs use a non-scaling stroke; official shapes must never be restroked.
  */
 import type { UiIconRendererProps } from '@socrates/ui/primitives';
-import { Icon, type IconProps } from '../../legacy/Icon';
+import { Icon, type IconProps } from '../icons/Icon';
 
 const OFFICIAL_WEB_GLYPHS: Partial<Record<UiIconRendererProps['name'], IconProps['name']>> = {
   plus: 'plus',

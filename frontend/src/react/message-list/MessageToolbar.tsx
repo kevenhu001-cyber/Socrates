@@ -1,6 +1,6 @@
 import React from 'react';
-import { Icon } from '../../legacy/Icon';
-import type { IconName } from '../../legacy/iconRegistry';
+import { Icon } from '../icons/Icon';
+import type { IconName } from '../icons/iconRegistry';
 import { MessageOverflow, type OverflowAction } from './MessageOverflow';
 import type { ChatMessage } from '../types/domain';
 import type { MessageToolbarCallbacks } from './types';

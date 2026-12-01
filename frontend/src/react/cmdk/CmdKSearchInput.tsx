@@ -1,6 +1,6 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { t } from './text';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import type { KeyboardEvent, Ref } from 'react';
 
 interface CmdKSearchInputProps {

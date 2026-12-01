@@ -1,4 +1,4 @@
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import type { RefObject } from 'react';
 import type { FoundationMenuItem } from '../menu/FoundationMenu';
 import { getLegacyActionsOrNull } from '../legacy/gateway.ts';

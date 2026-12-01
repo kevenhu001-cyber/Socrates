@@ -1,4 +1,4 @@
-import { Icon, type IconProps } from '../../legacy/Icon';
+import { Icon, type IconProps } from '../icons/Icon';
 import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';

@@ -1,6 +1,6 @@
 /** Attachment glyphs use the shared rounded document shell. Office badges keep
  * their familiar semantic colors; neutral files inherit the current theme. */
-import { interfaceIcon, interfaceIconInnerHtml } from '../../legacy/icons/interfaceIcons';
+import { interfaceIcon, interfaceIconInnerHtml } from '../../ui/icons/interfaceIcons';
 import type { AttachmentEntry } from '../../legacy/attachmentsState.ts';
 
 /* Structural subset the icon picker actually reads — widened so both

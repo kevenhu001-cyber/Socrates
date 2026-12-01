@@ -1,7 +1,7 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { Button as SurfaceButton } from '../ui/v3/button';
 import type { ChangeEventHandler, CompositionEventHandler, KeyboardEventHandler, Ref } from 'react';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { FIND_INPUT_ID } from './findInSession.constants';
 

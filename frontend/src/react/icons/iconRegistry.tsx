@@ -6,7 +6,7 @@ import {
   interfaceIcon,
   isOpenAIGlyph,
   type InterfaceIconName,
-} from './icons/interfaceIcons';
+} from '../../ui/icons/interfaceIcons';
 
 const ALIASES = {
   'new-chat': 'newChat',

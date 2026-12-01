@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
 import { WebUiTheme, useLocaleRefresh } from '../rn/WebUiTheme';

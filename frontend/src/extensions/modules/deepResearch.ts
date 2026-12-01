@@ -1,4 +1,4 @@
-import { interfaceIcon } from '../../legacy/icons/interfaceIcons';
+import { interfaceIcon } from '../../ui/icons/interfaceIcons';
 import { setDeepResearchEnabled } from '../../config/deepResearchMode.ts';
 import { getActiveTemplate } from '../../chat/templateSystemPrompt.ts';
 // frontend/src/extensions/modules/deepResearch.ts

@@ -1,6 +1,6 @@
 import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useEffect, useState } from 'react';
 import type { ComposerSurface } from '../../composer/types.ts';
 import { getLegacyActions, isWebSearchOn } from '../legacy/gateway.ts';

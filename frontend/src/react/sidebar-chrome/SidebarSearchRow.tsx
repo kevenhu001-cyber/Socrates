@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { useAllSessionMistakes } from '../tutor/useAllSessionMistakes';
 import { renderRecents, setRecentsSearch } from '../../legacy/recentsView.ts';

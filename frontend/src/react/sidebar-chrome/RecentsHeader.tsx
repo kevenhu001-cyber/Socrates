@@ -1,6 +1,6 @@
 import { Separator as ShadcnSeparator } from '../ui/Separator';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { getLegacyActions } from '../legacy/gateway';
 import { i18n } from '../../ui/legacyI18n.ts';

@@ -1,4 +1,4 @@
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { useWorkspaceDispatch } from './workspace.hooks';

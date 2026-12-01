@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { MathText } from '../rn/useInlineMath';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { Button as BaseButton } from '../ui/Button';
 import { copyText } from '../tool-run/copyText';

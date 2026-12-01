@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon, type IconProps } from '../../legacy/Icon';
+import { Icon, type IconProps } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { PageHeader } from '../ui/page/PageHeader';
 

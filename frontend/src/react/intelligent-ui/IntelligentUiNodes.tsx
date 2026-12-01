@@ -10,7 +10,7 @@ import { Separator as ShadcnSeparator } from '../ui/Separator';
 import { Button as BaseButton } from '../ui/Button';
 import { PhysicsLab } from './physics/PhysicsLab';
 import { LazyOpenUiBlock } from './LazyOpenUiBlock';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { UiImage } from './UiImage';

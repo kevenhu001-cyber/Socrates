@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../../legacy/Icon';
+import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useExamStore, useSessionStore, useUiStore } from '../../store/index.ts';

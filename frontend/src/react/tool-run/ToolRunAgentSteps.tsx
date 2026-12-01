@@ -6,7 +6,7 @@ import {
   type AgentPlanData,
   type AgentStepData,
 } from '../../legacy/agentSteps.ts';
-import { agentStepIcon } from '../../legacy/icons/toolIcons.ts';
+import { agentStepIcon } from '../../ui/icons/toolIcons.ts';
 import type { ToolRunView } from './toolRunModel';
 import { i18n } from '../../ui/legacyI18n.ts';
 

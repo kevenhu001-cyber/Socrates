@@ -9,7 +9,7 @@
 在 2026-12-01 之前，这个仓库同时存在两套互不覆盖的判据：
 
 - **守卫基线**：`check-button-primitive`、`check-shadcn-adoption`、`check-state-ownership`、`check-react-globals`、`check-z-index`、`check-font-weight`、`check-orphans` 全部为 0，支持"已经清理完了"。
-- **结构扫描**：`src/legacy/` 仍有 81 个模块、被 192 个第一方文件 import 333 次，`src/legacy/` 之外还有 148 处 `getElementById` 调用和 2 处 HTML 写入，支持"还剩很多"。
+- **结构扫描**：`src/legacy/` 仍有 76 个模块、被 141 个第一方文件 import 268 次，`src/legacy/` 之外还有 144 处 `getElementById` 调用和 1 处 HTML 写入，支持"还剩很多"。
 
 两份报告都不算错，因为它们回答的不是同一个问题。结果就是每轮 AI 都能选到支持自己结论的那个指标，用户拿到的"完成"无法复核。这个文件把双栈本身变成一个**可执行、只能下降**的数字。
 
@@ -23,11 +23,11 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 
 | 指标 | 当前 | 基线 | 归零还差 |
 |---|---:|---:|---:|
-| `src/legacy/` 下的模块数 | 81 | 81 | 81 |
-| import `src/legacy/` 的第一方文件数 | 192 | 192 | 192 |
-| 指向 `src/legacy/` 的 import 边数 | 333 | 333 | 333 |
-| `src/legacy/` 之外的 `getElementById` 调用 | 148 | 148 | 148 |
-| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 2 | 2 | 2 |
+| `src/legacy/` 下的模块数 | 76 | 76 | 76 |
+| import `src/legacy/` 的第一方文件数 | 141 | 141 | 141 |
+| 指向 `src/legacy/` 的 import 边数 | 268 | 268 | 268 |
+| `src/legacy/` 之外的 `getElementById` 调用 | 144 | 144 | 144 |
+| `src/legacy/` 之外的 `innerHTML` / `insertAdjacentHTML` 写入 | 1 | 1 | 1 |
 
 口径：DOM 指标由 TypeScript AST 统计**调用/赋值节点**，注释和字符串里的同名文本不计。旧文档里"282 处 / 97 文件"是 `rg` 的原始文本抽样，包含注释与宿主查找，和这里的数字不是一回事，不要混用。
 
@@ -76,6 +76,9 @@ content.innerHTML = html;
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-01 | 图标几何与字符串渲染器（`interfaceIcons`、`openaiGlyphs`、`toolIcons` 及随附 license）从 `legacy/icons/` 移到中立层 `ui/icons/`：无 DOM、无 React，供 React 与非 React 代码共用，`legacy/icons/` 目录删除 | `legacyFiles` 79 → 76，`legacyImporters` 156 → 141，`legacyImports` 286 → 268 |
+| 2026-12-01 | `Icon` 与 `iconRegistry` 是 React 组件/注册表（消费者全部在 `src/react/`），从 `legacy/` 移到 `react/icons/`；共享 glyph 几何 `legacy/icons/interfaceIcons` 留在原处供非 React 代码使用 | `legacyFiles` 81 → 79，`legacyImporters` 192 → 156，`legacyImports` 333 → 286 |
+| 2026-12-01 | 斜杠命令面板的内容改为 React 渲染：`chat/templateSlash.ts` 只发布快照并持有 shell，删除 `renderSlashCommandPalette` 的 HTML 拼接与逐行 DOM 查询 | `domLookups` 148 → 144，`domHtmlWrites` 2 → 1 |
 | 2026-12-01 | 可视化卡片的工具栏不再按 id 找自己的卡片：工具栏就挂在卡片里，卡片是它的祖先，改成 `closest('.viz')` 后不会误命中只读分享转录里的同 id 卡片 | `domLookups` 152 → 148 |
 | 2026-12-01 | 清掉已退役的会话右键菜单残留（`#sessionContextMenu` 没有创建者，`ctx-menu-block` 只被移除和读取、从不添加）：删 `closeSessionContextMenu` 及其点击监听、`serverCache.ctxMenuSessionId`、`loadSession` 的死守卫、`sidebarChrome` 的三处死条件、`sidebar.css` 的死规则；同时标签面板改由模块持有自己创建的单例，不再在每个调用点重查 | `domLookups` 159 → 152 |
 | 2026-12-01 | 侧面板不再反查自己的宿主：`ThoughtsPanel` / `SourcesPanel` 的宿主与遮罩改为 props，组件体内的 `getElementById` 由 12 处降到 6 处（剩下的是 `#appShell` 与建节点那一步） | `domLookups` 166 → 159 |

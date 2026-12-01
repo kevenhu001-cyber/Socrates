@@ -3,7 +3,7 @@ import { Input } from '../ui/v3/input';
 import { Button } from '../ui/v3/button';
 import { PageTabs } from '../ui/page/PageTabs';
 import { cn } from 'cn';
-import { Icon, type IconProps } from '../../legacy/Icon';
+import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';

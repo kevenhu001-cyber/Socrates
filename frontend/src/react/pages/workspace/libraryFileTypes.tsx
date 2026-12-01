@@ -1,5 +1,5 @@
 import React from 'react';
-import { Icon } from '../../../legacy/Icon';
+import { Icon } from '../../icons/Icon';
 import type { LibraryItemRecord } from './library.types';
 
 /* File-type glyphs for the Library thumbnail box. Resolution order is
