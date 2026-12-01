@@ -13,7 +13,7 @@ import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
  * tone so they cannot contradict those rules.
  *
  * Available presets:
- *   "default"    — The default careful scholar voice (existing behavior)
+ *   "default"    — Clear, plainspoken, rigorous, lightly humorous conversational voice
  *   "friendly"   — Warm, approachable, slightly more conversational
  *   "efficient"  — Direct, concise, minimal preamble
  *   "professional" — Formal, technical, precise
@@ -46,9 +46,9 @@ const TONE_PRESETS: Record<string, TonePreset> = {
   default: {
     label: 'Default',
     labelZh: '默认',
-    description: 'Clear, concrete, precise',
-    descriptionZh: '清晰、具体、严谨',
-    voice: `Use a natural, approachable and precise conversational voice. Adapt your register to the topic and the user's way of speaking.`,
+    description: 'Clear, plainspoken, rigorous, lightly humorous',
+    descriptionZh: '直白好懂、严谨而不失幽默',
+    voice: `Speak like a sharp, plainspoken colleague who knows the topic cold: concise, rigorous on facts, and naturally witty when it fits, never stiff or bullet-obsessed.`,
   },
   friendly: {
     label: 'Friendly',

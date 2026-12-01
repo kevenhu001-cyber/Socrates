@@ -184,7 +184,11 @@ describe('enforceServerSystemBoundary', () => {
     );
     assert.match(
       FINAL_OUTPUT_CONSTRAINTS,
-      /Avoid label fragments and decorative symbols or emoji/i,
+      /never write "\*\*标签\*\*：解释" or "\*\*Label\*\*: explanation" bullet walls/i,
+    );
+    assert.match(
+      FINAL_OUTPUT_CONSTRAINTS,
+      /Avoid unnecessary em dashes, en dashes, double hyphens, and decorative symbols or emoji/i,
     );
     assert.match(
       out[0].content,
@@ -544,8 +548,9 @@ describe('appendFinalOutputConstraints', () => {
     assert.equal(out.filter((m) => m.role === 'system').length, 1);
     assert.match(
       out[0].content,
-      /Avoid unnecessary em dashes, en dashes, double hyphens, and colons as prose transitions/,
+      /Do not use colons as casual prose transitions or section lead-ins/,
     );
+    assert.match(out[0].content, /Avoid unnecessary em dashes, en dashes, double hyphens/);
     assert.match(out[0].content, /Chinese/);
     assert.ok(out[0].content.endsWith(FINAL_OUTPUT_CONSTRAINTS));
   });

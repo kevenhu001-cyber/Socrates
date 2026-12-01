@@ -32,16 +32,17 @@ test('production chat and tutor instructions agree on native learning output and
     const prompt = appendFinalOutputConstraints(messages)[0].content;
     assert.ok(prompt.endsWith(FINAL_OUTPUT_CONSTRAINTS));
     assert.match(prompt, /Output style never overrides these requirements/);
-    assert.match(prompt, /one thought per short paragraph/);
+    assert.match(prompt, /Default to flowing prose paragraphs/);
     assert.match(prompt, /For explanations in any mode/);
-    assert.match(prompt, /when the request calls for understanding rather than a quick fact/);
+    assert.match(prompt, /when the request calls for real understanding rather than a quick fact/);
     assert.match(
       prompt,
       /A definition, fact, or short calculation gets a direct answer, not a lesson/,
     );
     assert.match(prompt, /complete requested derivations/);
     assert.match(prompt, /important equations on their own display lines/i);
-    assert.match(prompt, /an excellent textbook in conversation/);
+    assert.match(prompt, /sharp, witty, plainspoken colleague rather than a textbook outline/);
+    assert.match(prompt, /never wrap ordinary words, metaphors, or abstract nouns in scare quotes/);
     assert.match(
       prompt,
       /Do not add a visual, card, or artifact merely because a tool is available/,

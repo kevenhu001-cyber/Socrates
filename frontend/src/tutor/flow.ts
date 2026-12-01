@@ -143,12 +143,7 @@ export function buildSocraticMessages(
         'START at this stage; do not run earlier stages. ' +
         stageInstr +
         '\n' +
-        'Follow the textbook principles:\n' +
-        '1) **Foundation-first**: Establish intuition in the motivate stage, introduce the core definition in the define stage, then build up layer by layer.\n' +
-        '2) **Systematic connection**: Link this sub-topic to the broader topic. Make it part of a coherent narrative.\n' +
-        '3) **Focused explanation**: explain the current stage clearly, define terms when they first appear, and show only the reasoning needed for this turn.\n' +
-        '4) Use only the native learning interactions required by the current teaching stage. Do not add examples, practice, or quiz blocks early just to make the response longer.\n' +
-        'Follow the shared response defaults for clear, progressive explanations.'
+        'Build the explanation from the ground up: establish intuition in the motivate stage, introduce the core definition in the define stage, and build layer by layer while linking this sub-topic into the wider picture. Explain the current stage in clear, natural prose, defining terms when they first appear and showing only the reasoning needed for this turn. Use only the native learning interactions required by the current teaching stage without adding examples, practice, or quiz blocks early just to lengthen the reply. Follow the shared response defaults.'
       : fromBasicsTxt +
         diagKps +
         'Current teaching stage: ' +

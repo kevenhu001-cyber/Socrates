@@ -62,7 +62,7 @@ export function splitPromptContext(
    closest possible position: the tail of the last user message. It is a
    reminder, not a second rulebook — keep it under ~450 characters and
    never let it grow into a duplicate of the system policy. */
-export const STYLE_REMINDER = `[Server response defaults reminder]\nFollow the shared FINAL OUTPUT CONSTRAINTS and the user's explicit task, including requested language and format. Match depth and structure to the question; explain the missing step rather than restarting. Use natural prose, readable equations and visuals when useful. Preserve structured output contracts.`;
+export const STYLE_REMINDER = `[Server response defaults reminder]\nFollow FINAL OUTPUT CONSTRAINTS and the user's explicit task, language, and format. Be plainspoken, accurate, and naturally human (dry wit is welcome when apt). Default to flowing prose paragraphs without bullet walls, "**Label**:" fragments, unnecessary colons, or scare quotes, and match depth to the question. Preserve structured output contracts.`;
 
 /** Variable recall and teaching state live at the current user-turn tail,
  * never rewrite the frozen system prefix or split an assistant/tool group.
