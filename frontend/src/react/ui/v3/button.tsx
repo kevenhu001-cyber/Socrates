@@ -30,7 +30,6 @@ const SIZE_MAP = {
   'icon-lg': { size: 'lg', uniform: true },
 } satisfies Record<string, Pick<AppsSdkButtonProps, 'size' | 'uniform'>>;
 
-
 /** Native shell button for anchored primitives that need a real DOM ref. */
 export const SurfaceButton = forwardRef<
   HTMLButtonElement,
