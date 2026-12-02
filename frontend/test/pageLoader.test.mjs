@@ -168,4 +168,6 @@ test('persistent module transport failures provide local retry and safe reload g
     assert.ok(host.querySelector('[role="alert"]'));
     assert.ok(host.querySelector('button'));
     assert.match(host.textContent, /reload the page|刷新页面/);
+    assert.ok(host.querySelector('[data-page-status="error"].ui-page-status'));
+    assert.ok(host.querySelector('.ui-page-status-retry'));
   }));
