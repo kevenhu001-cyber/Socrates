@@ -1281,6 +1281,7 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const general = nav.locator('[data-section="general"]');
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
+  expect(await nav.evaluate((node) => Math.round(node.getBoundingClientRect().width))).toBe(188);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');
