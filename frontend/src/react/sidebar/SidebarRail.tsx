@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Button, SurfaceButton } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -77,6 +77,9 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
   const open = useSidebarStore((state) => state.isOpen);
   const active = useNavigationStore((state) => state.activeDestination);
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
+  useEffect(() => {
+    if (mobile && !open && moreOpen) setMorePopoverOpen(false);
+  }, [mobile, moreOpen, open]);
   if (!mobile || !open) return null;
 
   const closeLabel = labelFor('chrome.closeSidebar', 'Close sidebar');
