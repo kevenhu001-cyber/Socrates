@@ -24,7 +24,7 @@
  *   mobile-shell.css — ≤768px header and home layout
  *   mobile-sidebar.css — ≤768px drawer rows, header and account layout
  *   mobile-directories.css — ≤768px library and plugin layout
- *   settings-page.css — settings structure, controls, preferences and responsive layout
+ *   features/settings-page.css — settings structure, controls, preferences and responsive layout
  *   app-pages.css — shared page details
  */
 
@@ -41,5 +41,5 @@
 @import './mobile-sidebar.css';
 
 @import './mobile-directories.css';
-@import './settings-page.css';
+@import '../features/settings-page.css';
 @import './app-pages.css';
