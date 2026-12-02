@@ -1,7 +1,8 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import { t } from '../../../i18n/index';
 import { reportSwallow } from '../../../util/reportSwallow';
-import { retryImport } from '../../../util/retryImport';
+import { ImportDeadlineError, isImportLoadError, retryImport } from '../../../util/retryImport';
+import { i18n } from '../../../ui/legacyI18n.ts';
 import { hasOwnedRoot } from './ownedRoot';
 
 type PageMount = (host: HTMLElement) => void;
@@ -69,6 +70,15 @@ export function loadPage(
           retry.textContent = t('common.retry');
           retry.addEventListener('click', () => void loadPage(hostId, load, afterMount));
           panel.append(message, retry);
+          if (isImportLoadError(error) || error instanceof ImportDeadlineError) {
+            const hint = document.createElement('span');
+            hint.className = 'workspace-chunk-loading-label';
+            hint.textContent = i18n(
+              'page.chunkRecoveryHint',
+              'If retry fails, save any unsaved work and reload the page.',
+            );
+            panel.appendChild(hint);
+          }
           host.replaceChildren(panel);
         }
         return false;
