@@ -54,7 +54,7 @@
 | 紧凑行 | 8–10 px 圆角 | row / sidebar-row |
 | 常规控件、浮层 | 12 px | control / popover |
 | 大型浮层 | 16 px | dialog |
-| 连续设置分组、输入框 | 24–28 px | 复用大表面 Token（初始使用 composer 半径） |
+| 连续设置分组、输入框 | 24–28 px | 复用现有 card / composer Token（按所属表面） |
 | 胶囊、圆形按钮 | 完全圆角 | pill |
 | 桌面控件 | 32 / 36 / 40 px 按所属表面 | 现有 sizing ladder |
 | 移动点击区域 | 至少 44 px；设置行建议 52–56 px | touch Token |
@@ -71,7 +71,7 @@
 | Button / IconButton | 主次、危险、禁用、忙碌、焦点；原生按钮语义 | ui/v3/button |
 | Input / Select / Switch | 标签、值、错误、键盘、焦点恢复 | ui/v3、PreferenceSelect |
 | SettingsRow | 左标签/说明/可选图标，右控件；不嵌套交互按钮 | layout/SettingsRow |
-| SettingsGroup | 连续的设置行；移动端大圆角单一表面，内部发丝线；桌面保持扁平 | layout/SettingsGroup |
+| SettingsGroup | 连续的设置行；移动端由 SettingsSection body 唯一绘制大圆角表面，Group 不重复绘制边框；桌面保持扁平 | layout/SettingsGroup |
 | SettingsSection | 标题、描述、操作和 body；说明可置于分组外 | settings/SettingsSection |
 | PageSearchField / PageTabs / PageEmptyState | 统一搜索、筛选与空态 | ui/page |
 | Sidebar | 单一导航状态、独立历史滚动、固定底部操作、焦点恢复 | packages/ui/shell、sidebar service |
