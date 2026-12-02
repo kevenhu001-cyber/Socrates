@@ -346,7 +346,7 @@ test('shared icon, visualization and research affordances use semantic motion cl
   });
 
   expect(result.icon.properties).toEqual(
-    expect.arrayContaining(['color', 'background-color', 'transform']),
+    expect.arrayContaining(['opacity', 'background-color', 'border-color', 'color', 'box-shadow']),
   );
   expect(result.icon.properties).not.toContain('all');
   expect(result.glyph.properties).toContain('transform');
