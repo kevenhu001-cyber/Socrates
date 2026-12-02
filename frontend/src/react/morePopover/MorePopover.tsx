@@ -5,6 +5,7 @@ import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
+import { sidebarIcons } from '../../sidebar/sidebarIcons';
 import { useMorePopoverDispatch } from './morePopover.store';
 import type { MorePopoverAction } from './types';
 
@@ -55,7 +56,7 @@ const ITEMS: MenuItemSpec[] = [
     action: 'sites',
     labelKey: 'sidebar.nav.sites',
     labelFallback: 'Sites',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
+    icon: sidebarIcons.sites,
   },
   { action: 'exam', labelKey: 'sidebar.nav.exam', labelFallback: 'Exam', icon: EXAM_ICON },
   {
