@@ -29,7 +29,7 @@ export default defineConfig({
   fullyParallel: false, // specs share global module state via the bundled main.js
   workers: 1,
   reporter: process.env.CI
-    ? [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
+    ? [['list'], ['html', { outputFolder: process.env.SOCRATES_PLAYWRIGHT_REPORT || 'playwright-report', open: 'never' }]]
     : [['list']],
   timeout: 60_000,
   expect: { timeout: 10_000 },
