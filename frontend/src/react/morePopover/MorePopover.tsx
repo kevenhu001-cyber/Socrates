@@ -104,10 +104,13 @@ function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem })
       ).map((item) => {
         const label = i18n(item.labelKey, item.labelFallback);
         const preloadSettings = item.action === 'settings' ? preloadSettingsPage : undefined;
+        const className = item.danger
+          ? 'sidebar-more-item sidebar-more-item-danger'
+          : 'sidebar-more-item';
         return (
           <FoundationMenuItem
             key={item.action}
-            className={item.danger ? 'sidebar-more-item sidebar-more-item-danger' : 'sidebar-more-item'}
+            className={className}
             role={item.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
             aria-checked={item.action === 'incognito' ? incognito : undefined}
             variant={item.danger ? 'destructive' : 'default'}
@@ -149,9 +152,7 @@ export function MorePopover({
       label={i18n('sidebar.nav.more', 'More')}
       trigger={trigger}
     >
-      {({ FoundationMenuItem }) => (
-        <MoreMenuItems FoundationMenuItem={FoundationMenuItem} />
-      )}
+      {({ FoundationMenuItem }) => <MoreMenuItems FoundationMenuItem={FoundationMenuItem} />}
     </DeferredMenu>
   );
 }
