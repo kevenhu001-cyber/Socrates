@@ -291,7 +291,10 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   const firstRecommendation = await recommendations.first().boundingBox();
   const secondRecommendation = await recommendations.nth(1).boundingBox();
   expect(firstRecommendation.x).toBeCloseTo(12, 0);
-  expect(firstRecommendation.y).toBeCloseTo(229, -1);
+  const create = page.locator('.scheduled-discovery-create');
+  await expect(create).toBeVisible();
+  const createBox = await create.boundingBox();
+  expect(firstRecommendation.y).toBeGreaterThanOrEqual(createBox.y + createBox.height);
   expect(firstRecommendation.height).toBeCloseTo(108, 0);
   expect(secondRecommendation.y - firstRecommendation.y - firstRecommendation.height).toBeCloseTo(
     20,

@@ -231,8 +231,8 @@
   background: var(--ui-bg-surface);
   overflow: hidden;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
+    background-color var(--ui-duration-normal) var(--ui-ease-out),
+    border-color var(--ui-duration-normal) var(--ui-ease-out);
 }
 .viz-actions {
   position: absolute;
@@ -254,7 +254,7 @@
   color: var(--ui-text-secondary);
   font-size: calc(var(--ui-font-size-caption) * var(--app-font-scale, 1));
   line-height: 1;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .viz-status-dot {
   width: 6px;

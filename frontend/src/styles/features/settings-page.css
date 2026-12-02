@@ -1151,8 +1151,11 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
     inset-inline: var(--ui-space-lg) 0;
     top: 0;
     height: 1px;
-    background: var(--ui-border-default);
+    background: var(--ui-border-subtle);
     pointer-events: none;
+  }
+  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item::before {
+    inset-inline-start: calc(var(--ui-space-lg) + var(--ui-space-xl) + var(--ui-space-lg));
   }
   .settings-page .settings-category-icon {
     width: 24px;
@@ -1199,6 +1202,26 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
     align-items: stretch;
     padding-block: var(--ui-space-md);
   }
+  .settings-page .settings-choice > [data-settings-row-copy] {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .settings-page .settings-choice > [data-settings-row-control] {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .settings-page :is(.settings-choice--segmented, .settings-choice--color, .settings-choice:has(textarea)) > [data-settings-row-control] {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .settings-page .settings-choice--segmented > [data-settings-row-control] [data-slot='toggle-group'] {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--ui-control-desktop);
+    flex-wrap: wrap;
+  }
   .settings-page .settings-choice [data-slot='label'],
   .settings-page .settings-choice-label {
     font-size: var(--ui-font-size-md);
@@ -1244,6 +1267,10 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
   .settings-page .settings-section {
     gap: 0;
     padding: 0;
+  }
+  html[data-main-view='settingsPage'] .settings-host .settings-section:not(.settings-danger-zone) {
+    padding: 0;
+    border-bottom: 0;
   }
   .settings-page .settings-section:not(:has(.settings-section-actions)) .settings-section-head,
   .settings-page .settings-section:not(:has(.settings-section-actions)) .settings-section-heading {

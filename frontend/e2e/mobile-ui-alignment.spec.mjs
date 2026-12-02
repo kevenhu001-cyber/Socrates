@@ -221,3 +221,16 @@ test('compact phone menus and enlarged text stay inside the viewport', async ({ 
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
+
+test('short phone drawer keeps account and new chat reachable', async ({ page }) => {
+  await boot(page, { width: 390, height: 400 });
+  await page.locator('#sidebarOpenBtn').click();
+  await expect
+    .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
+    .toBe(0);
+  const rail = page.locator('.sidebar-mobile-rail-actions');
+  await expect(rail).toHaveCSS('overflow-y', 'auto');
+  await expect(rail).toHaveCSS('overscroll-behavior-y', 'contain');
+  await expect(page.locator('#sidebarMobileRailRoot .sidebar-account-trigger')).toBeInViewport();
+  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
+});

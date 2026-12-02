@@ -166,8 +166,23 @@ export function PluginDirectory({
       ) : null}
       {visiblePlugins.length === 0 ? (
         <PageEmptyState
-          title={i18n('plugins.noMatch', 'No matching plugins')}
-          description={i18n('plugins.tryDifferent', 'Try a different search.')}
+          title={
+            scope === 'personal' && !query.trim()
+              ? i18n('plugins.emptyPersonal', 'No connected apps yet')
+              : i18n('plugins.noMatch', 'No matching plugins')
+          }
+          description={
+            scope === 'personal' && !query.trim()
+              ? i18n('plugins.emptyPersonalDesc', 'Browse public apps to find one to connect.')
+              : i18n('plugins.tryDifferent', 'Try a different search.')
+          }
+          action={
+            scope === 'personal' && !query.trim() ? (
+              <Button type="button" onClick={() => setScope('public')}>
+                {i18n('plugins.public', 'Public')}
+              </Button>
+            ) : undefined
+          }
         />
       ) : null}
       {sections.map(({ title, items }) =>

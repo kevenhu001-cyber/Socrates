@@ -25,7 +25,13 @@ function animateSurfaceEntrance(host: HTMLElement, previousView?: string, reveal
   const value = Number.parseFloat(time);
   const duration = Number.isFinite(value) ? value * (time.endsWith('ms') ? 1 : 1000) : 220;
   const easing = style.getPropertyValue('--ui-ease-out').trim() || 'cubic-bezier(0.2, 0, 0, 1)';
-  const animation = host.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
+  const animation = host.animate(
+    [
+      { opacity: 0, transform: 'translateY(4px)' },
+      { opacity: 1, transform: 'translateY(0px)' },
+    ],
+    { duration, easing },
+  );
   const entry = { host, animation };
   activeSurfaceEntrance = entry;
   const finish = () => {

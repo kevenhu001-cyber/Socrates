@@ -1,4 +1,4 @@
-import { RecoveryButton } from './ui/RecoveryButton';
+import { PageStatus } from './ui/page/PageStatus';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { i18n } from '../ui/legacyI18n.ts';
 
@@ -30,18 +30,13 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="error-boundary-fallback" style={{ padding: 16, color: 'hsl(0 60% 50%)' }}>
-          <p>
-            {i18n('error.generic', 'Something went wrong.')}{' '}
-            <RecoveryButton
-              type="button"
-              className="text-btn"
-              onClick={() => this.setState({ hasError: false, error: null })}
-            >
-              {i18n('error.retry', 'Try again')}
-            </RecoveryButton>
-          </p>
-        </div>
+        <PageStatus
+          className="error-boundary-fallback"
+          state="error"
+          message={i18n('error.generic', 'Something went wrong.')}
+          retryLabel={i18n('error.retry', 'Try again')}
+          onRetry={() => this.setState({ hasError: false, error: null })}
+        />
       );
     }
     return this.props.children;

@@ -1303,3 +1303,62 @@ test('desktop settings selected category preserves the row geometry', async ({ p
     animations: 'disabled',
   });
 });
+
+test('mobile general preferences use one continuous settings group', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const overlay = page.locator('#settingsPage');
+  await expect(overlay).toBeVisible();
+  await overlay.locator('.settings-nav [data-section="general"]').click();
+  const group = overlay.locator('.settings-general [data-settings-group]').first();
+  await expect(group).toBeVisible();
+  const rows = group.locator(':scope > [data-settings-row]');
+  await expect(rows).toHaveCount(3);
+  const surface = overlay.locator('.settings-general .settings-section-body').first();
+  const geometry = await surface.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const group = element.querySelector('[data-settings-group]');
+    const groupStyle = group ? getComputedStyle(group) : null;
+    const last = group?.lastElementChild;
+    return {
+      radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map((value) => Number.parseFloat(value)),
+      borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      nestedBorder: groupStyle?.borderTopWidth,
+      nestedRadius: groupStyle?.borderTopLeftRadius,
+      overflow: element.scrollWidth - element.clientWidth,
+      lastDivider: last ? getComputedStyle(last).borderBottomWidth : null,
+    };
+  });
+  for (const radius of geometry.radii) expect(radius).toBeGreaterThanOrEqual(24);
+  expect(geometry.borders).toEqual(['1px', '1px', '1px', '1px']);
+  expect(geometry.nestedBorder).toBe('0px');
+  expect(geometry.nestedRadius).toBe('0px');
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  expect(geometry.lastDivider).toBe('0px');
+});
+
+test('narrow phone settings controls stay inside their shared row slots', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const panel = page.locator('#settingsPage');
+  await expect(panel).toBeVisible();
+  await panel.locator('.settings-nav [data-section="display"]').click();
+  const controls = panel.locator('.settings-pane:visible .settings-choice--segmented > [data-settings-row-control]');
+  await expect(controls).toHaveCount(2);
+  for (const control of await controls.all()) {
+    const geometry = await control.evaluate((element) => {
+      const row = element.closest('[data-settings-row]');
+      const bounds = element.getBoundingClientRect();
+      const outer = row.getBoundingClientRect();
+      return {
+        left: bounds.left - outer.left,
+        right: outer.right - bounds.right,
+        overflow: element.scrollWidth - element.clientWidth,
+      };
+    });
+    expect(geometry.left).toBeGreaterThanOrEqual(-1);
+    expect(geometry.right).toBeGreaterThanOrEqual(-1);
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+  }
+  await expect(panel.locator('#settingsMobileBack')).toBeVisible();
+});

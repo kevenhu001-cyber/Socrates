@@ -1,135 +1,87 @@
-# Socrates UI 统一架构与设计标准（v3）
+# Socrates 统一 UI 设计规范（v4）
 
-> **建议落库路径**：`docs/design/ui-design-standard.md`  
-> **适用范围**：`frontend/src/react/**`、`frontend/src/styles/**` 及所有新建/重构的 Web 界面  
-> **唯一基准**：[`@openai/apps-sdk-ui`](https://github.com/openai/apps-sdk-ui)（React + Tailwind CSS v4 + Radix 原语）与 [OpenAI UI Guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)
+**适用范围：** Web SPA（桌面与移动浏览器）。本规范取代 v3；不改变 Android 客户端、API 或产品功能。
 
-## 1. 设计总纲与核心原则
+**设计目标：** Minimal · Soft · Quiet · Consistent · Fluid · Resilient · Refined。借鉴 ChatGPT 的空间秩序与交互语言，保留 Socrates 品牌和学习场景。ChatGPT 原生与 Web 的截图是视觉参考，不是其内部实现或官方精确尺寸。以下数值是 Socrates 的设计目标，现有 Token 未完成迁移的部分应逐项验证，而非一次性全局覆盖。
 
-Socrates 前端已完成向 React + Tailwind CSS v4 的迁移，但历史样式仍停留在四层补丁叠罗汉（`components/` → `features/` → `parity/` → `polish/`，共 66 个文件、30,034 行 CSS、2,100 处 `#id` 选择器）与四套设计体系混血（LobeUI 底座 + Vercel Geist + ChatGPT 局部补丁 + 旧版 Philosophy 主题）。
+## 1. 设计原则
 
-本标准确立以下 **5 条不可违背的铁律**：
+- 内容优先：用留白、对齐、字阶组织信息；能用排版解决的，不加卡片；能用留白解决的，不加分割线。
+- 克制的空间层级：画布、侧栏、控件、浮层依明度区分；禁用装饰性渐变、重阴影和无意义描边。滚动边缘渐隐属于功能性遮挡，不是装饰。
+- 几何语言：普通行采用小圆角，浮层采用中圆角，连续设置分组和输入框采用大圆角，主要动作采用圆或胶囊。不要把所有元素做成独立卡片。
+- 局部强调：色彩只用于主要操作、语义状态、产品图标和必要选中状态；普通导航及文字保持中性。
+- 连续体验：加载、失败、焦点、动画、离线和恢复均是设计的一部分；不允许非关键功能阻塞核心交互。
+- 单一所有权：遵循 AGENTS.md 的 CSS、React root、状态与 Token 约束；迁移后删除已无消费者的实现，不追加第二套覆盖层。
 
-1. **单一真源（Single Source of Truth）**：以 `@openai/apps-sdk-ui` 作为全站唯一设计令牌与基础组件底座，停止一切手工临摹 ChatGPT 的独立覆盖层。
-2. **单一所有权（Single Owner）**：一个 UI 模块只能由一个组件目录与一个样式文件（或 Tailwind 工具类）拥有，禁止跨目录写补丁覆盖。
-3. **极度克制（Low Noise, High Hierarchy）**：靠明度差与留白建立层级，不靠粗边框、厚阴影、毛玻璃和装饰性渐变堆砌质感。
-4. **母版复用（Shell First）**：所有设置面板与子页面必须套入统一的 `SettingsSheet` 与 `PageShell` 母版，禁止业务页面自造布局体系。
-5. **拆旧必删（Delete on Migrate）**：任何模块迁移到新标准后，必须在同一 PR 中删除对应的旧 CSS、旧组件与 `src/legacy/` 退役代码，禁止留存双轨并存。
+## 2. 基础设计系统
 
-## 2. 底座接入与样式入口规范
+### 2.1 来源与实现所有权
 
-### 2.1 安装与全局样式导入顺序
+| 层 | 唯一实现入口 / 所有者 |
+| --- | --- |
+| Foundation | `packages/theme/src/ui.ts`、`frontend/src/styles/tokens.css` |
+| Palette | `frontend/src/styles/themes.css`（最终且唯一活跃调色板） |
+| Primitives | `frontend/src/react/ui/v3/`；优先复用已有 Apps SDK UI 适配器及 Base UI 原语 |
+| Shared surfaces | `packages/ui/` 的窄子路径；React DOM，保持 DOM-free 包约束 |
+| Web patterns | `frontend/src/react/layout/`、`frontend/src/react/ui/page/` |
+| Surface CSS | 现有各页面所有者，按 AGENTS.md 与 surface lint 执行 |
+| Motion | 现有 motion Token 与 `frontend/src/styles/polish/motion.css` |
+| Recovery | 现有 boot registry、page loader、ErrorBoundary 和重试入口 |
 
-```bash
-cd frontend
-npm install @openai/apps-sdk-ui
-```
+禁止引入并行 UI 库、第二套主题变量、React Native shim 或全局重置样式；生成 Token 由脚本更新，不手工编辑生成文件。优先使用现有语义类和 CSS 变量。新增语义别名须指向已有角色，不复制原始颜色。
 
-将全局样式入口收敛为单一文件 `frontend/src/styles/app.css`，严格按以下顺序声明（取代原有的 66 文件层叠和 `critical-1..7.css`）：
+### 2.2 色彩与表面
 
-```css
-@import "tailwindcss";
-@import "@openai/apps-sdk-ui/css";
+下表为参考目标，不是直接写进组件的颜色值。原生截图纯黑背景与 Web 近黑背景需要区分：Web 使用自身画布，不机械照搬原生纯黑。
 
-/* 让 Tailwind v4 扫描官方组件库中的工具类 */
-@source "../node_modules/@openai/apps-sdk-ui";
+| 角色 | 深色参考 | 浅色参考 | 现有消费入口 |
+| --- | --- | --- | --- |
+| 画布 | #0e0e0e | #ffffff | `--ui-bg-page` |
+| 侧栏 | #171717–#212121 | #f7f7f7 | 侧栏所属 palette 角色 |
+| 交互面 | #212121 | #f4f4f4 | `--ui-bg-surface` / `--ui-bg-control` |
+| 分组与浮层 | #303030 | #f3f3f3 / #ffffff | `--ui-bg-raised` |
+| Hover / pressed | 轻微明度变化 | 轻微明度变化 | `--ui-fill-hover` / `--ui-press-tint` |
+| 主文字 | #ededed–#ffffff | #171717 | `--ui-text-primary` |
+| 次文字 | #afafaf | #5d5d5d | `--ui-text-secondary` |
+| 分隔线 | 低对比发丝线 | 低对比发丝线 | `--ui-border-subtle` |
 
-/* Socrates 极简语义覆盖（仅保留品牌极少数变量与业务布局槽位） */
-@import "./tokens.socrates.css";
-```
+主动作消费现有 action Token；不得把蓝色硬编码进业务组件。文本与控件状态遵循 WCAG AA；不能仅靠颜色表达状态。头像、插件品牌图标和状态提示可保留必要色彩。
 
-在 `frontend/src/react/bootstrap.tsx` 根节点外层统一包裹 `AppsSDKUIProvider`，接管路由链接与全局主题上下文。
+### 2.3 几何、间距和排版
 
-### 2.2 样式编写红线
+| 角色 | 目标 | 现有 Token / 约束 |
+| --- | --- | --- |
+| 紧凑行 | 8–10 px 圆角 | row / sidebar-row |
+| 常规控件、浮层 | 12 px | control / popover |
+| 大型浮层 | 16 px | dialog |
+| 连续设置分组、输入框 | 24–28 px | 复用现有 card / composer Token（按所属表面） |
+| 胶囊、圆形按钮 | 完全圆角 | pill |
+| 桌面控件 | 32 / 36 / 40 px 按所属表面 | 现有 sizing ladder |
+| 移动点击区域 | 至少 44 px；设置行建议 52–56 px | touch Token |
+| 间距 | 4、8、12、16、24、32 px 语义阶梯 | 现有 space Token |
 
-| 禁止项 | 替代方案 |
-| :--- | :--- |
-| `#appShell #sidebar` 等 `#id` 高权重选择器 | 仅使用 Tailwind v4 语义类或组件级 `*.module.css` |
-| `backdrop-filter: blur(...)` 毛玻璃 | 使用实色哑光表面 + 1px 发丝线边框 |
-| 装饰性渐变（`linear-gradient` / `radial-gradient`） | 使用单一纯色表面阶梯 |
-| 双层 `inset` 内高光阴影（如旧版 `--ui-composer-shadow`） | 哑光填充 + 单层极淡发丝线 |
-| 在 `parity/` 或 `polish/` 目录新增任何文件 | 直接在目标组件模块内维护 |
+文字以现有 Geist Sans / Noto Sans SC 字栈为基础。欢迎语 24–28 px、页面标题 18–20 px、设置/导航 14–16 px、说明 12–14 px；400/500/600 为常用字重。长正文维持舒适行高，中文换行、英文长模型名、系统字号放大均不得产生横向滚动。图标优先现有 Icon 适配器与官方资源，统一视觉重量、尺寸、对齐和可访问名称；品牌标志不强制单色。
 
-## 3. 设计令牌（Design Tokens）标准
+## 3. 组件合同
 
-所有颜色、间距、字体与圆角优先消费 `@openai/apps-sdk-ui` 内置的 Tailwind v4 语义类（如 `bg-surface`、`text-secondary`、`border-subtle`、`border-default`），仅在 Socrates 独有场景补充以下收敛后的约束。
+下表区分已有实现与后续需要收敛的模式，不能把规划组件视为已经实现。
 
-### 3.1 表面阶梯与发丝线边框
+| 组件 / 模式 | 合同 | 当前入口 |
+| --- | --- | --- |
+| Button / IconButton | 主次、危险、禁用、忙碌、焦点；原生按钮语义 | ui/v3/button |
+| Input / Select / Switch | 标签、值、错误、键盘、焦点恢复 | ui/v3、PreferenceSelect |
+| SettingsRow | 左标签/说明/可选图标，右控件；不嵌套交互按钮 | layout/SettingsRow |
+| SettingsGroup | 连续的设置行；移动端由 SettingsSection body 唯一绘制大圆角表面，Group 不重复绘制边框；桌面保持扁平 | layout/SettingsGroup |
+| SettingsSection | 标题、描述、操作和 body；说明可置于分组外 | settings/SettingsSection |
+| PageSearchField / PageTabs / PageEmptyState | 统一搜索、筛选与空态 | ui/page |
+| Sidebar | 单一导航状态、独立历史滚动、固定底部操作、焦点恢复 | packages/ui/shell、sidebar service |
+| Overlay / menu | 贴近锚点、碰撞避让、Esc 与焦点恢复、可逆过渡 | 复用现有浮层原语，逐项迁移 |
+| Loading / recovery | 稳定尺寸、局部失败、可重试，保留已渲染内容 | boot registry、page loader、ErrorBoundary |
+| Activity / result | 过程行无框；结构化结果有必要容器；不暴露 JSON | 现有 turn / tool-run 组件 |
 
-暗色模式以哑光近黑为基准，彻底废弃高对比度不透明灰线（`#2e2e2e`）：
+新增设置页优先组合 SettingsSection → SettingsGroup → SettingsRow；复杂编辑器保持原有独立布局，不强行装入行分组。新增组件先查找现有实现，再扩展有限变体；不增加同义组件。
 
-| 语义角色 | 暗色基准 | 亮色基准 | 使用场景 |
-| :--- | :--- | :--- | :--- |
-| **主画布（Canvas）** | `#0e0e0e` | `#ffffff` | 主对话区、子页面主体背景 |
-| **侧边栏（Rail）** | `#171717` | `#fafafa` | 桌面端左侧栏、移动端抽屉背景 |
-| **交互面（Surface / Field）** | `#212121` | `#f4f4f4` | 底部输入框、侧边栏选中行、次级控件底色 |
-| **浮层（Overlay / Modal）** | `#262626` | `#ffffff` | 弹窗、下拉菜单、设置面板 |
-| **发丝线边框（Border Subtle）** | `rgba(255, 255, 255, 0.08)` | `rgba(0, 0, 0, 0.08)` | 侧边栏分割线、结构化卡片边框、输入框默认边 |
-| **悬停边框（Border Strong）** | `rgba(255, 255, 255, 0.14)` | `rgba(0, 0, 0, 0.16)` | 控件 hover / focus-within 边框 |
-
-### 3.2 色彩克制度与语义胶囊
-
-全站维持单色中性灰阶，**禁止**同时在主界面出现高饱和青绿（`#1fc7a8`）、亮黄绿（`#80c933`）、琥珀黄（`#ffbe45`）和彩虹文件色。
-
-| 语义状态 | 暗色胶囊底色 | 暗色文字/图标 | 适用场景 |
-| :--- | :--- | :--- | :--- |
-| **用户气泡** | `#1b355c`（低眩光深蓝）或 `#2a2a2a`（二选一全站统一） | `#ffffff` | 对话区用户消息（零边框、零阴影） |
-| **通过 / 成功（Success）** | `rgba(34, 197, 94, 0.14)` | `#4ade80` | 自动化验证“通过”、连接已就绪 |
-| **进行中 / 信息（Info）** | `rgba(59, 130, 246, 0.16)` | `#60a5fa` | 验证“进行中”、异步任务运行态 |
-| **警告（Warning）** | `rgba(245, 158, 11, 0.14)` | `#fbbf24` | 额度提醒、非阻塞提示 |
-| **危险 / 失败（Danger）** | `rgba(239, 68, 68, 0.14)` | `#f87171` | 校验失败、删除确认 |
-
-### 3.3 三档圆角体系
-
-淘汰原有的 10 档碎片圆角（`6 / 8 / 10 / 12 / 16 / 20 / 24 / 28 / 32 / 999px`），全站锁死 **3 档**：
-
-| 档位 | 数值 | 适用元素 |
-| :--- | :--- | :--- |
-| **Row / Control** | `8px`（侧边栏行可用 `10px`） | 侧边栏历史项、菜单行、输入框内联控件、表单字段 |
-| **Card / Surface** | `12px`（大弹窗可用 `16px`） | 验证进度卡、工具结果卡、子页面卡片、弹出菜单、Modal |
-| **Pill / Capsule** | `9999px`（多行输入框 `28px`） | 主按钮、状态胶囊、用户消息气泡、底部对话输入框、圆形发送钮 |
-
-### 3.4 字阶与字重收敛
-
-删除原有的 15+ 字号变量、无效的 `450` 静态字重以及 `--sidebar-font-scale` 叠加缩放，统一为 **5 档语义字阶**（`Geist Sans` + `Noto Sans SC`，正文字重 `400`，导航/标签 `500`，强调/标题 `600`）：
-
-| 档位 | 字号 / 行高 | 字重 | 适用场景 |
-| :--- | :--- | :--- | :--- |
-| **Page Title** | `20px / 1.35` | `600` | 子页面主标题、设置页主标题 |
-| **Section Title** | `15px / 1.4` | `600` | 结构化卡片标题、设置分组标题 |
-| **Body** | `15px / 1.65` | `400` | AI 回复正文、用户气泡文字 |
-| **UI / Nav** | `14px / 1.45` | `400 / 500` | 侧边栏列表、按钮、表单标签、设置行 |
-| **Meta / Caption** | `12px / 1.4` | `400 / 500` | 底部免责声明、时间戳、状态胶囊文字 |
-
-## 4. 交互与动效标准（Motion Contract）
-
-全面废除全仓散落的 **47 个 `@keyframes`**、32 种硬编码时长、14 条缓动曲线以及 `legacy/pressFeedback.ts` 手动 DOM 挂类机制。
-
-### 4.1 统一动效原语与参数
-
-| 维度 | 强制标准 |
-| :--- | :--- |
-| **时长档位** | 仅允许 2 档：`--motion-fast: 150ms`（hover、按压、颜色/透明度切换）、`--motion-base: 220ms`（侧边栏展开、面板显隐、高度过渡） |
-| **缓动曲线** | 全站唯一曲线：`cubic-bezier(0.2, 0, 0, 1)`（干净减速，**严禁**任何过冲弹跳曲线） |
-| **进出场与布局动画** | 统一使用 `@openai/apps-sdk-ui` 提供的 `Animate`、`AnimateLayout`、`AnimateLayoutGroup`、`TransitionGroup` |
-| **加载与运行态** | 全站 6 套自定义转圈全部收敛为 `@openai/apps-sdk-ui` 的 `Indicator` |
-| **按压反馈** | 仅使用原生 CSS `:active` 的透明度或背景微调，**严禁** `scale()` 缩放抖动或 JS 模拟 `.is-pressed` |
-| **无障碍降级** | 全局遵守 `@media (prefers-reduced-motion: reduce)`，降级时将所有过渡归零并停止循环动画 |
-
-## 5. 基础组件与对话内容双轨规范
-
-### 5.1 `@openai/apps-sdk-ui` 标准组件映射
-
-| 业务需求 | 必须使用的官方组件 | 替代并删除的旧实现 |
-| :--- | :--- | :--- |
-| 按钮与链接按钮 | `Button`、`ButtonLink` | `polish/buttons.css`、手写 `.btn-*` |
-| 状态标签 | `Badge` | 各页面散装 `.pill` / `.status-chip` |
-| 图标 | `Icon`（缺失业务图标由 `lucide-react` 统一 `16px/18px`、`strokeWidth={1.75}` 补齐） | `src/ui/icons/openaiGlyphs.ts`（720 行） |
-| 弹窗与浮层 | `Modal`、`Popover`、`Menu`、`Tooltip` | `src/legacy/modalA11y.ts`、`polish/overlays.css` |
-| 表单与切换 | `Input`、`Textarea`、`Select`、`SegmentedControl`、`Switch`、`Slider`、`Checkbox`、`RadioGroup` | `src/react/legacy-controls/*`、旧设置控件 |
-| 空状态与加载 | `EmptyMessage`、`Indicator` | `LibraryEmptyState` / `ScheduledEmptyState` 自定义样式、6 套自定义 spinner |
-
-### 5.1.1 菜单与锚定浮层交互契约
+### 3.1 菜单与锚定浮层交互契约
 
 所有通用锚定菜单统一经过 `DeferredMenu` / `FoundationMenu`：
 
@@ -139,72 +91,60 @@ npm install @openai/apps-sdk-ui
 - 菜单运行时按需加载；预加载不得替换当前聚焦的触发器。
 - 所有菜单遵循统一的进入/退出时钟，并尊重 `prefers-reduced-motion`。
 
-### 5.2 AI 执行过程态 vs 结构化结果卡
+## 4. 页面母版
 
-参照 ChatGPT 桌面端规范，严格区分两类 AI 中间/结果展示，彻底重写 `thinking-activity.css` 与 `tool-card.css`：
+- 移动侧栏：顶部品牌与搜索，主功能入口按频率排列，历史列表单行省略，状态点克制，底部固定新建与头像；桌面保留紧凑导航。历史长列表独立滚动，移动抽屉支持遮罩、焦点恢复与安全区。
+- 移动设置：居中标题、圆形返回，连续大圆角分组、内部细线，详情页右值左标签，说明在组外；底部搜索不遮挡内容。桌面采用 188px 导航栏与紧凑双栏，设置页面样式归属 `features/settings-page.css`，浮层化属于后续独立改造，不破坏当前导航。
+- 聊天：欢迎语与输入框为主视觉；工具菜单贴近输入框、模型选项紧凑；移动键盘和 visualViewport 变化不导致输入框不可用。不得新增未实现功能或假模型。
+- 插件、文件：轻量列表、对齐的图标与标题、次级描述，搜索和筛选共享页面原语；不用每项独立卡片。
+- 任务：空态说明及可行动模板；仅模板使用轻量轮廓，不用厚阴影。
+- 工具过程：默认折叠历史过程，只保留必要活动提示；结构化结果与日志分离。原始异常仅进入诊断渠道。
 
-1. **轻量过程行（Ephemeral Step Row）**：用于展示“评估合并顺序”“规划冲突方案”等步骤。
-   - **样式**：单行无框、无背景色、无阴影；左侧 `14px` 单色静音图标 + `13px` 次级灰文字（`text-secondary`），行间距 `8px`。
-2. **结构化结果/验证卡（Structured Status Card）**：用于展示“自动化验证进展”或多条目检查结果。
-   - **样式**：与画布近同色底（`transparent` 或极微抬升）+ `1px solid border-subtle` + `12px` 圆角 + `16px 20px` 内边距；内部左右两列布局（左侧 `16px` 状态图标 + `14px` 主文字，右侧低饱和半透明 `Badge` 胶囊）；不同状态分组之间仅用 `16px` 留白隔开，不画多余横线。
+## 5. 动效合同
 
-## 6. 侧边栏（Sidebar）与顶栏（Topbar）规范
+沿用现有 80ms micro、150ms fast、220ms normal、150ms exit；侧栏现有 200ms FLIP 是允许的表面专用实现。优先现有 ease-out Token，避免过冲和弹跳。参数是 Socrates 标准，不宣称 ChatGPT 内部数值。
 
-合并 `src/react/sidebar/` 与 `src/react/sidebar-chrome/` 为单一模块 `src/react/layout/Sidebar/`，桌面端与移动端抽屉共用同一套列表与导航组件：
+- 仅对实际变化做 transform / opacity，几何一次提交；不在流式 token 上反复播放入场。
+- 快速开合、反转、路由竞争均保持视觉连续，动画结束不得成为业务正确性的前置条件。
+- 尊重 prefers-reduced-motion 与 forced-colors。保持键盘焦点、触摸命中和滚动位置。
+- 同一进行中状态只显示一种持续活动提示；无装饰性循环动画。
 
-| 区域 | 规范细则 |
-| :--- | :--- |
-| **宽度与边界** | 桌面展开态固定 `260px`，收起态仅保留极简 `52px` 图标条；右侧仅用 `1px solid border-subtle` 分隔，无阴影 |
-| **顶部操作区** | 高度 `52px`；品牌名/新对话入口 + 搜索图标 + 折叠图标，全部使用无框 Ghost `Button` |
-| **历史会话列表** | 分组标题用 `12px text-secondary`；会话行高 `36px`、圆角 `10px`、水平内边距 `10px`；**默认无前缀图标、无边框**；选中态填充 `#212121`（暗）/ `#ebebeb`（亮），运行中仅在右侧显示微型 `Indicator` |
-| **底部账号区** | 固定贴底，左侧 `28px` 圆形 `Avatar` + 用户名，点击呼出官方 `Menu`（设置、语言、退出） |
-| **主区顶栏（Topbar）** | 高度 `52px`、**无底边框、无毛玻璃**；左侧仅展示当前会话标题（`14px font-medium`），右侧最多保留 2 个单色 Ghost 图标按钮（更多、分享/导出） |
+## 6. 加载与稳定性合同（P0）
 
-迁移完成后立即删除：`components/sidebar.css`、`parity/sidebar.css`、`polish/sidebar.css`、`polish/mobile-sidebar.css`、`parity/topbar.css`。
+- 静态壳 → 认证确认 → 核心交互 → 独立按需模块。认证未确认不得展示私人数据；CSRF 未就绪不得绕过写保护。
+- 关键请求有界超时；配置、插件、设置、知识库等非关键项不得串行阻塞核心 UI。区分未登录与暂时网络不可达。
+- 每个异步边界有 idle/loading/ready/error/retrying 状态，保留已显示内容和草稿；过期响应不得覆盖新路由或会话。
+- 短请求避免骨架闪烁；长请求使用同尺寸局部骨架，失败提供可操作的重试；禁止永久 Loading、全屏白屏和原始异常文字。
+- 仅对幂等的瞬时错误有限重试，采用退避；写请求须有幂等保障。模块运输错误与执行异常分开处理；部署版本失配使用有界恢复，不能无限刷新。
+- SSE 按既有事件重放机制恢复，避免重复消息或工具执行；错误报告不包含凭证或敏感业务内容。
+- 维持现有 boot、root 所有权和部署事务契约；不为 UI 重构破坏鉴权、CSP 或 Android API。
 
-## 7. 设置页（SettingsSheet）统一规范
+## 7. 质量门禁与迁移顺序
 
-将 `src/react/settings/`（30 个文件）收敛为单一的 ChatGPT 风格设置弹窗/面板 `SettingsSheet`，逐步替代当前 `features/settings-page.css` 的专属布局样式：
+每个 PR 保持小范围迁移，先复用组件，后迁移页面；不声称仅修改规范即可完成全站一致性。
 
-1. **整体骨架**：基于官方 `Modal`（桌面最大宽 `720px`、高 `min(640px, 85vh)`，移动端全屏 Sheet），内部采用 **左栏导航（`188px`）+ 右栏内容区（可独立滚动）** 双栏结构。
-2. **统一设置行原子组件（`SettingsRow`）**：右栏所有配置项（`General`、`Display`、`Models`、`Personalization`、`Account`）必须使用同一个 `SettingsRow` 组件：
-   - 最小行高 `52px`，底部用 `1px solid border-subtle` 细线分隔（最后一项无底线）；
-   - 左侧为标题（`14px text-primary`）与可选单行副标题（`12px text-secondary`）；
-   - 右侧只放 1 个官方控件（`Switch`、`Select`、`SegmentedControl` 或 `Button`）；
-   - **禁止**在设置页内嵌套多层圆角卡片框套框。
+| 阶段 | 交付 |
+| --- | --- |
+| A | 本规范、组件合同、SettingsGroup 首批接入 |
+| B | P0 启动、加载失败、版本更新与弱网恢复 |
+| C | 设置、侧栏、菜单、输入框的视觉收敛 |
+| D | 插件、文件、任务、工具状态统一 |
+| E | 双主题视觉基线、性能和故障注入验证 |
 
-## 8. 子页面（PageShell）统一规范
+检查桌面与 320/390/400px 移动视口、明暗主题、中英文、字号放大、键盘焦点、快速开合、减少动效、慢网、离线、404 chunk、配置超时与 SSE 中断。现有 Playwright required / visual 分层、lint、typecheck、build 不能降级。建议 Core Web Vitals 目标 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1（真实用户 p75，非现状测量）。未运行的检查必须在 PR 中明确标注。
 
-所有二级功能页——包括 `pages/workspace/`（`LibraryView`、`PluginsView`、`PluginDetailView`、`ProjectsView`）、`pages/scheduled/`（`ScheduledPage`）以及 `study` / `creation` / `exam` / `admin`——必须统一套入 `src/react/layout/PageShell.tsx`，**禁止业务子页面自带独立布局 CSS**。
+### 评审必答
 
-### 8.1 `PageShell` 标准结构
+1. 是否复用了已有 Token 和组件？
+2. 是否移除了重复实现，而非增加覆盖层？
+3. 明暗主题与移动端是否保持同一设计语言？
+4. 失败、弱网和快速切换时是否仍可操作？
+5. 是否有相应的自动化测试和视觉证据？
 
-| 槽位 | 布局与样式约束 |
-| :--- | :--- |
-| **PageHeader** | 贴顶高度 `56px`，左侧页面标题（`20px font-semibold`）+ 可选返回钮，右侧最多 1 个主 CTA `Button`（胶囊形）+ 1 个次操作 |
-| **Content Container** | 居中单栏，最大宽度固定 `860px`（卡片网格页允许 `1040px`），水平内边距桌面 `32px` / 移动 `16px` |
-| **Toolbar / FilterBar** | 单行高度 `40px`，左侧 `SegmentedControl` 或 `Input` 搜索框，右侧排序/筛选 `Select`，与主体间距 `20px` |
-| **列表与卡片视图** | 列表页（如 `ScheduledTaskList`、`LibraryView`）统一使用 `12px` 圆角、`1px border-subtle` 的单层容器 + 内部发丝线分割行；卡片网格页（如 `PluginDirectory`）统一 `grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3`，卡片内边距固定 `16px`，单卡最多 2 个操作按钮（遵循 OpenAI Apps SDK UI 卡片准则） |
-| **空态与加载态** | 统一使用官方 `EmptyMessage` 与居中 `Indicator`，禁止各子页面手写插画或骨架屏变体 |
+## 8. 参考资料
 
-迁移完成后立即删除：`features/page-kit.css`、`polish/app-pages.css`、`polish/workspace.css`、`features/study.css`、`features/creation.css`、`features/exam.css`、`features/admin.css`。
-
-## 9. 退役死代码清理清单与验收门禁
-
-### 9.1 必须分批清零的退役目录与文件
-
-| 类别 | 目标路径 | 清理时机 |
-| :--- | :--- | :--- |
-| **重叠覆盖层** | `frontend/src/styles/parity/**`、`frontend/src/styles/polish/**`、`frontend/src/styles/critical-1..7.css` | 随对应模块重写逐个删除，最终整目录移除 |
-| **旧 UI 原语与图标** | `frontend/src/ui/icons/openaiGlyphs.ts`、`modalA11y.ts`、`pressFeedback.ts`、`motion/index.ts`、`tokens.ts` | 第 2 阶段动效与组件收敛完成即删除 |
-| **旧 React 桥接层** | `frontend/src/react/legacy/**`、`frontend/src/react/legacy-controls/**` | 第 4 阶段子页面与设置页切换完成即删除 |
-| **无引用遗留脚本** | `frontend/src/legacy/**`（当前 89 文件 / 13,313 行） | 通过依赖图扫描，无入口引用的文件立即清理，剩余业务服务迁入 `src/services/` |
-
-### 9.2 工程护栏与视觉回归门禁
-
-1. **升级 `frontend/scripts/check-css-debt.mjs`**：
-   - 将 `parity/`、`polish/`、`src/legacy/` 设为只读黑名单（禁止新增文件或新增行数）；
-   - 将 `backdrop-filter`、`#id` 样式选择器、非白名单 `@keyframes` 的基线上限设为递减直至 `0`。
-2. **扩展 `frontend/design-qa.md` 的 Playwright 视觉基线**：
-   - 在现有输入框工具菜单之外，强制补齐 5 个核心页面的暗/亮双主题（桌面 `1536×868` + 移动 `400×890`）截图回归：空态首页、含过程行与验证卡的对话页、侧边栏展开/收起态、`SettingsSheet` 设置面板、`Workspace` 与 `Scheduled` 子页面。
-   - 任何 UI PR 必须通过视觉对比审批后方可合并。
+- [OpenAI Apps SDK UI](https://github.com/openai/apps-sdk-ui)：基础组件参考，不是 ChatGPT 完整前端。
+- [OpenAI UI Guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)：设计原则。
+- [Vite load error handling](https://vite.dev/guide/build.html#load-error-handling)：部署模块恢复。
+- 本次用户提供的十张 ChatGPT 移动 Web 与原生 App 截图：视觉参考；未将包含账户信息的截图提交仓库。
+- [工程约束](../../AGENTS.md)；[UI 架构](../architecture/ui-structure.md)。

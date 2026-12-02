@@ -53,8 +53,8 @@ function LibraryView({
       typeFilter === 'all'
         ? allItems
         : allItems.filter((item) => getFileTypeCategory(item) === typeFilter);
-    if (!data.query) return byType;
-    const q = data.query.toLowerCase();
+    const q = data.query.trim().toLowerCase();
+    if (!q) return byType;
     return byType.filter((item) => (item.name || item.title || '').toLowerCase().includes(q));
   }, [allItems, data.query, typeFilter]);
 
@@ -88,10 +88,10 @@ function LibraryView({
 
       {items.length === 0 ? (
         <LibraryEmptyState
-          query={data.query}
+          query={data.query.trim()}
           chip={chip}
           canUpload={
-            !data.query &&
+            !data.query.trim() &&
             typeFilter === 'all' &&
             (chip === 'recommend' || chip === 'all') &&
             allItems.length === 0

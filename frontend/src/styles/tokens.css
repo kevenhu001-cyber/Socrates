@@ -230,6 +230,10 @@
   --ui-duration-hover: var(--ui-duration-fast);
   --ui-duration-overlay: var(--ui-duration-normal);
   --ui-duration-exit: 150ms;
+  /* Spatial shell movement is a separate semantic clock from overlays.
+     Keep the measured desktop sidebar FLIP on one shared token pair. */
+  --ui-duration-spatial: 200ms;
+  --ui-ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
   --ui-ease-standard: ease;
   --ui-overlay-enter-scale: 0.96;
   --ui-duration-pulse: 1200ms;
