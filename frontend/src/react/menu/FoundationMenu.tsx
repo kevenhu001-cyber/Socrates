@@ -25,6 +25,7 @@ export interface FoundationMenuProps {
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
   id?: string;
+  labelledByTrigger?: boolean;
   children: ReactNode;
   className: string;
   label?: string;
@@ -45,6 +46,7 @@ export function FoundationMenu({
   onOpenChange,
   trigger,
   id,
+  labelledByTrigger,
   children,
   className,
   label,
@@ -96,7 +98,7 @@ export function FoundationMenu({
               data-slot="dropdown-menu-content"
               className={cn('anchored-menu', className)}
               aria-label={label}
-              aria-labelledby={triggerId}
+              aria-labelledby={labelledByTrigger ? triggerId : undefined}
               style={{ maxHeight: 'var(--available-height)', overflowY: 'auto' }}
               render={(props, state) => (
                 <div
