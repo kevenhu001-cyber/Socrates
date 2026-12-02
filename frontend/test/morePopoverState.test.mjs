@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useMorePopoverStore } from '../src/sidebar/morePopover.store.ts';
+import {
+  openMorePopover,
+  setMorePopoverOpen,
+  toggleMorePopover,
+} from '../src/sidebar/morePopover.ts';
 
 test('More popover owner shares open state and notifies React subscribers', () => {
   useMorePopoverStore.getState().setOpen(false);
@@ -19,4 +24,17 @@ test('More popover owner shares open state and notifies React subscribers', () =
     unsubscribe();
     useMorePopoverStore.getState().setOpen(false);
   }
+});
+
+test('programmatic navigation opens More idempotently while explicit toggle remains reversible', () => {
+  setMorePopoverOpen(false);
+  openMorePopover();
+  assert.equal(useMorePopoverStore.getState().isOpen, true);
+  openMorePopover();
+  assert.equal(useMorePopoverStore.getState().isOpen, true);
+  toggleMorePopover();
+  assert.equal(useMorePopoverStore.getState().isOpen, false);
+  setMorePopoverOpen(true);
+  assert.equal(useMorePopoverStore.getState().isOpen, true);
+  setMorePopoverOpen(false);
 });
