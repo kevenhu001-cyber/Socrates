@@ -1673,14 +1673,14 @@
 .intui-accordion-trigger:hover {
   background: var(--ui-bg-hover, rgba(0, 0, 0, 0.03));
 }
-.intui-accordion-icon {
+ .intui-accordion-icon {
   font-size: var(--ui-font-size-xxs);
   color: var(--ui-text-secondary);
-  transition: transform 0.2s ease;
+  transition: transform var(--ui-duration-fast) var(--ui-ease-out);
 }
 .intui-accordion-content {
   padding: 0 var(--ui-space-md) var(--ui-space-sm);
-  animation: intui-accordion-down 0.2s ease-out;
+  animation: intui-accordion-down var(--ui-duration-normal) var(--ui-ease-out);
 }
 @keyframes intui-accordion-down {
   from {
@@ -1732,7 +1732,11 @@
   border: 2px solid var(--ui-border-subtle, rgba(0, 0, 0, 0.12));
   background: var(--ui-bg-page);
   color: var(--ui-text-secondary);
-  transition: all 0.2s ease;
+  transition:
+    background-color var(--ui-duration-normal) var(--ui-ease-out),
+    border-color var(--ui-duration-normal) var(--ui-ease-out),
+    color var(--ui-duration-normal) var(--ui-ease-out),
+    box-shadow var(--ui-duration-normal) var(--ui-ease-out);
 }
 .intui-step-item.is-completed .intui-step-circle {
   background: var(--ui-success);
@@ -1763,11 +1767,21 @@
   font-weight: var(--ui-font-weight-medium);
   line-height: var(--ui-line-height-normal);
 }
-.intui-step-description {
+ .intui-step-description {
   margin-top: 2px;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-normal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intui-accordion-icon,
+  .intui-step-circle {
+    transition: none;
+  }
+  .intui-accordion-content {
+    animation: none;
+  }
 }
 
 /* ── Badge / Tag ── */
