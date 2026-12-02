@@ -18,7 +18,7 @@
  * `data-*` so the web i18n pass can retitle the controls), press handlers and
  * structural class hooks through `hostStyle`.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentPropsWithoutRef, CSSProperties, ReactNode, Ref } from 'react';
 import { uiMotion, uiRadius, uiStep } from '@socrates/theme';
 import { dataAttributes } from '../domProps';
 import { domClassName, domStyle, type ViewStyle } from '../domStyle';
@@ -224,6 +224,7 @@ export function SidebarIconAction({
   const { pressed, hovered, handlers } = usePressFeedback();
   return (
     <button
+      ref={ref}
       type="button"
       id={id}
       role="button"
@@ -275,6 +276,18 @@ export function SidebarHeaderActions({
 
 /* ── Primary navigation row ──────────────────────────────────────────── */
 
+type SidebarNavTriggerProps = Pick<
+  ComponentPropsWithoutRef<'button'>,
+  | 'aria-busy'
+  | 'aria-controls'
+  | 'aria-expanded'
+  | 'aria-haspopup'
+  | 'onClick'
+  | 'onFocus'
+  | 'onKeyDown'
+  | 'onPointerEnter'
+>;
+
 export interface SidebarNavRowProps {
   id: string;
   /** The destination key, published as `data-nav`. */
@@ -302,7 +315,10 @@ export interface SidebarNavRowProps {
    * drawer sets the property to its reference values.
    */
   backgroundVar?: string;
-  onPress: () => void;
+  /** Optional native trigger props for menu adapters that wrap this row. */
+  buttonProps?: Partial<SidebarNavTriggerProps>;
+  ref?: Ref<HTMLButtonElement>;
+  onPress: ComponentPropsWithoutRef<'button'>['onClick'];
 }
 
 export function SidebarNavRow({
@@ -321,6 +337,8 @@ export function SidebarNavRow({
   badgeStyle,
   labelStyle,
   backgroundVar,
+  buttonProps,
+  ref,
   onPress,
 }: Readonly<SidebarNavRowProps>) {
   const { colors, fontFamily, typeScale } = useUiTheme();
@@ -340,10 +358,20 @@ export function SidebarNavRow({
       role="button"
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      aria-haspopup={menu ? 'menu' : undefined}
-      aria-expanded={menu ? menu.expanded : undefined}
-      aria-controls={menu ? menu.controls : undefined}
-      onClick={onPress}
+      aria-haspopup={buttonProps?.['aria-haspopup'] ?? (menu ? 'menu' : undefined)}
+      aria-expanded={buttonProps?.['aria-expanded'] ?? (menu ? menu.expanded : undefined)}
+      aria-controls={buttonProps?.['aria-controls'] ?? menu?.controls}
+      aria-busy={buttonProps?.['aria-busy']}
+      onClick={buttonProps?.onClick ?? onPress}
+      onPointerEnter={(event) => {
+        handlers.onPointerEnter(event);
+        buttonProps?.onPointerEnter?.(event);
+      }}
+      onFocus={(event) => {
+        handlers.onFocus(event);
+        buttonProps?.onFocus?.(event);
+      }}
+      onKeyDown={buttonProps?.onKeyDown}
       {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
       {...handlers}
       className={domClassName(hostStyle)}
