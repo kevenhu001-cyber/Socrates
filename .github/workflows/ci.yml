@@ -249,8 +249,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - name: End-to-end smoke, regression and theme invariants
+        id: required-browser
         if: ${{ !cancelled() && steps.mobile-ux.conclusion != 'skipped' }}
+        env:
+          SOCRATES_PLAYWRIGHT_REPORT: playwright-required-report
         run: npm run test:e2e:required
+      - name: Upload required browser regression report
+        if: always() && steps.required-browser.conclusion != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-required-report
+          path: frontend/playwright-required-report
+          if-no-files-found: warn
+          retention-days: 14
       - name: Visual reference advisory
         # Screenshot and golden-geometry drift is design feedback. Keep it
         # visible in the report without making an intentional redesign a
