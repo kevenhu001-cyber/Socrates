@@ -1324,3 +1324,29 @@ test('mobile general preferences use one continuous settings group', async ({ pa
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(geometry.lastDivider).toBe('0px');
 });
+
+test('narrow phone settings controls stay inside their shared row slots', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const panel = page.locator('#settingsPage');
+  await expect(panel).toBeVisible();
+  await panel.locator('.settings-nav [data-section="display"]').click();
+  const controls = panel.locator('.settings-pane:visible .settings-choice--segmented > [data-settings-row-control]');
+  await expect(controls).toHaveCount(2);
+  for (const control of await controls.all()) {
+    const geometry = await control.evaluate((element) => {
+      const row = element.closest('[data-settings-row]');
+      const bounds = element.getBoundingClientRect();
+      const outer = row.getBoundingClientRect();
+      return {
+        left: bounds.left - outer.left,
+        right: outer.right - bounds.right,
+        overflow: element.scrollWidth - element.clientWidth,
+      };
+    });
+    expect(geometry.left).toBeGreaterThanOrEqual(-1);
+    expect(geometry.right).toBeGreaterThanOrEqual(-1);
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+  }
+  await expect(panel.locator('#settingsMobileBack')).toBeVisible();
+});
