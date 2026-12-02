@@ -107,7 +107,6 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                   <SurfaceButton
                     id={id}
                     type="button"
-                    data-slot="button"
                     data-ui-variant="ghost"
                     data-ui-size="icon-sm"
                     className={`sidebar-mobile-rail-btn${moreOpen ? ' is-active' : ''}`}
