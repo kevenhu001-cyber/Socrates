@@ -1,4 +1,5 @@
 import { Button } from '../ui/v3/button';
+import { isImportLoadError, retryImport } from '../../util/retryImport.ts';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
 
@@ -35,7 +36,7 @@ const panes = {
 function failedModuleUrl(error: unknown): URL | null {
   // Browsers cache rejected module fetches. Only a same-origin JS module
   // named by the browser's network error is eligible for a cache-busted retry.
-  if (!(error instanceof Error)) return null;
+  if (!(error instanceof Error) || !isImportLoadError(error)) return null;
   const address = error.message.match(/https?:\/\/[^\s'"<>]+/)?.[0];
   if (!address) return null;
   try {
@@ -57,8 +58,7 @@ function SettingsPaneLoader({ section, ...props }: PaneProps & { section: Settin
     const pane = panes[section];
     const url = retryUrl.current;
     if (url) url.searchParams.set('settings-retry', String(attempt));
-    const load = url ? import(/* @vite-ignore */ url.href) : pane.load();
-    void load
+    void retryImport(() => (url ? import(/* @vite-ignore */ url.href) : pane.load()))
       .then((module: Record<string, ComponentType<PaneProps>>) => {
         const component = module[pane.name];
         if (!component) throw new Error('Settings category export unavailable');
