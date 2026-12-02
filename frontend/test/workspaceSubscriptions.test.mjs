@@ -13,7 +13,7 @@ Object.assign(globalThis, {
 });
 const { useWorkspaceSnapshot, useWorkspaceDispatch } =
   await import('../src/react/pages/workspace/workspace.hooks.ts');
-const { patchLibraryData, setWorkspaceLoading, setWorkspaceProjects, useWorkspaceStore } =
+const { patchLibraryData, setWorkspaceLoading, setWorkspaceError, setWorkspaceProjects, useWorkspaceStore } =
   await import('../src/react/pages/workspace/workspace.store.ts');
 
 test('workspace pages subscribe independently and keep stable actions during unrelated updates', async () => {
@@ -48,6 +48,11 @@ test('workspace pages subscribe independently and keep stable actions during unr
     assert.equal(snapshots.projects.data.length, 1);
     await act(() => useWorkspaceStore.setState({ projectConnectorConfigured: true }));
     assert.deepEqual(renders, { library: 2, projects: 3, plugins: 2 });
+    await act(() => setWorkspaceError('library', 'unavailable'));
+    assert.deepEqual(renders, { library: 3, projects: 3, plugins: 2 });
+    assert.equal(snapshots.library.error, 'unavailable');
+    assert.equal(snapshots.projects.error, null);
+    assert.equal(snapshots.projects.data.length, 1);
   } finally {
     await act(() => root.unmount());
     dom.window.close();
