@@ -2,6 +2,10 @@ import { shellHost } from '../../../ui/shellHosts.ts';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
 import { useWorkspaceSnapshot, useWorkspaceDispatch } from './workspace.hooks';
 import { WorkspaceLoadingView } from './WorkspaceLoadingView';
+import { PageErrorState } from '../../ui/page/PageErrorState';
+import { PageShell } from '../../layout/PageShell';
+import { i18n } from './workspaceUi';
+import { loadLibraryData, loadProjectsData, loadPluginsData } from './workspace.service';
 import { LibraryView } from './LibraryView';
 import { ProjectsView } from './ProjectsView';
 import { PluginsView } from './PluginsView';
@@ -19,23 +23,42 @@ export function WorkspacePage({ page }: { page: WorkspacePageKey }) {
     return <WorkspaceLoadingView page={page} />;
   }
 
-  switch (snap.page) {
-    case 'library':
-      return <LibraryView data={snap.data} dispatch={dispatch} />;
-    case 'projects':
-      return <ProjectsView projects={snap.data} dispatch={dispatch} />;
-    case 'plugins':
-      return (
+  const hasData = snap.page === 'library'
+    ? Boolean(snap.data.files.length || snap.data.artifacts.length)
+    : Boolean(snap.data.length);
+  const retry = { library: loadLibraryData, projects: loadProjectsData, plugins: loadPluginsData }[page];
+  const error = snap.error ? (
+    <PageErrorState
+      title={i18n('page.loadFailed', 'Could not load this page.')}
+      compact={hasData && snap.error !== 'unauthorized'}
+      retryLabel={i18n('common.retry', 'Retry')}
+      onRetry={() => void retry()}
+    />
+  ) : null;
+  if (error && (!hasData || snap.error === 'unauthorized')) {
+    const title = {
+      library: i18n('library.title', 'Library'),
+      projects: i18n('projects.title', 'Projects'),
+      plugins: i18n('plugins.title', 'Plugins'),
+    }[page];
+    return <PageShell titleId={`workspace-error-${page}`} title={title}>{error}</PageShell>;
+  }
+
+  return (
+    <>
+      {error}
+      {snap.page === 'library' ? <LibraryView data={snap.data} dispatch={dispatch} /> : null}
+      {snap.page === 'projects' ? <ProjectsView projects={snap.data} dispatch={dispatch} /> : null}
+      {snap.page === 'plugins' ? (
         <PluginsView
           plugins={snap.data}
           configured={snap.configured}
           openConnectorAvailable={snap.openConnectorAvailable}
           dispatch={dispatch}
         />
-      );
-    default:
-      return null;
-  }
+      ) : null}
+    </>
+  );
 }
 
 /* ------------------------------------------------------------------ */
