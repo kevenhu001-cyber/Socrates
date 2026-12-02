@@ -53,6 +53,9 @@ function useComposerToolsPositionEffect(
     const observer =
       typeof ResizeObserver === 'function' ? new ResizeObserver(schedulePosition) : null;
     observer?.observe(menu);
+    observer?.observe(trigger);
+    const composerFrame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
+    if (composerFrame) observer?.observe(composerFrame);
     window.addEventListener('resize', schedulePosition);
     document.addEventListener('scroll', schedulePosition, true);
     const viewport = window.visualViewport;
@@ -96,7 +99,7 @@ function useComposerToolsDismissalEffect(
         if (back) back();
         else {
           closeComposerTools();
-          trigger?.focus({ preventScroll: true });
+          if (!hasMobileComposerFocus()) trigger?.focus({ preventScroll: true });
         }
         return;
       }
