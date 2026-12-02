@@ -424,3 +424,26 @@ test('phone library follows the ChatGPT 「全部」 column, tabs and row gramma
   );
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test('filtered library empty state is not an upload illustration', async ({ page }) => {
+  await page.locator('.library-tool-btn').click();
+  await page.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
+  await expect(page.locator('.library-directory .ui-page-empty')).toBeVisible();
+  await expect(page.locator('.library-empty-card')).toHaveCount(0);
+  await page.locator('.library-tool-btn').click();
+  await page.getByRole('menuitemradio', { name: 'All', exact: true }).click();
+  await expect(page.locator('.library-row')).toHaveCount(FILES.files.length);
+});
+
+test('editing a file name does not open the preview', async ({ page }) => {
+  const file = row(page, 'country_risk_data.csv');
+  await file.locator('.library-row-more-btn').click();
+  await page.getByRole('menuitem', { name: /Rename/ }).click();
+  const editor = file.locator('.library-rename-input');
+  await expect(editor).toBeVisible();
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await expect(page.locator('.detail-surface')).not.toBeVisible();
+  await editor.press('Escape');
+  await expect(file.locator('.library-open-item')).toBeVisible();
+});
