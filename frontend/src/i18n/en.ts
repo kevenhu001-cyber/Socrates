@@ -1313,6 +1313,7 @@ export const en = {
   'chat.streamInterrupted': 'The connection closed before the answer finished. Please retry.',
   'chat.streamLoadFailed': 'Chat could not load. Reload the page, then retry your message.',
   'page.loadFailed': 'Could not load this page.',
+  'page.chunkRecoveryHint': 'If retry fails, save any unsaved work and reload the page.',
   'think.observedReasoning': 'Model reasoning',
   'think.observedReasoningDone': 'Reasoning finished',
   'common.loading': 'Loading…',

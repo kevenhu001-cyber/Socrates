@@ -153,3 +153,21 @@ test('transient chunk failures recover without replacing the page with an error'
     assert.equal(document.querySelector('[role="alert"]'), null);
     assert.equal(document.getElementById('page').hasAttribute('aria-busy'), false);
   }));
+
+test('persistent module transport failures provide local retry and safe reload guidance', async () =>
+  inPage(async (document) => {
+    let attempts = 0;
+    const load = async () => {
+      attempts++;
+      throw new TypeError('Failed to fetch dynamically imported module');
+    };
+    assert.equal(await loadPage('page', load), false);
+    assert.equal(attempts, 3);
+    const host = document.getElementById('page');
+    assert.equal(host.hasAttribute('aria-busy'), false);
+    assert.ok(host.querySelector('[role="alert"]'));
+    assert.ok(host.querySelector('button'));
+    assert.match(host.textContent, /reload the page|刷新页面/);
+    assert.ok(host.querySelector('[data-page-status="error"].ui-page-status'));
+    assert.ok(host.querySelector('.ui-page-status-retry'));
+  }));

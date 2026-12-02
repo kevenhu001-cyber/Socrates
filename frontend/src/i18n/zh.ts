@@ -1256,6 +1256,7 @@ export const zh = {
   'chat.noAnswer': '模型结束了生成，但没有给出回答。请重试或切换模型。',
   'chat.streamInterrupted': '连接在回答完成前断开，请重试。',
   'page.loadFailed': '无法加载此页面。',
+  'page.chunkRecoveryHint': '如果重试仍然失败，请保存未完成的内容后刷新页面。',
   'think.observedReasoning': '模型思考',
   'think.observedReasoningDone': '模型已完成思考',
   'common.loading': '加载中…',
