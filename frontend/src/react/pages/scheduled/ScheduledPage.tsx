@@ -1,13 +1,13 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import { CalendarCheck, Plus } from 'lucide-react';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { PageErrorState } from '../../ui/page/PageErrorState';
 import { Button } from '../../ui/v3/button';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
 import { useMemo, useState } from 'react';
 
 import { useScheduledStore } from './scheduled.store';
 import { openScheduledTaskForm } from '../workspace/workspace.dialogs';
-import { deleteScheduledTask, runScheduledTask, toggleScheduledTask } from './scheduled.service';
+import { deleteScheduledTask, loadScheduledTasks, runScheduledTask, toggleScheduledTask } from './scheduled.service';
 import { ScheduledEmptyState } from './ScheduledEmptyState';
 import { ScheduledRecommendations } from './ScheduledRecommendations';
 import { ScheduledTaskList } from './ScheduledTaskList';
@@ -77,7 +77,7 @@ export function ScheduledPage() {
     'Let Socrates plan follow-ups, reminders, and recurring updates for you.',
   );
 
-  if (snap.error) {
+  if (snap.error && snap.tasks.length === 0) {
     return (
       <PageShell
         titleId="scheduled-directory-title"
@@ -86,7 +86,11 @@ export function ScheduledPage() {
         eyebrow={scheduledText('sidebar.group.workspace', 'Workspace')}
         className="scheduled-directory"
       >
-        <Alert color="danger" variant="soft" description={snap.error} className="scheduled-empty" />
+        <PageErrorState
+          title={scheduledText('scheduled.loadFailed', 'Tasks could not be loaded. Try again.')}
+          retryLabel={scheduledText('common.retry', 'Retry')}
+          onRetry={() => void loadScheduledTasks()}
+        />
       </PageShell>
     );
   }
@@ -145,6 +149,14 @@ export function ScheduledPage() {
         </>
       }
     >
+      {snap.error ? (
+        <PageErrorState
+          compact
+          title={scheduledText('scheduled.loadFailed', 'Tasks could not be loaded. Try again.')}
+          retryLabel={scheduledText('common.retry', 'Retry')}
+          onRetry={() => void loadScheduledTasks()}
+        />
+      ) : null}
       {!searching && scope === 'all' ? (
         <ScheduledRecommendations onSelect={(prompt) => createTask(prompt)} />
       ) : null}
