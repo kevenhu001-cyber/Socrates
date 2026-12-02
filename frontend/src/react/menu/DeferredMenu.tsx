@@ -1,4 +1,13 @@
-import { cloneElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  cloneElement,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { reportSwallow } from '../../util/reportSwallow';
 import type { FoundationMenuProps } from './FoundationMenu';
 
@@ -28,7 +37,9 @@ export function DeferredMenu({
   children: (runtime: MenuRuntime) => ReactNode;
 }) {
   const generatedId = useId();
-  const triggerId = trigger.props.id || generatedId;
+  const buttonTrigger = trigger as ReactElement<ComponentPropsWithRef<'button'>>;
+  const triggerProps = buttonTrigger.props;
+  const triggerId = triggerProps.id || generatedId;
   const anchor = useRef<HTMLButtonElement>(null);
   const [runtime, setRuntime] = useState<MenuRuntime | null>(null);
   const [initialItem, setInitialItem] = useState<'first' | 'last'>('first');
@@ -71,35 +82,36 @@ export function DeferredMenu({
         open={open}
         onOpenChange={onOpenChange}
         initialItem={initialItem}
-        trigger={cloneElement(trigger, { id: triggerId })}
+        trigger={cloneElement(buttonTrigger, { id: triggerId })}
       >
         {children(runtime)}
       </runtime.FoundationMenu>
     );
   }
 
-  return cloneElement(trigger, {
+  return cloneElement(buttonTrigger, {
     id: triggerId,
     ref: anchor,
     'aria-haspopup': 'menu',
     'aria-expanded': open,
+    'aria-controls': props.id,
     'aria-busy': open || undefined,
     onPointerEnter: (event) => {
-      trigger.props.onPointerEnter?.(event);
+      triggerProps.onPointerEnter?.(event);
       preloadMenuRuntime();
     },
     onFocus: (event) => {
-      trigger.props.onFocus?.(event);
+      triggerProps.onFocus?.(event);
       preloadMenuRuntime();
     },
     onClick: (event) => {
-      trigger.props.onClick?.(event);
+      triggerProps.onClick?.(event);
       if (event.defaultPrevented) return;
       setInitialItem('first');
       onOpenChange(!open);
     },
     onKeyDown: (event) => {
-      trigger.props.onKeyDown?.(event);
+      triggerProps.onKeyDown?.(event);
       if (event.defaultPrevented || !['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key))
         return;
       event.preventDefault();

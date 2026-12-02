@@ -901,6 +901,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--ui-radius-pill);
+    cursor: pointer;
     background: transparent;
     color: var(--ui-text-primary);
     box-shadow: none;

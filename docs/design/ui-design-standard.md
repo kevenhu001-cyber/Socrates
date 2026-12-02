@@ -129,6 +129,16 @@ npm install @openai/apps-sdk-ui
 | 表单与切换 | `Input`、`Textarea`、`Select`、`SegmentedControl`、`Switch`、`Slider`、`Checkbox`、`RadioGroup` | `src/react/legacy-controls/*`、旧设置控件 |
 | 空状态与加载 | `EmptyMessage`、`Indicator` | `LibraryEmptyState` / `ScheduledEmptyState` 自定义样式、6 套自定义 spinner |
 
+### 5.1.1 菜单与锚定浮层交互契约
+
+所有通用锚定菜单统一经过 `DeferredMenu` / `FoundationMenu`：
+
+- Base UI 负责菜单语义、键盘导航、焦点管理、Escape / 外部指针关闭与视口碰撞定位；Socrates 负责表面样式和动效。
+- 触发器必须是可聚焦的原生按钮，并公开 `aria-haspopup`、`aria-expanded` 和 `aria-controls`。
+- 禁止为同类菜单重复编写文档级事件监听、方向键循环和手工视口坐标计算。
+- 菜单运行时按需加载；预加载不得替换当前聚焦的触发器。
+- 所有菜单遵循统一的进入/退出时钟，并尊重 `prefers-reduced-motion`。
+
 ### 5.2 AI 执行过程态 vs 结构化结果卡
 
 参照 ChatGPT 桌面端规范，严格区分两类 AI 中间/结果展示，彻底重写 `thinking-activity.css` 与 `tool-card.css`：
@@ -154,7 +164,7 @@ npm install @openai/apps-sdk-ui
 
 ## 7. 设置页（SettingsSheet）统一规范
 
-将 `src/react/settings/`（30 个文件）收敛为单一的 ChatGPT 风格设置弹窗/面板 `SettingsSheet`，彻底替代 `polish/settings-page.css`（1,288 行）：
+将 `src/react/settings/`（30 个文件）收敛为单一的 ChatGPT 风格设置弹窗/面板 `SettingsSheet`，逐步替代当前 `features/settings-page.css` 的专属布局样式：
 
 1. **整体骨架**：基于官方 `Modal`（桌面最大宽 `720px`、高 `min(640px, 85vh)`，移动端全屏 Sheet），内部采用 **左栏导航（`188px`）+ 右栏内容区（可独立滚动）** 双栏结构。
 2. **统一设置行原子组件（`SettingsRow`）**：右栏所有配置项（`General`、`Display`、`Models`、`Personalization`、`Account`）必须使用同一个 `SettingsRow` 组件：

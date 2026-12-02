@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Button } from '../ui/v3/button';
+import { useEffect, type ReactNode } from 'react';
+import { Button, SurfaceButton } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { getLegacyActions } from '../legacy/gateway.ts';
@@ -9,7 +9,8 @@ import { openNav } from '../../sidebar/navigation.service.ts';
 import type { IconName } from '../icons/iconRegistry';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
-import { toggleMorePopover } from '../../sidebar/morePopover.ts';
+import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
+import { MorePopover } from '../morePopover';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 
@@ -76,6 +77,9 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
   const open = useSidebarStore((state) => state.isOpen);
   const active = useNavigationStore((state) => state.activeDestination);
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
+  useEffect(() => {
+    if (mobile && !open && moreOpen) setMorePopoverOpen(false);
+  }, [mobile, moreOpen, open]);
   if (!mobile || !open) return null;
 
   const closeLabel = labelFor('chrome.closeSidebar', 'Close sidebar');
@@ -92,36 +96,57 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
           icon="panel"
           onClick={() => dismissSidebarOnMobile()}
         />
-        {RAIL_ITEMS.map((item) => (
-          <RailButton
-            key={item.key}
-            id={`sidebarRail${item.key[0].toUpperCase()}${item.key.slice(1)}`}
-            label={labelFor(item.i18nKey, item.label)}
-            i18nKey={item.i18nKey}
-            icon={item.icon}
-            active={
-              item.key === 'more'
-                ? moreOpen
-                : item.key === 'home'
-                  ? active === null
-                  : active === item.key
-            }
-            expanded={item.key === 'more' ? moreOpen : undefined}
-            onClick={() => {
-              if (item.key === 'home') {
-                void getLegacyActions()
-                  .navigation.startNewChat()
-                  .then((started) => {
-                    if (started) closeSidebarOnMobile();
-                  });
-              } else if (item.key === 'more') {
-                toggleMorePopover();
-              } else {
-                openNav(item.key);
-              }
-            }}
-          />
-        ))}
+        {RAIL_ITEMS.map((item) => {
+          const id = `sidebarRail${item.key[0].toUpperCase()}${item.key.slice(1)}`;
+          const label = labelFor(item.i18nKey, item.label);
+          if (item.key === 'more') {
+            return (
+              <MorePopover
+                key={item.key}
+                open={moreOpen}
+                onOpenChange={setMorePopoverOpen}
+                spill
+                trigger={
+                  <SurfaceButton
+                    id={id}
+                    type="button"
+                    data-ui-variant="ghost"
+                    data-ui-size="icon-sm"
+                    className={`sidebar-mobile-rail-btn${moreOpen ? ' is-active' : ''}`}
+                    aria-label={label}
+                    aria-expanded={moreOpen}
+                    data-i18n-aria={item.i18nKey}
+                    title={label}
+                    data-i18n-title={item.i18nKey}
+                  >
+                    <Icon name={item.icon} size={20} />
+                  </SurfaceButton>
+                }
+              />
+            );
+          }
+          return (
+            <RailButton
+              key={item.key}
+              id={id}
+              label={label}
+              i18nKey={item.i18nKey}
+              icon={item.icon}
+              active={item.key === 'home' ? active === null : active === item.key}
+              onClick={() => {
+                if (item.key === 'home') {
+                  void getLegacyActions()
+                    .navigation.startNewChat()
+                    .then((started) => {
+                      if (started) closeSidebarOnMobile();
+                    });
+                } else {
+                  openNav(item.key);
+                }
+              }}
+            />
+          );
+        })}
         <span className="sidebar-mobile-rail-divider" aria-hidden="true" />
       </nav>
       <div className="sidebar-mobile-rail-account">{account}</div>

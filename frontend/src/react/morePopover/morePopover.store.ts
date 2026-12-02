@@ -1,10 +1,5 @@
-import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import type { MorePopoverAction } from './types';
-
-export function useMorePopoverSnapshot() {
-  return useMorePopoverStore((state) => state.isOpen);
-}
 
 export function useMorePopoverDispatch(): { pick: (action: MorePopoverAction) => void } {
   const nav = getLegacyActions().navigation;

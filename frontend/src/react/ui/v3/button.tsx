@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { forwardRef, type ComponentProps, type ComponentPropsWithoutRef } from 'react';
 import {
   Button as AppsSdkButton,
   type ButtonProps as AppsSdkButtonProps,
@@ -29,6 +29,22 @@ const SIZE_MAP = {
   'icon-sm': { size: 'sm', uniform: true },
   'icon-lg': { size: 'lg', uniform: true },
 } satisfies Record<string, Pick<AppsSdkButtonProps, 'size' | 'uniform'>>;
+
+/** Native shell button for anchored primitives that need a real DOM ref. */
+export const SurfaceButton = forwardRef<
+  HTMLButtonElement,
+  ComponentPropsWithoutRef<'button'>
+>(function SurfaceButton({ className, type = 'button', ...props }, ref) {
+  return (
+    <button
+      ref={ref}
+      type={type}
+      data-slot="button"
+      className={cn(className)}
+      {...props}
+    />
+  );
+});
 
 type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof VARIANT_MAP;
