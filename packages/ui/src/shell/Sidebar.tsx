@@ -366,7 +366,7 @@ export function SidebarNavRow({
       {...handlers}
       onClick={buttonProps?.onClick ?? onPress}
       onPointerEnter={(event) => {
-        handlers.onPointerEnter(event);
+        handlers.onPointerEnter();
         buttonProps?.onPointerEnter?.(event);
       }}
       onFocus={(event) => {
