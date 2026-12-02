@@ -1,6 +1,11 @@
 import { useMorePopoverStore } from './morePopover.store.ts';
 
-/** Actions used by the navigation adapter and typed legacy gateway. */
+/** Programmatic navigation opens the menu; the menu primitive owns toggling. */
+export function openMorePopover(): void {
+  useMorePopoverStore.getState().setOpen(true);
+}
+
+/** Legacy toggle retained for callers that explicitly request a toggle. */
 export function toggleMorePopover(): void {
   useMorePopoverStore.getState().toggle();
 }
