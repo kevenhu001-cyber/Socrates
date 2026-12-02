@@ -36,6 +36,8 @@ test('the app exposes the split stylesheet bundle in cascade order', async () =>
 
 test('retired stylesheet trees stay out of the source and the cascade', async () => {
   const [manifest, html] = await Promise.all([read('src/styles/index.css'), read('index.html')]);
+  await assert.rejects(access(new URL('src/styles/polish/settings-page.css', root)));
+  assert.match(manifest, /\.\.\/features\/settings-page\.css/);
   for (const directory of ['legacy', 'restore']) {
     await assert.rejects(access(new URL(`src/styles/${directory}`, root)));
     assert.ok(!manifest.includes(`/${directory}/`));
