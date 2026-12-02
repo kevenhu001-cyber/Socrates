@@ -277,7 +277,9 @@ test('More menu closes on Escape and outside click', async ({ page }) => {
   await trigger.click();
   await expect(menu).toBeVisible();
   await page.evaluate(() =>
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    document.body.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+    ),
   );
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -553,9 +555,8 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   const trigger = page.locator('#navMore');
   const menu = page.locator('#moreNavPopover');
   await trigger.focus();
-  await page.keyboard.press('Enter');
-  await expect(menu).toBeVisible();
   await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
   const items = menu.getByRole('menuitem');
   await expect(items.first()).toBeFocused();
   const incognito = menu.getByRole('menuitemcheckbox', { name: /Incognito chat|无痕/ });
@@ -565,6 +566,6 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   await page.keyboard.press('End');
   await expect(items.last()).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(menu).toHaveAttribute('aria-hidden', 'true');
+  await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
 });
