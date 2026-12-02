@@ -15,12 +15,11 @@ import type { MountSpec } from './registry';
 import { retryImport } from '../../../util/retryImport.ts';
 import { mountBasicComposer, releaseBasicComposer } from '../../ui/composerRecovery';
 
-/* on-demand overlays (tools menu, cmdk, find,
-   more-popover, share/usage modals) are dynamically imported in
-   their mount callbacks below so their module graph stays out of the
-   entry chunk; they still mount during the boot registry pass, just a
-   tick later. RN sidebar and transcript hosts are reserved while their
-   rendering trees load, independently of authentication/config requests. */
+/* On-demand overlays (tools menu, cmdk, find, share/usage modals) are
+   dynamically imported in their mount callbacks below so their module graph
+   stays out of the entry chunk. Anchored menus load their shared runtime only
+   after a trigger is used. RN sidebar and transcript hosts are reserved while
+   their rendering trees load, independently of authentication/config requests. */
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import {
