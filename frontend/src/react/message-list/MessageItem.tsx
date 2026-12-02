@@ -218,7 +218,7 @@ function messageRowVisibility(
   isLatestOfRole: boolean,
   isDesktopHover: boolean,
 ) {
-  const showContextMenu = !readOnly && !editing && !isLatestOfRole && !isLive;
+  const showContextMenu = !readOnly && !editing && (!isLatestOfRole || !isDesktopHover) && !isLive;
   return {
     showContextMenu,
     /* The context menu's DeferredMenu lives in the history toolbar, so that

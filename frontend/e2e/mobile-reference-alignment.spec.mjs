@@ -150,7 +150,7 @@ for (const mode of ['dark', 'light']) {
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows).toEqual(['navNew', 'navProjects']);
+    expect(panelRows).toEqual(['navProjects']);
     const railIds = await page
       .locator('#sidebarMobileRailRoot nav button')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
@@ -169,7 +169,8 @@ for (const mode of ['dark', 'light']) {
     await expect(page.locator('.sidebar-logo [data-part="brand-name"]')).toBeVisible();
     await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
     await expect(page.locator('#sidebarRailClose')).toBeVisible();
-    await expect(page.locator('#sidebarFooter')).toBeHidden();
+    const newChat = page.locator('#sidebarFooter #recentsNewChatBtn');
+    await expect(newChat).toBeInViewport();
     const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
     await expect(account).toBeInViewport();
     expect((await account.locator('.user-avatar').boundingBox()).width).toBe(24);
@@ -220,8 +221,8 @@ for (const mode of ['dark', 'light']) {
     await expect(systemTheme).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system');
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
-    await settings.getByRole('button', { name: '搜索设置' }).click();
-    const settingsSearch = settings.getByRole('searchbox');
+    const settingsSearch = settings.getByRole('searchbox', { name: '搜索设置' });
+    await settingsSearch.click();
     await expect(settingsSearch).toBeFocused();
     await settingsSearch.fill('连接');
     await expect(settings.locator('.settings-nav [data-section]:visible')).toHaveCount(1);
@@ -274,7 +275,7 @@ for (const mode of ['dark', 'light']) {
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-library-320.png`,
     });
     await page.locator('.library-directory .ui-page-sidebar-toggle').click();
-    await page.locator('#sidebarNav #navNew').click();
+    await newChat.click();
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
     await expect(page.locator('.library-row').first()).toBeHidden();
     await expect(page.locator('#topicTitle')).toBeVisible();

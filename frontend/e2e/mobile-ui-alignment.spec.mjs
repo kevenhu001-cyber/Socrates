@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark']) {
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((node) => node.id),
       );
-    expect(order).toEqual(['navNew', 'navProjects']);
+    expect(order).toEqual(['navProjects']);
     const drawerGeometry = await page.evaluate(() => {
       const rect = (selector) => {
         const { x, width } = document.querySelector(selector).getBoundingClientRect();
@@ -114,7 +114,7 @@ for (const theme of ['light', 'dark']) {
       panel: { x: 50, width: 275 },
     });
     await expect(page.locator('#sidebarMobileRailRoot .user-avatar')).toBeVisible();
-    await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
+    await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
     await expect(page.locator('#sidebarSearchBtn')).toBeVisible();
     const projects = await page.locator('#navProjects').boundingBox();
     const create = await page.locator('.sidebar-project-create').boundingBox();

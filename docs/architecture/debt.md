@@ -2,7 +2,7 @@
 
 > 这是**唯一**的债务台账。任何"清理完成 / 收敛完成 / 债务清零"的汇报，都必须引用这里的数字和复核命令；没有数字的"完成"不算结论。
 >
-> 数字以脚本输出为准。下表是 2026-12-01 的快照，刷新方式见每一节。
+> 数字以脚本输出为准。下表是 2026-12-02 的快照，刷新方式见每一节。
 
 ## 为什么需要这个文件
 
@@ -53,7 +53,7 @@ node frontend/scripts/check-dual-stack.mjs --update   # 收紧基线（只能降
 content.innerHTML = html;
 ```
 
-标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前写入边界 15 处（`vendor` 7、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
+标记本身也受检：没有理由直接失败，挂在不含写入的行上也失败，所以它不会腐烂成注释垃圾。目前写入边界 18 处（`vendor` 10、`parse` 4、`renderer` 3、`contenteditable` 1），`--report` 逐条列出。
 
 查找也有同一条边界：DOM 应用至少需要一处把 id 解析成元素。React 挂载注册表、静态壳层与 `auth/` 的测试根系统一向 `ui/shellHosts.ts` 的 `shellHost()` 取宿主；该解析器唯一的一行 `target.getElementById(id)` 带 `// dom-lookup: host-owner — …`，计入边界而非债务（`--report` 单列）。其余模块只能调用 `shellHost()`，新增散落查找仍会让指标上涨。
 
@@ -134,7 +134,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-2026-12-01 状态：四条全部满足。五个双栈指标全部为 0（写入边界 15 处、查找边界 1 处，均有理由）；可迁移的 CSS 债务为 0，`!important` 22 / ID 选择器 59 / `@keyframes` 45 已按第 2 条逐项记录为有意保留；第三节守卫保持 0；`frontend/src/legacy/` 已删除。
+2026-12-02 状态：四条全部满足。五个双栈指标全部为 0（写入边界 18 处、查找边界 1 处，均有理由）；可迁移的 CSS 债务为 0，`!important` 22 / ID 选择器 59 / `@keyframes` 45 已按第 2 条逐项记录为有意保留；第三节守卫保持 0；`frontend/src/legacy/` 已删除。
 
 ## 五、收敛顺序
 

@@ -359,7 +359,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             revision++
                         } },
                         onRawDelta = { raw -> synchronized(lock) { rawTextBuffer.append(raw); revision++ } },
-                        onDone = { failure = it }, context = JSONObject(session.wire?.toString() ?: "{}").put("mode", session.mode).put("reasoning_effort", _state.value.reasoningEffort).apply { if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session)) })
+                        onDone = { failure = it }, context = JSONObject(session.wire?.toString() ?: "{}").put("mode", session.mode).put("reasoning_effort", _state.value.reasoningEffort).put("clientTurn", JSONObject().put("userClientId", ChatWire.message(user).optString("clientId", user.id)).put("assistantClientId", assistant.id)).apply { if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session)) })
                 }
             } catch (e: Exception) { failure = e }
             finally {

@@ -287,10 +287,18 @@ test('all settings categories render their own pane and mobile search reaches hi
     await expect(overlay.locator('.settings-pane:visible h2')).toHaveText(title);
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 390, height: 620 });
   await overlay.locator('#settingsMobileBack').click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
-  await expect(search).toBeHidden();
+  await expect(search).toBeInViewport();
+  const searchBounds = await search.boundingBox();
+  const categoryList = overlay.locator('.settings-category-list');
+  const scrollTop = await categoryList.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
+  expect(await search.boundingBox()).toEqual(searchBounds);
   const categories = overlay.locator('.settings-nav-categories');
   await expect(overlay.locator('.settings-nav')).toBeVisible();
   await expect(overlay.locator('.settings-body')).toBeHidden();
@@ -321,7 +329,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Account');
   await overlay.locator('#settingsMobileBack').click();
   await expect(accountTab).toBeFocused();
-  await overlay.getByRole('button', { name: 'Search settings' }).click();
+  await search.click();
   await expect(search).toBeFocused();
   await search.pressSequentially('content width');
   await expect(search).toHaveValue('content width');
@@ -375,11 +383,10 @@ test('model detail opens directly on mobile and returns through the settings ind
   await expect(back).toBeVisible();
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await back.click();
-  /* The phone index keeps the search field behind its header toggle, and the
-     back button hands focus to the category that was open. */
+  /* Returning from a category keeps the search field available at the bottom. */
   await expect(overlay.locator('.settings-index-group')).toHaveCount(3);
-  await overlay.getByRole('button', { name: 'Search settings' }).click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
+  await search.click();
   await expect(search).toBeFocused();
   await search.fill('no matching category');
   await page.keyboard.press('Escape');

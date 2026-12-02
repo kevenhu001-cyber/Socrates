@@ -40,6 +40,8 @@ ChatGPT 社区 UI Kit 和用户提供的截图是视觉参考，不是 Socrates 
 | 设置 | `frontend/src/react/settings/`、`frontend/src/styles/polish/settings-page.css` |
 | 通用页面与覆盖层 | `frontend/src/react/ui/page/`、`frontend/src/styles/features/page-kit.css`、`frontend/src/styles/features/surfaces.css` |
 
+手机侧栏的快捷导航和账户位于窄栏，项目与对话历史位于抽屉主区。「新聊天」固定在主区底部。手机设置首页的分类可以独立滚动，底部搜索始终可用。打开分类后，返回键会恢复列表位置，并将焦点交还给原分类。
+
 营销站 `site/` 和原生 Android 客户端有各自的实现与发布流程；这里的 SPA CSS 不自动约束它们。共享设计意图时应在各自的实现中核对平台约束，而不是跨平台复制 Web CSS。
 
 ## 后续改动的工作方式

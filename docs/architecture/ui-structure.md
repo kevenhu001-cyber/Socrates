@@ -1,6 +1,6 @@
 # UI 结构与迁移边界
 
-更新：2026-11-23。本文描述当前代码的职责、生命周期协议和剩余迁移债务。
+更新：2026-12-02。本文描述当前代码的职责、生命周期协议和剩余迁移债务。
 历史迁移计划中的旧目录 / 旧工作流不能作为当前入口清单。
 前端 JavaScript → TypeScript 迁移已完成；窗口桥接和旧 DOM 写入者仍按领域逐步退役。
 2026-11-23：ADR 0027 将 **React DOM 定为唯一 UI 栈**。`packages/ui` 组件是普通 React DOM
@@ -38,7 +38,7 @@ index.html                         静态 shell / 挂载宿主 / CSP
       ├─ sidebar/                  导航目的地、服务和状态
       ├─ chat/ + session/          会话、持久化和流式业务
       ├─ ui/                       中立 DOM 适配、展示模型和跨层协议
-      │   ├─ msgListMount.ts       按实际节点记录 live / shared 归属
+      │   ├─ transcriptHost.ts     按实际节点记录 live / shared 归属
       │   └─ assistantTurnRenderer.ts  分享工具 turn 的类型化注册接口
       └─ react/bootstrap.tsx       注册 renderer，安排可见界面挂载
           ├─ lib/boot/specs.tsx    声明宿主和加载顺序
@@ -91,8 +91,8 @@ index.html                         静态 shell / 挂载宿主 / CSP
   发布状态。
 - Explore / analyze 的工作流阶段事件由 `extensions/agentRunStore.ts` 在模块内发布；扩展 context、聊天工具回调和
   React 阶段卡片共享同一 store，不再安装 `window.__socratesAgentRunBridge`。
-- 聊天运行时快照由 `ui/chatRuntimeStore.ts` 持有；React 消息列表与 composer 直接订阅模块实例，旧聊天调用者
-  通过 `ui/reactBridge.ts` 发布到同一 store。工具运行时通过注入的事件发布器更新状态，不再查找
+- 聊天运行时快照由 `store/chatRuntimeStore.ts` 持有；React 消息列表与 composer 直接订阅模块实例，旧聊天调用者
+  通过 `ui/chatRuntimePublisher.ts` 发布到同一 store。工具运行时通过注入的事件发布器更新状态，不再查找
   `window.__socratesReactChatBridge`。构建后浏览器集成可用 `socrates:chat-runtime-publish` 事件发布，
   观察方通过 `socrates:chat-runtime-changed` 接收生命周期通知。泛型 `createImmutableBridge` 也不再支持
   `windowKey` 发布。
@@ -204,13 +204,12 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
 
 | 领域 | 当前进度 | 下一步 |
 |---|---|---|
-| 旧 DOM 与 React | 主页面由 React 接管，静态挂载宿主、未接管时的 DOM fallback、分享只读渲染与认证后的挂载仍在生产链路中。`app/legacyBridge.ts` 继续向 React gateway 和旧入口提供动作。 | 下一项 DOM 宿主工作选附件。盘点 `attachments/render.ts` 的 `socrates:composerready` 与 `DOMContentLoaded` 接线，由 composer 宿主显式绑定和释放对应节点。覆盖宿主重挂载、粘贴、拖放和文件选择。消息另按 live／未挂载／分享三态排查写入者，保留旧消息的 HTML 读取。 |
-| window bridge / 自定义事件 | 侧栏和模型菜单都调用类型化设置服务，`socrates:settings-section` 的两个派发点和监听已移除。`window.stateStore` facade 已于 2026-11-17 退役；认证后的 `__socratesMountReactCompatibility` 仍有生产调用。`app/legacyBridge.ts` 的 17 个浏览器 hook 和 `__socratesTestState.actions` 现在只在 Playwright 注入 `__installSocratesTestState` 时安装，生产页面不再发布。 | 聊天历史与诊断／搜索的状态读取已迁到类型化 store。认证挂载独立提交，保持 auth gate 后加载与 share 的轻量路径，跑 `boot`、`storage-bootstrap`、`mount-recovery`、`message-list-compat` 和 `share-view`。 |
+| 旧 DOM 与 React | 生产 UI 使用 React DOM。静态 shell 仍提供挂载宿主，React root 由 registry 与 `ownedRoot.ts` 集中管理；分享视图复用 transcript host。具名兼容动作仍由 `app/legacyBridge.ts` 提供。 | 保持宿主生命周期、认证后懒加载和分享接管协议一致；DOM 边界计数以 `debt.md` 与 `check-dual-stack.mjs` 为准。 |
+| window bridge / 自定义事件 | 全局状态 facade 已退役，React 状态通过类型化 store 与 feature store 流转。认证后的 `__socratesMountReactCompatibility` 仍负责延后挂载。 | 新共享状态继续进入类型化 store；仅保留有实际消费者的动作桥和生命周期事件。 |
 | 样式与主题 | 原兼容样式已迁入对应模块，`styles/legacy/`、`styles/restore/` 和编号 HSL 通道均已移除。CSS 与可视化渲染使用 `--ui-*` 语义色。 | HTML 保持首屏阻塞和非首屏延迟加载，`check-css-debt` 检查 HTML 与 `styles/index.css` 的顺序一致，`themes.css` 最后加载。 |
 | React DOM 迁移签收 | 考试、设置与 study 表面均已签收。设置页的开关与分段控件走本地 `react/ui/v3`（OpenAI Apps SDK UI）；共享 `@socrates/ui/settings` 入口已无消费者，于 2026-11-30 删除。诊断、错题本、知识图谱与知识地图改为 DOM，`react-web` importer 已在 2026-11-23 降至 0 并删除 shim 文件。 | 保持 `lint:rn-shim` 为 0；后续只处理宿主几何、焦点与遗留 CSS 收口，不再恢复 RN 形状的组件 API。 |
 
-DOM 体量以第一方 TS/TSX 中字面 `getElementById(` 为抽样指标，当前 282 处、97 个文件（以 `rg` 输出为准）。这个计数包含
-读取和挂载宿主的查找。`window.stateStore` 的清理已经完成：facade 于 2026-11-17 退役，代码树里残留的 `stateStore` 字样是过期注释，只有两个遗留 e2e 仍引用该全局（`e2e/zz-ui-repro.spec.mjs` 直接调用，`e2e/storage-bootstrap.spec.mjs` 断言它不存在）。
+第一方 DOM 查找和 HTML 写入债务已归零，带理由的渲染、解析与宿主边界单独记录在 [`debt.md`](./debt.md)。不要再使用旧的原始文本抽样数描述当前 DOM 债务。
 
 ## 验证记录与入口
 

@@ -153,7 +153,12 @@ function buildOverflowActions(
       icon: ReExplainIcon,
       onClick: () => callbacks.onReExplain?.(),
     },
-  ];
+  ].filter((action) => {
+    if (action.icon === ShareIcon) return Boolean(callbacks.onShare);
+    if (action.icon === BranchIcon) return Boolean(callbacks.onBranch);
+    if (action.icon === ReadAloudIcon) return Boolean(callbacks.onReadAloud);
+    return Boolean(callbacks.onReExplain);
+  });
 
   return { primaryActions, secondaryActions };
 }

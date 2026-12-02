@@ -1,8 +1,7 @@
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { PageTabs } from '../ui/page/PageTabs';
-import { cn } from 'cn';
 import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
@@ -42,8 +41,8 @@ function SettingsIdentity({
       aria-label={label('账户', 'Account')}
       onClick={onOpen}
     >
-      <span className="settings-identity-avatar">
-        <Icon name="user" size={22} />
+      <span className="settings-identity-avatar" aria-hidden="true">
+        {user.isSignedIn && user.initials ? user.initials : <Icon name="user" size={22} />}
       </span>
       <span className="settings-identity-copy">
         <span>{user.displayName || user.email || label('访客', 'Guest')}</span>
@@ -97,30 +96,6 @@ function MobileAppearance({
   );
 }
 
-export function SettingsMobileSearch({
-  label,
-  open,
-  onToggle,
-}: Readonly<{
-  label: SettingsLabel;
-  open: boolean;
-  onToggle: () => void;
-}>) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      className="settings-search-trigger"
-      aria-controls="settingsSearchInput"
-      aria-expanded={open}
-      aria-label={label('搜索设置', 'Search settings')}
-      onClick={onToggle}
-    >
-      <Icon name="search" size={18} />
-    </Button>
-  );
-}
-
 export function SettingsMobileBack({
   label,
   onBack,
@@ -148,7 +123,7 @@ export function SettingsNavigation({
   query,
   section,
   mobile,
-  searchOpen,
+  categoryListRef,
   savePreference,
   onQueryChange,
   onSectionChange,
@@ -158,7 +133,7 @@ export function SettingsNavigation({
   query: string;
   section: SettingsSection;
   mobile: boolean;
-  searchOpen: boolean;
+  categoryListRef: Ref<HTMLDivElement>;
   savePreference: SaveSettingsPreference;
   onQueryChange: (query: string) => void;
   onSectionChange: (section: SettingsSection) => void;
@@ -220,43 +195,49 @@ export function SettingsNavigation({
     label('模型与服务', 'Models & services'),
     label('数据与账户', 'Data & account'),
   ];
+  const search = (
+    <div className="settings-search">
+      <PageSearchField
+        inputId="settingsSearchInput"
+        label={label('搜索设置', 'Search settings')}
+        query={query}
+        onQuery={onQueryChange}
+      />
+    </div>
+  );
 
   return (
     <nav className="settings-nav" aria-label={label('设置分类', 'Settings categories')}>
-      {showOverview ? (
-        <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
-      ) : null}
-      <div className={cn('settings-search shrink-0', mobile && !searchOpen && 'hidden')}>
-        <PageSearchField
-          inputId="settingsSearchInput"
-          label={label('搜索设置', 'Search settings')}
-          query={query}
-          onQuery={onQueryChange}
-        />
-      </div>
-      <div
-        className="settings-nav-categories"
-        role="group"
-        aria-label={label('设置类别', 'Settings categories')}
-        onKeyDown={mobile ? undefined : onCategoryKeyDown}
-      >
-        {groups.map((group, index) =>
-          group.length ? (
-            <div className="settings-index-group" key={settingsGroups[index][0]}>
-              {!query.trim() ? (
-                <p className="settings-index-group-label">{groupLabels[index]}</p>
-              ) : null}
-              {group.map(renderCategory)}
-            </div>
-          ) : null,
-        )}
-        {categories.length === 0 ? (
-          <p className="settings-nav-empty" role="status">
-            {label('没有匹配的设置。', 'No matching settings.')}
-          </p>
+      {!mobile ? search : null}
+      <div className="settings-category-list" ref={categoryListRef}>
+        {showOverview ? (
+          <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
         ) : null}
+        <div
+          className="settings-nav-categories"
+          role="group"
+          aria-label={label('设置类别', 'Settings categories')}
+          onKeyDown={mobile ? undefined : onCategoryKeyDown}
+        >
+          {groups.map((group, index) =>
+            group.length ? (
+              <div className="settings-index-group" key={settingsGroups[index][0]}>
+                {!query.trim() ? (
+                  <p className="settings-index-group-label">{groupLabels[index]}</p>
+                ) : null}
+                {group.map(renderCategory)}
+              </div>
+            ) : null,
+          )}
+          {categories.length === 0 ? (
+            <p className="settings-nav-empty" role="status">
+              {label('没有匹配的设置。', 'No matching settings.')}
+            </p>
+          ) : null}
+        </div>
+        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
       </div>
-      {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
+      {mobile ? search : null}
     </nav>
   );
 }

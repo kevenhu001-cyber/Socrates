@@ -20,6 +20,12 @@
   overflow: hidden;
   scrollbar-width: thin;
 }
+.settings-page .settings-category-list {
+  display: contents;
+}
+.settings-page .settings-search {
+  flex: none;
+}
 .settings-page .settings-nav-categories {
   display: flex;
   flex-direction: column;
@@ -836,31 +842,40 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
     max-width: 100%;
     text-align: center;
   }
-  .settings-page :is(.account-page-header > [data-slot='button'], .settings-search-trigger) {
+  .settings-page .account-page-header > [data-slot='button'] {
     border-radius: var(--ui-radius-pill);
     width: var(--ui-control-touch);
     height: var(--ui-control-touch);
   }
-  .settings-page[data-mobile-index='true'] .settings-nav,
   .settings-page[data-mobile-index='false'] .settings-body {
     padding-inline: var(--ui-space-md);
   }
   .settings-page[data-mobile-index='true'] .settings-nav {
+    padding: 0;
+  }
+  .settings-page .settings-category-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
     gap: var(--ui-space-lg);
-    padding-bottom: max(var(--ui-space-xl), env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    padding: var(--ui-space-lg) var(--ui-space-md);
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
+  .settings-page .settings-search {
+    padding: var(--ui-space-sm) var(--ui-space-md)
+      max(var(--ui-space-md), env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ui-border-subtle);
+  }
   .settings-page .settings-search .ui-page-search {
-    height: var(--ui-control-touch);
+    height: calc(var(--ui-control-touch) + var(--ui-space-xs));
     min-height: var(--ui-control-touch);
+    background: var(--ui-bg-surface);
   }
   .settings-page .settings-search input,
   .settings-page .settings-body :is(input:not([type='checkbox']):not([type='radio']), textarea) {
     font-size: max(1rem, var(--ui-font-size-md));
-  }
-  .settings-page .settings-search.hidden {
-    display: none;
   }
   .settings-page .settings-nav-categories {
     flex: none;
@@ -1042,41 +1057,275 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
   background: var(--ui-bg-hover);
 }
 
-/* Phone settings use grouped surfaces, while desktop keeps its settings rail. */
+/* ── Phone settings: the grouped-card reference ────────────────────────────
+   The phone index and every subpage share one card language: a 24px-cornered
+   surface one rung above the page (--ui-bg-surface), 52px rows inset 16px,
+   24px leading glyphs, a muted 16px chevron, and hairline separators that
+   start at the row's text gutter instead of the card edge. A section reads
+   label → list → helper line, so its name sits above the card and its
+   explanation below it. Desktop keeps its settings rail and hairline
+   sections; everything here is the ≤768px contract. */
 @media (max-width: 768px) {
+  /* ── Cards ── */
   .settings-page .settings-index-identity,
   .settings-page .settings-index-group,
   .settings-page .settings-index-appearance,
-  .settings-page .settings-general .settings-preference-fields {
+  .settings-page .settings-section-body {
     overflow: hidden;
     border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-lg);
-    background: var(--ui-bg-raised);
+    border-radius: var(--ui-radius-card);
+    background: var(--ui-bg-surface);
   }
-
-  .settings-page .settings-index-group-label {
-    margin: var(--ui-space-md) var(--ui-space-md) var(--ui-space-xs);
-  }
-
-  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item {
-    border-top: 1px solid var(--ui-border-subtle);
-  }
-
-  .settings-page .settings-index-appearance {
-    border-radius: var(--ui-radius-lg);
-  }
-
+  /* A field group inside a card is the card: it must not paint a second
+     surface behind the rows it holds. */
+  .settings-page .settings-preference-fields,
   .settings-page .settings-general .settings-preference-fields {
     gap: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  /* The reference index is cards only: no group captions between them. */
+  .settings-page .settings-index-group-label {
+    display: none;
+  }
+  .settings-page[data-mobile-index='true'] .settings-nav-categories {
+    gap: var(--ui-space-lg);
+    padding: 0;
   }
 
-  .settings-page .settings-general .settings-choice {
-    padding: var(--ui-space-sm) var(--ui-space-md);
-  }
-
-  .settings-page .settings-general .settings-choice [data-slot='label'] {
+  /* ── Index rows ── */
+  .settings-page .settings-nav-item,
+  .settings-page .settings-index-identity {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-lg);
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: 52px;
+    padding: 10px var(--ui-space-lg);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ui-text-primary);
     font-size: var(--ui-font-size-md);
     font-weight: var(--ui-font-weight-regular);
+    text-align: start;
+  }
+  .settings-page .settings-index-identity {
+    min-height: 72px;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-card);
+    background: var(--ui-bg-surface);
+  }
+  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item {
+    border-top: 0;
+  }
+  /* One hairline per pair of rows, inset to the text gutter; a full-bleed rule
+     would cut the card into strips instead of listing entries. */
+  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item::before,
+  .settings-page .settings-section-body .settings-choice + .settings-choice::before {
+    content: '';
+    position: absolute;
+    inset-inline: var(--ui-space-lg) 0;
+    top: 0;
+    height: 1px;
+    background: var(--ui-border-default);
+    pointer-events: none;
+  }
+  .settings-page .settings-category-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .settings-page .settings-category-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+  .settings-page .settings-category-name {
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-regular);
+  }
+  .settings-page .settings-category-chevron {
+    display: block;
+    flex: 0 0 auto;
+    color: var(--ui-text-tertiary);
+  }
+  .settings-page .settings-index-identity:hover,
+  .settings-page .settings-nav-item:hover {
+    background: var(--ui-fill-hover);
+  }
+
+  /* ── Preference rows ──
+     The reference keeps a preference on one line — label left, current value
+     and chevron right. Only a control that genuinely needs the full width
+     (segmented choice, colour wells, a multi-line field) wraps to its own
+     line. */
+  .settings-page .settings-choice {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    box-sizing: border-box;
+    gap: var(--ui-space-md);
+    min-height: 52px;
+    padding: 10px var(--ui-space-lg);
+    border-bottom: 0;
+    font-size: var(--ui-font-size-md);
+  }
+  .settings-page .settings-choice--segmented,
+  .settings-page .settings-choice--color,
+  .settings-page .settings-choice:has(textarea) {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: var(--ui-space-md);
+  }
+  .settings-page .settings-choice [data-slot='label'],
+  .settings-page .settings-choice-label {
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-regular);
+  }
+  .settings-page .settings-choice-value {
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-md);
+  }
+  .settings-page .settings-choice:has([data-slot='select-trigger']) {
+    padding-block: var(--ui-space-xs);
+  }
+  /* The SDK paints its outline on a pseudo-element. Remove that frame on
+     phone so the value and chevron read as part of the settings row. */
+  .settings-page .settings-choice [data-slot='select-trigger'] {
+    --dropdown-icon-pill-offset: 0px;
+    min-width: 0;
+    min-height: var(--ui-control-touch);
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-md);
+  }
+  .settings-page .settings-choice [data-slot='select-trigger']::before {
+    box-shadow: none;
+  }
+  .settings-page .settings-choice [data-slot='select-trigger']:hover {
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+  .settings-page .settings-choice [data-slot='select-trigger']:focus-visible {
+    box-shadow: var(--ui-focus-shadow);
+  }
+
+  /* ── Section head ──
+     The name above the card and the explanation below it come from one
+     heading block. Flattening it into the section's own column lets the body
+     sit between the two without a second copy in every pane; a section that
+     carries an action button keeps the stacked head, because a flattened one
+     would strand that button on a line of its own. */
+  .settings-page .settings-section {
+    gap: 0;
+    padding: 0;
+  }
+  .settings-page .settings-section:not(:has(.settings-section-actions)) .settings-section-head,
+  .settings-page .settings-section:not(:has(.settings-section-actions)) .settings-section-heading {
+    display: contents;
+  }
+  html[data-main-view='settingsPage']
+    .settings-host
+    .settings-section:not(:has(.settings-section-actions))
+    .settings-section-heading
+    > h3 {
+    order: 0;
+    margin: 0 var(--ui-space-lg) var(--ui-space-sm);
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-sm);
+    font-weight: var(--ui-font-weight-regular);
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .settings-page .settings-section-body {
+    order: 1;
+  }
+  .settings-page .settings-section-heading > p {
+    order: 2;
+    margin: var(--ui-space-sm) var(--ui-space-lg) 0;
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-xs);
+    line-height: 1.5;
+  }
+  /* A section with its own action button keeps the head as one block. */
+  .settings-page .settings-section:has(.settings-section-actions) {
+    gap: var(--ui-space-sm);
+  }
+  .settings-page .settings-section:has(.settings-section-actions) .settings-section-heading > h3 {
+    margin: 0;
+    color: var(--ui-text-primary);
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-semibold);
+  }
+  .settings-page .settings-section:has(.settings-section-actions) .settings-section-heading > p {
+    margin: 4px 0 0;
+  }
+
+  /* ── App bar ──
+     One 44px circular control and a centred category name: the
+     reference's phone chrome. A framed square next to a rounded title reads
+     as two different headers. */
+  .settings-page .account-page-header [data-slot='button'],
+  .settings-host .settings-mobile-back {
+    width: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-bg-surface);
+    color: var(--ui-text-primary);
+  }
+  .settings-page .account-page-title {
+    text-align: center;
+  }
+  .settings-page .account-page-title h1 {
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-semibold);
+    letter-spacing: -0.01em;
+  }
+
+  /* The category name lives in the app bar on a subpage, so the pane's own
+     heading block would repeat it inside the scroll area. Sections keep their
+     own labels; a pane that carries header actions keeps its block. */
+  .settings-page .settings-pane-header:not(:has(.settings-pane-actions)) {
+    display: none;
+  }
+
+  /* A disclosure row inside a card is the card's last row, not a footnote
+     outside it: same gutter, same hairline, a chevron that says it opens. */
+  .settings-page .settings-general-more {
+    border-top: 1px solid var(--ui-border-default);
+  }
+  .settings-page .settings-general-more summary {
+    gap: var(--ui-space-sm);
+    min-height: 52px;
+    padding: 0 var(--ui-space-lg);
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-regular);
+  }
+  .settings-page .settings-general-more summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-inline-start: auto;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translate(-2px, -2px);
+    transition: transform var(--ui-duration-hover) var(--ui-ease-out);
+  }
+  .settings-page .settings-general-more[open] summary::after {
+    transform: rotate(-135deg) translate(-2px, -2px);
   }
 }
 

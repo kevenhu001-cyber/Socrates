@@ -1,11 +1,11 @@
 import { shellHost } from '../../ui/shellHosts.ts';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { WebUiTheme } from '../rn/WebUiTheme';
 import { useSettingsSnapshot, installSettingsBridge } from './settings.bridge';
 import { closeSettings } from './settings.service';
-import { SettingsMobileBack, SettingsMobileSearch, SettingsNavigation } from './SettingsPageChrome';
+import { SettingsMobileBack, SettingsNavigation } from './SettingsPageChrome';
 import { AccountPageHeader } from './AccountPageHeader';
 import { SettingsPanes } from './SettingsPanes';
 import { getSettingsNavigation } from './settingsNavigation';
@@ -29,21 +29,16 @@ function SettingsPage() {
   const active = useNavigationStore((state) => state.activeDestination === 'settings');
   const { section, query, mobileDetail, externalApiOn } = useSettingsSnapshot();
   const mobile = useSyncExternalStore(subscribeMobileLayout, isMobileLayout);
-  const [searchOpen, setSearchOpen] = useState(false);
   const preferences = useSettingsPreferences();
   const navigation = getSettingsNavigation(preferences.label, section, query);
   const body = useRef<HTMLDivElement>(null);
+  const categoryList = useRef<HTMLDivElement>(null);
   const indexScroll = useRef(0);
-
-  /* The search field belongs to the phone index: a detail view or a closed
-     page must not carry the open state into the next visit, or the toggle
-     would close a field the user never opened. */
-  useEffect(() => {
-    if (!active || mobileDetail) setSearchOpen(false);
-  }, [active, mobileDetail]);
 
   useEffect(() => {
     if (!active) return;
+    indexScroll.current = 0;
+    if (categoryList.current) categoryList.current.scrollTop = 0;
     const mobileBack = isMobileLayout() ? shellHost('settingsMobileBack') : null;
     (mobileBack?.getClientRects().length ? mobileBack : shellHost('settingsTitle'))?.focus({
       preventScroll: true,
@@ -52,7 +47,7 @@ function SettingsPage() {
 
   const selectSection = (next: SettingsSection) => {
     if (mobile) {
-      indexScroll.current = document.querySelector('#settingsPage .settings-nav')?.scrollTop ?? 0;
+      indexScroll.current = categoryList.current?.scrollTop ?? 0;
     }
     settings.publish({ section: next, mobileDetail: true });
     if (body.current) body.current.scrollTop = 0;
@@ -66,29 +61,20 @@ function SettingsPage() {
   const backToIndex = () => {
     settings.publish({ mobileDetail: false });
     window.requestAnimationFrame(() => {
-      const nav = document.querySelector<HTMLElement>('#settingsPage .settings-nav');
-      if (nav) nav.scrollTop = indexScroll.current;
-      document
-        .querySelector<HTMLElement>(`#settingsPage [data-section="${section}"]`)
-        ?.focus({ preventScroll: true });
+      const list = categoryList.current;
+      if (!list) return;
+      list.scrollTop = indexScroll.current;
+      const category = list.querySelector<HTMLElement>(`[data-section="${section}"]`);
+      (category ?? shellHost('settingsSearchInput'))?.focus({ preventScroll: true });
     });
   };
 
   const changeQuery = (next: string) => {
+    if (mobile && categoryList.current) categoryList.current.scrollTop = 0;
     settings.publish({
       query: next,
       section: mobile && !mobileDetail ? section : navigation.sectionForQuery(next),
     });
-  };
-
-  const toggleSearch = () => {
-    const willOpen = !searchOpen && !query;
-    setSearchOpen(willOpen);
-    if (willOpen) {
-      window.requestAnimationFrame(() => shellHost('settingsSearchInput')?.focus());
-    } else {
-      changeQuery('');
-    }
   };
 
   const mobileIndex = mobile && !mobileDetail;
@@ -120,13 +106,7 @@ function SettingsPage() {
           backIcon={mobile ? 'chevronLeft' : 'close'}
           onBack={closeSettings}
         >
-          {mobileIndex ? (
-            <SettingsMobileSearch
-              label={preferences.label}
-              open={searchOpen || Boolean(query)}
-              onToggle={toggleSearch}
-            />
-          ) : mobile && mobileDetail ? (
+          {mobile && mobileDetail ? (
             <SettingsMobileBack label={preferences.label} onBack={backToIndex} />
           ) : null}
         </AccountPageHeader>
@@ -137,7 +117,7 @@ function SettingsPage() {
             query={query}
             section={section}
             mobile={mobile}
-            searchOpen={searchOpen || Boolean(query)}
+            categoryListRef={categoryList}
             savePreference={preferences.savePreference}
             onQueryChange={changeQuery}
             onSectionChange={selectSection}

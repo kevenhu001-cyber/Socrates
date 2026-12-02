@@ -214,9 +214,6 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  /* The drawer's own nav keeps only `new` and `projects` on a phone; every
-     other destination moved to the rail, so that is where a destination is
-     pressed from here. */
   await expect(page.locator('#sidebarNav #navPlugins')).toBeHidden();
   await page.locator('#sidebarRailPlugins').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
@@ -415,10 +412,8 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
     .evaluateAll((buttons) =>
       buttons.map((button) => ({ id: button.id, height: button.getBoundingClientRect().height })),
     );
-  expect(rows).toEqual([
-    { id: 'navNew', height: 36 },
-    { id: 'navProjects', height: 36 },
-  ]);
+  expect(rows).toEqual([{ id: 'navProjects', height: 44 }]);
+  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
   expect(
     await page
       .locator('#sidebarMobileRailRoot nav button')
