@@ -646,7 +646,19 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     gap: var(--ui-space-md);
     padding: var(--ui-space-md) var(--ui-space-sm);
     border-inline-end: 1px solid var(--ui-border-subtle);
-    background: var(--ui-bg-rail);
+    background: var(--ui-bg-page);
+  }
+
+  .settings-page .settings-nav-item {
+    transition:
+      background-color var(--ui-duration-fast) var(--ui-ease-out),
+      color var(--ui-duration-fast) var(--ui-ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .settings-page .settings-nav-item {
+      transition: none;
+    }
   }
 
   .settings-page .settings-body {

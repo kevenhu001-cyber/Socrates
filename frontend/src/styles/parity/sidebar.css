@@ -1612,9 +1612,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
        at the same size as the rows, but its headers carry no weight of their
        own; here the header is a quiet grey label, so it stays a step down
        and the rail keeps its two reading levels. */
-    font-size: var(--ui-font-size-xs);
+    font-size: var(--ui-font-size-xxs);
     font-weight: var(--ui-font-weight-medium);
     line-height: 16px;
+    letter-spacing: 0;
+    text-transform: none;
   }
   .app-shell .sidebar .recents-empty {
     padding: 10px;
@@ -1630,11 +1632,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     text-underline-offset: 2px;
   }
   .app-shell .sidebar .recents-time-label {
-    padding: 12px 8px 4px;
+    padding: 14px 10px 4px;
     color: var(--ui-text-muted);
+    font-size: var(--ui-font-size-xxs);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 15px;
-    letter-spacing: 0.02em;
+    line-height: 16px;
+    letter-spacing: 0;
   }
   /* Mode is still available in the row data/menu; the dot was visual noise
      in a list whose primary job is fast title scanning. */
@@ -1691,6 +1694,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   /* The footer is the last navigation row, not a separate card. Space is
      enough to separate it from history, so the hairline can disappear. */
   .app-shell .sidebar-footer {
+    /* One stable band: the footer mounts its account row a frame or two after
+       the shell, and an intrinsic height would move the history shelf under
+       it while that happens. */
+    box-sizing: border-box;
+    min-height: 56px;
     padding: 6px 8px 8px;
     border-top: 0;
   }
@@ -1847,27 +1855,39 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  transition:
+    opacity var(--ui-duration-fast) var(--ui-ease-out),
+    translate var(--ui-duration-fast) var(--ui-ease-out);
 }
 .app-shell .sidebar-nav-group-body[hidden] {
   display: none;
+}
+/* A fold opens with a short fade rather than a hard cut: the shelf itself
+   stays put, only the rows below it settle in. Browsers without
+   `@starting-style` keep the instant toggle. */
+@starting-style {
+  .app-shell .sidebar-nav-group-body {
+    opacity: 0;
+    translate: 0 -4px;
+  }
 }
 .app-shell .sidebar-nav-group-label {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--ui-space-xs);
   box-sizing: border-box;
   width: 100%;
-  min-height: 24px;
+  min-height: 32px;
   margin: 0;
-  padding: 10px 10px 2px;
+  padding: 6px 10px;
   border: 0;
   border-radius: var(--ui-radius-row);
   background: transparent;
   color: var(--ui-text-tertiary);
   font: inherit;
-  font-size: var(--ui-font-size-xs);
+  font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-medium);
   line-height: 1.4;
   letter-spacing: 0.01em;
@@ -1875,12 +1895,32 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   cursor: pointer;
   user-select: none;
 }
+/* The shared ghost button paints its resting wash on a pseudo-element. A
+   shelf label is not a destination: it takes no fill at all, and the label
+   and its chevron sit together at the leading edge instead of the button's
+   centred inner row. */
+.app-shell .sidebar-nav-group-label::before {
+  background: transparent;
+}
+.app-shell .sidebar-nav-group-label > span {
+  justify-content: flex-start;
+  gap: var(--ui-space-xs);
+}
 .app-shell .sidebar-nav-group-label svg {
   flex: none;
   opacity: 0.72;
+  transition: rotate var(--ui-duration-fast) var(--ui-ease-out);
+}
+.app-shell .sidebar-nav-group-label[aria-expanded='false'] svg {
+  rotate: -90deg;
 }
 .app-shell .sidebar-nav-group-label:hover {
   color: var(--ui-text-secondary);
+}
+/* Groups are three scans of the rail, so their shelves need a little air
+   between them; the row rhythm inside a group stays tight. */
+.app-shell .sidebar-nav-group + .sidebar-nav-group {
+  margin-top: var(--ui-space-xxs);
 }
 .app-shell .sidebar-nav-group-label:focus-visible {
   outline: none;
