@@ -255,6 +255,7 @@ test('More keeps secondary settings and Skills reachable', async ({ page }) => {
   const trigger = page.locator('#navMore');
   await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAttribute('aria-controls', 'moreNavPopover');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#moreNavPopover')).toBeVisible();
@@ -440,6 +441,7 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
   await more.click();
   const moreMenu = page.locator('#moreNavPopover');
   await expect(moreMenu).toBeVisible();
+  await expect(more).toHaveAttribute('aria-controls', 'moreNavPopover');
   await expect(moreMenu).toHaveAttribute('aria-labelledby', 'sidebarRailMore');
   const menuBox = await moreMenu.boundingBox();
   expect(menuBox.x).toBeGreaterThanOrEqual(0);
