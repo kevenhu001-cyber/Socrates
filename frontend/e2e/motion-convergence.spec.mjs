@@ -298,8 +298,8 @@ test('intelligent UI motion uses shared tokens and snaps for reduced motion', as
     const result = {
       scroll: getComputedStyle(document.documentElement).scrollBehavior,
       animation: getComputedStyle(content).animationName,
-      iconTransition: getComputedStyle(icon).transitionDuration,
-      stepTransition: getComputedStyle(step).transitionDuration,
+      iconTransition: getComputedStyle(icon).transitionProperty,
+      stepTransition: getComputedStyle(step).transitionProperty,
     };
     fixture.remove();
     return result;
@@ -307,7 +307,7 @@ test('intelligent UI motion uses shared tokens and snaps for reduced motion', as
   expect(reduced).toEqual({
     scroll: 'auto',
     animation: 'none',
-    iconTransition: '0s',
-    stepTransition: '0s',
+    iconTransition: 'none',
+    stepTransition: 'none',
   });
 });
