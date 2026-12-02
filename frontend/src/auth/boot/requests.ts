@@ -68,10 +68,13 @@ export function readBootPreflight(): BootPreflight | null {
 }
 
 /** Start CSRF warming immediately, even when a later URL route exits early. */
-export function startCsrfBootstrap(preflight: BootPreflight | null): Promise<unknown> {
+export function startCsrfBootstrap(
+  preflight: BootPreflight | null,
+  signal?: AbortSignal,
+): Promise<unknown> {
   return (
     (preflight && preflight.csrf) ||
-    fetch('/api/v2/auth/csrf-token', { credentials: 'include' }).catch((error) =>
+    fetch('/api/v2/auth/csrf-token', { credentials: 'include', signal }).catch((error) =>
       reportSwallow(error, 'auth/boot.csrfPreflight'),
     )
   );
@@ -94,9 +97,7 @@ export function lazyCsrfBootstrap(preflight: BootPreflight | null): LazyCsrfBoot
   let started: Promise<unknown> | null = null;
   const start = () => {
     started ||= withBootDeadline(
-      (signal) =>
-        preflight?.csrf ??
-        fetch('/api/v2/auth/csrf-token', { credentials: 'include', signal }),
+      (signal) => startCsrfBootstrap(preflight, signal),
       OPTIONAL_BOOT_DEADLINE_MS,
     ).catch((error) => reportSwallow(error, 'auth/boot.csrfPreflight'));
     return started;
