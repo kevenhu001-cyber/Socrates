@@ -121,7 +121,11 @@ export function positionComposerToolsMenu(
   _mode: 'topic' | 'chat' | null,
 ): void {
   const viewport = readMenuViewport();
-  if (!viewport) return;
+  if (!viewport) {
+    if (!menu.dataset.menuSide) menu.style.visibility = 'hidden';
+    return;
+  }
+  menu.style.removeProperty('visibility');
   for (const prop of [
     'top',
     'bottom',
@@ -170,7 +174,10 @@ export function positionComposerToolsMenu(
      in a conversation must clear the composer entirely. */
   const frame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
   const anchor = frame?.getBoundingClientRect() ?? rect;
-  const left = Math.max(viewport.left + 8, Math.min(anchor.left, viewport.left + viewportWidth - width - 8));
+  const left = Math.max(
+    viewport.left + 8,
+    Math.min(anchor.left, viewport.left + viewportWidth - width - 8),
+  );
   const placement = chooseDesktopMenuPosition(
     menu,
     anchor.top,
