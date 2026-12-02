@@ -45,6 +45,7 @@ const MOTION_PROPERTIES = new Set([
   'opacity',
   'transform',
   'transform-origin',
+  'translate',
   'transition',
   'will-change',
 ]);
