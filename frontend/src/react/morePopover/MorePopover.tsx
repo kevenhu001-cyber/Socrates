@@ -1,31 +1,17 @@
-import { shellHost } from '../../ui/shellHosts.ts';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Button as UiButton } from '../ui/Button';
-import { mountOwnedRoot } from '../lib/boot/ownedRoot';
-import type { Root } from 'react-dom/client';
-
-import { t as _t } from '../../ui/legacyI18n.ts';
-import { restingRect } from '../lib/restingRect';
+import type { ReactElement } from 'react';
+import { t as translate } from '../../ui/legacyI18n.ts';
 import { useIncognito } from '../app-mode/useIncognito.ts';
-import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
-import { useMorePopoverDispatch, useMorePopoverSnapshot } from './morePopover.store';
-import type { MorePopoverAction } from './types';
+import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
-import { sidebarIcons } from '../../sidebar/sidebarIcons';
+import { useMorePopoverDispatch } from './morePopover.store';
+import type { MorePopoverAction } from './types';
 
 const POPOVER_ID = 'moreNavPopover';
-const TRIGGER_IDS = ['sidebarRailMore', 'navMore'] as const;
-const GAP = 8;
 
-function visibleTrigger(): HTMLElement | null {
-  for (const id of TRIGGER_IDS) {
-    const element = shellHost(id);
-    if (element && element.getClientRects().length > 0) return element;
-  }
-  return shellHost('navMore');
-}
+type MenuRuntime = typeof import('../menu/FoundationMenu');
+type MenuItem = MenuRuntime['FoundationMenuItem'];
 
 interface MenuItemSpec {
   action: MorePopoverAction;
@@ -46,8 +32,6 @@ const DISPLAY_ICON =
 const SETTINGS_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
 
-/* More holds destinations hidden from the compact sidebar. Sites stays here
-   on phones, while desktop keeps its dedicated Explore destination. */
 const ITEMS: MenuItemSpec[] = [
   {
     action: 'skills',
@@ -71,7 +55,7 @@ const ITEMS: MenuItemSpec[] = [
     action: 'sites',
     labelKey: 'sidebar.nav.sites',
     labelFallback: 'Sites',
-    icon: sidebarIcons.sites,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
   },
   { action: 'exam', labelKey: 'sidebar.nav.exam', labelFallback: 'Exam', icon: EXAM_ICON },
   {
@@ -101,155 +85,72 @@ const ITEMS: MenuItemSpec[] = [
 ];
 
 function i18n(key: string, fallback: string): string {
-  const v = _t(key);
-  return v !== key ? v : fallback;
+  const value = translate(key);
+  return value !== key ? value : fallback;
 }
 
-function MenuItem({
-  spec,
-  onPick,
-  incognito,
-}: Readonly<{
-  spec: MenuItemSpec;
-  incognito: boolean;
-  onPick: (action: MorePopoverAction) => void;
-}>) {
-  const label = i18n(spec.labelKey, spec.labelFallback);
-  const className = spec.danger
-    ? 'sidebar-more-item sidebar-more-item-danger'
-    : 'sidebar-more-item';
-  const preloadSettings = spec.action === 'settings' ? preloadSettingsPage : undefined;
-  return (
-    <UiButton
-      type="button"
-      className={className}
-      role={spec.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
-      aria-checked={spec.action === 'incognito' ? incognito : undefined}
-      onPointerEnter={preloadSettings}
-      onPointerDown={preloadSettings}
-      onFocus={preloadSettings}
-      onClick={() => onPick(spec.action)}
-    >
-      <span dangerouslySetInnerHTML={{ __html: spec.icon }} />
-      <span>{label}</span>
-    </UiButton>
-  );
-}
-
-export function MorePopover() {
-  const isOpen = useMorePopoverSnapshot();
+function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem }) {
   const mobile = useMobileViewport();
   const user = useUserInfo();
   const incognito = useIncognito();
   const { pick } = useMorePopoverDispatch();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<CSSProperties>({ left: 8, top: 8 });
-
-  useLayoutEffect(() => {
-    if (!isOpen) return undefined;
-    const menu = menuRef.current;
-    const trigger = visibleTrigger();
-    if (!menu || !trigger) return undefined;
-
-    const updatePosition = () => {
-      const rect = restingRect(trigger);
-      const width = menu.offsetWidth || 220;
-      const height = menu.offsetHeight;
-      const maxLeft = Math.max(GAP, window.innerWidth - width - GAP);
-      const left = Math.max(GAP, Math.min(rect.right - width, maxLeft));
-      if (height > 0 && rect.top - GAP - height < GAP) {
-        const maxTop = Math.max(GAP, window.innerHeight - height - GAP);
-        const top = Math.max(GAP, Math.min(rect.bottom + GAP, maxTop));
-        setPosition({ left, top, bottom: 'auto' });
-      } else {
-        setPosition({ left, top: 'auto', bottom: window.innerHeight - rect.top + GAP });
-      }
-    };
-    const onDocumentClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node) || menu.contains(target) || trigger.contains(target)) return;
-      useMorePopoverStore.getState().setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        useMorePopoverStore.getState().setOpen(false);
-        trigger.focus({ preventScroll: true });
-        return;
-      }
-      if (
-        !(event.target instanceof Node) ||
-        (!menu.contains(event.target) && !trigger.contains(event.target)) ||
-        !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
-      )
-        return;
-      const items = Array.from(
-        menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]'),
-      ).filter((item) => item.getClientRects().length > 0);
-      if (!items.length) return;
-      event.preventDefault();
-      const current = items.indexOf(document.activeElement as HTMLElement);
-      let next = 0;
-      if (event.key === 'End') next = items.length - 1;
-      else if (event.key === 'ArrowDown') next = (current + 1) % items.length;
-      else if (event.key === 'ArrowUp') next = current <= 0 ? items.length - 1 : current - 1;
-      items[next]?.focus();
-    };
-
-    updatePosition();
-    document.addEventListener('click', onDocumentClick, true);
-    document.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    window.visualViewport?.addEventListener('resize', updatePosition);
-    window.visualViewport?.addEventListener('scroll', updatePosition);
-    return () => {
-      document.removeEventListener('click', onDocumentClick, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-      window.visualViewport?.removeEventListener('resize', updatePosition);
-      window.visualViewport?.removeEventListener('scroll', updatePosition);
-    };
-  }, [isOpen]);
 
   return (
-    <div
-      ref={menuRef}
-      id={POPOVER_ID}
-      className="sidebar-more-popover"
-      role="menu"
-      aria-label="更多"
-      aria-hidden={!isOpen}
-      inert={!isOpen}
-      aria-orientation="vertical"
-      aria-labelledby={mobile ? 'sidebarRailMore' : 'navMore'}
-      data-open={String(isOpen)}
-      style={position}
-    >
+    <>
       {ITEMS.filter(
         (item) =>
           item.action !== 'sites' || (mobile && user.tier !== 'diophantus' && user.tier !== 'free'),
-      ).map((item) => (
-        <MenuItem key={item.action} spec={item} onPick={pick} incognito={incognito} />
-      ))}
-    </div>
+      ).map((item) => {
+        const label = i18n(item.labelKey, item.labelFallback);
+        const preloadSettings = item.action === 'settings' ? preloadSettingsPage : undefined;
+        return (
+          <FoundationMenuItem
+            key={item.action}
+            className={item.danger ? 'sidebar-more-item sidebar-more-item-danger' : 'sidebar-more-item'}
+            role={item.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
+            aria-checked={item.action === 'incognito' ? incognito : undefined}
+            variant={item.danger ? 'destructive' : 'default'}
+            onPointerEnter={preloadSettings}
+            onPointerDown={preloadSettings}
+            onFocus={preloadSettings}
+            onClick={() => pick(item.action)}
+          >
+            <span dangerouslySetInnerHTML={{ __html: item.icon }} />
+            <span>{label}</span>
+          </FoundationMenuItem>
+        );
+      })}
+    </>
   );
 }
 
-export interface MorePopoverHandle {
-  popover: HTMLElement;
-  root: Root;
-  destroy: () => void;
-}
-
-/**
- * Mount the complete More menu into its stable React host. React owns its
- * visibility, placement, dismissal listeners, accessible state, and items.
- */
-export function hydrateMorePopover(): MorePopoverHandle | null {
-  const host = shellHost('moreNavPopoverRoot');
-  if (!host) return null;
-  return { popover: host, ...mountOwnedRoot(host, 'more-popover', <MorePopover />) };
+/** Shared secondary navigation menu, anchored by the visible desktop or phone trigger. */
+export function MorePopover({
+  open,
+  onOpenChange,
+  trigger,
+  spill = false,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger: ReactElement;
+  spill?: boolean;
+}) {
+  return (
+    <DeferredMenu
+      id={POPOVER_ID}
+      open={open}
+      onOpenChange={onOpenChange}
+      above
+      align="end"
+      spill={spill}
+      className="sidebar-more-popover"
+      label={i18n('sidebar.nav.more', 'More')}
+      trigger={trigger}
+    >
+      {({ FoundationMenuItem }) => (
+        <MoreMenuItems FoundationMenuItem={FoundationMenuItem} />
+      )}
+    </DeferredMenu>
+  );
 }
