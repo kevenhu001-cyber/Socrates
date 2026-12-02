@@ -668,10 +668,9 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
    ease-out (tokens.css --ui-duration-overlay / --ui-overlay-enter-scale).
    Before this every surface had its own entrance: dialogs slid 12px over
    200ms (confirm 150ms), and the command palette plus the sidebar "more" /
-   display popovers had none and popped in. The React-anchored menus
-   (sidebar account, session rows), the message overflow popover and the
-   library row/new/filter menus used to pop too; they now share the same
-   entrance so a click never produces an un-animated surface. The composer
+   display popovers had none and popped in. The sidebar More menu now shares
+   the anchored-menu primitive with the React menus (sidebar account, session
+   rows), message overflow and library row/new/filter menus. The composer
    "+" menu keeps its anchored lift. The generation-config menu enters with
    opacity only so model rows hold their coordinates. */
 @keyframes ui-overlay-in {
@@ -704,7 +703,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 }
 
 .confirm-box,
-.sidebar-more-popover,
 .anchored-menu,
 .msg-action-menu {
   animation: ui-overlay-in var(--ui-duration-overlay) var(--ui-ease-out) both;
@@ -802,7 +800,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 .cmd-k-modal[data-state='closing'],
 .usage-modal[data-state='closing'],
 .share-modal[data-state='closing'],
-.sidebar-more-popover[data-state='closing'],
 .display-prefs-popover[data-state='closing'],
 .anchored-menu[data-state='closing'],
 [data-state='closing'].sidebar-account-menu,

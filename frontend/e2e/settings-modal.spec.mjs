@@ -1281,11 +1281,23 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const general = nav.locator('[data-section="general"]');
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
+  expect(await nav.evaluate((node) => Math.round(node.getBoundingClientRect().width))).toBe(188);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
+    'animation-name',
+    'settings-pane-enter',
+  );
   await expect(display).toHaveCSS('border-radius', radius);
   await expect(general).toHaveCSS('border-radius', radius);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await general.click();
+  await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.screenshot({
     path: 'test-results/detail-polish/settings-desktop.png',
     animations: 'disabled',

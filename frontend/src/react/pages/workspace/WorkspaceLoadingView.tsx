@@ -2,6 +2,7 @@ import React from 'react';
 import { Skeleton } from '../../ui/v3/skeleton';
 import { cn } from 'cn';
 import { PageShell } from '../../layout/PageShell';
+import { PageLoadingState } from '../../ui/page/PageLoadingState';
 import { i18n } from './workspaceUi';
 import { getCurrentLang } from '../../../ui/legacyI18n.ts';
 
@@ -190,13 +191,14 @@ export function WorkspaceLoadingView({ page }: Readonly<WorkspaceLoadingViewProp
       eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
       className={`workspace-surface workspace-loading-surface workspace-loading-${page}`}
       ariaBusy
-      ariaLive="polite"
       actions={<SkeletonBlock className="workspace-skeleton-action workspace-skeleton-create" />}
     >
-      {page === 'plugins' && <PluginSkeleton />}
-      {page === 'projects' && <ProjectsSkeleton />}
-      {page === 'library' && <LibrarySkeleton />}
-      {page === 'scheduled' && <ScheduledSkeleton />}
+      <PageLoadingState label={description}>
+        {page === 'plugins' && <PluginSkeleton />}
+        {page === 'projects' && <ProjectsSkeleton />}
+        {page === 'library' && <LibrarySkeleton />}
+        {page === 'scheduled' && <ScheduledSkeleton />}
+      </PageLoadingState>
     </PageShell>
   );
 }

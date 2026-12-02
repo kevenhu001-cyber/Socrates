@@ -255,6 +255,7 @@ test('More keeps secondary settings and Skills reachable', async ({ page }) => {
   const trigger = page.locator('#navMore');
   await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAttribute('aria-controls', 'moreNavPopover');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#moreNavPopover')).toBeVisible();
@@ -277,7 +278,9 @@ test('More menu closes on Escape and outside click', async ({ page }) => {
   await trigger.click();
   await expect(menu).toBeVisible();
   await page.evaluate(() =>
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    document.body.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+    ),
   );
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -438,6 +441,7 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
   await more.click();
   const moreMenu = page.locator('#moreNavPopover');
   await expect(moreMenu).toBeVisible();
+  await expect(more).toHaveAttribute('aria-controls', 'moreNavPopover');
   await expect(moreMenu).toHaveAttribute('aria-labelledby', 'sidebarRailMore');
   const menuBox = await moreMenu.boundingBox();
   expect(menuBox.x).toBeGreaterThanOrEqual(0);
@@ -553,18 +557,19 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   const trigger = page.locator('#navMore');
   const menu = page.locator('#moreNavPopover');
   await trigger.focus();
-  await page.keyboard.press('Enter');
-  await expect(menu).toBeVisible();
   await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
   const items = menu.getByRole('menuitem');
   await expect(items.first()).toBeFocused();
   const incognito = menu.getByRole('menuitemcheckbox', { name: /Incognito chat|无痕/ });
   // Every menu row, including the checked-state action, is reachable by arrows.
   for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowDown');
   await expect(incognito).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('End');
   await expect(items.last()).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(menu).toHaveAttribute('aria-hidden', 'true');
+  await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
 });

@@ -9,16 +9,15 @@ function toast(message: string): void {
 }
 
 export async function loadScheduledTasks(): Promise<void> {
-  if (!useScheduledStore.getState().tasks.length)
-    patchScheduledState({ loading: true, error: null });
+  patchScheduledState({ loading: !useScheduledStore.getState().tasks.length, error: null });
   try {
     const result = (await apiFetch('/api/scheduled-tasks')) as { tasks?: ScheduledTask[] };
     replaceScheduledTasks(result?.tasks || []);
     patchScheduledState({ loading: false, error: null });
   } catch (error) {
-    replaceScheduledTasks([]);
     const status =
       error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
+    if (status === 401) replaceScheduledTasks([]);
     patchScheduledState({
       loading: false,
       error:

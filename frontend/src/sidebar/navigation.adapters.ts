@@ -1,4 +1,4 @@
-import { toggleMorePopover } from './morePopover.ts';
+import { openMorePopover } from './morePopover.ts';
 import { openPromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import {
   mountAdminPage,
@@ -75,7 +75,7 @@ function openAdmin(): void {
 
 function openMore(): void {
   try {
-    toggleMorePopover();
+    openMorePopover();
   } catch (error) {
     reportSwallow(error, 'sidebar/navigation.openMore');
   }

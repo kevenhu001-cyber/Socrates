@@ -37,7 +37,7 @@ ChatGPT 社区 UI Kit 和用户提供的截图是视觉参考，不是 Socrates 
 | 桌面侧栏、顶栏、输入框、对话 | `frontend/src/styles/parity/{sidebar,topbar,composer-unified,transcript}.css` |
 | 手机侧栏与外壳 | `frontend/src/styles/polish/mobile-sidebar.css`、`mobile-shell.css` |
 | 手机目录 | `frontend/src/styles/polish/mobile-directories.css`；参考 [`mobile-reference-2026-10-04.md`](../ref/mobile-reference-2026-10-04.md) 及其后续更新 |
-| 设置 | `frontend/src/react/settings/`、`frontend/src/styles/polish/settings-page.css` |
+| 设置 | `frontend/src/react/settings/`、`frontend/src/styles/features/settings-page.css` |
 | 通用页面与覆盖层 | `frontend/src/react/ui/page/`、`frontend/src/styles/features/page-kit.css`、`frontend/src/styles/features/surfaces.css` |
 
 手机侧栏的快捷导航和账户位于窄栏，项目与对话历史位于抽屉主区。「新聊天」固定在主区底部。手机设置首页的分类可以独立滚动，底部搜索始终可用。打开分类后，返回键会恢复列表位置，并将焦点交还给原分类。

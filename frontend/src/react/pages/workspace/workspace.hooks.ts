@@ -28,15 +28,17 @@ export function useWorkspaceSnapshot(page: WorkspacePage) {
   return useWorkspaceStore(
     useShallow((state) => {
       const loading = state.loadingByPage[page];
+      const error = state.errorByPage[page];
       switch (page) {
         case 'library':
-          return { page, loading, data: state.libraryData };
+          return { page, loading, error, data: state.libraryData };
         case 'projects':
-          return { page, loading, data: state.projectsData };
+          return { page, loading, error, data: state.projectsData };
         case 'plugins':
           return {
             page,
             loading,
+            error,
             data: state.pluginsData,
             configured: state.projectConnectorConfigured,
             openConnectorAvailable: state.openConnectorAvailable,

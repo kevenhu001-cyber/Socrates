@@ -18,10 +18,13 @@ import {
   BUTTONS,
   NAV_GROUPS,
   NAV_ID,
+  navButtonId,
   type NavButtonSpec,
   type NavGroupKey,
 } from './sidebarNav.items';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
+import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
+import { MorePopover } from '../morePopover';
 import { reportSwallow } from '../../util/reportSwallow';
 
 /**
@@ -100,6 +103,7 @@ export function SidebarNav() {
     const navigation = (
       <SidebarNavButton
         key={button.key}
+        id={navButtonId(button.key)}
         item={button}
         active={active === button.key}
         expanded={button.key === 'more' ? moreOpen : undefined}
@@ -115,12 +119,21 @@ export function SidebarNav() {
             getLegacyActions().cmdK.openCmdK();
           } else if (button.key === 'skills') {
             getLegacyActions().navigation.openPromptTemplatesModal();
-          } else {
+          } else if (button.key !== 'more') {
             openNav(button.key);
           }
         }}
       />
     );
+    if (button.key === 'more' && !mobile) {
+      return (
+        <MorePopover
+          open={moreOpen}
+          onOpenChange={setMorePopoverOpen}
+          trigger={navigation}
+        />
+      );
+    }
     if (button.key !== 'projects') return navigation;
     return (
       <div className="sidebar-project-nav" key={button.key}>

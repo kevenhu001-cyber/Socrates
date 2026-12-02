@@ -618,11 +618,6 @@ body[data-app-mode='tutor']
   display: contents;
 }
 
-.sidebar-more-popover[data-open='false'] {
-  visibility: hidden;
-  pointer-events: none;
-}
-
 /* Settings is a standalone page: its own rail replaces the app rail on every
    breakpoint, so the shell column and its resize handle leave the layout. */
 html[data-main-view='settingsPage'] .app-shell .sidebar {

@@ -28,7 +28,7 @@ test('the app exposes the split stylesheet bundle in cascade order', async () =>
     '/src/styles/critical-5.css',
     '/src/styles/polish/press.css',
     '/src/styles/critical-6.css',
-    '/src/styles/polish/settings-page.css',
+    '/src/styles/features/settings-page.css',
     '/src/styles/critical-7.css',
     '/src/styles/themes.css',
   ]);
@@ -36,6 +36,8 @@ test('the app exposes the split stylesheet bundle in cascade order', async () =>
 
 test('retired stylesheet trees stay out of the source and the cascade', async () => {
   const [manifest, html] = await Promise.all([read('src/styles/index.css'), read('index.html')]);
+  await assert.rejects(access(new URL('src/styles/polish/settings-page.css', root)));
+  assert.match(manifest, /\.\.\/features\/settings-page\.css/);
   for (const directory of ['legacy', 'restore']) {
     await assert.rejects(access(new URL(`src/styles/${directory}`, root)));
     assert.ok(!manifest.includes(`/${directory}/`));
@@ -215,7 +217,7 @@ test('converged surfaces keep their canonical stylesheet ownership', async () =>
     read('src/styles/polish/sidebar.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/composer.css'),
-    read('src/styles/polish/settings-page.css'),
+    read('src/styles/features/settings-page.css'),
     read('src/styles/polish/overlays.css'),
     read('src/styles/components/docPreview.css'),
   ]);
