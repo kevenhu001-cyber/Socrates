@@ -436,7 +436,9 @@ test('filtered library empty state is not an upload illustration', async ({ page
 });
 
 test('editing a file name does not open the preview', async ({ page }) => {
-  const file = row(page, 'country_risk_data.csv');
+  const file = page.locator(
+    '.library-row:has(.library-file-icon[aria-label="country_risk_data.csv"])',
+  );
   await file.locator('.library-row-more-btn').click();
   await page.getByRole('menuitem', { name: /Rename/ }).click();
   const editor = file.locator('.library-rename-input');
