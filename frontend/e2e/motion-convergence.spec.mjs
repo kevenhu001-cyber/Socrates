@@ -30,15 +30,18 @@ test('desktop sidebar commits layout once and animates the main surface with tra
     const afterInset = Number.parseFloat(getComputedStyle(main).paddingLeft);
     const sidebarTransition = getComputedStyle(sidebar).transitionDuration;
     const mainTransition = getComputedStyle(main).transitionDuration;
+    const motionStyle = getComputedStyle(main);
+    const spatialToken = motionStyle.getPropertyValue('--ui-duration-spatial').trim();
     const animations = main.getAnimations().map((animation) => ({
       duration: Number(animation.effect?.getTiming().duration || 0),
+      easing: animation.effect?.getTiming().easing,
       keyframes:
         animation.effect instanceof KeyframeEffect
           ? animation.effect.getKeyframes().map((frame) => String(frame.transform || ''))
           : [],
     }));
 
-    return { beforeInset, afterInset, sidebarTransition, mainTransition, animations };
+    return { beforeInset, afterInset, sidebarTransition, mainTransition, spatialToken, animations };
   });
 
   expect(result).not.toBeNull();
@@ -49,7 +52,9 @@ test('desktop sidebar commits layout once and animates the main surface with tra
     animation.keyframes.join(' ').includes('translateX'),
   );
   expect(spatial).toBeTruthy();
+  expect(result.spatialToken).toBe('200ms');
   expect(spatial.duration).toBe(200);
+  expect(spatial.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
 });
 
 test('rapid sidebar reversal preserves the visible position and reduced motion snaps', async ({
