@@ -307,7 +307,7 @@ test('Page Kit and menu component own their shared base presentation', async () 
     read('src/styles/polish/overlays.css'),
   ]);
   for (const selector of [
-    '.app-shell .ui-page-search {',
+    ".ui-page-search[data-slot='label'] {",
     ".app-shell .ui-page-empty[data-slot='empty'] {",
     ".app-shell .ui-page-empty [data-slot='empty-title'] {",
   ]) {
