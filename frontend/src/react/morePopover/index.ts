@@ -1,2 +1,2 @@
-export { hydrateMorePopover } from './MorePopover';
+export { MorePopover } from './MorePopover';
 export type { MorePopoverAction } from './types';

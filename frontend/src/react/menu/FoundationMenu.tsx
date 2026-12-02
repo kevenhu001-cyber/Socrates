@@ -23,7 +23,9 @@ import {
 export interface FoundationMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trigger: ReactElement<ComponentPropsWithRef<'button'>>;
+  trigger: ReactElement;
+  id?: string;
+  labelledByTrigger?: boolean;
   children: ReactNode;
   className: string;
   label?: string;
@@ -43,6 +45,8 @@ export function FoundationMenu({
   open,
   onOpenChange,
   trigger,
+  id,
+  labelledByTrigger,
   children,
   className,
   label,
@@ -63,7 +67,7 @@ export function FoundationMenu({
     previousContent.current = contentKey;
     if (changed && open) focusTarget?.current?.focus({ preventScroll: true });
   }, [contentKey, focusTarget, open]);
-  const triggerId = trigger.props.id || generatedId;
+  const triggerId = (trigger.props as ComponentPropsWithRef<'button'>).id || generatedId;
   const phoneSpill = spill && window.innerWidth <= MENU_PHONE_BREAKPOINT;
   const host = appShellHost();
   return (
@@ -89,10 +93,12 @@ export function FoundationMenu({
             style={{ zIndex: 'var(--ui-z-popover)' }}
           >
             <Menu.Popup
+              id={id}
               finalFocus={finalFocus}
               data-slot="dropdown-menu-content"
               className={cn('anchored-menu', className)}
               aria-label={label}
+              aria-labelledby={labelledByTrigger ? triggerId : undefined}
               style={{ maxHeight: 'var(--available-height)', overflowY: 'auto' }}
               render={(props, state) => (
                 <div
