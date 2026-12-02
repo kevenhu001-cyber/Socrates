@@ -213,7 +213,11 @@ jobs:
       # Geometry/parity checks are useful design feedback, but intentional UI
       # changes should not make an otherwise healthy PR unmergeable.
       - name: Parity geometry advisory
+        # The full 72-scenario matrix is useful on main. Pull requests run the
+        # compact representative matrix; mobile and theme regressions remain
+        # covered by the required browser suites below.
         continue-on-error: true
+        timeout-minutes: 10
         run: |
           node e2e/dist-server.mjs &
           server_pid=$!
@@ -226,7 +230,11 @@ jobs:
             echo "::error::dist-server did not come up on :4173"
             exit 1
           }
-          npm run parity:check
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            npm run parity:check -- --quick
+          else
+            npm run parity:check
+          fi
       - name: Mobile browser UX smoke tests
         id: mobile-ux
         run: npm run test:smoke:mobile
