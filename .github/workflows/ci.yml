@@ -146,7 +146,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The required browser suite runs serially to preserve test isolation.
+    # Allow it to finish and report actual failures rather than cancelling at 60m.
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: frontend
