@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from '../ui/v3/button';
+import { Button, SurfaceButton } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { getLegacyActions } from '../legacy/gateway.ts';
@@ -104,7 +104,7 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                 onOpenChange={setMorePopoverOpen}
                 spill
                 trigger={
-                  <button
+                  <SurfaceButton
                     id={id}
                     type="button"
                     data-slot="button"
@@ -118,7 +118,7 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                     data-i18n-title={item.i18nKey}
                   >
                     <Icon name={item.icon} size={20} />
-                  </button>
+                  </SurfaceButton>
                 }
               />
             );
