@@ -496,8 +496,10 @@ body .composer-tools-menu {
     color: var(--ui-brand-accent);
   }
   .composer-tools-menu .composer-tools-row-title {
-    /* Short labels keep priority over their descriptions. */
-    flex: 0 0 auto;
+    /* Short labels take their natural width; long labels may shrink on
+       narrow visual viewports instead of pushing the check offscreen. */
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 70%;
     color: var(--ui-text-primary);
     font-size: var(--ui-font-size-md);
@@ -509,7 +511,7 @@ body .composer-tools-menu {
   }
   .composer-tools-menu .composer-tools-row-subtitle {
     display: block;
-    flex: 0 1 auto;
+    flex: 0 4 auto;
     min-width: 0;
     color: var(--ui-text-tertiary);
     font-size: var(--ui-font-size-sm);
@@ -520,6 +522,7 @@ body .composer-tools-menu {
     text-overflow: ellipsis;
   }
   .composer-tools-menu .composer-tools-row-arrow {
+    flex-shrink: 0;
     margin-inline-start: auto;
     width: 16px;
     height: 16px;
