@@ -96,6 +96,7 @@ export function FoundationMenu({
               data-slot="dropdown-menu-content"
               className={cn('anchored-menu', className)}
               aria-label={label}
+              aria-labelledby={triggerId}
               style={{ maxHeight: 'var(--available-height)', overflowY: 'auto' }}
               render={(props, state) => (
                 <div
