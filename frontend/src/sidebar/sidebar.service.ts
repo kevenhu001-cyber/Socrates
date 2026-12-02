@@ -8,6 +8,7 @@ import {
 import { DESKTOP_VIEWPORT_MIN_PX, isMobileViewport } from './breakpoints.ts';
 import { renderRecents } from '../session/recentsView';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
+import { prefersReducedMotion } from '../ui/motion/index.ts';
 
 const RECENTS_FILTER_KEY = 'socrates-recents-filter';
 let mainShiftAnimation: Animation | null = null;
@@ -17,14 +18,6 @@ function storedRecentsFilter(): string | null {
     return localStorage.getItem(RECENTS_FILTER_KEY) || null;
   } catch {
     return null;
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-  } catch {
-    return false;
   }
 }
 
