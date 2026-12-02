@@ -9,7 +9,6 @@ import { openNav } from '../../sidebar/navigation.service.ts';
 import type { IconName } from '../icons/iconRegistry';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
-import { toggleMorePopover } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
@@ -115,7 +114,6 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                     data-i18n-aria={item.i18nKey}
                     title={label}
                     data-i18n-title={item.i18nKey}
-                    onClick={toggleMorePopover}
                   >
                     <Icon name={item.icon} size={20} />
                   </Button>
