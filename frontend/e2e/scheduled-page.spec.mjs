@@ -147,4 +147,28 @@ test('scheduled page uses shimmer skeletons while tasks are loading', async ({ p
 
   releaseTasks();
   await expect(page.locator('.scheduled-directory')).toBeVisible();
+  await expect(page.locator('.scheduled-discovery-create')).toBeVisible();
+  await expect(page.locator('.scheduled-recommendation')).toHaveCount(5);
+});
+
+test('scheduled loading failure offers an explicit retry', async ({ page }) => {
+  await mockAuthedApp(page, { lang: 'en' });
+  let available = false;
+  await page.route(/\/api\/(v2\/)?scheduled-tasks(?:\?|$)/, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill({
+      status: available ? 200 : 503,
+      contentType: 'application/json',
+      body: JSON.stringify(available ? { tasks: [] } : { error: 'Unavailable' }),
+    });
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.locator('#navScheduled').click();
+  const retry = page.locator('.scheduled-directory').getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  available = true;
+  await retry.click();
+  await expect(page.locator('.scheduled-discovery-create')).toBeVisible();
+  await expect(retry).toHaveCount(0);
 });
