@@ -1005,6 +1005,23 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
   .settings-page .settings-preference-fields [data-slot='select-trigger'] {
     margin-inline-start: auto;
   }
+
+  /* Continuous mobile preference surface: one outline, internal row dividers.
+     Desktop keeps the existing flat form treatment. */
+  .settings-page [data-settings-group] {
+    gap: 0;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-composer);
+    background: var(--ui-bg-raised);
+  }
+  .settings-page [data-settings-group] > [data-settings-row] {
+    min-width: 0;
+    padding-inline: var(--ui-space-lg);
+    border-bottom-color: var(--ui-border-subtle);
+  }
+  .settings-page [data-settings-group] > [data-settings-row]:last-child {
+    border-bottom: 0;
+  }
 }
 
 @media (max-width: 768px) {
