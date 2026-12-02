@@ -118,7 +118,7 @@ export function SidebarNav() {
             getLegacyActions().cmdK.openCmdK();
           } else if (button.key === 'skills') {
             getLegacyActions().navigation.openPromptTemplatesModal();
-          } else {
+          } else if (button.key !== 'more') {
             openNav(button.key);
           }
         }}
