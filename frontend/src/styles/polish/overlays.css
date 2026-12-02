@@ -704,7 +704,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 }
 
 .confirm-box,
-.sidebar-more-popover,
 .anchored-menu,
 .msg-action-menu {
   animation: ui-overlay-in var(--ui-duration-overlay) var(--ui-ease-out) both;
@@ -802,7 +801,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 .cmd-k-modal[data-state='closing'],
 .usage-modal[data-state='closing'],
 .share-modal[data-state='closing'],
-.sidebar-more-popover[data-state='closing'],
 .display-prefs-popover[data-state='closing'],
 .anchored-menu[data-state='closing'],
 [data-state='closing'].sidebar-account-menu,
