@@ -5,15 +5,48 @@ export function isImportLoadError(error: unknown): boolean {
   );
 }
 
-/** Retry transport/preload failures before replacing an essential surface with
- * recovery UI. Evaluation errors must remain visible rather than run again. */
-export async function retryImport<T>(load: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await load();
-    } catch (error) {
-      if (attempt >= 2 || !isImportLoadError(error)) throw error;
-      await new Promise<void>((resolve) => setTimeout(resolve, attempt === 0 ? 250 : 1000));
+/** Import cannot be aborted by browsers. Bound the caller's wait instead;
+ * late resolution must never invoke a mount after recovery has been shown. */
+export class ImportDeadlineError extends Error {
+  constructor() {
+    super('Module loading timed out');
+    this.name = 'ImportDeadlineError';
+  }
+}
+
+interface RetryImportOptions {
+  timeoutMs?: number;
+  wait?: (milliseconds: number) => Promise<void>;
+}
+
+/** One deadline for the complete retry sequence, not one per attempt.
+ * Evaluation failures and deadlines are never retried automatically. */
+export async function retryImport<T>(
+  load: () => Promise<T>,
+  { timeoutMs = 12000, wait = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) }: RetryImportOptions = {},
+): Promise<T> {
+  let expired = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      expired = true;
+      reject(new ImportDeadlineError());
+    }, timeoutMs);
+  });
+  const attemptLoad = async (): Promise<T> => {
+    for (let attempt = 0; ; attempt++) {
+      if (expired) throw new ImportDeadlineError();
+      try {
+        return await load();
+      } catch (error) {
+        if (expired || attempt >= 2 || !isImportLoadError(error)) throw error;
+        await wait(attempt === 0 ? 250 : 1000);
+      }
     }
+  };
+  try {
+    return await Promise.race([attemptLoad(), deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
