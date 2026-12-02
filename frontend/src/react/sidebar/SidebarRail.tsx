@@ -104,11 +104,9 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                 onOpenChange={setMorePopoverOpen}
                 spill
                 trigger={
-                  <Button
+                  <button
                     id={id}
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
                     className={`sidebar-mobile-rail-btn${moreOpen ? ' is-active' : ''}`}
                     aria-label={label}
                     aria-expanded={moreOpen}
@@ -117,7 +115,7 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                     data-i18n-title={item.i18nKey}
                   >
                     <Icon name={item.icon} size={20} />
-                  </Button>
+                  </button>
                 }
               />
             );
