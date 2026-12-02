@@ -324,10 +324,12 @@ test('mobile conversation home matches the compact dark reference layout', async
 
   /* "Think deeper" is a toggle, so the tools menu gives it the checkable
      menu item role (aria-checked) rather than the plain one. */
+  await menu.locator('.composer-tools-more').click();
   await menu.getByRole('menuitemcheckbox', { name: 'Think deeper' }).click();
   await expect(menu).toBeHidden();
 
   await page.locator('#composerToolsBtn').click();
+  await menu.locator('.composer-tools-more').click();
   const activeThinking = menu.getByRole('menuitemcheckbox', { name: 'Think deeper' });
   await expect(activeThinking).toHaveClass(/is-active/);
   await expect(activeThinking.locator('.composer-tools-active-check')).toBeVisible();
