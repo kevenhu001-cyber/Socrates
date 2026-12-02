@@ -1291,3 +1291,29 @@ test('desktop settings selected category preserves the row geometry', async ({ p
     animations: 'disabled',
   });
 });
+
+test('mobile general preferences use one continuous settings group', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const overlay = page.locator('#settingsPage');
+  await expect(overlay).toBeVisible();
+  await overlay.locator('.settings-nav [data-section="general"]').click();
+  const group = overlay.locator('.settings-general [data-settings-group]').first();
+  await expect(group).toBeVisible();
+  const rows = group.locator(':scope > [data-settings-row]');
+  await expect(rows).toHaveCount(3);
+  const geometry = await group.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const last = element.lastElementChild;
+    return {
+      radius: Number.parseFloat(style.borderTopLeftRadius),
+      border: style.borderTopWidth,
+      overflow: element.scrollWidth - element.clientWidth,
+      lastDivider: last ? getComputedStyle(last).borderBottomWidth : null,
+    };
+  });
+  expect(geometry.radius).toBeGreaterThanOrEqual(24);
+  expect(geometry.border).toBe('1px');
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  expect(geometry.lastDivider).toBe('0px');
+});
