@@ -97,21 +97,21 @@ export function DeferredMenu({
     'aria-controls': props.id,
     'aria-busy': open || undefined,
     onPointerEnter: (event) => {
-      trigger.props.onPointerEnter?.(event);
+      triggerProps.onPointerEnter?.(event);
       preloadMenuRuntime();
     },
     onFocus: (event) => {
-      trigger.props.onFocus?.(event);
+      triggerProps.onFocus?.(event);
       preloadMenuRuntime();
     },
     onClick: (event) => {
-      trigger.props.onClick?.(event);
+      triggerProps.onClick?.(event);
       if (event.defaultPrevented) return;
       setInitialItem('first');
       onOpenChange(!open);
     },
     onKeyDown: (event) => {
-      trigger.props.onKeyDown?.(event);
+      triggerProps.onKeyDown?.(event);
       if (event.defaultPrevented || !['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key))
         return;
       event.preventDefault();
