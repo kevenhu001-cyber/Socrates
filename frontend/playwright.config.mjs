@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const port = 4173;
+const reportFolder = process.env.SOCRATES_PLAYWRIGHT_REPORT || 'playwright-report';
 const smoke =
   /(?:^|[/\\])(?:boot|storage-bootstrap|auth-direct-handlers|chat-send|chat-stop-resend|mount-recovery|sidebar-nav|share-view)\.spec\.mjs$/;
 const visual = /(?:^|[/\\])(?:[^/\\]*-)?(?:visual|reference|palette)(?:-[^/\\]+)?\.spec\.mjs$/;
@@ -29,7 +30,7 @@ export default defineConfig({
   fullyParallel: false, // specs share global module state via the bundled main.js
   workers: 1,
   reporter: process.env.CI
-    ? [['list'], ['html', { outputFolder: process.env.SOCRATES_PLAYWRIGHT_REPORT || 'playwright-report', open: 'never' }]]
+    ? [['list'], ['html', { outputFolder: reportFolder, open: 'never' }]]
     : [['list']],
   timeout: 60_000,
   expect: { timeout: 10_000 },
