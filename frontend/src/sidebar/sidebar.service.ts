@@ -8,11 +8,9 @@ import {
 import { DESKTOP_VIEWPORT_MIN_PX, isMobileViewport } from './breakpoints.ts';
 import { renderRecents } from '../session/recentsView';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
+import { prefersReducedMotion } from '../ui/motion/index.ts';
 
 const RECENTS_FILTER_KEY = 'socrates-recents-filter';
-const SIDEBAR_SPATIAL_DURATION_MS = 200;
-const SIDEBAR_SPATIAL_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
-
 let mainShiftAnimation: Animation | null = null;
 
 function storedRecentsFilter(): string | null {
@@ -20,14 +18,6 @@ function storedRecentsFilter(): string | null {
     return localStorage.getItem(RECENTS_FILTER_KEY) || null;
   } catch {
     return null;
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  try {
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-  } catch {
-    return false;
   }
 }
 
@@ -60,15 +50,20 @@ function animateDesktopSidebarMotion(main: HTMLElement, beforeInset: number): vo
 
   const afterInset = mainSidebarInset(main);
   const deltaX = beforeInset - afterInset;
-  if (Math.abs(deltaX) > 0.5) {
-    mainShiftAnimation = main.animate(
-      [{ transform: `translateX(${deltaX}px)` }, { transform: 'translateX(0)' }],
-      {
-        duration: SIDEBAR_SPATIAL_DURATION_MS,
-        easing: SIDEBAR_SPATIAL_EASING,
-      },
-    );
-  }
+  if (Math.abs(deltaX) <= 0.5) return;
+  const style = getComputedStyle(main);
+  const durationToken = style.getPropertyValue('--ui-duration-spatial').trim();
+  const durationValue = Number.parseFloat(durationToken);
+  const duration = Number.isFinite(durationValue)
+    ? durationValue * (durationToken.endsWith('ms') ? 1 : 1000)
+    : 200;
+  const easing =
+    style.getPropertyValue('--ui-ease-spatial').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)';
+  if (duration <= 0) return;
+  mainShiftAnimation = main.animate(
+    [{ transform: `translateX(${deltaX}px)` }, { transform: 'translateX(0)' }],
+    { duration, easing },
+  );
 }
 
 export function hydrateRecentsFilterState(): void {

@@ -58,12 +58,19 @@ test('rapid page navigation cancels the outgoing pane motion and keeps the final
     window.__socratesLegacy.navigation.openNav('library');
     const library = document.getElementById('libraryPanel');
     const previous = library.getAnimations()[0];
+    const outgoing = previous?.effect?.getKeyframes().map((frame) => frame.transform || null) ?? [];
+    const outgoingDuration = Number(previous?.effect?.getTiming().duration || 0);
     window.__socratesLegacy.navigation.openNav('projects');
     const projects = document.getElementById('spacesPanel');
+    const incoming = projects.getAnimations()[0];
     return {
       oldState: previous?.playState,
       oldAnimations: library.getAnimations().length,
       newAnimations: projects.getAnimations().length,
+      outgoing,
+      outgoingDuration,
+      incoming: incoming?.effect?.getKeyframes().map((frame) => frame.transform || null) ?? [],
+      incomingDuration: Number(incoming?.effect?.getTiming().duration || 0),
       active: document.documentElement.dataset.mainView,
       shellAnimations: document.getElementById('appShell').getAnimations().length,
     };
@@ -74,6 +81,10 @@ test('rapid page navigation cancels the outgoing pane motion and keeps the final
     newAnimations: 1,
     active: 'spacesPanel',
     shellAnimations: 0,
+    outgoing: ['translateY(4px)', 'translateY(0px)'],
+    outgoingDuration: 220,
+    incoming: ['translateY(4px)', 'translateY(0px)'],
+    incomingDuration: 220,
   });
   await expect(page.locator('#spacesPanel')).toBeVisible();
   await expect(page.locator('#libraryPanel')).toBeHidden();

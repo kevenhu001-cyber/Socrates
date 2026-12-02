@@ -549,5 +549,6 @@ test('compact menu supports keyboard navigation and returns focus on Escape', as
   await expect(rows.first()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('#composerToolsMenu')).toBeHidden();
+  await expect(page.locator('#composerToolsMenu')).toHaveAttribute('inert', '');
   await expect(trigger).toBeFocused();
 });

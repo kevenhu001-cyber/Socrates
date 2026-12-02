@@ -152,7 +152,9 @@ function LibraryItemRow({
       </UiButton>
       <div
         className="workspace-row-copy"
-        onClick={() => dispatch.openItem(item.id, item.kind || 'file', itemKey)}
+        onClick={() => {
+          if (!isRenaming) dispatch.openItem(item.id, item.kind || 'file', itemKey);
+        }}
       >
         <LibraryItemName
           isRenaming={isRenaming}

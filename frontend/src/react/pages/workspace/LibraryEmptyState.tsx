@@ -28,6 +28,14 @@ export function LibraryEmptyState({ query, chip, canUpload }: LibraryEmptyStateP
       />
     );
   }
+  if (!canUpload) {
+    return (
+      <PageEmptyState
+        title={i18n('library.noMatch', 'No matching items')}
+        description={i18n('library.emptyFilteredDesc', 'Choose another category or file type.')}
+      />
+    );
+  }
   /* 2026-11-29 ChatGPT 「全部」 reference: a gray section label, then one
      large rounded tile with a preview sheet and a centered caption below it
      (the reference's 「从模板开始」 grammar). Socrates has no templates, so the
