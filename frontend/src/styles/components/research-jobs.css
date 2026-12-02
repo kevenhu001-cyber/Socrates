@@ -119,7 +119,7 @@
   color: var(--ui-text-primary);
 }
 .research-toggle-icon {
-  transition: transform 0.2s ease;
+  transition: transform var(--ui-duration-fast) var(--ui-ease-out);
 }
 .research-toggle-icon.is-expanded {
   transform: rotate(180deg);

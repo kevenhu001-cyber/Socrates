@@ -30,15 +30,18 @@ test('desktop sidebar commits layout once and animates the main surface with tra
     const afterInset = Number.parseFloat(getComputedStyle(main).paddingLeft);
     const sidebarTransition = getComputedStyle(sidebar).transitionDuration;
     const mainTransition = getComputedStyle(main).transitionDuration;
+    const motionStyle = getComputedStyle(main);
+    const spatialToken = motionStyle.getPropertyValue('--ui-duration-spatial').trim();
     const animations = main.getAnimations().map((animation) => ({
       duration: Number(animation.effect?.getTiming().duration || 0),
+      easing: animation.effect?.getTiming().easing,
       keyframes:
         animation.effect instanceof KeyframeEffect
           ? animation.effect.getKeyframes().map((frame) => String(frame.transform || ''))
           : [],
     }));
 
-    return { beforeInset, afterInset, sidebarTransition, mainTransition, animations };
+    return { beforeInset, afterInset, sidebarTransition, mainTransition, spatialToken, animations };
   });
 
   expect(result).not.toBeNull();
@@ -49,7 +52,9 @@ test('desktop sidebar commits layout once and animates the main surface with tra
     animation.keyframes.join(' ').includes('translateX'),
   );
   expect(spatial).toBeTruthy();
+  expect(result.spatialToken).toBe('200ms');
   expect(spatial.duration).toBe(200);
+  expect(spatial.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
 });
 
 test('rapid sidebar reversal preserves the visible position and reduced motion snaps', async ({
@@ -244,4 +249,112 @@ test('agent steps and recording share one primary persistent cue', async ({ page
   expect(reduced).not.toBeNull();
   expect(reduced.agent).toBe('none');
   expect(reduced.voiceHalo).toBe('none');
+});
+
+
+test('intelligent UI motion uses shared tokens and snaps for reduced motion', async ({ page }) => {
+  const normal = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <span class="intui-accordion-icon">▾</span>
+      <div class="intui-accordion-content"></div>
+      <span class="intui-step-circle">1</span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.intui-accordion-icon');
+    const content = fixture.querySelector('.intui-accordion-content');
+    const step = fixture.querySelector('.intui-step-circle');
+    const result = {
+      scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      animation: getComputedStyle(content).animationName,
+      animationDuration: getComputedStyle(content).animationDuration,
+      iconDuration: getComputedStyle(icon).transitionDuration,
+      stepProperties: getComputedStyle(step).transitionProperty.split(',').map((x) => x.trim()),
+    };
+    fixture.remove();
+    return result;
+  });
+  expect(normal.scroll).toBe('smooth');
+  expect(normal.animation).toBe('intui-accordion-down');
+  expect(normal.animationDuration).toBe('0.22s');
+  expect(normal.iconDuration).toBe('0.15s');
+  expect(normal.stepProperties).toEqual(
+    expect.arrayContaining(['background-color', 'border-color', 'color', 'box-shadow']),
+  );
+  expect(normal.stepProperties).not.toContain('all');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reduced = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <span class="intui-accordion-icon">▾</span>
+      <div class="intui-accordion-content"></div>
+      <span class="intui-step-circle">1</span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.intui-accordion-icon');
+    const content = fixture.querySelector('.intui-accordion-content');
+    const step = fixture.querySelector('.intui-step-circle');
+    const result = {
+      scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      animation: getComputedStyle(content).animationName,
+      iconTransition: getComputedStyle(icon).transitionProperty,
+      stepTransition: getComputedStyle(step).transitionProperty,
+    };
+    fixture.remove();
+    return result;
+  });
+  expect(reduced).toEqual({
+    scroll: 'auto',
+    animation: 'none',
+    iconTransition: 'none',
+    stepTransition: 'none',
+  });
+});
+
+
+test('shared icon, visualization and research affordances use semantic motion clocks', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <button class="icon-btn"><svg viewBox="0 0 16 16"></svg></button>
+      <div class="viz"><span class="viz-status"></span></div>
+      <span class="research-toggle-icon"></span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.icon-btn');
+    const glyph = fixture.querySelector('svg');
+    const viz = fixture.querySelector('.viz');
+    const status = fixture.querySelector('.viz-status');
+    const research = fixture.querySelector('.research-toggle-icon');
+    const read = (node) => {
+      const style = getComputedStyle(node);
+      return {
+        properties: style.transitionProperty.split(',').map((value) => value.trim()),
+        durations: style.transitionDuration.split(',').map((value) => value.trim()),
+      };
+    };
+    const value = {
+      icon: read(icon),
+      glyph: read(glyph),
+      viz: read(viz),
+      status: read(status),
+      research: read(research),
+    };
+    fixture.remove();
+    return value;
+  });
+
+  expect(result.icon.properties).toEqual(
+    expect.arrayContaining(['opacity', 'background-color', 'border-color', 'color', 'box-shadow']),
+  );
+  expect(result.icon.properties).not.toContain('all');
+  expect(result.glyph.properties).toContain('transform');
+  expect(result.glyph.durations).toContain('0.22s');
+  expect(result.viz.properties).toEqual(expect.arrayContaining(['background-color', 'border-color']));
+  expect(result.viz.durations).toContain('0.22s');
+  expect(result.status.properties).toContain('opacity');
+  expect(result.status.durations).toContain('0.15s');
+  expect(result.research.properties).toContain('transform');
+  expect(result.research.durations).toContain('0.15s');
 });

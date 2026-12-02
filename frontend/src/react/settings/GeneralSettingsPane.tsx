@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FieldGroup } from '../ui/v3/form';
+import { SettingsGroup } from '../layout/SettingsGroup';
 import { Switch } from '../ui/v3/switch';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
@@ -53,7 +53,7 @@ export function GeneralSettingsPane({
           'These preferences apply immediately and sync to your account.',
         )}
       >
-        <FieldGroup className="settings-preference-fields">
+        <SettingsGroup>
           <PreferenceSelect
             id="settings-appearance"
             label={label('主题', 'Theme')}
@@ -92,10 +92,10 @@ export function GeneralSettingsPane({
               />
             }
           />
-        </FieldGroup>
+        </SettingsGroup>
         <details className="settings-general-more">
           <summary>{label('更多外观与语言选项', 'More appearance and language options')}</summary>
-          <FieldGroup className="settings-preference-fields">
+          <SettingsGroup>
             <PreferenceSelect
               id="settings-theme-style"
               label={label('主题风格', 'Theme style')}
@@ -120,7 +120,7 @@ export function GeneralSettingsPane({
                 setReplyLanguage(next as ReplyLanguage);
               }}
             />
-          </FieldGroup>
+          </SettingsGroup>
         </details>
       </SettingsSection>
     </section>

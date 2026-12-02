@@ -708,3 +708,17 @@ for (const theme of ['light', 'dark']) {
     });
   });
 }
+
+test('empty personal plugin directory offers a route back to public apps', async ({ page }) => {
+  await mockAuthedApp(page, { lang: 'en' });
+  await mockConnectedCatalog(page, [{ ...CONNECTORS[1], connection: null }]);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.locator('#navPlugins').click();
+  await page.getByRole('radio', { name: 'Personal' }).click();
+  const empty = page.locator('.plugin-directory .ui-page-empty');
+  await expect(empty).toContainText('No connected apps yet');
+  await empty.getByRole('button', { name: 'Public' }).click();
+  await expect(page.locator('[data-connector-id="gmail"]')).toBeVisible();
+  await expect(empty).toHaveCount(0);
+});

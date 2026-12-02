@@ -150,9 +150,9 @@ body {
   border-radius: var(--ui-radius-xs);
   color: var(--ui-text-tertiary);
   transition:
-    color 0.18s var(--ease-out),
-    background 0.18s var(--ease-out),
-    transform 0.14s var(--ease-out);
+    color var(--ui-duration-fast) var(--ui-ease-out),
+    background-color var(--ui-duration-fast) var(--ui-ease-out),
+    transform var(--ui-duration-micro) var(--ui-ease-out);
   cursor: pointer;
   border: none;
   background: transparent;
@@ -165,5 +165,5 @@ body {
 .icon-btn svg {
   width: 16px;
   height: calc(var(--ui-control-badge) - 4px);
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform var(--ui-duration-normal) var(--ui-ease-out);
 }

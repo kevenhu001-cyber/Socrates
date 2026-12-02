@@ -7,6 +7,7 @@ import {
   shouldGateForInitialUnauthorized,
   startAuthRequests,
   startCsrfBootstrap,
+  withBootDeadline,
 } from '../src/auth/boot/requests.ts';
 import { selectAuthUrlRoute } from '../src/auth/boot/routeSelector.ts';
 
@@ -148,4 +149,36 @@ test('auth URL routing preserves local-dev and special-route precedence', () => 
     kind: 'continue',
     plainError: null,
   });
+});
+
+test('boot deadline returns completed requests without aborting them', async () => {
+  let signal;
+  const result = await withBootDeadline((value) => {
+    signal = value;
+    return Promise.resolve('ready');
+  }, 100);
+  assert.equal(result, 'ready');
+  assert.equal(signal.aborted, false);
+});
+
+test('boot deadline cancels stalled direct requests and ignores late settlement', async () => {
+  let signal;
+  let complete;
+  const pending = withBootDeadline((value) => {
+    signal = value;
+    return new Promise((resolve) => {
+      complete = resolve;
+    });
+  }, 10);
+  await assert.rejects(pending, (error) => error.status === 0 && error.code === 'BOOT_TIMEOUT');
+  assert.equal(signal.aborted, true);
+  complete('late');
+});
+
+test('boot deadline propagates real authentication errors unchanged', async () => {
+  const unauthorized = Object.assign(new Error('Unauthorized'), { status: 401 });
+  await assert.rejects(
+    withBootDeadline(() => Promise.reject(unauthorized), 100),
+    (error) => error === unauthorized,
+  );
 });
