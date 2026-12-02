@@ -23,6 +23,7 @@ import {
   type NavGroupKey,
 } from './sidebarNav.items';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
+import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 import { reportSwallow } from '../../util/reportSwallow';
 
@@ -128,7 +129,7 @@ export function SidebarNav() {
       return (
         <MorePopover
           open={moreOpen}
-          onOpenChange={(open) => useMorePopoverStore.getState().setOpen(open)}
+          onOpenChange={setMorePopoverOpen}
           trigger={navigation}
         />
       );
