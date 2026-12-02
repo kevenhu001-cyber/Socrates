@@ -668,10 +668,9 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
    ease-out (tokens.css --ui-duration-overlay / --ui-overlay-enter-scale).
    Before this every surface had its own entrance: dialogs slid 12px over
    200ms (confirm 150ms), and the command palette plus the sidebar "more" /
-   display popovers had none and popped in. The React-anchored menus
-   (sidebar account, session rows), the message overflow popover and the
-   library row/new/filter menus used to pop too; they now share the same
-   entrance so a click never produces an un-animated surface. The composer
+   display popovers had none and popped in. The sidebar More menu now shares
+   the anchored-menu primitive with the React menus (sidebar account, session
+   rows), message overflow and library row/new/filter menus. The composer
    "+" menu keeps its anchored lift. The generation-config menu enters with
    opacity only so model rows hold their coordinates. */
 @keyframes ui-overlay-in {
