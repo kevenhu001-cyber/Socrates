@@ -355,32 +355,6 @@
   resize: vertical;
   min-height: 130px;
 }
-.creation-editor .creation-generation {
-  display: flex;
-  gap: 9px;
-  align-items: stretch;
-}
-.creation-editor .creation-generation textarea {
-  flex: 1;
-  min-height: 65px;
-}
-.creation-editor .creation-generation button {
-  align-self: flex-end;
-  min-height: var(--ui-control-desktop);
-  padding: 0 12px;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-pill);
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-surface);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-medium);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.creation-editor .creation-generation button:hover {
-  border-color: var(--ui-border-strong);
-  background: var(--ui-bg-hover);
-}
 .creation-editor footer {
   justify-content: flex-end;
   padding-top: 7px;

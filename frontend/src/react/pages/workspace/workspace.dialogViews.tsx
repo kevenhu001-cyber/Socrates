@@ -163,30 +163,23 @@ export function ProjectFormView({
   );
 }
 
-function TaskFormActions({ editing }: { editing: boolean }) {
+function TaskFormActions() {
   return (
     <DialogActions>
-      {editing ? (
-        <Button
-          type="button"
-          variant="destructive"
-          className="workspace-danger"
-          data-action="delete-task"
-        >
-          {i18n('common.delete', 'Delete')}
-        </Button>
-      ) : (
-        <span />
-      )}
+      <Button
+        type="button"
+        variant="destructive"
+        className="workspace-danger"
+        data-action="delete-task"
+      >
+        {i18n('common.delete', 'Delete')}
+      </Button>
       <span />
       <Button type="button" variant="outline" className="workspace-secondary" data-dialog-close>
         {i18n('common.cancel', 'Cancel')}
       </Button>
       <Button type="submit" className="workspace-primary">
-        {i18n(
-          editing ? 'dialog.task.save' : 'scheduled.createTask',
-          editing ? 'Save task' : 'Create task',
-        )}
+        {i18n('dialog.task.save', 'Save task')}
       </Button>
     </DialogActions>
   );
@@ -194,7 +187,6 @@ function TaskFormActions({ editing }: { editing: boolean }) {
 
 export function ScheduledTaskFormView({
   task,
-  editing,
   projectOptions,
 }: {
   task: {
@@ -204,17 +196,13 @@ export function ScheduledTaskFormView({
     projectId?: string | null;
     frequency?: string | null;
     nextRunAt?: string | number | null;
-  } | null;
-  editing: boolean;
+  };
   projectOptions: Array<{ id: string; name: string }>;
 }) {
   return (
     <>
       <DialogHeader
-        title={i18n(
-          editing ? 'dialog.task.editTitle' : 'dialog.task.newTitle',
-          editing ? 'Edit task' : 'Schedule a task',
-        )}
+        title={i18n('dialog.task.editTitle', 'Edit task')}
         subtitle={i18n('dialog.task.subtitle', 'Choose what should run and when to check back.')}
       />
       <form id="taskForm" className="workspace-form">
@@ -293,7 +281,7 @@ export function ScheduledTaskFormView({
             'Pi Agent scheduled runs work inside the selected project workspace with server-enforced disk limits.',
           )}
         </p>
-        <TaskFormActions editing={editing} />
+        <TaskFormActions />
       </form>
     </>
   );

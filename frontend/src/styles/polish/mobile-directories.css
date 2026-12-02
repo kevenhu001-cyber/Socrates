@@ -121,7 +121,7 @@
     width: 20px;
     height: 20px;
   }
-  .app-shell :is(.plugin-directory-icon-action, .plugin-directory-add-btn)::before {
+  .app-shell :is(.plugin-directory-icon-action, .plugin-directory-search-btn)::before {
     box-shadow: none;
   }
 
@@ -140,15 +140,20 @@
     gap: 0;
     padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);
   }
-  .app-shell .scheduled-discovery > .ui-page-sidebar-toggle {
-    align-self: flex-start;
-    margin-block: 7px;
-    margin-inline-start: calc(-1 * var(--ui-space-xs));
+  .app-shell .scheduled-discovery-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-sm);
+    margin-block: var(--ui-space-xs);
+  }
+  .app-shell .scheduled-discovery-toolbar .scheduled-discovery-create {
+    margin-top: 0;
   }
   .app-shell .scheduled-discovery .scheduled-hero {
     gap: var(--ui-space-xs);
     max-width: none;
-    margin: 28px auto var(--ui-space-lg);
+    margin: var(--ui-space-xl) auto var(--ui-space-xl);
   }
   .app-shell .scheduled-discovery .scheduled-hero-icon {
     margin-bottom: var(--ui-space-md);

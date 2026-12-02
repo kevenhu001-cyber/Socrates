@@ -51,12 +51,12 @@ export function PluginDirectory({
   const phone = useMobileViewport();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<'public' | 'personal'>('public');
+  const [scope, setScope] = useState<'public' | 'connections'>('public');
   const catalog = useMemo(() => dedupePlugins(plugins), [plugins]);
   const visiblePlugins = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return catalog.filter((plugin) => {
-      if (scope === 'personal' && !isPersonal(plugin)) return false;
+      if (scope === 'connections' && !isPersonal(plugin)) return false;
       if (!needle) return true;
       return [
         plugin.name,
@@ -84,8 +84,8 @@ export function PluginDirectory({
   const browse = scope === 'public' && !query.trim();
   const sectionTitle = query.trim()
     ? i18n('plugins.searchResults', 'Search results')
-    : scope === 'personal'
-      ? detailText('Your apps', '我的插件')
+    : scope === 'connections'
+      ? i18n('plugins.connections', 'My connections')
       : detailText('Featured', '精选插件');
   const featuredCount = 6;
   const sections = browse
@@ -157,7 +157,7 @@ export function PluginDirectory({
         className="plugin-directory-tabs"
         items={[
           { value: 'public', label: i18n('plugins.public', 'Public') },
-          { value: 'personal', label: i18n('plugins.personal', 'Personal') },
+          { value: 'connections', label: i18n('plugins.connections', 'My connections') },
         ]}
         value={scope}
         onChange={setScope}
@@ -170,12 +170,12 @@ export function PluginDirectory({
             {visiblePlugins.length === 0 ? (
               <PageEmptyState
                 title={
-                  scope === 'personal' && !query.trim()
+                  scope === 'connections' && !query.trim()
                     ? i18n('plugins.emptyPersonal', 'No connected apps yet')
                     : i18n('plugins.noMatch', 'No matching plugins')
                 }
                 description={
-                  scope === 'personal' && !query.trim()
+                  scope === 'connections' && !query.trim()
                     ? i18n(
                         'plugins.emptyPersonalDesc',
                         'Browse public apps to find one to connect.',
@@ -183,7 +183,7 @@ export function PluginDirectory({
                     : i18n('plugins.tryDifferent', 'Try a different search.')
                 }
                 action={
-                  scope === 'personal' && !query.trim() ? (
+                  scope === 'connections' && !query.trim() ? (
                     <Button type="button" onClick={() => setScope('public')}>
                       {i18n('plugins.public', 'Public')}
                     </Button>
@@ -211,7 +211,7 @@ export function PluginDirectory({
               <InstalledPluginStrip
                 plugins={installedPlugins}
                 onSelect={onSelectPlugin}
-                onShowPersonal={() => setScope('personal')}
+                onShowPersonal={() => setScope('connections')}
               />
             ) : null}
             {!configured && !openConnectorAvailable && plugins.length > 0 ? (

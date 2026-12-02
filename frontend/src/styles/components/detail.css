@@ -99,6 +99,29 @@
   padding: var(--ui-space-lg);
   overflow: auto;
 }
+.detail-body > .composer-context-picker {
+  align-items: stretch;
+  gap: var(--ui-space-md);
+}
+.composer-context-list {
+  display: grid;
+  gap: var(--ui-space-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.composer-context-list:empty {
+  display: none;
+}
+.composer-context-list button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--ui-control-touch);
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .artifact-preview-image {
   display: block;
   width: 100%;

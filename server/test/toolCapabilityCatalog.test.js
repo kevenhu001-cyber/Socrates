@@ -56,6 +56,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'cite_sources',
       'create_document',
       'create_site',
+      'schedule_task',
       'arxiv_search',
     ],
   );
@@ -76,6 +77,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'cite_sources',
       'create_document',
       'create_site',
+      'schedule_task',
       'arxiv_search',
     ],
   );
@@ -86,6 +88,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
   assert.equal(chat.get('workspace_agent').sessionSerial, 'workspace');
   assert.equal(chat.get('initialize_workspace').sessionSerial, 'workspace');
   assert.equal(chat.get('initialize_workspace').pure, false);
+  assert.equal(chat.get('schedule_task').pure, false);
   assert.equal(tutor.get('workspace_agent').pure, false);
   assert.equal(chat.get('render_visualization'), null);
   assert.equal(chat.get('render_intelligent_ui').enabled, true);

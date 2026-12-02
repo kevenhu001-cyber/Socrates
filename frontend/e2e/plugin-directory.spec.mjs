@@ -209,7 +209,7 @@ test('unverified plugin actions cannot launch chat and pending apps are not inst
   await expect(
     page.locator('[data-connector-id="gmail"] .plugin-directory-card-status'),
   ).toHaveText('Awaiting authorization');
-  await page.getByRole('radio', { name: 'Personal' }).click();
+  await page.getByRole('radio', { name: 'My connections' }).click();
   await expect(page.locator('[data-connector-id="gmail"]')).toBeVisible();
   await page.getByRole('button', { name: 'Find plugins' }).click();
   await expect(page.locator('.plugin-directory-search input')).toBeFocused();
@@ -339,7 +339,7 @@ test('plus menu supports connector multi-select and removal', async ({ page }) =
   await expect(menu).toBeHidden();
 });
 
-test('plugin center filters public/personal apps and scheduled templates prefill the form', async ({
+test('plugin center filters connections and scheduled templates open a chat draft', async ({
   page,
 }) => {
   await mockAuthedApp(page, { lang: 'en' });
@@ -365,7 +365,7 @@ test('plugin center filters public/personal apps and scheduled templates prefill
   await appSearch.fill('');
   await expect(page.locator('.plugin-directory-row')).toHaveCount(3);
   const publicScope = page.getByRole('radio', { name: 'Public' });
-  const personalScope = page.getByRole('radio', { name: 'Personal' });
+  const personalScope = page.getByRole('radio', { name: 'My connections' });
   await expect(publicScope).toHaveAttribute('aria-checked', 'true');
   await publicScope.focus();
   await page.keyboard.press('ArrowRight');
@@ -385,20 +385,11 @@ test('plugin center filters public/personal apps and scheduled templates prefill
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   await expect(page.locator('.scheduled-recommendation')).toHaveCount(5);
   await page.locator('.scheduled-recommendation').first().click();
-  await expect(page.locator('#taskForm')).toBeVisible();
-  await expect(page.locator('#taskForm input[name="title"]')).toHaveValue(/daily briefing/i);
-  await expect(page.locator('#taskForm textarea[name="prompt"]')).toHaveValue(/daily briefing/i);
-  const scheduledRequest = page.waitForRequest(
-    (request) =>
-      request.method() === 'POST' && /\/api\/(v2\/)?scheduled-tasks(?:\?|$)/.test(request.url()),
+  await expect(page.locator('#topicSetup')).toBeVisible();
+  await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
+    'Schedule a brief daily planning prompt based on the goals I provide.',
   );
-  await page.locator('#taskForm button[type="submit"]').click();
-  expect((await scheduledRequest).postDataJSON()).toMatchObject({
-    title: expect.stringMatching(/daily briefing/i),
-    prompt: expect.stringMatching(/daily briefing/i),
-    frequency: 'once',
-  });
-  await expect(page.locator('#workspaceDialog')).toBeHidden();
+  await expect(page.locator('#taskForm')).toBeHidden();
 });
 
 test('OpenConnector apps the hosted runtime does not serve yet render disabled', async ({
@@ -756,13 +747,13 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
-test('empty personal plugin directory offers a route back to public apps', async ({ page }) => {
+test('empty connections directory offers a route back to public apps', async ({ page }) => {
   await mockAuthedApp(page, { lang: 'en' });
   await mockConnectedCatalog(page, [{ ...CONNECTORS[1], connection: null }]);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.locator('#navPlugins').click();
-  await page.getByRole('radio', { name: 'Personal' }).click();
+  await page.getByRole('radio', { name: 'My connections' }).click();
   const empty = page.locator('.plugin-directory .ui-page-empty');
   await expect(empty).toContainText('No connected apps yet');
   await empty.getByRole('button', { name: 'Public' }).click();

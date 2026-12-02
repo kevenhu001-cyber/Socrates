@@ -33,19 +33,16 @@ export async function loadScheduledTasks(): Promise<void> {
 }
 
 export async function saveScheduledTask(
-  taskId: string | null,
+  taskId: string,
   body: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await apiFetch(
-      taskId ? '/api/scheduled-tasks/' + encodeURIComponent(taskId) : '/api/scheduled-tasks',
-      {
-        method: taskId ? 'PATCH' : 'POST',
-        body,
-      },
-    );
+    await apiFetch('/api/scheduled-tasks/' + encodeURIComponent(taskId), {
+      method: 'PATCH',
+      body,
+    });
     await loadScheduledTasks();
-    toast(taskId ? 'Task updated' : 'Task scheduled');
+    toast('Task updated');
   } catch {
     toast('Could not save task');
     throw new Error('scheduled-task-save-failed');

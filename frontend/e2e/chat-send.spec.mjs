@@ -8,6 +8,87 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { readHistory } from './_history-reader.mjs';
 import { completeFrame, prepareChatWorkbench, textFrame } from './_chat-workbench.mjs';
 
+test('mobile composer keeps the draft while adding a library file and choosing a project', async ({
+  page,
+}) => {
+  const file = {
+    id: '6f32ce13-4774-4db3-a31a-b8a4bceb3c65',
+    name: 'Notes.pdf',
+    mimeType: 'application/pdf',
+    size: 1024,
+    kind: 'pdf',
+  };
+  const project = { id: '360d05e2-e82a-42e6-a950-2178c264ca68', name: 'Study plan' };
+  const fileDeletes = [];
+  await page.setViewportSize({ width: 390, height: 769 });
+  await mockAuthedApp(page, { lang: 'en' });
+  await page.route(/\/api\/(?:v2\/)?(?:files|projects)(?:[/?]|$)/, (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'DELETE') {
+      fileDeletes.push(path);
+      return route.fulfill({ json: { ok: true } });
+    }
+    return path.endsWith('/projects')
+      ? route.fulfill({ json: { projects: [project] } })
+      : route.fulfill({ json: { files: [file], nextCursor: null } });
+  });
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: textFrame('I have your notes.') + completeFrame(),
+    }),
+  );
+  await page.route(/\/api\/(?:v2\/)?sessions(?:\?|$)/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    return route.fulfill({ json: { id: route.request().postDataJSON().id } });
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const input = page.locator('#composerRoot .rich-composer-editor');
+  const tools = page.locator('#composerToolsBtn');
+  await input.fill('Summarize the notes.');
+
+  await tools.click();
+  await expect(page.getByRole('menuitem', { name: 'Add from library' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Chat in a project' }).click();
+  await page
+    .getByRole('dialog', { name: 'Chat in a project' })
+    .getByRole('button', {
+      name: project.name,
+    })
+    .click();
+  await expect(input).toHaveText('Summarize the notes.');
+  expect(await page.evaluate(() => window.__socratesTestState.session().currentProjectId)).toBe(
+    project.id,
+  );
+
+  const attach = async () => {
+    await tools.click();
+    await page.getByRole('menuitem', { name: 'Add from library' }).click();
+    const picker = page.getByRole('dialog', { name: 'Add from library' });
+    await picker.getByRole('searchbox', { name: 'Search files' }).fill('notes');
+    await picker.getByRole('button', { name: file.name }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Remove attachment' })).toBeVisible();
+  };
+  await attach();
+  await page.getByRole('button', { name: 'Remove attachment' }).click();
+  await attach();
+
+  const savedAttachment = page.waitForRequest((request) => {
+    if (request.method() !== 'POST' || !/\/api\/(?:v2\/)?sessions(?:\?|$)/.test(request.url()))
+      return false;
+    return JSON.stringify(request.postDataJSON()).includes(file.id);
+  });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const submitted = await savedAttachment;
+  expect(submitted.postDataJSON()).toMatchObject({ projectId: project.id });
+  expect(submitted.postData()).toContain('"libraryReference":true');
+  await expect(page.locator('#msgList .msg.assistant').last()).toContainText('I have your notes.');
+  expect(fileDeletes).toEqual([]);
+});
+
 test('a new conversation is saved once before its first model request', async ({ page }) => {
   await mockAuthedApp(page);
   const saves = [];

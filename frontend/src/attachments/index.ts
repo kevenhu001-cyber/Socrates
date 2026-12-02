@@ -1,4 +1,5 @@
 import type { PendingAttachment, UploadOutcome, AddFilesResult, UploadProgress } from './types.ts';
+import type { StoredFile } from '@socrates/contracts';
 /**
  * attachments.js — pending-attachment store for the chat composer.
  *
@@ -186,6 +187,26 @@ export function resetAttachments() {
   _revokeBlobUrls(attachments);
   attachments.length = 0;
   publishAttachmentsState(attachments);
+}
+
+export function addLibraryAttachment(file: StoredFile): string | null {
+  if (attachments.some((attachment) => attachment.fileId === file.id)) {
+    return _t('chat.attach.duplicate', 'Already attached');
+  }
+  if (attachments.length >= MAX_TOTAL_ATTACHMENTS) {
+    return _t('chat.attach.maxReached', `Max ${MAX_TOTAL_ATTACHMENTS} attachments per turn`);
+  }
+  attachments.push({
+    id: shortId(),
+    fileId: file.id,
+    libraryReference: true,
+    kind: file.kind,
+    name: file.name,
+    mime: file.mimeType,
+    size: file.size,
+  });
+  publishAttachmentsState(attachments);
+  return null;
 }
 
 /**
@@ -717,7 +738,7 @@ export function removeAttachment(id: string) {
       reportSwallow(e, 'attachments.removeAttachment.abort'); /* noop */
     }
   }
-  if (entry && entry.fileId && !entry.sent) {
+  if (entry && entry.fileId && !entry.sent && !entry.libraryReference) {
     /* Fire-and-forget — the chip is already gone; a failed delete just
        leaves the row for the usual orphan-adoption path. apiFetch adds
        the /api/v2 prefix, credentials, and CSRF header itself. */

@@ -43,6 +43,7 @@ const LABELS: Record<string, string> = {
   gitee_list_repos: 'Gitee',
   read_attachment: 'Attachment',
   create_site: 'Site',
+  schedule_task: 'Scheduled task',
 };
 
 export function toolLabel(name: string): string {

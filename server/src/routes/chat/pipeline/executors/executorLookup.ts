@@ -25,6 +25,7 @@ import { executeReadAttachment } from './readAttachment.js';
 import { executeSaveMemory } from './saveMemory.js';
 import { executeDocumentTool } from './document.js';
 import { executeCreateSite } from './createSite.js';
+import { executeScheduleTask } from './scheduleTask.js';
 import { executePersonalConnector, executeProjectConnector } from './connectors.js';
 import { executeOpenConnector } from './openConnector.js';
 import { executeGetConnectorSpec, executeSearchConnectors } from './connectorDiscovery.js';
@@ -54,6 +55,7 @@ export function createToolExecutorRegistry(): ToolExecutorRegistry {
     ['cite_sources', executeCiteSources],
     ['create_document', executeDocumentTool],
     ['create_site', executeCreateSite],
+    ['schedule_task', executeScheduleTask],
     ['search_connectors', executeSearchConnectors],
     ['get_connector_spec', executeGetConnectorSpec],
   ]);

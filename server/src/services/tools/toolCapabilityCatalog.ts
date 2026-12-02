@@ -8,6 +8,7 @@ import { READ_ATTACHMENT_TOOL } from '../embeddings/attachmentReader.js';
 import { SAVE_MEMORY_TOOL } from '../memoryTool.js';
 import { DOCUMENT_TOOL } from '../core/planning.js';
 import { CREATE_SITE_TOOL } from '../siteCreation.js';
+import { SCHEDULE_TASK_TOOL } from '../core/scheduledTaskCreation.js';
 import {
   ARXIV_TOOL,
   CONNECTOR_TOOL_NAMES,
@@ -186,6 +187,13 @@ export function createToolRegistry({
       enabled: true,
       pure: false,
       sessionSerial: false,
+    },
+    {
+      name: 'schedule_task',
+      modelDefinition: SCHEDULE_TASK_TOOL,
+      enabled: true,
+      pure: false,
+      sessionSerial: 'scheduled-tasks',
     },
 
     /* Connected-app discovery. The model sees these two small tools instead

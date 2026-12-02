@@ -489,7 +489,7 @@ body .composer-tools-menu {
   }
 
   .composer-tools-menu .composer-tools-row-item {
-    min-height: var(--ui-control-md);
+    min-height: var(--ui-control-touch);
     padding-inline: var(--ui-space-sm);
     border-radius: var(--ui-radius-lg);
     gap: var(--ui-space-md);
@@ -528,9 +528,8 @@ body .composer-tools-menu {
     color: var(--ui-brand-accent);
   }
   .composer-tools-menu .composer-tools-row-title {
-    /* Short labels take their natural width; long labels may shrink on
-       narrow visual viewports instead of pushing the check offscreen. */
-    flex: 0 1 auto;
+    /* Give the action name priority over its supplemental description. */
+    flex: 0 0 auto;
     min-width: 0;
     max-width: 70%;
     color: var(--ui-text-primary);

@@ -359,20 +359,13 @@ type ScheduledTask = ReturnType<typeof useScheduledStore.getState>['tasks'][numb
 
 function bindScheduledTaskForm(
   dialog: HTMLDivElement,
-  task: ScheduledTask | null,
-  editing: boolean,
-  initialPrompt: string,
+  task: ScheduledTask,
   activeProjectId: string,
 ): void {
   const form = dialog.querySelector<HTMLFormElement>('#taskForm');
   if (!form) return;
-  const titleInput = form.elements.namedItem('title') as HTMLInputElement | null;
-  const promptInput = form.elements.namedItem('prompt') as HTMLTextAreaElement | null;
-  if (titleInput) titleInput.value = task?.title || initialPrompt.slice(0, 120);
-  if (promptInput) promptInput.value = task?.prompt || initialPrompt;
-  (form.elements.namedItem('frequency') as HTMLSelectElement).value = task?.frequency || 'once';
   const agentSelect = form.elements.namedItem('agentKind') as HTMLSelectElement;
-  agentSelect.value = task?.agentKind || 'native';
+  agentSelect.value = task.agentKind || 'native';
   (form.elements.namedItem('projectId') as HTMLSelectElement).value = String(activeProjectId);
   const request = apiFetch;
   void request<{ background?: boolean }>('/api/agent-runs/capabilities')
@@ -385,7 +378,7 @@ function bindScheduledTaskForm(
     })
     .catch(() => undefined);
   dialog.querySelector('[data-action="delete-task"]')?.addEventListener('click', () => {
-    if (task) void deleteScheduledTask(task.id, closeWorkspaceDialog);
+    void deleteScheduledTask(task.id, closeWorkspaceDialog);
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -395,11 +388,10 @@ function bindScheduledTaskForm(
     if (nextRunAt) {
       const date = new Date(nextRunAt);
       body.nextRunAt = Number.isNaN(date.getTime()) ? null : date.toISOString();
-    } else if (editing) body.nextRunAt = null;
-    else delete body.nextRunAt;
+    } else body.nextRunAt = null;
     if (!body.projectId) body.projectId = null;
     try {
-      await saveScheduledTask(task?.id || null, body);
+      await saveScheduledTask(task.id, body);
       closeWorkspaceDialog();
     } catch (error) {
       reportEmptyCatch(error, 'empty catch: react/pages/workspace/workspace.dialogs.tsx');
@@ -408,20 +400,18 @@ function bindScheduledTaskForm(
   });
 }
 
-export async function openScheduledTaskForm(taskId?: string, initialPrompt = ''): Promise<void> {
-  const task = taskId
-    ? useScheduledStore.getState().tasks.find((item) => item.id === taskId) || null
-    : null;
-  const editing = Boolean(task);
+export function openScheduledTaskForm(taskId: string): void {
+  const task = useScheduledStore.getState().tasks.find((item) => item.id === taskId);
+  if (!task) return;
   const projectOptions = getCachedProjects().map((project) => ({
     id: String(project.id),
     name: String(project.name),
   }));
-  const activeProjectId = task?.projectId || sessionStore.getState().currentProjectId || '';
+  const activeProjectId = task.projectId || '';
   const dialog = showWorkspaceDialogView(
-    <ScheduledTaskFormView task={task} editing={editing} projectOptions={projectOptions} />,
+    <ScheduledTaskFormView task={task} projectOptions={projectOptions} />,
   );
-  bindScheduledTaskForm(dialog, task, editing, initialPrompt, String(activeProjectId));
+  bindScheduledTaskForm(dialog, task, String(activeProjectId));
 }
 
 function credentialDialog(

@@ -287,6 +287,7 @@ When a request needs connected apps or a native capability not currently listed 
 export function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
   toolNames: string[],
+  clientTimeZone?: unknown,
 ): T[] {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
@@ -303,6 +304,20 @@ export function appendToolRoutingHints<T extends { role: string; content?: unkno
   if (nameSet.has('create_document')) {
     blocks.push(
       '## Structured documents\nUse create_document with {kind: \"plan\"|\"spec\", content: {...}}. For plan content send title, optional goal, and 1-30 ordered steps ({title, detail?, status?: todo|in_progress|done}). For spec content send title, optional summary, 1-40 requirements and optional acceptanceCriteria, constraints, outOfScope. Use the user’s language. Do not add input/arguments wrappers or repeat the resulting card in prose.',
+    );
+  }
+  if (nameSet.has('schedule_task')) {
+    let zone: string | undefined;
+    if (typeof clientTimeZone === 'string' && /^[a-zA-Z0-9_+\-/]{1,80}$/.test(clientTimeZone)) {
+      try {
+        zone = Intl.DateTimeFormat('en', { timeZone: clientTimeZone }).resolvedOptions().timeZone;
+      } catch {
+        // empty-catch: intentional — an unknown client time zone needs clarification in chat.
+      }
+    }
+    blocks.push(
+      `## Scheduled tasks
+The current instant is ${new Date().toISOString()}. ${zone ? `The device time zone is ${zone}.` : 'The device time zone is unknown.'} Use the time zone requested by the user, or the device time zone for local times. Ask in chat if the schedule is ambiguous. Use schedule_task to persist a clear request, with an explicit ISO offset for the first future run. Confirm the true saved time and frequency after success. Results appear in the app. Hourly, daily and weekly recurrence use elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
     );
   }
   if (nameSet.has('read_attachment')) blocks.push(READ_ATTACHMENT_ROUTING_HINT);

@@ -41,6 +41,7 @@ import type { PreparedCall, StreamMessage, ToolResult } from './types.js';
 
 export interface ToolRunnerDeps {
   publicRuntime?: ToolExecutorContext['publicRuntime'];
+  turnId?: string | null;
   req: import('express').Request & { userId?: string; user?: { tier?: string } | null };
   sessionIdFromQuery: string | null;
   projectIdFromBody: string | null;
@@ -69,6 +70,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
     publicRuntime: deps.publicRuntime,
     toolResultArchive,
     req: deps.req,
+    turnId: deps.turnId,
     sessionIdFromQuery: deps.sessionIdFromQuery,
     projectIdFromBody: deps.projectIdFromBody,
     mode: deps.mode,

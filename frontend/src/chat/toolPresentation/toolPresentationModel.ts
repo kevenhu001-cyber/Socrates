@@ -586,7 +586,8 @@ const DONE_STATIC_LABELS = new Map<string, () => RunLabel>([
     () => ({ text: translate('tool.doneInitWorkspace', 'Workspace ready') }),
   ],
   ['create_document', () => ({ text: translate('tool.doneDocument', 'Drafted a document') })],
-  ['create_site', () => ({ text: translate('tool.doneSite', 'Site published') })],
+  ['create_site', () => ({ text: translate('tool.doneSite', 'Site created') })],
+  ['schedule_task', () => ({ text: translate('tool.doneSchedule', 'Task scheduled') })],
 ]);
 
 function doneLabel(call: ToolCallLike): RunLabel {

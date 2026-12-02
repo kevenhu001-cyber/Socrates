@@ -17,7 +17,7 @@ export const CREATE_SITE_TOOL = {
     name: 'create_site',
     description:
       '## What this tool does\n' +
-      "Creates a site artifact from a complete standalone HTML document and publishes it, returning the public/unlisted share URL. The site appears in the user's Sites directory and can be opened via the returned URL.\n\n" +
+      "Creates a site artifact from a complete standalone HTML document. It appears in the user's Sites directory. Publish only when the user asks to share or publish.\n\n" +
       '## When to call\n' +
       '- The user asks you to create, build, or publish a web page or small site.\n' +
       '- The site-creation extension is active and the brief is clear enough to build.\n\n' +
@@ -52,7 +52,7 @@ export const CREATE_SITE_TOOL = {
           type: 'string',
           enum: ['private', 'unlisted', 'public'],
           description:
-            'Publish visibility. "unlisted" (default) gives a share link without directory listing; "public" lists it; "private" saves without a share URL.',
+            'Visibility. "private" (default) saves without a share URL; "unlisted" gives a share link; "public" is for an explicit public publish request.',
         },
       },
       required: ['title', 'source'],
@@ -95,7 +95,7 @@ export async function createAndPublishSite(
     .trim()
     .slice(0, 200_000);
   const visibility =
-    input.visibility === 'public' || input.visibility === 'private' ? input.visibility : 'unlisted';
+    input.visibility === 'public' || input.visibility === 'unlisted' ? input.visibility : 'private';
 
   if (!title) throw Object.assign(new Error('title is required'), { code: 'SITE_TITLE_REQUIRED' });
   if (!source.toLowerCase().includes('<html')) {

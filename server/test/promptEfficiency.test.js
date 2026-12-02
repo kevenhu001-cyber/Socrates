@@ -194,6 +194,7 @@ test('explicit artifact and workspace requests prewarm the matching tool', () =>
     ['帮我修复这个 bug', 'workspace_agent'],
     ['写一份实现计划', 'create_document'],
     ['帮我做一个网站', 'create_site'],
+    ['每天晚上 8 点提醒我复习', 'schedule_task'],
     ['找几篇关于 RAG 的论文', 'arxiv_search'],
     ['找几张猫的图片', 'image_search'],
   ];

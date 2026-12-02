@@ -259,6 +259,10 @@ export function addDeferredCoreTools(
       aliases: ['plan', 'spec', 'document', '计划', '文档', '需求'],
     },
     create_site: { service: 'sites', aliases: ['website', 'html', '网页', '网站'] },
+    schedule_task: {
+      service: 'scheduled tasks',
+      aliases: ['reminder', 'schedule', '定时任务', '提醒'],
+    },
     arxiv_search: { service: 'papers', aliases: ['arxiv', 'paper', 'research', '论文', '文献'] },
   };
   const byTool = new Map(catalog.byTool);

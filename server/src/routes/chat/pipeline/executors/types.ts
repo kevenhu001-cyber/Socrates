@@ -37,6 +37,7 @@ export interface ToolExecutorContext {
     };
   };
   req: Request & { userId?: string; user?: { tier?: string } | null };
+  turnId?: string | null;
   sessionIdFromQuery: string | null;
   projectIdFromBody: string | null;
   mode: string;

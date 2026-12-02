@@ -341,7 +341,8 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         onOpenSession = { id -> resource = null; work = false; val session = ui.sessions.firstOrNull { it.id == id }; if (session?.kind == "exam" || session?.mode == "tutor") { learningId = id; resource = "教学与测验" } else vm.selectSession(com.socrates.android.data.ChatSession(id = id)) },
         onUseFile = { id, name, mime -> resource = null; work = false; vm.useLibraryFile(id, name, mime) },
         onUseProject = { id, title -> if (vm.startBoundChat(id, title)) { resource = null; work = false } },
-        onUseAssistant = { id, title, source -> if (vm.startBoundChat(id, title, assistant = true, source = source)) { resource = null; work = false } }, onStartChat = { prompt ->
+        onUseAssistant = { id, title, source -> if (vm.startBoundChat(id, title, assistant = true, source = source)) { resource = null; work = false } },
+        onDraftChat = { prompt -> if (vm.newChat(prompt)) { resource = null; work = false } }, onStartChat = { prompt ->
         resource = null; work = false; vm.newChat(); vm.send(prompt)
     }) }
     shareSession?.let { id -> SessionShareSheet(id) { shareSession = null } }

@@ -3252,6 +3252,8 @@ paths:
         registry for the current turn. Tool arguments are one JSON object that
         matches the supplied function schema, without an input or arguments
         wrapper. The stream shares the authenticated chat rate-limit bucket.
+        Clients may send an optional IANA `clientTimeZone` to resolve local
+        times when a user requests a scheduled task in chat.
         Instant uses the same provider-specific no-thinking controls as `/api/chat`.
         A successful priority-service fallback emits `preference_fallback`
         before content frames.
@@ -4898,6 +4900,7 @@ components:
         tokenCount: { type: integer, nullable: true }
         attachments:
           type: array
+          description: Message attachments may include a fileId and an optional libraryReference flag. A library reference retains the original file's ownership and lifecycle when saved with a conversation.
           items: { $ref: '#/components/schemas/FileRef' }
         createdAt: { type: string, format: date-time }
         editedAt: { type: string, format: date-time, nullable: true }

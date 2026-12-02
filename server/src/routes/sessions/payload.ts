@@ -56,6 +56,7 @@ export const SessionMessageSchema = z.object({
         name: z.string().max(500),
         mime: z.string().max(200),
         fileId: z.string().max(100).optional(),
+        libraryReference: z.boolean().optional(),
         dataUrl: z.string().max(2_000_000).optional(),
         text: z.string().max(500_000).optional(),
         truncated: z.boolean().optional(),

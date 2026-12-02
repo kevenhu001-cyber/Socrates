@@ -140,7 +140,9 @@ const DOCUMENT_VERB =
 const DOCUMENT_NOUN = /(?:计划|方案|需求文档|文档|规格|spec|plan|document|proposal)/i;
 
 const SITE_VERB = /(?:创建|制作|搭建|生成|建|做|写|build|create|make|generate|code)/i;
-const SITE_NOUN = /(?:网站|网页|website|web\s*page|html|site)/i;
+const SITE_NOUN = /(?:站点|网站|网页|website|web\s*page|html|site)/i;
+const SCHEDULE_INTENT =
+  /(?:定时任务|安排.{0,12}任务|提醒我|到时提醒|每(?:天|日|周|星期|月|小时)|\bschedul(?:e|ed|ing)\b|\bremind me\b|\b(?:daily|weekly|monthly|hourly)\b)/i;
 
 const PAPER_VERB = /(?:找|搜索|查找|检索|查|阅读|读|推荐|search|find|look\s+up|read|recommend)/i;
 const PAPER_NOUN = /(?:论文|文献|paper|literature|arxiv)/i;
@@ -173,6 +175,7 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
     'initialize_workspace',
     'create_document',
     'create_site',
+    'schedule_task',
     'arxiv_search',
   ]);
   const enable = (...names: string[]) => names.forEach((name) => deferred.delete(name));
@@ -201,6 +204,7 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
   }
   if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable('create_document');
   if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable('create_site');
+  if (!definitional && SCHEDULE_INTENT.test(intent)) enable('schedule_task');
   if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable('arxiv_search');
   return deferred;
 }

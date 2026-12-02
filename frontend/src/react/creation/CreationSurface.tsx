@@ -56,7 +56,7 @@ function CreationHeader({
           description={text.sitesDesc}
           actions={
             <Button className="creation-sites-new" onClick={onNew}>
-              {text.create}
+              {text.createSite}
             </Button>
           }
         />
@@ -541,28 +541,21 @@ function AssistantEditor({
 
 function SiteEditor({
   draft,
-  editing,
   busy,
-  generating,
   onDraftChange,
   onClose,
-  onGenerate,
   onPreview,
   onSubmit,
 }: Readonly<{
   draft: EditorDraft;
-  editing: boolean;
   busy: boolean;
-  generating: boolean;
   onDraftChange: (field: EditorField, value: string) => void;
   onClose: () => void;
-  onGenerate: () => void;
   onPreview: () => void;
   onSubmit: (event: SyntheticEvent<HTMLFormElement>) => void;
 }>) {
   const text = currentCopy();
   const titleId = 'creation-site-title';
-  const promptId = 'creation-site-prompt';
   const sourceId = 'creation-site-source';
   const visibilityId = 'creation-site-visibility';
   return (
@@ -572,11 +565,7 @@ function SiteEditor({
         data-editor="sites"
         onSubmit={onSubmit}
       >
-        <EditorHeader
-          title={editing ? text.edit : text.createSite}
-          cancel={text.cancel}
-          onClose={onClose}
-        />
+        <EditorHeader title={text.edit} cancel={text.cancel} onClose={onClose} />
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor={titleId}>{text.name}</FieldLabel>
@@ -589,20 +578,6 @@ function SiteEditor({
               onChange={(event) => onDraftChange('title', event.currentTarget.value)}
             />
           </Field>
-          <div className="creation-generation">
-            <Textarea
-              id={promptId}
-              name="prompt"
-              rows={2}
-              placeholder={text.sitePrompt}
-              aria-label={text.sitePrompt}
-              value={draft.prompt}
-              onChange={(event) => onDraftChange('prompt', event.currentTarget.value)}
-            />
-            <Button variant="outline" type="button" disabled={generating} onClick={onGenerate}>
-              {generating ? text.loading : text.generateSite}
-            </Button>
-          </div>
           <Field>
             <FieldLabel htmlFor={sourceId}>{text.code}</FieldLabel>
             <Textarea
@@ -672,14 +647,9 @@ function CreationSurfaceContent({
     return (
       <SiteEditor
         draft={controller.draft}
-        editing={Boolean(controller.editor.item)}
         busy={controller.busy}
-        generating={controller.generatingSite}
         onDraftChange={controller.setDraftField}
         onClose={controller.closeEditor}
-        onGenerate={() => {
-          void controller.generateSite();
-        }}
         onPreview={controller.previewDraft}
         onSubmit={controller.submitEditorForm}
       />

@@ -172,6 +172,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         citeSources: (args) => turnEvents.citeSources(args, fullText),
       },
       req,
+      turnId,
       sessionIdFromQuery,
       projectIdFromBody,
       mode,
@@ -238,7 +239,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        * system message and invite an unavailable call. */
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
-      let requestMessages = appendToolRoutingHints(workingMessages, activeToolNames);
+      let requestMessages = appendToolRoutingHints(
+        workingMessages,
+        activeToolNames,
+        req.body?.clientTimeZone,
+      );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
        * the model that code_interpreter is callable. The helper inserts

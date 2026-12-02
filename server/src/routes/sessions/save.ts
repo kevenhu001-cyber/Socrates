@@ -517,26 +517,24 @@ export async function saveSession(
            ORDER is unaffected — the client already sends
            createdAt = base + index, so ordering was and remains
            index-ordered. */
-          const upsertRows = dedupedRows.filter(
-            (r) => {
-              if (r.clientId == null) return true;
-              if (priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || '')) return true;
-              return (
-                priorMessageMetadata.get(r.clientId) !==
-                JSON.stringify([
-                  r.role,
-                  r.content,
-                  r.html,
-                  r.type,
-                  r.sources,
-                  r.reasoningContent,
-                  r.turnRuntime,
-                  r.attachments,
-                  r.toolCalls,
-                ])
-              );
-            },
-          );
+          const upsertRows = dedupedRows.filter((r) => {
+            if (r.clientId == null) return true;
+            if (priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || '')) return true;
+            return (
+              priorMessageMetadata.get(r.clientId) !==
+              JSON.stringify([
+                r.role,
+                r.content,
+                r.html,
+                r.type,
+                r.sources,
+                r.reasoningContent,
+                r.turnRuntime,
+                r.attachments,
+                r.toolCalls,
+              ])
+            );
+          });
           /* RETURNING covers both new inserts and
            conflict updates, so a re-save of an existing session
            re-indexes in place. The sessionChunks index is written
@@ -567,7 +565,7 @@ export async function saveSession(
                 role: messages.role,
                 clientId: messages.clientId,
               });
-          /* Metadata-only updates reach RETURNING too. Re-index only new
+            /* Metadata-only updates reach RETURNING too. Re-index only new
            assistant messages or rows whose searchable rawText changed. */
             indexedRows = upserted.filter(
               (r) =>
@@ -590,6 +588,8 @@ export async function saveSession(
           for (const m of persistMsgs) {
             if (!Array.isArray(m.attachments)) continue;
             for (const a of m.attachments) {
+              // Selecting an existing library file does not transfer its lifecycle to this chat.
+              if (a?.libraryReference) continue;
               const fid =
                 a && typeof a === 'object' && typeof a.fileId === 'string' ? a.fileId.trim() : '';
               if (fid && isUuid(fid)) referencedFileIds.add(fid);

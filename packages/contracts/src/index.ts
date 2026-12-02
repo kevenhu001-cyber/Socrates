@@ -98,6 +98,7 @@ export interface Attachment {
   truncated?: boolean;
   size: number;
   fileId?: string;
+  libraryReference?: boolean;
 }
 
 /** GET /api/files row — a durable upload in the user's file library. */
