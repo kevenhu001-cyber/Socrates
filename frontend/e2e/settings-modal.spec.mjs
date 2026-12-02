@@ -1302,18 +1302,25 @@ test('mobile general preferences use one continuous settings group', async ({ pa
   await expect(group).toBeVisible();
   const rows = group.locator(':scope > [data-settings-row]');
   await expect(rows).toHaveCount(3);
-  const geometry = await group.evaluate((element) => {
+  const surface = overlay.locator('.settings-general .settings-section-body').first();
+  const geometry = await surface.evaluate((element) => {
     const style = getComputedStyle(element);
-    const last = element.lastElementChild;
+    const group = element.querySelector('[data-settings-group]');
+    const groupStyle = group ? getComputedStyle(group) : null;
+    const last = group?.lastElementChild;
     return {
-      radius: Number.parseFloat(style.borderTopLeftRadius),
-      border: style.borderTopWidth,
+      radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map((value) => Number.parseFloat(value)),
+      borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      nestedBorder: groupStyle?.borderTopWidth,
+      nestedRadius: groupStyle?.borderTopLeftRadius,
       overflow: element.scrollWidth - element.clientWidth,
       lastDivider: last ? getComputedStyle(last).borderBottomWidth : null,
     };
   });
-  expect(geometry.radius).toBeGreaterThanOrEqual(24);
-  expect(geometry.border).toBe('1px');
+  for (const radius of geometry.radii) expect(radius).toBeGreaterThanOrEqual(24);
+  expect(geometry.borders).toEqual(['1px', '1px', '1px', '1px']);
+  expect(geometry.nestedBorder).toBe('0px');
+  expect(geometry.nestedRadius).toBe('0px');
   expect(geometry.overflow).toBeLessThanOrEqual(1);
   expect(geometry.lastDivider).toBe('0px');
 });
