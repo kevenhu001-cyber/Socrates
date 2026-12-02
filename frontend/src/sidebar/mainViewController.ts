@@ -28,7 +28,7 @@ function animateSurfaceEntrance(host: HTMLElement, previousView?: string, reveal
   const animation = host.animate(
     [
       { opacity: 0, transform: 'translateY(4px)' },
-      { opacity: 1, transform: 'translateY(0)' },
+      { opacity: 1, transform: 'translateY(0px)' },
     ],
     { duration, easing },
   );
