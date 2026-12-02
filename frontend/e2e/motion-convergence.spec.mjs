@@ -250,3 +250,64 @@ test('agent steps and recording share one primary persistent cue', async ({ page
   expect(reduced.agent).toBe('none');
   expect(reduced.voiceHalo).toBe('none');
 });
+
+
+test('intelligent UI motion uses shared tokens and snaps for reduced motion', async ({ page }) => {
+  const normal = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <span class="intui-accordion-icon">▾</span>
+      <div class="intui-accordion-content"></div>
+      <span class="intui-step-circle">1</span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.intui-accordion-icon');
+    const content = fixture.querySelector('.intui-accordion-content');
+    const step = fixture.querySelector('.intui-step-circle');
+    const result = {
+      scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      animation: getComputedStyle(content).animationName,
+      animationDuration: getComputedStyle(content).animationDuration,
+      iconDuration: getComputedStyle(icon).transitionDuration,
+      stepProperties: getComputedStyle(step).transitionProperty.split(',').map((x) => x.trim()),
+    };
+    fixture.remove();
+    return result;
+  });
+  expect(normal.scroll).toBe('smooth');
+  expect(normal.animation).toBe('intui-accordion-down');
+  expect(normal.animationDuration).toBe('0.22s');
+  expect(normal.iconDuration).toBe('0.15s');
+  expect(normal.stepProperties).toEqual(
+    expect.arrayContaining(['background-color', 'border-color', 'color', 'box-shadow']),
+  );
+  expect(normal.stepProperties).not.toContain('all');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reduced = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <span class="intui-accordion-icon">▾</span>
+      <div class="intui-accordion-content"></div>
+      <span class="intui-step-circle">1</span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.intui-accordion-icon');
+    const content = fixture.querySelector('.intui-accordion-content');
+    const step = fixture.querySelector('.intui-step-circle');
+    const result = {
+      scroll: getComputedStyle(document.documentElement).scrollBehavior,
+      animation: getComputedStyle(content).animationName,
+      iconTransition: getComputedStyle(icon).transitionDuration,
+      stepTransition: getComputedStyle(step).transitionDuration,
+    };
+    fixture.remove();
+    return result;
+  });
+  expect(reduced).toEqual({
+    scroll: 'auto',
+    animation: 'none',
+    iconTransition: '0s',
+    stepTransition: '0s',
+  });
+});
