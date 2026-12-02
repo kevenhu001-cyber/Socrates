@@ -1,4 +1,5 @@
 import { restingRect } from '../lib/restingRect';
+import { readMenuViewport } from '../lib/menuViewport';
 
 /* Keep the tools sheet in the visible viewport, anchored to the composer
  * where there is room and tucked away from the keyboard otherwise. */
@@ -119,6 +120,8 @@ export function positionComposerToolsMenu(
   trigger: HTMLElement,
   _mode: 'topic' | 'chat' | null,
 ): void {
+  const viewport = readMenuViewport();
+  if (!viewport) return;
   for (const prop of [
     'top',
     'bottom',
@@ -132,20 +135,11 @@ export function positionComposerToolsMenu(
   ])
     menu.style.removeProperty(prop);
   const rect = restingRect(trigger);
-  const viewport = typeof window !== 'undefined' ? window.visualViewport : null;
-  const viewportTop = viewport ? Math.max(0, viewport.offsetTop || 0) : 0;
-  const viewportBottom = viewport
-    ? viewportTop + viewport.height
-    : typeof window !== 'undefined'
-      ? window.innerHeight
-      : 800;
-  const viewportWidth = viewport
-    ? viewport.width
-    : typeof window !== 'undefined'
-      ? window.innerWidth
-      : 1024;
-  const viewportHeight = viewportBottom - viewportTop;
-  if (viewportWidth <= 768) {
+  const viewportTop = viewport.top;
+  const viewportBottom = viewport.top + viewport.height;
+  const viewportWidth = viewport.width;
+  const viewportHeight = viewport.height;
+  if (viewport.mobile) {
     // The keyboard can shrink the visual viewport without resizing the
     // layout viewport. Keep the sheet inside the visible part of the screen.
     const frame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
@@ -154,7 +148,7 @@ export function positionComposerToolsMenu(
       menu,
       viewportTop,
       viewportBottom,
-      viewport?.offsetLeft ?? 0,
+      viewport.left,
       viewportWidth,
       anchor.top,
       anchor.bottom,
@@ -164,8 +158,8 @@ export function positionComposerToolsMenu(
     return;
   }
 
-  const menuHeightCap = Math.min(380, viewportHeight * 0.55);
-  menu.style.width = '272px';
+  const menuHeightCap = Math.max(0, Math.min(380, viewportHeight * 0.55, viewportHeight - 16));
+  menu.style.width = `${Math.max(0, Math.min(272, viewportWidth - 16))}px`;
   menu.style.maxHeight = `${menuHeightCap}px`;
   menu.style.left = '0px';
   menu.style.top = '0px';
@@ -176,7 +170,7 @@ export function positionComposerToolsMenu(
      in a conversation must clear the composer entirely. */
   const frame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
   const anchor = frame?.getBoundingClientRect() ?? rect;
-  const left = Math.max(8, Math.min(anchor.left, viewportWidth - width - 8));
+  const left = Math.max(viewport.left + 8, Math.min(anchor.left, viewport.left + viewportWidth - width - 8));
   const placement = chooseDesktopMenuPosition(
     menu,
     anchor.top,
