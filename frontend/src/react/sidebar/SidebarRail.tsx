@@ -107,7 +107,10 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
                   <button
                     id={id}
                     type="button"
-                    className={`sidebar-mobile-rail-btn${moreOpen ? ' is-active' : ''}`}
+                    data-slot="button"
+                    data-ui-variant="ghost"
+                    data-ui-size="icon-sm"
+                    className={`sidebar-mobile-rail-btn${moreOpen ? ' is-active' : ''}`
                     aria-label={label}
                     aria-expanded={moreOpen}
                     data-i18n-aria={item.i18nKey}
