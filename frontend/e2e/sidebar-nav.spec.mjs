@@ -565,6 +565,8 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   // Every menu row, including the checked-state action, is reachable by arrows.
   for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowDown');
   await expect(incognito).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('End');
   await expect(items.last()).toBeFocused();
   await page.keyboard.press('Escape');
