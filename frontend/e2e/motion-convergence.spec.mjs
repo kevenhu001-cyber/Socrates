@@ -311,3 +311,50 @@ test('intelligent UI motion uses shared tokens and snaps for reduced motion', as
     stepTransition: 'none',
   });
 });
+
+
+test('shared icon, visualization and research affordances use semantic motion clocks', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const fixture = document.createElement('div');
+    fixture.innerHTML = `
+      <button class="icon-btn"><svg viewBox="0 0 16 16"></svg></button>
+      <div class="viz"><span class="viz-status"></span></div>
+      <span class="research-toggle-icon"></span>
+    `;
+    document.body.append(fixture);
+    const icon = fixture.querySelector('.icon-btn');
+    const glyph = fixture.querySelector('svg');
+    const viz = fixture.querySelector('.viz');
+    const status = fixture.querySelector('.viz-status');
+    const research = fixture.querySelector('.research-toggle-icon');
+    const read = (node) => {
+      const style = getComputedStyle(node);
+      return {
+        properties: style.transitionProperty.split(',').map((value) => value.trim()),
+        durations: style.transitionDuration.split(',').map((value) => value.trim()),
+      };
+    };
+    const value = {
+      icon: read(icon),
+      glyph: read(glyph),
+      viz: read(viz),
+      status: read(status),
+      research: read(research),
+    };
+    fixture.remove();
+    return value;
+  });
+
+  expect(result.icon.properties).toEqual(
+    expect.arrayContaining(['color', 'background-color', 'transform']),
+  );
+  expect(result.icon.properties).not.toContain('all');
+  expect(result.glyph.properties).toContain('transform');
+  expect(result.glyph.durations).toContain('0.22s');
+  expect(result.viz.properties).toEqual(expect.arrayContaining(['background-color', 'border-color']));
+  expect(result.viz.durations).toContain('0.22s');
+  expect(result.status.properties).toContain('opacity');
+  expect(result.status.durations).toContain('0.15s');
+  expect(result.research.properties).toContain('transform');
+  expect(result.research.durations).toContain('0.15s');
+});
