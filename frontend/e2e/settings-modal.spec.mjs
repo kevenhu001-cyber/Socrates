@@ -1241,9 +1241,13 @@ test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ pag
   const body = overlay.locator('.settings-body');
   await expect(nav).toBeVisible();
   await expect(body).toBeHidden();
+  await expect(nav).toHaveCSS('animation-name', 'ui-surface-enter');
   await nav.locator('[data-section="general"]').click();
   await expect(nav).toBeHidden();
   await expect(body).toBeVisible();
+  await expect(body).toHaveCSS('animation-name', 'ui-surface-enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(body).toHaveCSS('animation-name', 'none');
   await expect(overlay.locator('#settingsMobileBack')).toBeVisible();
   await page.setViewportSize({ width: 769, height: 900 });
   await expect(nav).toBeVisible();
@@ -1287,7 +1291,7 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   await expect(display).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
     'animation-name',
-    'settings-pane-enter',
+    'ui-surface-enter',
   );
   await expect(display).toHaveCSS('border-radius', radius);
   await expect(general).toHaveCSS('border-radius', radius);

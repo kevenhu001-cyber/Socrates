@@ -13,6 +13,18 @@
  *   - reduced-motion disables every persistent animation in this policy.
  */
 
+/* Shared short reveal; consumers can keep their own travel distance. */
+@keyframes ui-surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--ui-surface-enter-offset, 3px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Desktop shell: sidebar width and main inset are committed immediately.
    sidebar.service.ts provides the visible 200ms FLIP on `.main`. */
 @media (min-width: 769px) {
