@@ -65,10 +65,8 @@
 }
 
 .sidebar-more-popover {
-  position: fixed;
   min-width: 220px;
   max-width: 260px;
-  z-index: var(--ui-z-menu);
   display: flex;
   flex-direction: column;
   gap: 2px;
