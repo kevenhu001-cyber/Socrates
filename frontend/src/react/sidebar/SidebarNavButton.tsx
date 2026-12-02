@@ -1,3 +1,4 @@
+import type { ComponentPropsWithoutRef, Ref } from 'react';
 import { t as translate } from '../../ui/legacyI18n.ts';
 import { SidebarNavRow } from '@socrates/ui/shell';
 import type { UiGlyphName, TextStyle } from '@socrates/ui/primitives';
@@ -39,24 +40,46 @@ const LABEL_STYLE = {
  * the per-destination order off them, and e2e reads `active` as the
  * selected-state marker.
  */
-export function SidebarNavButton({
-  item,
-  active,
-  expanded,
-  onClick,
-}: {
+type SidebarNavButtonProps = {
+  id?: string;
   item: NavButtonSpec;
   active: boolean;
   expanded?: boolean;
-  onClick: () => void;
-}) {
+  ref?: Ref<HTMLButtonElement>;
+} & Pick<
+  ComponentPropsWithoutRef<'button'>,
+  | 'aria-busy'
+  | 'aria-controls'
+  | 'aria-expanded'
+  | 'aria-haspopup'
+  | 'onClick'
+  | 'onFocus'
+  | 'onKeyDown'
+  | 'onPointerEnter'
+>;
+
+export function SidebarNavButton({
+  id,
+  item,
+  active,
+  expanded,
+  ref,
+  onClick,
+  onPointerEnter,
+  onFocus,
+  onKeyDown,
+  'aria-busy': ariaBusy,
+  'aria-controls': ariaControls,
+  'aria-expanded': ariaExpanded,
+  'aria-haspopup': ariaHaspopup,
+}: SidebarNavButtonProps) {
   const label = i18n(item.i18nKey, item.label);
   // The web renderer selects the verified OpenAI geometry for these keys.
   // The glyph stays 20px; the row owns the larger touch target.
   const glyph = GLYPHS[item.key] ?? 'compose';
   return (
     <SidebarNavRow
-      id={navButtonId(item.key)}
+      id={id ?? navButtonId(item.key)}
       navKey={item.key}
       icon={glyph}
       label={label}
@@ -72,6 +95,17 @@ export function SidebarNavButton({
           ? { expanded: Boolean(expanded), controls: 'moreNavPopover' }
           : undefined
       }
+      ref={ref}
+      buttonProps={{
+        'aria-busy': ariaBusy,
+        'aria-controls': ariaControls,
+        'aria-expanded': ariaExpanded,
+        'aria-haspopup': ariaHaspopup,
+        onClick,
+        onFocus,
+        onKeyDown,
+        onPointerEnter,
+      }}
       backgroundVar="--sidebar-row-bg"
       hostStyle={webClass('sidebar-nav-btn', active && 'active')}
       labelStyle={LABEL_STYLE}
