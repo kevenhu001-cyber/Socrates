@@ -2,6 +2,31 @@ import { apiFetch, makeApiError } from '../../util/api/index.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { isInAuthGraceWindow as getIsInAuthGraceWindow } from '../../app/lifecycle/index.ts';
 
+/** Bound both adopted head requests and direct GETs, including body reads.
+ * A head request cannot be cancelled here; late settlement is ignored.
+ * Direct requests receive an abort signal and stop at the same deadline. */
+export async function withBootDeadline<T>(
+  load: (signal: AbortSignal) => PromiseLike<T>,
+  timeoutMs: number,
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(makeApiError(0, 'Startup request timed out', null, 'BOOT_TIMEOUT', 0));
+        controller.abort();
+      }, timeoutMs);
+    });
+    return await Promise.race([Promise.resolve().then(() => load(controller.signal)), deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+const AUTH_DEADLINE_MS = 8000;
+const OPTIONAL_BOOT_DEADLINE_MS = 2500;
+
 /** The shape index.html's <head> prefetch resolves to. */
 export interface BootPreflightResponse {
   failed?: boolean;
@@ -68,7 +93,12 @@ export interface LazyCsrfBootstrap extends PromiseLike<unknown> {
 export function lazyCsrfBootstrap(preflight: BootPreflight | null): LazyCsrfBootstrap {
   let started: Promise<unknown> | null = null;
   const start = () => {
-    started ||= startCsrfBootstrap(preflight);
+    started ||= withBootDeadline(
+      (signal) =>
+        preflight?.csrf ??
+        fetch('/api/v2/auth/csrf-token', { credentials: 'include', signal }),
+      OPTIONAL_BOOT_DEADLINE_MS,
+    ).catch((error) => reportSwallow(error, 'auth/boot.csrfPreflight'));
     return started;
   };
   return {
@@ -122,23 +152,32 @@ export interface AuthRequests {
 
 /** Start /me and public config requests together after URL-only routes. */
 export function startAuthRequests(preflight: BootPreflight | null): AuthRequests {
-  const meRequest: Promise<unknown> =
-    preflight && preflight.me
-      ? adoptPreflight(preflight.me, '/api/auth/me')
-      : apiFetch('/api/auth/me', { _authEndpoint: true });
+  const meRequest = withBootDeadline(
+    (signal) =>
+      preflight?.me
+        ? adoptPreflight(preflight.me, '/api/auth/me')
+        : apiFetch('/api/auth/me', { _authEndpoint: true, signal }),
+    AUTH_DEADLINE_MS,
+  );
   const settled: Promise<AuthMeResult> = meRequest.then(
     (value) => ({ value }),
     (error) => ({ error }),
   );
 
-  const configRequest: Promise<unknown> =
-    preflight && preflight.config
-      ? Promise.resolve(preflight.config).then((response) =>
-          response && !response.failed && response.json ? response.json : {},
-        )
-      : fetch('/api/v2/config', { credentials: 'include' })
-          .then((response) => response.json())
-          .catch(() => ({}));
+  const configRequest = withBootDeadline(
+    (signal) =>
+      preflight?.config
+        ? preflight.config.then((response) =>
+            response && !response.failed && response.json ? response.json : {},
+          )
+        : fetch('/api/v2/config', { credentials: 'include', signal }).then((response) =>
+            response.ok ? response.json() : {},
+          ),
+    OPTIONAL_BOOT_DEADLINE_MS,
+  ).catch((error) => {
+    reportSwallow(error, 'auth/boot.config.deadline');
+    return {};
+  });
 
   return { meRequest: settled, configRequest };
 }
@@ -165,7 +204,13 @@ export async function retryAuthMe(
   initialMe: AuthMeResult,
   options: RetryAuthMeOptions = {},
 ): Promise<AuthMeOutcome> {
-  const fetchMe = options.fetchMe || (() => apiFetch('/api/auth/me', { _authEndpoint: true }));
+  const fetchMe =
+    options.fetchMe ||
+    (() =>
+      withBootDeadline(
+        (signal) => apiFetch('/api/auth/me', { _authEndpoint: true, signal }),
+        AUTH_DEADLINE_MS,
+      ));
   const isInGraceWindow = options.isInGraceWindow || getIsInAuthGraceWindow;
   const wait =
     options.wait ||
