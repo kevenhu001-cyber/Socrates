@@ -12,7 +12,7 @@
   top: 0;
   bottom: 0;
   transform: translateX(0);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform var(--ui-duration-drawer) var(--ui-ease-out);
 }
 body.sidebar-resizing .sidebar {
   /* `will-change: width` is not a compositable hint; it only asked the
@@ -143,15 +143,15 @@ body.sidebar-resizing {
   height: var(--ui-control-sm);
   padding: 0 10px;
   transition:
-    border-color 0.18s var(--ease-out),
-    background 0.18s var(--ease-out);
+    border-color var(--ui-duration-hover) var(--ui-ease-out),
+    background var(--ui-duration-hover) var(--ui-ease-out);
 }
 .sidebar-search-icon {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
   color: var(--ui-text-tertiary);
-  transition: color 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: color var(--ui-duration-hover) var(--ui-ease-out);
 }
 .sidebar-search:focus-within .sidebar-search-icon {
   color: var(--ui-ink);
@@ -234,7 +234,7 @@ body.sidebar-resizing {
   align-items: center;
   gap: 2px;
   opacity: 0;
-  transition: opacity 0.18s var(--ease-out);
+  transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
   flex-shrink: 0;
   margin-top: 1px;
 }
@@ -416,7 +416,7 @@ body.sidebar-resizing {
   background: var(--ui-text-secondary);
   display: inline-block;
   cursor: help;
-  transition: transform 0.12s ease;
+  transition: transform var(--ui-duration-fast) var(--ui-ease-out);
   overflow: hidden;
   font-size: 0;
   line-height: 0;
