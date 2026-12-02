@@ -139,11 +139,6 @@ function overlayAndModalSpecs(): MountSpec[] {
         import('../../composer/ComposerToolsMenu').then((m) => m.hydrateComposerToolsMenu(host)),
     },
     {
-      hostId: 'moreNavPopoverRoot',
-      label: 'more-popover',
-      mount: () => import('../../morePopover').then((m) => m.hydrateMorePopover()),
-    },
-    {
       hostId: 'shareModalReactRoot',
       label: 'share-modal',
       ensureHost: (doc) => ensureBodyChild(doc, 'shareModalReactRoot'),
