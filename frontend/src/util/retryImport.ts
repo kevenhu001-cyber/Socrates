@@ -16,6 +16,7 @@ export class ImportDeadlineError extends Error {
 
 interface RetryImportOptions {
   timeoutMs?: number;
+  maxAttempts?: number;
   wait?: (milliseconds: number) => Promise<void>;
 }
 
@@ -23,7 +24,11 @@ interface RetryImportOptions {
  * Evaluation failures and deadlines are never retried automatically. */
 export async function retryImport<T>(
   load: () => Promise<T>,
-  { timeoutMs = 12000, wait = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)) }: RetryImportOptions = {},
+  {
+    timeoutMs = 12000,
+    maxAttempts = 3,
+    wait = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  }: RetryImportOptions = {},
 ): Promise<T> {
   let expired = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -39,7 +44,7 @@ export async function retryImport<T>(
       try {
         return await load();
       } catch (error) {
-        if (expired || attempt >= 2 || !isImportLoadError(error)) throw error;
+        if (expired || attempt + 1 >= maxAttempts || !isImportLoadError(error)) throw error;
         await wait(attempt === 0 ? 250 : 1000);
       }
     }
