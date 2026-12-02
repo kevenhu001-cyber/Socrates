@@ -282,9 +282,14 @@ type SidebarNavTriggerProps = Pick<
   | 'aria-expanded'
   | 'aria-haspopup'
   | 'onClick'
+  | 'onBlur'
   | 'onFocus'
   | 'onKeyDown'
+  | 'onPointerCancel'
+  | 'onPointerDown'
   | 'onPointerEnter'
+  | 'onPointerLeave'
+  | 'onPointerUp'
 >;
 
 export interface SidebarNavRowProps {
@@ -365,13 +370,33 @@ export function SidebarNavRow({
       {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
       {...handlers}
       onClick={buttonProps?.onClick ?? onPress}
+      onPointerDown={(event) => {
+        handlers.onPointerDown();
+        buttonProps?.onPointerDown?.(event);
+      }}
+      onPointerUp={(event) => {
+        handlers.onPointerUp();
+        buttonProps?.onPointerUp?.(event);
+      }}
+      onPointerCancel={(event) => {
+        handlers.onPointerCancel();
+        buttonProps?.onPointerCancel?.(event);
+      }}
       onPointerEnter={(event) => {
         handlers.onPointerEnter();
         buttonProps?.onPointerEnter?.(event);
       }}
+      onPointerLeave={(event) => {
+        handlers.onPointerLeave();
+        buttonProps?.onPointerLeave?.(event);
+      }}
       onFocus={(event) => {
         handlers.onFocus(event);
         buttonProps?.onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        handlers.onBlur();
+        buttonProps?.onBlur?.(event);
       }}
       onKeyDown={buttonProps?.onKeyDown}
       className={domClassName(hostStyle)}
