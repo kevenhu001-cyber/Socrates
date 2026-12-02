@@ -27,10 +27,14 @@ export function menuViewportGeometry(
     width <= 0 ||
     height < MIN_STABLE_VISUAL_HEIGHT ||
     layoutHeight <= 0
-  ) return null;
+  ) {
+    return null;
+  }
+  const left = visual?.offsetLeft ?? 0;
+  const top = visual?.offsetTop ?? 0;
   return {
-    left: Math.max(0, Number(visual?.offsetLeft) || 0),
-    top: Math.max(0, Number(visual?.offsetTop) || 0),
+    left: Number.isFinite(left) ? Math.max(0, left) : 0,
+    top: Number.isFinite(top) ? Math.max(0, top) : 0,
     width,
     height,
     layoutHeight,
