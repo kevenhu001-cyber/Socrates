@@ -28,7 +28,7 @@ test('the app exposes the split stylesheet bundle in cascade order', async () =>
     '/src/styles/critical-5.css',
     '/src/styles/polish/press.css',
     '/src/styles/critical-6.css',
-    '/src/styles/polish/settings-page.css',
+    '/src/styles/features/settings-page.css',
     '/src/styles/critical-7.css',
     '/src/styles/themes.css',
   ]);
@@ -215,7 +215,7 @@ test('converged surfaces keep their canonical stylesheet ownership', async () =>
     read('src/styles/polish/sidebar.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/composer.css'),
-    read('src/styles/polish/settings-page.css'),
+    read('src/styles/features/settings-page.css'),
     read('src/styles/polish/overlays.css'),
     read('src/styles/components/docPreview.css'),
   ]);
