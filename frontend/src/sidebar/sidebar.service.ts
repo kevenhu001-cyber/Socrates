@@ -64,7 +64,8 @@ function animateDesktopSidebarMotion(main: HTMLElement, beforeInset: number): vo
   const duration = Number.isFinite(durationValue)
     ? durationValue * (durationToken.endsWith('ms') ? 1 : 1000)
     : 200;
-  const easing = style.getPropertyValue('--ui-ease-spatial').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const easing =
+    style.getPropertyValue('--ui-ease-spatial').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)';
   if (duration <= 0) return;
   mainShiftAnimation = main.animate(
     [{ transform: `translateX(${deltaX}px)` }, { transform: 'translateX(0)' }],
