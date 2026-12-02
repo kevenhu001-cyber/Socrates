@@ -224,7 +224,6 @@ export function SidebarIconAction({
   const { pressed, hovered, handlers } = usePressFeedback();
   return (
     <button
-      ref={ref}
       type="button"
       id={id}
       role="button"
@@ -353,6 +352,7 @@ export function SidebarNavRow({
 
   return (
     <button
+      ref={ref}
       type="button"
       id={id}
       role="button"
@@ -362,6 +362,8 @@ export function SidebarNavRow({
       aria-expanded={buttonProps?.['aria-expanded'] ?? (menu ? menu.expanded : undefined)}
       aria-controls={buttonProps?.['aria-controls'] ?? menu?.controls}
       aria-busy={buttonProps?.['aria-busy']}
+      {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
+      {...handlers}
       onClick={buttonProps?.onClick ?? onPress}
       onPointerEnter={(event) => {
         handlers.onPointerEnter(event);
@@ -372,8 +374,6 @@ export function SidebarNavRow({
         buttonProps?.onFocus?.(event);
       }}
       onKeyDown={buttonProps?.onKeyDown}
-      {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
-      {...handlers}
       className={domClassName(hostStyle)}
       style={domStyle([
         styles.row,
