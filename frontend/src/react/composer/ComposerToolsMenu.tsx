@@ -221,6 +221,7 @@ function ComposerToolsMenu() {
         role="menu"
         aria-label={heading}
         aria-hidden={!snapshot.isOpen}
+        inert={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >
         {!phone || more ? (
