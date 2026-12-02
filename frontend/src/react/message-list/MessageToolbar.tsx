@@ -81,6 +81,7 @@ interface MessageToolbarProps {
   role: 'user' | 'assistant';
   onEdit?: () => void;
   pending?: boolean;
+  compactTrigger?: boolean;
   /** True for the newest row in the transcript — the one that keeps its
    *  full action row on touch, where there is no hover to reveal the rest. */
   isLatest?: boolean;
@@ -94,7 +95,7 @@ interface MessageToolbarActionsProps {
   liked: boolean;
   onCopy: () => void;
   onThumbsUp: () => void;
-  /** Historical rows expose their actions through the context menu. */
+  /** Historical rows and compact phone prompts use the overflow menu. */
   compact: boolean;
   contextMenu?: MessageContextMenu;
 }
@@ -211,9 +212,6 @@ function MessageToolbarActions({
       </ToolButton>
       {role === 'user' && (
         <>
-          {/* 2026-11-26 reference: copy · share · edit under the bubble.
-              Delete stays on desktop rows; phones reach it from the
-              long-press context menu. */}
           <ToolButton
             label={i18n('message.share', 'Share conversation')}
             onClick={() => callbacks.onShare?.()}
@@ -279,6 +277,7 @@ function MessageToolbar({
   role,
   onEdit,
   pending = false,
+  compactTrigger = false,
   isLatest,
   contextMenu,
 }: MessageToolbarProps): React.ReactElement | null {
@@ -330,7 +329,7 @@ function MessageToolbar({
     Array.isArray(branchInfo.variants) &&
     branchInfo.variants.length > 1
   );
-  const compact = Boolean(contextMenu);
+  const compact = compactTrigger || Boolean(contextMenu);
 
   return (
     <div

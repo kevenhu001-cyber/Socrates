@@ -3,6 +3,7 @@ import { memo, useRef, useState, useSyncExternalStore, type RefObject } from 're
 import type { ChatMessage } from '../types/domain';
 import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
 import { useMessageContextMenu } from './useMessageContextMenu';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { TutorMessageActions } from './TutorMessageActions';
 import { MessageToolbar } from './MessageToolbar';
 import { MessageAttachments } from './MessageAttachments';
@@ -256,7 +257,9 @@ function MessageItemBase({
      toolbar and cursor transition without replacing the message body. */
   const declarative = usesDeclarativeBody(role);
   const onEdit = userEditHandler(role, setEditing);
-  const isDesktopHover = useHoverCapable();
+  const hasHover = useHoverCapable();
+  const phone = useMobileViewport();
+  const isDesktopHover = hasHover && !phone;
   const visibility = messageRowVisibility(
     role,
     presentation.showToolbar,
@@ -324,6 +327,7 @@ function MessageItemBase({
           message={message}
           role={toolbarRole(role)}
           pending={isLive}
+          compactTrigger={phone && role === 'user'}
           isLatest={Boolean(isLatestOfRole)}
           onEdit={onEdit}
         />

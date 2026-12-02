@@ -43,6 +43,8 @@ export interface ComposerMicControl {
   showTimer?: boolean;
   /** Non-secure contexts cannot open the microphone. */
   disabled?: boolean;
+  /** The idle landing promotes the real mic, never a second voice shortcut. */
+  emphasized?: boolean;
   onPress: () => void;
 }
 
@@ -54,6 +56,8 @@ export interface ComposerPrimaryControl {
   ready: boolean;
   /** Short beat after a submit, before the stream starts. */
   sending: boolean;
+  /** The phone landing can hide an inactive send action. */
+  hideWhenDisabled?: boolean;
   onPress: () => void;
   /** Empty-draft voice affordance (2026-11-26 phone reference): with nothing
    *  to send and no turn streaming, the action disc shows a waveform and
@@ -173,6 +177,7 @@ export function ComposerControls({
   const voiceDisc = !stop && !primary.ready && primary.voice ? primary.voice : null;
   const enabled = stop || primary.ready || voiceDisc !== null;
   const primaryDisabled = !enabled;
+  const micFilled = mic.phase === 'recording' || Boolean(mic.emphasized && !mic.disabled);
   const leading = part !== 'trailing';
   const trailing = part !== 'leading';
   return (
@@ -309,7 +314,7 @@ export function ComposerControls({
               i18nKey={mic.i18nKey}
               pressed={mic.listening}
               voicePhase={mic.phase}
-              filled={mic.phase === 'recording'}
+              filled={micFilled}
               disabled={mic.disabled}
               onPress={mic.onPress}
             >
@@ -317,7 +322,7 @@ export function ComposerControls({
                 name="mic"
                 size={20}
                 color={
-                  mic.phase === 'recording'
+                  micFilled
                     ? colors.onAction
                     : mic.disabled
                       ? colors.inkTertiary
@@ -345,7 +350,7 @@ export function ComposerControls({
               voice: voiceDisc ? 'true' : 'false',
             })}
             style={{
-              display: 'flex',
+              display: primaryDisabled && primary.hideWhenDisabled ? 'none' : 'flex',
               width: 'var(--ui-composer-disc, 36px)',
               height: 'var(--ui-composer-disc, 36px)',
               /* No margin shorthand here: the phone rail widens the gap

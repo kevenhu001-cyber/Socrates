@@ -190,7 +190,9 @@ test('a fast touch tap keeps the pressed state visible for more than a frame', a
 test.describe('phone header', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test('find and share remain anchored through touch and overlay changes', async ({ page }) => {
+  test('the conversation menu stays anchored while opening search and sharing', async ({
+    page,
+  }) => {
     await boot(page);
     await page.evaluate(() => {
       window.__socratesTestState.patch({
@@ -199,14 +201,15 @@ test.describe('phone header', () => {
       window.__testActivateMainView('chatView');
     });
     const header = page.locator('#topBar');
-    const find = page.locator('#findBtn');
-    const share = page.locator('#shareBtn');
-    await expect(find).toBeVisible();
-    await expect(share).toBeVisible();
-    const before = [await find.boundingBox(), await share.boundingBox()];
-    const boxes = async () => [await find.boundingBox(), await share.boundingBox()];
+    const more = page.locator('#mobileConversationMore');
+    await expect(more).toBeVisible();
+    await expect(page.locator('#findBtn')).toBeHidden();
+    await expect(page.locator('#shareBtn')).toBeHidden();
+    const before = await more.boundingBox();
+    const boxes = () => more.boundingBox();
 
-    await find.tap();
+    await more.tap();
+    await page.getByRole('menuitem', { name: 'Find in conversation' }).tap();
     const bar = page.locator('#findBar');
     const input = bar.getByRole('textbox');
     await expect(input).toBeFocused();
@@ -221,7 +224,8 @@ test.describe('phone header', () => {
     await expect(bar).toBeHidden();
     expect(await boxes()).toEqual(before);
 
-    await share.tap();
+    await more.tap();
+    await page.getByRole('menuitem', { name: 'Share this conversation' }).tap();
     await expect(page.locator('#shareOverlay')).toBeVisible();
     expect(await boxes()).toEqual(before);
     await page.locator('#shareOverlay .share-close').tap();
