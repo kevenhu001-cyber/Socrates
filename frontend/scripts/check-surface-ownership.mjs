@@ -129,7 +129,7 @@ for (const file of walk(STYLES)) {
       )
     ) {
       problems.push(
-        `${rel}:${rule.source?.start?.line ?? '?'} settings rules belong in polish/settings-page.css`,
+        `${rel}:${rule.source?.start?.line ?? '?'} settings rules belong in features/settings-page.css`,
       );
     }
     for (const surface of migratedSurfaces) {
