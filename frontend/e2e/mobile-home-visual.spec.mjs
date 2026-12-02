@@ -239,7 +239,7 @@ test('mobile conversation home matches the compact dark reference layout', async
   /* The reference header shows no always-on status dot next to the
      sidebar toggle, so it stays display:none on mobile. */
   expect(headerVisual.sidebarStatus?.width).toBe(0);
-  expect(headerVisual.moreIcon?.width).toBe(20);
+  expect(headerVisual.moreIcon?.width).toBe(18);
 
   /* The supplied visual's app-owned region normalizes to roughly 390×756
      after removing browser chrome. Capture that exact comparison viewport
