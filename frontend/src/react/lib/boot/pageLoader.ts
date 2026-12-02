@@ -1,6 +1,7 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import { t } from '../../../i18n/index';
 import { reportSwallow } from '../../../util/reportSwallow';
+import { retryImport } from '../../../util/retryImport';
 import { hasOwnedRoot } from './ownedRoot';
 
 type PageMount = (host: HTMLElement) => void;
@@ -45,7 +46,7 @@ export function loadPage(
       host.setAttribute('aria-busy', 'true');
     }
     current.pending = Promise.resolve()
-      .then(load)
+      .then(() => retryImport(load))
       .then((mount) => {
         if (!isCurrentHost()) return false;
         mount(host);

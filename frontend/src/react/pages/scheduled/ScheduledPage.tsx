@@ -7,7 +7,12 @@ import { useMemo, useState } from 'react';
 
 import { useScheduledStore } from './scheduled.store';
 import { openScheduledTaskForm } from '../workspace/workspace.dialogs';
-import { deleteScheduledTask, runScheduledTask, toggleScheduledTask } from './scheduled.service';
+import {
+  deleteScheduledTask,
+  loadScheduledTasks,
+  runScheduledTask,
+  toggleScheduledTask,
+} from './scheduled.service';
 import { ScheduledEmptyState } from './ScheduledEmptyState';
 import { ScheduledRecommendations } from './ScheduledRecommendations';
 import { ScheduledTaskList } from './ScheduledTaskList';
@@ -27,11 +32,13 @@ function ScheduledDiscoveryView({
   title,
   description,
   onSelectTemplate,
+  onCreate,
 }: Readonly<{
   phone: boolean;
   title: string;
   description: string;
   onSelectTemplate: (prompt: string) => void;
+  onCreate: () => void;
 }>) {
   return (
     <PageFrame
@@ -47,6 +54,10 @@ function ScheduledDiscoveryView({
           {title}
         </h1>
         <p className="scheduled-hero-subtitle">{description}</p>
+        <Button type="button" className="scheduled-discovery-create" onClick={onCreate}>
+          <Plus aria-hidden="true" />
+          {scheduledText('scheduled.createTask', 'Create task')}
+        </Button>
       </div>
       <ScheduledRecommendations showHeading={false} onSelect={onSelectTemplate} />
     </PageFrame>
@@ -87,6 +98,9 @@ export function ScheduledPage() {
         className="scheduled-directory"
       >
         <Alert color="danger" variant="soft" description={snap.error} className="scheduled-empty" />
+        <Button type="button" variant="outline" onClick={() => void loadScheduledTasks()}>
+          {scheduledText('common.retry', 'Retry')}
+        </Button>
       </PageShell>
     );
   }
@@ -101,6 +115,7 @@ export function ScheduledPage() {
         title={title}
         description={description}
         onSelectTemplate={(prompt) => createTask(prompt)}
+        onCreate={() => createTask()}
       />
     );
   }

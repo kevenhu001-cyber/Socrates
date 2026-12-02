@@ -62,6 +62,20 @@
   }
 }
 
+/* Sidebar shelf disclosure should also respect the system motion setting. */
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .sidebar-nav-group-body,
+  .app-shell .sidebar-nav-group-label svg {
+    transition: none;
+  }
+  @starting-style {
+    .app-shell .sidebar-nav-group-body {
+      opacity: 1;
+      translate: none;
+    }
+  }
+}
+
 /* Stateful primitives keep the same node during exit. Transitions reverse
    from the current visual progress; endpoint keyframes used to flash fully
    opaque when an opening menu was dismissed before its entrance finished. */

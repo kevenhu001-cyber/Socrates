@@ -114,6 +114,10 @@ for (const file of selected) {
           DOTENV_CONFIG_PATH: devNull,
           NODE_ENV: 'test',
           SESSION_SECRET: sessionSecret,
+          // Keep the pg pool below PGliteSocketServer's 12-client ceiling.
+          // The lockout integration suite still submits 20 concurrent writes;
+          // excess work is queued by pg instead of opening unsupported sockets.
+          DB_POOL_MAX: '10',
         },
       },
     );
