@@ -131,7 +131,7 @@ npm install @openai/apps-sdk-ui
 
 ### 5.1.1 菜单与锚定浮层交互契约
 
-所有由按钮触发的菜单统一经过 `DeferredMenu` / `FoundationMenu`：
+所有通用锚定菜单统一经过 `DeferredMenu` / `FoundationMenu`：
 
 - Base UI 负责菜单语义、键盘导航、焦点管理、Escape / 外部指针关闭与视口碰撞定位；Socrates 负责表面样式和动效。
 - 触发器必须是可聚焦的原生按钮，并公开 `aria-haspopup`、`aria-expanded` 和 `aria-controls`。
