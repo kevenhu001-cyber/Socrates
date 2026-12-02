@@ -9,6 +9,7 @@ import { openNav } from '../../sidebar/navigation.service.ts';
 import type { IconName } from '../icons/iconRegistry';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
+import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
@@ -100,7 +101,7 @@ export function SidebarRail({ account }: Readonly<{ account: ReactNode }>) {
               <MorePopover
                 key={item.key}
                 open={moreOpen}
-                onOpenChange={(open) => useMorePopoverStore.getState().setOpen(open)}
+                onOpenChange={setMorePopoverOpen}
                 spill
                 trigger={
                   <Button
