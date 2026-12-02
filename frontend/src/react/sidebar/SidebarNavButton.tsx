@@ -53,9 +53,14 @@ type SidebarNavButtonProps = {
   | 'aria-expanded'
   | 'aria-haspopup'
   | 'onClick'
+  | 'onBlur'
   | 'onFocus'
   | 'onKeyDown'
+  | 'onPointerCancel'
+  | 'onPointerDown'
   | 'onPointerEnter'
+  | 'onPointerLeave'
+  | 'onPointerUp'
 >;
 
 export function SidebarNavButton({
@@ -66,7 +71,12 @@ export function SidebarNavButton({
   ref,
   onClick,
   onPointerEnter,
+  onPointerDown,
+  onPointerUp,
+  onPointerCancel,
+  onPointerLeave,
   onFocus,
+  onBlur,
   onKeyDown,
   'aria-busy': ariaBusy,
   'aria-controls': ariaControls,
@@ -102,9 +112,14 @@ export function SidebarNavButton({
         'aria-expanded': ariaExpanded,
         'aria-haspopup': ariaHaspopup,
         onClick,
-        onFocus,
-        onKeyDown,
+        onPointerDown,
+        onPointerUp,
+        onPointerCancel,
         onPointerEnter,
+        onPointerLeave,
+        onFocus,
+        onBlur,
+        onKeyDown,
       }}
       backgroundVar="--sidebar-row-bg"
       hostStyle={webClass('sidebar-nav-btn', active && 'active')}
