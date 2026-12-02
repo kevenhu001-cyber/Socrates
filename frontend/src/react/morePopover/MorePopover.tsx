@@ -143,6 +143,7 @@ export function MorePopover({
   return (
     <DeferredMenu
       id={POPOVER_ID}
+      labelledByTrigger
       open={open}
       onOpenChange={onOpenChange}
       above
