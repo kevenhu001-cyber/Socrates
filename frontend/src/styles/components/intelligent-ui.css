@@ -1673,7 +1673,7 @@
 .intui-accordion-trigger:hover {
   background: var(--ui-bg-hover, rgba(0, 0, 0, 0.03));
 }
- .intui-accordion-icon {
+.intui-accordion-icon {
   font-size: var(--ui-font-size-xxs);
   color: var(--ui-text-secondary);
   transition: transform var(--ui-duration-fast) var(--ui-ease-out);
@@ -1767,7 +1767,7 @@
   font-weight: var(--ui-font-weight-medium);
   line-height: var(--ui-line-height-normal);
 }
- .intui-step-description {
+.intui-step-description {
   margin-top: 2px;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
