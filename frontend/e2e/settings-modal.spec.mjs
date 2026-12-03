@@ -291,6 +291,15 @@ test('all settings categories render their own pane and mobile search reaches hi
   await overlay.locator('#settingsMobileBack').click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
   await expect(search).toBeInViewport();
+  // Measure the fixed search field after the navigation entrance settles,
+  // so the scroll check doesn't compare two frames of the shared animation.
+  await expect
+    .poll(() =>
+      overlay.locator('.settings-nav').evaluate((nav) =>
+        nav.getAnimations().every((animation) => animation.playState === 'finished'),
+      ),
+    )
+    .toBe(true);
   const searchBounds = await search.boundingBox();
   const categoryList = overlay.locator('.settings-category-list');
   const scrollTop = await categoryList.evaluate((element) => {
@@ -515,12 +524,13 @@ test('display settings persist text size, content width, grid, and background co
   await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
 
   const fontM = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^M$/ });
+  const fontL = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ });
   await fontM.focus();
+  await expect(fontM).toBeFocused();
   await page.keyboard.press('ArrowRight');
+  await expect(fontL).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(
-    fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(fontL).toHaveAttribute('aria-checked', 'true');
   await expect
     .poll(() =>
       page.evaluate(() =>
