@@ -47,15 +47,12 @@ async function mockConnectedCatalog(page, connectors = CONNECTORS) {
 }
 
 async function openPluginDirectory(page) {
-  const phone = await page.locator('#sidebarOpenBtn').isVisible();
-  const plugins = phone
-    ? page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', {
-        name: 'Plugins',
-        exact: true,
-      })
-    : page.locator('#navPlugins');
-  if (phone && !(await plugins.isVisible())) await page.locator('#sidebarOpenBtn').click();
-  await plugins.click();
+  const openSidebar = page.locator('#sidebarOpenBtn');
+  if (await openSidebar.isVisible()) await openSidebar.click();
+  await page
+    .getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('button', { name: 'Plugins', exact: true })
+    .click();
 }
 
 async function openConnectedPluginDetail(page) {
