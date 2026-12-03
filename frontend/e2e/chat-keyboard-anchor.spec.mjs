@@ -548,6 +548,7 @@ test('a prompt sent with the keyboard open keeps its top offset when the keyboar
 
 test('a wheel gesture during the keyboard lift owns the scroll', async ({ page }) => {
   await seedChat(page);
+  await page.locator('#msgList').hover();
   await page.evaluate(() => {
     const list = document.getElementById('msgList');
     list.scrollTop = list.scrollHeight;
@@ -562,14 +563,14 @@ test('a wheel gesture during the keyboard lift owns the scroll', async ({ page }
 
   /* The keyboard follows device viewport samples directly, so one 334px
      jump has no intermediate lift for the reader to interrupt. */
-  await page.evaluate(() => {
-    const list = document.getElementById('msgList');
-    list.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
-    list.scrollTop = 400;
-  });
+  const pinned = await transcriptState(page);
+  expect(pinned.distanceFromBottom).toBeLessThanOrEqual(4);
+  await page.mouse.wheel(0, -400);
+  await expect
+    .poll(async () => (await transcriptState(page)).distanceFromBottom)
+    .toBeGreaterThan(200);
   const reader = await transcriptState(page);
   expect(reader.away).toBe(true);
-  expect(reader.scrollTop).toBe(400);
   expect(reader.anchorText).not.toBeNull();
   expect(reader.anchorOffset).not.toBeNull();
 
