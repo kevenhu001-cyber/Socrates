@@ -1,5 +1,6 @@
 package com.socrates.android
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,7 +27,7 @@ class NativeSettingsUiTest {
         compose.onNodeWithTag("native-settings-general").assertIsDisplayed()
         compose.onNodeWithText("socrates.example").assertIsDisplayed()
         compose.onNodeWithText("应用版本").assertIsDisplayed()
-        compose.onNodeWithText("连接设置").performClick()
+        compose.onNodeWithText("连接设置").assertIsDisplayed().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, connectionOpens) }
         compose.onNodeWithTag("native-settings-back").performClick()
         compose.onNodeWithText("服务器").assertIsDisplayed()
