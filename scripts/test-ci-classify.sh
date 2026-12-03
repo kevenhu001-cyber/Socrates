@@ -37,6 +37,7 @@ assert_case "server source only wakes Server" "server/src/index.runtime.ts" "$se
 assert_case "prompt changes wake Server" "prompts/teacher-mode.md" "$server_only"
 assert_case "SPA source only wakes Frontend" "frontend/src/main.tsx" "$frontend_only"
 assert_case "frontend lockfile wakes SPA" "frontend/package-lock.json" "$frontend_only"
+assert_case "generated OpenUI catalog wakes SPA and Server" "server/src/services/openUiPrompt.generated.ts" "$frontend_server"
 assert_case "site source only wakes Site" "site/index.html" "$site_only"
 assert_case "shared package source expands to every consumer" "packages/core/src/toolRun.ts" "$shared_source"
 assert_case "contracts are consumed by both product lanes" "packages/contracts/src/index.ts" "$shared_source"
