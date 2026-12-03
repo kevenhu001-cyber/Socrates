@@ -1419,37 +1419,16 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
 }
 
 /* Category changes should feel continuous without delaying the controls. */
-@keyframes settings-pane-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes settings-mobile-surface-enter {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .settings-page .settings-pane:not([hidden]) {
-    animation: settings-pane-enter var(--ui-duration-fast) var(--ui-ease-out) both;
+    --ui-surface-enter-offset: 4px;
+    animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
   }
 }
 
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
   .settings-page[data-mobile-index='true'] .settings-nav,
   .settings-page[data-mobile-index='false'] .settings-body {
-    animation: settings-mobile-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
+    animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
   }
 }

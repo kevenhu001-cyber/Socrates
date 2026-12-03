@@ -30,25 +30,13 @@
   color: var(--ui-text-primary);
   text-align: center;
   line-height: 1.3;
-  animation: emptyStateIn var(--ui-duration-normal) var(--ui-ease-out) both;
+  animation: ui-surface-enter var(--ui-duration-normal) var(--ui-ease-out) both;
 }
 .topic-sub {
   text-align: center;
   line-height: 1.5;
-  animation: emptyStateIn 0.4s var(--ease-out) 70ms both;
+  animation: ui-surface-enter 0.4s var(--ease-out) 70ms both;
 }
-/* A quiet entrance for the empty state. */
-@keyframes emptyStateIn {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /*
  * polish/home.css — landing empty-state host.
  *

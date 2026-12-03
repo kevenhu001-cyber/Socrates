@@ -291,6 +291,15 @@ test('all settings categories render their own pane and mobile search reaches hi
   await overlay.locator('#settingsMobileBack').click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
   await expect(search).toBeInViewport();
+  // Measure the fixed search field after the navigation entrance settles,
+  // so the scroll check doesn't compare two frames of the shared animation.
+  await expect
+    .poll(() =>
+      overlay.locator('.settings-nav').evaluate((nav) =>
+        nav.getAnimations().every((animation) => animation.playState === 'finished'),
+      ),
+    )
+    .toBe(true);
   const searchBounds = await search.boundingBox();
   const categoryList = overlay.locator('.settings-category-list');
   const scrollTop = await categoryList.evaluate((element) => {
@@ -515,12 +524,13 @@ test('display settings persist text size, content width, grid, and background co
   await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
 
   const fontM = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^M$/ });
+  const fontL = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ });
   await fontM.focus();
+  await expect(fontM).toBeFocused();
   await page.keyboard.press('ArrowRight');
+  await expect(fontL).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(
-    fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(fontL).toHaveAttribute('aria-checked', 'true');
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -1241,9 +1251,13 @@ test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ pag
   const body = overlay.locator('.settings-body');
   await expect(nav).toBeVisible();
   await expect(body).toBeHidden();
+  await expect(nav).toHaveCSS('animation-name', 'ui-surface-enter');
   await nav.locator('[data-section="general"]').click();
   await expect(nav).toBeHidden();
   await expect(body).toBeVisible();
+  await expect(body).toHaveCSS('animation-name', 'ui-surface-enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(body).toHaveCSS('animation-name', 'none');
   await expect(overlay.locator('#settingsMobileBack')).toBeVisible();
   await page.setViewportSize({ width: 769, height: 900 });
   await expect(nav).toBeVisible();
@@ -1287,7 +1301,7 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   await expect(display).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
     'animation-name',
-    'settings-pane-enter',
+    'ui-surface-enter',
   );
   await expect(display).toHaveCSS('border-radius', radius);
   await expect(general).toHaveCSS('border-radius', radius);
