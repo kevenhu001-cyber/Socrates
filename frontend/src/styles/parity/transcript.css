@@ -234,9 +234,11 @@
     width: 100%;
     max-width: none;
     margin-inline: 0;
-    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2)) 84px;
+    /* The transcript already ends above the in-flow composer. Only the
+       settled fade needs bottom clearance, not another composer-sized reserve. */
+    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2)) 24px;
     gap: 0;
-    scroll-padding-block: 24px 84px;
+    scroll-padding-block: 24px;
     font-family: var(--font-sans);
     --ui-scroll-fade-top: 0px;
     --ui-scroll-fade-bottom: 0px;
@@ -1276,6 +1278,11 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   line-height: 20px;
   font-variant-numeric: tabular-nums;
   user-select: none;
+}
+/* The timestamp precedes the first message. Keep the conversation's auto
+   top margin on the first flex item, without affecting overflowing history. */
+.app-shell .msg-list > .msg-time-divider:first-child {
+  margin-block-start: auto;
 }
 .app-shell
   .msg-list
