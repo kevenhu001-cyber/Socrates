@@ -541,10 +541,23 @@ test('late growth in the latest answer follows pinned readers but preserves manu
     }
   });
   await expect(page.locator('#msgList .msg')).toHaveCount(20);
+  // Fixture insertion may start its own glide. Let it finish before setting
+  // the scroll position that the late-content observer should preserve.
+  await expect(page.locator('#msgList')).not.toHaveAttribute('data-auto-scrolling', 'true');
   await page.evaluate(() => {
     const list = document.getElementById('msgList');
     list.scrollTop = list.scrollHeight;
     window.__socratesTestState.patch({ ui: { _userScrolledAway: false } });
+  });
+  await expect
+    .poll(() =>
+      page
+        .locator('#msgList')
+        .evaluate((list) => list.scrollHeight - list.scrollTop - list.clientHeight),
+    )
+    .toBeLessThanOrEqual(2);
+  await page.evaluate(() => {
+    const list = document.getElementById('msgList');
     const body = list.querySelector('.msg:last-child .msg-body');
     const lateContent = document.createElement('div');
     lateContent.dataset.testLateContent = '1';
