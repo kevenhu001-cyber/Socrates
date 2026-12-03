@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { FileIcon } from './FileIcon';
 
@@ -13,6 +13,7 @@ export interface FileCardProps {
   onOpen?: () => void;
   href?: string;
   className?: string;
+  thumbnailFileId?: string;
 }
 
 export function getFileExtension(name: string | undefined): string {
@@ -110,7 +111,13 @@ function FileCardBody({
   name,
   description,
   onRemove,
+  thumbnail,
+  loading,
+  draft,
 }: {
+  draft?: boolean;
+  thumbnail?: string;
+  loading?: boolean;
   iconNode: ReactNode;
   name: string;
   description: string;
@@ -118,6 +125,11 @@ function FileCardBody({
 }) {
   return (
     <>
+      {draft ? (
+        <div className={`file-card-preview${loading ? ' skeleton-shimmer' : ''}`}>
+          {thumbnail ? <img src={thumbnail} alt="" /> : null}
+        </div>
+      ) : null}
       <div className="file-card-icon">{iconNode}</div>
       <div className="file-card-content">
         <div className="file-card-caption" title={name}>
@@ -157,8 +169,54 @@ export function FileCard({
   onOpen,
   href,
   className = '',
+  thumbnailFileId,
 }: FileCardProps) {
   const ext = getFileExtension(name);
+  const [thumbnail, setThumbnail] = useState('');
+  useEffect(() => {
+    setThumbnail('');
+    if (!thumbnailFileId || ext !== 'PDF') return;
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`/api/v2/files/${encodeURIComponent(thumbnailFileId)}/raw`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.arrayBuffer();
+        const pdfjs = await import('pdfjs-dist');
+        const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        const task = pdfjs.getDocument({
+          data,
+          cMapUrl: '/assets/pdfjs/cmaps/',
+          cMapPacked: true,
+          standardFontDataUrl: '/assets/pdfjs/standard_fonts/',
+        });
+        try {
+          const doc = await task.promise;
+          const page = await doc.getPage(1);
+          const viewport = page.getViewport({ scale: 0.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const context = canvas.getContext('2d');
+          if (!context) return;
+          await page.render({ canvas, canvasContext: context, viewport }).promise;
+          if (!cancelled) setThumbnail(canvas.toDataURL());
+        } finally {
+          await task.destroy();
+        }
+      } catch {
+        /* A missing thumbnail leaves the file icon and preview action usable. */
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [thumbnailFileId, ext]);
   const formattedSize = formatFileSize(size);
   const fallbackSub = [ext, formattedSize].filter(Boolean).join(' · ');
   const description = error || subCaption || fallbackSub;
@@ -177,7 +235,15 @@ export function FileCard({
 
   const cardClasses = resolveCardClasses(Boolean(onRemove), status, isClickable, className);
   const body = (
-    <FileCardBody iconNode={iconNode} name={name} description={description} onRemove={onRemove} />
+    <FileCardBody
+      iconNode={iconNode}
+      name={name}
+      description={description}
+      onRemove={onRemove}
+      thumbnail={thumbnail}
+      draft={Boolean(onRemove)}
+      loading={Boolean(onRemove && status === 'uploading')}
+    />
   );
   /* The reference card is titled by its file name; only a failure swaps the
      title for the reason so the retry affordance explains itself. */

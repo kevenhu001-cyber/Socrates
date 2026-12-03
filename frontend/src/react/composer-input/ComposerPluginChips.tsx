@@ -20,7 +20,7 @@ import { toggleComposerTools } from '../composer/composerTools.store';
  * the e2e specs and `composerShapeGeometry.ts` read them. */
 const CHIP_BOX = [
   'inline-flex items-center justify-start gap-1.5 grow-0 shrink basis-auto min-w-0 max-w-[220px]',
-  'h-(--composer-control) rounded-full border border-border/80 bg-secondary px-2.5 py-0 pr-1',
+  'h-(--composer-control) rounded-full border border-transparent bg-transparent px-1 py-0 pr-1',
   'text-sm font-normal leading-5 text-secondary-foreground whitespace-normal transition-all duration-150 hover:border-border',
 ].join(' ');
 const TOOL_CHIP_BOX = [

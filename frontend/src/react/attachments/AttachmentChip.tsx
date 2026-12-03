@@ -2,6 +2,7 @@ import { Button as UiButton } from '../ui/Button';
 import { useState } from 'react';
 
 import { FileCard } from './FileCard';
+import { canPreviewDocument, openDocumentPreview } from '../message-list/docPreview.ts';
 import { getAttachmentIcon } from './fileIcons';
 import { t as translate } from '../../ui/legacyI18n.ts';
 import type { AttachmentEntry } from '../../attachments/attachmentsState';
@@ -26,11 +27,6 @@ const ERROR_ICON =
 /* Long enough for the exit transition in polish/composer.css, short
    enough that removing a chip still feels immediate. */
 const CHIP_EXIT_MS = 140;
-
-function truncateName(name: string): string {
-  if (!name) return 'file';
-  return name.length > 60 ? name.slice(0, 57) + '…' : name;
-}
 
 const LEGACY_UNREADABLE = new Set(['ppt']);
 
@@ -258,9 +254,24 @@ function DocumentAttachmentChip({ entry, onRemove, onRetry }: AttachmentChipProp
     window.setTimeout(() => onRemove(entry.id), CHIP_EXIT_MS);
   };
 
+  const source = {
+    fileId: entry.fileId || '',
+    name: entry.name || 'file',
+    mime: entry.mime,
+    size: entry.size,
+    docKind: entry.docKind,
+  };
   return (
     <FileCard
-      name={truncateName(entry.name ?? 'file')}
+      name={entry.name ?? 'file'}
+      thumbnailFileId={entry.fileId}
+      onOpen={
+        !entry.pending && !entry.error && canPreviewDocument(source)
+          ? () => {
+              void openDocumentPreview(source);
+            }
+          : undefined
+      }
       size={entry.size}
       status={status}
       error={entry.error ? displayError(entry) : undefined}

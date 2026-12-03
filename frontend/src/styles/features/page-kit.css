@@ -189,11 +189,15 @@
   gap: var(--ui-space-xxs);
   box-sizing: border-box;
   height: var(--ui-control-desktop);
+  overflow-y: hidden;
+  scrollbar-width: none;
   padding: var(--ui-space-xxs);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-panel);
 }
+
+.ui-page-tabs[data-slot='toggle-group']::-webkit-scrollbar { display: none; }
 
 /* The app paints the selected option itself, so the SDK's sliding thumb would
    double the highlight and its JS measurement runs before fonts settle. */

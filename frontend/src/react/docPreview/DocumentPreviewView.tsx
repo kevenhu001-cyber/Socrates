@@ -153,7 +153,9 @@ function PreviewStatus({ phase, statusText }: { phase: PreviewPhase; statusText:
       : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
     <div className="doc-preview-status" role={phase === 'loading' ? 'status' : undefined}>
-      {phase === 'loading' ? <span className="file-card-spinner" aria-hidden="true" /> : null}
+      {phase === 'loading' ? (
+        <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
+      ) : null}
       <span>{message}</span>
     </div>
   );

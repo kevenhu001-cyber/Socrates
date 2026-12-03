@@ -35,7 +35,7 @@ interface PageSlot {
 
 function spinnerEl(): HTMLDivElement {
   const el = document.createElement('div');
-  el.className = 'file-card-spinner';
+  el.className = 'doc-preview-page-loading skeleton-shimmer';
   return el;
 }
 

@@ -128,15 +128,14 @@
   white-space: nowrap;
 }
 @media (min-width: 769px) {
-  /* ChatGPT-aligned desktop expansion: multiline drafts or active tool/plugin
-     chips lift the editor onto its own top row above the + · trailing rail. */
+  /* Multiline drafts lift the editor above the controls. */
   .app-shell
-    .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
+    .composer-shell.composer-multiline
     [data-composer-frame][data-layout='inline'] {
     border-radius: var(--ui-radius-composer);
   }
   .app-shell
-    .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
+    .composer-shell.composer-multiline
     [data-composer-slot='inline'] {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -145,19 +144,19 @@
     row-gap: var(--ui-step-50);
   }
   .app-shell
-    .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
+    .composer-shell.composer-multiline
     [data-composer-slot='body'] {
     grid-area: editor;
     padding: var(--ui-step-50) var(--ui-step-75) var(--ui-step-25);
   }
   .app-shell
-    .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
+    .composer-shell.composer-multiline
     [data-composer-slot='inline']
     > [data-composer-control='tools'] {
     grid-area: tools;
   }
   .app-shell
-    .composer-shell:is(.composer-multiline, :has(.composer-plugin-chips))
+    .composer-shell.composer-multiline
     [data-composer-slot='trailing'] {
     grid-area: trailing;
   }
@@ -567,5 +566,18 @@
   }
   .rich-composer[data-surface='chat'] .rich-composer-toolbar {
     display: none;
+  }
+}
+
+@media (min-width: 769px) {
+  .app-shell .composer-shell:not(.composer-multiline) .rich-composer:has(.composer-plugin-chips) {
+    flex-direction: row;
+    align-items: center;
+  }
+  .app-shell .composer-shell:not(.composer-multiline) .rich-composer > .composer-plugin-chips {
+    order: 0;
+  }
+  .app-shell .composer-shell:not(.composer-multiline) .rich-composer > .tiptap {
+    flex: 1 1 auto;
   }
 }
