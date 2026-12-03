@@ -64,12 +64,12 @@ test('React auth gate owns view transitions, form feedback, and submit actions',
     'Please enter your email and password.',
   );
 
+  await page.locator('#authRegisterTab').focus();
+  await page.locator('#authRegisterTab').press('Enter');
+  await expect(page.locator('#authRegisterTitle')).toBeFocused();
   await page.locator('#authSigninTab').focus();
-  await page.locator('#authSigninTab').press('ArrowRight');
-  await expect(page.locator('#authRegisterTab')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#authRegisterTab')).toHaveAttribute('tabindex', '0');
-
-  await page.locator('#authSigninTab').click();
+  await page.locator('#authSigninTab').press('Enter');
+  await expect(page.locator('#authSigninTitle')).toBeFocused();
   await page.fill('#authSigninEmail', 'login@example.test');
   await page.fill('#authSigninPassword', 'correct-horse-battery');
   const refreshesBeforeSignIn = apiKeyRefreshes.length;
@@ -107,7 +107,13 @@ for (const mode of ['light', 'dark']) {
     await expect(card).toHaveCSS('border-width', '0px');
     await expect(card.locator('#authSigninEmail')).toHaveCSS('color', ink);
     await expect(card.locator('#authSigninBtn')).toHaveCSS('background-color', ink);
-    await expect(card.locator('#authSigninBtn')).toHaveCSS('color', canvas);
+    expect(
+      await card
+        .locator('#authSigninBtn')
+        .evaluate((button) => getComputedStyle(button, '::before').content),
+    ).toBe('none');
+    const onAccent = mode === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+    await expect(card.locator('#authSigninBtn')).toHaveCSS('color', onAccent);
     await expect(card.locator('#authGithubBtn')).toHaveCSS('color', ink);
     await page.screenshot({ path: `test-results/auth-${encodeURIComponent(mode)}-desktop.png` });
     await page.setViewportSize({ width: 320, height: 568 });

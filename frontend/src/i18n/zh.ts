@@ -417,6 +417,8 @@ export const zh = {
   'auth.signingIn': '登录中…',
   'auth.loggingIn': '登录中…',
   'auth.signInTitle': '登录 Socrates',
+  'auth.welcomeBack': '欢迎回来',
+  'auth.haveAccount': '已有账号？',
   'chat.placeholder': '输入你的想法……',
   'chat.time.today': '今天',
   'chat.time.yesterday': '昨天',

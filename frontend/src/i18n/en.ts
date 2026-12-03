@@ -438,6 +438,8 @@ export const en = {
   'auth.signingIn': 'Signing in…',
   'auth.loggingIn': 'Logging in…',
   'auth.signInTitle': 'Sign in to Socrates',
+  'auth.welcomeBack': 'Welcome back',
+  'auth.haveAccount': 'Already have an account?',
   'chat.placeholder': 'Type your thinking...',
   'chat.time.today': 'Today',
   'chat.time.yesterday': 'Yesterday',

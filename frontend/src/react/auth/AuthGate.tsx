@@ -4,7 +4,6 @@ import {
   useSyncExternalStore,
   type ComponentProps,
   type SyntheticEvent,
-  type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { Button } from '../ui/v3/button';
@@ -13,7 +12,6 @@ import { Label } from '../ui/v3/form';
 import { AuthCard } from '../ui/page/AuthCard';
 import { Icon } from '../icons/Icon';
 import {
-  focusAuthTab,
   resendAuthCode,
   resendVerification,
   showAuthCodeLogin,
@@ -29,6 +27,7 @@ import {
 } from '../../auth/index.ts';
 import {
   getAuthUiState,
+  requestAuthFocus,
   setAuthField,
   subscribeAuthUi,
   type AuthUiState,
@@ -62,7 +61,7 @@ function AuthInput(props: ComponentProps<typeof Input> & { id: string }) {
 function AuthStatusButton(props: ComponentProps<typeof Button> & { id: string }) {
   const status = useAuthUi((state) => state.buttons[props.id]);
   return (
-    <Button {...props} disabled={status?.disabled ?? props.disabled}>
+    <Button {...props} variant="surface" disabled={status?.disabled ?? props.disabled}>
       {status?.label ?? props.children}
     </Button>
   );
@@ -107,81 +106,46 @@ export function AuthGate() {
 
   const activeTab = useAuthUi((state) => state.activeTab);
   return (
-    <AuthCard>
-      <div className="auth-brand">
-        <img src="/logo.png" width={32} height={32} alt="" className="logo-img" />
-        <span>Socrates</span>
-      </div>
-
-      <h1 className="auth-title" hidden={activeTab !== 'signin'} data-i18n-key="auth.signInTitle">
-        Sign in to Socrates
-      </h1>
-      <h1
-        className="auth-title"
-        hidden={activeTab !== 'register'}
-        data-i18n-key="auth.createAccount"
-      >
-        Create account
-      </h1>
-      <div
-        className="auth-tabs"
-        id="authTabs"
-        hidden={activeTab === null}
-        role="tablist"
-        aria-label="Account access"
-        data-i18n-aria="chrome.accountAccess"
-      >
-        <Button
-          variant="ghost"
-          type="button"
-          className={`auth-tab${activeTab === 'signin' ? ' active' : ''}`}
-          id="authSigninTab"
-          role="tab"
-          aria-controls="authSigninView"
-          aria-selected={activeTab === 'signin'}
-          tabIndex={activeTab === 'signin' ? 0 : -1}
-          data-tab="signin"
-          data-i18n-key="auth.signIn"
-          onClick={() => showAuthSignin()}
-          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
-            focusAuthTab(event.currentTarget, event.nativeEvent)
-          }
+    <>
+      <AuthCard>
+        <div className="auth-brand">
+          <img src="/logo.png" width={32} height={32} alt="" className="logo-img" />
+          <span>Socrates</span>
+        </div>
+        <h1
+          className="auth-title"
+          id="authSigninTitle"
+          tabIndex={-1}
+          hidden={activeTab !== 'signin'}
+          data-i18n-key="auth.welcomeBack"
         >
-          Sign in
-        </Button>
-        <Button
-          variant="ghost"
-          type="button"
-          className={`auth-tab${activeTab === 'register' ? ' active' : ''}`}
-          id="authRegisterTab"
-          role="tab"
-          aria-controls="authRegisterView"
-          aria-selected={activeTab === 'register'}
-          tabIndex={activeTab === 'register' ? 0 : -1}
-          data-tab="register"
+          Welcome back
+        </h1>
+        <h1
+          className="auth-title"
+          id="authRegisterTitle"
+          tabIndex={-1}
+          hidden={activeTab !== 'register'}
           data-i18n-key="auth.createAccount"
-          onClick={() => showAuthRegister()}
-          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
-            focusAuthTab(event.currentTarget, event.nativeEvent)
-          }
         >
           Create account
-        </Button>
-      </div>
+        </h1>
 
-      <div className="auth-views">
-        <SigninView />
-        <RegisterView />
-        <VerifySentView />
-        <VerifyFailedView />
-        <VerifiedView />
-        <ForgotPasswordView />
-        <ForgotSentView />
-        <ResetPasswordView />
-        <ResetSuccessView />
-        <CodeLoginView />
-      </div>
-    </AuthCard>
+        <div className="auth-views">
+          <SigninView />
+          <RegisterView />
+          <VerifySentView />
+          <VerifyFailedView />
+          <VerifiedView />
+          <ForgotPasswordView />
+          <ForgotSentView />
+          <ResetPasswordView />
+          <ResetSuccessView />
+          <CodeLoginView />
+        </div>
+      </AuthCard>
+      <div className="auth-consent-slot" id="authConsentSlot" />
+    </>
   );
 }
 
@@ -266,6 +230,23 @@ function SigninView() {
       >
         Login with verification code
       </a>
+      <div className="auth-foot auth-switch">
+        <span data-i18n-key="auth.noAccount">No account?</span>{' '}
+        <a
+          className="auth-switch-link"
+          id="authRegisterTab"
+          href="#"
+          data-i18n-key="auth.createAccount"
+          onClick={(event) =>
+            handleAuthLink(event, () => {
+              showAuthRegister();
+              requestAuthFocus('authRegisterTitle');
+            })
+          }
+        >
+          Create account
+        </a>
+      </div>
     </form>
   );
 }
@@ -313,11 +294,18 @@ function RegisterView() {
         Send verification link
       </AuthStatusButton>
       <div className="auth-foot">
-        <span data-i18n-key="auth.alreadyVerified">Already verified?</span>{' '}
+        <span data-i18n-key="auth.haveAccount">Already have an account?</span>{' '}
         <a
+          className="auth-switch-link"
+          id="authSigninTab"
           href="#"
           data-i18n-key="auth.signIn"
-          onClick={(event) => handleAuthLink(event, showAuthSignin)}
+          onClick={(event) =>
+            handleAuthLink(event, () => {
+              showAuthSignin();
+              requestAuthFocus('authSigninTitle');
+            })
+          }
         >
           Sign in
         </a>
@@ -424,7 +412,12 @@ function VerifyFailedView() {
           placeholder="you@example.com"
         />
         <AuthError id="authVerifyFailedError" />
-        <Button className="auth-btn primary" type="submit" data-i18n-key="auth.sendNewLink">
+        <Button
+          variant="surface"
+          className="auth-btn primary"
+          type="submit"
+          data-i18n-key="auth.sendNewLink"
+        >
           Send a new link
         </Button>
       </form>
@@ -673,6 +666,7 @@ function ResetSuccessView() {
         Your password has been reset successfully. Sign in with your new password.
       </p>
       <Button
+        variant="surface"
         className="auth-btn primary"
         type="button"
         data-i18n-key="auth.signIn"

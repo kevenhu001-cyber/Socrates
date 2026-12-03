@@ -1,4 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { shellHost } from '../../ui/shellHosts.ts';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { Button } from '../ui/v3/button';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { getCurrentLanguage } from '../../i18n/languageState.ts';
@@ -26,11 +29,30 @@ function t(key: string, enFallback: string): string {
   return res !== key ? res : effectiveFallback;
 }
 
+function authConsentHost(): HTMLElement | null {
+  if (document.documentElement.dataset.bootState !== 'auth') return null;
+  return shellHost('authConsentSlot');
+}
+
+function subscribeAuthConsentHost(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-boot-state'],
+  });
+  const gate = shellHost('authGate');
+  if (gate) observer.observe(gate, { childList: true });
+  return () => observer.disconnect();
+}
+
 export function CookieConsent() {
   const [hasChoice, setHasChoice] = useState(() => getConsentPreference() !== null);
   const [, setLangTick] = useState(0);
   const privacyUrl = getCookieConsentPrivacyUrl();
   const bannerRef = useRef<HTMLDivElement>(null);
+  const mobile = useMobileViewport();
+  const authHost = useSyncExternalStore(subscribeAuthConsentHost, authConsentHost, () => null);
+  const inlineHost = mobile ? authHost : null;
 
   useEffect(() => {
     const handleLangChange = () => setLangTick((n) => n + 1);
@@ -39,8 +61,8 @@ export function CookieConsent() {
   }, []);
 
   useLayoutEffect(() => {
-    bannerRef.current?.showPopover?.();
-  }, [hasChoice]);
+    if (!inlineHost) bannerRef.current?.showPopover?.();
+  }, [hasChoice, inlineHost]);
 
   if (hasChoice) return null;
 
@@ -49,12 +71,13 @@ export function CookieConsent() {
     setHasChoice(true);
   };
 
-  return (
+  const banner = (
     <div
       ref={bannerRef}
       id="socratesCookieConsent"
       className="socrates-cookie-consent"
-      popover="manual"
+      popover={inlineHost ? undefined : 'manual'}
+      data-inline-auth={inlineHost ? '' : undefined}
       role="region"
       aria-label={t('consent.title', 'We respect your privacy')}
       data-testid="cookie-consent-banner"
@@ -79,7 +102,7 @@ export function CookieConsent() {
           <span data-i18n-key="consent.essential">{t('consent.essential', 'Essential only')}</span>
         </Button>
         <Button
-          variant="default"
+          variant={inlineHost ? 'outline' : 'default'}
           type="button"
           className="socrates-cookie-consent-btn"
           data-consent-choice={CONSENT_ACCEPT}
@@ -99,4 +122,5 @@ export function CookieConsent() {
       </a>
     </div>
   );
+  return inlineHost ? createPortal(banner, inlineHost) : banner;
 }

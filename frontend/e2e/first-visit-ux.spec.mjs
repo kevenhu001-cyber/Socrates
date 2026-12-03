@@ -2,7 +2,9 @@ import { test } from './_state-fixture.mjs';
 import { expect } from '@playwright/test';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
-test('sign-in centers the form with consent above it on desktop and phones', async ({ page }) => {
+test('sign-in keeps desktop consent floating and places phone consent below the form', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page, { consent: false, lang: 'zh' });
@@ -16,7 +18,7 @@ test('sign-in centers the form with consent above it on desktop and phones', asy
   await page.evaluate(() => window.__socratesTestState.actions.showGate());
   const card = page.locator('.auth-card');
   const gate = page.locator('#authGate');
-  await expect(card.getByRole('heading', { name: 'Sign in to Socrates' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   await expect(card.locator('#authSigninEmail')).toHaveCSS(
     'font-family',
     /^['"]?Geist Sans['"]?,.*['"]Noto Sans SC['"]/,
@@ -40,13 +42,26 @@ test('sign-in centers the form with consent above it on desktop and phones', asy
   await page.screenshot({ path: 'test-results/first-visit/sign-in-desktop.png' });
   await page.setViewportSize({ width: 320, height: 568 });
   expect(await gate.evaluate((element) => element.scrollWidth)).toBe(320);
-  await expect(card.getByRole('heading', { name: 'Sign in to Socrates' })).toBeInViewport();
-  const mobileConsentBox = await consent.boundingBox();
-  expect(mobileConsentBox.x + mobileConsentBox.width / 2).toBeCloseTo(160, 0);
-  expect(568 - mobileConsentBox.y - mobileConsentBox.height).toBeCloseTo(10, 0);
+  await expect(card.getByRole('heading', { name: 'Welcome back' })).toBeInViewport();
+  const inline = gate.locator('#authConsentSlot #socratesCookieConsent[data-inline-auth]');
+  await expect(inline).toBeAttached();
+  await expect(consent).toHaveCount(0);
+  for (const selector of [
+    '#authSigninBtn',
+    '#authGithubBtn',
+    '.auth-code-login-link',
+    '#authRegisterTab',
+  ]) {
+    const control = card.locator(selector);
+    await control.scrollIntoViewIfNeeded();
+    const box = await control.boundingBox();
+    const bannerBox = await inline.boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(bannerBox.y);
+    await expect(control).toBeInViewport();
+  }
   await page.screenshot({ path: 'test-results/first-visit/sign-in-mobile.png' });
-  await consent.locator('[data-consent-choice="essential"]').click();
-  await expect(consent).toBeHidden();
+  await inline.locator('[data-consent-choice="essential"]').click();
+  await expect(inline).toHaveCount(0);
 });
 
 test('marketing question is carried into the app draft after the shell hydrates', async ({

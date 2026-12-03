@@ -69,10 +69,8 @@ test('auth gate default views localize', async ({ page }) => {
   await expect(page.locator('#authGate')).toBeVisible();
   await setLang(page, 'zh');
 
-  await expect(
-    page.locator('#authGate').getByRole('heading', { name: '登录 Socrates' }),
-  ).toBeVisible();
-  await expect(page.locator('#authSigninTab')).toHaveText('登录');
+  await expect(page.locator('#authGate').getByRole('heading', { name: '欢迎回来' })).toBeVisible();
+  await expect(page.locator('#authSigninTab')).toBeHidden();
   await expect(page.locator('#authRegisterTab')).toHaveText('创建账户');
   await expect(page.locator('label[for="authSigninEmail"]')).toHaveText('邮箱');
   await expect(page.locator('label[for="authSigninPassword"]')).toHaveText('密码');

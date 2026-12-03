@@ -1285,6 +1285,20 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
     gap: 8px;
     padding: 12px 14px;
   }
+  /* In the signed-out phone layout, scrolling the page never puts a fixed
+     notice over the password, provider or verification-code controls. */
+  .socrates-cookie-consent[data-inline-auth] {
+    position: static;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+  .socrates-cookie-consent[data-inline-auth] .socrates-cookie-consent-title {
+    padding-right: 0;
+  }
+  .socrates-cookie-consent[data-inline-auth] .socrates-cookie-consent-link {
+    position: static;
+  }
   .socrates-cookie-consent-title {
     padding-right: 80px;
     font-size: var(--ui-font-size-sm);

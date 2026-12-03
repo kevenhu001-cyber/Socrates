@@ -102,7 +102,7 @@ html[data-boot-state='auth'] .boot-loading {
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-sm);
-  margin-bottom: var(--ui-space-xxl);
+  margin-bottom: var(--ui-space-lg);
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-lg);
   font-weight: var(--ui-font-weight-semibold);
@@ -118,47 +118,6 @@ html[data-boot-state='auth'] .boot-loading {
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
-}
-
-.auth-gate .auth-tabs {
-  display: flex;
-  gap: var(--ui-space-xxs);
-  padding: var(--ui-space-xxs);
-  margin-bottom: var(--ui-space-xl);
-  border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-control);
-}
-
-.auth-gate .auth-tabs[hidden] {
-  display: none;
-}
-
-.auth-gate .auth-tab {
-  flex: 1;
-  min-width: 0;
-  min-height: var(--ui-control-touch);
-  padding-inline: var(--ui-space-xs);
-  border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: transparent;
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-sm);
-  white-space: normal;
-}
-
-.auth-gate .auth-tab:hover {
-  background: var(--ui-bg-hover);
-}
-
-.auth-gate .auth-tab.active {
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-primary);
-  box-shadow: var(--ui-elevation-ring);
-}
-
-.auth-gate .auth-tab.active:focus-visible {
-  box-shadow: var(--ui-focus-shadow);
 }
 
 .auth-gate .auth-view,
@@ -329,6 +288,20 @@ html[data-boot-state='auth'] .boot-loading {
   text-decoration: underline;
 }
 
+/* Auth owns CTA paint; do not stack a second component-library background. */
+.auth-gate .auth-switch-link {
+  font-weight: var(--ui-font-weight-semibold);
+}
+
+.auth-gate .auth-consent-slot {
+  flex: 0 0 auto;
+  width: min(100%, var(--auth-panel-width));
+}
+
+.auth-gate .auth-consent-slot:empty {
+  display: none;
+}
+
 .auth-gate .auth-inline-link-right {
   align-self: flex-end;
 }
@@ -369,11 +342,11 @@ html[data-boot-state='auth'] .boot-loading {
 }
 
 @media (max-width: 768px) {
-  .auth-gate .auth-brand {
-    margin-bottom: var(--ui-space-xl);
+  .auth-gate .auth-card {
+    margin-block: auto;
   }
-  .auth-gate .auth-tabs {
-    margin-bottom: var(--ui-space-lg);
+  .auth-gate:has(.auth-consent-slot:not(:empty)) .auth-card {
+    margin-block: auto 0;
   }
 }
 
