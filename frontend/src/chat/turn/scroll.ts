@@ -80,6 +80,7 @@ import { planMotionForUser, easeOutHouse } from '../../ui/motion/index.ts';
 import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from './scrollDecision.ts';
 import { beginScrollOwner, endScrollOwner, writeScrollTop } from './scrollCoordinator.ts';
 import { uiBridge } from '../../store/index.ts';
+import { getChatRuntimeSnapshot } from '../../store/chatRuntimeStore.ts';
 import { TurnAnchorList } from '@/chat/turn/anchor/ownership.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
@@ -954,9 +955,9 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
      images decode, KaTeX/fonts settle, diagrams mount, and tool cards
      expand. Observe the newest message and keep following only when the
      reader was already pinned before that size change. A reader who
-     deliberately moved upward keeps the exact same scrollTop. The
-     smooth path is delegated to smoothScrollToBottom() so the same
-     motion language (and reduced-motion handling) applies. */
+     deliberately moved upward keeps the exact same scrollTop. Steady
+     stream updates share a glide; a settled reply's async reflow is
+     a layout correction, like a composer resize, rather than a glide. */
   function scheduleContentFollow(baselineOverride?: ContentMetrics | null) {
     if (contentFrame || !list) return;
     /* The mutation fallback passes the baseline captured BEFORE the DOM
@@ -994,9 +995,14 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
       followOwnedElsewhere = false;
       const shouldFollow = growth.grew && pinned;
       if (shouldFollow && !userScrolledAway()) {
-        /* Keep one bottom-follow animation active; its live target moves with
-           streamed content instead of restarting the easing curve per update. */
-        smoothScrollToBottom(list, { smooth: true, retarget: true });
+        if (getChatRuntimeSnapshot().isStreaming) {
+          /* Keep one animation whose target moves with successive chunks. */
+          smoothScrollToBottom(list, { smooth: true, retarget: true });
+        } else {
+          /* An image, formula or tool card can add hundreds of pixels at once.
+             Keep the pinned content visible instead of trailing that reflow. */
+          smoothScrollToBottom(list, { smooth: false });
+        }
       }
       contentMetrics = current;
       rememberMetrics();
