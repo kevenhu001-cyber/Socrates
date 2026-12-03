@@ -114,7 +114,7 @@ for (const variant of ['light', 'dark', 'mobile']) {
     );
     const trigger = page.locator(
       variant === 'mobile'
-        ? '#sidebarMobileRailRoot .sidebar-account-trigger'
+        ? '#sidebarFooter .sidebar-account-trigger'
         : '.sidebar-account-trigger',
     );
     await trigger.click();

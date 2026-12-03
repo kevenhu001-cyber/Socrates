@@ -282,7 +282,7 @@ test('markdown h3 heading is visually distinct from body text', async ({ page })
       headingSize: parseFloat(h.fontSize),
       headingWeight: parseInt(h.fontWeight, 10),
       headingWeightToken: parseFloat(
-        getComputedStyle(document.documentElement).getPropertyValue('--ui-font-weight-medium'),
+        getComputedStyle(document.documentElement).getPropertyValue('--ui-font-weight-semibold'),
       ),
       headingColor: h.color,
       bodySize: parseFloat(p.fontSize),
@@ -297,8 +297,7 @@ test('markdown h3 heading is visually distinct from body text', async ({ page })
      The previous 1.05em failed this — Chinese characters at that delta
      read as the same line of text. */
   expect(metrics.headingSize).toBeGreaterThanOrEqual(metrics.bodySize * 1.1);
-  /* The transcript owner uses the medium role (including dark-mode 450),
-     not a fixed 600. Keep both role fidelity and a real body-weight step. */
+  /* Desktop transcript headings use the theme's semibold role. */
   expect(metrics.headingWeight).toBe(metrics.headingWeightToken);
   expect(metrics.headingWeight).toBeGreaterThan(metrics.bodyWeight);
 });

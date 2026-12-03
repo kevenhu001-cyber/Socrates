@@ -56,6 +56,7 @@ export const MOTION_MIN_DURATION_MS = 90;
 export const MOTION_MAX_DURATION_MS = 520;
 export const MOTION_SNAP_DISTANCE_PX = 24;
 export const MOTION_EASING = 'cubic-bezier(0.16,1,0.3,1)';
+export const LOADING_FEEDBACK_DELAY_MS = 240;
 
 /* Compute a {duration, easing, distance} plan for a motion of the given
  * pixel distance. Pass a non-finite or negative distance to receive a

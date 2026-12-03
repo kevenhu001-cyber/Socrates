@@ -2,6 +2,7 @@ import { shellHost } from '../../ui/shellHosts.ts';
 import type { Root } from 'react-dom/client';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
+import { useSessionLoadFeedback } from '../../session/sessionLoadFeedback';
 
 import { subscribeToChatRuntime } from '../../store/chatRuntimeStore';
 import { ErrorBoundary } from '../ErrorBoundary';
@@ -93,6 +94,7 @@ function showsHistoryStatus(
 }
 
 function MessageList({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
+  const switchingSession = useSessionLoadFeedback((state) => state.visible && !readOnly);
   const visibleMessages = useSyncExternalStore(
     subscribeToChatRuntime,
     getVisibleMessagesSnapshot,
@@ -145,7 +147,15 @@ function MessageList({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
     };
   }, [mounted.length]);
 
+  const switchStatus = switchingSession ? (
+    <div className="session-load-placeholder" role="status">
+      <p>{i18n('chat.history.loadingSession', 'Loading conversation…')}</p>
+      <span className="skeleton-shimmer" aria-hidden="true" />
+      <span className="skeleton-shimmer" aria-hidden="true" />
+    </div>
+  ) : null;
   if (mounted.length === 0) {
+    if (switchStatus) return switchStatus;
     return <div data-react-message-list-empty="1" data-react-owned="1" />;
   }
 
@@ -154,6 +164,7 @@ function MessageList({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
 
   return (
     <Suspense fallback={null}>
+      {switchStatus}
       {showsHistoryStatus(paging, start, readOnly) ? <HistoryPageStatus paging={paging} /> : null}
       {start === 0 && !paging.hasMore ? <ConversationTimestamp first={visibleMessages[0]} /> : null}
       {mounted.map((entry, index) => {

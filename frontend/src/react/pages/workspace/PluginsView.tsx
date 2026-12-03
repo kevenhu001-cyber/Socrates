@@ -7,11 +7,13 @@ import type { PluginItem } from './types';
 
 function PluginsView({
   plugins,
+  loading,
   configured,
   openConnectorAvailable,
   dispatch,
 }: {
   plugins: ReadonlyArray<PluginItem>;
+  loading: boolean;
   configured: boolean;
   openConnectorAvailable: boolean;
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
@@ -44,6 +46,7 @@ function PluginsView({
       <div hidden={Boolean(selectedPlugin)}>
         <PluginDirectory
           plugins={plugins}
+          loading={loading}
           configured={configured}
           openConnectorAvailable={openConnectorAvailable}
           dispatch={dispatch}

@@ -249,6 +249,38 @@ body .composer-tools-menu {
   min-height: 0;
   padding: 0;
 }
+
+.chat-config-single-model {
+  padding-block: var(--ui-space-xxs);
+}
+
+.chat-config-model-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-sm);
+  aspect-ratio: 1;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-row);
+  background: var(--ui-bg-panel);
+  color: var(--ui-text-secondary);
+}
+
+.chat-config-model-row + .chat-config-model-row {
+  margin-block-start: var(--ui-space-xxs);
+}
+
+.chat-config-model-row[aria-selected='true'] .chat-config-model-mark {
+  color: var(--ui-text-primary);
+}
+
+.chat-config-model-divider + .chat-config-action-row {
+  color: var(--ui-text-secondary);
+}
+
+.chat-config-model-divider + .chat-config-action-row:is(:hover, :focus-visible) {
+  color: var(--ui-text-primary);
+}
 .chat-config-pop .ui-page-search.chat-config-search {
   flex: none;
   margin-block-end: var(--ui-space-xs);

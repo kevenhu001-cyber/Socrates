@@ -8,18 +8,24 @@ function toast(message: string): void {
   getLegacyActions().messages.showToast?.(message);
 }
 
+let loadSequence = 0;
+
 export async function loadScheduledTasks(): Promise<void> {
-  patchScheduledState({ loading: !useScheduledStore.getState().tasks.length, error: null });
+  const sequence = ++loadSequence;
+  patchScheduledState({ loading: !useScheduledStore.getState().loaded, error: null });
   try {
     const result = (await apiFetch('/api/scheduled-tasks')) as { tasks?: ScheduledTask[] };
+    if (sequence !== loadSequence) return;
     replaceScheduledTasks(result?.tasks || []);
-    patchScheduledState({ loading: false, error: null });
+    patchScheduledState({ loading: false, loaded: true, error: null });
   } catch (error) {
+    if (sequence !== loadSequence) return;
     const status =
       error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
     if (status === 401) replaceScheduledTasks([]);
     patchScheduledState({
       loading: false,
+      ...(status === 401 ? { loaded: false } : {}),
       error:
         status === 401 ? 'Sign in to schedule tasks.' : 'Tasks could not be loaded. Try again.',
     });

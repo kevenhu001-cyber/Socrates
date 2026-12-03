@@ -206,9 +206,7 @@ function AttachmentChipVisual({
         />
       )}
       {entry.pending && isImage ? (
-        <span className="attachment-chip-veil" aria-hidden="true">
-          <UploadSpinner />
-        </span>
+        <span className="attachment-chip-veil skeleton-shimmer" aria-hidden="true" />
       ) : null}
       {failed && !canRetry && isImage ? (
         <span

@@ -80,12 +80,7 @@ for (const width of [320, 390, 430]) {
       /* Directory pages hide the chat top bar and carry the drawer toggle in
          their own header row (2026-11-29 reference). */
       await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().tap();
-      const railButton = {
-        '#navLibrary': '#sidebarRailLibrary',
-        '#navScheduled': '#sidebarRailScheduled',
-        '#navPlugins': '#sidebarRailPlugins',
-      }[id];
-      await page.locator(railButton ?? id).tap();
+      await page.locator(id).tap();
       const frame = page.locator(selector);
       await assertFits(frame);
       return frame;

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Sparkles } from 'lucide-react';
 import { Icon } from '../icons/Icon';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
@@ -100,6 +101,7 @@ export function ModelPickerPanel({
     matches[0]?.id;
   const title = i18n('chatconfig.models', 'Models');
   const searchLabel = i18n('chatconfig.searchModels', 'Search models');
+  const singleModel = providers.length === 1;
 
   const navigateModels = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -121,7 +123,7 @@ export function ModelPickerPanel({
 
   return (
     <>
-      {compact ? null : <div className="chat-config-section-label">{title}</div>}
+      {compact || singleModel ? null : <div className="chat-config-section-label">{title}</div>}
       {providers.length > 6 ? (
         <PageSearchField
           className="chat-config-search"
@@ -131,7 +133,7 @@ export function ModelPickerPanel({
         />
       ) : null}
       <div
-        className="chat-config-model-list"
+        className={`chat-config-model-list${singleModel ? ' chat-config-single-model' : ''}`}
         role="listbox"
         aria-label={title}
         onKeyDown={navigateModels}
@@ -153,6 +155,9 @@ export function ModelPickerPanel({
               onFocus={() => setFocusedId(provider.id)}
               onClick={() => onPickModel(provider.id)}
             >
+              <span className="chat-config-model-mark" aria-hidden="true">
+                <Sparkles size={16} />
+              </span>
               <span className="chat-config-model-copy">
                 <strong>{name}</strong>
                 {hint ? <small>{hint}</small> : null}
@@ -169,7 +174,7 @@ export function ModelPickerPanel({
             : i18n('chatconfig.noModels', 'No models yet.')}
         </div>
       ) : null}
-      <div className="chat-config-divider" />
+      <div className="chat-config-divider chat-config-model-divider" />
       <SettingsRow
         icon={compact ? 'gear' : 'sliders'}
         label={i18n('chatconfig.modelSettings', 'Model settings')}

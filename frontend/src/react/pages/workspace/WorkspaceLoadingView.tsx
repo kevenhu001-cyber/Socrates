@@ -14,25 +14,18 @@ function SkeletonBlock({ className }: Readonly<{ className: string }>) {
   return <Skeleton className={cn('workspace-skeleton-shimmer', className)} />;
 }
 
-function PluginSkeleton() {
+export function PluginDirectoryLoading({
+  title,
+  loading,
+}: Readonly<{ title: string; loading: boolean }>) {
+  const label = i18n('plugins.loading', 'Loading apps and connection status…');
   return (
-    <div className="workspace-skeleton-container" aria-hidden="true">
-      <div className="workspace-skeleton-strip">
-        <SkeletonBlock className="workspace-skeleton-pill workspace-skeleton-pill-sm" />
-        <div className="workspace-skeleton-icons">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <SkeletonBlock key={i} className="workspace-skeleton-squircle" />
-          ))}
-        </div>
-      </div>
-      <div className="workspace-skeleton-tabs">
-        <SkeletonBlock className="workspace-skeleton-pill workspace-skeleton-pill-tab active" />
-        <SkeletonBlock className="workspace-skeleton-pill workspace-skeleton-pill-tab" />
-      </div>
-      <div className="workspace-skeleton-list">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="workspace-skeleton-row">
-            <SkeletonBlock className="workspace-skeleton-logo" />
+    <PageLoadingState label={label} active={loading}>
+      <section className="plugin-directory-section">
+        <h2>{title}</h2>
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div key={i} className="plugin-directory-row">
+            <SkeletonBlock className="connector-icon" />
             <div className="workspace-skeleton-copy">
               <SkeletonBlock className="workspace-skeleton-line workspace-skeleton-line-title" />
               <SkeletonBlock className="workspace-skeleton-line workspace-skeleton-line-desc" />
@@ -40,8 +33,8 @@ function PluginSkeleton() {
             <SkeletonBlock className="workspace-skeleton-action" />
           </div>
         ))}
-      </div>
-    </div>
+      </section>
+    </PageLoadingState>
   );
 }
 
@@ -137,14 +130,6 @@ function loadingCopy(page: string): { title: string; description: string } {
   const zh = getCurrentLang() === 'zh';
   const fallback = (zhText: string, enText: string) => (zh ? zhText : enText);
   switch (page) {
-    case 'plugins':
-      return {
-        title: i18n('plugins.title', fallback('插件', 'Plugins')),
-        description: i18n(
-          'plugins.loading',
-          fallback('正在同步插件生态与连接状态…', 'Loading apps and connection status…'),
-        ),
-      };
     case 'projects':
       return {
         title: i18n('projects.title', fallback('项目', 'Projects')),
@@ -194,7 +179,6 @@ export function WorkspaceLoadingView({ page }: Readonly<WorkspaceLoadingViewProp
       actions={<SkeletonBlock className="workspace-skeleton-action workspace-skeleton-create" />}
     >
       <PageLoadingState label={description}>
-        {page === 'plugins' && <PluginSkeleton />}
         {page === 'projects' && <ProjectsSkeleton />}
         {page === 'library' && <LibrarySkeleton />}
         {page === 'scheduled' && <ScheduledSkeleton />}

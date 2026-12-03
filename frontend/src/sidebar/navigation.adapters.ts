@@ -41,13 +41,13 @@ function openCreation(name: 'images' | 'assistants' | 'sites'): void {
 }
 
 function openLibrary(): void {
-  mountWorkspacePage('library');
   void loadLibraryData();
+  mountWorkspacePage('library');
 }
 
 function openProjects(): void {
-  mountWorkspacePage('projects');
   void loadProjectsData();
+  mountWorkspacePage('projects');
 }
 
 function openScheduled(): void {
@@ -56,9 +56,9 @@ function openScheduled(): void {
 
 function openPlugins(): void {
   ensureConnectorIcons();
+  void loadPluginsData();
   mountWorkspacePage('plugins');
   restoreConnectorReturnContext();
-  void loadPluginsData();
 }
 
 function openExam(): void {

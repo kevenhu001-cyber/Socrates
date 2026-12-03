@@ -1,6 +1,9 @@
 import { getCurrentLang } from '../../../ui/legacyI18n.ts';
 import type { PluginItem } from './types';
 
+type LocalizedText = readonly [en: string, zh: string];
+type Scenario = Readonly<{ title: LocalizedText; prompt: LocalizedText }>;
+
 export function detailText(en: string, zh: string): string {
   return getCurrentLang() === 'zh' ? zh : en;
 }
@@ -64,6 +67,73 @@ const localizedActions: Record<string, readonly [string, string]> = {
   'ticktick.get_project_with_data': ['查看项目待办', '查询滴答清单项目及未完成任务和分组。'],
 };
 
+const leadScenarios: Record<string, LocalizedText> = {
+  'github.get_current_user': ['Check your connected account', '核对当前连接的账户'],
+  'gitlab.get_current_user': ['Check your connected account', '核对当前连接的账户'],
+  'gmail.search_threads': ['Find exam emails', '查找考试邮件'],
+  'qq_mail.search_threads': ['Find exam emails', '查找考试邮件'],
+  'google_calendar.list_events': ['Review today’s schedule', '查看今天的安排'],
+  'todoist.list_tasks': ['Plan today’s work', '梳理今天的待办'],
+};
+
+const additionalScenarios: Record<string, Scenario> = {
+  'gmail.search_threads': {
+    title: ['Find a submission reminder', '找到作业提交提醒'],
+    prompt: [
+      'Search Gmail for recent emails about assignment deadlines.',
+      '在 Gmail 中查找近期提到作业截止日期的邮件。',
+    ],
+  },
+  'qq_mail.search_threads': {
+    title: ['Find a class notice', '找到课程通知'],
+    prompt: [
+      'Search QQ Mail for recent emails about changes to my class schedule.',
+      '在 QQ 邮箱中查找近期关于上课时间调整的邮件。',
+    ],
+  },
+  'google_calendar.list_events': {
+    title: ['Prepare for tomorrow', '提前看明天的安排'],
+    prompt: [
+      'List tomorrow’s events from my connected Google Calendar in time order.',
+      '按时间顺序列出已连接的 Google 日历中明天的日程。',
+    ],
+  },
+  'todoist.list_tasks': {
+    title: ['Review high-priority tasks', '查看高优先级任务'],
+    prompt: [
+      'List my priority 1 tasks in Todoist so I can decide what to tackle first.',
+      '列出我在 Todoist 中优先级为 1 的任务，方便我决定先处理哪一项。',
+    ],
+  },
+};
+
+const actionOverviews: Record<string, LocalizedText> = {
+  'github.get_current_user': [
+    'Check the GitHub identity linked to Socrates before relying on it for account context.',
+    '查看 Socrates 当前连接的 GitHub 账户，在需要账户身份时核对是否接对。',
+  ],
+  'gitlab.get_current_user': [
+    'Check which GitLab account is associated with your connected token.',
+    '查看已连接的令牌对应哪个 GitLab 账户。',
+  ],
+  'gmail.search_threads': [
+    'Find email threads in your connected Gmail account by topic or keyword.',
+    '按主题或关键词搜索已连接 Gmail 账户中的邮件会话。',
+  ],
+  'qq_mail.search_threads': [
+    'Find course notices, reminders, and other relevant threads in your connected QQ Mail account.',
+    '在已连接的 QQ 邮箱中搜索课程通知、提醒和其他相关邮件会话。',
+  ],
+  'google_calendar.list_events': [
+    'See events on a specific date in your connected Google Calendar.',
+    '查看已连接的 Google 日历在指定日期的日程。',
+  ],
+  'todoist.list_tasks': [
+    'Review tasks in your connected Todoist account by due date or priority.',
+    '按到期日期或优先级查看已连接 Todoist 账户中的任务。',
+  ],
+};
+
 export function actionDescription(action: { name: string; description: string }): string {
   return detailText(action.description, localizedActions[action.name]?.[1] || action.description);
 }
@@ -86,17 +156,17 @@ export function pluginDescription(plugin: PluginItem): string {
     );
   }
   const action = plugin.chatActions[0];
-  if (plugin.chatActions.length === 1) return actionDescription(action);
+  if (plugin.chatActions.length === 1) {
+    const overview = actionOverviews[action.name];
+    return overview ? detailText(...overview) : actionDescription(action);
+  }
   return detailText(
     `${plugin.chatActions.length} supported chat actions · ${actionTitle(action.name)} and more`,
     `支持 ${plugin.chatActions.length} 项聊天操作，包括 ${actionTitle(action.name)} 等。`,
   );
 }
 
-export function pluginExample(
-  plugin: PluginItem,
-  action: { name: string; description: string },
-): string {
+function pluginExample(plugin: PluginItem, action: { name: string; description: string }): string {
   const example = examples[action.name];
   if (example) return detailText(example[0], example[1]);
   // Keep the original reviewed action name. A request with missing identifiers
@@ -105,4 +175,29 @@ export function pluginExample(
     `Use ${plugin.name} to ${actionTitle(action.name).toLowerCase()}. Ask me for any required details.`,
     `使用 ${plugin.name} 的 ${actionTitle(action.name)} 功能；如果缺少必要信息，请先询问我。`,
   );
+}
+
+export function pluginScenarios(plugin: PluginItem) {
+  return (plugin.chatActions ?? [])
+    .flatMap((action) => {
+      const title = leadScenarios[action.name];
+      const additional = additionalScenarios[action.name];
+      return [
+        {
+          key: action.name,
+          title: title ? detailText(...title) : actionTitle(action.name),
+          prompt: pluginExample(plugin, action),
+        },
+        ...(additional
+          ? [
+              {
+                key: `${action.name}:more`,
+                title: detailText(...additional.title),
+                prompt: detailText(...additional.prompt),
+              },
+            ]
+          : []),
+      ];
+    })
+    .slice(0, 3);
 }

@@ -627,7 +627,8 @@
   border-radius: var(--ui-radius-lg);
   display: grid;
   place-items: center;
-  background: var(--ui-bg-control);
+  background: var(--ui-bg-surface);
+  box-shadow: inset 0 0 0 1px var(--ui-border-default);
   overflow: hidden;
   padding: 0;
 }
@@ -668,13 +669,25 @@
 .app-shell .plugin-detail-status-pill {
   display: inline-flex;
   align-items: center;
+  gap: var(--ui-space-xs);
   font-size: var(--ui-font-size-xxs);
-  color: var(--ui-text-tertiary);
+  color: var(--ui-text-secondary);
+  background: var(--ui-bg-raised);
+  border-radius: var(--ui-radius-pill);
+  padding: var(--ui-space-xxs) var(--ui-space-sm);
 }
 
 .app-shell .plugin-detail-status-pill.connected {
   color: var(--ui-ink);
   font-weight: var(--ui-font-weight-medium);
+}
+
+.app-shell .plugin-detail-status-pill.connected::before {
+  content: '';
+  inline-size: var(--ui-space-xs);
+  aspect-ratio: 1;
+  border-radius: var(--ui-radius-pill);
+  background: currentColor;
 }
 
 .app-shell .plugin-detail-cta-group {
@@ -725,6 +738,19 @@
   margin: 0;
 }
 
+.app-shell .plugin-detail-scenarios {
+  padding: clamp(var(--ui-space-md), 3vw, var(--ui-space-xl));
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-lg);
+  background:
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--ui-accent-action) 8%, transparent),
+      transparent 70%
+    ),
+    var(--ui-bg-panel);
+}
+
 .app-shell .plugin-detail-prompts-list {
   display: flex;
   flex-direction: column;
@@ -762,16 +788,27 @@
   color: var(--ui-text-secondary);
 }
 
+.app-shell .plugin-detail-prompt-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+
+.app-shell .plugin-detail-prompt-copy strong {
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-semibold);
+}
+
 .app-shell button.plugin-detail-prompt-card:is(:hover, :focus-visible) {
   background: var(--ui-bg-hover);
 }
 
 .app-shell .plugin-detail-prompt-text {
-  flex: 1;
   min-width: 0;
-  font-size: var(--ui-font-size-md);
+  font-size: var(--ui-font-size-sm);
   line-height: 1.4;
-  color: var(--ui-text-primary);
+  color: var(--ui-text-secondary);
 }
 
 .app-shell .plugin-detail-prompt-arrow {
@@ -926,10 +963,11 @@
    foundations/base.css (`.skeleton-shimmer`, which the shadcn Skeleton already
    applies). This rule only pins the workspace's own fill and highlight, so the
    directory skeletons read the same as every other skeleton instead of running
-   a second gradient at a different angle and speed. */
+   a second gradient. Shape rules set only background-color to preserve it. */
 .app-shell .workspace-skeleton-shimmer {
   background-color: var(--ui-bg-raised);
-  --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-bg-raised), var(--ui-text-primary) 12%);
+  --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-text-primary) 11%, transparent);
+  animation-timing-function: linear;
 }
 
 /* Keep placeholders static and legible when reduced motion is requested. */
@@ -940,26 +978,6 @@
   }
 }
 
-.app-shell .workspace-skeleton-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.app-shell .workspace-skeleton-icons {
-  display: flex;
-  gap: 12px;
-  overflow: hidden;
-}
-
-.app-shell .workspace-skeleton-squircle {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-bg-raised);
-}
-
 .app-shell .workspace-skeleton-tabs {
   display: flex;
   gap: 8px;
@@ -967,12 +985,7 @@
 
 .app-shell .workspace-skeleton-pill {
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-raised);
-}
-
-.app-shell .workspace-skeleton-pill-sm {
-  width: 80px;
-  height: 24px;
+  background-color: var(--ui-bg-raised);
 }
 
 .app-shell .workspace-skeleton-pill-tab {
@@ -1008,7 +1021,7 @@
   min-width: 0;
   height: 36px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
 }
 
 .app-shell .workspace-skeleton-chips {
@@ -1030,14 +1043,6 @@
   padding: 10px 0;
 }
 
-.app-shell .workspace-skeleton-logo {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  border-radius: var(--ui-radius-lg);
-  background: var(--ui-bg-raised);
-}
-
 .app-shell .workspace-skeleton-copy {
   display: flex;
   flex-direction: column;
@@ -1050,7 +1055,7 @@
 
 .app-shell .workspace-skeleton-line {
   border-radius: var(--ui-radius-sm);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
 }
 
 .app-shell .workspace-skeleton-line-title {
@@ -1088,7 +1093,7 @@
   width: 72px;
   height: 32px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
   flex-shrink: 0;
 }
 
@@ -1098,7 +1103,7 @@
   /* --ui-radius-full never existed as a token, so this resolved to an
      invalid value and the skeleton circle drew as a hard square. */
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
   flex-shrink: 0;
 }
 
@@ -1106,7 +1111,7 @@
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
   flex-shrink: 0;
 }
 
@@ -1114,7 +1119,7 @@
   width: 18px;
   height: 18px;
   border-radius: var(--ui-radius-sm);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
   flex-shrink: 0;
 }
 
@@ -1122,7 +1127,7 @@
   width: 24px;
   height: 24px;
   border-radius: var(--ui-radius-sm);
-  background: var(--ui-bg-raised);
+  background-color: var(--ui-bg-raised);
   flex-shrink: 0;
 }
 
@@ -1130,6 +1135,13 @@
 .app-shell .workspace-skeleton-create {
   width: 76px;
   height: var(--ui-control-desktop);
+  transition: opacity var(--ui-duration-normal) ease-in-out var(--ui-loading-feedback-delay);
+}
+
+@starting-style {
+  .app-shell .workspace-skeleton-create {
+    opacity: 0;
+  }
 }
 
 .app-shell .workspace-skeleton-scheduled-cards {

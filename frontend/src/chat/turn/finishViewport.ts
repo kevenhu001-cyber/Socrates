@@ -2,8 +2,8 @@
  * chat/turn/finishViewport.ts — finish-time viewport re-assertion.
  *
  * Capture the visible answer before completion updates its status and tools.
- * Preserve that row or paragraph while the layout settles; proximity to the
- * bottom is never a reason to move the reader to a different paragraph.
+ * Preserve the visible paragraph or the exact bottom edge while the settled
+ * answer and its controls render.
  */
 import { sessionBridge, uiBridge } from '../../store/index.ts';
 import { updateMessageSnapshot } from './messageSnapshot';
@@ -24,6 +24,7 @@ interface FinishViewportCapture {
   sessionId: string | null;
   latestMessageId: string | null;
   scrolledAway: boolean;
+  pinnedToBottom: boolean;
   scrollTop: number;
   streamRowId: string | null;
   streamRowOffset: number | null;
@@ -139,12 +140,17 @@ function captureFinishViewport(state: TurnRuntimeState): FinishViewportCapture {
      first paragraph disappears during handoff. Mid-answer, preserve the
      paragraph the reader is following instead. */
   const measuredAnchor = anchor && Math.abs(rowOffset) <= 96 ? anchor : innerAnchor || anchor;
+  const scrolledAway = !!uiBridge.getSnapshot()._userScrolledAway;
   return {
     scroller: list,
     sessionId: sessionBridge.getSnapshot().currentSessionId as string | null,
     latestMessageId: latestMessageId(),
     /* Freeze reader intent before handoff scroll events can change the live flag. */
-    scrolledAway: !!uiBridge.getSnapshot()._userScrolledAway,
+    scrolledAway,
+    pinnedToBottom:
+      !scrolledAway &&
+      list.scrollTop > 2 &&
+      list.scrollHeight - list.clientHeight - list.scrollTop <= 2,
     scrollTop: list.scrollTop,
     streamRowId: stream.streamRowNearTop ? state.clientId : null,
     streamRowOffset: stream.streamRowNearTop ? stream.streamRowOffset : null,
@@ -299,6 +305,11 @@ function applyMessageAnchorCorrection(
 }
 
 function applyFinishCorrection(state: TurnRuntimeState, viewport: FinishViewportCapture): void {
+  if (viewport.pinnedToBottom) {
+    const list = viewport.scroller;
+    writeScrollTop(list, Math.max(0, list.scrollHeight - list.clientHeight), 'finish');
+    return;
+  }
   /* At transcript top, scrollTop itself expresses reader intent. */
   if (viewport.scrolledAway && viewport.scrollTop <= 2) {
     writeScrollTop(viewport.scroller, viewport.scrollTop, 'finish');

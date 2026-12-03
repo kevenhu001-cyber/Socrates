@@ -157,9 +157,8 @@ export function TopBarModelSwitcher({
   const { pressed, hovered, handlers } = usePressFeedback();
   const brandSize = Math.round(13 * typeScale * 10) / 10;
   const brandLine = Math.round(22 * typeScale * 10) / 10;
-  /* Desktop follows the ChatGPT 18px model label; the phone chip keeps its
-     14px compact rail so the tools menu and composer still fit. */
-  const modelSize = Math.round((compact ? 14 : 18) * typeScale * 10) / 10;
+  /* The phone chip keeps its compact label so the other controls still fit. */
+  const modelSize = Math.round((compact ? 14 : 16) * typeScale * 10) / 10;
   const showSettings = compact && !model;
   return (
     <button
@@ -218,7 +217,7 @@ export function TopBarModelSwitcher({
               fontFamily,
               fontSize: brandSize,
               lineHeight: `${brandLine}px`,
-              fontWeight: model ? '400' : '600',
+              fontWeight: model ? '500' : '600',
               letterSpacing: -0.18,
               color: model ? colors.inkSecondary : colors.ink,
             },

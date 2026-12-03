@@ -38,17 +38,10 @@ html[data-boot-state='auth'] .app-shell {
   justify-content: center;
   gap: 14px;
   background: var(--ui-bg-page);
-  opacity: 1;
-  transition: opacity 0.25s var(--ease-out);
 }
 html[data-boot-state='app'] .boot-loading,
 html[data-boot-state='auth'] .boot-loading {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition:
-    opacity 0.25s var(--ease-out),
-    visibility 0s linear 0.25s;
+  display: none;
 }
 .boot-loading-logo {
   display: flex;
@@ -58,6 +51,11 @@ html[data-boot-state='auth'] .boot-loading {
   font-weight: var(--ui-font-weight-semibold);
   font-size: calc(var(--ui-font-size-base-medium) * var(--app-font-scale, 1));
   letter-spacing: -0.02em;
+}
+html[data-boot-state='checking'] .boot-loading-logo {
+  --ui-surface-enter-offset: 0px;
+  animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out)
+    var(--ui-loading-feedback-delay) both;
 }
 .boot-loading-logo svg,
 .boot-loading-logo img {

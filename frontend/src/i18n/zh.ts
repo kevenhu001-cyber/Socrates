@@ -423,6 +423,7 @@ export const zh = {
   'chat.inputPlaceholder': '询问 Socrates',
   'chat.hint': 'Shift+Enter 换行',
   'chat.history.loadingEarlier': '正在加载更早的消息',
+  'chat.history.loadingSession': '正在加载对话…',
   'chat.history.loadFailed': '更早的消息加载失败，向上滚动可重试。',
   'chat.history.start': '已到对话开头',
   'chat.send': '发送',

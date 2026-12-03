@@ -28,21 +28,12 @@ const FILES = [
 ];
 
 async function openNav(page, id) {
-  const mobileRail = {
-    navNew: 'sidebarRailHome',
-    navLibrary: 'sidebarRailLibrary',
-    navScheduled: 'sidebarRailScheduled',
-    navPlugins: 'sidebarRailPlugins',
-  }[id];
-  if (mobileRail && (await page.evaluate(() => innerWidth <= 768))) {
+  if (await page.evaluate(() => innerWidth <= 768)) {
     if (await page.locator('#sidebar').evaluate((node) => node.classList.contains('collapsed'))) {
-      await page
-        .locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible')
-        .first()
-        .click();
+      await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().click();
       await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
     }
-    await page.locator(`#${mobileRail}`).click();
+    await page.locator(`#${id}`).click();
     return;
   }
   await page.evaluate((id) => document.getElementById(id)?.click(), id);
@@ -134,10 +125,9 @@ for (const mode of ['dark', 'light']) {
     const drawer = page.locator('#sidebar');
     const width = (await drawer.boundingBox()).width;
     expect(width).toBe(326);
-    const rail = await page.locator('#sidebarMobileRailRoot').boundingBox();
+    await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
     const panel = await page.locator('.sidebar-inner').boundingBox();
-    expect(rail).toMatchObject({ x: 0, width: 50 });
-    expect(panel).toMatchObject({ x: 50, width: 275 });
+    expect(panel.x).toBe(0);
     const searchRow = page.locator('#sidebarSearchRow');
     /* Phones commit the row with display: none so the recents list never
        resizes frame by frame while the drawer opens. */
@@ -150,30 +140,18 @@ for (const mode of ['dark', 'light']) {
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows).toEqual(['navProjects']);
-    const railIds = await page
-      .locator('#sidebarMobileRailRoot nav button')
-      .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(railIds).toEqual([
-      'sidebarRailClose',
-      'sidebarRailHome',
-      'sidebarRailLibrary',
-      'sidebarRailScheduled',
-      'sidebarRailPlugins',
-      'sidebarRailMore',
-    ]);
+    expect(panelRows).toEqual(['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']);
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
-    expect((await recent.boundingBox()).height).toBe(36);
+    expect((await recent.boundingBox()).height).toBe(44);
     await expect(recent.locator('.recent-item-glyph')).toBeHidden();
     await expect(page.locator('.sidebar-logo [data-part="brand-name"]')).toBeVisible();
     await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
-    await expect(page.locator('#sidebarRailClose')).toBeVisible();
-    const newChat = page.locator('#sidebarFooter #recentsNewChatBtn');
+    const newChat = page.locator('#sidebarNav #navNew');
     await expect(newChat).toBeInViewport();
-    const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
+    const account = page.locator('#sidebarFooter .sidebar-account-trigger');
     await expect(account).toBeInViewport();
-    expect((await account.locator('.user-avatar').boundingBox()).width).toBe(24);
+    expect((await account.locator('.user-avatar').boundingBox()).width).toBe(32);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-drawer.png`,
     });

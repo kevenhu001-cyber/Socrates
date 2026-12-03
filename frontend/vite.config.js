@@ -441,7 +441,8 @@ export default defineConfig({
     ],
   },
   optimizeDeps: {
-    include: [],
+    // Keep tldraw's JSON and font URL imports in Vite's asset pipeline.
+    exclude: ['@tldraw/assets'],
   },
   build: {
     outDir: 'dist',

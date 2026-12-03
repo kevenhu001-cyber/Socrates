@@ -4,12 +4,14 @@ import type { ScheduledTask } from './types';
 interface ScheduledState {
   tasks: ReadonlyArray<ScheduledTask>;
   loading: boolean;
+  loaded: boolean;
   error: string | null;
 }
 
 export const useScheduledStore = create<ScheduledState>(() => ({
   tasks: [],
-  loading: false,
+  loading: true,
+  loaded: false,
   error: null,
 }));
 

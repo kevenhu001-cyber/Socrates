@@ -13,6 +13,7 @@ import { clip, liveToolParts, tf } from '../../chat/toolPresentation/toolPresent
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
+import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { ThinkingSpark } from './ThinkingSpark';
 import { toggleThoughtsPanel } from './mountThoughts';
 import { closeThoughtsIfKey, updateThoughts, useThoughtsPanel } from './thoughtsStore';
@@ -287,6 +288,8 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   const headerTool = live ? (liveToolPhase ? activeTool : undefined) : latestTool;
   const working = live && status?.phase !== 'answering' && status?.phase !== 'tool-awaiting';
   const waiting = working && status?.phase === 'waiting' && !expandable;
+  const showLoadingFeedback = useLoadingFeedbackDelay(live);
+  const quiet = working && !expandable && !liveToolPhase && !showLoadingFeedback;
   const startedAt =
     status?.phase === 'tool-running' ? runStartedAt(activeTool) : props.activityStartedAt || 0;
   const elapsedMs = useElapsed(startedAt, working);
@@ -362,7 +365,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   return (
     <div
       ref={rootRef}
-      className={`rn-turn-activity${live ? ' is-live' : ''}`}
+      className={`rn-turn-activity${live ? ' is-live' : ''}${quiet ? ' turn-activity-quiet' : ''}`}
       data-turn-surface-part="activity"
       data-live={working ? 'true' : undefined}
       data-phase={live ? status?.phase : undefined}
@@ -380,7 +383,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           durationClassName="activity-duration"
           live={working}
           indicator={
-            waiting ? (
+            quiet ? undefined : waiting ? (
               <span className="activity-waiting-dot" />
             ) : working ? (
               <ThinkingSpark size={16} />

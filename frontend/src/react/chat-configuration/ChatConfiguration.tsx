@@ -36,13 +36,17 @@ import { readMenuViewport } from '../lib/menuViewport';
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
  * bounded by the visual viewport, including when the phone keyboard opens. */
-function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null): CSSProperties | null {
+function popoverStyle(
+  anchor: ChatConfigurationAnchor,
+  triggerId: string | null,
+  singleModel: boolean,
+): CSSProperties | null {
   const viewport = readMenuViewport();
   if (!viewport) return null;
   const { left: x, top: y, width: w, height: h, mobile } = viewport;
   const gap = 8;
   const edge = mobile ? 12 : gap;
-  const width = Math.max(0, Math.min(mobile ? 252 : 304, w - 2 * edge));
+  const width = Math.max(0, Math.min(mobile || singleModel ? 252 : 304, w - 2 * edge));
   const anchorTop = Math.max(y, Math.min(anchor.top, y + h));
   const anchorBottom = Math.max(y, Math.min(anchor.bottom, y + h));
   const above = Math.max(0, anchorTop - y - 2 * gap);
@@ -75,6 +79,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const [view, setView] = useState<ChatConfigurationView>(snapshot.initialView);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [openedSettings, setOpenedSettings] = useState(false);
+  const singleModel = snapshot.providers.length === 1;
   const settingsParent = openedSettings ? 'settings' : 'main';
   const back = () => {
     if (view === 'settings') {
@@ -90,7 +95,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
       const anchor = trigger?.getClientRects().length ? restingRect(trigger) : snapshot.anchorRect;
       if (!anchor) return;
-      const next = popoverStyle(anchor, snapshot.triggerId);
+      const next = popoverStyle(anchor, snapshot.triggerId, singleModel);
       if (!next) return;
       setPosition((previous) =>
         previous &&
@@ -126,7 +131,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.triggerId, snapshot.anchorRect]);
+  }, [snapshot.triggerId, snapshot.anchorRect, singleModel]);
   const activeCapabilities = snapshot.providers.find(
     (provider) => provider.id === snapshot.activeId,
   )?.capabilities;
@@ -201,7 +206,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   return (
     <div
       ref={popRef}
-      className={`chat-config-pop${view === 'main' ? ' chat-config-picker' : ''}${compact ? ' chat-config-compact' : ''}`}
+      className={`chat-config-pop${view === 'main' ? ' chat-config-picker' : ''}${compact || singleModel ? ' chat-config-compact' : ''}`}
       role="dialog"
       aria-label={i18n('chatconfig.title', 'Chat settings')}
       style={position}

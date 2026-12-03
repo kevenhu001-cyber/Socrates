@@ -1,4 +1,4 @@
-import { ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, MessageSquare, ShieldCheck } from 'lucide-react';
 import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { i18n } from './workspaceUi';
@@ -7,7 +7,7 @@ import {
   actionDescription,
   detailText,
   pluginDescription,
-  pluginExample,
+  pluginScenarios,
 } from './pluginDetailContent';
 import type { WorkspacePluginBasic } from './pluginDetail.types';
 
@@ -91,6 +91,7 @@ export function PluginDetailSections({
   const pending = plugin.connection?.status === 'initiated';
   const failed = ['failed', 'error', 'expired'].includes(plugin.connection?.status || '');
   const hasActions = Boolean(actions?.length);
+  const scenarios = pluginScenarios(plugin);
   const credentials = plugin.credentialInput?.fields || [];
 
   return (
@@ -108,46 +109,92 @@ export function PluginDetailSections({
         ) : null}
       </section>
 
-      {hasActions && actions ? (
-        <section className="plugin-detail-section">
+      {scenarios.length ? (
+        <section className="plugin-detail-section plugin-detail-scenarios">
           <h2 className="plugin-detail-section-title">{detailText('Try asking', '试着这样问')}</h2>
-          {!onUseExample ? (
+          {!onUseExample && connectable ? (
             <p className="plugin-detail-privacy-note">
               {detailText('Try these requests after connecting.', '连接后可试用以下示例。')}
             </p>
           ) : null}
           <ul className="plugin-detail-prompts-list">
-            {actions.slice(0, 3).map((action) => (
-              <li key={action.name}>
-                {onUseExample ? (
-                  <Button
-                    variant="ghost"
-                    size="surface"
-                    className="plugin-detail-prompt-card"
-                    disabled={launching}
-                    onClick={() => onUseExample(pluginExample(plugin, action))}
-                  >
-                    <span className="plugin-detail-prompt-text">
-                      {pluginExample(plugin, action)}
-                    </span>
-                    <ArrowUpRight
-                      size={16}
-                      className="plugin-detail-prompt-arrow"
-                      aria-hidden="true"
-                    />
-                  </Button>
-                ) : (
-                  <div className="plugin-detail-prompt-card">
-                    <span className="plugin-detail-prompt-text">
-                      {pluginExample(plugin, action)}
-                    </span>
-                  </div>
-                )}
-              </li>
-            ))}
+            {scenarios.map((scenario) => {
+              const copy = (
+                <>
+                  <MessageSquare size={18} aria-hidden="true" />
+                  <span className="plugin-detail-prompt-copy">
+                    <strong>{scenario.title}</strong>
+                    <span className="plugin-detail-prompt-text">{scenario.prompt}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={scenario.key}>
+                  {onUseExample ? (
+                    <Button
+                      variant="ghost"
+                      size="surface"
+                      className="plugin-detail-prompt-card"
+                      disabled={launching}
+                      onClick={() => onUseExample(scenario.prompt)}
+                    >
+                      {copy}
+                      <ArrowUpRight
+                        size={16}
+                        className="plugin-detail-prompt-arrow"
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  ) : (
+                    <div className="plugin-detail-prompt-card">{copy}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
+
+      <details className="plugin-detail-section plugin-detail-disclosure" open={hasActions}>
+        <summary className="plugin-detail-section-title">
+          {detailText('What you can do', '支持的功能')}
+          {actions ? <span className="plugin-detail-count">{actions.length}</span> : null}
+        </summary>
+        {hasActions && actions ? (
+          <>
+            <ActionList actions={actions.slice(0, 6)} />
+            {actions.length > 6 ? (
+              <details className="plugin-detail-more-actions">
+                <summary>
+                  {detailText('Show all actions', '查看全部操作')} ({actions.length})
+                </summary>
+                <ActionList actions={actions.slice(6)} />
+              </details>
+            ) : null}
+          </>
+        ) : (
+          <p className="plugin-detail-desc">
+            {actions
+              ? detailText(
+                  'No chat actions are currently registered for this app.',
+                  '此插件暂未注册聊天操作。',
+                )
+              : detailText(
+                  'The server has not supplied a verified action list.',
+                  '服务器尚未提供可核验的操作清单。',
+                )}
+          </p>
+        )}
+        {capabilities.length && !actions ? (
+          <p className="plugin-detail-privacy-note">
+            {detailText(
+              'Provider catalog categories (not verified chat actions): ',
+              '服务目录分类（不代表实际聊天操作）：',
+            )}
+            {capabilities.join(' · ')}
+          </p>
+        ) : null}
+      </details>
 
       <section className="plugin-detail-section">
         <h2 className="plugin-detail-section-title">
@@ -213,46 +260,6 @@ export function PluginDetailSections({
           </p>
         </details>
       </section>
-      <details className="plugin-detail-disclosure">
-        <summary className="plugin-detail-section-title">
-          {detailText('What you can do', '支持的功能')}
-          {actions ? <span className="plugin-detail-count">{actions.length}</span> : null}
-        </summary>
-        {hasActions && actions ? (
-          <>
-            <ActionList actions={actions.slice(0, 6)} />
-            {actions.length > 6 ? (
-              <details className="plugin-detail-more-actions">
-                <summary>
-                  {detailText('Show all actions', '查看全部操作')} ({actions.length})
-                </summary>
-                <ActionList actions={actions.slice(6)} />
-              </details>
-            ) : null}
-          </>
-        ) : (
-          <p className="plugin-detail-desc">
-            {actions
-              ? detailText(
-                  'No chat actions are currently registered for this app.',
-                  '此插件暂未注册聊天操作。',
-                )
-              : detailText(
-                  'The server has not supplied a verified action list.',
-                  '服务器尚未提供可核验的操作清单。',
-                )}
-          </p>
-        )}
-        {capabilities.length && !actions ? (
-          <p className="plugin-detail-privacy-note">
-            {detailText(
-              'Provider catalog categories (not verified chat actions): ',
-              '服务目录分类（不代表实际聊天操作）：',
-            )}
-            {capabilities.join(' · ')}
-          </p>
-        ) : null}
-      </details>
     </div>
   );
 }

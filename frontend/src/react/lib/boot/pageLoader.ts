@@ -4,6 +4,7 @@ import { reportSwallow } from '../../../util/reportSwallow';
 import { ImportDeadlineError, isImportLoadError, retryImport } from '../../../util/retryImport';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { hasOwnedRoot } from './ownedRoot';
+import { LOADING_FEEDBACK_DELAY_MS } from '../../../ui/motion/index';
 
 type PageMount = (host: HTMLElement) => void;
 interface PageState {
@@ -29,22 +30,26 @@ export function loadPage(
   const current = state;
   const isCurrentHost = () => shellHost(hostId) === host;
   if (!current.pending) {
+    let loadingTimer: ReturnType<typeof setTimeout> | undefined;
     if (!current.loaded) {
       host.classList.remove('visually-hidden');
-      const skeleton = document.createElement('div');
-      skeleton.className = 'workspace-chunk-loading';
-      skeleton.setAttribute('role', 'status');
-      const label = document.createElement('span');
-      label.className = 'workspace-chunk-loading-label shimmer-text';
-      label.textContent = t('common.loading');
-      const line = document.createElement('span');
-      line.className = 'workspace-chunk-loading-line workspace-skeleton-shimmer';
-      const shortLine = document.createElement('span');
-      shortLine.className =
-        'workspace-chunk-loading-line workspace-skeleton-shimmer workspace-chunk-loading-line-short';
-      skeleton.append(label, line, shortLine);
-      host.replaceChildren(skeleton);
       host.setAttribute('aria-busy', 'true');
+      loadingTimer = setTimeout(() => {
+        if (!isCurrentHost() || current.loaded || hasOwnedRoot(host)) return;
+        const skeleton = document.createElement('div');
+        skeleton.className = 'workspace-chunk-loading';
+        skeleton.dataset.pageLoading = 'active';
+        skeleton.setAttribute('role', 'status');
+        const label = document.createElement('span');
+        label.className = 'workspace-chunk-loading-label';
+        label.textContent = t('common.loading');
+        const line = document.createElement('span');
+        line.className = 'workspace-chunk-loading-line workspace-skeleton-shimmer skeleton-shimmer';
+        const shortLine = line.cloneNode() as HTMLSpanElement;
+        shortLine.classList.add('workspace-chunk-loading-line-short');
+        skeleton.append(label, line, shortLine);
+        host.replaceChildren(skeleton);
+      }, LOADING_FEEDBACK_DELAY_MS);
     }
     current.pending = Promise.resolve()
       .then(() => retryImport(load))
@@ -86,6 +91,7 @@ export function loadPage(
         return false;
       })
       .finally(() => {
+        clearTimeout(loadingTimer);
         host.removeAttribute('aria-busy');
         current.pending = undefined;
       });

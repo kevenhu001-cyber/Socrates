@@ -5,8 +5,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useUserInfo } from './sidebarChrome.store';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { getCurrentLang, i18n } from '../../ui/legacyI18n.ts';
-import { closeSidebarOnMobile } from '../../sidebar/sidebar.service.ts';
-import { useMobileViewport } from './useMobileViewport';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';
@@ -167,25 +165,6 @@ export function SidebarAccountMenu({ compact = false }: Readonly<{ compact?: boo
 
 export function SidebarFooter() {
   useLocaleRefresh();
-  const mobile = useMobileViewport();
-  if (mobile) {
-    return (
-      <Button
-        variant="ghost"
-        size="surface"
-        type="button"
-        className="recents-new-chat"
-        id="recentsNewChatBtn"
-        onClick={async () => {
-          const started = await getLegacyActions().navigation.startNewChat();
-          if (started) closeSidebarOnMobile();
-        }}
-      >
-        <Icon name="newChat" size={20} />
-        <span data-i18n-key="sidebar.nav.new">{i18n('sidebar.nav.new', 'New chat')}</span>
-      </Button>
-    );
-  }
   return (
     <div className="sidebar-footer-account-wrap">
       <div className="sidebar-footer-identity-row">

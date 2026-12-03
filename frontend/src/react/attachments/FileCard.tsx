@@ -268,6 +268,8 @@ export function FileCard({
     <div
       className={cardClasses}
       title={cardTitle}
+      aria-busy={status === 'uploading' ? true : undefined}
+      aria-label={status === 'uploading' ? `${name} — ${description}` : undefined}
       onClick={isClickable ? handleClick : undefined}
       role={isClickable ? 'button' : undefined}
       tabIndex={isClickable ? 0 : undefined}

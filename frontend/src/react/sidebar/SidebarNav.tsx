@@ -75,6 +75,10 @@ export function SidebarNav() {
   const mobile = useMobileViewport();
   const [collapsedGroups, setCollapsedGroups] = useState(readCollapsedGroups);
 
+  useEffect(() => {
+    if (mobile && !sidebarOpen && moreOpen) setMorePopoverOpen(false);
+  }, [mobile, sidebarOpen, moreOpen]);
+
   /* A route change can land inside a folded group (settings, a plugin
      detail, the command palette). Reveal that group once, without turning
      an explicit fold of the current destination back into an open group on
@@ -125,14 +129,8 @@ export function SidebarNav() {
         }}
       />
     );
-    if (button.key === 'more' && !mobile) {
-      return (
-        <MorePopover
-          open={moreOpen}
-          onOpenChange={setMorePopoverOpen}
-          trigger={navigation}
-        />
-      );
+    if (button.key === 'more') {
+      return <MorePopover open={moreOpen} onOpenChange={setMorePopoverOpen} trigger={navigation} />;
     }
     if (button.key !== 'projects') return navigation;
     return (

@@ -11,12 +11,7 @@ export type UiButtonSize = 'sm' | 'md' | 'lg';
 const HEIGHT: Record<UiButtonSize, number> = { sm: 32, md: 40, lg: 48 };
 const PAD_X: Record<UiButtonSize, number> = { sm: uiSpace[3], md: uiSpace[4], lg: uiSpace[5] };
 
-/** Shared press + focus feedback: a small press-in scale (the touch was
- * received) and a visible focus ring for keyboard users. Nothing else moves.
- *
- * The returned `scale` is a plain number so DOM components can use it
- * directly; the remaining `onPress*` / `onHover*` names keep the frozen shim
- * and its callers working until each surface migrates. */
+/** Shared DOM press and focus feedback for buttons and interactive rows. */
 export function usePressFeedback() {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -36,7 +31,6 @@ export function usePressFeedback() {
     hovered,
     focused,
     handlers: {
-      /* DOM names are used by migrated components. */
       onPointerDown: press,
       onPointerUp: release,
       onPointerCancel: release,
@@ -44,11 +38,6 @@ export function usePressFeedback() {
       onPointerLeave: leave,
       onFocus: (event: unknown) => setFocused(isKeyboardFocus(event)),
       onBlur: () => setFocused(false),
-      /* RN prop aliases stay on the public surface for existing callers. */
-      onPressIn: press,
-      onPressOut: release,
-      onHoverIn: enter,
-      onHoverOut: leave,
     },
   };
 }

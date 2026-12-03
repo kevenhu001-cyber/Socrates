@@ -300,15 +300,15 @@
   color: white;
 }
 
-/* Upload state: the image dims under a spinner. FileCard owns document
-   upload status and its accessible caption. */
+/* Upload state: a visible sweep crosses the image until the upload finishes. */
 .app-shell .attachment-chips .attachment-chip-veil {
+  --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.32);
+  background-color: rgba(0, 0, 0, 0.32);
   color: white;
 }
 .app-shell .attachment-chips .attachment-chip-spinner {
@@ -404,6 +404,7 @@
   overflow: hidden;
 }
 .app-shell .attachment-chips .file-card-preview {
+  --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
   grid-column: 1 / -1;
   width: 100%;
   height: 100%;

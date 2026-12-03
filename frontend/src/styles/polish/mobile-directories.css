@@ -69,9 +69,12 @@
     flex-basis: var(--ui-control-desktop);
     border: 1px solid var(--ui-border-strong);
     border-radius: var(--ui-radius-sm);
-    background: transparent;
+    background-color: transparent;
     overflow: hidden;
     --ui-connector-tile: transparent;
+  }
+  .app-shell .plugin-directory .plugin-directory-row .workspace-skeleton-shimmer {
+    background-color: var(--ui-bg-raised);
   }
   .app-shell .plugin-directory .plugin-directory-row .connector-icon svg,
   .app-shell .plugin-directory .plugin-directory-row .connector-mark-wrap,

@@ -21,9 +21,11 @@ import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
 import { PageFrame } from '../../ui/page/PageFrame';
 import { PageHeader } from '../../ui/page/PageHeader';
+import { PluginDirectoryLoading } from './WorkspaceLoadingView';
 
 interface PluginDirectoryProps {
   readonly plugins: ReadonlyArray<PluginItem>;
+  readonly loading: boolean;
   readonly configured: boolean;
   readonly openConnectorAvailable: boolean;
   readonly dispatch: ReturnType<typeof useWorkspaceDispatch>;
@@ -40,6 +42,7 @@ function isPersonal(plugin: PluginItem): boolean {
 
 export function PluginDirectory({
   plugins,
+  loading,
   configured,
   openConnectorAvailable,
   dispatch,
@@ -84,7 +87,7 @@ export function PluginDirectory({
     : scope === 'personal'
       ? detailText('Your apps', '我的插件')
       : detailText('Featured', '精选插件');
-  const featuredCount = phone ? 6 : 5;
+  const featuredCount = 6;
   const sections = browse
     ? [
         { title: sectionTitle, items: visiblePlugins.slice(0, featuredCount) },
@@ -95,7 +98,12 @@ export function PluginDirectory({
   const titleId = 'plugin-directory-title';
 
   return (
-    <PageFrame aria-labelledby={titleId} data-page-width="wide" className="plugin-directory">
+    <PageFrame
+      aria-labelledby={titleId}
+      aria-busy={loading || undefined}
+      data-page-width="wide"
+      className="plugin-directory"
+    >
       <PageHeader
         titleId={titleId}
         title={i18n('sidebar.plugins.title', 'Plugins')}
@@ -106,20 +114,18 @@ export function PluginDirectory({
         )}
         actions={
           <>
-            {phone ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-lg"
-                className="plugin-directory-settings-btn rounded-full"
-                aria-label={detailText('Apps & connections', '应用与连接')}
-                onClick={(event) => {
-                  void openSettings({ section: 'apps', returnFocus: event.currentTarget });
-                }}
-              >
-                <Icon name="gear" size={20} />
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              className="plugin-directory-settings-btn rounded-full"
+              aria-label={detailText('Apps & connections', '应用与连接')}
+              onClick={(event) => {
+                void openSettings({ section: 'apps', returnFocus: event.currentTarget });
+              }}
+            >
+              <Icon name="gear" size={20} />
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -157,55 +163,65 @@ export function PluginDirectory({
         onChange={setScope}
         ariaLabel={i18n('plugins.allPlugins', 'All plugins')}
       />
-      {browse && !phone ? (
-        <InstalledPluginStrip
-          plugins={installedPlugins}
-          onSelect={onSelectPlugin}
-          onShowPersonal={() => setScope('personal')}
-        />
-      ) : null}
-      {visiblePlugins.length === 0 ? (
-        <PageEmptyState
-          title={
-            scope === 'personal' && !query.trim()
-              ? i18n('plugins.emptyPersonal', 'No connected apps yet')
-              : i18n('plugins.noMatch', 'No matching plugins')
-          }
-          description={
-            scope === 'personal' && !query.trim()
-              ? i18n('plugins.emptyPersonalDesc', 'Browse public apps to find one to connect.')
-              : i18n('plugins.tryDifferent', 'Try a different search.')
-          }
-          action={
-            scope === 'personal' && !query.trim() ? (
-              <Button type="button" onClick={() => setScope('public')}>
-                {i18n('plugins.public', 'Public')}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : null}
-      {sections.map(({ title, items }) =>
-        items.length ? (
-          <section className="plugin-directory-section" key={title}>
-            <h2>{title}</h2>
-            {items.map((plugin) => (
-              <PluginDirectoryCard
-                key={plugin.id}
-                plugin={plugin}
-                configured={configured}
-                dispatch={dispatch}
-                onSelect={onSelectPlugin}
+      <div className="plugin-directory-content">
+        <PluginDirectoryLoading title={sectionTitle} loading={loading} />
+        {!loading ? (
+          <div className="plugin-directory-results">
+            {visiblePlugins.length === 0 ? (
+              <PageEmptyState
+                title={
+                  scope === 'personal' && !query.trim()
+                    ? i18n('plugins.emptyPersonal', 'No connected apps yet')
+                    : i18n('plugins.noMatch', 'No matching plugins')
+                }
+                description={
+                  scope === 'personal' && !query.trim()
+                    ? i18n(
+                        'plugins.emptyPersonalDesc',
+                        'Browse public apps to find one to connect.',
+                      )
+                    : i18n('plugins.tryDifferent', 'Try a different search.')
+                }
+                action={
+                  scope === 'personal' && !query.trim() ? (
+                    <Button type="button" onClick={() => setScope('public')}>
+                      {i18n('plugins.public', 'Public')}
+                    </Button>
+                  ) : undefined
+                }
               />
-            ))}
-          </section>
-        ) : null,
-      )}
-      {!configured && !openConnectorAvailable && plugins.length > 0 ? (
-        <p className="plugin-directory-note">
-          {i18n('plugins.serverSetupNeeded', 'Connector service needs setup')}
-        </p>
-      ) : null}
+            ) : null}
+            {sections.map(({ title, items }) =>
+              items.length ? (
+                <section className="plugin-directory-section" key={title}>
+                  <h2>{title}</h2>
+                  {items.map((plugin) => (
+                    <PluginDirectoryCard
+                      key={plugin.id}
+                      plugin={plugin}
+                      configured={configured}
+                      dispatch={dispatch}
+                      onSelect={onSelectPlugin}
+                    />
+                  ))}
+                </section>
+              ) : null,
+            )}
+            {browse && !phone ? (
+              <InstalledPluginStrip
+                plugins={installedPlugins}
+                onSelect={onSelectPlugin}
+                onShowPersonal={() => setScope('personal')}
+              />
+            ) : null}
+            {!configured && !openConnectorAvailable && plugins.length > 0 ? (
+              <p className="plugin-directory-note">
+                {i18n('plugins.serverSetupNeeded', 'Connector service needs setup')}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </PageFrame>
   );
 }

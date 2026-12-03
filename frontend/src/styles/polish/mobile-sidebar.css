@@ -1276,3 +1276,80 @@
     background: color-mix(in srgb, var(--ui-action) 94%, var(--ui-bg-page));
   }
 }
+
+/* A single phone drawer keeps destinations, recent chats and account together. */
+@media (max-width: 768px) {
+  .app-shell .sidebar {
+    flex-direction: column;
+    width: min(var(--ui-sidebar-mobile), calc(100vw - var(--ui-control-touch)));
+    min-width: 0;
+    background: var(--ui-sidebar-drawer);
+  }
+
+  .app-shell .sidebar-mobile-rail-root {
+    display: none;
+  }
+
+  .app-shell .sidebar-inner {
+    width: 100%;
+    padding-inline: var(--ui-space-md);
+  }
+
+  .app-shell .sidebar-header {
+    min-height: calc(var(--ui-control-touch) + var(--ui-space-md) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn),
+  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='false'] {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .app-shell .sidebar-nav {
+    flex: 0 1 auto;
+    max-height: 44dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn:is(
+    [data-nav='new'], [data-nav='library'], [data-nav='scheduled'],
+    [data-nav='plugins'], [data-nav='projects'], [data-nav='more']
+  ) {
+    display: grid;
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
+    --sidebar-row-bg: var(--ui-bg-page);
+    margin-bottom: var(--ui-space-sm);
+  }
+
+  .app-shell .sidebar-nav .sidebar-project-nav {
+    margin-top: var(--ui-space-sm);
+  }
+
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
+    color: var(--ui-text-nav);
+  }
+
+  .app-shell .recents-panel {
+    border-top: 0;
+    margin-top: var(--ui-space-sm);
+    padding-top: 0;
+  }
+
+  .app-shell .recents-header {
+    margin-top: var(--ui-space-sm);
+  }
+
+  .app-shell .recent-item {
+    min-height: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    padding-inline: var(--ui-space-sm) var(--ui-space-xs);
+  }
+
+  .app-shell .sidebar-footer {
+    padding-inline: 0;
+  }
+}

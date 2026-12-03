@@ -304,35 +304,8 @@
   box-shadow: none;
 }
 
-/* Only plain generic captions shimmer; two-tone tool captions keep distinct inks. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  [data-turn-surface-part='activity'][data-live='true']:not(:has(.activity-waiting-dot))
-    [data-testid='turn-activity-label']:not(:has(.activity-caption-target)) {
-    background: currentcolor
-      linear-gradient(to left, currentcolor, var(--ui-text-primary) 50%, currentcolor);
-    background-clip: text;
-    background-position: -100% top;
-    background-repeat: no-repeat;
-    background-size: 50% 200%;
-    -webkit-text-fill-color: transparent;
-    animation: socrates-caption-shimmer var(--ui-duration-shimmer) var(--ui-shimmer-delay) infinite;
-  }
-}
-@keyframes socrates-caption-shimmer {
-  0% {
-    background-position: -100% top;
-  }
-  70%,
-  100% {
-    background-position: 250% top;
-  }
-}
-@media (forced-colors: active) {
-  [data-turn-surface-part='activity'] [data-testid='turn-activity-label'] {
-    background: none;
-    -webkit-text-fill-color: CanvasText;
-    animation: none;
-  }
+.rn-turn-activity.turn-activity-quiet {
+  visibility: hidden;
 }
 
 /* Flush-left borderless inline row matching the Grok trigger layout. */
@@ -350,7 +323,7 @@
 /* The 12px running-step arc. It lives in the host CSS so the shared component
    stays DOM-free and every live row shares one compositor animation. */
 .socrates-step-spinner {
-  animation: socrates-step-spin var(--ui-duration-spin) linear infinite;
+  animation: socrates-step-spin var(--ui-duration-pulse-slow) linear infinite;
 }
 @keyframes socrates-step-spin {
   to {

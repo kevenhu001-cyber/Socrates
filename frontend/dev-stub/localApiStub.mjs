@@ -81,17 +81,62 @@ const STUB_CONNECTORS = [
   {
     id: 'github',
     name: 'GitHub',
-    description: 'Connect repositories, issues, and pull requests.',
-    availability: 'available',
-    configured: true,
+    authType: 'oauth',
+    chatActions: [
+      { name: 'github.get_current_user', description: 'Get the connected GitHub account.' },
+    ],
+    connection: { status: 'connected', displayName: 'Preview account' },
+  },
+  {
+    id: 'gmail',
+    name: 'Gmail',
+    authType: 'oauth',
+    chatActions: [
+      { name: 'gmail.search_threads', description: 'Search the connected Gmail account.' },
+    ],
+    connection: { status: 'connected', displayName: 'Preview account' },
+  },
+  {
+    id: 'googlecalendar',
+    name: 'Google Calendar',
+    authType: 'oauth',
+    chatActions: [
+      { name: 'google_calendar.list_events', description: 'List calendar events by date.' },
+    ],
+    connection: null,
+  },
+  {
+    id: 'todoist',
+    name: 'Todoist',
+    authType: 'oauth',
+    chatActions: [
+      { name: 'todoist.list_tasks', description: 'List Todoist tasks using a filter.' },
+    ],
+    connection: null,
+  },
+  {
+    id: 'qq_mail',
+    name: 'QQ Mail',
+    authType: 'custom_credential',
+    chatActions: [
+      { name: 'qq_mail.search_threads', description: 'Search the connected QQ Mail account.' },
+    ],
+    connection: null,
+  },
+  {
+    id: 'gitlab',
+    name: 'GitLab',
+    authType: 'api_key',
+    chatActions: [
+      { name: 'gitlab.get_current_user', description: 'Get the connected GitLab account.' },
+    ],
     connection: null,
   },
   {
     id: 'notion',
     name: 'Notion',
-    description: 'Search pages you share with Socrates.',
-    availability: 'available',
-    configured: true,
+    available: false,
+    chatActions: [],
     connection: null,
   },
 ];
@@ -226,7 +271,19 @@ function handleStubbedApi(req, res, next, localPath) {
     return void readBody(req).then(() => send(res, 200, { ok: true }));
   }
   if (localPath === '/api/connectors' || localPath === '/api/project-connectors') {
-    return send(res, 200, { connectors: STUB_CONNECTORS, configured: true });
+    const sendCatalog = () => send(res, 200, { connectors: STUB_CONNECTORS, configured: true });
+    const referrer = req.headers.referer;
+    // Opt-in timing fixtures for checking the plugin directory in a browser.
+    if (localPath === '/api/project-connectors' && referrer && URL.canParse(referrer)) {
+      const preview = new URL(referrer).searchParams.get('preview-loading');
+      const delay = preview === 'slow' ? 3700 : preview === 'brief' ? 280 : 0;
+      if (delay) {
+        const timer = setTimeout(sendCatalog, delay);
+        res.once('close', () => clearTimeout(timer));
+        return;
+      }
+    }
+    return sendCatalog();
   }
   if (localPath === '/api/plugins' || localPath === '/api/skills') {
     return send(res, 200, { plugins: [], items: [] });

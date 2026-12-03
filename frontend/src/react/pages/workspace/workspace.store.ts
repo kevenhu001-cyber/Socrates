@@ -18,6 +18,7 @@ const INITIAL: WorkspaceState = {
   projectConnectorConfigured: false,
   openConnectorAvailable: false,
   loadingByPage: { library: false, projects: false, plugins: false },
+  loadedByPage: { library: false, projects: false, plugins: false },
   errorByPage: { library: null, projects: null, plugins: null },
 };
 
@@ -31,22 +32,29 @@ export function setLibraryCollections(
   files: ReadonlyArray<LibraryItem>,
   artifacts: ReadonlyArray<LibraryItem>,
 ): void {
-  patchLibraryData({ files: [...files], artifacts: [...artifacts] });
+  useWorkspaceStore.setState((state) => ({
+    libraryData: { ...state.libraryData, files: [...files], artifacts: [...artifacts] },
+    loadedByPage: { ...state.loadedByPage, library: true },
+  }));
 }
 
 export function setWorkspaceProjects(projects: ReadonlyArray<ProjectItem>): void {
-  useWorkspaceStore.setState({ projectsData: [...projects] });
+  useWorkspaceStore.setState((state) => ({
+    projectsData: [...projects],
+    loadedByPage: { ...state.loadedByPage, projects: true },
+  }));
 }
 
 export function setWorkspacePlugins(
   plugins: ReadonlyArray<PluginItem>,
   options: { projectConnectorConfigured: boolean; openConnectorAvailable: boolean },
 ): void {
-  useWorkspaceStore.setState({
+  useWorkspaceStore.setState((state) => ({
     pluginsData: [...plugins],
     projectConnectorConfigured: options.projectConnectorConfigured,
     openConnectorAvailable: options.openConnectorAvailable,
-  });
+    loadedByPage: { ...state.loadedByPage, plugins: true },
+  }));
 }
 
 /** Independent loading flags prevent one page's request from blanking another. */
@@ -63,5 +71,7 @@ export function setWorkspaceError(
 ): void {
   useWorkspaceStore.setState((state) => ({
     errorByPage: { ...state.errorByPage, [page]: error },
+    loadedByPage:
+      error === 'unauthorized' ? { ...state.loadedByPage, [page]: false } : state.loadedByPage,
   }));
 }

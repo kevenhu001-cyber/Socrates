@@ -19,14 +19,17 @@ export function WorkspacePage({ page }: { page: WorkspacePageKey }) {
   const snap = useWorkspaceSnapshot(page);
   const dispatch = useWorkspaceDispatch();
 
-  if (snap.loading) {
+  const hasData =
+    snap.page === 'library'
+      ? Boolean(snap.data.files.length || snap.data.artifacts.length)
+      : Boolean(snap.data.length);
+  const waitingForContent = snap.loading && !hasData;
+  if (waitingForContent && snap.page !== 'plugins') {
     return <WorkspaceLoadingView page={page} />;
   }
-
-  const hasData = snap.page === 'library'
-    ? Boolean(snap.data.files.length || snap.data.artifacts.length)
-    : Boolean(snap.data.length);
-  const retry = { library: loadLibraryData, projects: loadProjectsData, plugins: loadPluginsData }[page];
+  const retry = { library: loadLibraryData, projects: loadProjectsData, plugins: loadPluginsData }[
+    page
+  ];
   const error = snap.error ? (
     <PageErrorState
       title={i18n('page.loadFailed', 'Could not load this page.')}
@@ -41,7 +44,11 @@ export function WorkspacePage({ page }: { page: WorkspacePageKey }) {
       projects: i18n('projects.title', 'Projects'),
       plugins: i18n('plugins.title', 'Plugins'),
     }[page];
-    return <PageShell titleId={`workspace-error-${page}`} title={title}>{error}</PageShell>;
+    return (
+      <PageShell titleId={`workspace-error-${page}`} title={title}>
+        {error}
+      </PageShell>
+    );
   }
 
   return (
@@ -52,6 +59,7 @@ export function WorkspacePage({ page }: { page: WorkspacePageKey }) {
       {snap.page === 'plugins' ? (
         <PluginsView
           plugins={snap.data}
+          loading={waitingForContent}
           configured={snap.configured}
           openConnectorAvailable={snap.openConnectorAvailable}
           dispatch={dispatch}

@@ -56,11 +56,6 @@ export function PluginDetailHeader({
       }
       description={
         <span className="plugin-detail-status-row">
-          {plugin.id === 'github' ? (
-            <span>
-              {detailText('Code repositories and pull requests', '代码仓库与 Pull Request')}
-            </span>
-          ) : null}
           <span className={`plugin-detail-status-pill${isConnected ? ' connected' : ''}`}>
             {status}
           </span>

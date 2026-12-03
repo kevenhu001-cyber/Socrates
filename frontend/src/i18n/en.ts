@@ -444,6 +444,7 @@ export const en = {
   'chat.inputPlaceholder': 'Ask Socrates',
   'chat.hint': 'Shift+Enter for new line',
   'chat.history.loadingEarlier': 'Loading earlier messages',
+  'chat.history.loadingSession': 'Loading conversation…',
   'chat.history.loadFailed': 'Couldn’t load earlier messages. Scroll up to try again.',
   'chat.history.start': 'Beginning of conversation',
   'chat.send': 'Send',

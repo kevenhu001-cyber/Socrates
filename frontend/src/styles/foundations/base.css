@@ -140,13 +140,14 @@ button {
     background-image: linear-gradient(
       90deg,
       transparent 33%,
-      var(--skeleton-shimmer-highlight, var(--ui-fill-pressed)) 50%,
+      var(--skeleton-shimmer-highlight, color-mix(in srgb, var(--ui-text-primary) 6%, transparent))
+        50%,
       transparent 67%
     );
     background-repeat: no-repeat;
     background-size: 300% 100%;
     background-position: 100% 0;
-    animation: ui-shimmer-sweep var(--ui-duration-shimmer-sweep, 1900ms) ease-in-out infinite;
+    animation: ui-shimmer-sweep var(--ui-duration-shimmer-sweep) ease-in-out infinite;
   }
 }
 /* 100% → 0% moves an oversized image's middle from left of the box to right
@@ -165,6 +166,7 @@ button {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  animation-delay: var(--ui-loading-feedback-delay);
 }
 
 .boot-loading-logo {

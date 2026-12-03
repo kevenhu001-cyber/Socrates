@@ -96,25 +96,14 @@ for (const theme of ['light', 'dark']) {
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((node) => node.id),
       );
-    expect(order).toEqual(['navProjects']);
-    const drawerGeometry = await page.evaluate(() => {
-      const rect = (selector) => {
-        const { x, width } = document.querySelector(selector).getBoundingClientRect();
-        return { x: Math.round(x), width: Math.round(width) };
-      };
-      return {
-        drawer: rect('#sidebar'),
-        rail: rect('#sidebarMobileRailRoot'),
-        panel: rect('.sidebar-inner'),
-      };
-    });
-    expect(drawerGeometry).toEqual({
-      drawer: { x: 0, width: 326 },
-      rail: { x: 0, width: 50 },
-      panel: { x: 50, width: 275 },
-    });
-    await expect(page.locator('#sidebarMobileRailRoot .user-avatar')).toBeVisible();
-    await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
+    expect(order).toEqual(['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']);
+    const drawer = await page.locator('#sidebar').boundingBox();
+    const panel = await page.locator('.sidebar-inner').boundingBox();
+    expect(Math.round(drawer.x)).toBe(0);
+    expect(Math.round(panel.x)).toBe(0);
+    await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
+    await expect(page.locator('#sidebarFooter .user-avatar')).toBeVisible();
+    await expect(page.locator('#sidebarNav #navNew')).toBeInViewport();
     await expect(page.locator('#sidebarSearchBtn')).toBeVisible();
     const projects = await page.locator('#navProjects').boundingBox();
     const create = await page.locator('.sidebar-project-create').boundingBox();
@@ -124,7 +113,7 @@ for (const theme of ['light', 'dark']) {
     await page.screenshot({
       path: `test-results/ui-alignment-${encodeURIComponent(theme)}-drawer.png`,
     });
-    const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
+    const account = page.locator('#sidebarFooter .sidebar-account-trigger');
     await account.click();
     await expect(page.locator('.sidebar-account-menu')).toBeInViewport();
     await expect(page.locator('.sidebar-account-menu')).toHaveCSS('opacity', '1');
@@ -212,10 +201,10 @@ test('compact phone menus and enlarged text stay inside the viewport', async ({ 
   await page.locator('#recentsMoreBtn').click();
   await expect(page.locator('.recents-organize-menu')).toBeInViewport();
   await page.keyboard.press('Escape');
-  await page.locator('#sidebarMobileRailRoot .sidebar-account-trigger').click();
+  await page.locator('#sidebarFooter .sidebar-account-trigger').click();
   await expect(page.locator('.sidebar-account-menu')).toBeInViewport();
   await page.keyboard.press('Escape');
-  await page.locator('#sidebarRailClose').click();
+  await page.locator('#sidebarCloseBtn').click();
   await page.evaluate(() => document.documentElement.style.setProperty('--app-font-scale', '1.5'));
   await expect(page.locator('#topModeSwitch')).toBeInViewport();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
@@ -228,9 +217,9 @@ test('short phone drawer keeps account and new chat reachable', async ({ page })
   await expect
     .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
     .toBe(0);
-  const rail = page.locator('.sidebar-mobile-rail-actions');
+  const rail = page.locator('#sidebarNav');
   await expect(rail).toHaveCSS('overflow-y', 'auto');
   await expect(rail).toHaveCSS('overscroll-behavior-y', 'contain');
-  await expect(page.locator('#sidebarMobileRailRoot .sidebar-account-trigger')).toBeInViewport();
-  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
+  await expect(page.locator('#sidebarFooter .sidebar-account-trigger')).toBeInViewport();
+  await expect(page.locator('#sidebarNav #navNew')).toBeInViewport();
 });

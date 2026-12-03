@@ -63,6 +63,7 @@ import type { ExamQuestion } from '../exam/types.ts';
 import { clearActiveTemplate } from '../chat/templateSlash.ts';
 import { renderRecents } from './recentsView';
 import { t } from '../i18n/index.ts';
+import { showSessionLoadFeedback } from './sessionLoadFeedback';
 
 export { reattachPendingTurn };
 
@@ -551,6 +552,10 @@ export async function loadSession(id: string): Promise<void> {
 
   const controller = beginSessionLoad(id);
   const cachedDetail = detailCache.lookup(id);
+  const finishFeedback =
+    !cachedDetail && sessionStore.getState().currentSessionId !== id
+      ? showSessionLoadFeedback(controller.signal)
+      : undefined;
   const recovery: SessionLoadRecovery = { previousMessages: null, historyRebuildStarted: false };
   try {
     const session = await fetchSessionSnapshot(id, controller, cachedDetail);
@@ -577,7 +582,8 @@ export async function loadSession(id: string): Promise<void> {
       recovery.previousMessages,
     );
   } finally {
-    if (saveState.loadSessionId === id) saveState.loadingSession = false;
+    finishFeedback?.();
+    if (saveState.loadAbortCtl === controller) saveState.loadingSession = false;
   }
 }
 /* ============================================================

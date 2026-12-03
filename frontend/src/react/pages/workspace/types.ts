@@ -14,6 +14,7 @@ export interface WorkspaceSnapshot {
   projectConnectorConfigured: boolean;
   openConnectorAvailable: boolean;
   loadingByPage: Record<WorkspacePage, boolean>;
+  loadedByPage: Record<WorkspacePage, boolean>;
   errorByPage: Record<WorkspacePage, 'unauthorized' | 'unavailable' | null>;
 }
 

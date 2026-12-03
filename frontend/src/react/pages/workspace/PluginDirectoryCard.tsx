@@ -1,4 +1,5 @@
 import { Icon } from '../../icons/Icon';
+import { Info } from 'lucide-react';
 import { Button } from '../../ui/v3/button';
 import { i18n, MoreIcon, PlusIcon } from './workspaceUi';
 import { ConnectorMark } from './ConnectorMark';
@@ -76,7 +77,7 @@ function PluginConnectionAction({
       title={label}
       onClick={onClick}
     >
-      <PlusIcon />
+      {connectable ? <PlusIcon /> : <Info size={16} aria-hidden="true" />}
       <span className="plugin-directory-action-label">
         {connectable
           ? i18n('plugins.connect', 'Connect')
@@ -92,12 +93,15 @@ export function PluginDirectoryCard({
   dispatch,
   onSelect,
 }: Readonly<PluginDirectoryCardProps>) {
+  const status = plugin.connection?.status;
   const connectionLabel =
-    plugin.connection?.status === 'connected'
+    status === 'connected'
       ? i18n('plugins.connected', 'Connected')
-      : plugin.connection?.status === 'initiated'
+      : status === 'initiated'
         ? detailText('Awaiting authorization', '等待授权')
-        : null;
+        : status && ['failed', 'error', 'expired'].includes(status)
+          ? i18n('plugins.detail.failed', 'Connection failed')
+          : null;
   const description = pluginDescription(plugin);
   return (
     <article className="connector-row plugin-directory-row" data-connector-id={plugin.id}>

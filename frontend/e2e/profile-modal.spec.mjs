@@ -62,7 +62,7 @@ test('phone profile fits a narrow viewport and keeps account access on the refer
   await waitForAppShell(page);
 
   await page.locator('#sidebarOpenBtn').click();
-  const account = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
+  const account = page.locator('#sidebarFooter .sidebar-account-trigger');
   await expect(account.locator('.user-name')).toHaveCount(0);
   await expect(account).toHaveAttribute('aria-label', /手机端测试用户/);
   await account.click();

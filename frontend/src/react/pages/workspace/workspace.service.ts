@@ -18,6 +18,7 @@ import {
   useWorkspaceStore,
 } from './workspace.store';
 import type { LibraryItem, PluginItem } from './types';
+import type { WorkspacePage } from '../../../sidebar/navigation.destinations';
 
 type ApiResponse<T> = T & { error?: string };
 function toast(message: string): void {
@@ -28,51 +29,65 @@ function loadError(error: unknown): 'unauthorized' | 'unavailable' {
   return (error as { status?: number } | null)?.status === 401 ? 'unauthorized' : 'unavailable';
 }
 
+const workspaceRequests = new Map<WorkspacePage, symbol>();
+
+function beginWorkspaceRequest(page: WorkspacePage): () => boolean {
+  const request = Symbol();
+  workspaceRequests.set(page, request);
+  setWorkspaceError(page, null);
+  return () => workspaceRequests.get(page) === request;
+}
+
 export async function loadLibraryData(): Promise<void> {
   const state = useWorkspaceStore.getState();
-  setWorkspaceError('library', null);
-  if (!state.libraryData.files.length && !state.libraryData.artifacts.length)
-    setWorkspaceLoading('library', true);
+  const isCurrent = beginWorkspaceRequest('library');
+  if (!state.loadedByPage.library) setWorkspaceLoading('library', true);
   try {
     const request = apiFetch;
     const [files, artifacts] = await Promise.all([
       request('/api/files?limit=100') as Promise<ApiResponse<{ files?: LibraryItem[] }>>,
       request('/api/artifacts?limit=100') as Promise<ApiResponse<{ artifacts?: LibraryItem[] }>>,
     ]);
-    setLibraryCollections(files.files || [], artifacts.artifacts || []);
+    if (isCurrent()) setLibraryCollections(files.files || [], artifacts.artifacts || []);
   } catch (error) {
+    if (!isCurrent()) return;
     const failure = loadError(error);
     if (failure === 'unauthorized') setLibraryCollections([], []);
     setWorkspaceError('library', failure);
   } finally {
-    setWorkspaceLoading('library', false);
+    if (isCurrent()) setWorkspaceLoading('library', false);
   }
 }
 
 export async function loadProjectsData(): Promise<void> {
-  setWorkspaceError('projects', null);
-  if (!hasCachedProjects()) setWorkspaceLoading('projects', true);
+  const isCurrent = beginWorkspaceRequest('projects');
+  if (!useWorkspaceStore.getState().loadedByPage.projects && !hasCachedProjects()) {
+    setWorkspaceLoading('projects', true);
+  }
   try {
     await refreshCachedProjects(() => apiFetch('/api/projects'));
-    setWorkspaceProjects(getCachedProjects());
+    if (isCurrent()) setWorkspaceProjects(getCachedProjects());
   } catch (error) {
+    if (!isCurrent()) return;
     const failure = loadError(error);
-    setWorkspaceProjects(failure === 'unauthorized' ? [] : getCachedProjects());
+    if (failure === 'unauthorized') setWorkspaceProjects([]);
+    else if (hasCachedProjects()) setWorkspaceProjects(getCachedProjects());
     setWorkspaceError('projects', failure);
   } finally {
-    setWorkspaceLoading('projects', false);
+    if (isCurrent()) setWorkspaceLoading('projects', false);
   }
 }
 
 export async function loadPluginsData(): Promise<void> {
-  setWorkspaceError('plugins', null);
-  if (!useWorkspaceStore.getState().pluginsData.length) setWorkspaceLoading('plugins', true);
+  const isCurrent = beginWorkspaceRequest('plugins');
+  if (!useWorkspaceStore.getState().loadedByPage.plugins) setWorkspaceLoading('plugins', true);
   try {
     const result = (await apiFetch('/api/project-connectors')) as ApiResponse<{
       connectors?: PluginItem[];
       configured?: boolean;
       openConnector?: { available?: boolean; cloud?: boolean };
     }>;
+    if (!isCurrent()) return;
     setWorkspacePlugins(result.connectors || [], {
       projectConnectorConfigured: Boolean(result.configured),
       openConnectorAvailable: Boolean(
@@ -80,12 +95,13 @@ export async function loadPluginsData(): Promise<void> {
       ),
     });
   } catch (error) {
+    if (!isCurrent()) return;
     const failure = loadError(error);
     if (failure === 'unauthorized')
       setWorkspacePlugins([], { projectConnectorConfigured: false, openConnectorAvailable: false });
     setWorkspaceError('plugins', failure);
   } finally {
-    setWorkspaceLoading('plugins', false);
+    if (isCurrent()) setWorkspaceLoading('plugins', false);
   }
 }
 

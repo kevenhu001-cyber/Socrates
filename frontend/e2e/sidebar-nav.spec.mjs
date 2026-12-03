@@ -214,8 +214,8 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  await expect(page.locator('#sidebarNav #navPlugins')).toBeHidden();
-  await page.locator('#sidebarRailPlugins').click();
+  await expect(page.locator('#sidebarNav #navPlugins')).toBeVisible();
+  await page.locator('#sidebarNav #navPlugins').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
@@ -358,7 +358,7 @@ test('collapsed sidebar rail keeps only the avatar of the account row', async ({
   expect(fit.offCentre).toBeLessThanOrEqual(4);
 });
 
-test('phone drawer matches the two-part rail and keeps account and More menus in view', async ({
+test('phone drawer keeps navigation, account and More menus in view', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 769 });
@@ -394,55 +394,28 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
   await expect
     .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
     .toBe(0);
-  const geometry = await page.evaluate(() => {
-    const box = (selector) => {
-      const { x, width } = document.querySelector(selector).getBoundingClientRect();
-      return { x: Math.round(x), width: Math.round(width) };
-    };
-    return {
-      drawer: box('#sidebar'),
-      rail: box('#sidebarMobileRailRoot'),
-      panel: box('.sidebar-inner'),
-    };
-  });
-  expect(geometry).toEqual({
-    drawer: { x: 0, width: 326 },
-    rail: { x: 0, width: 50 },
-    panel: { x: 50, width: 275 },
-  });
-  const rows = await page
-    .locator('#sidebarNav .sidebar-nav-btn:visible')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => ({ id: button.id, height: button.getBoundingClientRect().height })),
-    );
-  expect(rows).toEqual([{ id: 'navProjects', height: 44 }]);
-  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
-  expect(
-    await page
-      .locator('#sidebarMobileRailRoot nav button')
-      .evaluateAll((buttons) => buttons.map((button) => button.id)),
-  ).toEqual([
-    'sidebarRailClose',
-    'sidebarRailHome',
-    'sidebarRailLibrary',
-    'sidebarRailScheduled',
-    'sidebarRailPlugins',
-    'sidebarRailMore',
-  ]);
+  const drawer = await page.locator('#sidebar').boundingBox();
+  const panel = await page.locator('.sidebar-inner').boundingBox();
+  expect(drawer.width).toBeLessThanOrEqual(390 - 44);
+  expect(Math.round(panel.x)).toBe(Math.round(drawer.x));
+  await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
+  for (const id of ['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']) {
+    await expect(page.locator(`#${id}`)).toBeVisible();
+  }
 
   // Portaled account menus stay inside the phone viewport.
-  const accountRow = page.locator('#sidebarMobileRailRoot .sidebar-account-trigger');
+  const accountRow = page.locator('#sidebarFooter .sidebar-account-trigger');
   await expect(accountRow).toBeInViewport();
   await accountRow.click();
   await expect(page.locator('.sidebar-account-menu')).toBeInViewport();
   await page.keyboard.press('Escape');
   await expect(page.locator('.sidebar-account-menu')).toBeHidden();
-  const more = page.locator('#sidebarRailMore');
+  const more = page.locator('#navMore');
   await more.click();
   const moreMenu = page.locator('#moreNavPopover');
   await expect(moreMenu).toBeVisible();
   await expect(more).toHaveAttribute('aria-controls', 'moreNavPopover');
-  await expect(moreMenu).toHaveAttribute('aria-labelledby', 'sidebarRailMore');
+  await expect(moreMenu).toHaveAttribute('aria-labelledby', 'navMore');
   const menuBox = await moreMenu.boundingBox();
   expect(menuBox.x).toBeGreaterThanOrEqual(0);
   expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
