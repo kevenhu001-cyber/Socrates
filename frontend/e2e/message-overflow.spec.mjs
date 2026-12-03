@@ -14,12 +14,10 @@ test.beforeEach(({ page }) => {
 test.afterEach(({ page }) => expect(errorsByPage.get(page)).toEqual([]));
 
 const menuOf = (page) => page.getByRole('menu', { name: 'More actions', exact: true });
+const toolbarOf = (page, index = 0) =>
+  page.locator('#msgList .msg.assistant').nth(index).locator('.msg-toolbar');
 const triggerOf = (page, index = 0) =>
-  page
-    .locator('#msgList .msg.assistant')
-    .nth(index)
-    .locator('.msg-toolbar')
-    .getByRole('button', { name: 'More actions', exact: true });
+  toolbarOf(page, index).getByRole('button', { name: 'More actions', exact: true });
 
 async function boot(page, viewport = { width: 1440, height: 900 }, count = 2) {
   await prepareChatWorkbench(page, { viewport });
@@ -57,7 +55,11 @@ test('cold keyboard opening supports last item, bounds, wrap and typeahead witho
   await trigger.focus();
   await page.keyboard.press('ArrowUp');
   const menu = menuOf(page);
-  await expect(menu.getByRole('menuitem')).toHaveCount(4);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Share conversation',
+    'Branch from here',
+    'Re-explain from a different angle',
+  ]);
   await expect(menu.getByRole('menuitem').last()).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-controls', await menu.getAttribute('id'));
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -89,9 +91,9 @@ test('branch and read-aloud dispatch exactly once to the selected message with a
   await menuOf(page).getByRole('menuitem', { name: 'Branch from here' }).click();
   await expect(menuOf(page)).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await trigger.click();
-  await menuOf(page).getByRole('menuitem', { name: 'Read aloud' }).click();
-  await expect(menuOf(page)).toHaveCount(0);
+  const read = toolbarOf(page, 1).getByRole('button', { name: 'Read aloud', exact: true });
+  await expect(read).toBeVisible();
+  await read.press('Enter');
   expect(await calls(page)).toEqual([
     ['branch', id, null],
     ['read', id, 'Second response for menu testing.', 'BUTTON'],
@@ -102,29 +104,34 @@ test('phone feedback is keyboard reachable and tracks viewport changes while ope
   page,
 }) => {
   await boot(page, { width: 390, height: 640 });
+  const feedback = toolbarOf(page, 1).getByRole('button', { name: 'Not helpful', exact: true });
+  await expect(feedback).toBeVisible();
+  await feedback.focus();
+  await expect(feedback).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await calls(page)).toEqual([['feedback', await messageId(page, 1), 'down']]);
+
   const trigger = triggerOf(page, 1);
   await trigger.focus();
   await page.keyboard.press('ArrowDown');
   const menu = menuOf(page);
-  await expect(menu.getByRole('menuitem')).toHaveCount(6);
+  const items = menu.getByRole('menuitem');
+  await expect(items).toHaveCount(3);
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('End');
-  await expect(menu.getByRole('menuitem', { name: 'Not helpful', exact: true })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(menu).toHaveCount(0);
-  expect(await calls(page)).toEqual([['feedback', await messageId(page, 1), 'down']]);
-  await trigger.click();
-  await expect(menu.getByRole('menuitem').first()).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(menu.getByRole('menuitem', { name: 'Not helpful', exact: true })).toBeFocused();
+  await expect(items.last()).toHaveText('Re-explain from a different angle');
+  await expect(items.last()).toBeFocused();
   await page.setViewportSize({ width: 1200, height: 800 });
-  await expect(menu.getByRole('menuitem')).toHaveCount(4);
-  await page.keyboard.press('End');
-  await expect(menu.getByRole('menuitem').last()).toHaveText('Re-explain from a different angle');
-  await expect(menu.getByRole('menuitem').last()).toBeFocused();
+  await expect(items).toHaveCount(3);
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
   await page.setViewportSize({ width: 390, height: 640 });
-  await expect(menu.getByRole('menuitem')).toHaveCount(6);
+  await expect(items).toHaveCount(3);
   await page.keyboard.press('End');
-  await expect(menu.getByRole('menuitem', { name: 'Not helpful', exact: true })).toBeFocused();
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
 
 test('switching message menus and dismissing with Tab or outside press preserves the destination', async ({

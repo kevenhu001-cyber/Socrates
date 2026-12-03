@@ -106,16 +106,19 @@ for (const mobile of [false, true]) {
       viewport: mobile ? WORKBENCH_VIEWPORTS.mobile : WORKBENCH_VIEWPORTS.desktop,
     });
     const toolbar = page.locator('.msg-toolbar[data-role="assistant"]');
-    /* 2026-11-26 reference answer row: copy · (like/dislike pair) · read aloud
-       · share · regenerate · more, the same on phones and desktop. */
-    await expect(toolbar.locator(':scope > button')).toHaveCount(5);
-    await expect(toolbar.getByRole('button', { name: 'Helpful', exact: true })).toHaveCount(1);
+    for (const name of ['Copy', 'Read aloud', 'Helpful', 'Not helpful', 'Regenerate response']) {
+      await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await expect(toolbar.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
     const more = toolbar.getByRole('button', { name: 'More actions', exact: true });
     await more.click();
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
-    /* Branch and re-explain stay in the overflow. */
-    await expect(menu.getByRole('menuitem')).toHaveCount(2);
+    await expect(menu.getByRole('menuitem')).toHaveText([
+      'Share conversation',
+      'Branch from here',
+      'Re-explain from a different angle',
+    ]);
     await expect(menu.getByRole('menuitem').first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem').nth(1)).toBeFocused();
