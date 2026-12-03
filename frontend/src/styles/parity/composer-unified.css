@@ -81,9 +81,6 @@
    is the fill step itself — no ring, no gradient, no resting shadow; focus
    adds one hairline inside the radius. */
 .app-shell .composer-shell [data-composer-frame][data-layout='inline'] {
-  --composer-top-inline-start: calc(
-    var(--ui-control-desktop) + var(--ui-step-25) + var(--ui-step-50)
-  );
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -97,10 +94,11 @@
 }
 .app-shell .composer-shell [data-composer-slot='top'] {
   padding-inline: var(--ui-step-100);
-  /* The inline row starts the editor after the tools column. The attachment
-     strip is a sibling of that row, so it reads the same leading inset to keep
-     the first chip on the editor's text edge instead of the sheet edge. */
-  padding-inline-start: var(--composer-top-inline-start, var(--ui-step-100));
+  /* The attachment strip starts at the sheet's content edge, level with the
+     tools control. Mirroring the inline editor's tools-column inset here
+     floated the first card ~42px inside the sheet with empty space to its
+     left, which read as a broken alignment rather than a deliberate indent. */
+  padding-inline-start: var(--ui-step-75);
 }
 .app-shell .composer-shell [data-composer-slot='top'][data-visible='true'] {
   margin-bottom: var(--ui-step-75);
@@ -405,7 +403,6 @@
   }
   .app-shell .composer-shell [data-composer-slot='top'] {
     padding-inline: var(--ui-step-75);
-    --composer-top-inline-start: var(--ui-step-75);
   }
   /* Actual two-row grid: 26px editor + 4px inset + 4px row gap +
      36px controls + 16px frame = 86px at default text scale.

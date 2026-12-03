@@ -668,6 +668,31 @@ test('plugin detail preserves directory query and themed SVG tiles', async ({ pa
   await trigger.focus();
   await trigger.press('Enter');
   await expect(page.locator('.plugin-detail-view')).toBeVisible();
+  /* The GitHub mark is drawn by an inner <g> with its own translate/scale
+     attribute. A transform-origin override here used to shift that translate
+     and clip the octocat into the tile's bottom-right corner. */
+  const mark = page.locator('.plugin-detail-logo-tile.connector-github svg path');
+  const markBox = await mark.evaluate((pathNode) => {
+    const tile = pathNode.closest('.plugin-detail-logo-tile');
+    if (!tile) return null;
+    const tileRect = tile.getBoundingClientRect();
+    const pathRect = pathNode.getBoundingClientRect();
+    return {
+      dx: Math.abs(
+        pathRect.left + pathRect.width / 2 - (tileRect.left + tileRect.width / 2),
+      ),
+      dy: Math.abs(pathRect.top + pathRect.height / 2 - (tileRect.top + tileRect.height / 2)),
+      inside:
+        pathRect.left >= tileRect.left - 0.5 &&
+        pathRect.right <= tileRect.right + 0.5 &&
+        pathRect.top >= tileRect.top - 0.5 &&
+        pathRect.bottom <= tileRect.bottom + 0.5,
+    };
+  });
+  expect(markBox).not.toBeNull();
+  expect(markBox.dx).toBeLessThanOrEqual(1);
+  expect(markBox.dy).toBeLessThanOrEqual(1);
+  expect(markBox.inside).toBe(true);
   await page.locator('.plugin-detail-back-btn').click();
   await expect(search).toHaveValue('GitHub');
   await expect(page.locator('[data-connector-id="github"]')).toBeVisible();

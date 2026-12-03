@@ -172,6 +172,78 @@ test('chat composer stays continuous through paste, rapid delete and resize', as
   await expect.poll(() => heightOf(wrap)).toBe(baseline);
 });
 
+test('soft-wrapped draft keeps one stable shape instead of flipping tiers', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  const wrap = page.locator('#composerInputWrap');
+  const editor = page.locator('#composerRoot .rich-composer-editor');
+  await editor.focus();
+
+  /* Build a draft whose natural width sits between the narrow inline column
+     and the full expanded editor: it wraps onto a second line inline, then
+     fits one line once the shape class expands the editor. Before the shape
+     was measured at the inline width, this draft flipped the class on every
+     frame (#composerInputWrap 74↔88px, editor 628↔736px). */
+  const draft = await page.evaluate(() => {
+    const wrapNode = document.getElementById('composerInputWrap');
+    const ed = document.querySelector('#composerRoot .rich-composer-editor');
+    const inlineW = ed.getBoundingClientRect().width;
+    wrapNode.classList.add('composer-multiline');
+    const fullW = ed.getBoundingClientRect().width;
+    wrapNode.classList.remove('composer-multiline');
+    const style = getComputedStyle(ed);
+    const ctx2d = document.createElement('canvas').getContext('2d');
+    ctx2d.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const target = (inlineW + fullW) / 2;
+    const words =
+      'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega'.split(
+        ' ',
+      );
+    let text = '';
+    for (const word of words) {
+      const candidate = text ? text + ' ' + word : word;
+      if (ctx2d.measureText(candidate).width > target) break;
+      text = candidate;
+    }
+    return { text, inlineW, fullW };
+  });
+  expect(draft.inlineW).toBeLessThan(draft.fullW);
+  expect(draft.text.length).toBeGreaterThan(0);
+
+  await editor.fill(draft.text);
+  await expect(wrap).toHaveClass(/composer-multiline/);
+
+  /* Sample the visible state per animation frame. The intermediate
+     class-removal used for measuring never paints, so every frame must report
+     the same shape and height. */
+  const frames = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const wrapNode = document.getElementById('composerInputWrap');
+        const samples = [];
+        const startedAt = performance.now();
+        const tick = () => {
+          samples.push({
+            multiline: wrapNode.classList.contains('composer-multiline'),
+            height: Math.round(wrapNode.getBoundingClientRect().height),
+          });
+          if (performance.now() - startedAt < 600) requestAnimationFrame(tick);
+          else resolve(samples);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  expect(new Set(frames.map((sample) => sample.multiline))).toEqual(new Set([true]));
+  const heights = frames.map((sample) => sample.height);
+  expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(4);
+
+  await editor.fill('one line');
+  await expect(wrap).not.toHaveClass(/composer-multiline/);
+});
+
 test('desktop composers stay compact single-row and return to their exact baseline', async ({
   page,
 }) => {

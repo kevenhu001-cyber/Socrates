@@ -362,12 +362,13 @@ test('Document upload (PDF) produces a fileId pointer chip', async ({ page }) =>
   await expect(chip.locator('.file-card-subcaption')).toContainText('PDF');
 });
 
-/* P_composer-attachment-layout — the reference row lines up with the editor
-   and keeps two fixed preview shapes: a 64×64 image tile and a 240×64
-   document card. The row used to add a second 12px inset on top of the
-   frame slot, and the image tile inherited a 56px flex basis from the parity
+/* P_composer-attachment-layout — the row starts at the sheet's content edge,
+   level with the tools control, and keeps two fixed preview shapes: a 64×64
+   image tile and a 240×64 document card. The row used to mirror the inline
+   editor's tools-column inset, so the first card floated ~42px inside the
+   sheet. The image tile once inherited a 56px flex basis from the parity
    layer, so it rendered 56×64. */
-test('Composer attachment previews align with the editor and keep their shapes', async ({
+test('Composer attachment previews start level with the tools control and keep their shapes', async ({
   page,
 }) => {
   await mockAuthedApp(page);
@@ -403,8 +404,11 @@ test('Composer attachment previews align with the editor and keep their shapes',
   expect(Math.round(fileBox.width)).toBe(240);
   expect(Math.round(fileBox.height)).toBe(64);
 
-  const editorLeft = await page
-    .locator('#composerRoot .rich-composer-editor')
+  /* The strip no longer mirrors the editor's tools-column inset: it starts
+     at the sheet content edge with the same 8px rhythm as the tools control
+     below it. */
+  const toolsLeft = await page
+    .locator('#composerInputWrap [data-composer-control="tools"]')
     .evaluate((node) => node.getBoundingClientRect().left);
-  expect(Math.abs(imageBox.x - editorLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(imageBox.x - toolsLeft - 8)).toBeLessThanOrEqual(1);
 });

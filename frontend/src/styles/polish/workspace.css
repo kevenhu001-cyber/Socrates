@@ -646,12 +646,6 @@
   fill: hsl(var(--always-black));
 }
 
-.app-shell .plugin-detail-logo-tile.connector-github svg > g {
-  transform-box: fill-box;
-  transform-origin: center;
-  scale: 1.16;
-}
-
 .app-shell .plugin-detail-logo-tile img.connector-logo {
   width: 38px;
   height: 38px;

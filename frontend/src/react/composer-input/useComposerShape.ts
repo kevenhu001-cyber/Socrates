@@ -20,7 +20,21 @@ export function useComposerShape(): ComposerShapeHandlers {
       if (!wrap || editor.closest('.chat-view.hidden, .topic-setup.hidden, .main-inner.hidden'))
         return;
       wrapRef.current = wrap;
-      wrap.classList.toggle('composer-multiline', hasMultilineDraft(editor, wrap));
+      /* Measure the draft at the inline (single-tier) width, never at the
+         expanded width. The multiline layout gives the editor the full frame
+         width, so a soft-wrapped draft that fits one line once expanded would
+         otherwise be classified as single-line, collapse back to the narrow
+         inline column, wrap again, and flip the shape class every frame
+         (editor 628↔736px, frame 74↔88px). Removing the class and reading
+         scrollHeight in the same frame forces layout at the inline width
+         without ever painting the intermediate state. Explicit breaks (p+p,
+         br, li+li) short-circuit before the read, so toggling stays cheap. */
+      if (wrap.classList.contains('composer-multiline')) {
+        wrap.classList.remove('composer-multiline');
+        if (hasMultilineDraft(editor, wrap)) wrap.classList.add('composer-multiline');
+      } else if (hasMultilineDraft(editor, wrap)) {
+        wrap.classList.add('composer-multiline');
+      }
     });
   }, []);
 
