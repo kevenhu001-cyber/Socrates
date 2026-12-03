@@ -65,10 +65,11 @@ html[data-boot-state='auth'] .boot-loading {
   color: var(--ui-text-primary);
 }
 
-/* Authentication is a focused, flat page. All form states share this owner;
- * legacy grid, accent buttons and boxed-card skins have been retired. */
+/* Keep the focused page and its existing form flow. A single raised panel
+ * separates account access from the canvas without adding a dialog. */
 .auth-gate {
-  --auth-panel-width: 24rem;
+  --auth-panel-width: 27rem;
+  --auth-panel-padding: clamp(var(--ui-space-md), 4vw, var(--ui-space-xl));
   --auth-field-height: calc(var(--ui-control-touch) + var(--ui-space-xs));
   justify-content: flex-start;
   gap: var(--ui-space-md);
@@ -91,9 +92,10 @@ html[data-boot-state='auth'] .boot-loading {
   max-width: var(--auth-panel-width);
   flex: none;
   margin-block: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: var(--auth-panel-padding);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-bg-surface);
   box-shadow: none;
 }
 
@@ -127,7 +129,7 @@ html[data-boot-state='auth'] .boot-loading {
   margin-bottom: var(--ui-space-xl);
   border: 0;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-control);
+  background: var(--ui-bg-sunken);
 }
 
 .auth-gate .auth-tabs[hidden] {
@@ -189,8 +191,8 @@ html[data-boot-state='auth'] .boot-loading {
   margin-bottom: var(--ui-space-xxs);
   padding: 0 var(--ui-space-md);
   border: 1px solid var(--ui-border-strong);
-  border-radius: var(--ui-input-radius);
-  background: transparent;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-sunken);
   color: var(--ui-text-primary);
   font-size: max(1rem, var(--ui-font-size-md));
   box-shadow: none;
@@ -238,6 +240,7 @@ html[data-boot-state='auth'] .boot-loading {
 }
 
 .auth-gate .auth-btn.primary {
+  border: 1px solid transparent;
   background: var(--ui-accent-strong);
   color: var(--ui-on-accent);
 }
@@ -253,12 +256,12 @@ html[data-boot-state='auth'] .boot-loading {
 
 .auth-gate .auth-btn.secondary {
   border: 1px solid var(--ui-border-strong);
-  background: transparent;
+  background: var(--ui-bg-raised);
   color: var(--ui-text-primary);
 }
 
 .auth-gate .auth-btn.secondary:hover {
-  background: var(--ui-bg-hover);
+  background: var(--ui-bg-control);
 }
 
 .auth-gate .auth-icon {
