@@ -53,10 +53,18 @@ class FeatureScreensContractTest {
         assertTrue(learning.contains("Modifier.fillMaxSize().background(SocratesDesign.Page)"))
     }
 
-    @Test fun findAndProfileSheetsScrollOnShortWindows() {
+    @Test fun findSheetAndNativeSettingsScrollOnShortWindows() {
         val app = source("SocratesApp.kt")
         assertTrue(app.contains("Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp))"))
-        assertTrue(app.contains("Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)"))
+        assertTrue("The account entry must route to the native Settings dialog",
+            app.contains("if (profile) NativeSettingsDialog("))
+        val settings = source("NativeSettings.kt")
+        assertTrue(settings.contains("decorFitsSystemWindows = false"))
+        assertTrue(settings.contains("windowInsetsPadding(AppSafeInsets).imePadding()"))
+        assertTrue(settings.contains("LazyColumn(modifier.fillMaxWidth(), state = state"))
+        assertTrue(settings.contains("SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))"))
+        assertFalse(settings.contains("statusBarsPadding()"))
+        assertFalse(settings.contains("navigationBarsPadding()"))
     }
 
     @Test fun providerManagerClearsSystemBarsAndOwnsBackInsideItsDialog() {
