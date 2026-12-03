@@ -15,8 +15,18 @@ import {
 import { validateVisualizationSpec } from './visualization.js';
 import { OPENUI_SCHEMA } from './openUiPrompt.generated.js';
 
+type SchemaDefinition = NonNullable<LibraryJSONSchema['$defs']>[string];
+type GeneratedLibrarySchema = Omit<LibraryJSONSchema, '$defs'> & {
+  $defs: Record<string, Omit<SchemaDefinition, 'type'> & { type?: string | string[] }>;
+};
+
+// OpenUI 1.2 emits valid JSON Schema type arrays for named unions, such as
+// Length, but its parser declaration still types these definitions as scalars.
+// Check the generated shape here and give the parser the unmodified catalog.
+const schema: GeneratedLibrarySchema = OPENUI_SCHEMA;
+
 /** No React, DOM, model code evaluation or network operations on the server. */
-const parser = createParser(OPENUI_SCHEMA as LibraryJSONSchema, 'Col');
+const parser = createParser(schema as LibraryJSONSchema, 'Col');
 
 /** The parser stops at the first type mismatch and reports the missing
  * arguments it could not fill. On its own that reads like "add a payload", so

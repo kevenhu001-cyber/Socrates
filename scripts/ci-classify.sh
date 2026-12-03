@@ -63,6 +63,13 @@ else
         frontend=true
         ;;
 
+      # The server consumes the generated catalog; the SPA owns the generator
+      # and checks that it stays in sync with the actual OpenUI library.
+      server/src/services/openUiPrompt.generated.ts)
+        frontend=true
+        server=true
+        ;;
+
       server/*|prompts/*)
         server=true
         ;;

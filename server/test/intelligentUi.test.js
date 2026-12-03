@@ -140,6 +140,15 @@ test('OpenUI semantic failures produce actionable tool feedback', async () => {
   );
 });
 
+test('the updated OpenUI catalog accepts numeric and CSS lengths in a nested layout', () => {
+  const source = 'root = Col([Box([Text("Ready")], null, null, null, null, null, null, 320, "50%")])';
+  const result = validateIntelligentUi({
+    version: 1,
+    nodes: [{ id: 'app', type: 'openui', source }],
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+});
+
 test('legacy native UI cannot report successful nonfunctional buttons', () => {
   for (const action of [
     undefined,
