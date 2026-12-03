@@ -1001,7 +1001,8 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
         } else {
           /* An image, formula or tool card can add hundreds of pixels at once.
              Keep the pinned content visible instead of trailing that reflow. */
-          smoothScrollToBottom(list, { smooth: false });
+          const bottom = Math.max(0, list.scrollHeight - list.clientHeight);
+          velocityScrollTo(list, bottom, { smooth: false });
         }
       }
       contentMetrics = current;

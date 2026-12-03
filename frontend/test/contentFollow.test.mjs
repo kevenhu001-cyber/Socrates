@@ -132,8 +132,10 @@ test('ResizeObserver follows a pinned reader when the newest message grows witho
     const { initChatComposerReserve } = await import('../src/chat/turn/scroll.ts');
     const dispose = initChatComposerReserve({ list: h.list });
     try {
-      h.fireGrowth();
-      assert.equal(h.list.scrollTop, 420, 'pure resize follows the new bottom');
+      h.fireGrowth({ flush: false });
+      h.frames.shift()(16);
+      assert.equal(h.list.scrollTop, 420, 'settled content reaches the true bottom in one frame');
+      assert.equal(h.frames.length, 0, 'a settled reflow does not start a glide');
     } finally {
       dispose();
     }
