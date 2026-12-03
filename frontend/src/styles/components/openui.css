@@ -311,6 +311,11 @@
   flex-wrap: wrap;
   gap: var(--ui-space-sm);
 }
+/* The shared reset removes native appearance, leaving unstyled radios at 0×0. */
+.intui-openui .iui-radio-group input[type='radio'] {
+  appearance: auto;
+  flex-shrink: 0;
+}
 .intui-openui .iui-radio-list > div {
   flex-direction: column;
 }

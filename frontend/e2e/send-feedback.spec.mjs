@@ -158,8 +158,11 @@ test('home upload and the writing template keep the mobile rail usable', async (
   await expect(composer).toBeVisible();
   await expect(composer.locator('#composerToolsBtn')).toBeVisible();
   await expect(composer.locator('#composerMicBtn')).toBeVisible();
-  // The empty landing keeps only its usable microphone action.
-  await expect(composer.locator('#composerPrimaryBtn')).toBeHidden();
+  // The attached file counts as a draft and must stay sendable on phones.
+  await expect(composer.locator('#composerAttachmentChips')).toContainText('notes.txt');
+  const send = composer.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toBeVisible();
+  await expect(send).toBeEnabled();
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );

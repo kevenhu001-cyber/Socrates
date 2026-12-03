@@ -148,7 +148,7 @@ function createPdfjsRuntimeAssetsPlugin() {
 /* Vite 8/Rolldown can attach a lazy component's CSS to a shared chunk and
    leave the dynamic import's preload deps empty, so the stylesheet is emitted
    but never requested (the @openai/apps-sdk-ui v3 components are the current
-   case). Link every CSS asset the document does not reference yet using the
+   case). Link missing component CSS assets using the
    same non-blocking media=print swap as the app's own deferred slices, so the
    cascade order is unchanged and no stylesheet can be silently orphaned. */
 function createDeferredCssLinksPlugin() {
@@ -181,7 +181,12 @@ function createDeferredCssLinksPlugin() {
       const missing = Object.values(bundle)
         .filter(
           (item) =>
-            item.type === 'asset' && item.fileName.endsWith('.css') && !linked.has(item.fileName),
+            item.type === 'asset' &&
+            item.fileName.endsWith('.css') &&
+            !linked.has(item.fileName) &&
+            // This is a URL asset owned by ensureKatexCss, not orphaned
+            // component CSS. Linking it here fetches it on every plain boot.
+            !/^assets\/katex\.min-[\w-]+\.css$/.test(item.fileName),
         )
         .map((item) => item.fileName)
         .sort();

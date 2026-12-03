@@ -190,6 +190,9 @@ test('math alone loads KaTeX and a transient failure recovers with a single repa
     await expect(page.locator('#msgList .katex')).toHaveCount(0);
     release();
     await expect(page.locator('#msgList .katex')).toHaveCount(2);
+    const mathCss = page.locator('link[data-katex-css]');
+    await expect(mathCss).toHaveCount(1);
+    await expect.poll(() => mathCss.evaluate((link) => link.sheet !== null)).toBe(true);
     expect(await page.evaluate(() => '__socratesMathRenderRev' in window)).toBe(false);
     expect(await page.evaluate(() => '__socratesRerenderMath' in window)).toBe(false);
     expect(await page.evaluate(() => !!window.hljs)).toBe(false);

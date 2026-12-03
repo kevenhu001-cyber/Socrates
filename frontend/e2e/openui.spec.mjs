@@ -101,15 +101,21 @@ data = Table([{key:"name",label:"Stage"},{key:"result",label:"Result"}], [{name:
   await expect(player.getByRole('button', { name: 'Next' })).toBeDisabled();
   await expect(replay).toBeVisible();
 
-  const explanation = ui.getByRole('tab', { name: 'Explanation' });
-  const measurements = ui.getByRole('tab', { name: 'Measurements' });
+  const tablist = ui.getByRole('tablist', { name: 'Results' });
+  const explanation = tablist.getByRole('tab', { name: 'Explanation' });
+  const measurements = tablist.getByRole('tab', { name: 'Measurements' });
+  await expect(explanation).toHaveAttribute('aria-selected', 'true');
+  await expect(ui.getByRole('tabpanel', { name: 'Explanation' })).toBeVisible();
   const flash = ui.getByRole('button', { name: 'Review' });
   await flash.click();
   await expect(flash).toHaveAccessibleDescription('It doubles at each step.');
   await expect(ui.getByRole('table')).toHaveCount(0);
   await explanation.press('ArrowRight');
   await expect(measurements).toBeFocused();
+  await expect(explanation).toHaveAttribute('aria-selected', 'true');
   await measurements.press('Enter');
+  await expect(measurements).toHaveAttribute('aria-selected', 'true');
+  await expect(ui.getByRole('tabpanel', { name: 'Measurements' })).toBeVisible();
   const table = ui.getByRole('table', { name: 'Observed values' });
   const sort = table.getByRole('button', { name: 'Result' });
   const cells = table.locator('tbody tr td:first-child');
@@ -620,8 +626,10 @@ test('chart labels and multiple-choice options typeset LaTeX without remounting 
       .first()
       .evaluate((el) => getComputedStyle(el).display),
   ).not.toBe('flex');
-  await ui.locator('input[type="radio"]').nth(1).check();
-  await expect(ui.locator('input[type="radio"]').nth(1)).toBeChecked();
+  const secondOption = ui.locator('.iui-radio-group').getByRole('radio').nth(1);
+  await expect(secondOption).toBeVisible();
+  await secondOption.check();
+  await expect(secondOption).toBeChecked();
   await expect(ui.getByText('Selected: b', { exact: true })).toBeVisible();
   expect(
     await ui
