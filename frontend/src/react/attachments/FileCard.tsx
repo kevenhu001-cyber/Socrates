@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { FileIcon } from './FileIcon';
+import { reportSwallow } from '../../util/reportSwallow.ts';
 
 export interface FileCardProps {
   name: string;
@@ -208,8 +209,9 @@ export function FileCard({
         } finally {
           await task.destroy();
         }
-      } catch {
+      } catch (error) {
         /* A missing thumbnail leaves the file icon and preview action usable. */
+        if (!cancelled) reportSwallow(error, 'attachments.FileCard.thumbnail');
       }
     })();
     return () => {

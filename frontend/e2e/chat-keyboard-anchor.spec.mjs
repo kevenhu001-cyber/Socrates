@@ -557,21 +557,37 @@ test('a wheel gesture during the keyboard lift owns the scroll', async ({ page }
 
   const editor = page.locator('#composerRoot .rich-composer-editor').first();
   await editor.focus();
-  await page.evaluate(() => window.__fakeViewport.__resize({ height: 510 }));
+  await page.evaluate(() => window.__fakeViewport.__resize({ height: 784 }));
+  await expect.poll(async () => (await transcriptState(page)).inset).toBe('60px');
 
-  /* Mid-lift: the reader grabs the transcript and scrolls up. */
-  await page.waitForTimeout(40);
+  /* The keyboard follows device viewport samples directly, so one 334px
+     jump has no intermediate lift for the reader to interrupt. */
   await page.evaluate(() => {
     const list = document.getElementById('msgList');
     list.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
     list.scrollTop = 400;
   });
-  await page.waitForTimeout(500);
+  const reader = await transcriptState(page);
+  expect(reader.away).toBe(true);
+  expect(reader.scrollTop).toBe(400);
+  expect(reader.anchorText).not.toBeNull();
+  expect(reader.anchorOffset).not.toBeNull();
 
-  const state = await transcriptState(page);
-  expect(state.away).toBe(true);
-  expect(Math.abs(state.scrollTop - 400)).toBeLessThanOrEqual(1);
-  expect(state.distanceFromBottom).toBeGreaterThan(64);
+  const expectReaderUnmoved = async () => {
+    const state = await transcriptState(page);
+    expect(state.away).toBe(true);
+    expect(Math.abs(state.scrollTop - reader.scrollTop)).toBeLessThanOrEqual(1);
+    expect(state.anchorText).toBe(reader.anchorText);
+    expect(Math.abs(state.anchorOffset - reader.anchorOffset)).toBeLessThanOrEqual(1);
+    expect(state.distanceFromBottom).toBeGreaterThan(64);
+  };
+  for (const height of [724, 664, 604, 544, 510]) {
+    await page.evaluate((next) => window.__fakeViewport.__resize({ height: next }), height);
+    await expect.poll(async () => (await transcriptState(page)).inset).toBe(`${844 - height}px`);
+    await expectReaderUnmoved();
+  }
+  await page.waitForTimeout(500);
+  await expectReaderUnmoved();
 });
 
 test('visual viewport pan compensates a history reader and returns on un-pan', async ({ page }) => {
