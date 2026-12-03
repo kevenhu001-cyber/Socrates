@@ -84,7 +84,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     var work by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var resource by rememberSaveable { mutableStateOf<String?>(null) }
-    var profile by remember { mutableStateOf(false) }
+    var profile by rememberSaveable { mutableStateOf(false) }
     var account by remember { mutableStateOf(false) }
     var voiceSettings by remember(ui.loggedIn, ui.baseUrl, ui.accountName) { mutableStateOf(false) }
     val voicePreferences by vm.voicePreferences.state.collectAsStateWithLifecycle()
@@ -299,35 +299,21 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     if (projectPicker) ui.current?.let { session -> ConversationProjectPicker(session, ui.baseUrl, onAuthLost = { scope.launch { projectPicker = false; vm.logout(); vm.showAuth(true) } }, onDismiss = { projectPicker = false }, onMoved = { moved -> vm.selectSession(moved); projectPicker = false }, onError = vm::error) }
     if (uploadedFiles) ConversationFiles(ui.messages, onDismiss = { uploadedFiles = false }, onUseFile = { id, name, mime -> vm.useLibraryFile(id, name, mime); uploadedFiles = false })
     if (ui.showAuth) AuthFlowSheet(onDismiss = { vm.showAuth(false) }, baseUrl = ui.baseUrl)
+    if (profile) NativeSettingsDialog(
+        signedIn = ui.loggedIn,
+        accountName = ui.accountName,
+        baseUrl = ui.baseUrl,
+        onClose = { profile = false },
+        onAccount = { profile = false; account = true },
+        onProviders = { profile = false; resource = "模型与服务商" },
+        onMemory = { profile = false; resource = "记忆" },
+        onVoice = { profile = false; voiceSettings = true; vm.voicePreferences.load() },
+        onConnection = { settings = true },
+        onAuth = { profile = false; if (ui.loggedIn) vm.logout() else vm.showAuth(true) },
+    )
+    // The real connection editor opens above General. Dismissing it returns
+    // to General instead of resetting the settings route or navigation.
     if (settings) ConnectionSheet(ui.baseUrl, ui.authBusy, ui.sheetError, { vm.configure(it) { settings = false } }, { settings = false })
-    if (profile) SocratesSheet(onDismissRequest = { profile = false }, containerColor = SocratesDesign.Surface) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).background(SocratesDesign.Avatar, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(if (ui.loggedIn) ui.accountName.take(2).uppercase() else "S", color = SocratesDesign.OnAccent, style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(if (ui.loggedIn) ui.accountName else "Socrates", style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(ui.baseUrl, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (ui.loggedIn) {
-                SettingsGroupLabel("帐号")
-                NativeSettingsRow("帐号资料与安全", ReferenceGlyph.Person, onClick = { profile = false; account = true })
-                SocratesDivider()
-                SettingsGroupLabel("模型与个性化")
-                NativeSettingsRow("模型与服务商", ReferenceGlyph.Plugin, onClick = { profile = false; resource = "模型与服务商" })
-                NativeSettingsRow("记忆", ReferenceGlyph.Reasoning, onClick = { profile = false; resource = "记忆" })
-                NativeSettingsRow("语音输入偏好", ReferenceGlyph.Mic, onClick = { profile = false; voiceSettings = true; vm.voicePreferences.load() })
-                SocratesDivider()
-            }
-            SettingsGroupLabel("应用")
-            NativeSettingsRow("连接设置", ReferenceGlyph.Settings, onClick = { profile = false; settings = true })
-            NativeSettingsRow(if (ui.loggedIn) "退出登录" else "登录 Socrates", if (ui.loggedIn) ReferenceGlyph.SignOut else ReferenceGlyph.Person,
-                onClick = { profile = false; if (ui.loggedIn) vm.logout() else vm.showAuth(true) })
-        }
-    }
     if (voiceSettings && ui.loggedIn) VoicePreferencesSheet(voicePreferences, vm.voicePreferences::edit,
         vm.voicePreferences::save, vm.voicePreferences::load, { voiceSettings = false })
     if (account) AccountProfileSheet(onDismiss = { account = false })
