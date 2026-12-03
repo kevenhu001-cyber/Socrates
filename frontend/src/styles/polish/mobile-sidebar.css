@@ -1313,8 +1313,9 @@
     overscroll-behavior-y: contain;
   }
 
+  /* The header filters recent chats; this row searches every conversation. */
   .app-shell .sidebar-nav .sidebar-nav-btn:is(
-    [data-nav='new'], [data-nav='library'], [data-nav='scheduled'],
+    [data-nav='new'], [data-nav='search'], [data-nav='library'], [data-nav='scheduled'],
     [data-nav='plugins'], [data-nav='projects'], [data-nav='more']
   ) {
     display: grid;
