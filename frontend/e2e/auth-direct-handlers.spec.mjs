@@ -81,7 +81,7 @@ test('React auth gate owns view transitions, form feedback, and submit actions',
 });
 
 for (const mode of ['light', 'dark']) {
-  test(`flat auth form uses monochrome theme and fits narrow screens: ${mode}`, async ({
+  test(`raised auth panel uses monochrome theme and fits narrow screens: ${mode}`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: mode });
@@ -104,10 +104,21 @@ for (const mode of ['light', 'dark']) {
     await expect(gate).toBeVisible();
     await expect(gate).toHaveCSS('background-color', canvas);
     await expect(gate).toHaveCSS('background-image', 'none');
-    await expect(card).toHaveCSS('border-width', '0px');
+    await expect(card).toHaveCSS('border-width', '1px');
+    await expect(card).toHaveCSS('border-radius', '28px');
+    await expect(card.locator('#authSigninEmail')).toHaveCSS('border-radius', '999px');
+    await expect(card.locator('#authSigninBtn', { hasText: /sign in/i })).toHaveAttribute(
+      'data-ui-variant',
+      'surface',
+    );
     await expect(card.locator('#authSigninEmail')).toHaveCSS('color', ink);
     await expect(card.locator('#authSigninBtn')).toHaveCSS('background-color', ink);
-    await expect(card.locator('#authSigninBtn')).toHaveCSS('color', canvas);
+    const button = card.locator('#authSigninBtn');
+    const buttonInk = mode === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+    await expect(button).toHaveCSS('color', buttonInk);
+    expect(await button.evaluate((element) => getComputedStyle(element, '::before').content)).toBe(
+      'none',
+    );
     await expect(card.locator('#authGithubBtn')).toHaveCSS('color', ink);
     await page.screenshot({ path: `test-results/auth-${encodeURIComponent(mode)}-desktop.png` });
     await page.setViewportSize({ width: 320, height: 568 });

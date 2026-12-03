@@ -62,7 +62,8 @@ function AuthInput(props: ComponentProps<typeof Input> & { id: string }) {
 function AuthStatusButton(props: ComponentProps<typeof Button> & { id: string }) {
   const status = useAuthUi((state) => state.buttons[props.id]);
   return (
-    <Button {...props} disabled={status?.disabled ?? props.disabled}>
+    // Auth owns the paint; the default SDK button adds a second paint layer.
+    <Button variant="surface" {...props} disabled={status?.disabled ?? props.disabled}>
       {status?.label ?? props.children}
     </Button>
   );
@@ -365,6 +366,7 @@ function VerifySentView() {
         </span>
       </p>
       <Button
+        variant="surface"
         className="auth-btn secondary"
         type="button"
         data-i18n-key="auth.resendLink"
@@ -424,7 +426,12 @@ function VerifyFailedView() {
           placeholder="you@example.com"
         />
         <AuthError id="authVerifyFailedError" />
-        <Button className="auth-btn primary" type="submit" data-i18n-key="auth.sendNewLink">
+        <Button
+          variant="surface"
+          className="auth-btn primary"
+          type="submit"
+          data-i18n-key="auth.sendNewLink"
+        >
           Send a new link
         </Button>
       </form>

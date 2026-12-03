@@ -23,10 +23,10 @@ test('sign-in centers the form with consent above it on desktop and phones', asy
   );
   await expect(gate).toHaveCSS('background-color', 'rgb(14, 14, 14)');
   await expect(gate).toHaveCSS('background-image', 'none');
-  await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(card).toHaveCSS('border-width', '0px');
-  await expect(card.locator('#authSigninEmail')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(card.locator('#authGithubBtn')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(card).toHaveCSS('background-color', 'rgb(41, 41, 41)');
+  await expect(card).toHaveCSS('border-radius', '28px');
+  await expect(card.locator('#authSigninEmail')).toHaveCSS('background-color', 'rgb(14, 14, 14)');
+  await expect(card.locator('#authGithubBtn')).toHaveCSS('background-color', 'rgb(31, 31, 31)');
   await expect(card.locator('#authSigninBtn')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(card.locator('#authSigninBtn')).toHaveCSS('color', 'rgb(0, 0, 0)');
   await expect(card.locator('#authGithubBtn svg')).toHaveCSS('color', 'rgb(255, 255, 255)');
