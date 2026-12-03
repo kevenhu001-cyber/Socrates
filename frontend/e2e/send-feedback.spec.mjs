@@ -158,7 +158,8 @@ test('home upload and the writing template keep the mobile rail usable', async (
   await expect(composer).toBeVisible();
   await expect(composer.locator('#composerToolsBtn')).toBeVisible();
   await expect(composer.locator('#composerMicBtn')).toBeVisible();
-  await expect(composer.locator('#composerPrimaryBtn')).toBeVisible();
+  // The empty landing keeps only its usable microphone action.
+  await expect(composer.locator('#composerPrimaryBtn')).toBeHidden();
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );

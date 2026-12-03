@@ -573,3 +573,38 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test('phone recents reserve pin icons for pinned conversations without hiding actions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sessions = [
+    {
+      id: '59595959-0000-4000-8000-000000000001',
+      title: 'Pinned example',
+      mode: 'chat',
+      pinned: true,
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+    {
+      id: '59595959-0000-4000-8000-000000000002',
+      title: 'Regular example',
+      mode: 'chat',
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  await page.route(/\/api\/(?:v2\/)?sessions\?/, (route) => route.fulfill({ json: { sessions } }));
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const drawer = page.locator('#sidebar');
+  if (await drawer.getAttribute('class').then((classes) => classes?.includes('collapsed'))) {
+    await page.locator('#sidebarOpenBtn').click();
+  }
+  const pinned = drawer.locator('.recent-item').filter({ hasText: 'Pinned example' });
+  const regular = drawer.locator('.recent-item').filter({ hasText: 'Regular example' });
+  await expect(pinned.locator('.recent-item-pin-icon')).toBeVisible();
+  await expect(regular.locator('.recent-item-pin-icon')).toHaveCount(0);
+  await expect(regular.locator('button')).toHaveCount(1);
+  await regular.locator('.recent-item-overflow').click();
+  await expect(page.getByRole('menuitem', { name: 'Pin chat', exact: true })).toBeVisible();
+});

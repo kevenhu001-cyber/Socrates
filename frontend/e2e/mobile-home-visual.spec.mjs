@@ -114,7 +114,7 @@ test('mobile conversation home matches the compact dark reference layout', async
       frame: rect('[data-composer-frame]'),
       editorSlot: rect('[data-composer-slot="body"]'),
       tool: rect('#composerToolsBtn'),
-      primary: rect('#composerPrimaryBtn'),
+      primary: rect('#composerMicBtn'),
       topicFontSize: parseFloat(
         getComputedStyle(document.querySelector('#composerRoot .rich-composer-editor')).fontSize,
       ),
@@ -182,24 +182,14 @@ test('mobile conversation home matches the compact dark reference layout', async
     fullPage: true,
   });
 
-  /* The active-chat header uses the reference's one tactile navigation
-     control plus two unframed utilities. Expose the session-only controls
-     without invoking a networked share action so this remains visual QA. */
+  /* Open the conversation action state without invoking the share API. */
   await page.evaluate(() => {
     document.body.dataset.conversationActive = 'true';
     window.__testShowConversationActions(true);
   });
-  /* 顶栏由 store 驱动，React 异步提交后查找/分享按钮才出现；等它们渲染完成再测量。 */
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        [
-          document.querySelector('#findBtn')?.getBoundingClientRect().width ?? 0,
-          document.querySelector('#shareBtn')?.getBoundingClientRect().width ?? 0,
-        ].every((width) => width > 0),
-      ),
-    )
-    .toBe(true);
+  await expect(page.locator('#mobileConversationMore')).toBeVisible();
+  await expect(page.locator('#findBtn')).toBeHidden();
+  await expect(page.locator('#shareBtn')).toBeHidden();
   const headerVisual = await page.evaluate(() => {
     const measure = (selector) => {
       const el = document.querySelector(selector);
@@ -221,32 +211,14 @@ test('mobile conversation home matches the compact dark reference layout', async
       sidebar: measure('#sidebarOpenBtn'),
       modelSwitcher: measure('#topModelSwitcher'),
       newChat: measure('#mobileNewChatBtn'),
-      find: measure('#findBtn'),
-      share: measure('#shareBtn'),
+      more: measure('#mobileConversationMore'),
       sidebarStatus: measure('.mobile-sidebar-status'),
       actionGroup: measure('.top-bar-right'),
-      findIcon: measure('#findBtn svg'),
-      shareIcon: measure('#shareBtn svg'),
-      shareLabelVisible: Boolean(
-        document.querySelector('#shareBtn .share-btn-label')?.getClientRects().length,
-      ),
+      moreIcon: measure('#mobileConversationMore svg'),
     };
   });
-  /* This block deliberately flips body[data-conversation-active="true"]
-     above, so the mobile header is in its in-conversation form. That state
-     has two documented sizes ("Landing top-bar buttons are 44px tactile
-     chips; the in-conversation header keeps its existing 40px unframed
-     utilities"), and this expectation was still asserting the landing size
-     for #sidebarOpenBtn, so it failed at 40. #findBtn / #shareBtn are 44 in
-     both states. */
   expect(headerVisual.sidebar?.width).toBe(40);
-  expect(headerVisual.find?.width).toBe(44);
-  expect(headerVisual.share?.width).toBe(44);
-  /* In-conversation the phone header has no room for the model chip: the
-     centred mode switch (152px) plus new-chat, find and share (128px) already
-     fill a 390px bar, and the chip used to paint under the switch. Model
-     configuration stays one tap away in the composer's effort pill, which
-     opens the same popover. */
+  expect(headerVisual.more?.width).toBe(44);
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const boxes = await page.evaluate(() => {
@@ -261,16 +233,13 @@ test('mobile conversation home matches the compact dark reference layout', async
     });
     expect(boxes.switcherWidth).toBe(0);
   }
-  expect(headerVisual.find?.borderWidth).toBe('0px');
-  expect(headerVisual.share?.borderWidth).toBe('0px');
+  expect(headerVisual.more?.borderWidth).toBe('0px');
   expect(headerVisual.actionGroup?.borderWidth).toBe('0px');
   expect(headerVisual.actionGroup?.background).toBe('rgba(0, 0, 0, 0)');
   /* The reference header shows no always-on status dot next to the
      sidebar toggle, so it stays display:none on mobile. */
   expect(headerVisual.sidebarStatus?.width).toBe(0);
-  expect(headerVisual.findIcon?.width).toBe(20);
-  expect(headerVisual.shareIcon?.width).toBe(20);
-  expect(headerVisual.shareLabelVisible).toBe(false);
+  expect(headerVisual.moreIcon?.width).toBe(18);
 
   /* The supplied visual's app-owned region normalizes to roughly 390×756
      after removing browser chrome. Capture that exact comparison viewport
@@ -355,10 +324,12 @@ test('mobile conversation home matches the compact dark reference layout', async
 
   /* "Think deeper" is a toggle, so the tools menu gives it the checkable
      menu item role (aria-checked) rather than the plain one. */
+  await menu.locator('.composer-tools-more').click();
   await menu.getByRole('menuitemcheckbox', { name: 'Think deeper' }).click();
   await expect(menu).toBeHidden();
 
   await page.locator('#composerToolsBtn').click();
+  await menu.locator('.composer-tools-more').click();
   const activeThinking = menu.getByRole('menuitemcheckbox', { name: 'Think deeper' });
   await expect(activeThinking).toHaveClass(/is-active/);
   await expect(activeThinking.locator('.composer-tools-active-check')).toBeVisible();

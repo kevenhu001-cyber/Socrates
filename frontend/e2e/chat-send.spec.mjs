@@ -929,3 +929,31 @@ test('a finished turn returns the empty primary to the muted send disc', async (
   await chatInput.fill('Next turn.');
   await expect(primary).toBeEnabled();
 });
+
+test('phone prompts keep copy and edit in a single reachable action menu', async ({ page }) => {
+  await prepareChatWorkbench(page, {
+    viewport: { width: 390, height: 844 },
+    messages: [
+      {
+        clientId: 'compact-user',
+        role: 'user',
+        rawText: 'Explain Fourier transforms.',
+        html: '<p>Explain Fourier transforms.</p>',
+      },
+      {
+        clientId: 'compact-assistant',
+        role: 'assistant',
+        rawText: 'A useful transform.',
+        html: '<p>A useful transform.</p>',
+      },
+    ],
+  });
+  const prompt = page.locator('#msgList .msg.user').last();
+  const toolbar = prompt.locator('.msg-toolbar');
+  await expect(toolbar.getByRole('button')).toHaveCount(1);
+  await toolbar.getByRole('button', { name: 'More actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Edit message' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(toolbar.getByRole('button', { name: 'More actions' })).toBeFocused();
+});

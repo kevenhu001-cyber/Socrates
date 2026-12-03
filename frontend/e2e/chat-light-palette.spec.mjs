@@ -224,14 +224,12 @@ test('mobile light conversation inverts header controls over the canvas', async 
       inputBar: pick('.chat-input-bar', ['backgroundImage', 'backgroundColor']),
       canvas: getComputedStyle(document.querySelector('.main-content')).backgroundColor,
       openBtn: pick('#sidebarOpenBtn', ['backgroundColor', 'color']),
-      findBtn: pick('#findBtn', ['color']),
-      shareBtn: pick('#shareBtn', ['color']),
+      moreBtn: pick('#mobileConversationMore', ['color']),
     };
   });
   expect(mobile.inputBar).not.toBeNull();
   expect(mobile.openBtn).not.toBeNull();
-  expect(mobile.findBtn).not.toBeNull();
-  expect(mobile.shareBtn).not.toBeNull();
+  expect(mobile.moreBtn).not.toBeNull();
 
   // The composer bar fades into the page instead of painting a second band.
   expect(mobile.inputBar.backgroundImage).toContain('linear-gradient');
@@ -247,6 +245,5 @@ test('mobile light conversation inverts header controls over the canvas', async 
   expect(contrast(openFg, canvas)).toBeGreaterThanOrEqual(3);
 
   // …and the icon-only actions are dark on the page.
-  expect(contrast(parseRgb(mobile.findBtn.color), canvas)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(parseRgb(mobile.shareBtn.color), canvas)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(parseRgb(mobile.moreBtn.color), canvas)).toBeGreaterThanOrEqual(4.5);
 });

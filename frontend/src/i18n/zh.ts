@@ -1140,6 +1140,7 @@ export const zh = {
   'chatconfig.backToSettings': '返回模型设置',
   'chatconfig.noModels': '还没有可用模型',
   'chatconfig.effort': '思考强度',
+  'chatconfig.effortCompact': '推理',
   'chatconfig.speed': '速度',
   'chatconfig.speed.standard': '标准',
   'chatconfig.speed.fast': '快速',

@@ -1193,6 +1193,7 @@ export const en = {
   'chatconfig.backToSettings': 'Back to model settings',
   'chatconfig.noModels': 'No models yet.',
   'chatconfig.effort': 'Reasoning effort',
+  'chatconfig.effortCompact': 'Effort',
   'chatconfig.speed': 'Speed',
   'chatconfig.speed.standard': 'Standard',
   'chatconfig.speed.fast': 'Fast',
