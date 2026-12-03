@@ -57,9 +57,6 @@
 
 /* ── More popover ── */
 .app-shell .sidebar-more-popover {
-  border-radius: var(--ui-radius-popover);
-  border: 1px solid var(--ui-border-default);
-  box-shadow: var(--ui-shadow-menu);
   padding: 4px;
 }
 .app-shell .sidebar-more-item {

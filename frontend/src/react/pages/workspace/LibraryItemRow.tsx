@@ -26,6 +26,7 @@ function LibraryItemName({
   if (isRenaming) {
     return (
       <ShadcnInput
+        variant="plain"
         className="library-rename-input"
         type="text"
         defaultValue={name}
@@ -151,7 +152,9 @@ function LibraryItemRow({
       </UiButton>
       <div
         className="workspace-row-copy"
-        onClick={() => dispatch.openItem(item.id, item.kind || 'file', itemKey)}
+        onClick={() => {
+          if (!isRenaming) dispatch.openItem(item.id, item.kind || 'file', itemKey);
+        }}
       >
         <LibraryItemName
           isRenaming={isRenaming}

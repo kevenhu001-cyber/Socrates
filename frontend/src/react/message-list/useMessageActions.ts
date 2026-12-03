@@ -158,6 +158,7 @@ export function useMessageToolbarCallbacks(message: ChatMessage): MessageToolbar
 
   return {
     onCopy: () => doCopy(message),
+    onShare: () => getLegacyActions().messages.openShareModal(),
     ...userMessageCallbacks(role, id, legacy),
     ...(id && legacy ? { onBranch: () => legacy.messages.branchFromMessage(id) } : {}),
     ...assistantMessageCallbacks(message, role, id, legacy),

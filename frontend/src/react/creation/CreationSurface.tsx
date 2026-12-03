@@ -409,6 +409,7 @@ function ImageComposer({
         </div>
       )}
       <Textarea
+        variant="plain"
         ref={inputRef}
         name="prompt"
         rows={3}

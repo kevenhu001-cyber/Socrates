@@ -99,13 +99,15 @@
     -webkit-line-clamp: 1;
     line-clamp: 1;
     font-size: var(--ui-font-size-base-medium);
-    line-height: 22px;
+    line-height: var(--ui-text-ui-line);
   }
   .app-shell .plugin-directory .plugin-directory-icon-action {
     display: grid;
     place-items: center;
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
+    width: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
     padding: 0;
     border: 0;
     background: transparent;
@@ -143,7 +145,7 @@
   .app-shell .scheduled-discovery .scheduled-hero {
     gap: var(--ui-space-xs);
     max-width: none;
-    margin: 28px auto 44px;
+    margin: 28px auto var(--ui-space-lg);
   }
   .app-shell .scheduled-discovery .scheduled-hero-icon {
     margin-bottom: var(--ui-space-md);
@@ -291,9 +293,9 @@
   body.workspace-active .app-shell .library-directory .library-row {
     position: relative;
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 20px 56px;
+    grid-template-columns: 40px minmax(0, 1fr) 20px var(--ui-control-touch);
     align-items: center;
-    gap: 12px;
+    gap: var(--ui-space-md);
     min-height: 62px;
     margin: 0 4px;
     padding: 8px 0 8px 14px;
@@ -382,7 +384,7 @@
     display: flex;
     grid-column: 4;
     justify-content: flex-end;
-    margin-inline-end: -6px;
+    margin-inline-end: 0;
   }
   body.workspace-active .app-shell .library-directory .library-row-more-btn {
     display: grid;

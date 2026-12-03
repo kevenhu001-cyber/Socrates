@@ -142,8 +142,7 @@
     opacity: 1;
     transition: opacity var(--ui-duration-hover) ease;
   }
-  .app-shell .recent-item-overflow svg,
-  .app-shell .recent-item-pin-toggle svg {
+  .app-shell .recent-item-overflow svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
@@ -639,8 +638,7 @@
   .app-shell .recent-item-glyph {
     display: none;
   }
-  .app-shell .recent-item-overflow,
-  .app-shell .recent-item-pin-toggle {
+  .app-shell .recent-item-overflow {
     position: relative;
     display: grid;
     place-items: center;
@@ -656,19 +654,16 @@
       background-color var(--ui-duration-hover) ease,
       color var(--ui-duration-hover) ease;
   }
-  .app-shell .recent-item-overflow::before,
-  .app-shell .recent-item-pin-toggle::before {
+  .app-shell .recent-item-overflow::before {
     content: '';
     position: absolute;
     inset: -2px;
   }
-  .app-shell .recent-item-overflow:is(:hover, [aria-expanded='true']),
-  .app-shell .recent-item-pin-toggle:hover {
+  .app-shell .recent-item-overflow:is(:hover, [aria-expanded='true']) {
     background: var(--ui-fill);
     color: var(--ui-text-primary);
   }
-  .app-shell .recent-item-overflow:is(:active, .is-pressed),
-  .app-shell .recent-item-pin-toggle:active {
+  .app-shell .recent-item-overflow:is(:active, .is-pressed) {
     background: var(--ui-fill-pressed);
     color: var(--ui-text-primary);
   }
@@ -883,9 +878,14 @@
     flex: 1 1 auto;
     flex-direction: column;
     align-items: center;
-    gap: 15px;
+    gap: var(--ui-space-md);
     width: 100%;
-    padding: 6px 0 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    padding: var(--ui-space-sm) 0;
   }
 
   .app-shell .sidebar-mobile-rail-btn {
@@ -901,6 +901,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--ui-radius-pill);
+    cursor: pointer;
     background: transparent;
     color: var(--ui-text-primary);
     box-shadow: none;
@@ -945,7 +946,7 @@
     flex: 0 0 auto;
     place-items: center;
     width: 100%;
-    padding: 0 0 max(8px, env(safe-area-inset-bottom, 0px));
+    padding: var(--ui-space-sm) 0 max(var(--ui-space-sm), env(safe-area-inset-bottom, 0px));
   }
 
   .app-shell .sidebar-mobile-rail-account .sidebar-account-trigger--compact {
@@ -1004,14 +1005,8 @@
     gap: 0;
   }
 
-  .app-shell .sidebar-nav .sidebar-nav-btn:not([data-nav='new']):not([data-nav='projects']) {
+  .app-shell .sidebar-nav .sidebar-nav-btn:not([data-nav='projects']) {
     display: none;
-  }
-
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    margin-bottom: 8px;
   }
 
   .app-shell .sidebar-nav .sidebar-project-nav {
@@ -1022,17 +1017,8 @@
   }
 
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
-    grid-template-columns: minmax(0, 1fr);
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
     padding-inline: 10px 0;
     color: var(--ui-text-secondary);
-  }
-
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] [data-part='nav-glyph'] {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
   }
 
   .app-shell .sidebar-project-create {
@@ -1071,7 +1057,7 @@
     gap: 0;
   }
 
-  .app-shell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) {
+  .app-shell .recents-header-actions .recents-head-btn {
     display: grid;
     place-items: center;
     width: var(--ui-control-sm);
@@ -1083,7 +1069,7 @@
     color: var(--ui-text-primary);
   }
 
-  .app-shell .recents-header-actions :is(.recents-head-btn, .recents-new-chat) svg {
+  .app-shell .recents-header-actions .recents-head-btn svg {
     width: 20px;
     height: 20px;
   }
@@ -1115,7 +1101,7 @@
     opacity: 1;
   }
 
-  .app-shell :is(.recent-item-overflow, .recent-item-pin-toggle) {
+  .app-shell .recent-item-overflow {
     display: grid;
     flex: 0 0 var(--ui-control-sm);
     place-items: center;
@@ -1126,15 +1112,167 @@
     padding: 0;
     border-radius: var(--ui-radius-pill);
     background: transparent;
-    color: var(--ui-text-primary);
+    color: var(--ui-text-muted);
   }
 
-  .app-shell :is(.recent-item-overflow, .recent-item-pin-toggle) svg {
+  .app-shell .recent-item-overflow svg {
     width: var(--ui-icon-affordance);
     height: var(--ui-icon-affordance);
   }
+}
 
+@media (max-width: 768px) {
+  .app-shell .sidebar-header .sidebar-search-btn {
+    border: 1px solid var(--ui-border-subtle);
+    background: var(--ui-bg-raised);
+  }
+
+  .app-shell .recents-panel {
+    border-top: 0;
+    margin-top: var(--ui-space-sm);
+    padding-top: var(--ui-space-sm);
+    overscroll-behavior-y: contain;
+  }
+}
+
+/* ── Phone drawer: the ChatGPT drawer reference ────────────────────────────
+   One left gutter for the whole panel. The wordmark, every navigation glyph
+   and the recents caption start on the same 16px line, and the session titles
+   align to the navigation labels rather than to the panel edge — that shared
+   column is what makes the drawer read as one list instead of two. The header
+   uses 40px discs and the footer holds the new-chat action outside the
+   scrollable history. */
+@media (max-width: 768px) {
+  .app-shell .sidebar-inner {
+    padding: 0 var(--ui-space-md);
+    background: var(--ui-sidebar-drawer);
+  }
+
+  .app-shell .sidebar-header {
+    --sidebar-icon-action-size: var(--ui-control-md);
+    min-height: calc(var(--ui-control-touch) + var(--ui-space-md));
+    padding-inline: 0;
+  }
+  .app-shell .sidebar-logo {
+    gap: var(--ui-space-sm);
+    padding: 0 var(--ui-space-xs);
+  }
+  .app-shell .sidebar-logo-img {
+    width: var(--ui-space-xl);
+    height: var(--ui-space-xl);
+  }
+  .app-shell .sidebar-logo > span {
+    font-size: var(--ui-font-size-xl);
+    font-weight: var(--ui-font-weight-semibold);
+    line-height: var(--ui-space-xl);
+    letter-spacing: -0.01em;
+  }
+  /* Match the geometry of the two header controls and give search emphasis. */
+  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn),
+  .app-shell .sidebar-header [data-sidebar-action] {
+    width: var(--ui-control-md);
+    min-width: var(--ui-control-md);
+    height: var(--ui-control-md);
+    min-height: var(--ui-control-md);
+    padding: 0;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-pill);
+    background: transparent;
+    color: var(--ui-text-primary);
+  }
+  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn):is(:hover, :active),
+  .app-shell .sidebar-header [data-sidebar-action]:is(:hover, :active) {
+    background: var(--ui-fill);
+  }
+  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='true'] {
+    background: var(--ui-fill);
+  }
+  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='false'] {
+    background: var(--ui-bg-raised);
+  }
+  .app-shell .sidebar-header [data-sidebar-action] svg {
+    width: var(--ui-icon-nav);
+    height: var(--ui-icon-nav);
+    flex: none;
+  }
+
+  /* One icon column: 12px panel gutter + 4px row inset puts the glyph on the
+     same 16px line as the wordmark, and the 22px glyph + 12px gap puts the
+     label on the session-title column below. */
+  .app-shell .sidebar-nav .sidebar-nav-btn {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    column-gap: var(--ui-space-md);
+    min-height: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    padding-inline: var(--ui-space-xs);
+    border-radius: var(--ui-radius-sidebar-row);
+    --nav-label-size: var(--ui-font-size-md);
+  }
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'],
+  .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
+    width: 22px;
+    height: 22px;
+  }
+  .app-shell .sidebar-nav .sidebar-project-nav {
+    grid-template-columns: minmax(0, 1fr) var(--ui-space-xl);
+  }
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
+    padding-inline: var(--ui-space-xs);
+  }
+  .app-shell .sidebar-project-create {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--ui-radius-pill);
+  }
+  .app-shell .sidebar-project-create::before {
+    content: '';
+    position: absolute;
+    inset-block: -10px;
+    inset-inline: 0;
+  }
+  .app-shell .sidebar-project-create svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The recents caption sits on the icon column; the rows sit on the label
+     column, so a session title lines up with the destination it belongs to. */
+  .app-shell .recents-header {
+    padding-inline-start: var(--ui-space-xs);
+  }
+  .app-shell .recent-item {
+    padding-inline: calc(22px + var(--ui-space-md)) var(--ui-space-xs);
+  }
+  .app-shell .recent-item-text {
+    font-size: var(--ui-font-size-md);
+    line-height: var(--ui-text-ui-line);
+  }
+  .app-shell .recents-panel {
+    border-top: 1px solid var(--ui-border-subtle);
+    margin-top: var(--ui-space-md);
+    padding-top: var(--ui-space-sm);
+  }
   .app-shell .sidebar-footer {
-    display: none;
+    padding: var(--ui-space-sm) var(--ui-space-xs)
+      max(var(--ui-space-md), env(safe-area-inset-bottom, 0px));
+  }
+  .app-shell .sidebar-footer .recents-new-chat {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-sm);
+    min-height: var(--ui-control-touch);
+    padding-inline: var(--ui-space-lg);
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-action);
+    color: var(--ui-on-action);
+    font-size: var(--ui-font-size-sm);
+    font-weight: var(--ui-font-weight-medium);
+  }
+  html[data-theme='philosophy'] .app-shell .sidebar-footer .recents-new-chat {
+    color: var(--ui-on-accent);
+  }
+  .app-shell .sidebar-footer .recents-new-chat:is(:hover, :active) {
+    background: color-mix(in srgb, var(--ui-action) 94%, var(--ui-bg-page));
   }
 }

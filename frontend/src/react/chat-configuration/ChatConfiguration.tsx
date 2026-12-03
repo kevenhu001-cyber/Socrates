@@ -32,21 +32,21 @@ import type {
 } from './types';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
+import { readMenuViewport } from '../lib/menuViewport';
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
  * bounded by the visual viewport, including when the phone keyboard opens. */
-function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null): CSSProperties {
-  const viewport = window.visualViewport;
-  const x = viewport?.offsetLeft ?? 0;
-  const y = viewport?.offsetTop ?? 0;
-  const w = viewport?.width ?? window.innerWidth;
-  const h = viewport?.height ?? window.innerHeight;
+function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null): CSSProperties | null {
+  const viewport = readMenuViewport();
+  if (!viewport) return null;
+  const { left: x, top: y, width: w, height: h, mobile } = viewport;
   const gap = 8;
-  const mobile = w <= 768;
   const edge = mobile ? 12 : gap;
   const width = Math.max(0, Math.min(mobile ? 252 : 304, w - 2 * edge));
-  const above = Math.max(0, anchor.top - y - 2 * gap);
-  const below = Math.max(0, y + h - anchor.bottom - 2 * gap);
+  const anchorTop = Math.max(y, Math.min(anchor.top, y + h));
+  const anchorBottom = Math.max(y, Math.min(anchor.bottom, y + h));
+  const above = Math.max(0, anchorTop - y - 2 * gap);
+  const below = Math.max(0, y + h - anchorBottom - 2 * gap);
   const composer = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
   const cap = Math.min(360, h * (mobile ? 0.45 : 0.55));
   const opensAbove = composer ? above >= cap || above >= below : below < cap && above > below;
@@ -56,8 +56,8 @@ function popoverStyle(anchor: ChatConfigurationAnchor, triggerId: string | null)
   const left = Math.max(x + edge, Math.min(idealLeft, x + w - width - edge));
   return {
     left,
-    top: overlay ? y + gap : opensAbove ? 'auto' : anchor.bottom + gap,
-    bottom: !overlay && opensAbove ? window.innerHeight - anchor.top + gap : 'auto',
+    top: overlay ? y + gap : opensAbove ? 'auto' : anchorBottom + gap,
+    bottom: !overlay && opensAbove ? viewport.layoutHeight - anchorTop + gap : 'auto',
     width,
     maxHeight: Math.min(cap, overlay ? Math.max(0, h - 2 * gap) : space),
   };
@@ -73,7 +73,7 @@ export function ChatConfiguration() {
 function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapshot }) {
   const popRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ChatConfigurationView>(snapshot.initialView);
-  const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' });
+  const [position, setPosition] = useState<CSSProperties | null>(null);
   const [openedSettings, setOpenedSettings] = useState(false);
   const settingsParent = openedSettings ? 'settings' : 'main';
   const back = () => {
@@ -85,18 +85,18 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     }
   };
   useLayoutEffect(() => {
-    const menu = popRef.current;
-    if (!menu) return;
     let frame = 0;
     const update = () => {
       const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
       const anchor = trigger?.getClientRects().length ? restingRect(trigger) : snapshot.anchorRect;
       if (!anchor) return;
       const next = popoverStyle(anchor, snapshot.triggerId);
+      if (!next) return;
       setPosition((previous) =>
+        previous &&
         Object.keys(next).every(
           (key) => previous[key as keyof CSSProperties] === next[key as keyof CSSProperties],
-        ) && previous.visibility !== 'hidden'
+        )
           ? previous
           : next,
       );
@@ -105,12 +105,12 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
     };
-    const observer = new ResizeObserver(schedule);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
     const trigger = snapshot.triggerId ? shellHost(snapshot.triggerId) : null;
     if (trigger) {
-      observer.observe(trigger);
+      observer?.observe(trigger);
       const composer = trigger.closest('#composerInputWrap');
-      if (composer) observer.observe(composer);
+      if (composer) observer?.observe(composer);
     }
     update();
     schedule();
@@ -120,7 +120,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     window.visualViewport?.addEventListener('scroll', schedule);
     return () => {
       cancelAnimationFrame(frame);
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', schedule, true);
       window.visualViewport?.removeEventListener('resize', schedule);
@@ -135,19 +135,18 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   );
   const [speed, setSpeed] = useState<ResponseSpeed>(snapshot.speed);
 
-  useEffect(() => {
+  const positioned = position !== null;
+  useLayoutEffect(() => {
     setChatConfigurationView(view);
-    if (popRef.current) popRef.current.scrollTop = 0;
-    const frame = window.requestAnimationFrame(() => {
-      // A pointer-opened menu must not take focus away from the active IME.
-      // Keyboard-opened menus still receive the normal initial focus.
-      if (hasMobileComposerFocus()) return;
-      const target = popRef.current?.querySelector<HTMLElement>('[data-initial-focus]');
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [view]);
+    const menu = popRef.current;
+    if (!positioned || !menu) return;
+    menu.scrollTop = 0;
+    // Keep the active phone keyboard open while using its composer popover.
+    if (hasMobileComposerFocus()) return;
+    const target = menu.querySelector<HTMLElement>('[data-initial-focus]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }, [positioned, view]);
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -196,6 +195,8 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   };
 
   const compact = snapshot.triggerId === 'effortTrigger';
+
+  if (!position) return null;
 
   return (
     <div

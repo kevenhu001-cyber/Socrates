@@ -33,7 +33,7 @@ export function ProfileHeader({
   }, [user.displayName]);
 
   const handleNameKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') event.currentTarget.blur();
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
   }, []);
 
   const handleNameBlur = useCallback(
@@ -61,7 +61,8 @@ export function ProfileHeader({
       <div className="profile-display-name">
         <Label htmlFor="profileName">{profileText('profile.displayName', 'Display name')}</Label>
         <ShadcnInput
-          className="profile-name-input"
+          pill
+          size="lg"
           id="profileName"
           type="text"
           maxLength={50}

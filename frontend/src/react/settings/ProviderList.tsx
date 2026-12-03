@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { CheckIcon } from 'lucide-react';
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { Badge } from '../ui/v3/badge';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
@@ -38,7 +38,8 @@ function ProviderWorkbenchNav({
           key={provider.id}
           type="button"
           variant="ghost"
-          className={`provider-nav-item${selectedId === provider.id ? ' selected' : ''}`}
+          size="surface"
+          className="ui-choice-row provider-nav-item press-tint"
           data-provider-id={provider.id}
           aria-pressed={selectedId === provider.id}
           aria-controls={`provider-editor-${provider.id}`}
@@ -48,10 +49,10 @@ function ProviderWorkbenchNav({
             {provider.label || provider.model || i18n('provider.label', 'Display name')}
           </span>
           {provider.id === activeId ? (
-            <CheckIcon
-              className="provider-nav-active"
-              aria-label={i18n('settings.activeModel', 'Active model')}
-            />
+            <>
+              <Icon name="check" size={16} className="provider-nav-active" />
+              <span className="sr-only">{i18n('settings.activeModel', 'Active model')}</span>
+            </>
           ) : null}
           {Object.keys(providerErrors[provider.id] || {}).length > 0 ? (
             <span

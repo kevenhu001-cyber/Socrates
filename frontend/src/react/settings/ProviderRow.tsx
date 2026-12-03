@@ -52,7 +52,7 @@ export function ProviderRow({
       data-id={provider.id}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3">
-        <div className="text-sm font-medium text-foreground">
+        <div className="min-w-0 break-words text-sm font-medium text-foreground">
           {provider.label || i18n('provider.label', 'Display name')}
         </div>
         <ProviderActiveButton active={provider.isActive} id={provider.id} />
@@ -79,13 +79,7 @@ export function ProviderRow({
             onChange={(value) => onFieldChange(provider.id, 'url', value)}
           />
           <form style={{ display: 'contents' }} onSubmit={(event) => event.preventDefault()}>
-            <ShadcnInput
-              type="text"
-              name="username"
-              autoComplete="username"
-              style={{ display: 'none' }}
-              aria-hidden="true"
-            />
+            <ShadcnInput type="text" name="username" autoComplete="username" hidden />
             <ProviderTextField
               id={provider.id}
               field="key"

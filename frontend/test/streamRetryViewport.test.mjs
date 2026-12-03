@@ -119,7 +119,7 @@ test('captureViewport ignores an expired stable snapshot', () => {
   }
 });
 
-test('prepareViewport removes the failed row and message slot', async () => {
+test('prepareViewport removes the failed message slot and leaves its row to React', async () => {
   const { dispatchSession, sessionStore } = await import('../src/store/index.ts');
   const store = createStreamRetryViewport();
   const { list, row } = makeList();
@@ -129,7 +129,8 @@ test('prepareViewport removes the failed row and message slot', async () => {
   });
   try {
     store.prepareViewport(list, 7, 'c1');
-    assert.equal(row.parentNode, null);
+    /* React owns its rows; detaching here would make the next commit throw. */
+    assert.ok(row.isConnected);
     const remaining = sessionStore
       .getState()
       .messages.filter((message) => message && message.clientId === 'c1');

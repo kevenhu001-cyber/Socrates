@@ -28,14 +28,21 @@ test('the app exposes the split stylesheet bundle in cascade order', async () =>
     '/src/styles/critical-5.css',
     '/src/styles/polish/press.css',
     '/src/styles/critical-6.css',
-    '/src/styles/polish/settings-page.css',
+    '/src/styles/features/settings-page.css',
     '/src/styles/critical-7.css',
     '/src/styles/themes.css',
   ]);
 });
 
 test('retired stylesheet trees stay out of the source and the cascade', async () => {
-  const [manifest, html] = await Promise.all([read('src/styles/index.css'), read('index.html')]);
+  const [manifest, polishManifest, html] = await Promise.all([
+    read('src/styles/index.css'),
+    read('src/styles/polish/index.css'),
+    read('index.html'),
+  ]);
+  await assert.rejects(access(new URL('src/styles/polish/settings-page.css', root)));
+  assert.match(manifest, /\.\/polish\/index\.css/);
+  assert.match(polishManifest, /\.\.\/features\/settings-page\.css/);
   for (const directory of ['legacy', 'restore']) {
     await assert.rejects(access(new URL(`src/styles/${directory}`, root)));
     assert.ok(!manifest.includes(`/${directory}/`));
@@ -215,17 +222,17 @@ test('converged surfaces keep their canonical stylesheet ownership', async () =>
     read('src/styles/polish/sidebar.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/composer.css'),
-    read('src/styles/polish/settings-page.css'),
+    read('src/styles/features/settings-page.css'),
     read('src/styles/polish/overlays.css'),
     read('src/styles/components/docPreview.css'),
   ]);
-  assert.match(sidebar, /#appShell #sidebarHeader/);
+  assert.match(sidebar, /^\.sidebar\s*\{/m);
   assert.doesNotMatch(sharedSidebar, /@media\s*\(min-width:\s*769px\)/);
-  assert.match(menu, /#composerToolsMenu\.composer-tools-menu\[data-menu-side='sheet'\]/);
+  assert.match(menu, /\.composer-tools-menu\[data-menu-side='sheet'\]/);
   assert.doesNotMatch(composer, /#composerToolsMenu/);
   const composerFrame = await read('src/styles/parity/composer-unified.css');
-  assert.match(composer, /#composerAttachmentChips \.attachment-chip\.is-leaving/);
-  assert.match(composer, /#composerAttachmentChips \.attachment-chip\.is-image/);
+  assert.match(composer, /\.app-shell \.attachment-chips \.attachment-chip\.is-leaving/);
+  assert.match(composer, /\.app-shell \.attachment-chips \.attachment-chip\.is-image/);
   assert.doesNotMatch(composerFrame, /\.attachment-chip(?!s)/);
   assert.doesNotMatch(composer, /\.attachment-chip-(?:progress|pct)\b/);
   assert.match(settings, /\.settings-page \.settings-shell/);
@@ -241,10 +248,10 @@ test('sidebar history geometry and drawer paint stay in their canonical owners',
   ]);
   const historyGeometry =
     desktop.match(
-      /#appShell #sidebar \.recent-item\s*\{[^}]*height: var\(--sidebar-row\);[^}]*\}/g,
+      /\.app-shell \.sidebar \.recent-item\s*\{[^}]*height: var\(--sidebar-row\);[^}]*\}/g,
     ) || [];
   assert.equal(historyGeometry.length, 1);
-  assert.match(historyGeometry[0], /border-radius: var\(--ui-radius-(?:sidebar-)?row\)/);
+  assert.match(desktop, /border-radius: var\(--ui-radius-sidebar-row\)/);
   const drawerPaint = phone.slice(phone.indexOf('/* Phone navigation uses the same semantic'));
   assert.match(drawerPaint, /--sidebar-row-bg: var\(--ui-fill\)/);
   assert.match(drawerPaint, /--sidebar-row-bg: var\(--ui-bg-row-selected\)/);
@@ -291,7 +298,7 @@ test('Page Kit owns shared section, collection and card defaults', async () => {
     '.ui-page-card',
     '.ui-page-card-main',
   ]) {
-    const rule = '#appShell ' + selector + ' {';
+    const rule = '.app-shell ' + selector + ' {';
     assert.ok(kit.includes(rule), `Page Kit must own ${selector}`);
     // Responsive rules are allowed to specialize defaults, not redeclare
     // a second unscoped desktop base at the top level.
@@ -307,9 +314,9 @@ test('Page Kit and menu component own their shared base presentation', async () 
     read('src/styles/polish/overlays.css'),
   ]);
   for (const selector of [
-    '#appShell .ui-page-search {',
-    "#appShell .ui-page-empty[data-slot='empty'] {",
-    "#appShell .ui-page-empty [data-slot='empty-title'] {",
+    ".ui-page-search[data-slot='label'] {",
+    ".app-shell .ui-page-empty[data-slot='empty'] {",
+    ".app-shell .ui-page-empty [data-slot='empty-title'] {",
   ]) {
     assert.ok(kit.includes(selector), `Missing Page Kit owner: ${selector}`);
     assert.ok(!pages.split('\n').includes(selector), `Duplicate desktop base: ${selector}`);
@@ -380,7 +387,7 @@ test('artifact preview, download and retry use one stylesheet owner', async () =
     '.exec-artifact {',
     '.exec-artifact-html-frame {',
     '.exec-artifact-link {',
-    '.artifact-error {',
+    '.artifact-error',
     '.tool-inline-attachments:empty {',
   ]) {
     assert.ok(owner.includes(selector), `Missing artifact owner: ${selector}`);
@@ -412,14 +419,14 @@ test('retired attachment markup cannot return to legacy or composer CSS', async 
   assert.doesNotMatch(composer, /\.attachment-chip-(?:info|name|meta|progress|pct)\b/);
   assert.doesNotMatch(composer, /\.attachment-chip\.is-file\s+\.attachment-chip-/);
   assert.match(cards, /\.file-card-caption\s*\{/);
-  assert.match(composer, /#composerAttachmentChips \.attachment-chip\.is-leaving/);
+  assert.match(composer, /\.app-shell \.attachment-chips \.attachment-chip\.is-leaving/);
 });
 
 test('retired plugin workspace tabs have no DOM, observers or historical CSS', async () => {
   const files = [
     'src/react/topbar/TopBar.tsx',
     'src/sidebar/nav.ts',
-    'src/legacy/mainViewController.ts',
+    'src/sidebar/mainViewController.ts',
     'src/styles/layout/app-shell.css',
     'src/styles/parity/transcript.css',
   ];
@@ -434,8 +441,8 @@ test('retired plugin workspace tabs have no DOM, observers or historical CSS', a
 test('header uses React state rather than retired DOM chrome mirrors', async () => {
   const files = [
     'src/react/topbar/TopBar.tsx',
-    'src/legacy/mainViewController.ts',
-    'src/legacy/share.impl.ts',
+    'src/sidebar/mainViewController.ts',
+    'src/share/share.impl.ts',
     'src/styles/parity/transcript.css',
   ];
   for (const file of files) {

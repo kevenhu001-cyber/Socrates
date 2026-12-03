@@ -106,6 +106,7 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
         <span className="code-block-copy-label">{copyLabel}</span>
       </Button>
       <Textarea
+        variant="plain"
         ref={fallbackRef}
         aria-hidden="true"
         tabIndex={-1}

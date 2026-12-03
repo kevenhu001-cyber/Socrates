@@ -1,8 +1,13 @@
 .sidebar-more-popover,
 .display-prefs-popover,
-.tag-editor-popover {
+.tag-editor-popover,
+.composer-tools-menu,
+.chat-config-pop,
+.msg-action-menu {
   border: 1px solid var(--ui-border-default);
-  background: var(--ui-bg-surface);
+  border-radius: var(--ui-radius-popover);
+  background: var(--ui-bg-overlay);
+  box-shadow: var(--ui-shadow-menu);
   color: var(--ui-text-primary);
 }
 
@@ -17,8 +22,6 @@
   max-width: calc(100vw - 16px);
   flex-direction: column;
   padding: 12px;
-  border-radius: var(--ui-radius-popover);
-  box-shadow: var(--ui-shadow-popover);
   /* `session/organize.ts` caps the box at the room below its row. */
   overflow-y: auto;
 }
@@ -70,12 +73,7 @@ body .composer-tools-menu {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: var(--ui-control-touch) var(--ui-menu-gutter);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-surface);
-  color: var(--ui-text-primary);
   font: inherit;
-  box-shadow: var(--ui-shadow-menu);
 }
 
 .composer-tools-menu .composer-tools-group + .composer-tools-group {
@@ -152,7 +150,7 @@ body .composer-tools-menu {
   min-height: var(--ui-control-md);
   gap: var(--ui-space-xs);
   padding-inline-start: var(--ui-space-xs);
-  background: var(--ui-bg-surface);
+  background: var(--ui-bg-overlay);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);
@@ -174,6 +172,39 @@ body .composer-tools-menu {
   font-weight: var(--ui-font-weight-medium);
 }
 
+/* Model choices and settings navigation share the same interactive row. */
+.ui-choice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-menu-item-gap);
+  width: 100%;
+  min-height: var(--ui-control-desktop);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  border-radius: var(--ui-radius-row);
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--ui-font-size-sm);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
+}
+
+.ui-choice-row:where(:enabled):is(:hover, :focus-visible) {
+  background: var(--ui-bg-hover);
+}
+
+.ui-choice-row:is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
+  background: var(--ui-bg-selected);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.ui-choice-row:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .chat-config-pop {
   position: fixed;
   z-index: var(--ui-z-popover);
@@ -183,13 +214,8 @@ body .composer-tools-menu {
   box-sizing: border-box;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding: var(--ui-space-xs);
+  padding: var(--ui-menu-gutter);
   scroll-padding-block: var(--ui-menu-gutter);
-  background: var(--ui-bg-overlay);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-lg);
-  box-shadow: var(--ui-shadow-menu);
-  color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-size: var(--ui-text-ui);
   line-height: var(--ui-text-ui-line);
@@ -197,9 +223,6 @@ body .composer-tools-menu {
 
 .chat-config-pop.chat-config-compact {
   border-radius: var(--ui-radius-bubble);
-}
-.chat-config-pop button {
-  border-radius: var(--ui-radius-lg);
 }
 .chat-config-pop input[type='range'] {
   accent-color: var(--ui-link);
@@ -214,8 +237,10 @@ body .composer-tools-menu {
   line-height: var(--ui-text-ui-line);
 }
 .chat-config-model-list {
-  min-height: var(--ui-control-sm);
-  padding: 2px;
+  /* Leave room for the keyboard focus ring on all sides of the scrollport. */
+  min-height: var(--ui-control-touch);
+  padding: var(--ui-space-xs);
+  scroll-padding-block: var(--ui-space-xs);
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -224,68 +249,18 @@ body .composer-tools-menu {
   min-height: 0;
   padding: 0;
 }
-.chat-config-search {
-  display: flex;
+.chat-config-pop .ui-page-search.chat-config-search {
   flex: none;
-  align-items: center;
-  gap: var(--ui-space-xs);
-  margin: 0 2px var(--ui-space-xs);
-  padding-inline: var(--ui-space-sm);
-  min-height: var(--ui-control-md);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-text-secondary);
-}
-.chat-config-search input {
-  width: 100%;
-  min-width: 0;
-  background: transparent;
-  border: 0;
-  padding-inline: 0;
-  font: inherit;
-  color: var(--ui-text-primary);
+  margin-block-end: var(--ui-space-xs);
 }
 .chat-config-row {
-  /* Rows read left to right — label column, then value / check at the end —
-     as in every reference menu. The UiButton default centred its children,
-     which stacked "Beagle✓" and "Effort High ›" in the middle of the card. */
-  display: flex;
-  width: 100%;
-  align-items: center;
   justify-content: space-between;
-  text-align: left;
   flex-shrink: 0;
   min-height: var(--ui-control-touch);
-  height: auto;
   white-space: normal;
-  padding: var(--ui-space-xs) var(--ui-space-sm);
-  gap: 10px;
-  border-radius: var(--ui-radius-sm);
-  font-size: var(--ui-font-size-sm);
-  color: var(--ui-text-primary);
 }
-.chat-config-row:hover,
-.chat-config-row:focus-visible {
-  background: var(--ui-bg-hover);
-}
-.chat-config-model-row[aria-selected='true'] {
-  background: transparent;
-}
-.chat-config-model-row[aria-selected='true']:hover,
-.chat-config-model-row[aria-selected='true']:focus-visible {
-  background: var(--ui-bg-hover);
-}
-.chat-config-model-row[aria-selected='true'] strong {
+.chat-config-row:is([aria-selected='true'], [aria-pressed='true']) strong {
   font-weight: var(--ui-font-weight-medium);
-}
-/* A control the active model cannot honour
-   (Instant on a model that always reasons) is shown, but not offered. */
-.chat-config-row:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.chat-config-row:disabled:hover {
-  background: transparent;
 }
 .chat-config-row small,
 .chat-config-value {
@@ -477,8 +452,6 @@ body .composer-tools-menu {
   body .composer-tools-menu {
     padding: var(--ui-space-sm);
     border-radius: var(--ui-radius-bubble);
-    background: var(--ui-bg-ask);
-    box-shadow: var(--ui-shadow-popover);
     scrollbar-width: thin;
     scroll-padding-block: var(--ui-space-sm);
   }
@@ -523,8 +496,10 @@ body .composer-tools-menu {
     color: var(--ui-brand-accent);
   }
   .composer-tools-menu .composer-tools-row-title {
-    /* Short labels keep priority over their descriptions. */
-    flex: 0 0 auto;
+    /* Short labels take their natural width; long labels may shrink on
+       narrow visual viewports instead of pushing the check offscreen. */
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 70%;
     color: var(--ui-text-primary);
     font-size: var(--ui-font-size-md);
@@ -536,7 +511,7 @@ body .composer-tools-menu {
   }
   .composer-tools-menu .composer-tools-row-subtitle {
     display: block;
-    flex: 0 1 auto;
+    flex: 0 4 auto;
     min-width: 0;
     color: var(--ui-text-tertiary);
     font-size: var(--ui-font-size-sm);
@@ -547,6 +522,7 @@ body .composer-tools-menu {
     text-overflow: ellipsis;
   }
   .composer-tools-menu .composer-tools-row-arrow {
+    flex-shrink: 0;
     margin-inline-start: auto;
     width: 16px;
     height: 16px;

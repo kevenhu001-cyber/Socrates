@@ -207,6 +207,7 @@ function buildComposerControls(opts: {
   voicePhase: 'idle' | 'recording' | 'transcribing';
   voiceTimerLabel: string;
   voiceUnavailable: string | null;
+  quietEmptyLanding: boolean;
   streaming: boolean;
   primaryLabel: string;
   canSend: boolean;
@@ -232,6 +233,7 @@ function buildComposerControls(opts: {
       timerLabel: opts.voiceTimerLabel,
       showTimer: !opts.phone,
       disabled: opts.voiceUnavailable !== null,
+      emphasized: opts.quietEmptyLanding && opts.voicePhase === 'idle',
       onPress: opts.onVoiceToggle,
     },
     primary: {
@@ -239,12 +241,8 @@ function buildComposerControls(opts: {
       label: opts.primaryLabel,
       ready: opts.canSend,
       sending: opts.sending,
+      hideWhenDisabled: opts.quietEmptyLanding,
       onPress: opts.handlePrimaryClick,
-      /* 2026-11-29 reference: an empty draft shows the muted send disc beside
-         an always-visible microphone. The 11-26 empty-draft voice disc started
-         the same dictation as the microphone, so it is retired rather than
-         kept as a second entry point. */
-      voice: null,
     },
   };
 }
@@ -257,6 +255,7 @@ function useComposerEffortControl(phone: boolean) {
     return active?.capabilities?.supportsEffort !== false;
   });
   const caption = i18n('chatconfig.effort', 'Reasoning effort');
+  const compactCaption = i18n('chatconfig.effortCompact', 'Effort');
   const configuration = useChatConfigurationSnapshot();
   const activeView = useChatConfigurationView();
   const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
@@ -264,7 +263,7 @@ function useComposerEffortControl(phone: boolean) {
   const pillValue = effortSliderOpen
     ? caption
     : supportsEffort
-      ? effortLabel(effort)
+      ? `${compactCaption} · ${effortLabel(effort)}`
       : model || i18n('chatconfig.model', 'Model');
   return phone
     ? {
@@ -272,7 +271,9 @@ function useComposerEffortControl(phone: boolean) {
         caption,
         value: pillValue,
         level: effort,
-        accessibilityLabel: model ? `${pillValue} · ${model}` : pillValue,
+        accessibilityLabel: supportsEffort
+          ? [caption, effortLabel(effort), model].filter(Boolean).join(' · ')
+          : pillValue,
         expanded,
         onPress: () =>
           openChatConfiguration(anchor('effortTrigger'), supportsEffort ? 'effort' : 'main'),
@@ -421,6 +422,7 @@ export function ComposerShell({
               voicePhase,
               voiceTimerLabel,
               voiceUnavailable,
+              quietEmptyLanding: phone && surface !== 'chat' && !canSend && !streaming,
               streaming,
               primaryLabel,
               canSend,

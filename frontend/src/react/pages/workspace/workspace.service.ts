@@ -11,6 +11,7 @@ import { rememberConnectorReturnContext } from '../../../sidebar/nav.ts';
 import {
   patchLibraryData,
   setWorkspaceLoading,
+  setWorkspaceError,
   setLibraryCollections,
   setWorkspacePlugins,
   setWorkspaceProjects,
@@ -23,8 +24,13 @@ function toast(message: string): void {
   getLegacyActions().messages.showToast?.(message);
 }
 
+function loadError(error: unknown): 'unauthorized' | 'unavailable' {
+  return (error as { status?: number } | null)?.status === 401 ? 'unauthorized' : 'unavailable';
+}
+
 export async function loadLibraryData(): Promise<void> {
   const state = useWorkspaceStore.getState();
+  setWorkspaceError('library', null);
   if (!state.libraryData.files.length && !state.libraryData.artifacts.length)
     setWorkspaceLoading('library', true);
   try {
@@ -34,39 +40,32 @@ export async function loadLibraryData(): Promise<void> {
       request('/api/artifacts?limit=100') as Promise<ApiResponse<{ artifacts?: LibraryItem[] }>>,
     ]);
     setLibraryCollections(files.files || [], artifacts.artifacts || []);
-    setWorkspaceLoading('library', false);
   } catch (error) {
-    setLibraryCollections([], []);
+    const failure = loadError(error);
+    if (failure === 'unauthorized') setLibraryCollections([], []);
+    setWorkspaceError('library', failure);
+  } finally {
     setWorkspaceLoading('library', false);
-    const status =
-      error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
-    toast(
-      status === 401
-        ? 'Sign in to upload files and create artifacts.'
-        : 'Your library could not be loaded. Try again.',
-    );
   }
 }
 
 export async function loadProjectsData(): Promise<void> {
+  setWorkspaceError('projects', null);
   if (!hasCachedProjects()) setWorkspaceLoading('projects', true);
   try {
     await refreshCachedProjects(() => apiFetch('/api/projects'));
     setWorkspaceProjects(getCachedProjects());
-    setWorkspaceLoading('projects', false);
   } catch (error) {
-    // Preserve the last successful list while reporting the failed refresh.
-    setWorkspaceProjects(getCachedProjects());
+    const failure = loadError(error);
+    setWorkspaceProjects(failure === 'unauthorized' ? [] : getCachedProjects());
+    setWorkspaceError('projects', failure);
+  } finally {
     setWorkspaceLoading('projects', false);
-    const status =
-      error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
-    toast(
-      status === 401 ? 'Sign in to create projects.' : 'Projects could not be loaded. Try again.',
-    );
   }
 }
 
 export async function loadPluginsData(): Promise<void> {
+  setWorkspaceError('plugins', null);
   if (!useWorkspaceStore.getState().pluginsData.length) setWorkspaceLoading('plugins', true);
   try {
     const result = (await apiFetch('/api/project-connectors')) as ApiResponse<{
@@ -80,13 +79,13 @@ export async function loadPluginsData(): Promise<void> {
         result.openConnector?.available || result.openConnector?.cloud,
       ),
     });
-    setWorkspaceLoading('plugins', false);
   } catch (error) {
-    setWorkspacePlugins([], { projectConnectorConfigured: false, openConnectorAvailable: false });
+    const failure = loadError(error);
+    if (failure === 'unauthorized')
+      setWorkspacePlugins([], { projectConnectorConfigured: false, openConnectorAvailable: false });
+    setWorkspaceError('plugins', failure);
+  } finally {
     setWorkspaceLoading('plugins', false);
-    const status =
-      error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
-    toast(status === 401 ? 'Sign in to connect apps.' : 'Apps could not be loaded. Try again.');
   }
 }
 

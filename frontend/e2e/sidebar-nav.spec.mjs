@@ -214,9 +214,6 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  /* The drawer's own nav keeps only `new` and `projects` on a phone; every
-     other destination moved to the rail, so that is where a destination is
-     pressed from here. */
   await expect(page.locator('#sidebarNav #navPlugins')).toBeHidden();
   await page.locator('#sidebarRailPlugins').click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
@@ -258,6 +255,7 @@ test('More keeps secondary settings and Skills reachable', async ({ page }) => {
   const trigger = page.locator('#navMore');
   await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAttribute('aria-controls', 'moreNavPopover');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#moreNavPopover')).toBeVisible();
@@ -280,7 +278,9 @@ test('More menu closes on Escape and outside click', async ({ page }) => {
   await trigger.click();
   await expect(menu).toBeVisible();
   await page.evaluate(() =>
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true })),
+    document.body.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+    ),
   );
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -415,10 +415,8 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
     .evaluateAll((buttons) =>
       buttons.map((button) => ({ id: button.id, height: button.getBoundingClientRect().height })),
     );
-  expect(rows).toEqual([
-    { id: 'navNew', height: 36 },
-    { id: 'navProjects', height: 36 },
-  ]);
+  expect(rows).toEqual([{ id: 'navProjects', height: 44 }]);
+  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
   expect(
     await page
       .locator('#sidebarMobileRailRoot nav button')
@@ -443,6 +441,7 @@ test('phone drawer matches the two-part rail and keeps account and More menus in
   await more.click();
   const moreMenu = page.locator('#moreNavPopover');
   await expect(moreMenu).toBeVisible();
+  await expect(more).toHaveAttribute('aria-controls', 'moreNavPopover');
   await expect(moreMenu).toHaveAttribute('aria-labelledby', 'sidebarRailMore');
   const menuBox = await moreMenu.boundingBox();
   expect(menuBox.x).toBeGreaterThanOrEqual(0);
@@ -558,18 +557,54 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   const trigger = page.locator('#navMore');
   const menu = page.locator('#moreNavPopover');
   await trigger.focus();
-  await page.keyboard.press('Enter');
-  await expect(menu).toBeVisible();
   await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
   const items = menu.getByRole('menuitem');
   await expect(items.first()).toBeFocused();
   const incognito = menu.getByRole('menuitemcheckbox', { name: /Incognito chat|无痕/ });
   // Every menu row, including the checked-state action, is reachable by arrows.
   for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowDown');
   await expect(incognito).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('End');
   await expect(items.last()).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(menu).toHaveAttribute('aria-hidden', 'true');
+  await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test('phone recents reserve pin icons for pinned conversations without hiding actions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sessions = [
+    {
+      id: '59595959-0000-4000-8000-000000000001',
+      title: 'Pinned example',
+      mode: 'chat',
+      pinned: true,
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+    {
+      id: '59595959-0000-4000-8000-000000000002',
+      title: 'Regular example',
+      mode: 'chat',
+      updatedAt: '2026-12-01T00:00:00Z',
+    },
+  ];
+  await page.route(/\/api\/(?:v2\/)?sessions\?/, (route) => route.fulfill({ json: { sessions } }));
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const drawer = page.locator('#sidebar');
+  if (await drawer.getAttribute('class').then((classes) => classes?.includes('collapsed'))) {
+    await page.locator('#sidebarOpenBtn').click();
+  }
+  const pinned = drawer.locator('.recent-item').filter({ hasText: 'Pinned example' });
+  const regular = drawer.locator('.recent-item').filter({ hasText: 'Regular example' });
+  await expect(pinned.locator('.recent-item-pin-icon')).toBeVisible();
+  await expect(regular.locator('.recent-item-pin-icon')).toHaveCount(0);
+  await expect(regular.locator('button')).toHaveCount(1);
+  await regular.locator('.recent-item-overflow').click();
+  await expect(page.getByRole('menuitem', { name: 'Pin chat', exact: true })).toBeVisible();
 });

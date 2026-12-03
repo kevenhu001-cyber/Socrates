@@ -127,7 +127,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     border: 1px solid var(--ui-border-default);
     border-radius: var(--ui-radius-xl);
     background: var(--ui-bg-raised);
-    box-shadow: var(--ui-elevation-raised);
     overflow: hidden;
   }
 
@@ -211,7 +210,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     border: 1px solid var(--ui-border-default);
     border-radius: var(--ui-radius-xl);
     background: var(--ui-bg-raised);
-    box-shadow: var(--ui-elevation-raised);
   }
 
   .app-shell .library-list.view-grid .library-row:hover {
@@ -277,15 +275,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   align-items: flex-start;
 }
 
-/* `.project-row` stays on the card for the mobile reference and the API
-   selectors; override the old row box with the card grammar. */
-body.workspace-active .app-shell .ui-page-card.project-card {
+.app-shell .ui-page-card.project-card {
   min-height: 96px;
-  padding: var(--ui-space-lg);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 
 .app-shell .project-card .project-icon {
@@ -364,7 +355,7 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   border: 1px solid transparent;
   border-radius: var(--ui-radius-lg);
   background: transparent;
-  transition: background-color var(--ui-duration-hover) ease;
+  transition: background-color var(--ui-duration-hover) var(--ui-ease-out);
 }
 
 .app-shell .plugin-directory-row:is(:hover, :focus-within) {
@@ -374,16 +365,10 @@ body.workspace-active .app-shell .ui-page-card.project-card {
 
 @media (min-width: 769px) {
   .app-shell .plugin-directory-row {
-    padding: var(--ui-space-md);
-    border: 1px solid var(--ui-border-default);
-    border-radius: var(--ui-radius-xl);
-    background: var(--ui-bg-raised);
-    box-shadow: var(--ui-elevation-raised);
-  }
-
-  .app-shell .plugin-directory-row:hover {
-    border-color: var(--ui-border-strong);
-    background: var(--ui-bg-hover);
+    padding: var(--ui-space-md) var(--ui-space-sm);
+    border: 0;
+    border-radius: var(--ui-radius-row);
+    background: transparent;
   }
 }
 
@@ -599,7 +584,17 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   line-height: 1.5;
 }
 
+.app-shell .scheduled-discovery-create {
+  margin-top: var(--ui-space-sm);
+  min-height: var(--ui-control-touch);
+  border-radius: var(--ui-radius-pill);
+}
 .app-shell .scheduled-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-xs);
   margin-bottom: var(--ui-space-sm);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
@@ -621,7 +616,7 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   min-width: 0;
   min-height: 84px;
   padding: var(--ui-space-lg) var(--ui-space-xl);
-  border: 1px solid var(--ui-border-default);
+  border: 1px dashed var(--ui-border-default);
   border-radius: var(--ui-radius-bubble);
   background: transparent;
   box-shadow: none;
@@ -674,12 +669,11 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   min-width: 0;
 }
 .app-shell .scheduled-recommendation-copy strong {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-md);
-  font-weight: var(--ui-font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: var(--ui-font-weight-medium);
+  white-space: normal;
 }
 .app-shell .scheduled-recommendation-copy small {
   display: -webkit-box;
@@ -773,7 +767,7 @@ body.workspace-active .app-shell .ui-page-card.project-card {
 
 .app-shell .creation-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: var(--ui-space-sm);
 }
 
@@ -782,7 +776,6 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 
 .app-shell .creation-table .creation-table-head {
@@ -798,67 +791,10 @@ body.workspace-active .app-shell .ui-page-card.project-card {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 
 .app-shell .creation-image-card:hover {
   border-color: var(--ui-border-strong);
-}
-
-/* ── Account pages (Profile / Settings) ─────────────────────────────── */
-
-.app-shell .account-page-content {
-  max-width: var(--ui-page-width);
-}
-
-.app-shell .profile-page {
-  max-width: var(--ui-page-reading-width);
-}
-
-.app-shell .profile-page .account-page-header {
-  padding-block: var(--ui-space-md);
-}
-
-.app-shell .profile-page-body {
-  gap: var(--ui-space-lg);
-}
-
-.app-shell .profile-header,
-.app-shell .profile-section {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-@media (min-width: 769px) {
-  .app-shell .profile-page :is(.profile-header, .profile-section) {
-    padding: var(--ui-space-lg);
-    border: 1px solid var(--ui-border-default);
-    border-radius: var(--ui-radius-xl);
-    background: var(--ui-bg-raised);
-    box-shadow: var(--ui-elevation-raised);
-  }
-}
-
-.app-shell .profile-header {
-  padding: var(--ui-space-lg);
-}
-
-.app-shell .profile-section {
-  padding: var(--ui-space-lg);
-  border: 0;
-  border-top: 1px solid var(--ui-border-subtle);
-  background: transparent;
-}
-
-.app-shell .profile-page .profile-row,
-.app-shell .profile-page .profile-action-row {
-  padding-block: var(--ui-space-sm);
-}
-
-.app-shell .profile-page .profile-row + .profile-row,
-.app-shell .profile-page .profile-action-row + .profile-action-row {
-  border-top: 1px solid var(--ui-border-subtle);
 }
 
 .app-shell .settings-page .settings-pane {
@@ -1091,7 +1027,7 @@ body.workspace-active .app-shell .ui-page-card.project-card {
 .app-shell .library-checkbox-label {
   padding-left: 4px;
   opacity: 0;
-  transition: opacity 0.16s ease;
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .app-shell :is(.library-row:hover, .library-row-selected) .library-checkbox-label,
 .app-shell .library-checkbox-label:focus-within {

@@ -21,7 +21,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
   color: var(--ui-text-primary);
 }
 .app-shell .creation-site-banner-icon {
@@ -132,28 +131,9 @@
 .app-shell .creation-sites-table.is-grid .creation-site-visibility {
   padding: 0 4px;
 }
-.app-shell :is(.creation-image-actions, .creation-editor) :is(input, textarea, select) {
-  box-sizing: border-box;
-  min-height: var(--ui-control-desktop);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-md);
-  padding: 0 12px;
-  outline: none;
-  color: var(--ui-text-primary);
+.app-shell .creation-editor .ui-input-frame {
   background: var(--ui-bg-field);
-  font: inherit;
-  font-size: var(--ui-font-size-sm);
 }
-.app-shell .creation-editor textarea {
-  padding: 8px 12px;
-}
-.app-shell :is(.creation-image-actions, .creation-editor) :is(input, textarea, select):focus {
-  border-color: var(--ui-border-strong);
-  box-shadow: var(--ui-focus-shadow);
-}
-/* The header search reuses the shared .workspace-search-field pill
-   (magnifier + input); the bare-input chrome above would otherwise draw a
-   second frame inside it. */
 .app-shell .creation-table-head,
 .app-shell .creation-row {
   display: grid;
@@ -210,7 +190,7 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-composer-desktop);
   background: var(--ui-bg-composer);
-  box-shadow: var(--ui-elevation-field);
+  box-shadow: var(--ui-shadow-control);
   color: var(--ui-text-primary);
 }
 .app-shell .creation-image-form textarea {
@@ -233,9 +213,8 @@
   align-items: center;
   gap: 12px;
 }
-.app-shell .creation-image-actions input {
+.app-shell .creation-image-actions .ui-input-frame {
   max-width: 220px;
-  background: transparent;
 }
 .app-shell .creation-image-card {
   display: flex;
@@ -334,7 +313,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 .creation-editor header,
 .creation-editor footer,

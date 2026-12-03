@@ -16,7 +16,16 @@ test('reference home keeps its bottom composer and phone configuration usable', 
   const frame = composer.locator('[data-composer-frame]');
   const composerBackground = await frame.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(rgbChannels(composerBackground)).toEqual([33, 33, 33]);
-  await expect(page.locator('#composerPrimaryBtn [data-ui-icon=arrow-up]')).toBeVisible();
+  const editor = composer.locator('.rich-composer-editor');
+  const send = page.locator('#composerPrimaryBtn');
+  await expect(send).toBeHidden();
+  await expect(page.locator('#composerMicBtn')).toBeVisible();
+  await expect(page.locator('#effortTrigger')).toContainText('推理');
+  await editor.fill('测试输入');
+  await expect(send).toBeVisible();
+  await expect(send).toBeEnabled();
+  await editor.fill('');
+  await expect(send).toBeHidden();
   const rect = await composer.boundingBox();
   expect(rect.x).toBe(16);
   expect(rect.width).toBe(358);

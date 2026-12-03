@@ -1,44 +1,37 @@
 import { Icon, type IconProps } from '../icons/Icon';
-import { useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { Fragment, useRef, useState, type MouseEvent } from 'react';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { ToolButton } from './ToolButton';
+import type { MessageContextMenu } from './useMessageContextMenu';
 
 export interface OverflowAction {
   label: string;
   icon: IconProps['name'];
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-  mobileOnly?: boolean;
+  destructive?: boolean;
 }
 
-const readMobile = () => window.matchMedia('(max-width: 768px)').matches;
-const subscribeClosed = () => () => undefined;
-function subscribeMobile(onChange: () => void) {
-  const media = window.matchMedia('(max-width: 768px)');
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-
-/** The shared primitive owns navigation and placement. Hidden phone actions are
- * excluded from its item collection, including when an open menu is resized. */
+/** The shared primitive owns navigation and placement. */
 export function MessageOverflow({
   actions,
   contextMenu,
 }: {
   actions: OverflowAction[];
-  contextMenu?: { open: boolean; setOpen: (open: boolean) => void };
+  contextMenu?: MessageContextMenu;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = contextMenu?.open ?? localOpen;
   const setOpen = contextMenu?.setOpen ?? setLocalOpen;
   const trigger = useRef<HTMLButtonElement>(null);
-  const mobile = useSyncExternalStore(open ? subscribeMobile : subscribeClosed, readMobile);
   const label = i18n('message.moreActions', 'More actions');
   return (
     <DeferredMenu
       open={open}
       onOpenChange={setOpen}
       className="msg-action-menu"
+      anchor={contextMenu?.anchor}
+      finalFocus={contextMenu?.source}
       label={label}
       align="start"
       trigger={
@@ -69,24 +62,25 @@ export function MessageOverflow({
       }
     >
       {({ FoundationMenuItem }) =>
-        actions
-          .filter((action) => mobile || !action.mobileOnly)
-          .map((action) => (
+        actions.map((action) => (
+          <Fragment key={action.label}>
+            {action.destructive ? <div className="msg-action-divider" role="separator" /> : null}
             <FoundationMenuItem
-              key={action.label}
-              className={action.mobileOnly ? 'msg-action-mobile-only' : undefined}
+              className="ui-choice-row"
+              variant={action.destructive ? 'destructive' : undefined}
               onClick={(event) => {
                 // Match hidePopover's synchronous return to the toolbar before an
                 // action opens a modal and captures its own focus-return target.
                 setOpen(false);
-                trigger.current?.focus({ preventScroll: true });
+                (contextMenu?.source.current ?? trigger.current)?.focus({ preventScroll: true });
                 action.onClick?.(event);
               }}
             >
               <Icon name={action.icon} size={20} />
               {action.label}
             </FoundationMenuItem>
-          ))
+          </Fragment>
+        ))
       }
     </DeferredMenu>
   );

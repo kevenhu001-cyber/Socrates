@@ -66,6 +66,7 @@ export function SidebarSearchRow() {
       <div className="sidebar-search">
         <Icon name="search" size={16} className="sidebar-search-icon" />
         <Input
+          variant="plain"
           ref={inputRef}
           type="text"
           id="sidebarSearch"

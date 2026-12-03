@@ -1,6 +1,8 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import { t } from '../../../i18n/index';
 import { reportSwallow } from '../../../util/reportSwallow';
+import { ImportDeadlineError, isImportLoadError, retryImport } from '../../../util/retryImport';
+import { i18n } from '../../../ui/legacyI18n.ts';
 import { hasOwnedRoot } from './ownedRoot';
 
 type PageMount = (host: HTMLElement) => void;
@@ -45,7 +47,7 @@ export function loadPage(
       host.setAttribute('aria-busy', 'true');
     }
     current.pending = Promise.resolve()
-      .then(load)
+      .then(() => retryImport(load))
       .then((mount) => {
         if (!isCurrentHost()) return false;
         mount(host);
@@ -57,17 +59,28 @@ export function loadPage(
         // Never replace an already-mounted React tree with an error string.
         if (isCurrentHost() && !current.loaded && !hasOwnedRoot(host)) {
           const panel = document.createElement('div');
-          panel.className = 'workspace-chunk-loading';
+          panel.className = 'workspace-chunk-loading ui-page-status';
+          panel.dataset.pageStatus = 'error';
           const message = document.createElement('span');
-          message.className = 'workspace-chunk-loading-label';
+          message.className = 'ui-page-status-message';
           message.setAttribute('role', 'alert');
           message.textContent = t('page.loadFailed');
           const retry = document.createElement('button');
           retry.type = 'button';
-          retry.className = 'btn workspace-chunk-retry';
+          retry.className = 'btn btn-ghost btn-touch ui-page-status-retry';
           retry.textContent = t('common.retry');
           retry.addEventListener('click', () => void loadPage(hostId, load, afterMount));
-          panel.append(message, retry);
+          panel.append(message);
+          if (isImportLoadError(error) || error instanceof ImportDeadlineError) {
+            const hint = document.createElement('span');
+            hint.className = 'ui-page-status-description';
+            hint.textContent = i18n(
+              'page.chunkRecoveryHint',
+              'If retry fails, save any unsaved work and reload the page.',
+            );
+            panel.appendChild(hint);
+          }
+          panel.appendChild(retry);
           host.replaceChildren(panel);
         }
         return false;

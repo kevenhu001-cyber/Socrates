@@ -45,6 +45,8 @@ test.beforeEach(async ({ page }, testInfo) => {
       }
     : undefined;
   await mockAuthedApp(page, { apiKeys, user, lang: hydrateSettings ? false : undefined });
+  // Vite source paths may contain /api/ but are not HTTP API calls.
+  await page.route('**/src/**', (route) => route.continue());
   await gotoAndSettle(page, '/');
   await login(page);
 });
@@ -285,10 +287,27 @@ test('all settings categories render their own pane and mobile search reaches hi
     await expect(overlay.locator('.settings-pane:visible h2')).toHaveText(title);
   }
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 390, height: 620 });
   await overlay.locator('#settingsMobileBack').click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
-  await expect(search).toBeHidden();
+  await expect(search).toBeInViewport();
+  // Measure the fixed search field after the navigation entrance settles,
+  // so the scroll check doesn't compare two frames of the shared animation.
+  await expect
+    .poll(() =>
+      overlay.locator('.settings-nav').evaluate((nav) =>
+        nav.getAnimations().every((animation) => animation.playState === 'finished'),
+      ),
+    )
+    .toBe(true);
+  const searchBounds = await search.boundingBox();
+  const categoryList = overlay.locator('.settings-category-list');
+  const scrollTop = await categoryList.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+  expect(scrollTop).toBeGreaterThan(0);
+  expect(await search.boundingBox()).toEqual(searchBounds);
   const categories = overlay.locator('.settings-nav-categories');
   await expect(overlay.locator('.settings-nav')).toBeVisible();
   await expect(overlay.locator('.settings-body')).toBeHidden();
@@ -308,7 +327,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(accountTab).toHaveClass(/settings-index-identity/);
   await expect(accountTab.locator('.settings-identity-avatar')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
-  await expect(overlay.locator('.settings-index-group').first()).toHaveCSS(
+  await expect(overlay.locator('.settings-index-group').first()).not.toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',
   );
@@ -319,7 +338,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Account');
   await overlay.locator('#settingsMobileBack').click();
   await expect(accountTab).toBeFocused();
-  await overlay.getByRole('button', { name: 'Search settings' }).click();
+  await search.click();
   await expect(search).toBeFocused();
   await search.pressSequentially('content width');
   await expect(search).toHaveValue('content width');
@@ -373,11 +392,10 @@ test('model detail opens directly on mobile and returns through the settings ind
   await expect(back).toBeVisible();
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await back.click();
-  /* The phone index keeps the search field behind its header toggle, and the
-     back button hands focus to the category that was open. */
+  /* Returning from a category keeps the search field available at the bottom. */
   await expect(overlay.locator('.settings-index-group')).toHaveCount(3);
-  await overlay.getByRole('button', { name: 'Search settings' }).click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
+  await search.click();
   await expect(search).toBeFocused();
   await search.fill('no matching category');
   await page.keyboard.press('Escape');
@@ -506,12 +524,13 @@ test('display settings persist text size, content width, grid, and background co
   await expect(page.locator('html')).toHaveAttribute('data-show-grid', 'true');
 
   const fontM = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^M$/ });
+  const fontL = fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ });
   await fontM.focus();
+  await expect(fontM).toBeFocused();
   await page.keyboard.press('ArrowRight');
+  await expect(fontL).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(
-    fontGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^L$/ }),
-  ).toHaveAttribute('aria-checked', 'true');
+  await expect(fontL).toHaveAttribute('aria-checked', 'true');
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -1064,7 +1083,14 @@ test('settings category load failure stays local and can be retried', async ({ p
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
   const report = JSON.parse(
-    readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
+    readFileSync(
+      resolve(
+        import.meta.dirname,
+        process.env.SOCRATES_E2E_DIST || '../dist',
+        '.vite/entry-graph.json',
+      ),
+      'utf8',
+    ),
   );
   const pane = report.modules.find(
     (module) => module.id === 'src/react/settings/DisplaySettingsPane.tsx',
@@ -1147,7 +1173,8 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await expect(themeOptions.locator('button:focus')).toHaveAttribute('aria-checked', 'true');
   await expect(overlay.locator('.settings-theme-preview')).toHaveCount(0);
   await overlay.locator('.settings-nav [data-section="general"]').click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toBeVisible();
+  await expect(overlay.locator('#settingsTitle')).toHaveText('General');
+  await expect(back).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -1184,18 +1211,28 @@ test('settings preference controls use capsule selects and reachable switches', 
   const [trackRect, thumbRect] = await Promise.all([toggle.boundingBox(), thumb.boundingBox()]);
   expect(thumbRect.x).toBeGreaterThanOrEqual(trackRect.x);
   expect(thumbRect.x + thumbRect.width).toBeLessThanOrEqual(trackRect.x + trackRect.width);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect
+    .poll(() => toggle.evaluate((node) => node.offsetWidth / node.offsetHeight))
+    .toBeGreaterThan(1);
 });
 
-test('desktop settings has a compact neutral panel with aligned category glyphs', async ({
+test('desktop settings shares the chat canvas and header rhythm with aligned category glyphs', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const panel = page.locator('#settingsPage .settings-page');
   await expect(panel).toBeVisible();
-  const box = await panel.boundingBox();
-  expect(box.width).toBeLessThanOrEqual(880);
-  expect(box.height).toBeLessThanOrEqual(680);
+  await expect(panel).toHaveCSS('max-width', '1040px');
+  await expect(panel).toHaveCSS('box-shadow', 'none');
+  await expect(panel.locator('.account-page-header')).toHaveCSS('height', '52px');
+  const search = panel.getByRole('searchbox', { name: 'Search settings' });
+  await expect(search).toHaveCSS('border-width', '0px');
+  await expect(search).toHaveCSS('box-shadow', 'none');
+  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-width', '1px');
+  await search.focus();
+  await expect(search).toHaveCSS('box-shadow', 'none');
   const row = panel.locator('.settings-nav-item[data-section="general"]');
   const glyph = row.locator('.settings-category-icon svg');
   const [r, g] = await Promise.all([row.boundingBox(), glyph.boundingBox()]);
@@ -1203,7 +1240,7 @@ test('desktop settings has a compact neutral panel with aligned category glyphs'
   expect(g.height).toBe(20);
   expect(Math.abs(r.y + r.height / 2 - g.y - g.height / 2)).toBeLessThanOrEqual(1);
   await expect(panel.locator('.settings-index-group-label')).toHaveCount(3);
-  await page.screenshot({ path: 'test-results/settings-web-compact.png' });
+  await page.screenshot({ path: 'test-results/settings-web.png' });
 });
 
 test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ page }) => {
@@ -1214,9 +1251,13 @@ test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ pag
   const body = overlay.locator('.settings-body');
   await expect(nav).toBeVisible();
   await expect(body).toBeHidden();
+  await expect(nav).toHaveCSS('animation-name', 'ui-surface-enter');
   await nav.locator('[data-section="general"]').click();
   await expect(nav).toBeHidden();
   await expect(body).toBeVisible();
+  await expect(body).toHaveCSS('animation-name', 'ui-surface-enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(body).toHaveCSS('animation-name', 'none');
   await expect(overlay.locator('#settingsMobileBack')).toBeVisible();
   await page.setViewportSize({ width: 769, height: 900 });
   await expect(nav).toBeVisible();
@@ -1254,13 +1295,84 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const general = nav.locator('[data-section="general"]');
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
+  expect(await nav.evaluate((node) => Math.round(node.getBoundingClientRect().width))).toBe(188);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
+    'animation-name',
+    'ui-surface-enter',
+  );
   await expect(display).toHaveCSS('border-radius', radius);
   await expect(general).toHaveCSS('border-radius', radius);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await general.click();
+  await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.screenshot({
     path: 'test-results/detail-polish/settings-desktop.png',
     animations: 'disabled',
   });
+});
+
+test('mobile general preferences use one continuous settings group', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const overlay = page.locator('#settingsPage');
+  await expect(overlay).toBeVisible();
+  await overlay.locator('.settings-nav [data-section="general"]').click();
+  const group = overlay.locator('.settings-general [data-settings-group]').first();
+  await expect(group).toBeVisible();
+  const rows = group.locator(':scope > [data-settings-row]');
+  await expect(rows).toHaveCount(3);
+  const surface = overlay.locator('.settings-general .settings-section-body').first();
+  const geometry = await surface.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const group = element.querySelector('[data-settings-group]');
+    const groupStyle = group ? getComputedStyle(group) : null;
+    const last = group?.lastElementChild;
+    return {
+      radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map((value) => Number.parseFloat(value)),
+      borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      nestedBorder: groupStyle?.borderTopWidth,
+      nestedRadius: groupStyle?.borderTopLeftRadius,
+      overflow: element.scrollWidth - element.clientWidth,
+      lastDivider: last ? getComputedStyle(last).borderBottomWidth : null,
+    };
+  });
+  for (const radius of geometry.radii) expect(radius).toBeGreaterThanOrEqual(24);
+  expect(geometry.borders).toEqual(['1px', '1px', '1px', '1px']);
+  expect(geometry.nestedBorder).toBe('0px');
+  expect(geometry.nestedRadius).toBe('0px');
+  expect(geometry.overflow).toBeLessThanOrEqual(1);
+  expect(geometry.lastDivider).toBe('0px');
+});
+
+test('narrow phone settings controls stay inside their shared row slots', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const panel = page.locator('#settingsPage');
+  await expect(panel).toBeVisible();
+  await panel.locator('.settings-nav [data-section="display"]').click();
+  const controls = panel.locator('.settings-pane:visible .settings-choice--segmented > [data-settings-row-control]');
+  await expect(controls).toHaveCount(2);
+  for (const control of await controls.all()) {
+    const geometry = await control.evaluate((element) => {
+      const row = element.closest('[data-settings-row]');
+      const bounds = element.getBoundingClientRect();
+      const outer = row.getBoundingClientRect();
+      return {
+        left: bounds.left - outer.left,
+        right: outer.right - bounds.right,
+        overflow: element.scrollWidth - element.clientWidth,
+      };
+    });
+    expect(geometry.left).toBeGreaterThanOrEqual(-1);
+    expect(geometry.right).toBeGreaterThanOrEqual(-1);
+    expect(geometry.overflow).toBeLessThanOrEqual(1);
+  }
+  await expect(panel.locator('#settingsMobileBack')).toBeVisible();
 });

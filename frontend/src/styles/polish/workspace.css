@@ -236,7 +236,7 @@
   background: var(--ui-ink);
 }
 .task-status.failed {
-  background: hsl(0 65% 55%);
+  background: var(--ui-danger);
 }
 
 .workspace-dialog {
@@ -259,10 +259,6 @@
   max-height: min(720px, calc(100dvh - 32px));
   overflow: auto;
   padding: var(--ui-space-xl);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-dialog);
-  background: var(--ui-bg-panel);
-  box-shadow: var(--ui-shadow-dialog);
   animation: workspaceDialogIn 0.18s var(--ease-out);
 }
 @keyframes workspaceDialogIn {
@@ -326,28 +322,11 @@
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-regular);
 }
-.workspace-field input,
-.workspace-field textarea,
 .workspace-field select {
   width: 100%;
-  outline: none;
-  font-weight: var(--ui-font-weight-regular);
+}
+.workspace-field textarea {
   resize: vertical;
-}
-.workspace-field input:focus,
-.workspace-field textarea:focus,
-.workspace-field select:focus {
-  background: var(--ui-bg-page);
-}
-/* The SDK Input's blue inset ring belongs to its own product surface; this
-   form uses the app's one focus token on the wrapper instead. The rule is
-   written as :focus-within so the focus-ring guard reads the wrapper as the
-   ring's owner, not the field. */
-.workspace-dialog .workspace-field:focus-within [data-slot='input'] {
-  box-shadow: none;
-}
-.workspace-dialog .workspace-field > [data-variant]:focus-within {
-  box-shadow: var(--ui-focus-shadow);
 }
 .workspace-field input[type='color'] {
   width: var(--ui-control-touch);

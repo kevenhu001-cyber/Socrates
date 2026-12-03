@@ -254,6 +254,7 @@ export const Input = defineComponent({
     return (
       <Field label={props.label}>
         <ShadcnInput
+          variant="plain"
           className="iui-input"
           type="text"
           inputMode={numeric ? 'decimal' : undefined}
@@ -292,6 +293,7 @@ export const NumberField = defineComponent({
     return (
       <Field label={props.label}>
         <ShadcnInput
+          variant="plain"
           className="iui-input iui-number-field"
           type="number"
           value={draft ?? field.value ?? ''}
@@ -333,6 +335,7 @@ export const TextArea = defineComponent({
     return (
       <Field label={props.label}>
         <ShadcnTextarea
+          variant="plain"
           className="iui-input iui-textarea"
           rows={Math.min(20, Math.max(2, Math.round(props.rows ?? 3)))}
           value={String(field.value ?? '')}
@@ -625,6 +628,7 @@ export const DatePicker = defineComponent({
     return (
       <Field label={props.label}>
         <ShadcnInput
+          variant="plain"
           className="iui-input iui-date"
           type="date"
           value={value}

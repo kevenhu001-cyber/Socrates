@@ -49,6 +49,7 @@ export function MessageEditForm({
   return (
     <div className="msg-edit-wrap">
       <Textarea
+        variant="plain"
         ref={input}
         className="msg-edit-area"
         aria-label={i18n('message.edit', 'Edit message')}

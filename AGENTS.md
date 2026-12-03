@@ -139,6 +139,8 @@ them — those files are dated snapshots, not current state.
   [`docs/architecture/README.md`](docs/architecture/README.md). `docs/audits/**` and `docs/plans/**`
   are dated snapshots; do not treat them as current reality (see
   [`docs/audits/README.md`](docs/audits/README.md)).
+- UI design and themes: read [`docs/architecture/design-system.md`](docs/architecture/design-system.md)
+  for the current design language, token owners and reference boundaries before changing a surface.
 - Frontend behaviour/UI: `typecheck` first; run a focused Playwright spec only under the ceiling in
   [Verification budget](#verification-budget-hard-ceiling). Inspect a screenshot for visual work
   rather than re-running the suite. `test:e2e:required` is a CI tier, not a local default.

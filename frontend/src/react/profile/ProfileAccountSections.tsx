@@ -6,14 +6,7 @@ import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 
 export function ProfileAccountSection({ user }: Readonly<{ user: ProfileUserSnapshot }>) {
   return (
-    <SectionCard
-      className="profile-section"
-      title={profileText('profile.account', 'Account')}
-      description={profileText(
-        'profile.accountDesc',
-        'When the account was created and how its email is verified.',
-      )}
-    >
+    <SectionCard className="profile-section" title={profileText('profile.account', 'Account')}>
       <div className="profile-row">
         <span className="profile-row-label">{profileText('profile.joined', 'Joined')}</span>
         <span className="profile-row-value" id="profileJoined">
@@ -49,10 +42,6 @@ export function ProfileSubscriptionSection({ user }: Readonly<{ user: ProfileUse
     <SectionCard
       className="profile-section"
       title={profileText('profile.subscription', 'Subscription')}
-      description={profileText(
-        'profile.subscriptionDesc',
-        'Your current plan and the next renewal date.',
-      )}
     >
       <div className="profile-row">
         <span className="profile-row-label">
@@ -67,9 +56,9 @@ export function ProfileSubscriptionSection({ user }: Readonly<{ user: ProfileUse
             href="https://topodrive.top/pricing"
             external={false}
             color="secondary"
-            variant="ghost"
+            variant="outline"
             size="sm"
-            className="underline-offset-4 hover:underline"
+            pill
           >
             {profileText('profile.comparePlans', 'Compare plans')}
           </ButtonLink>

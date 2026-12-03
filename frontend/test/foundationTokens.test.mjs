@@ -11,14 +11,11 @@ const FOUNDATION_EXPORTS = [
   'foundationBreakpoints',
 ];
 
-test('web and shared theme expose the same Lobe-aligned foundation metrics', async () => {
-  const [web, shared] = await Promise.all([
-    import('../src/legacy/tokens.ts'),
-    import('../../packages/theme/src/tokens.ts'),
-  ]);
+test('the shared theme exposes the Lobe-aligned foundation metrics', async () => {
+  const web = await import('../../packages/theme/src/tokens.ts');
 
   for (const name of FOUNDATION_EXPORTS) {
-    assert.deepEqual(web[name], shared[name], `${name} drifted between Web and @socrates/theme`);
+    assert.ok(web[name], `${name} missing from @socrates/theme`);
   }
 
   assert.deepEqual(web.foundationSpacing, {

@@ -161,8 +161,8 @@
   body.workspace-active .app-shell .mobile-newchat-btn {
     display: none;
   }
-  /* Equal side reserves keep the title centred on the viewport, not on
-     the leftover space between asymmetrical action groups. */
+  /* Reserve room for the drawer and new chat on the left and one menu
+     on the right so the conversation title can use the reclaimed width. */
   body[data-conversation-active='true'] .app-shell .top-bar-left {
     flex: 0 0 auto;
     min-width: 0;
@@ -171,25 +171,27 @@
   body[data-conversation-active='true'] .app-shell .top-bar-right {
     margin-inline-start: auto;
   }
+  .app-shell .top-conversation-more {
+    display: grid;
+    place-items: center;
+    inline-size: var(--ui-control-touch);
+    block-size: var(--ui-control-touch);
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-pill);
+    color: var(--ui-text-primary);
+  }
   .app-shell .top-conversation-title {
     position: absolute;
-    inset-inline-start: 50%;
-    top: calc(50% + env(safe-area-inset-top, 0px) / 2);
-    transform: translate(-50%, -50%);
-    max-width: max(
-      0px,
-      calc(
-        100% - 2 *
-          (
-            var(--ui-control-touch) * 2 +
-              max(
-                var(--ui-mobile-page-gutter),
-                env(safe-area-inset-left, 0px),
-                env(safe-area-inset-right, 0px)
-              )
-          )
-      )
+    inset-inline-start: calc(
+      var(--ui-control-touch) * 2 +
+        max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px))
     );
+    inset-inline-end: calc(
+      var(--ui-control-touch) + max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px))
+    );
+    top: calc(50% + env(safe-area-inset-top, 0px) / 2);
+    transform: translateY(-50%);
     min-width: 0;
     padding: 0 var(--ui-space-xs);
     pointer-events: none;

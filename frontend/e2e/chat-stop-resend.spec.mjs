@@ -205,7 +205,7 @@ test('editing a frozen user message saves the new text and starts a replacement 
   const user = page.locator('[data-client-id="user-stop"]');
   await user.hover();
   await user.getByRole('button', { name: 'Edit message', exact: true }).click();
-  await user.locator('.msg-edit-area textarea').fill('Updated question after editing');
+  await user.getByRole('textbox', { name: 'Edit message' }).fill('Updated question after editing');
   await user.locator('.msg-edit-submit').click();
   await expect(user.locator('.msg-edit-area')).toHaveCount(0);
   await expect(user.locator('.msg-body')).toContainText('Updated question after editing');

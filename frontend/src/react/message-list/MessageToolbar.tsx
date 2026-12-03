@@ -5,6 +5,7 @@ import { MessageOverflow, type OverflowAction } from './MessageOverflow';
 import type { ChatMessage } from '../types/domain';
 import type { MessageToolbarCallbacks } from './types';
 import { useMessageToolbarCallbacks } from './useMessageActions';
+import type { MessageContextMenu } from './useMessageContextMenu';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/v3/button';
 import { TOOL_BUTTON, ToolButton } from './ToolButton';
@@ -80,10 +81,11 @@ interface MessageToolbarProps {
   role: 'user' | 'assistant';
   onEdit?: () => void;
   pending?: boolean;
+  compactTrigger?: boolean;
   /** True for the newest row in the transcript — the one that keeps its
    *  full action row on touch, where there is no hover to reveal the rest. */
   isLatest?: boolean;
-  contextMenu?: { open: boolean; setOpen: (open: boolean) => void };
+  contextMenu?: MessageContextMenu;
 }
 
 interface MessageToolbarActionsProps {
@@ -93,9 +95,9 @@ interface MessageToolbarActionsProps {
   liked: boolean;
   onCopy: () => void;
   onThumbsUp: () => void;
-  /** Historical rows expose their actions through the context menu. */
+  /** Historical rows and compact phone prompts use the overflow menu. */
   compact: boolean;
-  contextMenu?: { open: boolean; setOpen: (open: boolean) => void };
+  contextMenu?: MessageContextMenu;
 }
 
 function buildOverflowActions(
@@ -115,19 +117,9 @@ function buildOverflowActions(
             icon: EditIcon,
             onClick: () => callbacks.onEdit?.(),
           },
-          {
-            label: i18n('message.delete', 'Delete message'),
-            icon: TrashIcon,
-            onClick: () => callbacks.onDelete?.(),
-          },
         ]
       : [
           { label: copyLabel, icon: copied ? CheckIcon : CopyIcon, onClick: onCopy },
-          {
-            label: i18n('message.delete', 'Delete message'),
-            icon: TrashIcon,
-            onClick: () => callbacks.onDelete?.(),
-          },
           {
             label: i18n('message.regenerate', 'Regenerate response'),
             icon: RegenerateIcon,
@@ -162,7 +154,12 @@ function buildOverflowActions(
       icon: ReExplainIcon,
       onClick: () => callbacks.onReExplain?.(),
     },
-  ];
+  ].filter((action) => {
+    if (action.icon === ShareIcon) return Boolean(callbacks.onShare);
+    if (action.icon === BranchIcon) return Boolean(callbacks.onBranch);
+    if (action.icon === ReadAloudIcon) return Boolean(callbacks.onReadAloud);
+    return Boolean(callbacks.onReExplain);
+  });
 
   return { primaryActions, secondaryActions };
 }
@@ -190,7 +187,16 @@ function MessageToolbarActions({
   if (compact)
     return (
       <MessageOverflow
-        actions={[...primaryActions, ...secondaryActions]}
+        actions={[
+          ...primaryActions,
+          ...secondaryActions,
+          {
+            label: i18n('message.delete', 'Delete message'),
+            icon: TrashIcon,
+            onClick: () => callbacks.onDelete?.(),
+            destructive: true,
+          },
+        ]}
         contextMenu={contextMenu}
       />
     );
@@ -206,9 +212,6 @@ function MessageToolbarActions({
       </ToolButton>
       {role === 'user' && (
         <>
-          {/* 2026-11-26 reference: copy · share · edit under the bubble.
-              Delete stays on desktop rows; phones reach it from the
-              long-press context menu. */}
           <ToolButton
             label={i18n('message.share', 'Share conversation')}
             onClick={() => callbacks.onShare?.()}
@@ -274,6 +277,7 @@ function MessageToolbar({
   role,
   onEdit,
   pending = false,
+  compactTrigger = false,
   isLatest,
   contextMenu,
 }: MessageToolbarProps): React.ReactElement | null {
@@ -325,7 +329,7 @@ function MessageToolbar({
     Array.isArray(branchInfo.variants) &&
     branchInfo.variants.length > 1
   );
-  const compact = Boolean(contextMenu);
+  const compact = compactTrigger || Boolean(contextMenu);
 
   return (
     <div

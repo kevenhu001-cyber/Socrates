@@ -335,10 +335,9 @@ test('canceling while transcribing discards the transcript and releases the mic'
   await expect(wrap).not.toHaveClass(/voice-recording-active/);
   await expect(editor).toHaveText('');
   await expect.poll(() => page.evaluate(() => window.__voiceTrackStopped)).toBe(true);
-  /* The microphone stays put and keeps focus; the primary is the muted send
-     arrow again. */
+  /* The microphone keeps focus; the empty landing hides disabled send. */
   await expect(mic).toHaveAttribute('aria-label', 'Voice input');
   await expect(mic).toBeFocused();
-  await expect(wrap.locator('#composerPrimaryBtn')).toHaveAccessibleName('Send');
+  await expect(wrap.locator('#composerPrimaryBtn')).toBeHidden();
   await expect(wrap.locator('#composerPrimaryBtn')).toBeDisabled();
 });

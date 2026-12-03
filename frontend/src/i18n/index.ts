@@ -16,7 +16,6 @@ const I18N: Partial<Record<string, Record<string, string>>> = {};
    either the app or auth gate. */
 let _zhReady: Promise<void> | null = null;
 let _enReady: Promise<void> | null = null;
-const LANG_OPTION_IDS = ['profileLangEn', 'profileLangZh'];
 function ensureZh() {
   if (I18N.zh) return Promise.resolve();
   if (!_zhReady) {
@@ -61,16 +60,6 @@ export function t(key: string) {
   if (typeof v !== 'undefined') return v;
   return key;
 }
-function syncLanguageToggleOptions(lang: string) {
-  for (let i = 0; i < LANG_OPTION_IDS.length; i++) {
-    const el = shellHost(LANG_OPTION_IDS[i]);
-    if (!el) continue;
-    const optLang = LANG_OPTION_IDS[i].replace('profileLang', '').toLowerCase();
-    const active = optLang === lang;
-    el.classList.toggle('active', active);
-    el.setAttribute('aria-pressed', active ? 'true' : 'false');
-  }
-}
 function requestLocale(lang: string): void {
   if (lang !== 'zh' && lang !== 'en') return;
   /* A locale may still be in flight — apply as soon as it lands. */
@@ -97,10 +86,6 @@ export function setLang(lang: string) {
   }
   applyI18n();
 
-  /* Update language toggle active state. Only en + zh are supported;
-     removing ja/ko from this iteration avoids keeping dead UI states
-     if the toggle HTML reverts. */
-  syncLanguageToggleOptions(lang);
   /* Update the small "EN/中" label in the sidebar header so the
      quick-toggle button reflects the active language. */
   try {
@@ -176,12 +161,6 @@ function refreshDynamicSurfaces() {
 
 function applyI18n() {
   translateTextNodes();
-  /* Keep the profile modal toggle aligned with the active locale. */
-  try {
-    syncLanguageToggleOptions(getCurrentLanguage());
-  } catch (e) {
-    reportSwallow(e, 'i18n.applyI18n.profileLangChips');
-  }
   translateAttribute('[data-i18n-placeholder]', 'data-i18n-placeholder', 'placeholder');
   translateAttribute('[data-i18n-title]', 'data-i18n-title', 'title');
   translateAttribute('[data-i18n-aria]', 'data-i18n-aria', 'aria-label');

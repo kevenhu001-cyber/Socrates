@@ -289,6 +289,7 @@ export async function saveSession(
            disappearing. Backfilling those vectors is a deliberate
            follow-up, not something to pay for on every save. */
           const priorRawTextHashes = new Map<string, string>();
+          const priorMessageMetadata = new Map<string, string>();
           /* this probe used to read md5(rawText) for EVERY
            * message in the session on EVERY save, so a 240-message transcript
            * paid a 240-row index scan per turn even when the delta carried two
@@ -317,13 +318,38 @@ export async function saveSession(
                 .select({
                   clientId: messages.clientId,
                   hash: sql<string>`md5(coalesce(${messages.rawText}, ''))`,
+                  role: messages.role,
+                  content: messages.content,
+                  html: messages.html,
+                  type: messages.type,
+                  sources: messages.sources,
+                  reasoningContent: messages.reasoningContent,
+                  turnRuntime: messages.turnRuntime,
+                  attachments: messages.attachments,
+                  toolCalls: messages.toolCalls,
                 })
                 .from(messages)
                 .where(
                   and(eq(messages.sessionId, sid), inArray(messages.clientId, probeClientIds)),
                 );
               for (const p of prior) {
-                if (p.clientId != null) priorRawTextHashes.set(p.clientId, p.hash);
+                if (p.clientId != null) {
+                  priorRawTextHashes.set(p.clientId, p.hash);
+                  priorMessageMetadata.set(
+                    p.clientId,
+                    JSON.stringify([
+                      p.role,
+                      p.content,
+                      p.html,
+                      p.type,
+                      p.sources,
+                      p.reasoningContent,
+                      p.turnRuntime,
+                      p.attachments,
+                      p.toolCalls,
+                    ]),
+                  );
+                }
               }
             } catch (hashErr) {
               /* Never block the save on this optimisation. An empty map degrades
@@ -492,8 +518,24 @@ export async function saveSession(
            createdAt = base + index, so ordering was and remains
            index-ordered. */
           const upsertRows = dedupedRows.filter(
-            (r) =>
-              r.clientId == null || priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || ''),
+            (r) => {
+              if (r.clientId == null) return true;
+              if (priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || '')) return true;
+              return (
+                priorMessageMetadata.get(r.clientId) !==
+                JSON.stringify([
+                  r.role,
+                  r.content,
+                  r.html,
+                  r.type,
+                  r.sources,
+                  r.reasoningContent,
+                  r.turnRuntime,
+                  r.attachments,
+                  r.toolCalls,
+                ])
+              );
+            },
           );
           /* RETURNING covers both new inserts and
            conflict updates, so a re-save of an existing session
@@ -525,11 +567,8 @@ export async function saveSession(
                 role: messages.role,
                 clientId: messages.clientId,
               });
-            /* RETURNING only ever contains rows that were new
-             or whose rawText moved (see ), so every assistant
-             row here genuinely needs a fresh chunk index. The extra hash
-             check is kept as a cheap invariant guard: if the gate above is
-             ever loosened, this still refuses to re-index identical text. */
+          /* Metadata-only updates reach RETURNING too. Re-index only new
+           assistant messages or rows whose searchable rawText changed. */
             indexedRows = upserted.filter(
               (r) =>
                 r.role === 'assistant' &&

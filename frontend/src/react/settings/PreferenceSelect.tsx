@@ -66,6 +66,10 @@ export function PreferenceSelect({
           size="md"
           block={false}
           align="end"
+          /* The reference draws a rendered preference as its current value
+             followed by one downward chevron; the SDK's default is a stacked
+             up/down pair, which reads as a spin control. */
+          dropdownIconType="chevronDown"
           triggerClassName="min-w-36"
         />
       }

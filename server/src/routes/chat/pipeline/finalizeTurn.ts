@@ -205,11 +205,6 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   });
   if (failure) {
     emitter.fatal(failure);
-  } else {
-    turnEvents.done('done', Date.now() - activityStartedAt);
-    activity.done(Date.now() - activityStartedAt);
-    if (turnSummary) emitter.event('turn_summary', { summary: turnSummary });
-    emitter.finish();
   }
 
   /* Done — record usage, clear streaming text, and close the stream.
@@ -231,21 +226,22 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
       usageSource: settled.usageSource,
     });
   }
-  // mark stream as completed BEFORE clearing
-  // streaming_text, so the close handler doesn't overwrite with stale data.
-  onStreamCompleted();
-  if (turnId) {
-    clearTurnTimer();
-    checkpointTurn();
-    await setChatTurnStatus(turnId, failure ? 'failed' : 'completed', {
-      fullText: fullText || null,
-      fullReasoning: fullReasoning || null,
-      toolCalls: executedToolCalls,
-      turnRuntime: !failure ? turnRuntime : settleTurnRuntime(turnRuntime, 'failed'),
-      ...(failure ? { error: failure.message } : {}),
-    }).catch(() => {});
+  if (failure) {
+    if (turnId) {
+      clearTurnTimer();
+      checkpointTurn();
+      await setChatTurnStatus(turnId, 'failed', {
+        fullText: fullText || null,
+        fullReasoning: fullReasoning || null,
+        toolCalls: executedToolCalls,
+        turnRuntime: settleTurnRuntime(turnRuntime, 'failed'),
+        error: failure.message,
+      }).catch(() => {});
+    }
+    return;
   }
-  if (failure) return;
+
+  let persistenceFailure: unknown;
   //  & backend persistence — save completed assistant message to messages table
   if (sessionIdFromQuery && req.userId && (fullText || executedToolCalls.length > 0)) {
     const db = getDb();
@@ -297,11 +293,9 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         .returning({ id: messages.id });
 
       if (inserted?.id && safeRaw) {
-        try {
-          await indexMessageChunks(inserted.id, sessionIdFromQuery, safeRaw);
-        } catch (idxErr) {
-          console.warn('[chat/stream] chunk index failed:', (idxErr as Error).message);
-        }
+        void indexMessageChunks(inserted.id, sessionIdFromQuery, safeRaw).catch((idxErr) =>
+          console.warn('[chat/stream] chunk index failed:', (idxErr as Error).message),
+        );
       }
 
       await db
@@ -315,12 +309,62 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)));
     } catch (err) {
       console.error('[chat/stream] Failed to persist completed assistant message:', err);
+      persistenceFailure = err;
     }
   } else if (sessionIdFromQuery) {
     const db = getDb();
-    db.update(sessions)
-      .set({ streamingText: null, streamingReasoning: null })
-      .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)))
-      .catch(() => {});
+    try {
+      await db
+        .update(sessions)
+        .set({ streamingText: null, streamingReasoning: null })
+        .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)));
+    } catch (err) {
+      persistenceFailure = err;
+      console.error('[chat/stream] Failed to clear completed session stream:', err);
+    }
   }
+
+  if (!persistenceFailure && turnId) {
+    clearTurnTimer();
+    checkpointTurn();
+    try {
+      await setChatTurnStatus(turnId, 'completed', {
+        fullText: fullText || null,
+        fullReasoning: fullReasoning || null,
+        toolCalls: executedToolCalls,
+        turnRuntime,
+      });
+    } catch (err) {
+      persistenceFailure = err;
+    }
+  }
+
+  if (persistenceFailure) {
+    const error = new ApiError(
+      500,
+      'CHAT_PERSISTENCE_FAILED',
+      'The response was generated but could not be saved. Please retry.',
+      null,
+      true,
+    );
+    if (turnId) {
+      await setChatTurnStatus(turnId, 'failed', {
+        fullText: fullText || null,
+        fullReasoning: fullReasoning || null,
+        toolCalls: executedToolCalls,
+        turnRuntime: settleTurnRuntime(turnRuntime, 'failed'),
+        error: error.message,
+      }).catch(() => {});
+    }
+    emitter.fatal(error);
+    return;
+  }
+
+  /* The client sees terminal success only after the session reply and turn
+     snapshot are durable, so an immediate reload can restore the answer. */
+  onStreamCompleted();
+  turnEvents.done('done', Date.now() - activityStartedAt);
+  activity.done(Date.now() - activityStartedAt);
+  if (turnSummary) emitter.event('turn_summary', { summary: turnSummary });
+  emitter.finish();
 }

@@ -697,7 +697,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   .app-shell .msg-toolbar-desktop-only {
     display: none;
   }
-  .msg-action-menu button {
+  .msg-action-menu .ui-choice-row {
     min-height: var(--ui-control-touch);
   }
 }
@@ -734,38 +734,27 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 .msg-action-menu {
   width: min(240px, calc(100vw - 16px));
-  margin: 0;
-  padding: var(--ui-space-xs);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-popover);
-  background: var(--ui-bg-overlay);
-  color: var(--ui-text-primary);
-  box-shadow: var(--ui-shadow-popover);
+  padding: var(--ui-menu-gutter);
+  overscroll-behavior: contain;
 }
-.msg-action-menu button {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-xs);
-  width: 100%;
-  min-height: var(--ui-control-sm);
-  padding: var(--ui-space-xs);
-  border: 0;
-  border-radius: var(--ui-radius-sm);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--ui-font-size-sm);
-  text-align: start;
-  cursor: pointer;
+.msg-action-menu .ui-choice-row {
+  gap: var(--ui-space-sm);
+  white-space: normal;
 }
-.msg-action-menu button:hover,
-.msg-action-menu button:focus-visible {
+.msg-action-menu .ui-choice-row[data-highlighted] {
   background: var(--ui-bg-hover);
 }
-.msg-action-menu svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
+.msg-action-menu .ui-choice-row[data-variant='destructive'] {
+  color: var(--ui-danger);
+}
+.msg-action-menu .ui-choice-row svg {
+  flex: none;
+  width: var(--ui-icon-action);
+  height: var(--ui-icon-action);
+}
+.msg-action-divider {
+  border-top: 1px solid var(--ui-border-subtle);
+  margin-block: var(--ui-space-xs);
 }
 
 /* ── Message Branch Switcher (< 1 / 2 > in-place navigation) ────────── */

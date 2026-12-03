@@ -1,6 +1,6 @@
 # Socrates 原生 Android 客户端
 
-使用 **Kotlin + Jetpack Compose** 全新实现，不是 Expo 换皮，也不使用 WebView 渲染聊天。源码位于 `apps/socrates-android/`，独立于现有 `apps/socrates/` Universal App；没有替换 Expo。此次获准修改 Web/后端，加入浏览器到原生的一次性安全登录交接；没有线上部署。
+此目录包含 **Kotlin + Jetpack Compose** 原生界面，也包含当前 APK 默认启动的混合 WebView 界面。原生 Compose 通过 `com.socrates.android.extra.USE_NATIVE_COMPOSE` 的布尔启动参数进入；它独立于 `apps/socrates/` Universal App。本说明的原生界面路径只适用于该 Compose 入口。
 
 ## 界面与交互
 
@@ -41,7 +41,7 @@
 
 ## 后端连接
 
-默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开侧栏 → 底部头像 → **连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
+默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部头像 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
 
 Chrome 登录地址始终是指定的站点，不随 API 设置更换。网页 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，不能读取或复制浏览器 Cookie。新增 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
 

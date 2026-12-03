@@ -1,5 +1,10 @@
 import { shellHost } from '../../ui/shellHosts.ts';
-import { useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -34,6 +39,7 @@ import {
 import { getActiveSocraticStage, stageName, SOCRATIC_STAGES } from '../../tutor/socraticStages.ts';
 import { useConversationActive } from './useConversationActive.ts';
 import { useTopbarState } from './topbarStore.ts';
+import { DeferredMenu } from '../menu/DeferredMenu';
 
 /**
  * TopBar — the header chrome. RN-7: the controls are the shared React
@@ -395,6 +401,60 @@ function IncognitoAction({ visible, touch }: { visible: boolean; touch: boolean 
   );
 }
 
+function PhoneConversationMenu({ sharedView }: { sharedView: boolean }) {
+  const [open, setOpen] = useState(false);
+  const actionOwnsFocus = useRef(false);
+  const label = t('message.moreActions', 'More actions');
+  const run = (action: () => void) => {
+    actionOwnsFocus.current = true;
+    setOpen(false);
+    anchor('mobileConversationMore')?.focus({ preventScroll: true });
+    // Search needs the original tap to raise the keyboard on mobile Safari.
+    action();
+  };
+  return (
+    <DeferredMenu
+      className="top-conversation-menu"
+      open={open}
+      onOpenChange={(next) => {
+        if (next) actionOwnsFocus.current = false;
+        setOpen(next);
+      }}
+      finalFocus={() => !actionOwnsFocus.current}
+      label={label}
+      trigger={
+        <Button
+          id="mobileConversationMore"
+          variant="ghost"
+          className="top-conversation-more"
+          aria-label={label}
+          title={label}
+        >
+          <Icon name="more" size={20} />
+        </Button>
+      }
+    >
+      {({ FoundationMenuItem }) => (
+        <>
+          <FoundationMenuItem className="ui-choice-row" onClick={() => run(openFindInSession)}>
+            <Icon name="search" size={20} />
+            {t('find.title', 'Find in conversation')}
+          </FoundationMenuItem>
+          {!sharedView && (
+            <FoundationMenuItem
+              className="ui-choice-row"
+              onClick={() => run(() => openShareModal())}
+            >
+              <Icon name="share" size={20} />
+              {t('chrome.shareConversation', 'Share this conversation')}
+            </FoundationMenuItem>
+          )}
+        </>
+      )}
+    </DeferredMenu>
+  );
+}
+
 function TopBarRight({
   phone,
   conversationActive,
@@ -407,21 +467,22 @@ function TopBarRight({
     <div className="top-bar-right">
       <WebUiTheme>
         <IncognitoAction visible={!conversationActive && !sharedView} touch={phone} />
+        {phone && conversationActions ? <PhoneConversationMenu sharedView={sharedView} /> : null}
         <TopBarAction
           id="findBtn"
           icon="search"
           label={t('find.title', 'Find in conversation')}
           touch={phone}
-          visible={conversationActions}
+          visible={!phone && conversationActions}
           onPress={openFindInSession}
         />
         <TopBarAction
           id="shareBtn"
           icon="share"
           label={t('chrome.shareConversation', 'Share this conversation')}
-          caption={phone ? undefined : t('sidebar.share', 'Share')}
+          caption={t('sidebar.share', 'Share')}
           touch={phone}
-          visible={conversationActions && !sharedView}
+          visible={!phone && conversationActions && !sharedView}
           onPress={() => openShareModal()}
         />
       </WebUiTheme>

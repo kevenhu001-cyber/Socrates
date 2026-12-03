@@ -1,4 +1,4 @@
-import { toggleMorePopover } from './morePopover.ts';
+import { openMorePopover } from './morePopover.ts';
 import { openPromptTemplatesModal } from '../prompts/promptTemplates.ts';
 import {
   mountAdminPage,
@@ -7,6 +7,7 @@ import {
 } from '../react/lib/boot/pageMounts.ts';
 import { registerNavigationAdapters, installNavigationRouteListeners } from './navigation.service';
 import { reportSwallow } from '../util/reportSwallow.ts';
+import { loadPage } from '../react/lib/boot/pageLoader.ts';
 import {
   loadLibraryData,
   loadPluginsData,
@@ -21,8 +22,6 @@ import { activateMainView } from './mainViewController.ts';
 import { DESTINATIONS } from './navigation.destinations';
 import { loadSettingsPage } from '../react/settings/settings.preload';
 import { publishProfileSnapshot } from '../state/profile.ts';
-import { showToast } from '../ui/toast.js';
-import { t } from '../i18n';
 
 function closeAllPanels(): void {
   setSidebarPanelView('recents');
@@ -76,7 +75,7 @@ function openAdmin(): void {
 
 function openMore(): void {
   try {
-    toggleMorePopover();
+    openMorePopover();
   } catch (error) {
     reportSwallow(error, 'sidebar/navigation.openMore');
   }
@@ -94,15 +93,17 @@ registerNavigationAdapters({
   admin: openAdmin,
   settings: () => {
     publishProfileSnapshot();
-    void loadSettingsPage()
-      .then(({ mountSettingsPage }) => mountSettingsPage())
-      .catch(() => showToast(t('toast.settingsLoadFailed')));
+    void loadPage(DESTINATIONS.settings.host, async () => {
+      const { mountSettingsPage } = await loadSettingsPage();
+      return () => mountSettingsPage();
+    });
   },
   profile: () => {
     publishProfileSnapshot();
-    void import('../react/profile/ProfilePage')
-      .then(({ mountProfilePage }) => mountProfilePage())
-      .catch((error) => reportSwallow(error, 'sidebar/navigation.openProfile'));
+    void loadPage(DESTINATIONS.profile.host, async () => {
+      const { mountProfilePage } = await import('../react/profile/ProfilePage');
+      return () => mountProfilePage();
+    });
   },
   more: openMore,
   skills: openPromptTemplatesModal,

@@ -11,17 +11,21 @@ export function PageSearchField({
   onQuery,
   className,
   inputRef,
+  inputId,
 }: {
   label: string;
   query: string;
   onQuery: (value: string) => void;
   className?: string;
   inputRef?: Ref<HTMLInputElement>;
+  inputId?: string;
 }) {
   return (
     <Label className={cn('ui-page-search', className)}>
       <Icon name="search" size={16} />
       <Input
+        variant="plain"
+        id={inputId}
         ref={inputRef}
         type="search"
         value={query}

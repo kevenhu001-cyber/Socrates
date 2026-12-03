@@ -31,6 +31,7 @@ export function SessionRenameField({
   return (
     <form onClick={(event) => event.stopPropagation()} onSubmit={handleRenameSubmit}>
       <ShadcnInput
+        variant="plain"
         name="title"
         aria-label={t('session.ctxRename')}
         defaultValue={session.title || session.topic || ''}

@@ -87,7 +87,6 @@
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
-  box-shadow: var(--ui-elevation-raised);
 }
 .admin-console {
   display: flex;

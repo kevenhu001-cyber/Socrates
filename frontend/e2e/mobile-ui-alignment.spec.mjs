@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark']) {
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((node) => node.id),
       );
-    expect(order).toEqual(['navNew', 'navProjects']);
+    expect(order).toEqual(['navProjects']);
     const drawerGeometry = await page.evaluate(() => {
       const rect = (selector) => {
         const { x, width } = document.querySelector(selector).getBoundingClientRect();
@@ -114,7 +114,7 @@ for (const theme of ['light', 'dark']) {
       panel: { x: 50, width: 275 },
     });
     await expect(page.locator('#sidebarMobileRailRoot .user-avatar')).toBeVisible();
-    await expect(page.locator('.sidebar-mobile-new-chat')).toBeHidden();
+    await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
     await expect(page.locator('#sidebarSearchBtn')).toBeVisible();
     const projects = await page.locator('#navProjects').boundingBox();
     const create = await page.locator('.sidebar-project-create').boundingBox();
@@ -220,4 +220,17 @@ test('compact phone menus and enlarged text stay inside the viewport', async ({ 
   await expect(page.locator('#topModeSwitch')).toBeInViewport();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test('short phone drawer keeps account and new chat reachable', async ({ page }) => {
+  await boot(page, { width: 390, height: 400 });
+  await page.locator('#sidebarOpenBtn').click();
+  await expect
+    .poll(async () => Math.round((await page.locator('#sidebar').boundingBox()).x))
+    .toBe(0);
+  const rail = page.locator('.sidebar-mobile-rail-actions');
+  await expect(rail).toHaveCSS('overflow-y', 'auto');
+  await expect(rail).toHaveCSS('overscroll-behavior-y', 'contain');
+  await expect(page.locator('#sidebarMobileRailRoot .sidebar-account-trigger')).toBeInViewport();
+  await expect(page.locator('#sidebarFooter #recentsNewChatBtn')).toBeInViewport();
 });

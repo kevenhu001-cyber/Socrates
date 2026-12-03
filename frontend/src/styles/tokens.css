@@ -5,8 +5,8 @@
  * theme values (light/dark/accent) live in themes.css; this file owns
  * theme-independent product geometry and aliases to the generated foundation.
  *
- * Keep the names here aligned with src/legacy/tokens.ts so JS-driven and
- * CSS-driven values agree on the same vocabulary.
+ * Shared foundation values are generated from packages/theme; product
+ * geometry and aliases are maintained here.
  */
 
 @layer theme, base, components, utilities;
@@ -133,6 +133,7 @@
   --ui-icon-stroke: 1.5px;
   --ui-sidebar-mobile-rail: 50px;
   --ui-sidebar-mobile: 254px;
+  --ui-desktop-header: 52px;
   --ui-mobile-header: 56px;
   --ui-mobile-page-gutter: 16px;
   /* Phone type steps measured off the ChatGPT phone reference (390px wide) by
@@ -229,6 +230,10 @@
   --ui-duration-hover: var(--ui-duration-fast);
   --ui-duration-overlay: var(--ui-duration-normal);
   --ui-duration-exit: 150ms;
+  /* Spatial shell movement is a separate semantic clock from overlays.
+     Keep the measured desktop sidebar FLIP on one shared token pair. */
+  --ui-duration-spatial: 200ms;
+  --ui-ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
   --ui-ease-standard: ease;
   --ui-overlay-enter-scale: 0.96;
   --ui-duration-pulse: 1200ms;

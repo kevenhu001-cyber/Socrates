@@ -103,3 +103,32 @@ test('theme selector follows the operating system and persists explicit modes', 
     'true',
   );
 });
+
+test('floating search uses a single outline and rounded actions on a narrow screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => localStorage.setItem('socrates-theme', 'system'));
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  await page.keyboard.press('Control+k');
+  const dialog = page.locator('.cmd-k-modal');
+  await expect(dialog).toBeVisible();
+  const action = dialog.locator('.cmd-k-quick button').first();
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-mode', colorScheme);
+    await expect(dialog).toHaveCSS('border-left-width', '1px');
+    await expect(dialog).not.toHaveCSS('box-shadow', /0px 0px 0px 1px/);
+    expect(
+      await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      await action.evaluate(
+        (node) => parseFloat(getComputedStyle(node).borderTopLeftRadius) >= node.offsetHeight / 2,
+      ),
+    ).toBe(true);
+  }
+});

@@ -33,12 +33,12 @@ export function SettingsRow({
   return (
     <div
       className={cn(
-        'flex min-h-[52px] items-center justify-between gap-6 border-b border-border py-3.5 last:border-b-0',
+        'flex min-h-[52px] min-w-0 items-center justify-between gap-6 border-b border-border py-3.5 last:border-b-0',
         className,
       )}
       data-settings-row=""
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3" data-settings-row-copy="">
         {leading ? (
           <span className="flex shrink-0 items-center text-muted-foreground">{leading}</span>
         ) : null}
@@ -64,7 +64,9 @@ export function SettingsRow({
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 items-center">{control}</div>
+      <div className="flex min-w-0 shrink-0 items-center" data-settings-row-control="">
+        {control}
+      </div>
     </div>
   );
 }

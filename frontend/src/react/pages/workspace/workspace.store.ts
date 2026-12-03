@@ -18,6 +18,7 @@ const INITIAL: WorkspaceState = {
   projectConnectorConfigured: false,
   openConnectorAvailable: false,
   loadingByPage: { library: false, projects: false, plugins: false },
+  errorByPage: { library: null, projects: null, plugins: null },
 };
 
 export const useWorkspaceStore = create<WorkspaceState>(() => INITIAL);
@@ -52,5 +53,15 @@ export function setWorkspacePlugins(
 export function setWorkspaceLoading(page: WorkspacePage, loading: boolean): void {
   useWorkspaceStore.setState((state) => ({
     loadingByPage: { ...state.loadingByPage, [page]: loading },
+  }));
+}
+
+/** Only the affected page receives its request failure. */
+export function setWorkspaceError(
+  page: WorkspacePage,
+  error: WorkspaceState['errorByPage'][WorkspacePage],
+): void {
+  useWorkspaceStore.setState((state) => ({
+    errorByPage: { ...state.errorByPage, [page]: error },
   }));
 }

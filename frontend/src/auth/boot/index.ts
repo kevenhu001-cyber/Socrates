@@ -115,9 +115,8 @@ export async function authBoot(): Promise<void> {
     return;
   }
 
-  /* Preserve parallel startup: config began alongside /me and is applied
-     before retries decide whether the user can enter the app. */
-  await publishServerConfig(requests.configRequest);
+  /* Retry authentication while the optional configuration request settles.
+     Preserve provider initialization order for the authenticated hydration. */
   const authResult = await retryAuthMe(initialMe);
   if (authResult.kind === 'unauthorized') {
     await showSigninGate();
@@ -126,6 +125,7 @@ export async function authBoot(): Promise<void> {
   if (authResult.kind === 'resolved') {
     const me = authResult.me as { user?: unknown } | null | undefined;
     if (me && me.user) {
+      await publishServerConfig(requests.configRequest);
       await finishAuthenticatedBoot(me.user, csrfReady);
       return;
     }

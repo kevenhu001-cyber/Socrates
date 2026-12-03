@@ -40,7 +40,7 @@ for (const touch of [false, true]) {
       /* The glyph lives inside the SDK Button's `ButtonInner` span, so the
          control box is the closest <button>, not the svg's parent. */
       const icons = page.locator('.msg.assistant').last().locator('.msg-toolbar button svg');
-      await expect(icons).toHaveCount(7);
+      await expect(icons).toHaveCount(6);
       const geometry = await icons.evaluateAll((nodes) =>
         nodes.map((svg) => {
           const icon = svg.getBoundingClientRect();
@@ -95,6 +95,8 @@ for (const touch of [false, true]) {
         await expect(
           menu.getByRole('menuitem', { name: 'Delete message', exact: true }),
         ).toBeVisible();
+        await expect(menu.getByRole('menuitem').last()).toHaveAccessibleName('Delete message');
+        await expect(menu.getByRole('separator')).toHaveCount(1);
         await expect(
           menu.getByRole('menuitem', { name: 'Branch from here', exact: true }),
         ).toBeVisible();

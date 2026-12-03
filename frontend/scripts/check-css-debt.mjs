@@ -64,7 +64,7 @@ const ORDERED_MANIFESTS = {
     './mobile-shell.css',
     './mobile-sidebar.css',
     './mobile-directories.css',
-    './settings-page.css',
+    '../features/settings-page.css',
     './app-pages.css',
   ],
 };
@@ -111,7 +111,7 @@ function pinnedChildren(key) {
 function resolveSpec(parentKey, spec) {
   if (PACKAGE_CSS.has(spec)) return spec;
   const dir = parentKey.includes('/') ? parentKey.slice(0, parentKey.lastIndexOf('/') + 1) : '';
-  return dir + spec.replace(/^\.\//, '');
+  return relative(STYLES, join(STYLES, dir, spec));
 }
 
 /* Flatten a stylesheet's import graph into the files the browser loads, in

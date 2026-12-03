@@ -184,7 +184,7 @@ test('explicit consent issues one cookie/CSRF request then exposes only validate
     const link = document.querySelector('a');
     assert.equal(link.hidden, false);
     assert.equal(link.href, callback);
-    assert.equal(link.referrerPolicy, 'no-referrer');
+    assert.match(link.getAttribute('rel') ?? '', /noreferrer/);
     assert.equal(sessionStorage.getItem(key), null);
     document.querySelectorAll('button')[1].click();
   } finally {
@@ -226,7 +226,7 @@ test('cancel never issues a handoff and failed/unsafe responses cannot expose a 
       await waitForButtons(2);
       document.querySelector('button').click();
       await new Promise((resolve) => setTimeout(resolve, 0));
-      assert.equal(document.querySelector('a').hidden, true);
+      assert.equal(document.querySelector('a'), null);
       assert.equal(sessionStorage.getItem(key), null);
       document.querySelectorAll('button')[1].click();
     } finally {
@@ -256,7 +256,7 @@ test('a changed browser account cannot authorize the identity shown in the confi
       paths.some((path) => path.endsWith('/authorize')),
       false,
     );
-    assert.equal(document.querySelector('a').hidden, true);
+    assert.equal(document.querySelector('a'), null);
     assert.equal(sessionStorage.getItem(key), null);
     document.querySelectorAll('button')[1].click();
   } finally {
