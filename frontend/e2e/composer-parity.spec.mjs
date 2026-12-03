@@ -3,8 +3,8 @@
 // #topicComposerSlot, then moved (never rebuilt) to #chatComposerSlot on the
 // topic-setup → chat-view flip. The spec marks the node, flips, and asserts
 // the same node renders the same DOM shape, class vocabulary, computed
-// geometry and paint in its new slot — on desktop and phone, in light and
-// dark themes.
+// geometry and shared paint in its new slot — on desktop and phone, in light
+// and dark themes. Assert the intentional phone landing actions separately.
 import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
@@ -155,6 +155,13 @@ for (const vp of VIEWPORTS) {
       page,
     }) => {
       await boot(page, { ...vp, theme });
+      const send = page.locator('#composerPrimaryBtn');
+      const mic = page.locator('#composerMicBtn');
+      if (vp.name === 'phone') {
+        await expect(send).toHaveAttribute('data-ready', 'false');
+        await expect(send).toBeHidden();
+        await expect(mic).toBeVisible();
+      }
       const topic = await describe(page, '#composerInputWrap');
       expect(topic, 'landing composer present').not.toBeNull();
       /* Mark the live node: a rebuild (instead of a move) would lose it. */
@@ -174,12 +181,36 @@ for (const vp of VIEWPORTS) {
       expect(moved.sameNode, 'same shell node after the flip (moved, not rebuilt)').toBe(true);
       expect(moved.inChatSlot, 'shell parked in the chat slot').toBe(true);
       expect(moved.topicSlotEmpty, 'landing slot vacated').toBe(true);
+      if (vp.name === 'phone') {
+        await expect(send).toBeVisible();
+        await expect(send).toBeDisabled();
+        await expect(mic).toBeVisible();
+      }
       const chat = await describe(page, '#composerInputWrap');
       expect(chat, 'chat composer present').not.toBeNull();
       const { shape: topicShape, ...topicRest } = topic;
       const { shape: chatShape, ...chatRest } = chat;
       expect.soft(chatShape, 'same DOM shape and class vocabulary').toEqual(topicShape);
-      expect.soft(diff(topicRest, chatRest), 'computed style differences').toEqual([]);
+      if (vp.name === 'phone') {
+        const {
+          mic: { bg: topicMicBg, ...topicMic },
+          primary: topicSend,
+          ...topicShared
+        } = topicRest;
+        const {
+          mic: { bg: chatMicBg, ...chatMic },
+          primary: chatSend,
+          ...chatShared
+        } = chatRest;
+        expect.soft(chatMicBg, 'chat microphone has neutral paint').toBe('rgba(0, 0, 0, 0)');
+        expect.soft(topicMicBg, 'landing gives the microphone emphasis').not.toBe(chatMicBg);
+        expect.soft(topicSend).toEqual({ visible: false });
+        expect.soft(chatSend).toMatchObject({ visible: true, w: 36, h: 36 });
+        expect.soft(diff(topicShared, chatShared), 'shared computed style differences').toEqual([]);
+        expect.soft(diff(topicMic, chatMic), 'shared microphone style differences').toEqual([]);
+      } else {
+        expect.soft(diff(topicRest, chatRest), 'computed style differences').toEqual([]);
+      }
     });
   }
 }

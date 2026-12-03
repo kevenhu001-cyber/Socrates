@@ -46,17 +46,24 @@ async function mockConnectedCatalog(page, connectors = CONNECTORS) {
   });
 }
 
+async function openPluginDirectory(page) {
+  const phone = await page.locator('#sidebarOpenBtn').isVisible();
+  const plugins = phone
+    ? page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('button', {
+        name: 'Plugins',
+        exact: true,
+      })
+    : page.locator('#navPlugins');
+  if (phone && !(await plugins.isVisible())) await page.locator('#sidebarOpenBtn').click();
+  await plugins.click();
+}
+
 async function openConnectedPluginDetail(page) {
   await mockAuthedApp(page, { lang: 'en' });
   await mockConnectedCatalog(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  if (
-    await page.locator('#sidebar').evaluate((sidebar) => sidebar.classList.contains('collapsed'))
-  ) {
-    await page.locator('#sidebarOpenBtn').click();
-  }
-  await page.locator('#navPlugins').click();
+  await openPluginDirectory(page);
   const entry = page.locator('[data-connector-id="github"] .plugin-directory-card-main');
   await entry.focus();
   await page.keyboard.press('Enter');
@@ -105,16 +112,32 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('html')).toHaveAttribute('data-mode', theme);
     const ink = theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)';
     const primaryInk = theme === 'dark' ? 'rgb(13, 13, 13)' : 'rgb(255, 255, 255)';
-    const primarySurface = theme === 'dark' ? 'rgb(243, 243, 243)' : 'rgb(24, 24, 24)';
     await expect(page.locator('#plugin-detail-title')).toHaveCSS('color', ink);
     const back = page.locator('.plugin-detail-back-btn');
     await expect(back).toHaveCSS('color', ink);
     await expect(back.locator('svg')).toHaveCSS('color', ink);
     const primary = page.locator('.plugin-detail-btn-primary');
+    await page.mouse.move(1, 1);
     await expect(primary).toHaveCSS('color', primaryInk);
+    await expect(primary).toHaveAttribute('data-variant', 'solid');
+    await expect(primary).toHaveAttribute('data-color', 'primary');
+    // The button inherits the SDK's themed primary paint rather than the
+    // previous component's fixed palette values.
     await expect
-      .poll(() => primary.evaluate((el) => getComputedStyle(el, '::before').backgroundColor))
-      .toBe(primarySurface);
+      .poll(() =>
+        primary.evaluate((el) => {
+          const token = document.createElement('span');
+          token.style.backgroundColor = 'var(--color-background-primary-solid)';
+          el.append(token);
+          const expected = getComputedStyle(token).backgroundColor;
+          token.remove();
+          return (
+            expected !== 'rgba(0, 0, 0, 0)' &&
+            getComputedStyle(el, '::before').backgroundColor === expected
+          );
+        }),
+      )
+      .toBe(true);
     await expect(page.locator('.plugin-detail-btn-secondary')).toHaveCSS('color', ink);
     await expect(page.locator('.plugin-detail-prompt-card svg').first()).toBeVisible();
     const example = page.locator('button.plugin-detail-prompt-card').first();
@@ -686,8 +709,7 @@ for (const theme of ['light', 'dark']) {
     await mockConnectedCatalog(page, [{ ...CONNECTORS[0], name }]);
     await gotoAndSettle(page, '/');
     await waitForAppShell(page);
-    await page.locator('#sidebarOpenBtn').click();
-    await page.locator('#navPlugins').click();
+    await openPluginDirectory(page);
     const row = page.locator('[data-connector-id="github"]');
     const main = row.locator('.plugin-directory-card-main');
     await expect(main).toBeVisible();

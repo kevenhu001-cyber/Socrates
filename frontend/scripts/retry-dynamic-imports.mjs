@@ -1,6 +1,9 @@
 import { posix } from 'node:path';
 import { staticPaths } from './entry-graph.mjs';
 
+// Rolldown 1.3 adds a unique 32-hex suffix for each Vite preload call.
+const preloadMarker = /^__VITE_PRELOAD__(?:[0-9a-f]{32})?$/;
+
 const preflightModules = new Set([
   'src/react/auth/authGateHost.tsx',
   'src/react/composer-input/index.ts',
@@ -52,8 +55,9 @@ export function createRetryDynamicImportsPlugin() {
       const visit = (node, preloadCall) => {
         if (!node || typeof node !== 'object') return;
         if (node.type === 'CallExpression') {
-          const marker = node.arguments[1];
-          if ((marker?.name ?? marker?.value) === '__VITE_PRELOAD__') preloadCall = node;
+          const argument = node.arguments[1];
+          const marker = argument?.name ?? argument?.value;
+          if (typeof marker === 'string' && preloadMarker.test(marker)) preloadCall = node;
         }
         if (
           node.type === 'ImportExpression' &&

@@ -93,23 +93,21 @@ test('editor dependency HTTP errors retry outside the module map and bypass cach
   assert.ok(!requests.some(([path]) => path.endsWith('/shared.js')));
 });
 
-test('an essential import preflights before the Vite wrapper and preserves its CSS analysis', () => {
-  const importer = { fileName: 'assets/boot.js', imports: [] };
-  const result = transform(
-    "const load = () => preload(() => import('./editor.js'), __VITE_PRELOAD__);",
-    importer,
-    {
+for (const marker of ['__VITE_PRELOAD__', '__VITE_PRELOAD__0123456789abcdef0123456789abcdef']) {
+  test(`an essential import preflights before ${marker} and preserves CSS analysis`, () => {
+    const importer = { fileName: 'assets/boot.js', imports: [] };
+    const preload = `preload(() => import('./editor.js'), ${marker})`;
+    const result = transform(`const load = () => ${preload};`, importer, {
       'assets/boot.js': importer,
       'assets/editor.js': {
         moduleIds: ['/app/src/react/composer-input/index.ts'],
         imports: ['assets/styles.js'],
       },
       'assets/styles.js': { moduleIds: ['/app/src/styles/theme.css'], imports: [] },
-    },
-  );
-  assert.ok(
-    result.code.startsWith(
-      `const load = () => __socratesPreflight(["editor.js","styles.js"]).then(() => preload(() => import('./editor.js'), __VITE_PRELOAD__));`,
-    ),
-  );
-});
+    });
+    assert.equal(
+      result.code.split('\n', 1)[0],
+      `const load = () => __socratesPreflight(["editor.js","styles.js"]).then(() => ${preload});`,
+    );
+  });
+}

@@ -205,10 +205,10 @@ test('production entry keeps the static closure gzip transfer under budget', () 
     'src/react/extensions/WorkflowLayer.tsx',
     'src/react/find-in-session/FindInSession.tsx',
     'src/chat/streamAttempt.ts',
-    'src/legacy/share.impl.ts',
+    'src/share/share.impl.ts',
     'src/react/cheatsheet/Cheatsheet.tsx',
     'src/react/storageModal/StorageModal.tsx',
-    'src/legacy/promptTemplates.impl.ts',
+    'src/prompts/promptTemplates.impl.ts',
     'src/react/settings/GeneralSettingsPane.tsx',
     'src/react/settings/ModelsSettingsPane.tsx',
     'src/react/settings/DisplaySettingsPane.tsx',
@@ -421,7 +421,10 @@ test('late creation imports cannot replace a newer navigation destination', asyn
   const report = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
   );
-  const creation = report.modules.find((module) => module.id === 'src/legacy/creationSurfaces.ts');
+  const creation = report.modules.find(
+    (module) => module.id === 'src/react/creation/creationSurfaceHost.tsx',
+  );
+  expect(creation, 'the real Sites mount must remain in the lazy graph').toBeDefined();
   let release;
   const gate = new Promise((resolve) => {
     release = resolve;
@@ -436,7 +439,7 @@ test('late creation imports cannot replace a newer navigation destination', asyn
     await mockAuthedApp(page);
     await gotoAndSettle(page, '/');
     await login(page);
-    await page.evaluate(() => window.__socratesLegacy.navigation.openNav('sites'));
+    await page.locator('#navSites').click();
     await expect.poll(() => requested).toBe(true);
     await page.locator('#navLibrary').click();
     release();

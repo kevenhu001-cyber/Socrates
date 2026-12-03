@@ -53,7 +53,14 @@ async function show(page, template, payload) {
     await window.askChatTurn('draw');
   });
   const card = page.locator('.visualization-card').last();
-  await expect(card.locator('h3 .katex')).toBeVisible();
+  await expect(card).toBeVisible();
+  // The interactive result owns its promoted title. The chart must not
+  // display a second title, but the visible one must still typeset the math.
+  const surface = page.locator('.intui-surface-shell').filter({ has: card });
+  const title = surface.locator('.intui-surface-title .katex');
+  await expect(title).toBeVisible();
+  await expect(title.locator('annotation')).toHaveText('E=mc^2');
+  await expect(card.locator('h3 .katex')).toBeHidden();
   return card;
 }
 
