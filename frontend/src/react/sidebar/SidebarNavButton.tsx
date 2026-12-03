@@ -56,6 +56,7 @@ type SidebarNavButtonProps = {
   | 'onBlur'
   | 'onFocus'
   | 'onKeyDown'
+  | 'onMouseDown'
   | 'onPointerCancel'
   | 'onPointerDown'
   | 'onPointerEnter'
@@ -70,6 +71,7 @@ export function SidebarNavButton({
   expanded,
   ref,
   onClick,
+  onMouseDown,
   onPointerEnter,
   onPointerDown,
   onPointerUp,
@@ -112,6 +114,8 @@ export function SidebarNavButton({
         'aria-expanded': ariaExpanded,
         'aria-haspopup': ariaHaspopup,
         onClick,
+        // The loaded menu handles mouse activation on mousedown.
+        onMouseDown,
         onPointerDown,
         onPointerUp,
         onPointerCancel,

@@ -285,6 +285,7 @@ type SidebarNavTriggerProps = Pick<
   | 'onBlur'
   | 'onFocus'
   | 'onKeyDown'
+  | 'onMouseDown'
   | 'onPointerCancel'
   | 'onPointerDown'
   | 'onPointerEnter'
@@ -370,6 +371,7 @@ export function SidebarNavRow({
       {...dataAttributes({ nav: navKey, navVariant: variant, i18nTitle: i18nKey })}
       {...handlers}
       onClick={buttonProps?.onClick ?? onPress}
+      onMouseDown={buttonProps?.onMouseDown}
       onPointerDown={(event) => {
         handlers.onPointerDown();
         buttonProps?.onPointerDown?.(event);

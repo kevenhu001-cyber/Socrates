@@ -274,14 +274,11 @@ test('More menu closes on Escape and outside click', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toBeFocused();
 
   await trigger.click();
   await expect(menu).toBeVisible();
-  await page.evaluate(() =>
-    document.body.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
-    ),
-  );
+  await page.locator('#topicSetup').click();
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
