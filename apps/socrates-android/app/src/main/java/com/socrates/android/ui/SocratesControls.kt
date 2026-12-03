@@ -416,14 +416,3 @@ internal fun SettingsGroupLabel(label: String) {
     Text(label, Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() },
         style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
 }
-
-@Composable
-internal fun NativeSettingsRow(title: String, glyph: ReferenceGlyph, onClick: () -> Unit) {
-    SocratesTextButton(onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
-        ReferenceIcon(glyph, null, Modifier.size(20.dp), tint = SocratesDesign.Muted)
-        Spacer(Modifier.width(12.dp))
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.Ink)
-        ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(16.dp), tint = SocratesDesign.Muted)
-    }
-}
