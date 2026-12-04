@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { Icon } from '../../icons/Icon';
 import { i18n } from '../../../ui/legacyI18n.ts';
+import { useSidebarStore } from '../../../sidebar/sidebar.store.ts';
 import { toggleSidebar } from '../../../sidebar/sidebar.service.ts';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { Button } from '../v3/button';
@@ -20,6 +21,7 @@ function ownsPhoneHeader(): boolean {
 
 export function PhoneSidebarToggle() {
   const label = i18n('chrome.expandSidebar', 'Expand sidebar');
+  const open = useSidebarStore((state) => state.isOpen);
   return (
     <Button
       variant="ghost"
@@ -27,7 +29,8 @@ export function PhoneSidebarToggle() {
       aria-label={label}
       title={label}
       aria-controls="sidebar"
-      onClick={() => toggleSidebar()}
+      aria-expanded={open}
+      onClick={(event) => toggleSidebar(event.currentTarget)}
     >
       <Icon name="panel" size={20} />
     </Button>

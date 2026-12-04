@@ -119,3 +119,74 @@ test('page view-transition wrapper preserves immediate fallback and supported pa
     else setDocument(undefined);
   }
 });
+
+test('a skipped asynchronous snapshot cannot replay its stale mutation after a newer one', () => {
+  const previous = globalThis.document;
+  const queued = [];
+  const applied = [];
+  try {
+    setDocument({
+      startViewTransition(update) {
+        queued.push(update);
+        return { skipTransition() {} };
+      },
+    });
+    withViewTransition(() => applied.push('light'));
+    assert.deepEqual(applied, []);
+    withViewTransition(() => applied.push('dark'));
+    assert.deepEqual(applied, ['light']);
+    queued[1]();
+    queued[0]();
+    assert.deepEqual(applied, ['light', 'dark']);
+    setDocument({});
+    withViewTransition(() => applied.push('system'));
+    assert.deepEqual(applied, ['light', 'dark', 'system']);
+    assert.equal(hasViewTransitions(), false);
+  } finally {
+    setDocument(previous);
+  }
+});
+
+test('fallback after a throwing adapter invalidates its queued callback', () => {
+  const previous = globalThis.document;
+  let delayed;
+  let calls = 0;
+  try {
+    setDocument({
+      startViewTransition(update) {
+        delayed = update;
+        throw new Error('snapshot unavailable');
+      },
+    });
+    withViewTransition(() => calls++);
+    delayed();
+    assert.equal(calls, 1);
+  } finally {
+    setDocument(previous);
+  }
+});
+
+test('snapshot cancellation failure cannot prevent newer state from committing', () => {
+  const previous = globalThis.document;
+  const pending = [];
+  const applied = [];
+  try {
+    setDocument({
+      startViewTransition(update) {
+        pending.push(update);
+        return {
+          skipTransition() {
+            throw new Error('unsupported cancellation');
+          },
+        };
+      },
+    });
+    withViewTransition(() => applied.push(1));
+    withViewTransition(() => applied.push(2));
+    pending[1]();
+    pending[0]();
+    assert.deepEqual(applied, [1, 2]);
+  } finally {
+    setDocument(previous);
+  }
+});

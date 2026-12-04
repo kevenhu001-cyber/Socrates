@@ -9,7 +9,8 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 // The helper only needs to know which controls participate in layout.
 dom.window.HTMLElement.prototype.getClientRects = () => [{}];
-const { setModalOpen } = await import('../src/ui/modalA11y.ts');
+const { setModalOpen, installModalA11y, hasManagedModalOnTop, trapFocus } =
+  await import('../src/ui/modalA11y.ts');
 
 test.afterEach(() => {
   setModalOpen('legacyModal', false);
@@ -56,4 +57,51 @@ test('closing a managed child restores the legacy parent trap and retains inertn
   const { event, first } = tabFromLast('legacyModal');
   assert.equal(event.defaultPrevented, true);
   assert.equal(document.activeElement, first);
+});
+
+test('Tab ignores inert and hidden controls in a closing surface', () => {
+  const modal = document.getElementById('legacyModal');
+  const nested = document.createElement('div');
+  nested.innerHTML = '<button hidden>Hidden</button><div inert><button>Closing</button></div>';
+  modal.append(nested);
+  try {
+    const [first, last] = modal.querySelectorAll('button');
+    last.focus();
+    const event = new dom.window.KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    trapFocus(event, modal);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(document.activeElement, first);
+  } finally {
+    nested.remove();
+  }
+});
+
+test('a legacy modal closed before its delayed focus cannot steal focus back', async () => {
+  const overlay = document.createElement('div');
+  overlay.id = 'delayedModal';
+  overlay.innerHTML = '<button data-initial-focus>Entry</button>';
+  document.body.append(overlay);
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  installModalA11y({ overlayId: overlay.id, closeFn() {}, skipObserve: true });
+  try {
+    overlay.__handleOpen();
+    overlay.__handleClose();
+    await new Promise((resolve) => setTimeout(resolve, 70));
+    assert.equal(document.activeElement, opener);
+  } finally {
+    setModalOpen(overlay.id, false);
+    overlay.remove();
+    opener.remove();
+  }
+});
+
+test('managed modal ownership follows the top of the stack', () => {
+  setModalOpen('managedModal', true, null, { focusManaged: true });
+  assert.equal(hasManagedModalOnTop(), true);
+  setModalOpen('legacyModal', true);
+  assert.equal(hasManagedModalOnTop(), false);
+  setModalOpen('legacyModal', false);
+  assert.equal(hasManagedModalOnTop(), true);
 });

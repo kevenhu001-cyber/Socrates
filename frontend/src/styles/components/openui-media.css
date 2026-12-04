@@ -4,13 +4,18 @@
   min-width: 0;
 }
 .intui-openui .iui-search-image-frame {
+  position: relative;
   overflow: hidden;
   background: var(--ui-bg-control);
 }
-.intui-openui .iui-search-image-frame img {
+.intui-openui .iui-search-image-frame img[data-image-load] {
   display: block;
   width: 100%;
   height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  cursor: inherit;
 }
 .intui-openui .iui-media-status {
   display: flex;
@@ -23,17 +28,41 @@
   padding: var(--ui-space-md);
   color: var(--ui-text-secondary);
 }
+.intui-openui .iui-search-image-frame .iui-media-status {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  overflow: auto;
+}
 .intui-openui .iui-search-image-caption {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ui-space-xs);
   padding-top: var(--ui-space-xs);
+  min-block-size: var(--ui-control-sm);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 .intui-openui .iui-search-image-caption a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
   color: var(--ui-link);
+}
+.intui-openui .iui-search-image-site {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  overflow: hidden;
+}
+.intui-openui .iui-search-image-site img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  margin: 0;
 }
 .intui-openui .iui-image-pager {
   display: inline-flex;

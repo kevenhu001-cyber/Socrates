@@ -407,6 +407,8 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-scrollbar-thumb) transparent;
 }
 .ds-table-wrap {
   position: relative;
@@ -696,13 +698,31 @@
   min-width: 0;
   margin: 0;
 }
-.intui .intui-image-gallery img {
-  display: block;
+.intui .intui-gallery-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
   border-radius: var(--ui-radius-md);
   background: var(--ui-bg-control);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  text-align: center;
+}
+.intui .intui-gallery-frame img[data-image-load] {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
 }
 .intui .intui-image-gallery figcaption {
   color: var(--ui-text-secondary);
@@ -1328,6 +1348,17 @@
 :is(.ds-table, .intui-table) :is(th, td):not([align]) {
   text-align: start;
 }
+/* Keep rich-text formulas inside the card's available inline measure.
+   Display math has its own shared scroller; inline equations only acquire
+   a scrollbar when they exceed the available width. */
+:is(.intui-text, .intui-callout-text, .iui-text, .iui-caption) .math-inline > .katex {
+  display: inline-block;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
 /* Long formulas scroll within their cell instead of painting across adjacent data. */
 :is(.ds-table, .intui-table) :is(th, td) .katex:not(.katex-display > .katex) {
   display: inline-block;
@@ -1362,31 +1393,47 @@
   border: 1px solid var(--ui-border-subtle, rgba(0, 0, 0, 0.08));
 }
 .intui-image-clickable {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: zoom-in;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.intui-image-clickable img {
+.intui .intui-image-clickable img[data-image-load] {
   width: 100%;
   height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
   display: block;
-  transition:
-    transform 0.2s ease,
-    opacity 0.2s ease;
 }
-.intui-image-clickable:hover img {
-  opacity: 0.95;
+.intui-image-clickable:disabled,
+.intui-gallery-item-clickable:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.intui-image-placeholder {
+  position: absolute;
+  color: var(--ui-text-tertiary);
+}
+.intui :is(.intui-image-clickable, .intui-gallery-frame):focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
 }
 .intui-image-zoom-hint {
   position: absolute;
   right: var(--ui-space-sm);
   bottom: var(--ui-space-sm);
-  background: rgba(0, 0, 0, 0.6);
-  color: var(--ui-on-action);
+  display: inline-grid;
+  place-items: center;
+  background: var(--ui-bg-overlay);
+  color: var(--ui-text-primary);
   border-radius: var(--ui-radius-control, 9999px);
   padding: 4px 8px;
   font-size: var(--ui-font-size-xxs);
@@ -1394,7 +1441,7 @@
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
   pointer-events: none;
 }
-.intui-image-clickable:hover .intui-image-zoom-hint {
+.intui-image-clickable:is(:hover, :focus-visible) .intui-image-zoom-hint {
   opacity: 1;
 }
 .intui-image-loading,
@@ -1409,6 +1456,12 @@
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   text-align: center;
+}
+.intui-image-container > :is(.intui-image-loading, .intui-image-error) {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  overflow: auto;
 }
 .intui-image-nav-strip {
   position: absolute;
@@ -1438,21 +1491,35 @@
   color: var(--ui-text-tertiary, var(--ui-text-secondary));
   font-size: var(--ui-font-size-xs);
 }
+.intui-image-caption[data-reserved='true'] {
+  min-block-size: var(--ui-control-sm);
+}
 .intui-image-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
   color: var(--ui-accent-strong);
   text-decoration: underline;
   text-underline-offset: 2px;
   font-size: var(--ui-font-size-xxs);
   flex-shrink: 0;
 }
-.intui-gallery-item-clickable {
-  cursor: zoom-in;
-  transition:
-    transform 0.15s ease,
-    opacity var(--ui-duration-fast) var(--ui-ease-out);
+.intui-image-source-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  overflow: hidden;
 }
-.intui-gallery-item-clickable:hover {
-  opacity: 0.92;
+.intui .intui-image-source-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  margin: 0;
+}
+.intui-gallery-item-clickable:not(:disabled) {
+  cursor: zoom-in;
 }
 .intui-entity-image.is-clickable {
   cursor: zoom-in;
