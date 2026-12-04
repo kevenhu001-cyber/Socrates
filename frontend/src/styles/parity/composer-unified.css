@@ -508,7 +508,7 @@
   border: 1.5px solid var(--ui-border-strong);
   border-top-color: var(--ui-text-secondary);
   border-radius: 50%;
-  animation: composer-mic-spin 0.8s linear infinite;
+  animation: composer-mic-spin var(--ui-duration-spin) linear infinite;
 }
 @keyframes composer-mic-spin {
   to {

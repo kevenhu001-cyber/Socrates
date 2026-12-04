@@ -208,7 +208,9 @@
 
   /* Default easing curves — product motion plus explicit Lobe foundation
      durations/easings above. */
-  --ui-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ui-ease-emphasis: cubic-bezier(0.3, 0, 0.2, 1);
   /* Legacy short name. It used to exist only under [data-theme] in
      legacy/00-foundations.css, so ~36 compatibility transitions resolved it to
      the guaranteed-invalid value and silently fell back to the browser's
@@ -226,16 +228,19 @@
   --ui-duration-micro: 80ms;
   --ui-duration-fast: 150ms;
   --ui-duration-normal: 220ms;
-  --ui-duration-drawer: var(--ui-duration-normal);
+  --ui-duration-page: var(--ui-duration-normal);
+  --ui-duration-drawer: 250ms;
+  --ui-duration-transcript: 90ms;
   --ui-duration-hover: var(--ui-duration-fast);
-  --ui-duration-overlay: var(--ui-duration-normal);
-  --ui-duration-exit: 150ms;
+  --ui-duration-overlay: 180ms;
+  --ui-duration-feedback: var(--ui-duration-overlay);
+  --ui-duration-exit: 135ms;
   /* Spatial shell movement is a separate semantic clock from overlays.
      Keep the measured desktop sidebar FLIP on one shared token pair. */
   --ui-duration-spatial: 200ms;
   --ui-ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
   --ui-ease-standard: ease;
-  --ui-overlay-enter-scale: 0.96;
+  --ui-overlay-enter-scale: 0.985;
   --ui-duration-pulse: 1200ms;
   --ui-duration-pulse-slow: 1600ms;
   --ui-duration-spin: 900ms;

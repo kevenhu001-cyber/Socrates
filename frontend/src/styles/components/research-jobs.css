@@ -238,7 +238,7 @@
   height: 8px;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-accent, var(--ui-text-primary));
-  animation: research-pulse 1.4s ease-in-out infinite;
+  animation: research-pulse var(--ui-duration-pulse-slow) ease-in-out infinite;
 }
 .research-step-pending-ring {
   width: 7px;

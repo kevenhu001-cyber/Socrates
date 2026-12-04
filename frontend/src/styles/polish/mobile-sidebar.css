@@ -76,7 +76,7 @@
     border-end-end-radius: 0;
     border-right: 1px solid var(--ui-sidebar-border);
     transform: none;
-    transition: transform var(--ui-duration-drawer) var(--ui-ease-out);
+    transition: transform var(--ui-duration-drawer) var(--ui-ease-emphasis);
     z-index: var(--ui-z-drawer);
   }
   .app-shell .sidebar-resize-handle {
@@ -97,7 +97,7 @@
     visibility: hidden;
     pointer-events: none;
     transition:
-      opacity var(--ui-duration-drawer) var(--ui-ease-out),
+      opacity var(--ui-duration-drawer) var(--ui-ease-emphasis),
       visibility 0s linear var(--ui-duration-drawer);
   }
   .app-shell .sidebar-backdrop.show {
@@ -771,7 +771,7 @@
 /* The desktop drawer pins `transition: none` on the shell (polish/motion.css);
    the phone drawer relied on the global .01ms blanket instead, which still
    commits a transition on every frame of the slide. Same explicit cut here. */
-@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+@media (max-width: 768px) and ((prefers-reduced-motion: reduce) or (forced-colors: active)) {
   .app-shell .sidebar,
   .app-shell .sidebar-backdrop {
     transition: none;
