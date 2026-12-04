@@ -1,4 +1,4 @@
-import { isCitableTurnRange } from '@socrates/core';
+import { faviconUrlOf, isCitableTurnRange } from '@socrates/core';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
@@ -11,7 +11,6 @@ import {
 import type { TurnRuntime } from '@socrates/contracts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { SourceAvatar } from '../sources/SourceAvatar';
-import { faviconProxyUrl } from '../../util/faviconProxy';
 import { secondLevelDomainOf } from '../../chat/toolPresentation/toolPresentationModel';
 import { MathText } from '../rn/useInlineMath';
 import { TurnSources } from './TurnSources';
@@ -87,15 +86,17 @@ function chipFavicon(url: string, host: string): HTMLSpanElement {
   box.setAttribute('aria-hidden', 'true');
   // The monogram is drawn from an attribute so it never joins the link text.
   box.dataset.glyph = host.charAt(0).toUpperCase() || '?';
-  const src = faviconProxyUrl(url);
+  const src = faviconUrlOf(url);
   if (src) {
     const img = document.createElement('img');
     img.alt = '';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.src = src;
+    img.loading = 'lazy';
+    img.addEventListener('load', () => box.classList.add('is-loaded'), { once: true });
     // Missing favicons keep the monogram glyph underneath.
     img.addEventListener('error', () => img.remove(), { once: true });
+    img.src = src;
     box.append(img);
   }
   return box;

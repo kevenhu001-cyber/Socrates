@@ -68,7 +68,6 @@ function ResultSection({ section, exactHosts }: { section: Section; exactHosts: 
                 host={source.domain}
                 className="tool-source-avatar is-favicon"
                 testId="tool-source-monogram"
-                loadingFallback
               />
               <span className="tool-source-domain is-compact" data-testid="tool-source-host">
                 {source.domain}

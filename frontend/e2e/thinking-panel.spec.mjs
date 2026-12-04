@@ -108,9 +108,7 @@ async function startTurn(page, immediate = true) {
   return page.locator('.msg.assistant').last();
 }
 
-test('task intent is not a public reasoning summary or an expandable card', async ({
-  page,
-}) => {
+test('task intent is not a public reasoning summary or an expandable card', async ({ page }) => {
   const bubble = await startTurn(page);
   await expect(bubble.locator(TURN.surface)).toHaveCount(1);
   await expect(bubble.locator(TURN.label)).toHaveAttribute('role', 'status');
@@ -146,7 +144,7 @@ test('task intent is not a public reasoning summary or an expandable card', asyn
 
 test('the running tool names itself on its row, and its detail opens inline', async ({ page }) => {
   const bubble = await startTurn(page);
-  await page.route('**/api/favicons?*', (route) => {
+  await page.route('**/api/v2/favicons?*', (route) => {
     const origin = new URL(route.request().url()).searchParams.get('url');
     return origin === 'https://example.test'
       ? route.fulfill({ contentType: 'image/svg+xml', body: SITE_ICON })
@@ -192,12 +190,14 @@ test('the running tool names itself on its row, and its detail opens inline', as
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  const detail = page.locator('.activity-inline-body:not([aria-hidden="true"])').getByTestId('tool-detail');
+  const detail = page
+    .locator('.activity-inline-body:not([aria-hidden="true"])')
+    .getByTestId('tool-detail');
   await expect(detail.getByTestId('tool-source-title')).toHaveCount(0);
   await expect(detail.getByTestId('tool-source-host')).toHaveText(['example.test', 'broken.test']);
   await expect(detail.getByTestId('tool-source-monogram').first().locator('img')).toHaveAttribute(
     'src',
-    '/api/favicons?url=https%3A%2F%2Fexample.test',
+    '/api/v2/favicons?url=https%3A%2F%2Fexample.test',
   );
   const siteIcon = detail.getByTestId('tool-source-monogram').first().locator('img');
   await expect.poll(() => siteIcon.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
@@ -252,7 +252,7 @@ test('a plugin keeps its brand while running and after it finishes', async ({ pa
 
 test('a web fetch identifies its target site before the result arrives', async ({ page }) => {
   const bubble = await startTurn(page, false);
-  await page.route('**/api/favicons?*', (route) =>
+  await page.route('**/api/v2/favicons?*', (route) =>
     route.fulfill({ contentType: 'image/svg+xml', body: SITE_ICON }),
   );
   await page.evaluate(() =>
@@ -265,7 +265,7 @@ test('a web fetch identifies its target site before the result arrives', async (
   const mark = row.getByTestId('tool-site-mark');
   await expect(mark.locator('img')).toHaveAttribute(
     'src',
-    '/api/favicons?url=https%3A%2F%2Fguide.test',
+    '/api/v2/favicons?url=https%3A%2F%2Fguide.test',
   );
   await expect(mark).toBeVisible();
   await expect(row.locator(TURN.stepTitle)).toContainText('guide.test');
@@ -310,7 +310,10 @@ test('parallel tools keep their order, DOM identity, and open details as later c
   expect(
     await page.evaluate(
       (node) =>
-        node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]'),
+        node ===
+        document.querySelector(
+          '.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]',
+        ),
       handle,
     ),
   ).toBe(true);
@@ -331,13 +334,20 @@ test('parallel tools keep their order, DOM identity, and open details as later c
   expect(
     await page.evaluate(
       (node) =>
-        node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]'),
+        node ===
+        document.querySelector(
+          '.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]',
+        ),
       handle,
     ),
   ).toBe(true);
   expect(
     await page.evaluate(
-      (node) => node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-detail"]'),
+      (node) =>
+        node ===
+        document.querySelector(
+          '.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-detail"]',
+        ),
       detailHandle,
     ),
   ).toBe(true);
@@ -437,7 +447,7 @@ for (const theme of ['light', 'dark']) {
         ],
         { theme, lang: 'zh' },
       );
-      await page.route('**/api/favicons?*', (route) => {
+      await page.route('**/api/v2/favicons?*', (route) => {
         const icon = route.request().url().includes('guide.test')
           ? SITE_ICON.replace('teal', 'royalblue')
           : SITE_ICON;
@@ -537,9 +547,7 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-test('the live caption stays still and the spark respects reduced motion', async ({
-  page,
-}) => {
+test('the live caption stays still and the spark respects reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const bubble = await startTurn(page);
   const label = bubble.locator(TURN.label);

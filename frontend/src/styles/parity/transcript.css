@@ -131,7 +131,7 @@
 .msg-body a:hover {
   color: var(--ui-text-primary);
 }
-.msg-body img:not(.site-link-favicon, [aria-hidden='true'], [aria-hidden='true'] img) {
+.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img) {
   max-width: 100%;
   max-height: 280px;
   border-radius: var(--ui-radius-sm);
@@ -141,7 +141,7 @@
     opacity 0.18s ease,
     transform 0.18s ease;
 }
-.msg-body img:not(.site-link-favicon, [aria-hidden='true'], [aria-hidden='true'] img):hover {
+.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img):hover {
   opacity: 0.92;
   transform: scale(1.005);
 }
@@ -951,7 +951,8 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
    brief hold before the bubble settles. The send glide already supplies the
    motion, so the fade decelerates on the house ease-out curve. */
 .app-shell .msg.user[data-bubble-arriving] {
-  animation: msgUserIn var(--bubble-fade-duration, var(--ui-duration-normal)) var(--ui-ease-out) both;
+  animation: msgUserIn var(--bubble-fade-duration, var(--ui-duration-normal)) var(--ui-ease-out)
+    both;
 }
 
 .app-shell .msg.assistant:not([data-stream-settled]) {
@@ -1266,7 +1267,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 
 /* ── 2026-11-26 phone reference (docs/audits/2026-11-26-chatgpt-ui-realignment.md)
    One quiet centred timestamp opens the transcript; prose links are dotted
-   with a trailing ↗ instead of a favicon; tables are borderless grids with
+   with a source favicon; tables are borderless grids with
    row hairlines across the full column; headings step up; the scroll-to-
    latest control is a canvas disc with a hairline ring. Desktop takes the
    same language. */
@@ -1336,23 +1337,8 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   .msg-list
   .msg-body
   :is(p, li, blockquote, td)
-  a[href^='http']:not(.code-block-copy):not([href^='#socrates-citation-'])::after {
-  content: '↗';
-  display: inline-block;
-  margin-inline-start: 0.3em;
-  color: var(--ui-text-secondary);
-  font-size: 0.8em;
-  text-decoration: none;
-}
-.app-shell
-  .msg-list
-  .msg-body
-  :is(p, li, blockquote, td)
   a[href^='http']:not(.code-block-copy):not([href^='#socrates-citation-']):hover {
   text-decoration-color: currentColor;
-}
-.app-shell .msg-list .msg-body :is(p, li, blockquote, td) a[href^='http'] .site-link-favicon {
-  display: none;
 }
 /* Markdown tables (`.ds-table-wrap > table.ds-table` from markdownExtensions,
    plus legacy un-wrapped tables) span the prose column like the reference:

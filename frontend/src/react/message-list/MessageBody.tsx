@@ -29,7 +29,7 @@ export function MessageBody({
       event.target instanceof Element ? event.target.closest('[data-artifact-preview]') : null;
     const assistantImage =
       !clicked && role === 'assistant' && event.target instanceof Element
-        ? event.target.closest('img:not(.exec-artifact-image):not(.site-link-favicon)')
+        ? event.target.closest('img:not(.exec-artifact-image)')
         : null;
     // Decorative images belong to the surrounding control, such as a source link.
     const target =

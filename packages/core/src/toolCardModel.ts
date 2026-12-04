@@ -141,10 +141,16 @@ export function isSettled(status: ToolCardStatus): boolean {
   return status === 'done' || status === 'error' || status === 'stopped';
 }
 
-/** Same-origin `/favicon.ico` for http(s) links; null otherwise. */
+/** Same-origin API route, keyed by site origin so its result is shared across sources. */
 export function faviconUrlOf(url: string): string | null {
-  const match = /^(https?:\/\/[^/?#]+)/i.exec(String(url || '').trim());
-  return match ? match[1] + '/favicon.ico' : null;
+  try {
+    const parsed = new URL(url);
+    return /^https?:$/.test(parsed.protocol) && !parsed.username && !parsed.password && !parsed.port
+      ? `/api/v2/favicons?url=${encodeURIComponent(parsed.origin)}`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** First letter of the host, for the monogram shown until (or instead of)
