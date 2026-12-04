@@ -1112,6 +1112,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   height: 8px;
   margin-left: 4px;
   vertical-align: 1px;
+  opacity: 1;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .app-shell .stream-cursor::before {
@@ -1160,7 +1161,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     transform: scale(0.72);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .app-shell .stream-cursor::before {
     animation: none;
     opacity: 0.85;

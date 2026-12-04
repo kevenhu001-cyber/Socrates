@@ -122,3 +122,53 @@ test('raw-only assistant prose wires visualization placeholders after the lazy c
     globalThis.IS_REACT_ACT_ENVIRONMENT = originalAct;
   }
 });
+
+test('stream cursor retains the same node only for a visible normal finish', async () => {
+  const { StreamCursor } = await import('../src/react/tool-run/StreamCursor.tsx');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+  const previous = [globalThis.window, globalThis.document, globalThis.IS_REACT_ACT_ENVIRONMENT];
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.getElementById('root');
+  const root = createRoot(host);
+  const render = (mode, state) =>
+    act(() => root.render(createElement(StreamCursor, { mode, state })));
+  const cursor = () => host.querySelector('.stream-cursor');
+  try {
+    await render('exit');
+    assert.equal(cursor(), null, 'history never mounts an exit cursor');
+    await render('visible', 'starved');
+    const node = cursor();
+    assert.ok(node.classList.contains('is-starved'));
+    await render('exit');
+    assert.equal(cursor(), node);
+    assert.ok(node.classList.contains('is-settling'));
+    // A retry during the exit keeps the original node, cancels disposal.
+    await render('visible');
+    assert.equal(cursor(), node);
+    assert.equal(node.classList.contains('is-settling'), false);
+    await render('exit');
+    const finish = new window.Event('transitionend', { bubbles: true });
+    Object.defineProperty(finish, 'propertyName', { value: 'opacity' });
+    await act(() => node.dispatchEvent(finish));
+    assert.equal(cursor(), null);
+    await render('visible');
+    await render('hidden');
+    assert.equal(cursor(), null, 'a tool/error/stop replaces the cursor immediately');
+    await render('exit');
+    assert.equal(cursor(), null, 'a hidden cursor cannot appear on completion');
+    await render('visible');
+    await render('exit');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+    assert.equal(cursor(), null, 'fallback cleans up absent transition events');
+    window.matchMedia = (query) => ({ matches: query.includes('prefers-reduced-motion') });
+    await render('visible');
+    await render('exit');
+    assert.equal(cursor(), null, 'reduced motion skips the fade');
+  } finally {
+    await act(() => root.unmount());
+    dom.window.close();
+    [globalThis.window, globalThis.document, globalThis.IS_REACT_ACT_ENVIRONMENT] = previous;
+  }
+});
