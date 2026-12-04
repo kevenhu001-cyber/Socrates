@@ -21,7 +21,7 @@ function storedRecentsFilter(): string | null {
   }
 }
 
-function cancelDesktopSidebarMotion(): void {
+export function cancelDesktopSidebarMotion(): void {
   mainShiftAnimation?.cancel();
   mainShiftAnimation = null;
 }
@@ -118,6 +118,9 @@ export function refreshRecentsFilterChipData(): void {
  * desktop FLIP on top.
  */
 export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = {}): void {
+  // Programmatic state changes and breakpoint crossings cannot leave the
+  // previous desktop transform running on top of the new geometry.
+  cancelDesktopSidebarMotion();
   const sidebar = sidebarHost();
   const mobile = isMobileViewport();
   if (sidebar) {

@@ -216,14 +216,18 @@ test('soft-wrapped draft keeps one stable shape instead of flipping tiers', asyn
   await editor.fill(draft.text);
   await expect(wrap).toHaveClass(/composer-multiline/);
 
-  /* Sample the visible state per animation frame. The intermediate
-     class-removal used for measuring never paints, so every frame must report
-     the same shape and height. */
+  /* Sample the visible state and its public class; the private inline-width
+     probe must never toggle the public shape even between frames. */
   const frames = await page.evaluate(
     () =>
       new Promise((resolve) => {
         const wrapNode = document.getElementById('composerInputWrap');
         const samples = [];
+        let classChanges = 0;
+        const observer = new MutationObserver((records) => {
+          classChanges += records.length;
+        });
+        observer.observe(wrapNode, { attributes: true, attributeFilter: ['class'] });
         const startedAt = performance.now();
         const tick = () => {
           samples.push({
@@ -231,13 +235,18 @@ test('soft-wrapped draft keeps one stable shape instead of flipping tiers', asyn
             height: Math.round(wrapNode.getBoundingClientRect().height),
           });
           if (performance.now() - startedAt < 600) requestAnimationFrame(tick);
-          else resolve(samples);
+          else {
+            classChanges += observer.takeRecords().length;
+            observer.disconnect();
+            resolve({ samples, classChanges });
+          }
         };
         requestAnimationFrame(tick);
       }),
   );
-  expect(new Set(frames.map((sample) => sample.multiline))).toEqual(new Set([true]));
-  const heights = frames.map((sample) => sample.height);
+  expect(frames.classChanges).toBe(0);
+  expect(new Set(frames.samples.map((sample) => sample.multiline))).toEqual(new Set([true]));
+  const heights = frames.samples.map((sample) => sample.height);
   expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(4);
 
   await editor.fill('one line');

@@ -355,9 +355,7 @@ test('collapsed sidebar rail keeps only the avatar of the account row', async ({
   expect(fit.offCentre).toBeLessThanOrEqual(4);
 });
 
-test('phone drawer keeps navigation, account and More menus in view', async ({
-  page,
-}) => {
+test('phone drawer keeps navigation, account and More menus in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 769 });
   // The default shared mock intentionally exercises the free account. Give
   // this focused case an eligible tier so it can verify the mobile Sites
@@ -396,7 +394,14 @@ test('phone drawer keeps navigation, account and More menus in view', async ({
   expect(drawer.width).toBeLessThanOrEqual(390 - 44);
   expect(Math.round(panel.x)).toBe(Math.round(drawer.x));
   await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
-  for (const id of ['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']) {
+  for (const id of [
+    'navNew',
+    'navLibrary',
+    'navProjects',
+    'navScheduled',
+    'navPlugins',
+    'navMore',
+  ]) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
 
@@ -577,4 +582,15 @@ test('phone recents reserve pin icons for pinned conversations without hiding ac
   await expect(regular.locator('button')).toHaveCount(1);
   await regular.locator('.recent-item-overflow').click();
   await expect(page.getByRole('menuitem', { name: 'Pin chat', exact: true })).toBeVisible();
+});
+
+test('an open phone drawer survives width changes within the mobile range', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const drawer = page.locator('#sidebar');
+  await expect(drawer).toHaveClass(/collapsed/);
+  await page.locator('#sidebarOpenBtn').click();
+  await expect(drawer).not.toHaveClass(/collapsed/);
+  await page.setViewportSize({ width: 430, height: 780 });
+  await expect(drawer).not.toHaveClass(/collapsed/);
+  await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
 });

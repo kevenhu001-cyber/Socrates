@@ -1486,9 +1486,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     border-radius: var(--ui-radius-pill);
     color: var(--ui-text-primary);
     transition:
-      background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      transform 120ms ease;
+      background-color var(--ui-duration-hover) var(--ui-ease-out),
+      color var(--ui-duration-hover) var(--ui-ease-out);
   }
   .app-shell .sidebar-close-btn:hover,
   .app-shell .sidebar-close-btn:focus-visible {
@@ -1496,7 +1495,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     color: var(--ui-text-primary);
   }
   .app-shell .sidebar-close-btn:active {
-    transform: scale(0.94);
+    background-color: var(--ui-press-tint);
   }
   .app-shell .sidebar-close-btn svg {
     width: 20px;
@@ -1510,9 +1509,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar-nav .sidebar-nav-btn {
     border-radius: var(--ui-radius-sidebar-row);
     transition:
-      background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      transform 120ms ease;
+      background-color var(--ui-duration-hover) var(--ui-ease-out),
+      color var(--ui-duration-hover) var(--ui-ease-out);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
