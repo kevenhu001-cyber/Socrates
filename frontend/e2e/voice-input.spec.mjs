@@ -120,33 +120,29 @@ async function enterChat(page) {
   await page.waitForTimeout(300);
 }
 
-test('phone home header carries the incognito toggle; new-chat stays out of it', async ({
+test('phone home header starts dictation and keeps incognito in the composer menu', async ({
   page,
 }) => {
   await bootVoiceFixture(page, { width: 390, height: 844 });
-  /* 2026-11-26 reference: the home header keeps the drawer button and the
-     mode pill, with the temporary-chat (glasses) toggle on the right.
-     New-chat is hidden here. The 更多 menu keeps its incognito item too. */
   const newChat = page.locator('#mobileNewChatBtn');
-  const incognito = page.locator('#homeIncognitoBtn');
+  const headerVoice = page.locator('.mobile-home-voice');
   await expect(newChat).toBeHidden();
-  await expect(incognito).toBeVisible();
-  await expect(incognito).toHaveAttribute('aria-label', 'Incognito chat');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'false');
-  const [pill, glasses] = await Promise.all([
-    page.locator('.top-mode-switch').boundingBox(),
-    incognito.boundingBox(),
-  ]);
-  expect(glasses.x).toBeGreaterThan(pill.x + pill.width);
-  expect(glasses.x + glasses.width).toBeLessThanOrEqual(390);
+  await expect(headerVoice).toHaveAccessibleName('Voice input');
+  await headerVoice.click();
+  await expect(page.locator('#composerInputWrap')).toHaveAttribute('data-voice-recording', 'true');
+  await headerVoice.click();
+  await expect(page.locator('#composerInputWrap')).not.toHaveAttribute('data-voice-recording');
+
+  await page.locator('#composerToolsBtn').click();
+  const incognito = page.locator('#composerToolsMenu').getByRole('menuitemcheckbox', { name: 'Incognito chat' });
+  await expect(incognito).toHaveAttribute('aria-checked', 'false');
   await incognito.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'true');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'true');
 
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('#sidebar')).toBeVisible();
   await page
-    .getByRole('navigation', { name: 'Quick navigation' })
+    .getByRole('navigation', { name: 'Primary navigation' })
     .getByRole('button', { name: 'More', exact: true })
     .click();
   const popover = page.locator('#moreNavPopover');
@@ -156,14 +152,14 @@ test('phone home header carries the incognito toggle; new-chat stays out of it',
   await expect(incognitoItem).toHaveAttribute('aria-checked', 'true');
   await incognitoItem.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'false');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'false');
+
 
   await enterChat(page);
 
   /* New-chat becomes available in the active conversation header;
      the incognito toggle yields its slot to the conversation actions. */
   await expect(newChat).toBeVisible();
-  await expect(incognito).toBeHidden();
+  await expect(headerVoice).toBeHidden();
 });
 
 test('the mic records inline and the phone shows the live spectrum', async ({ page }) => {

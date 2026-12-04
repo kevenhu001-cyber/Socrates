@@ -22,7 +22,7 @@
     /* Mobile Safari zooms the viewport when focusing smaller form fields. */
     font-size: max(1rem, var(--ui-font-size-md));
   }
-  .app-shell #sidebarOpenBtn {
+  :root:not([data-topic-setup-open]) .app-shell #sidebarOpenBtn {
     width: var(--ui-control-md);
     min-width: var(--ui-control-md);
     height: var(--ui-control-md);
@@ -135,8 +135,9 @@
     height: 100%;
     width: 100%;
     gap: 0;
-    padding: 0 var(--ui-mobile-page-gutter)
-      calc(var(--ui-mobile-bottom) + var(--keyboard-inset, 0px));
+    padding: 0 max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px))
+      calc(max(var(--ui-space-xs), env(safe-area-inset-bottom, 0px)) + var(--keyboard-inset, 0px))
+      max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px));
     overflow: hidden;
   }
   .app-shell #topicSetup .home-hero {
@@ -145,7 +146,6 @@
     flex-direction: column;
     justify-content: center;
     min-height: 0;
-    margin-block-end: min(46px, 6dvh);
     overflow: clip;
     container: compact-greeting / size;
   }
@@ -260,5 +260,52 @@
     .app-shell
     #topBar {
     display: none;
+  }
+}
+
+.mobile-home-menu-glyph,
+.app-shell .mobile-home-voice {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  :root[data-topic-setup-open] .app-shell .top-bar {
+    padding-inline: max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px))
+      max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px));
+  }
+  :root[data-topic-setup-open] .app-shell
+    :is(.top-model-slot, .top-mode-switch, .sidebar-standard-glyph) {
+    display: none;
+  }
+  :root[data-topic-setup-open] .app-shell :is(.toggle-sidebar, .mobile-home-voice) {
+    display: inline-grid;
+    place-items: center;
+    width: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
+    padding: 0;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-home-surface, var(--ui-bg-panel));
+    color: var(--ui-text-primary);
+  }
+  :root[data-topic-setup-open] .app-shell .toggle-sidebar .mobile-home-menu-glyph {
+    display: block;
+  }
+  :root[data-topic-setup-open] .app-shell .mobile-home-voice svg {
+    width: 24px;
+    height: 24px;
+  }
+  :root[data-topic-setup-open] .app-shell .mobile-home-voice[aria-pressed='true'] {
+    background: var(--ui-action);
+    color: var(--ui-on-action);
+  }
+  :root[data-topic-setup-open][data-mode='dark'][data-theme='socrates'] .app-shell {
+    --ui-home-surface: var(--ui-bg-elevated);
+  }
+  :root[data-topic-setup-open][data-mode='dark'][data-theme='socrates']
+    .app-shell :is(.main, .main-content, .main-bg, .top-bar, .topic-setup) {
+    background-color: var(--geist-background-100);
   }
 }
