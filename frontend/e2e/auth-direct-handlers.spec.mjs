@@ -104,9 +104,9 @@ for (const mode of ['light', 'dark']) {
     await expect(gate).toBeVisible();
     await expect(gate).toHaveCSS('background-color', canvas);
     await expect(gate).toHaveCSS('background-image', 'none');
-    await expect(card).toHaveCSS('border-width', '1px');
-    await expect(card).toHaveCSS('border-radius', '28px');
-    await expect(card.locator('#authSigninEmail')).toHaveCSS('border-radius', '999px');
+    await expect(card).toHaveCSS('border-width', '0px');
+    await expect(card).toHaveCSS('border-radius', '0px');
+    await expect(card.locator('#authSigninEmail')).toHaveCSS('border-radius', '12px');
     await expect(card.locator('#authSigninBtn', { hasText: /sign in/i })).toHaveAttribute(
       'data-ui-variant',
       'surface',

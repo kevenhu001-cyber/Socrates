@@ -43,9 +43,27 @@
   animation-timing-function: var(--ui-ease-out);
 }
 
-/* The live turn's thinking line and tool rows are react-native-web
-   components (packages/ui/src/turn): their breathing caption and progress
-   hairline are JS-driven opacity/transform and stop under reduced motion. */
+/* Reuse the settings reveal for auth states and activity details.
+   The layout is committed once; animation only moves the newly visible content. */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-gate .auth-view:not(.hidden),
+  .activity-inline-body[aria-hidden='false'] {
+    animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
+  }
+  .auth-gate :is(.auth-tab, .auth-btn, .auth-input) {
+    transition:
+      background-color var(--ui-duration-fast) var(--ui-ease-out),
+      border-color var(--ui-duration-fast) var(--ui-ease-out),
+      color var(--ui-duration-fast) var(--ui-ease-out),
+      box-shadow var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .app-shell .composer-shell [data-composer-frame]::before {
+    transition: border-color var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .provider-advanced > summary > svg {
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+}
 
 /* Recording: the mic button's halo is the single persistent cue. The ring
    geometry lives in parity/composer-unified.css; this policy owns only the

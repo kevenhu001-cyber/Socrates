@@ -34,7 +34,15 @@ test.beforeEach(async ({ page }, testInfo) => {
               isActive: false,
             },
             ...(testInfo.title.includes('retired provider')
-              ? [{ id: 'retired', label: 'Retired connection', providerId: null, hasKey: true, isActive: true }]
+              ? [
+                  {
+                    id: 'retired',
+                    label: 'Retired connection',
+                    providerId: null,
+                    hasKey: true,
+                    isActive: true,
+                  },
+                ]
               : []),
           ],
         }
@@ -301,9 +309,11 @@ test('all settings categories render their own pane and mobile search reaches hi
   // so the scroll check doesn't compare two frames of the shared animation.
   await expect
     .poll(() =>
-      overlay.locator('.settings-nav').evaluate((nav) =>
-        nav.getAnimations().every((animation) => animation.playState === 'finished'),
-      ),
+      overlay
+        .locator('.settings-nav')
+        .evaluate((nav) =>
+          nav.getAnimations().every((animation) => animation.playState === 'finished'),
+        ),
     )
     .toBe(true);
   const searchBounds = await search.boundingBox();
@@ -853,7 +863,9 @@ test('preset provider catalogue searches and displays real brand marks', async (
   for (const brand of ['deepseek', 'openrouter', 'openai']) {
     const mark = directory.locator(`[data-preset="${brand}"] img`);
     await expect(mark).toHaveAttribute('data-provider-mark', brand);
-    await expect.poll(() => mark.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect
+      .poll(() => mark.evaluate((img) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
   }
   const search = directory.getByRole('searchbox', { name: 'Search providers' });
   await expect(search).toBeFocused();
@@ -892,7 +904,13 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   const firstNewRow = overlay.locator('#providerList .provider-row[data-id^="new-"]').first();
   await expect(firstNewRow).toBeVisible();
   await expect(firstNewRow.locator('input[data-field="label"]')).toHaveValue('DeepSeek');
-  await expect(firstNewRow.locator('input[data-field="label"]')).toBeFocused();
+  await expect(firstNewRow.locator('input[data-field="key"]')).toBeFocused();
+  const advanced = firstNewRow.locator('.provider-advanced');
+  await expect(advanced).not.toHaveAttribute('open', '');
+  await expect(advanced.locator('[data-field="vision"]')).toBeHidden();
+  await advanced.locator('summary').click();
+  await expect(advanced.locator('[data-field="vision"]')).toBeVisible();
+  await advanced.locator('summary').click();
   const firstProviderId = await firstNewRow.getAttribute('data-id');
   const firstProviderRow = overlay.locator(
     `#providerList .provider-row[data-id="${firstProviderId}"]`,

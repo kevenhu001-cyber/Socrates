@@ -17,6 +17,8 @@
 // registration idioms and no dynamic mounts):
 //   app.ts:  import xRouter from './routes/x.js'   → name → file map
 //            app.use('/prefix', ..., xRouter)      → mount prefix
+//            app.use(['/prefix', '/alias'], xRouter) → canonical first mount;
+//                                                     remaining paths are compatibility aliases
 //            app.METHOD('/path', ...)              → direct route
 //
 //   The 2026-11-21 modularization moved the domain mounts out of app.ts into
@@ -96,10 +98,14 @@ for (const sourceFile of MOUNT_SOURCES) {
   const srcDir = dirname(sourceFile);
   const importToFile = routerImports(src, srcDir);
 
-  // app.use('/prefix', ..., xRouter) → mount prefix
-  for (const m of src.matchAll(/app\.use\(\s*'([^']+)'([^;]*?)\)\s*;?/gs)) {
-    const prefix = m[1];
-    const args = m[2];
+  // Array mounts list the canonical documented path first, followed by
+  // compatibility aliases for the same router (not separate API operations).
+  // Avoid dropping the entire router when Express uses an array of paths.
+  for (const m of src.matchAll(
+    /app\.use\(\s*(?:'([^']+)'|\[\s*'([^']+)'(?:\s*,\s*'[^']+')*\s*,?\s*\])([^;]*?)\)\s*;?/gs,
+  )) {
+    const prefix = m[1] ?? m[2];
+    const args = m[3];
     for (const ident of args.matchAll(/\b([A-Za-z_]\w*)\b/g)) {
       if (importToFile.has(ident[1])) mounts.push({ prefix, router: ident[1] });
     }

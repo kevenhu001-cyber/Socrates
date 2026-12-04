@@ -40,7 +40,7 @@ export function useProviderListState(): ProviderListState {
   const addProvider = (providerId: ProviderPresetId) => {
     const id = addProviderConfig(providerId);
     if (!id) return false;
-    requestAnimationFrame(() => labelRefs.current[id]?.focus());
+    requestAnimationFrame(() => (keyRefs.current[id] ?? labelRefs.current[id])?.focus());
     return true;
   };
   const saveProviders = async () => {
