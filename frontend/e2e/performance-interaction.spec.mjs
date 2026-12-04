@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './_state-fixture.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 // PERF_BASELINE=1 records the old build; PERF_ENFORCE=1 applies timing budgets
@@ -283,11 +283,11 @@ test('100 real session switches retain bounded resources and correct history', a
       });
     }
   }
-  await page.getByRole('button', { name: 'Filter recent chats' }).click();
-  await page.locator('#sidebarSearch').fill('Performance session 5');
+  const filter = page.getByRole('textbox', { name: 'Filter recent chats' });
+  await filter.fill('Performance session 5');
   await expect(page.locator('.recent-item')).toHaveCount(1);
   await expect(page.locator('.recent-item')).toContainText('Performance session 5');
-  await page.locator('#sidebarSearch').fill('');
+  await filter.fill('');
   await expect(page.locator('.recent-item')).toHaveCount(6);
   if (!baseline) {
     const last = snapshots.at(-1),
@@ -348,11 +348,11 @@ test('windowed history reaches the last row and retains rename, menu and drag st
   await scrollTo(true);
   await expect(first).toHaveCount(1);
   await first.dispatchEvent('dragend');
-  await page.getByRole('button', { name: 'Filter recent chats' }).click();
-  await page.locator('#sidebarSearch').fill('Performance session 1999');
+  const filter = page.getByRole('textbox', { name: 'Filter recent chats' });
+  await filter.fill('Performance session 1999');
   await expect(page.locator('.recent-item')).toHaveCount(1);
   await expect(page.locator('.recent-item')).toContainText('Performance session 1999');
-  await page.locator('#sidebarSearch').fill('');
+  await filter.fill('');
   expect(await page.locator('.recent-item').count()).toBeLessThan(100);
   // Organize is a phone drawer control in the existing UI.
   await page.setViewportSize({ width: 390, height: 844 });
