@@ -149,9 +149,9 @@ html[data-show-grid='true'] .app-shell .main-bg {
   min-width: var(--ui-control-touch);
   height: var(--ui-control-touch);
   min-height: var(--ui-control-touch);
-  border: 0;
+  border: var(--home-drawer-outline, 0);
   border-radius: var(--ui-radius-pill);
-  background: transparent;
+  background: var(--home-drawer-fill, transparent);
   color: var(--ui-text-primary);
   box-shadow: none;
 }

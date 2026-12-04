@@ -16,7 +16,13 @@ test('phone home uses the reference composition without losing real entry points
   await expect(greeting).toBeVisible();
   await expect(home.getByText('我能为你提供什么帮助？')).toBeVisible();
   await expect(page.locator('#sidebarOpenBtn')).toBeVisible();
-  await expect(page.locator('.mobile-home-voice')).toBeVisible();
+  const voice = page.locator('.mobile-home-voice');
+  await expect(voice).toBeVisible();
+  const drawer = page.locator('#sidebarOpenBtn');
+  const voiceBackground = await voice.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(voiceBackground).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(drawer).toHaveCSS('background-color', voiceBackground);
+  await expect(drawer).toHaveCSS('border-top-width', '1px');
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   await expect(dock).toBeVisible();
   await expect(frame).toHaveAttribute('data-quiet-mobile-home', 'true');

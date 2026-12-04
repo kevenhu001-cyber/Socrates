@@ -270,6 +270,8 @@
 
 @media (max-width: 768px) {
   :root[data-topic-setup-open] .app-shell .top-bar {
+    --home-drawer-fill: var(--ui-home-surface, var(--ui-bg-panel));
+    --home-drawer-outline: 1px solid var(--ui-border-subtle);
     padding-inline: max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px))
       max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px));
   }
