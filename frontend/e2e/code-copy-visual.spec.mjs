@@ -111,6 +111,8 @@ test('clicking copy on a code block writes the code content to the clipboard', a
   await expect(copyBtn).toHaveCount(1);
   await expect(assistant.locator('.code-block-copy-label')).toHaveCount(1);
 
+  const before = await copyBtn.boundingBox();
+  expect(before).not.toBeNull();
   // Click copy — writes the sibling <pre>'s <code> textContent.
   await copyBtn.click();
 
@@ -126,6 +128,10 @@ test('clicking copy on a code block writes the code content to the clipboard', a
 
   // Fallback signal: the button toggles its success state after copy.
   await expect(copyBtn).toHaveClass(/copied/);
+  const after = await copyBtn.boundingBox();
+  expect(after).not.toBeNull();
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1);
 });
 
 test('user/assistant messages carry the revamped classes; capture a visual screenshot', async ({

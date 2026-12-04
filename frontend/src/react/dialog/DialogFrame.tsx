@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { cn } from 'cn';
 import { i18n } from '../../ui/legacyI18n';
@@ -98,7 +98,7 @@ export function DialogFrame({
                 className={cn('ui-dialog-close', closeClassName)}
                 aria-label={i18n('common.close', 'Close')}
               >
-                <X size={16} strokeWidth={2} />
+                <Icon name="close" size={16} />
               </FoundationDialogClose>
             ) : null}
           </div>

@@ -4,6 +4,7 @@ import type { MessageToolbarCallbacks } from './types';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { stripHtmlTags } from '../../util/stripHtml.ts';
+import { copyText } from '../ui/clipboard';
 
 function messageIdOf(message: ChatMessage): string | null {
   if (message.id) return message.id;
@@ -46,35 +47,20 @@ function stripHtmlToText(html: string): string {
   }
 }
 
-function fallbackCopy(text: string): void {
-  void import('../legacy-controls/clipboardTextarea')
-    .then(({ copyTextWithShadcnTextarea }) => copyTextWithShadcnTextarea(text))
-    .then(
-      () =>
-        getLegacyActions().messages.showToast?.(i18n('clipboard.copied', 'Copied to clipboard')),
-      () => getLegacyActions().messages.showToast?.(i18n('clipboard.failed', 'Copy failed')),
-    );
-}
-
-function doCopy(message: ChatMessage): void {
+async function doCopy(message: ChatMessage): Promise<boolean> {
   const text = plainTextOf(message);
+  const toast = getLegacyActions().messages.showToast;
   if (!text) {
-    getLegacyActions().messages.showToast?.(i18n('clipboard.nothing', 'Nothing to copy'));
-    return;
+    toast?.(i18n('clipboard.nothing', 'Nothing to copy'));
+    return false;
   }
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === 'function'
-  ) {
-    navigator.clipboard.writeText(text).then(
-      () =>
-        getLegacyActions().messages.showToast?.(i18n('clipboard.copied', 'Copied to clipboard')),
-      () => fallbackCopy(text),
-    );
-  } else {
-    fallbackCopy(text);
-  }
+  const copied = await copyText(text);
+  toast?.(
+    copied
+      ? i18n('clipboard.copied', 'Copied to clipboard')
+      : i18n('clipboard.failed', 'Copy failed'),
+  );
+  return copied;
 }
 
 function doReadAloud(message: ChatMessage, ev: React.MouseEvent<HTMLButtonElement>): void {

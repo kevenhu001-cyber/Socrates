@@ -97,10 +97,14 @@ const DOT_BOX: CSSProperties = {
   top: `${50 - DOT_SHARE / 2}%`,
 };
 
-function useOrbit(rootRef: { current: HTMLSpanElement | null }): void {
+function useOrbit(rootRef: { current: HTMLSpanElement | null }, enabled: boolean): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof window === 'undefined') return undefined;
+    if (!enabled) {
+      root.dataset.motion = 'static';
+      return undefined;
+    }
     const dots = Array.from(root.querySelectorAll<HTMLElement>('.thinking-spark-dot'));
     if (dots.length === 0 || typeof dots[0].animate !== 'function') return undefined;
     const still = typeof window.matchMedia === 'function' ? window.matchMedia(STILL_QUERY) : null;
@@ -153,12 +157,18 @@ function useOrbit(rootRef: { current: HTMLSpanElement | null }): void {
       still?.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, [rootRef]);
+  }, [rootRef, enabled]);
 }
 
-export function ThinkingSpark({ size = 16 }: { size?: number }): ReactElement {
+export function ThinkingSpark({
+  size = 16,
+  animate = true,
+}: {
+  size?: number;
+  animate?: boolean;
+}): ReactElement {
   const rootRef = useRef<HTMLSpanElement | null>(null);
-  useOrbit(rootRef);
+  useOrbit(rootRef, animate);
   return (
     <span
       ref={rootRef}

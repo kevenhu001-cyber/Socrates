@@ -29,6 +29,9 @@ export function Input({
   endAdornment,
   ...props
 }: InputProps) {
+  const invalidState =
+    invalid ?? (props['aria-invalid'] === true || props['aria-invalid'] === 'true');
+  const ariaInvalid = invalidState ? true : props['aria-invalid'];
   // Plain fields let a surrounding control or a surface-owned field draw the frame.
   if (variant === 'plain' || type === 'file' || type === 'hidden' || hidden) {
     return (
@@ -39,6 +42,7 @@ export function Input({
         hidden={hidden}
         ref={ref}
         {...props}
+        aria-invalid={ariaInvalid}
       />
     );
   }
@@ -49,13 +53,14 @@ export function Input({
       type={type}
       variant={variant}
       size={size}
-      invalid={invalid ?? (props['aria-invalid'] === true || props['aria-invalid'] === 'true')}
+      invalid={invalidState}
       pill={pill}
       gutterSize={gutterSize}
       startAdornment={startAdornment}
       endAdornment={endAdornment}
       ref={ref}
       {...props}
+      aria-invalid={ariaInvalid}
     />
   );
 }

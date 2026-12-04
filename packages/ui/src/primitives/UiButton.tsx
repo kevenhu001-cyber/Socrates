@@ -113,36 +113,41 @@ export function UiButton({
   ...rest
 }: UiButtonProps) {
   const { colors } = useUiTheme();
-  const { scale, hovered, focused, handlers } = usePressFeedback();
+  const { pressed, hovered, focused, handlers } = usePressFeedback();
+  const unavailable = Boolean(
+    disabled ||
+    accessibilityState?.disabled ||
+    rest['aria-disabled'] === true ||
+    rest['aria-disabled'] === 'true',
+  );
   const inked = variant === 'primary' || selected === true;
   const background = inked
-    ? hovered
+    ? !unavailable && (hovered || pressed)
       ? colors.inkHover
       : colors.ink
     : variant === 'secondary'
-      ? hovered
+      ? !unavailable && (hovered || pressed)
         ? colors.fillHover
         : colors.fill
-      : hovered
+      : !unavailable && (hovered || pressed)
         ? colors.fill
         : 'transparent';
   const pressedState =
     (accessibilityState && 'selected' in accessibilityState
       ? accessibilityState.selected
       : selected) ?? (rest['aria-pressed'] as boolean | undefined);
-  const disabledState = accessibilityState?.disabled;
 
   return (
     <button
       {...rest}
       type={type ?? 'button'}
-      disabled={disabled}
+      disabled={unavailable}
       id={nativeID || (rest.id as string | undefined)}
       data-testid={testID}
       role={accessibilityRole ?? (rest.role as string | undefined) ?? 'button'}
       aria-label={accessibilityLabel ?? (rest['aria-label'] as string | undefined)}
       aria-pressed={pressedState}
-      aria-disabled={disabledState || undefined}
+      aria-disabled={unavailable || undefined}
       tabIndex={focusable === false ? -1 : rest.tabIndex}
       {...dataAttributes(dataSet)}
       {...handlers}
@@ -155,9 +160,9 @@ export function UiButton({
         margin: 0,
         font: 'inherit',
         color: 'inherit',
-        cursor: disabled ? 'default' : 'pointer',
+        cursor: unavailable ? 'default' : 'pointer',
+        opacity: unavailable ? 'var(--ui-opacity-disabled, 0.45)' : 1,
         ...domStyle(style),
-        ...(focused ? { outline: `2px solid ${colors.ink}`, outlineOffset: 2 } : {}),
       }}
     >
       <span
@@ -174,8 +179,8 @@ export function UiButton({
           paddingRight: PAD_X[size],
           borderRadius: uiRadius.pill,
           backgroundColor: background,
-          transform: `scale(${scale})`,
-          transition: `transform ${uiMotion.fast}ms ease`,
+          boxShadow: focused ? 'var(--ui-focus-shadow)' : undefined,
+          transition: `background-color var(--ui-duration-fast, ${uiMotion.fast}ms) var(--ui-ease-out, ease)`,
         }}
       >
         {leading}

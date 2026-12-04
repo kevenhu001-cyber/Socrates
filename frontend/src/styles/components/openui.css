@@ -269,7 +269,36 @@
   font: inherit;
   padding: 0;
   min-height: var(--ui-control-sm);
+  width: 100%;
+  max-width: 100%;
+  justify-content: space-between;
+  text-align: start;
+  white-space: normal;
   cursor: pointer;
+}
+.intui-openui .iui-table-sort-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.intui-openui .iui-table-sort-indicator {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  color: var(--iui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.intui-openui .iui-table [data-numeric='true'] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.intui-openui .iui-table th[data-numeric='true'] .iui-table-sort {
+  justify-content: flex-end;
+  text-align: end;
+}
+.intui-openui .iui-table .iui-table-empty {
+  color: var(--iui-muted);
+  text-align: center;
+  padding-block: var(--ui-space-lg);
 }
 .intui-openui .iui-table-sort:focus-visible,
 .intui-openui .iui-step-range:focus-visible {
@@ -474,6 +503,8 @@
   top: 0;
   display: grid;
   gap: var(--ui-space-xxs);
+  width: max-content;
+  max-width: max(0px, calc(100% - 8px));
   padding: var(--ui-space-xs) var(--ui-space-sm);
   border: var(--iui-hairline) solid var(--iui-border);
   border-radius: var(--ui-radius-md);
@@ -482,6 +513,33 @@
   pointer-events: none;
   font-size: var(--ui-font-size-xs);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+.intui-openui .iui-chart-tooltip > span {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+.intui-openui .iui-chart-tooltip i {
+  display: inline-block;
+  flex: none;
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: var(--ui-radius-xs);
+}
+.intui-openui .iui-chart-plot > svg:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+  border-radius: var(--ui-radius-xs);
+}
+.intui-openui .iui-chart-empty {
+  display: grid;
+  place-items: center;
+  color: var(--iui-muted);
+  font-size: var(--ui-font-size-sm);
 }
 .intui-openui .iui-chart-tooltip b {
   font-weight: var(--ui-font-weight-medium);
@@ -508,10 +566,30 @@
 .intui-openui .iui-chart-legend {
   justify-content: center;
   flex-wrap: wrap;
+  font-size: var(--ui-font-size-xs);
+  color: var(--iui-muted);
+}
+.intui-openui :is(.iui-chart-legend > span, .iui-pie-legend > div) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.intui-openui .iui-pie-legend {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 10rem;
+  gap: var(--ui-space-xs);
+  font-size: var(--ui-font-size-xs);
+}
+.intui-openui .iui-pie-legend b {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 .intui-openui :is(.iui-chart-legend i, .iui-pie-legend i) {
   width: 0.65em;
   height: 0.65em;
+  flex: none;
   border-radius: var(--ui-radius-xs);
 }
 .intui-openui .iui-pie {

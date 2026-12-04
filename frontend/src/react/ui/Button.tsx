@@ -86,7 +86,12 @@ const TEXT_SIZE_STYLE: Partial<Record<ButtonSize, CSSProperties>> = {
   sm: { '--ui-control-md': 'var(--ui-control-sm)' } as CSSProperties,
 };
 
-const SEMANTIC_SIZE = { sm: 'sm', md: 'lg', touch: 'touch', desktop: 'default' } as const;
+const SEMANTIC_SIZE = {
+  sm: 'control-sm',
+  md: 'control-md',
+  touch: 'touch',
+  desktop: 'control-desktop',
+} as const;
 const SEMANTIC_VARIANT = {
   plain: 'surface',
   shared: 'outline',
@@ -128,7 +133,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       variant={SEMANTIC_VARIANT[variant]}
       size={shared ? SEMANTIC_SIZE[rung] : 'surface'}
       className={classes || undefined}
-      disabled={disabled || loading}
+      disabled={disabled}
+      loading={loading}
       aria-busy={loading ? true : ariaBusy}
       data-loading={loading ? '' : undefined}
       style={mergedStyle}

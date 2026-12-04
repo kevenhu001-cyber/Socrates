@@ -435,3 +435,45 @@ test('a superseding scroll preserves the auto-scrolling marker after cancelling 
     stub.restore();
   }
 });
+
+test('a reduced-motion or explicit snap supersedes a running bottom follower', async () => {
+  const stub = makeFrameStub({ scrollHeight: 1200, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    stub.frame();
+    assert.ok(stub.list.scrollTop < 400);
+    await mod.smoothScrollToBottom(stub.list, { retarget: true, smooth: false });
+    await follow;
+    assert.equal(stub.list.scrollTop, 400);
+    assert.equal(stub.list.dataset.autoScrolling, undefined);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('explicit return to latest supersedes auto-follow and lands on the live bottom', async () => {
+  const stub = makeFrameStub({ scrollHeight: 2500, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    stub.frame();
+    const at = stub.list.scrollTop;
+    const target = () => stub.list.scrollHeight - stub.list.clientHeight;
+    const jump = mod.smoothScrollToBottom(stub.list, {
+      owner: 'user',
+      target,
+      plan: { duration: 320 },
+    });
+    assert.notEqual(jump, follow);
+    stub.frame();
+    assert.ok(stub.list.scrollTop < target());
+    stub.list.scrollHeight += 120;
+    const tops = stub.run();
+    await Promise.all([follow, jump]);
+    assert.ok(tops.every((top, i) => top >= (i ? tops[i - 1] : at)));
+    assert.equal(stub.list.scrollTop, target());
+  } finally {
+    stub.restore();
+  }
+});

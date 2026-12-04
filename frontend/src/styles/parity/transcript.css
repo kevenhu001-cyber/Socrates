@@ -123,27 +123,30 @@
     color-mix(in srgb, var(--ui-border-default) calc(var(--ui-border-alpha) * 100%), transparent);
   margin: 14px 0;
 }
-.msg-body a:not(:where(.exec-artifact-link)) {
+.msg-body a:not(:where(.exec-artifact-link, .inline-web-image-source)) {
   color: var(--ui-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.msg-body a:hover {
+.msg-body a:not(.inline-web-image-source):hover {
   color: var(--ui-text-primary);
 }
-.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img) {
+.msg-body
+  img:not([aria-hidden='true'], [aria-hidden='true'] img, :where(.inline-web-image-site img)) {
   max-width: 100%;
   max-height: 280px;
   border-radius: var(--ui-radius-sm);
   margin: 8px 0;
   cursor: zoom-in;
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
 }
-.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img):hover {
+.msg-body
+  img:not(
+    [aria-hidden='true'],
+    [aria-hidden='true'] img,
+    :where(.inline-web-image-site img)
+  ):hover {
   opacity: 0.92;
-  transform: scale(1.005);
 }
 /* A minimal header bar atop <pre> blocks with
    the language label + an expand button. Always visible at low opacity,
@@ -364,7 +367,9 @@
   .app-shell
     .msg-list
     .msg-body
-    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(:where(.exec-artifact-link)) {
+    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(
+      :where(.exec-artifact-link, .inline-web-image-source)
+    ) {
     color: inherit;
     font-weight: var(--ui-font-weight-medium);
     text-decoration: underline;
@@ -376,7 +381,7 @@
     .msg-list
     .msg-body
     a:not(.code-block-copy):not([href^='#socrates-citation-']):not(
-      :where(.exec-artifact-link)
+      :where(.exec-artifact-link, .inline-web-image-source)
     ):hover {
     text-decoration-color: currentColor;
   }
@@ -436,9 +441,7 @@
     font-weight: var(--ui-font-weight-medium);
     cursor: pointer;
     box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-    transition:
-      background-color var(--ui-duration-fast) ease,
-      transform var(--ui-duration-fast) ease;
+    transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
   }
   .app-shell
     .msg-list
@@ -466,7 +469,7 @@
     ):not(
       :where(.intui *, .intui-openui *, .visualization-card *, .viz *, .code-block-actions *)
     ):active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, var(--ui-action) 78%, var(--ui-bg-page));
   }
   .app-shell
     .msg-list
@@ -1008,20 +1011,92 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     margin-bottom: 0;
   }
 }
-/* Split prose keeps its wrappers at finish; restored history can use one
-   wrapper. A block's last paragraph still needs the ordinary paragraph gap
-   when another visible block follows it. The final block has no trailing gap,
-   including an answer ending in a blank line (an empty tail follows it). */
+/* Markdown block rhythm belongs to the actual prose nodes, not the
+   surrounding tool cards, generated widgets or user bubble. A settled
+   stream can contain one display:contents wrapper per block; restored
+   history may have one wrapper for the whole answer. Use the same block
+   gap in both representations. */
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote, .code-block-wrap, pre) {
+  margin-block: 0 var(--msg-para-gap);
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol) {
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li {
+  margin: 0 0 0.375em;
+  padding-inline-start: 0.125em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li:last-child {
+  margin-bottom: 0;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li::marker {
+  color: var(--ui-text-secondary);
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :is(p, ul, ol) {
+  margin-block: 0 0.375em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :is(ul, ol) {
+  margin-block-start: 0.375em;
+  padding-inline-start: 1.5em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :last-child {
+  margin-block-end: 0;
+}
+.app-shell .msg-body .tool-run-prose > blockquote {
+  padding: 2px 0;
+  padding-inline-start: 1em;
+  border: 0;
+  border-inline-start: 2px solid var(--ui-border-strong);
+  color: var(--ui-text-secondary);
+}
+.app-shell .msg-body .tool-run-prose > blockquote > :last-child {
+  margin-block-end: 0;
+}
+/* Keep the first prose heading flush with the reading column (even when a
+   status row precedes it), but preserve section separation later on. */
 .app-shell
   .msg-list
+  .msg.assistant
   .msg-body
-  .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
-  > p:last-child,
+  .tool-run-prose:not(.tool-run-prose ~ .tool-run-prose)
+  > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+.app-shell .msg-body .tool-run-prose > .code-block-wrap > :is(.code-block-header, pre) {
+  margin-block: 0;
+}
+.app-shell .msg-body .tool-run-prose > pre:has(> code),
+.app-shell .msg-body .tool-run-prose .code-block-wrap > pre {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.app-shell .msg-body .tool-run-prose .code-block-wrap > pre > code {
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+.app-shell .msg-body .code-block-wrap > pre[tabindex='0']:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ui-border-strong);
+  outline: 2px solid var(--ui-border-strong);
+  outline-offset: -2px;
+}
+/* A non-final settled paragraph keeps its gap across source block
+   boundaries. The last visible block (which can precede an empty tail)
+   does not leave an extra gap above the turn actions. */
 .app-shell
   .msg-body
   .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
   > p:last-child {
   margin-bottom: var(--msg-para-gap);
+}
+.app-shell
+  .msg-body
+  .tool-run-prose:is(.is-tail, [data-prose-last])
+  > :is(p, ul, ol, blockquote, .code-block-wrap, pre):last-child {
+  margin-block-end: 0;
 }
 
 /* Streaming cursor — the single owner (render state from AssistantTurn's
@@ -1037,6 +1112,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   height: 8px;
   margin-left: 4px;
   vertical-align: 1px;
+  opacity: 1;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .app-shell .stream-cursor::before {
@@ -1085,7 +1161,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     transform: scale(0.72);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .app-shell .stream-cursor::before {
     animation: none;
     opacity: 0.85;
@@ -1134,7 +1210,17 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   transition:
     opacity var(--ui-duration-fast) var(--ui-ease-out),
     transform var(--ui-duration-overlay) var(--ui-ease-spring-gentle, cubic-bezier(0.16, 1, 0.3, 1)),
-    background var(--ui-duration-hover) ease;
+    background var(--ui-duration-hover) ease,
+    visibility 0s linear var(--ui-duration-overlay);
+}
+.app-shell .new-reply-pill.visible {
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .new-reply-pill {
+    transition: none;
+    transform: none;
+  }
 }
 .app-shell .new-reply-pill-glyph {
   display: block;
@@ -1181,16 +1267,18 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   color: var(--ui-success);
 }
 .code-block-copy.copied svg {
-  animation: checkmarkPop var(--ui-duration-fast) var(--ui-ease-spring-bouncy) forwards;
-  transform-origin: center center;
+  animation: checkmarkFade var(--ui-duration-fast) var(--ui-ease-out) both;
 }
 
 /* Finishing a streamed turn is a micro interaction,
    not a page transition. Cursor-out and toolbar-in use the same fast token
    instead of stacking 150/180/300 ms clocks. */
 @media (prefers-reduced-motion: reduce) {
-  .app-shell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar) {
+  .app-shell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar, .msg-body img) {
     transition: none;
+  }
+  .code-block-copy.copied svg {
+    animation: none;
   }
 }
 
@@ -1236,6 +1324,31 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .app-shell .msg-body .code-block-actions > button:hover {
   color: var(--ui-text-primary);
 }
+.app-shell .msg-body .code-block-actions > .code-block-copy.copied {
+  color: var(--ui-text-primary);
+}
+.app-shell .msg-body .code-block-actions > .code-block-copy.copy-failed {
+  color: var(--ui-danger);
+}
+/* Reserve the localized feedback labels without changing the header's width
+   when the write settles. The invisible cells do not participate in speech. */
+.code-block-copy-label {
+  display: inline-grid;
+}
+.code-block-copy-label > span,
+.code-block-copy-label::before,
+.code-block-copy-label::after {
+  grid-area: 1 / 1;
+}
+.code-block-copy-label::before {
+  content: attr(data-copy-success);
+  visibility: hidden;
+}
+.code-block-copy-label::after {
+  content: attr(data-copy-failed);
+  visibility: hidden;
+}
+
 @media (max-width: 768px) {
   .app-shell .msg-body .code-block-actions > button {
     width: var(--ui-control-touch);
@@ -1281,40 +1394,6 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.msg-list:has(> .session-load-placeholder) > :not(.session-load-placeholder) {
-  visibility: hidden;
-}
-
-.session-load-placeholder {
-  position: sticky;
-  inset-block-start: var(--ui-space-md);
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  gap: var(--ui-space-sm);
-  block-size: 0;
-  max-inline-size: 28rem;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-  pointer-events: none;
-}
-
-.session-load-placeholder p {
-  margin: 0;
-}
-
-.session-load-placeholder span {
-  flex: none;
-  inline-size: 100%;
-  block-size: var(--ui-space-sm);
-  border-radius: var(--ui-radius-pill);
-  background-color: var(--ui-bg-raised);
-}
-
-.session-load-placeholder span:last-child {
-  inline-size: 64%;
-}
-
 /* The timestamp precedes the first message. Keep the conversation's auto
    top margin on the first flex item, without affecting overflowing history. */
 .app-shell .msg-list > .msg-time-divider:first-child {

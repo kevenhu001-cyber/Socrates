@@ -65,7 +65,7 @@ export interface UiPressableCardProps extends Omit<
   dataSet?: DataSet;
 }
 
-/** A card that is one button: hover darkens the hairline, press scales slightly. */
+/** A card that is one button: hover and press use paint feedback without shifting surrounding content. */
 export function UiPressableCard({
   tone = 'raised',
   style,
@@ -82,7 +82,13 @@ export function UiPressableCard({
   ...rest
 }: UiPressableCardProps) {
   const { colors } = useUiTheme();
-  const { scale, hovered, focused, handlers } = usePressFeedback();
+  const { pressed, hovered, focused, handlers } = usePressFeedback();
+  const unavailable = Boolean(
+    disabled ||
+    accessibilityState?.disabled ||
+    rest['aria-disabled'] === true ||
+    rest['aria-disabled'] === 'true',
+  );
   const pressedState =
     (accessibilityState && 'selected' in accessibilityState
       ? accessibilityState.selected
@@ -92,13 +98,13 @@ export function UiPressableCard({
     <button
       {...rest}
       type="button"
-      disabled={disabled}
+      disabled={unavailable}
       id={nativeID || (rest.id as string | undefined)}
       data-testid={testID}
       role={accessibilityRole ?? (rest.role as string | undefined) ?? 'button'}
       aria-label={accessibilityLabel ?? (rest['aria-label'] as string | undefined)}
       aria-pressed={pressedState}
-      aria-disabled={accessibilityState?.disabled || undefined}
+      aria-disabled={unavailable || undefined}
       {...dataAttributes(dataSet)}
       {...handlers}
       onClick={onPress ?? onClick}
@@ -110,18 +116,20 @@ export function UiPressableCard({
         margin: 0,
         font: 'inherit',
         color: 'inherit',
-        cursor: disabled ? 'default' : 'pointer',
+        cursor: unavailable ? 'default' : 'pointer',
+        opacity: unavailable ? 'var(--ui-opacity-disabled, 0.45)' : 1,
         ...domStyle(style),
-        ...(focused ? { outline: `2px solid ${colors.ink}`, outlineOffset: 2 } : {}),
       }}
     >
       <span
         style={{
           display: 'flex',
           flexDirection: 'column',
-          ...cardStyle(tone, colors, hovered),
+          ...cardStyle(tone, colors, !unavailable && (hovered || pressed)),
           flexGrow: 1,
-          transform: `scale(${scale})`,
+          boxShadow: focused ? 'var(--ui-focus-shadow)' : undefined,
+          transition:
+            'background-color var(--ui-duration-fast) var(--ui-ease-out), border-color var(--ui-duration-fast) var(--ui-ease-out)',
         }}
       >
         {children}

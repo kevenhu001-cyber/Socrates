@@ -20,8 +20,9 @@ export function prepareExamView() {
   activateMainView('examView', document);
   dispatchUi({ type: 'ui/set', key: '_examInView', value: true });
 }
-export async function openExamPanel() {
+export async function openExamPanel(isCurrent: () => boolean = () => true) {
   const { mountExamView } = await import('../react/exam/mount.tsx');
+  if (!isCurrent()) return;
   mountExamView();
   prepareExamView();
   renderExamForm();

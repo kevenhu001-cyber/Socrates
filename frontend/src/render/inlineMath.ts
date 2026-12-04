@@ -12,7 +12,12 @@
  * marks right away and leaves a not-yet-typeset formula as escaped source. */
 import { KATEX_MACROS, mathLabelSource } from './latex.ts';
 import { esc } from './text.ts';
-import { getKatex, hasMathDelimiters, replaceInlineDollarMath } from './markdownMath.ts';
+import {
+  focusableDisplayMath,
+  getKatex,
+  hasMathDelimiters,
+  replaceInlineDollarMath,
+} from './markdownMath.ts';
 
 const TOKEN = '\u0000';
 /* A closed single-line code span; its content is literal (no math, no bold). */
@@ -67,7 +72,7 @@ export function renderInlineMathHtml(
     } catch {
       html = esc(math);
     }
-    return stash(html);
+    return stash(display && output === 'htmlAndMathml' ? focusableDisplayMath(html) : html);
   };
   let marked = source.replace(CODE_RE, (_match, code: string) =>
     stash(`<code>${esc(code)}</code>`),

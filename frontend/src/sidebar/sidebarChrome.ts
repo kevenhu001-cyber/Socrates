@@ -6,7 +6,7 @@ import { dismissSidebarOnMobile, projectSidebarOpen } from './sidebar.service.ts
 import { isMobileViewport } from './breakpoints.ts';
 import { setSidebarSearchOpen, toggleSidebarPanelView, useSidebarStore } from './sidebar.store.ts';
 import { renderRecents } from '../session/recentsView.ts';
-import { trapFocus } from '../ui/modalA11y.ts';
+import { hasOpenModal, trapFocus } from '../ui/modalA11y.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 
 /* Mobile viewport predicate lives in sidebar/breakpoints.ts so the drawer
@@ -70,11 +70,14 @@ export function initSidebarChrome() {
       event.key !== 'Escape' ||
       event.isComposing ||
       event.defaultPrevented ||
-      !isMobileViewport()
+      !isMobileViewport() ||
+      !useSidebarStore.getState().isOpen ||
+      hasOpenModal()
     )
       return;
     const target = event.target as Element | null;
-    const drawer = target?.closest?.<HTMLElement>('#sidebar');
+    if (target?.closest?.('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+    const drawer = document.querySelector<HTMLElement>('#sidebar');
     if (!drawer) return;
     if (target?.closest?.('#sidebarSearch')) {
       setSidebarSearchOpen(false);
@@ -86,16 +89,14 @@ export function initSidebarChrome() {
     event.stopPropagation();
   });
 
-  /* The phone drawer behaves like an overlay even though it is not a dialog.
-     Keep Tab inside it while open; click-opened drawers leave focus on the
-     opener, which is outside the panel. Menus and dialogs portaled out of the
-     sidebar keep their own focus management. */
+  /* Keep Tab inside the phone drawer even if focus is temporarily outside
+     it during an opening transition. Portaled overlays own their own focus. */
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
-    if (!isMobileViewport() || !useSidebarStore.getState().isOpen) return;
+    if (!isMobileViewport() || !useSidebarStore.getState().isOpen || hasOpenModal()) return;
     const active = document.activeElement;
     if (active?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
-    const drawer = active instanceof Element ? active.closest<HTMLElement>('#sidebar') : null;
+    const drawer = document.querySelector<HTMLElement>('#sidebar');
     if (!drawer) return;
     trapFocus(event, drawer);
   });

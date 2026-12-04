@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type { ComposerSurface } from '../../composer/types.ts';
-import { hasMultilineDraft } from './composerShapeGeometry.ts';
+import { syncComposerMultiline } from './composerShapeGeometry.ts';
 
 export interface ComposerShapeHandlers {
   syncComposerShape(editor: HTMLElement): void;
@@ -11,30 +11,24 @@ export interface ComposerShapeHandlers {
 export function useComposerShape(): ComposerShapeHandlers {
   const wrapRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<number | null>(null);
+  const pendingEditorRef = useRef<HTMLElement | null>(null);
 
   const syncComposerShape = useCallback((editor: HTMLElement) => {
+    pendingEditorRef.current = editor;
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
-      const wrap = editor.closest<HTMLElement>('.composer-input-wrap');
-      if (!wrap || editor.closest('.chat-view.hidden, .topic-setup.hidden, .main-inner.hidden'))
+      const currentEditor = pendingEditorRef.current;
+      pendingEditorRef.current = null;
+      if (!currentEditor?.isConnected) return;
+      const wrap = currentEditor.closest<HTMLElement>('.composer-input-wrap');
+      if (
+        !wrap ||
+        currentEditor.closest('.chat-view.hidden, .topic-setup.hidden, .main-inner.hidden')
+      )
         return;
       wrapRef.current = wrap;
-      /* Measure the draft at the inline (single-tier) width, never at the
-         expanded width. The multiline layout gives the editor the full frame
-         width, so a soft-wrapped draft that fits one line once expanded would
-         otherwise be classified as single-line, collapse back to the narrow
-         inline column, wrap again, and flip the shape class every frame
-         (editor 628↔736px, frame 74↔88px). Removing the class and reading
-         scrollHeight in the same frame forces layout at the inline width
-         without ever painting the intermediate state. Explicit breaks (p+p,
-         br, li+li) short-circuit before the read, so toggling stays cheap. */
-      if (wrap.classList.contains('composer-multiline')) {
-        wrap.classList.remove('composer-multiline');
-        if (hasMultilineDraft(editor, wrap)) wrap.classList.add('composer-multiline');
-      } else if (hasMultilineDraft(editor, wrap)) {
-        wrap.classList.add('composer-multiline');
-      }
+      syncComposerMultiline(currentEditor, wrap, window.matchMedia('(min-width: 769px)').matches);
     });
   }, []);
 
@@ -54,6 +48,7 @@ export function useComposerShape(): ComposerShapeHandlers {
     return () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
+      pendingEditorRef.current = null;
       wrapRef.current?.classList.remove('composer-focused', 'composer-multiline');
       wrapRef.current = null;
     };
@@ -71,6 +66,14 @@ export function useComposerShapeObserver(
     if (!editor) return;
     const observer = new ResizeObserver(() => syncComposerShape(editor));
     observer.observe(editor);
+    // Expanded drafts do not resize when a trailing control changes width.
+    // Recheck the inline fit when the available control column changes too.
+    const inline = editor.closest('[data-composer-slot="inline"]');
+    const trailing = inline?.querySelector('[data-composer-slot="trailing"]');
+    const leading = inline?.querySelector('[data-composer-control="tools"]');
+    for (const target of [inline, trailing, leading]) {
+      if (target) observer.observe(target);
+    }
     return () => observer.disconnect();
   }, [editor, surface, syncComposerShape]);
 }

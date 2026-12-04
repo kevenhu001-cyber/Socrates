@@ -687,3 +687,231 @@ html[data-theme='philosophy'][data-mode='dark'] {
 [data-mode='dark'] {
   --ui-sidebar-drawer: rgb(33 33 33);
 }
+
+/* Apps SDK UI is the reference component library, not a second product
+ * palette. It defines semantic defaults on body[data-theme=light|dark];
+ * bridge both root and body so portalled controls, the initial shell and
+ * the live app share Socrates' two theme styles. No independent colour
+ * literals: every role follows the active product palette. */
+html[data-mode],
+html[data-mode] body {
+  --color-text: var(--ui-text-primary);
+  --color-text-inverse: var(--ui-on-accent);
+  --color-text-primary: var(--ui-text-primary);
+  --color-text-secondary: var(--ui-text-secondary);
+  --color-text-tertiary: var(--ui-text-tertiary);
+  --color-text-disabled: var(--ui-text-disabled);
+  --color-border: var(--ui-border-default);
+  --color-border-subtle: var(--ui-border-subtle);
+  --color-border-strong: var(--ui-border-strong);
+  --color-ring: var(--ui-focus-ring);
+  --color-surface: var(--ui-bg-page);
+  --color-surface-secondary: var(--ui-bg-panel);
+  --color-surface-tertiary: var(--ui-bg-sunken);
+  --color-surface-elevated: var(--ui-bg-overlay);
+  --color-surface-elevated-secondary: var(--ui-bg-raised);
+  --color-background-disabled: var(--ui-bg-muted);
+  --color-border-disabled: var(--ui-border-subtle);
+
+  --color-background-primary-solid: var(--ui-accent-strong);
+  --color-background-primary-solid-hover: color-mix(
+    in srgb,
+    var(--ui-accent-strong) 86%,
+    var(--ui-bg-page)
+  );
+  --color-background-primary-solid-active: color-mix(
+    in srgb,
+    var(--ui-accent-strong) 78%,
+    var(--ui-bg-page)
+  );
+  --color-text-primary-solid: var(--ui-on-accent);
+  --color-background-primary-soft: var(--ui-bg-control);
+  --color-background-primary-soft-hover: var(--ui-press-tint);
+  --color-background-primary-soft-active: var(--ui-bg-selected);
+  --color-background-primary-soft-alpha: var(--ui-bg-hover);
+  --color-background-primary-soft-alpha-hover: var(--ui-press-tint);
+  --color-background-primary-soft-alpha-active: var(--ui-bg-selected);
+  --color-background-primary-surface: var(--ui-bg-panel);
+  --color-border-primary-surface: var(--ui-border-subtle);
+  --color-background-primary-outline-hover: var(--ui-bg-hover);
+  --color-background-primary-outline-active: var(--ui-press-tint);
+  --color-border-primary-outline: var(--ui-border-default);
+  --color-border-primary-outline-hover: var(--ui-border-strong);
+  --color-background-primary-ghost-hover: var(--ui-bg-hover);
+  --color-background-primary-ghost-active: var(--ui-press-tint);
+
+  --color-background-secondary-solid: var(--ui-bg-control);
+  --color-background-secondary-solid-hover: var(--ui-press-tint);
+  --color-background-secondary-solid-active: var(--ui-bg-selected);
+  --color-text-secondary-solid: var(--ui-text-primary);
+  --color-background-secondary-soft: var(--ui-bg-control);
+  --color-background-secondary-soft-hover: var(--ui-press-tint);
+  --color-background-secondary-soft-active: var(--ui-bg-selected);
+  --color-background-secondary-soft-alpha: var(--ui-bg-hover);
+  --color-background-secondary-soft-alpha-hover: var(--ui-press-tint);
+  --color-background-secondary-soft-alpha-active: var(--ui-bg-selected);
+  --color-background-secondary-outline-hover: var(--ui-bg-hover);
+  --color-background-secondary-outline-active: var(--ui-press-tint);
+  --color-border-secondary-outline: var(--ui-border-default);
+  --color-border-secondary-outline-hover: var(--ui-border-strong);
+  --color-background-secondary-ghost-hover: var(--ui-bg-hover);
+  --color-background-secondary-ghost-active: var(--ui-press-tint);
+
+  --color-text-info: var(--ui-info);
+  --color-text-info-soft: var(--ui-info);
+  --color-text-info-surface: var(--ui-info);
+  --color-text-info-ghost: var(--ui-info);
+  --color-text-info-ghost-hover: var(--ui-info);
+  --color-text-danger: var(--ui-danger);
+  --color-text-danger-soft: var(--ui-danger);
+  --color-text-danger-surface: var(--ui-danger);
+  --color-text-danger-ghost: var(--ui-danger);
+  --color-text-danger-ghost-hover: var(--ui-danger);
+  --color-text-success: var(--ui-success);
+  --color-text-success-soft: var(--ui-success);
+  --color-text-success-surface: var(--ui-success);
+  --color-text-success-ghost: var(--ui-success);
+  --color-text-success-ghost-hover: var(--ui-success);
+  --color-text-warning: var(--ui-warning);
+  --color-text-warning-soft: var(--ui-warning);
+  --color-text-warning-surface: var(--ui-warning);
+  --color-background-info-soft-alpha: color-mix(in srgb, var(--ui-info) 9%, transparent);
+  --color-background-info-soft-alpha-hover: color-mix(in srgb, var(--ui-info) 14%, transparent);
+  --color-background-info-soft-alpha-active: color-mix(in srgb, var(--ui-info) 20%, transparent);
+  --color-background-info-soft: color-mix(in srgb, var(--ui-info) 9%, var(--ui-bg-page));
+  --color-background-danger-soft-alpha: color-mix(in srgb, var(--ui-danger) 9%, transparent);
+  --color-background-danger-soft-alpha-hover: color-mix(in srgb, var(--ui-danger) 14%, transparent);
+  --color-background-danger-soft-alpha-active: color-mix(
+    in srgb,
+    var(--ui-danger) 20%,
+    transparent
+  );
+  --color-background-danger-soft: color-mix(in srgb, var(--ui-danger) 9%, var(--ui-bg-page));
+  --color-background-success-soft-alpha: color-mix(in srgb, var(--ui-success) 9%, transparent);
+  --color-background-success-soft-alpha-hover: color-mix(
+    in srgb,
+    var(--ui-success) 14%,
+    transparent
+  );
+  --color-background-success-soft-alpha-active: color-mix(
+    in srgb,
+    var(--ui-success) 20%,
+    transparent
+  );
+  --color-background-success-soft: color-mix(in srgb, var(--ui-success) 9%, var(--ui-bg-page));
+  --color-background-warning-soft-alpha: color-mix(in srgb, var(--ui-warning) 9%, transparent);
+  --color-background-warning-soft-alpha-hover: color-mix(
+    in srgb,
+    var(--ui-warning) 14%,
+    transparent
+  );
+  --color-background-warning-soft-alpha-active: color-mix(
+    in srgb,
+    var(--ui-warning) 20%,
+    transparent
+  );
+  --color-background-warning-soft: color-mix(in srgb, var(--ui-warning) 9%, var(--ui-bg-page));
+  --color-background-info-soft-hover: color-mix(in srgb, var(--ui-info) 14%, var(--ui-bg-page));
+  --color-background-info-soft-active: color-mix(in srgb, var(--ui-info) 20%, var(--ui-bg-page));
+  --color-background-info-surface: var(--color-background-info-soft);
+  --color-background-danger-soft-hover: color-mix(in srgb, var(--ui-danger) 14%, var(--ui-bg-page));
+  --color-background-danger-soft-active: color-mix(
+    in srgb,
+    var(--ui-danger) 20%,
+    var(--ui-bg-page)
+  );
+  --color-background-danger-surface: var(--color-background-danger-soft);
+  --color-background-success-soft-hover: color-mix(
+    in srgb,
+    var(--ui-success) 14%,
+    var(--ui-bg-page)
+  );
+  --color-background-success-soft-active: color-mix(
+    in srgb,
+    var(--ui-success) 20%,
+    var(--ui-bg-page)
+  );
+  --color-background-success-surface: var(--color-background-success-soft);
+  --color-background-warning-soft-hover: color-mix(
+    in srgb,
+    var(--ui-warning) 14%,
+    var(--ui-bg-page)
+  );
+  --color-background-warning-soft-active: color-mix(
+    in srgb,
+    var(--ui-warning) 20%,
+    var(--ui-bg-page)
+  );
+  --color-background-warning-surface: var(--color-background-warning-soft);
+  --color-border-info-surface: color-mix(in srgb, var(--ui-info) 22%, transparent);
+  --color-border-danger-surface: color-mix(in srgb, var(--ui-danger) 22%, transparent);
+  --color-border-success-surface: color-mix(in srgb, var(--ui-success) 22%, transparent);
+  --color-border-warning-surface: color-mix(in srgb, var(--ui-warning) 22%, transparent);
+
+  --input-text-color: var(--ui-text-primary);
+  --input-placeholder-text-color: var(--ui-text-placeholder);
+  --input-outline-border-color: var(--ui-border-default);
+  --input-outline-border-color-hover: var(--ui-border-strong);
+  --input-outline-border-color-focus: var(--ui-focus-ring);
+  --input-border-color-invalid: var(--ui-danger);
+  --input-soft-background-color: var(--ui-bg-field, var(--ui-bg-raised));
+  --input-soft-border-color-focus: var(--ui-focus-ring);
+  --menu-item-background-color: var(--ui-bg-hover);
+  --menu-separator-background-color: var(--ui-border-subtle);
+  --segmented-control-background: var(--ui-bg-muted);
+  --segmented-control-thumb-background: var(--ui-bg-raised);
+  --segmented-control-option-highlight-background-color: var(--ui-bg-hover);
+  --segmented-control-thumb-shadow: var(--ui-segment-thumb-shadow, var(--ui-shadow-control));
+  --switch-track-color: var(--ui-text-tertiary);
+  --switch-track-color-hover: var(--ui-text-secondary);
+  --switch-track-color-checked: var(--ui-accent-strong);
+  --switch-track-color-disabled: var(--ui-border-default);
+  --switch-track-color-checked-disabled: var(--ui-text-disabled);
+  --switch-thumb-color: var(--ui-bg-page);
+  --switch-thumb-color-disabled: var(--ui-bg-raised);
+  --slider-track-color: var(--ui-bg-control);
+  --slider-range-color: var(--ui-accent-strong);
+  --link-primary-text-color: var(--ui-accent-action);
+  --link-primary-text-color-hover: var(--ui-accent-action);
+  --scrollbar-color: var(--ui-scrollbar-thumb);
+
+  --font-sans: var(--ui-font-ui);
+  --font-mono: var(--ui-font-ui-mono);
+  --font-weight-normal: var(--ui-font-weight-regular);
+  --font-weight-medium: var(--ui-font-weight-medium);
+  --font-weight-semibold: var(--ui-font-weight-semibold);
+  --font-weight-bold: var(--ui-font-weight-bold);
+  --font-text-xs-size: var(--ui-font-size-xs);
+  --font-text-sm-size: var(--ui-font-size-sm);
+  --font-text-md-size: var(--ui-font-size-md);
+  --font-text-lg-size: var(--ui-font-size-lg);
+  --font-text-xs-line-height: calc(var(--ui-font-size-xs) * var(--ui-line-height-normal));
+  --font-text-sm-line-height: calc(var(--ui-font-size-sm) * var(--ui-line-height-normal));
+  --font-text-md-line-height: calc(var(--ui-font-size-md) * var(--ui-line-height-normal));
+  --font-text-lg-line-height: calc(var(--ui-font-size-lg) * var(--ui-line-height-normal));
+
+  --control-size-2xs: var(--ui-control-xs);
+  --control-size-md: var(--ui-control-sm);
+  --control-size-lg: var(--ui-control-desktop);
+  --control-size-xl: var(--ui-control-md);
+  --control-size-2xl: var(--ui-control-touch);
+  --control-radius-sm: var(--ui-radius-sm);
+  --control-radius-md: var(--ui-radius-control);
+  --control-radius-lg: var(--ui-radius-control);
+  --control-radius-xl: var(--ui-radius-lg);
+  --control-icon-size-xs: var(--ui-icon-signifier);
+  --control-icon-size-sm: var(--ui-icon-affordance);
+  --control-icon-size-md: var(--ui-icon-action);
+  --control-icon-size-lg: var(--ui-icon-nav);
+  --menu-radius: var(--ui-radius-popover);
+  --menu-gutter: var(--ui-menu-gutter);
+  --menu-item-gap: var(--ui-menu-item-gap);
+  --menu-item-padding: var(--ui-menu-item-padding);
+  --popover-radius: var(--ui-radius-popover);
+  --alert-border-radius: var(--ui-radius-lg);
+  --cubic-enter: var(--ui-ease-out);
+  --cubic-exit: var(--ui-ease-exit);
+  --cubic-move: var(--ui-ease-emphasis);
+  --transition-duration-basic: var(--ui-duration-fast);
+  --transition-ease-basic: var(--ui-ease-out);
+}

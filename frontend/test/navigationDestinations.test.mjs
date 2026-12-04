@@ -14,6 +14,7 @@ import {
   syncWorkspaceRoute,
 } from '../src/sidebar/navigation.service.ts';
 import { getActiveDestination } from '../src/sidebar/navigation.store.ts';
+import { beginSessionLoadIntent } from '../src/session/loadIntent.ts';
 
 const dom = new JSDOM(
   '<!doctype html><html><body><div id="topicSetup" class="hidden"></div><div id="chatView"></div><div id="pluginsPanel" class="hidden"></div><div id="spacesPanel" class="hidden"></div></body></html>',
@@ -39,10 +40,14 @@ test('route metadata resolves trailing slashes and rejects non-page keys', () =>
 
 test('home and plugin return restore the existing chat; transient menus preserve navigation', () => {
   registerNavigationAdapters({});
+  const pendingSession = beginSessionLoadIntent();
   openNav('projects');
+  assert.equal(pendingSession(), false, 'page navigation supersedes a queued chat restore');
   assert.equal(location.pathname, '/projects');
   assert.equal(getActiveDestination(), 'projects');
+  const stillPending = beginSessionLoadIntent();
   openNav('more');
+  assert.equal(stillPending(), true, 'transient menus do not cancel chat restoration');
   assert.equal(getActiveDestination(), 'projects');
   openNav('unknown');
   assert.equal(location.pathname, '/projects');
