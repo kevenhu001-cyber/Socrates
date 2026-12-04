@@ -317,3 +317,40 @@ test('a failed static editor dependency can recover in a fresh document with its
   await expect(editor).toBeVisible();
   await expect(editor).toBeEmpty();
 });
+
+test('a transient plugin dependency failure recovers without reloading or losing the draft', async ({
+  page,
+}) => {
+  const graph = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
+  );
+  const dependency = graph.modules.find(
+    (entry) => entry.id === 'src/react/ui/v3/checkbox.tsx',
+  );
+  expect(dependency).toBeDefined();
+  expect(graph.chunks.find((chunk) => chunk.file === dependency.chunk).eager).toBe(false);
+
+  let requests = 0;
+  await page.route(`**/${dependency.chunk}*`, (route) => {
+    requests++;
+    if (requests === 1) return route.abort('failed');
+    return route.continue();
+  });
+  await mockAuthedApp(page);
+  await page.goto('/');
+  await waitForAppShell(page);
+  const navigation = await page.evaluate(() => performance.timeOrigin);
+  const editor = page.locator('#composerRoot .rich-composer-editor');
+  await editor.fill('Draft stays when a workspace dependency fails');
+
+  await page.locator('#navPlugins').click();
+  await expect(page.locator('#pluginsPanel .plugin-directory')).toBeVisible();
+  await expect(page.locator('#pluginsPanel [data-page-status="error"]')).toHaveCount(0);
+  expect(requests).toBeGreaterThan(1);
+
+  await page.goBack();
+  await expect(editor).toBeVisible();
+  await expect(editor).toContainText('Draft stays when a workspace dependency fails');
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigation);
+  await expectNoGlobalError(page);
+});

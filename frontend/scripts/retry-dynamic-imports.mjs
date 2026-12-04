@@ -12,6 +12,13 @@ const preflightModules = new Set([
   'src/react/tool-run/AssistantTurn.tsx',
   'src/react/topbar/TopBar.tsx',
   'src/chat/turn/streaming.ts',
+  // These navigation surfaces already use retryImport (or share the settings
+  // preload). Give their lazy static dependencies the same in-place recovery.
+  'src/react/pages/workspace/WorkspacePage.tsx',
+  'src/react/pages/scheduled/ScheduledPage.tsx',
+  'src/react/settings/SettingsPage.tsx',
+  'src/react/profile/ProfilePage.tsx',
+  'src/react/adminModal/AdminPage.tsx',
 ]);
 
 function retryPlan(path, importer, chunks) {
