@@ -1435,6 +1435,7 @@ export const en = {
   'think.process': 'Process',
   'think.complete': 'Thought complete',
   'think.thoughtDuration': 'Thought for {sec}s',
+  'think.viewActivity': 'View activity',
   'think.thoughtsTitle': 'Thoughts',
   'think.closeThoughts': 'Close thoughts',
   'tool.actionCite': 'Checking references…',

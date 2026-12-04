@@ -1371,6 +1371,7 @@ export const zh = {
   'think.process': '处理过程',
   'think.complete': '思考完成',
   'think.thoughtDuration': '思考了 {sec} 秒',
+  'think.viewActivity': '查看处理过程',
   'think.thoughtsTitle': '思考过程',
   'think.closeThoughts': '关闭思考过程',
   'tool.actionCite': '正在核对引用…',

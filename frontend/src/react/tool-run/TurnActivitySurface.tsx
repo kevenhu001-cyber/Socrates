@@ -76,6 +76,11 @@ function activityLabel(
       sec: Math.max(1, Math.round(settledSeconds)),
     });
   }
+  // A failed background tool can coexist with a useful answer. Don't label
+  // the whole turn as failed; its exact error remains in the activity panel.
+  if (props.answerStarted && latestTool && toolRunStateOf(latestTool) === 'error') {
+    return i18n('think.viewActivity', 'View activity');
+  }
   if (latestTool) return toolRunView(latestTool).label;
   if (hasSummary) {
     return latestStep?.title || i18n('think.reasoningSummary', 'Thinking summary');

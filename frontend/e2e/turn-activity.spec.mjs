@@ -260,6 +260,38 @@ test('streaming actions are absent and running tools own the activity surface', 
   await page.screenshot({ path: 'test-results/turn-activity-settled.png' });
 });
 
+for (const [viewportName, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
+  test(`partial tool failure is disclosed without labelling the answer as failed (${viewportName})`, async ({
+    page,
+  }) => {
+    await prepareChatWorkbench(page, {
+      viewport,
+      messages: [
+        {
+          clientId: 'partial-failure-answer',
+          role: 'assistant',
+          rawText: 'The verified source was enough to answer.',
+          toolCalls: [
+            { id: 'ok', name: 'web_search', status: 'completed', input: { query: 'verified source' } },
+            { id: 'failed', name: 'web_search', status: 'error', input: { query: 'additional source' } },
+          ],
+        },
+      ],
+    });
+    const message = page.locator('#msgList .msg.assistant').last();
+    const activity = message.getByTestId('turn-activity-toggle');
+    await expect(activity).toHaveText('View activity');
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(message).toContainText('The verified source was enough to answer.');
+    await activity.click();
+    const panel = page.locator('#thoughtsPanel');
+    await expect(panel.locator('[data-tcid="failed"][data-state="error"]')).toContainText(
+      'Search failed',
+    );
+    await expect(panel.locator('[data-tcid="ok"][data-state="done"]')).toBeVisible();
+  });
+}
+
 test('detail-free rows are static and native UI output is outside disclosure', async ({ page }) => {
   await prepareChatWorkbench(page, {
     messages: [
