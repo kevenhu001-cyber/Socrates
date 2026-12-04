@@ -12,9 +12,7 @@ export const TURN = Object.freeze({
   label: '[data-testid="turn-activity-label"]',
   duration: '[data-testid="turn-activity-duration"]',
   body: '[data-testid="turn-activity-body"]',
-  thoughtsPanel: '#thoughtsPanel',
-  thoughtsBackdrop: '#thoughtsBackdrop',
-  thoughtsTitle: '#thoughtsPanelTitle',
+  thoughtsPanel: '.activity-inline-body:not([aria-hidden="true"])',
   timeline: '[data-testid="thinking-timeline"]',
   /** The live working glyph (rotating dotted sphere) ahead of the caption. */
   indicator: '[data-testid="turn-activity-indicator"]',
@@ -38,15 +36,11 @@ export const TURN = Object.freeze({
   errorRetry: '[data-testid="tool-error-retry"]',
 });
 
-function resolvePage(scope) {
-  return typeof scope?.page === 'function' ? scope.page() : scope;
-}
-
 export function thoughtsScope(scope) {
-  return resolvePage(scope).locator(TURN.thoughtsPanel);
+  return scope.locator(TURN.thoughtsPanel);
 }
 
-/** The DOM wrapper of one call inside the Thoughts sheet/drawer. */
+/** The DOM wrapper of one call inside the in-turn activity. */
 export function toolRow(scope, id) {
   return thoughtsScope(scope).locator(`${TURN.row}[data-tcid="${id}"]`);
 }
@@ -56,7 +50,7 @@ export function toolRowButton(scope, id) {
   return thoughtsScope(scope).locator(`[data-testid="tool-row-${id}"]`);
 }
 
-/** Expand the turn's Thoughts sheet/drawer (idempotent). Returns the panel locator. */
+/** Expand the turn's in-turn activity (idempotent). Returns the panel locator. */
 export async function openActivity(scope) {
   const toggle = scope.locator(TURN.toggle).last();
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
@@ -66,12 +60,12 @@ export async function openActivity(scope) {
   return panel;
 }
 
-/** All execution logs now share the turn Thoughts sheet/drawer. */
+/** All execution logs now share the turn in-turn activity. */
 export async function openToolGroups(scope) {
   return openActivity(scope);
 }
 
-/** Open the call's inline detail inside Thoughts. Returns the detail locator. */
+/** Open the call's inline detail inside the in-turn activity. Returns the detail locator. */
 export async function openToolDetail(page, scope, id) {
   const panel = await openActivity(scope);
   const row = toolRowButton(scope, id);

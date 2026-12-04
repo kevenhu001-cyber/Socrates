@@ -320,7 +320,7 @@ test('code execution streams live output into its row without thinking overlap',
      verb stays put and the stdout chunk shows up as live output instead. */
   await page.evaluate(() => window.__sendCodeProgress());
   await expect(toolRowButton(bubble, 'live-code')).not.toHaveAttribute('aria-expanded', /.+/);
-  await expect(page.locator('#thoughtsPanel').locator(TURN.detail)).toHaveCount(0);
+  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"])').locator(TURN.detail)).toHaveCount(0);
   await page.evaluate(() => window.__finishCodeStream());
   await expect(row).toHaveAttribute('data-state', 'done');
   await expect(row.locator(TURN.spinner)).toHaveCount(0);
@@ -475,7 +475,7 @@ test('consecutive tools stay one row each and open their own details', async ({ 
   const burstToggle = bubble.locator('[data-testid="turn-activity-toggle"]');
   await expect(burstToggle).toHaveAttribute('aria-expanded', 'false');
   await burstToggle.click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator(TURN.row)).toHaveCount(2);
   for (const id of ['group-a', 'group-b']) await expect(toolRow(bubble, id)).toBeVisible();
   await expect(toolRow(bubble, 'group-a').locator(TURN.stepTitle)).toContainText('alpha');

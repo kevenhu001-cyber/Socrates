@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, type ReactElement } from 'react';
+import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   ThinkingSurface,
   activityTimeline,
@@ -15,8 +15,6 @@ import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
 import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { ThinkingSpark } from './ThinkingSpark';
-import { toggleThoughtsPanel } from './mountThoughts';
-import { closeThoughtsIfKey, updateThoughts, useThoughtsPanel } from './thoughtsStore';
 import { ToolRunRow } from './ToolRunRow';
 import { ToolRunGroupRow } from './ToolRunGroupRow';
 import { useElapsed } from './useElapsed';
@@ -34,7 +32,6 @@ export interface TurnActivitySurfaceProps {
   answerStarted?: boolean;
   activeTool?: ToolCallRecord;
   calls: ReadonlyArray<ToolCallRecord>;
-  messageId: string;
 }
 
 function SummaryStep({ step }: { step: ThinkingStep }) {
@@ -70,16 +67,13 @@ function activityLabel(
   if (props.isLive) {
     return props.statusLabel || props.status?.label || i18n('think.thinking', 'Thinking…');
   }
-  if (hasSummary && props.answerStarted && props.calls.some((call) => call.id && call.name)) {
-    return i18n('think.toolHistory', 'Tool activity');
-  }
   if (settledSeconds) {
     return tf('think.thoughtDuration', 'Thought for {sec}s', {
       sec: Math.max(1, Math.round(settledSeconds)),
     });
   }
   // A failed background tool can coexist with a useful answer. Don't label
-  // the whole turn as failed; its exact error remains in the activity panel.
+  // the whole turn as failed; its exact error stays in the activity details.
   if (props.answerStarted && latestTool && toolRunStateOf(latestTool) === 'error') {
     return i18n('think.viewActivity', 'View activity');
   }
@@ -162,7 +156,7 @@ function useActivityTimeline(
         startedAt: entry.startedAt,
       }));
     return activityTimeline(
-      reasoningSteps,
+      steps.length ? steps : reasoningSteps,
       calls
         .filter((call) => call.id && call.name)
         .map((call) => ({
@@ -171,7 +165,7 @@ function useActivityTimeline(
           item: call,
         })),
     );
-  }, [calls, activities, reasoningLabel, reasoningDone]);
+  }, [calls, activities, steps, reasoningLabel, reasoningDone]);
   return { steps, timeline };
 }
 
@@ -219,35 +213,17 @@ function activityPhaseKind(
   return latestStep ? 'thinking' : 'complete';
 }
 
-function useThoughtsSync(
-  open: boolean,
-  entryKey: string,
-  panelTitle: string,
-  panelDurationLabel: string | undefined,
-  timelineContent: ReactElement,
-) {
-  useEffect(() => {
-    if (!open) return;
-    updateThoughts({
-      key: entryKey,
-      title: panelTitle,
-      durationLabel: panelDurationLabel,
-      content: timelineContent,
-    });
-  }, [open, entryKey, panelTitle, panelDurationLabel, timelineContent]);
-
-  useEffect(() => () => closeThoughtsIfKey(entryKey), [entryKey]);
-}
-
-/** The public summary is part of the transcript. Only tool history opens a panel. */
+/** Status and details are part of their own transcript turn. There is no overlay. */
 export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
-  const { activities, calls, activeTool, status, messageId } = props;
-  const id = useId();
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { activities, calls, activeTool, status } = props;
+  const bodyId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const [disclosure, setDisclosure] = useState<'closed' | 'open' | 'visited'>('closed');
   useLocaleRefresh();
   const { steps, timeline } = useActivityTimeline(activities, calls, props.publicSummary);
-  const summary = steps[steps.length - 1];
-  const expandable = calls.some((call) => call.id && call.name);
+  const hasSummary = steps.length > 0;
+  const expandable = timeline.length > 0;
+  const open = expandable && disclosure === 'open';
   const latestEntry = timeline[timeline.length - 1];
   const latestStep = latestEntry?.kind === 'step' ? latestEntry.step : undefined;
   const latestTool =
@@ -260,9 +236,9 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     live && (status?.phase === 'tool-running' || status?.phase === 'tool-awaiting');
   const headerTool = live ? (liveToolPhase ? activeTool : undefined) : latestTool;
   const working = live && status?.phase !== 'answering' && status?.phase !== 'tool-awaiting';
-  const waiting = working && status?.phase === 'waiting' && !summary && !expandable;
+  const waiting = working && status?.phase === 'waiting' && !expandable;
   const showLoadingFeedback = useLoadingFeedbackDelay(live);
-  const quiet = working && !summary && !expandable && !liveToolPhase && !showLoadingFeedback;
+  const quiet = working && !expandable && !liveToolPhase && !showLoadingFeedback;
   const startedAt =
     status?.phase === 'tool-running' ? runStartedAt(activeTool) : props.activityStartedAt || 0;
   const elapsedMs = useElapsed(startedAt, working);
@@ -272,7 +248,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     settledSeconds,
     working,
     headerTool,
-    Boolean(summary),
+    hasSummary,
     latestStep,
     latestTool,
   );
@@ -280,22 +256,10 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     <Icon name="thinking" size={16} className="activity-leading-glyph" />
   );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
-  const entryKey = `thoughts:${messageId || id}`;
-  const thoughtsState = useThoughtsPanel();
-  const open = thoughtsState.isOpen && thoughtsState.entry?.key === entryKey;
-
   const durationLabel =
     working && elapsedSec
       ? tf('think.rn.elapsed', '{sec}s', { sec: Math.max(1, Math.round(elapsedSec)) })
       : undefined;
-  const panelTitle = i18n('think.toolHistory', 'Tool activity');
-  const panelDurationLabel =
-    !live && settledSeconds > 0
-      ? tf('think.thoughtDuration', 'Thought for {sec}s', {
-          sec: Math.max(1, Math.round(settledSeconds)),
-        })
-      : durationLabel;
-
   const history = useMemo(
     () => (
       <>
@@ -327,13 +291,18 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     [history, working, liveToolPhase, label],
   );
 
-  useThoughtsSync(open, entryKey, panelTitle, panelDurationLabel, timelineContent);
-
-  if (!live && !expandable && !summary && !settledSeconds) return null;
+  if (!live && !expandable && !settledSeconds) return null;
 
   return (
     <div
-      ref={rootRef}
+      ref={root}
+      onKeyDown={(event) => {
+        if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDisclosure('visited');
+        root.current?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus({ preventScroll: true });
+      }}
       className={`rn-turn-activity${live ? ' is-live' : ''}${quiet ? ' turn-activity-quiet' : ''}`}
       data-turn-surface-part="activity"
       data-live={working ? 'true' : undefined}
@@ -361,34 +330,21 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           icon={headerIcon}
           iconWidth={16}
           fullWidth={false}
-          disclosureIcon={<Icon name="chevronRight" size={14} className="activity-chevron" />}
+          disclosureIcon={<Icon name="chevronDown" size={14} className="activity-chevron" />}
           expandable={expandable}
           open={open}
-          inlineBody={false}
-          ariaHasPopup={expandable ? 'dialog' : undefined}
-          onToggle={() => {
-            const trigger = rootRef.current?.querySelector<HTMLElement>(
-              '[data-testid="turn-activity-toggle"]',
-            );
-            toggleThoughtsPanel(
-              {
-                key: entryKey,
-                title: panelTitle,
-                durationLabel: panelDurationLabel,
-                content: timelineContent,
-              },
-              trigger,
-            );
-          }}
-          bodyId="thoughtsPanel"
-        />
-        {summary ? (
-          <p className="turn-public-summary" data-testid="turn-public-summary">
-            {summary.title ? <MathText text={summary.title} /> : null}
-            {summary.title && summary.summary ? <br /> : null}
-            {summary.summary ? <MathText text={summary.summary} /> : null}
-          </p>
-        ) : null}
+          inlineBody={expandable}
+          bodyClassName="activity-inline-body"
+          bodyInert={!open}
+          onToggle={() => setDisclosure((previous) => previous === 'open' ? 'visited' : 'open')}
+          bodyId={bodyId}
+        >
+          {disclosure === 'closed' ? null : (
+            <div className="activity-inline-timeline" data-testid="thinking-timeline">
+              {timelineContent}
+            </div>
+          )}
+        </ThinkingSurface>
       </WebUiTheme>
     </div>
   );

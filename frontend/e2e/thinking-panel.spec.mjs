@@ -124,8 +124,8 @@ test('task intent is not a public reasoning summary or an expandable card', asyn
     }),
   );
   await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
-  await expect(bubble.getByTestId('turn-public-summary')).toHaveCount(0);
-  await expect(page.locator('#thoughtsPanel')).toBeHidden();
+  await expect(bubble.locator('.activity-summary-step')).toHaveCount(0);
+  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"])')).toBeHidden();
   await page.evaluate(() =>
     window.__pushThinkingFrame('', {
       choices: [{ delta: { reasoning_content: 'another private thought' } }],
@@ -192,7 +192,7 @@ test('the running tool names itself on its row, and its detail opens inline', as
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  const detail = page.locator('#thoughtsPanel').getByTestId('tool-detail');
+  const detail = page.locator('.activity-inline-body:not([aria-hidden="true"])').getByTestId('tool-detail');
   await expect(detail.getByTestId('tool-source-title')).toHaveCount(0);
   await expect(detail.getByTestId('tool-source-host')).toHaveText(['example.test', 'broken.test']);
   await expect(detail.getByTestId('tool-source-monogram').first().locator('img')).toHaveAttribute(
@@ -283,7 +283,7 @@ test('parallel tools keep their order, DOM identity, and open details as later c
     ]),
   );
   await openActivity(bubble);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const first = toolRow(bubble, 'first-slow');
   await expect(first).toBeVisible();
   const handle = await first.elementHandle();
@@ -310,7 +310,7 @@ test('parallel tools keep their order, DOM identity, and open details as later c
   expect(
     await page.evaluate(
       (node) =>
-        node === document.querySelector('#thoughtsPanel .rn-tool-row[data-tcid="first-slow"]'),
+        node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]'),
       handle,
     ),
   ).toBe(true);
@@ -331,13 +331,13 @@ test('parallel tools keep their order, DOM identity, and open details as later c
   expect(
     await page.evaluate(
       (node) =>
-        node === document.querySelector('#thoughtsPanel .rn-tool-row[data-tcid="first-slow"]'),
+        node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="first-slow"]'),
       handle,
     ),
   ).toBe(true);
   expect(
     await page.evaluate(
-      (node) => node === document.querySelector('#thoughtsPanel [data-testid="tool-detail"]'),
+      (node) => node === document.querySelector('.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-detail"]'),
       detailHandle,
     ),
   ).toBe(true);
@@ -357,11 +357,11 @@ test('a task preview is not shown as a settled reasoning summary', async ({ page
   );
   await page.evaluate(() => window.__finishPlain());
   await expect(bubble).toContainText('A direct answer.');
-  await expect(bubble.getByTestId('turn-public-summary')).toHaveCount(0);
+  await expect(bubble.locator('.activity-summary-step')).toHaveCount(0);
   await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
 });
 
-test('a long public summary wraps without a separate disclosure', async ({ page }) => {
+test('a long public summary wraps in the answer’s disclosure', async ({ page }) => {
   const bubble = await startTurn(page);
   const text =
     'Comparing the assumptions across the official specifications and independently checking the numerical results';
@@ -370,10 +370,11 @@ test('a long public summary wraps without a separate disclosure', async ({ page 
       window.__pushThinkingFrame('turn_activity', { type: 'public_reasoning_summary', text }),
     text,
   );
-  await expect(bubble.getByTestId('turn-public-summary')).toHaveText(text);
-  await expect(bubble.getByTestId('turn-public-summary')).toBeVisible();
-  await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
-  await expect(page.locator('#thoughtsPanel')).toBeHidden();
+  const summary = bubble.locator('.activity-summary-step');
+  await expect(summary).toHaveCount(0);
+  const body = await openActivity(bubble);
+  await expect(body.locator('.activity-summary-step')).toHaveText(text);
+  await expect(body.locator('.activity-summary-step')).toBeVisible();
   await page.evaluate(() => window.__finishThinking());
 });
 
@@ -449,7 +450,7 @@ for (const theme of ['light', 'dark']) {
       const burstToggle = bubble.locator('[data-testid="turn-activity-toggle"]');
       await expect(burstToggle).toHaveAttribute('aria-expanded', 'false');
       await burstToggle.click();
-      const panel = page.locator('#thoughtsPanel');
+      const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
       await expect(panel).toBeVisible();
       await expect(panel.locator(TURN.row)).toHaveCount(3);
       await expect(bubble.locator(TURN.toggle)).toHaveCount(1);

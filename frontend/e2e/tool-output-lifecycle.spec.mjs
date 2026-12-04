@@ -177,7 +177,7 @@ test('a settled visualization beside visible tool activities stays on screen', a
 
   await expect(body.getByTestId('turn-activity-toggle')).toBeVisible();
   await body.getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator('.rn-tool-row')).toHaveCount(2);
   await expect(panel.getByTestId('tool-row-search-1')).toHaveAttribute('aria-expanded', 'false');
   await page.keyboard.press('Escape');
@@ -230,7 +230,7 @@ test('opening a mobile tool detail does not move or duplicate call outputs', asy
   await expect(body.locator('.exec-artifact')).toHaveCount(0);
 
   await body.getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const group = panel.getByTestId('tool-group-search-1');
   if (await group.count()) await group.click();
   await panel.locator('[data-testid="tool-row-search-1"]').click();
@@ -268,7 +268,7 @@ test('a generated image stays hidden until assistant prose references it', async
   ]);
 
   await body.getByTestId('turn-activity-toggle').click();
-  await expect(page.locator('#thoughtsPanel .rn-tool-row')).toHaveCount(2);
+  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(body.locator('.visualization-card')).toBeVisible();
   await expect(body.locator('.exec-artifact, .exec-artifact-image')).toHaveCount(0);
@@ -421,7 +421,7 @@ test('a visualization stays visible across the running → result transition', a
   // The activity disclosure is the only progress chrome until the server
   // accepts the UI. Never mount speculative attachments or error cards.
   await message.getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator('.rn-tool-row[data-tcid="viz-1"]')).toHaveAttribute(
     'data-state',
     'running',
@@ -480,7 +480,7 @@ test('expanding and collapsing a tool ten times never remounts its chart', async
   /* RN-2: a call opens its detail in place; repeated disclosure must not
      remount the chart that lives outside the row. */
   await body.getByTestId('turn-activity-toggle').click();
-  const summary = page.locator('#thoughtsPanel [data-testid="tool-row-search-1"]');
+  const summary = page.locator('.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-row-search-1"]');
   for (let i = 0; i < 10; i++) {
     await summary.click();
     await expect(summary).toHaveAttribute('aria-expanded', i % 2 === 0 ? 'true' : 'false');
@@ -512,7 +512,7 @@ test('history restore reuses the declarative host instead of mounting a second c
   ]);
 
   await body.getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator('.rn-tool-row[data-tcid="search-1"]')).toHaveAttribute(
     'data-state',
     'done',
@@ -780,7 +780,7 @@ test('a rejected visualization shows the tool error without mounting its input s
   };
   const body = await openAssistantFixture(page, [userMessage(), assistantMessage([rejected])]);
   await body.getByTestId('turn-activity-toggle').click();
-  await expect(page.locator('#thoughtsPanel .rn-tool-row[data-tcid="bad-viz"]')).toHaveAttribute(
+  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="bad-viz"]')).toHaveAttribute(
     'data-error',
     '1',
   );

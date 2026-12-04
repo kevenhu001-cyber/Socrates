@@ -1,69 +1,71 @@
 import { test, expect } from './_state-fixture.mjs';
 import { prepareChatWorkbench, WORKBENCH_VIEWPORTS } from './_chat-workbench.mjs';
-import { publishChatRuntime, setLang } from './_lib.mjs';
 
 for (const [name, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
-  test(`public reasoning stays inline before and after the answer (${name})`, async ({ page }) => {
+  test(`reasoning summary and tool execution expand inside the answer (${name})`, async ({ page }) => {
+    const summaryText = 'Checked the dates against the official sources.';
+    const answerText = 'The final date is June 12.';
+    const now = Date.now();
     await prepareChatWorkbench(page, {
       viewport,
       messages: [
+        { role: 'user', clientId: 'question', rawText: 'What was the final date?' },
         {
           clientId: 'summary-fixture',
           role: 'assistant',
-          type: 'streaming',
-          rawText: '<think>private scratch work</think>',
-          reasoningDurationSec: 6,
+          rawText: `<think>private scratch work</think>${answerText}`,
           turnRuntime: {
             activities: [
-              { id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: Date.now() - 5000 },
+              { id: 'private', kind: 'reasoning', phase: 'done', startedAt: now - 6000,
+                endedAt: now - 1000, text: 'private runtime data' },
+              { id: 'public', kind: 'reasoning_summary', phase: 'done', startedAt: now - 1000,
+                endedAt: now - 1000, text: summaryText },
             ],
             uiSurfaces: [],
           },
-          _activity: {
-            type: 'public_reasoning_summary',
-            text: '**Comparison**\n\nChecking both assumptions.',
-          },
-          _streamSettled: false,
+          toolCalls: [{
+            id: 'search', name: 'web_search', status: 'completed',
+            input: { query: 'official release date' },
+          }],
         },
       ],
     });
     const message = page.locator('[data-client-id="summary-fixture"]');
-    const summary = message.getByTestId('turn-public-summary');
-    await expect(message.getByTestId('turn-activity-label')).toHaveText('Thinking…');
-    await expect(summary).toHaveText(/Comparison\s*Checking both assumptions\./);
-    await expect(summary).toBeVisible();
-    await expect(summary).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(message.getByTestId('turn-activity-toggle')).toHaveCount(0);
-    await expect(page.locator('#thoughtsPanel')).toBeHidden();
-    await expect(message).not.toContainText('private scratch work');
-    await summary.evaluate((node) => { node.dataset.testIdentity = 'original'; });
-    await page.evaluate(() => {
-      const messages = window.__socratesTestState.session().messages.map((message) => ({
-        ...message,
-        type: 'assistant',
-        rawText: 'Here is the final comparison.',
-        _activity: { type: 'done', durationMs: 6000 },
-        turnRuntime: {
-          activities: [{
-            id: 'summary', kind: 'reasoning_summary', phase: 'done',
-            startedAt: 1000, endedAt: 7000, text: 'Checked the relevant sources.',
-          }],
-          uiSurfaces: [],
-        },
-        _streamSettled: true,
-      }));
-      window.__socratesTestState.patch({ session: { messages } });
-    });
-    await publishChatRuntime(page, { type: 'state-synced', reason: 'summary-complete' });
-    await expect(summary).toHaveText('Checked the relevant sources.');
-    await expect(summary).toHaveAttribute('data-test-identity', 'original');
-    const answer = message.getByText('Here is the final comparison.', { exact: true });
+    const activity = message.getByTestId('turn-activity-toggle');
+    const body = message.getByTestId('turn-activity-body');
+    const answer = message.getByText(answerText, { exact: true });
     await expect(answer).toBeVisible();
-    expect((await summary.boundingBox()).y).toBeLessThan((await answer.boundingBox()).y);
-    await expect(message.getByTestId('turn-activity-toggle')).toHaveCount(0);
-    await expect(message.getByTestId('turn-activity-indicator')).toHaveCount(0);
-    await setLang(page, 'zh');
-    await expect(message.getByTestId('turn-activity-label')).toHaveText('思考了 6 秒');
-    await page.screenshot({ path: `test-results/inline-thinking-summary-${encodeURIComponent(name)}.png`, animations: 'disabled' });
+    const before = await answer.boundingBox();
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(activity).not.toHaveAttribute('aria-haspopup', /.*/);
+    await expect(body).toBeHidden();
+    await expect(body.getByText(summaryText)).toHaveCount(0);
+    await expect(body.locator('[data-tcid="search"]')).toHaveCount(0);
+    expect(await activity.getAttribute('aria-controls')).toBe(await body.getAttribute('id'));
+
+    await activity.focus();
+    await page.keyboard.press('Enter');
+    await expect(activity).toHaveAttribute('aria-expanded', 'true');
+    await expect(body.getByText(summaryText, { exact: true })).toBeVisible();
+    await expect(body.locator('[data-tcid="search"]')).toBeVisible();
+    await expect(answer).toBeVisible();
+    await expect(message).not.toContainText('private scratch work');
+    await expect(message).not.toContainText('private runtime data');
+    await expect(page.locator('#thoughtsPanel, #thoughtsBackdrop')).toHaveCount(0);
+    const opened = await answer.boundingBox();
+    expect(opened.width).toBe(before.width);
+    expect((await body.boundingBox()).y).toBeLessThan(opened.y);
+    await activity.blur();
+    await page.screenshot({
+      path: `test-results/answer-folded-activity-${encodeURIComponent(name)}.png`,
+      animations: 'disabled',
+    });
+
+    await activity.focus();
+    await page.keyboard.press('Escape');
+    await expect(activity).toBeFocused();
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(body).toBeHidden();
+    await expect(answer).toBeVisible();
   });
 }

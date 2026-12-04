@@ -59,13 +59,12 @@ test('a large tool burst collapses to one summary and preserves individual detai
   });
 
   const turn = page.locator('.msg.assistant').last();
-  const thoughtsPanel = page.locator('#thoughtsPanel');
+  const thoughtsPanel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const activityToggle = turn.getByTestId('turn-activity-toggle');
   await expect(activityToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(thoughtsPanel).toBeHidden();
-  // After completion the collapsed line still names the last event, including
-  // a failure, rather than replacing it with an aggregate count.
-  await expect(turn.getByTestId('turn-activity-label')).toContainText('Search failed: batch-error');
+  // One failed search does not label the useful answer as failed.
+  await expect(turn.getByTestId('turn-activity-label')).toHaveText('View activity');
   await activityToggle.click();
   await expect(thoughtsPanel).toBeVisible();
 
@@ -75,6 +74,7 @@ test('a large tool burst collapses to one summary and preserves individual detai
   await expect(group).toContainText('4 actions');
   await expect(group).not.toContainText('failed');
   await expect(toolRow(turn, 'batch-error')).toHaveAttribute('data-state', 'error');
+  await expect(toolRow(turn, 'batch-error')).toContainText('Search failed: batch-error');
   await group.click();
 
   await expect(thoughtsPanel.locator('.rn-tool-row')).toHaveCount(5);

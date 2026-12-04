@@ -25,7 +25,7 @@ const message = {
 };
 
 for (const mobile of [false, true]) {
-  test(`activity disclosure stays borderless inline and opens Thoughts sheet/drawer (${mobile ? 'mobile' : 'desktop'})`, async ({
+  test(`activity disclosure stays borderless and opens inside the answer (${mobile ? 'mobile' : 'desktop'})`, async ({
     page,
   }) => {
     const errors = [];
@@ -41,12 +41,12 @@ for (const mobile of [false, true]) {
     const panel = thoughtsScope(page);
 
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
-    await expect(toggle).toHaveAttribute('aria-controls', 'thoughtsPanel');
-    await expect(label).toHaveText('Tool activity');
+    await expect(toggle).not.toHaveAttribute('aria-haspopup', /.*/);
+    await expect(page.locator(TURN.body)).toHaveAttribute('id', await toggle.getAttribute('aria-controls'));
+    await expect(label).toHaveText('Thought for 6s');
     await expect(toggle.locator('.activity-leading-glyph')).toBeVisible();
     await expect(toggle.getByTestId('tool-site-mark')).toHaveCount(0);
-    await expect(page.locator(TURN.body)).toHaveCount(0);
+    await expect(page.locator(TURN.body)).toBeHidden();
     await expect(panel).toBeHidden();
 
     // Borderless, backgroundless, content-hugging trigger with `>` beside text.
@@ -65,25 +65,9 @@ for (const mobile of [false, true]) {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(panel).toBeVisible();
-    await expect(panel.locator(TURN.thoughtsTitle)).toHaveText('Tool activity');
     await expect(toolRow(page, 'output-polish')).toBeVisible();
-
-    if (mobile) {
-      await expect(page.locator(TURN.thoughtsBackdrop)).toBeVisible();
-      await expect(panel.locator('.thoughts-sheet-handle')).toBeVisible();
-      const radius = await panel.evaluate((el) =>
-        parseFloat(getComputedStyle(el).borderTopLeftRadius),
-      );
-      expect(radius).toBeGreaterThanOrEqual(16);
-    } else {
-      await expect(page.locator('#appShell')).toHaveClass(/has-thoughts-open/);
-    }
-
-    await expect(page.getByTestId('turn-public-summary')).toContainText(
-      'Compared the original sources and checked the result.',
-    );
-    await expect(panel).not.toContainText('Compared the original sources');
-
+    await expect(panel).toContainText('Compared the original sources and checked the result.');
+    await expect(page.locator('#thoughtsPanel, #thoughtsBackdrop')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -172,8 +156,7 @@ for (const mobile of [false, true]) {
     }
 
     const panel = await openActivity(page);
-    await expect(page.getByTestId('turn-public-summary')).toContainText('整理今日 AI 圈热点新闻');
-    await expect(panel).not.toContainText('整理今日 AI 圈热点新闻');
+    await expect(panel).toContainText('整理今日 AI 圈热点新闻');
     const liveRow = toolRow(page, 'reference-search');
     await expect(liveRow.locator(TURN.spinner)).toHaveCount(1);
 
@@ -213,8 +196,7 @@ for (const mobile of [false, true]) {
 
     await expect(wrapper).not.toHaveAttribute('data-live', 'true');
     await expect(caption).not.toHaveAttribute('role', 'status');
-    await expect(caption).toHaveText('工具记录');
-    await expect(panel.locator('.thoughts-panel-duration')).toHaveText('思考了 6 秒');
+    await expect(caption).toHaveText('思考了 6 秒');
     await expect(liveRow.locator(TURN.spinner)).toHaveCount(0);
     await expect(liveRow.getByTestId('activity-source-preview')).toHaveCount(0);
 

@@ -192,7 +192,7 @@ test('streaming actions are absent and running tools own the activity surface', 
   await expect(message.locator('.rn-turn-activity.is-live')).toHaveCount(1);
   await expect(message.locator('.rn-turn-activity')).toHaveCount(1);
   const activityToggle = message.getByTestId('turn-activity-toggle');
-  const thoughtsPanel = page.locator('#thoughtsPanel');
+  const thoughtsPanel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(activityToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(thoughtsPanel).toBeHidden();
   // The collapsed header shows one current action without pushing transcript layout.
@@ -284,7 +284,7 @@ for (const [viewportName, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
     await expect(activity).toHaveAttribute('aria-expanded', 'false');
     await expect(message).toContainText('The verified source was enough to answer.');
     await activity.click();
-    const panel = page.locator('#thoughtsPanel');
+    const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
     await expect(panel.locator('[data-tcid="failed"][data-state="error"]')).toContainText(
       'Search failed',
     );
@@ -361,7 +361,7 @@ test('detail-free rows are static and native UI output is outside disclosure', a
   });
   await publishChatRuntime(page, { type: 'state-synced', reason: 'static-row-fixture' });
   await page.locator('#msgList .msg.assistant').last().getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator('.rn-tool-row[data-tcid="empty"]')).toHaveCount(1);
   await expect(panel.locator('[data-testid="tool-row-empty"][role="button"]')).toHaveCount(0);
 });
@@ -531,7 +531,7 @@ test('streamed observations and tool results are inspectable without exposing pr
   const toggle = message.getByTestId('turn-activity-toggle');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();
-  const thoughtsPanel = page.locator('#thoughtsPanel');
+  const thoughtsPanel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(thoughtsPanel.getByText('Reasoning finished')).toBeVisible();
   await expect(thoughtsPanel.locator('[data-tcid="search-1"]')).toBeVisible();
   await expect(message).not.toContainText('PRIVATE PROVIDER REASONING');

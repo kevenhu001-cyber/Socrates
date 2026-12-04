@@ -220,19 +220,11 @@
   }
 }
 
-/* ── Activity and public summary ────────────────────────────────────────────────
-   Flush-left inline trigger in the transcript; opening reveals the external
-   tool drawer (desktop) or sheet (mobile). Public summaries are plain
-   transcript text, never inside a disclosure or another surface. */
-.rn-turn-activity .turn-public-summary {
-  margin: 0 0 var(--ui-space-xs);
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-  line-height: var(--ui-line-height-relaxed);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+/* The activity is a disclosure inside the answer, not a card or overlay. */
+.rn-turn-activity .activity-inline-body {
+  padding-block-end: var(--ui-space-xs);
 }
-:is(.rn-turn-activity, .thoughts-timeline) .thinking-step-summary {
+.rn-turn-activity .thinking-step-summary {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
@@ -241,7 +233,7 @@
   overflow-wrap: anywhere;
 }
 
-:is(.rn-turn-activity, .thoughts-timeline) .thinking-step-summary {
+.rn-turn-activity .thinking-step-summary {
   max-height: none;
 }
 
@@ -412,10 +404,9 @@
 }
 .rn-turn-activity-toggle[aria-expanded='true'] .activity-chevron {
   color: var(--ui-text-primary);
-  transform: translateX(1px);
+  transform: rotate(180deg);
 }
-.thoughts-timeline,
-.activity-timeline {
+.activity-inline-timeline {
   --activity-step-gap: var(--ui-space-sm);
   --activity-glyph-size: 20px;
   --activity-step-height: var(--ui-control-sm);
@@ -433,10 +424,8 @@
 }
 .activity-summary-step,
 .activity-current-step,
-.thoughts-timeline > .rn-tool-row > .tool-run-trigger,
-.thoughts-timeline > .tool-run-group > .tool-run-group-trigger,
-.activity-timeline > .rn-tool-row > .tool-run-trigger,
-.activity-timeline > .tool-run-group > .tool-run-group-trigger {
+.activity-inline-timeline > .rn-tool-row > .tool-run-trigger,
+.activity-inline-timeline > .tool-run-group > .tool-run-group-trigger {
   align-items: start;
   box-sizing: border-box;
   min-height: var(--activity-step-height);
@@ -444,34 +433,28 @@
   line-height: var(--ui-line-height-relaxed);
   padding-block: max(0px, calc((var(--activity-step-height) - 1lh) / 2));
 }
-.thoughts-timeline > :is(.activity-summary-step, .activity-current-step) > svg,
-.activity-timeline > :is(.activity-summary-step, .activity-current-step) > svg {
+.activity-inline-timeline > :is(.activity-summary-step, .activity-current-step) > svg {
   align-self: start;
   justify-self: center;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.thoughts-timeline > .rn-tool-row > .tool-run-trigger > svg.activity-step-glyph,
-.thoughts-timeline > .tool-run-group > .tool-run-group-trigger > svg.activity-step-glyph,
-.activity-timeline > .rn-tool-row > .tool-run-trigger > svg.activity-step-glyph,
-.activity-timeline > .tool-run-group > .tool-run-group-trigger > svg.activity-step-glyph {
+.activity-inline-timeline > .rn-tool-row > .tool-run-trigger > svg.activity-step-glyph,
+.activity-inline-timeline > .tool-run-group > .tool-run-group-trigger > svg.activity-step-glyph {
   align-self: start;
   margin-inline: 2px;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.thoughts-timeline > .rn-tool-row > .tool-run-trigger > :first-child:not(svg),
-.thoughts-timeline > .tool-run-group > .tool-run-group-trigger > :first-child:not(svg),
-.activity-timeline > .rn-tool-row > .tool-run-trigger > :first-child:not(svg),
-.activity-timeline > .tool-run-group > .tool-run-group-trigger > :first-child:not(svg) {
+.activity-inline-timeline > .rn-tool-row > .tool-run-trigger > :first-child:not(svg),
+.activity-inline-timeline > .tool-run-group > .tool-run-group-trigger > :first-child:not(svg) {
   align-self: start;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.thoughts-timeline > .rn-tool-row > .tool-run-detail-body,
-.activity-timeline > .rn-tool-row > .tool-run-detail-body {
+.activity-inline-timeline > .rn-tool-row > .tool-run-detail-body {
   margin-inline-start: calc(var(--activity-glyph-size) + var(--ui-space-sm));
 }
 @media (max-width: 768px) {
   .rn-turn-activity,
-  .thoughts-timeline {
+  .activity-inline-timeline {
     --activity-step-height: var(--ui-control-touch);
   }
   .rn-turn-activity-toggle,

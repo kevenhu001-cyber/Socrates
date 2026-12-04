@@ -47,7 +47,7 @@ test('capture composer and tool UI at desktop and mobile breakpoints', async ({ 
   /* Reasoning and tool activity now live in one borderless disclosure trigger.
      Open the Thoughts panel before asserting the individual tool row. */
   await page.locator('.rn-turn-activity-toggle').first().click();
-  const thoughtsPanel = page.locator('#thoughtsPanel');
+  const thoughtsPanel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(thoughtsPanel).toBeVisible();
   const toolRow = thoughtsPanel.locator('.rn-tool-row[data-tcid="search-visual"]');
   await expect(toolRow).toBeVisible();

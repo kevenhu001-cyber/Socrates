@@ -316,7 +316,6 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           answerStarted={hasAnswerProse}
           activeTool={activeTool}
           calls={calls}
-          messageId={messageId}
         />
         {legacyHtml ? (
           <div
