@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { appRouteFixture } from './_appRouteFixture.js';
 import { listen } from './_http.js';
+import { redirectProviderFixture } from './_providerTransport.js';
 import { apiKeys, sessions, sessionPromptSnapshots } from '../src/db/schema/index.js';
 import { eq } from 'drizzle-orm';
 import { encrypt, encryptionKey } from '../src/lib/crypto.js';
@@ -17,6 +18,7 @@ import {
 
 const f = appRouteFixture();
 let upstream;
+let restoreTransport;
 const requests = [];
 async function ensureProvider() {
   if (upstream) return;
@@ -30,6 +32,10 @@ async function ensureProvider() {
     });
   });
   upstream = await listen(provider);
+  restoreTransport = redirectProviderFixture(
+    'https://api.openai.com/v1/chat/completions',
+    upstream.url + '/v1/chat/completions',
+  );
   await f.db.insert(apiKeys).values({
     userId: f.owner.id,
     label: 'snapshot-test-built-in',
@@ -43,6 +49,7 @@ async function ensureProvider() {
 }
 after(async () => {
   invalidateApiKeyCache();
+  restoreTransport?.();
   await getLlmDispatcher().close();
   await upstream?.close();
 });
@@ -71,7 +78,7 @@ async function ensureByokProvider(userId) {
   await f.db.insert(apiKeys).values({
     userId,
     label: 'snapshot-test-byok',
-    url: upstream.url + '/v1',
+    url: 'https://api.openai.com/v1',
     model: 'test-model',
     keyCiphertext: encrypt('not-a-real-key', encryptionKey()),
     isActive: true,
@@ -260,14 +267,13 @@ test('a built-in turn first never leaks the provider identity into a later BYOK 
   );
 });
 
-test('chat reports the selected custom provider’s endpoint rejection', async (t) => {
+test('chat reports the selected preset’s endpoint rejection', async (t) => {
   await ensureProvider();
   const calls = [];
   const app = express();
   app.use(express.json());
   app.post('/v1/chat/completions', (req, res) => {
     calls.push({
-      version: req.query['api-version'],
       auth: req.get('Authorization'),
       model: req.body.model,
       stream: req.body.stream,
@@ -275,13 +281,20 @@ test('chat reports the selected custom provider’s endpoint rejection', async (
     res.status(400).json({ error: { message: 'Request path cannot be relayed' } });
   });
   const custom = await listen(app);
-  t.after(() => custom.close());
+  const restore = redirectProviderFixture(
+    'https://api.deepseek.com/v1/chat/completions',
+    custom.url + '/v1/chat/completions',
+  );
+  t.after(async () => {
+    restore();
+    await custom.close();
+  });
   const [selected] = await f.db
     .insert(apiKeys)
     .values({
       userId: f.owner.id,
       label: 'explicit-custom-provider',
-      url: custom.url + '/v1/chat/completions/?api-version=diagnostic',
+      url: 'https://api.deepseek.com/v1',
       model: 'custom-model',
       keyCiphertext: encrypt('custom-fixture-key', encryptionKey()),
       isActive: false,
@@ -301,7 +314,6 @@ test('chat reports the selected custom provider’s endpoint rejection', async (
   assert.doesNotMatch(response.text, /Request path cannot be relayed/);
   assert.deepEqual(calls, [
     {
-      version: 'diagnostic',
       auth: 'Bearer custom-fixture-key',
       model: 'custom-model',
       stream: false,

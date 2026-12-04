@@ -1,8 +1,9 @@
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
-import type { ProviderCapabilities } from '@socrates/contracts';
+import type { ProviderCapabilities, ProviderPresetId } from '@socrates/contracts';
 
 export interface ChatProviderOption {
   id: string;
+  providerId?: ProviderPresetId | null;
   label?: string;
   model?: string;
   url?: string;

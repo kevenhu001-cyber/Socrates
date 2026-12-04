@@ -33,6 +33,7 @@ import { shutdownPubsub } from '../src/lib/pubsub.js';
 import router from '../src/routes/chat/chatTurns.js';
 import { errorHandler } from '../src/middleware/error.js';
 import { listen } from './_http.js';
+import { redirectProviderFixture } from './_providerTransport.js';
 
 const enabled = Boolean(process.env.DATABASE_URL);
 let db;
@@ -235,11 +236,15 @@ test(
       );
     });
     const upstream = await listen(provider);
+    const restoreTransport = redirectProviderFixture(
+      'https://api.openai.com/v1/chat/completions',
+      upstream.url + '/v1/chat/completions',
+    );
     try {
       await db.insert(apiKeys).values({
         userId,
         label: 'test',
-        url: upstream.url + '/v1',
+        url: 'https://api.openai.com/v1',
         model: 'test-model',
         keyCiphertext: encrypt('test-only', encryptionKey()),
         isActive: true,
@@ -270,6 +275,7 @@ test(
       );
       assert.equal(responses.filter((s) => s.includes('one response')).length, 1);
     } finally {
+      restoreTransport();
       await upstream.close();
     }
   },

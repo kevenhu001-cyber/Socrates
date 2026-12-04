@@ -2,7 +2,12 @@ import { apiFetch } from '../util/api/index.ts';
 import { showToast } from '../ui/toast.js';
 import { getCurrentUser } from '../app/lifecycle/index.ts';
 import { i18n } from '../ui/legacyI18n.ts';
-import type { ProviderCapabilities } from '@socrates/contracts';
+import {
+  findProviderPresetByUrl,
+  getProviderPreset,
+  type ProviderCapabilities,
+  type ProviderPresetId,
+} from '@socrates/contracts';
 import {
   getProviderConfigSnapshot,
   publishProviderConfig,
@@ -51,6 +56,7 @@ const BUILT_IN_ID = 'beagle-built-in';
 const BUILT_IN_BASE: ProviderConfig = Object.freeze({
   id: BUILT_IN_ID,
   label: 'Beagle',
+  providerId: null,
   url: '/api/minimax/v1',
   model: '',
   vision: true,
@@ -124,10 +130,14 @@ function normalizeInstantEncoding(raw: unknown): InstantEncoding | null {
 
 function normalizeProvider(row: Record<string, unknown>): ProviderConfig {
   const id = String(row.id || '');
+  const preset = row.providerId === undefined
+    ? findProviderPresetByUrl(row.url)
+    : getProviderPreset(row.providerId);
   return {
     id,
-    label: String(row.label || '').trim(),
-    url: String(row.url || ''),
+    label: String(row.label || preset?.label || '').trim(),
+    providerId: preset?.id ?? null,
+    url: preset?.baseUrl ?? '',
     model: String(row.model || '').trim(),
     vision: row.vision === true || row.isMultimodal === true,
     isBuiltIn: row.isBuiltIn === true || id === BUILT_IN_ID,
@@ -189,7 +199,7 @@ export async function refreshProviderConfig(): Promise<ProviderConfigSnapshot> {
     const lastId = loadLastActiveId();
     // Preserve selection precedence: local preference, server active row,
     // configured Beagle, then first user-configured provider.
-    const activeId = resolveActiveProviderId(lastId, customProviders, hasBuiltIn);
+    const activeId = resolveActiveProviderId(lastId, customProviders.filter(isProviderSelectable), hasBuiltIn);
 
     const providers = hasBuiltIn ? [builtIn, ...customProviders] : customProviders;
     credentialDrafts.clear();
@@ -221,7 +231,7 @@ export function updateProviderField(
 ): void {
   const state = getProviderConfigSnapshot();
   const provider = state.providers.find((item) => item.id === id);
-  if (!provider) return;
+  if (!provider?.providerId) return;
 
   if (field === 'key') {
     const key = String(value);
@@ -250,12 +260,18 @@ export function updateProviderField(
   if (field === 'key') clearProviderError(id, 'key');
 }
 
-export function addProvider(): string | null {
+export function isProviderSelectable(provider: ProviderConfig): boolean {
+  return provider.isBuiltIn || Boolean(provider.providerId && provider.hasKey && !provider.id.startsWith('new-'));
+}
+
+export function addProvider(providerId: ProviderPresetId): string | null {
+  const preset = getProviderPreset(providerId);
+  if (!preset) return null;
   const user = getCurrentUser() as { tier?: string } | null;
   const limits = window.TIER_KEY_LIMITS || {};
   const limit = limits[user?.tier || 'diophantus'] || 2;
   const current = getProviderConfigSnapshot();
-  const custom = current.providers.filter((provider) => !provider.isBuiltIn);
+  const custom = current.providers.filter((provider) => !provider.isBuiltIn && provider.providerId);
   if (custom.length >= limit) {
     showToast(
       toast('toast.providerLimit', 'API provider limit reached ({limit}) for your plan.', {
@@ -264,14 +280,15 @@ export function addProvider(): string | null {
     );
     return null;
   }
-  const id = `new-${Date.now().toString(36)}`;
+  const id = `new-${crypto.randomUUID()}`;
   publishProviderConfig({
     providers: [
       ...current.providers,
       {
         id,
-        label: '',
-        url: '',
+        label: preset.label,
+        providerId: preset.id,
+        url: preset.baseUrl,
         model: '',
         vision: false,
         isBuiltIn: false,
@@ -308,7 +325,7 @@ export async function removeProvider(id: string): Promise<boolean> {
 export async function setActiveProvider(id: string): Promise<void> {
   const state = getProviderConfigSnapshot();
   const previous = state.activeId;
-  if (!state.providers.some((provider) => provider.id === id)) return;
+  if (!state.providers.some((provider) => provider.id === id && isProviderSelectable(provider))) return;
   publishProviderConfig({ activeId: id });
   saveLastActiveId(id);
 
@@ -344,27 +361,16 @@ export async function setActiveProvider(id: string): Promise<void> {
   }
 }
 
-function validateUrl(value: string): string | null {
-  if (!value.trim()) return null;
-  if (!/^https?:\/\//i.test(value.trim())) return 'URL must start with http:// or https://';
-  try {
-    new URL(value.trim());
-    return null;
-  } catch {
-    return 'Invalid URL format';
-  }
-}
-
 function collectErrors(providers: readonly ProviderConfig[]): ProviderConfigErrors {
   const errors: ProviderConfigErrors = {};
   providers.forEach((provider) => {
     const providerErrors: Partial<Record<ProviderErrorField, string>> = {};
-    const urlError = validateUrl(provider.url);
-    if (urlError)
-      providerErrors.url = `${urlError} for "${provider.label || provider.model || provider.id}"`;
     const key = credentialDrafts.get(provider.id) || '';
-    if (key.trim() && key.trim().length < 8) {
-      providerErrors.key = `Key is too short (min 8 characters) for "${provider.label || provider.model || provider.id}"`;
+    if (!provider.model.trim()) {
+      providerErrors.model = i18n('provider.modelRequired', 'Enter a model ID.');
+    }
+    if ((key.trim() || provider.id.startsWith('new-')) && key.trim().length < 8) {
+      providerErrors.key = i18n('provider.keyTooShort', 'Enter an API key of at least 8 characters.');
     }
     if (Object.keys(providerErrors).length) errors[provider.id] = providerErrors;
   });
@@ -384,7 +390,7 @@ async function persistProvider(
       method: 'POST',
       body: {
         label: provider.label || '',
-        url: provider.url || '',
+        providerId: provider.providerId,
         key,
         model: provider.model || '',
         isMultimodal: provider.vision,
@@ -397,7 +403,6 @@ async function persistProvider(
   }
   const update: Record<string, unknown> = {
     label: provider.label,
-    url: provider.url,
     model: provider.model,
     isMultimodal: provider.vision,
     instantEncoding: provider.instantEncoding,
@@ -417,7 +422,7 @@ async function persistProvider(
 export async function saveProviderConfig(): Promise<ProviderSaveResult> {
   const state = getProviderConfigSnapshot();
   if (state.saving) return { savedIds: [], failedIds: [] };
-  const rows = state.providers.filter((provider) => !provider.isBuiltIn);
+  const rows = state.providers.filter((provider) => !provider.isBuiltIn && provider.providerId);
   if (!rows.length) {
     showToast(
       state.providers.some((provider) => provider.isBuiltIn)

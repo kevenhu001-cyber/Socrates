@@ -1,3 +1,5 @@
+import { findProviderPresetByUrl } from '@socrates/contracts';
+
 /** Build the one-time migration request from legacy browser storage. */
 export type MigrationReport = (
   error: unknown,
@@ -33,10 +35,11 @@ export function buildLegacyMigrationPayload(
       } | null;
       const providers = config && Array.isArray(config.providers) ? config.providers : [];
       const provider = providers.find((item) => item.id === config?.activeId) || providers[0];
-      if (provider && provider.key) {
+      const preset = findProviderPresetByUrl(provider?.url);
+      if (provider && provider.key && preset) {
         payload.localApi = {
           label: provider.label,
-          url: provider.url,
+          url: preset.baseUrl,
           model: provider.model,
           key: provider.key,
         };

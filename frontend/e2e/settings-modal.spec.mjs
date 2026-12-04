@@ -11,13 +11,15 @@ test.beforeEach(async ({ page }, testInfo) => {
   const hydrateSettings = testInfo.title.includes('restore server preferences');
   const apiKeys =
     testInfo.title.includes('provider activation failure') ||
+    testInfo.title.includes('retired provider') ||
     testInfo.title.includes('provider update patches existing')
       ? {
           providers: [
             {
               id: 'provider-one',
               label: 'First provider',
-              url: 'https://first.example.test/v1',
+              url: 'https://api.deepseek.com',
+              providerId: 'deepseek',
               model: 'first',
               hasKey: true,
               isActive: true,
@@ -25,11 +27,15 @@ test.beforeEach(async ({ page }, testInfo) => {
             {
               id: 'provider-two',
               label: 'Second provider',
-              url: 'https://second.example.test/v1',
+              url: 'https://openrouter.ai/api/v1',
+              providerId: 'openrouter',
               model: 'second',
               hasKey: true,
               isActive: false,
             },
+            ...(testInfo.title.includes('retired provider')
+              ? [{ id: 'retired', label: 'Retired connection', providerId: null, hasKey: true, isActive: true }]
+              : []),
           ],
         }
       : undefined;
@@ -833,6 +839,45 @@ async function editProvider(overlay, id) {
   await expect(overlay.locator(`#providerList .provider-row[data-id="${id}"]`)).toBeVisible();
 }
 
+async function addPreset(overlay, preset = 'deepseek') {
+  await overlay.locator('#addProviderBtn').click();
+  await overlay.locator(`#settings-provider-catalogue [data-preset="${preset}"]`).click();
+}
+
+test('preset provider catalogue searches and displays real brand marks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overlay = await openModelsPane(page);
+  await overlay.locator('#addProviderBtn').click();
+  const directory = overlay.locator('#settings-provider-catalogue');
+  expect(await directory.locator('[data-preset]').count()).toBeGreaterThanOrEqual(15);
+  for (const brand of ['deepseek', 'openrouter', 'openai']) {
+    const mark = directory.locator(`[data-preset="${brand}"] img`);
+    await expect(mark).toHaveAttribute('data-provider-mark', brand);
+    await expect.poll(() => mark.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+  const search = directory.getByRole('searchbox', { name: 'Search providers' });
+  await expect(search).toBeFocused();
+  await search.fill('openrouter');
+  await expect(directory.locator('[data-preset]')).toHaveCount(1);
+  await search.press('Escape');
+  await expect(directory).toBeHidden();
+  await expect(overlay.locator('#addProviderBtn')).toBeFocused();
+  await addPreset(overlay, 'openrouter');
+  const editor = overlay.locator('.provider-row[data-id^="new-"]');
+  await expect(editor.locator('[data-provider-mark="openrouter"]')).toBeVisible();
+  await expect(editor.locator('input[data-field="url"]')).toHaveCount(0);
+});
+
+test('retired provider remains removable but cannot be edited or activated', async ({ page }) => {
+  const overlay = await openModelsPane(page);
+  await editProvider(overlay, 'retired');
+  const row = overlay.locator('.provider-row[data-id="retired"]');
+  await expect(row).toContainText('This endpoint is no longer supported.');
+  await expect(row.locator('input, [role="radio"]')).toHaveCount(0);
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test('React-owned provider rows stay synchronized with provider configuration', async ({
   page,
 }) => {
@@ -843,10 +888,10 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   await expect(builtInRow).toBeVisible();
 
   // The provider service adds a typed store entry; React paints the new editable row.
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const firstNewRow = overlay.locator('#providerList .provider-row[data-id^="new-"]').first();
   await expect(firstNewRow).toBeVisible();
-  await expect(firstNewRow.locator('input[data-field="label"]')).toHaveValue('');
+  await expect(firstNewRow.locator('input[data-field="label"]')).toHaveValue('DeepSeek');
   await expect(firstNewRow.locator('input[data-field="label"]')).toBeFocused();
   const firstProviderId = await firstNewRow.getAttribute('data-id');
   const firstProviderRow = overlay.locator(
@@ -862,12 +907,11 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   expect(await page.evaluate(() => 'renderProviderList' in window)).toBe(false);
 
   // Second add: appends another row (custom rows grow 1 -> 2).
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   await expect(overlay.locator('#providerList .provider-row[data-id^="new-"]')).toHaveCount(2);
   await editProvider(overlay, firstProviderId);
 
-  await firstProviderRow.locator('.provider-active-btn').click();
-  await expect(firstProviderRow).toHaveClass(/active/);
+  await expect(firstProviderRow.locator('.provider-active-btn')).toHaveCount(0);
   await firstProviderRow.locator('.provider-del').click();
   await expect(firstProviderRow).toHaveCount(0);
 });
@@ -877,13 +921,13 @@ test('provider navigation keeps drafts and adapts from desktop rail to mobile ta
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const overlay = await openModelsPane(page);
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const first = overlay.locator('#providerList .provider-row[data-id^="new-"]').first();
   const firstId = await first.getAttribute('data-id');
   await first.locator('input[data-field="label"]').fill('Draft A');
   await first.locator('input[data-field="key"]').fill('unsaved-key-a');
 
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const second = overlay.locator('#providerList .provider-row[data-id^="new-"]').last();
   const secondId = await second.getAttribute('data-id');
   await second.locator('input[data-field="label"]').fill('Draft B');
@@ -914,10 +958,10 @@ test('provider navigation keeps drafts and adapts from desktop rail to mobile ta
 
 test('provider save submits the configured fields and secret to the API', async ({ page }) => {
   const overlay = await openModelsPane(page);
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const row = overlay.locator('#providerList .provider-row[data-id^="new-"]').first();
   await row.locator('input[data-field="label"]').fill('Saved provider');
-  await row.locator('input[data-field="url"]').fill('https://models.example.test/v1');
+  await expect(row.locator('input[data-field="url"]')).toHaveCount(0);
   await row.locator('input[data-field="model"]').fill('model-v1');
   await row.locator('input[data-field="key"]').fill('secret-value-123');
   const requestPromise = page.waitForRequest(
@@ -927,10 +971,11 @@ test('provider save submits the configured fields and secret to the API', async 
   const request = await requestPromise;
   expect(request.postDataJSON()).toMatchObject({
     label: 'Saved provider',
-    url: 'https://models.example.test/v1',
+    providerId: 'deepseek',
     model: 'model-v1',
     key: 'secret-value-123',
   });
+  expect(request.postDataJSON()).not.toHaveProperty('url');
   await expect
     .poll(() => page.evaluate(() => 'apiConfig' in window || 'renderProviderList' in window))
     .toBe(false);
@@ -957,23 +1002,27 @@ test('provider update patches existing fields and a replacement key', async ({ p
 
   await overlay.locator('#saveSettingsBtn').click();
 
-  expect((await patch).postDataJSON()).toMatchObject({
+  const payload = (await patch).postDataJSON();
+  expect(payload).toMatchObject({
     label: 'Updated provider',
     model: 'updated-model',
     key: 'replacement-secret-123',
   });
+  expect(payload).not.toHaveProperty('url');
+  expect(payload).not.toHaveProperty('providerId');
   await expect(row.locator('input[data-field="label"]')).toHaveValue('Updated provider');
 });
 
 test('provider validation errors render from React-owned state', async ({ page }) => {
   const overlay = await openModelsPane(page);
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const row = overlay.locator('#providerList .provider-row[data-id^="new-"]').first();
   await expect(row).toBeVisible();
-  await row.locator('input[data-field="url"]').fill('ftp://example.test');
+  await row.locator('input[data-field="model"]').fill('deepseek-chat');
+  await row.locator('input[data-field="key"]').fill('short');
   await overlay.locator('#saveSettingsBtn').click();
   await expect(row.locator('[data-slot="field-error"]')).toContainText(
-    'URL must start with http:// or https://',
+    'Enter an API key of at least 8 characters.',
   );
 });
 
@@ -1006,8 +1055,8 @@ test('provider save keeps successful rows when another provider request fails', 
   page,
 }) => {
   const overlay = await openModelsPane(page);
-  await overlay.locator('#addProviderBtn').click();
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
+  await addPreset(overlay);
   const rows = overlay.locator('#providerList .provider-row[data-id^="new-"]');
   await expect(rows).toHaveCount(2);
   for (const [index, label] of ['Saved row', 'Failed row'].entries()) {
@@ -1015,9 +1064,6 @@ test('provider save keeps successful rows when another provider request fails', 
     const id = await row.getAttribute('data-id');
     await editProvider(overlay, id);
     await row.locator('input[data-field="label"]').fill(label);
-    await row
-      .locator('input[data-field="url"]')
-      .fill(`https://${index ? 'failed' : 'saved'}.example.test/v1`);
     await row.locator('input[data-field="model"]').fill(`model-${index}`);
     await row.locator('input[data-field="key"]').fill(`secret-value-${index}-123`);
   }
@@ -1060,7 +1106,7 @@ test('settings mounts only visited categories and preserves provider drafts acro
   await expect(overlay.locator('.settings-pane h2')).toHaveText('General');
   await expect(overlay.locator('#providerList')).toHaveCount(0);
   await overlay.locator('[data-section="models"]').click();
-  await overlay.locator('#addProviderBtn').click();
+  await addPreset(overlay);
   const draft = overlay.locator('.provider-row[data-id^="new-"] input[data-field="label"]').first();
   await draft.fill('Keep this draft');
   await overlay.locator('[data-section="general"]').click();

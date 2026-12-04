@@ -28,11 +28,13 @@ import { encrypt, encryptionKey } from '../src/lib/crypto.js';
 import { getLlmDispatcher } from '../src/services/core/llm/dispatcher.js';
 import { shutdownPubsub } from '../src/lib/pubsub.js';
 import { listen } from './_http.js';
+import { redirectProviderFixture } from './_providerTransport.js';
 
 const enabled = Boolean(process.env.DATABASE_URL);
 let db;
 let userId;
 let upstream;
+let restoreTransport;
 let calls = 0;
 let providerHook = null;
 before(async () => {
@@ -57,10 +59,14 @@ before(async () => {
     });
   });
   upstream = await listen(provider);
+  restoreTransport = redirectProviderFixture(
+    'https://api.openai.com/v1/chat/completions',
+    upstream.url + '/v1/chat/completions',
+  );
   await db.insert(apiKeys).values({
     userId,
     label: 'test',
-    url: upstream.url + '/v1',
+    url: 'https://api.openai.com/v1',
     model: 'test-model',
     keyCiphertext: encrypt('test-only', encryptionKey()),
     isActive: true,
@@ -69,6 +75,7 @@ before(async () => {
 after(async () => {
   if (!enabled) return;
   providerHook = null;
+  restoreTransport?.();
   await getLlmDispatcher().close();
   await upstream?.close();
   if (userId) await db.delete(users).where(eq(users.id, userId));
