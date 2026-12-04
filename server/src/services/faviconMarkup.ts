@@ -77,11 +77,8 @@ const safePaint = /^(?:url\(#[\w.:-]+\)|#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d\
 
 export function safeSvgIcon(bytes: Buffer): Buffer | null {
   const text = bytes.toString('utf8');
-  if (
-    !/^\s*(?:<\?xml[^?]*\?>\s*)?(?:<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/.test(text) ||
-    /<!DOCTYPE|<!ENTITY/i.test(text)
-  )
-    return null;
+  // Quick linear prefilter only. The XML parser below decides what the root is.
+  if (!/<svg(?:\s|>)/.test(text) || /<!DOCTYPE|<!ENTITY/i.test(text)) return null;
   const document = parser.parseFromString(text, 'image/svg+xml');
   const root = document.documentElement;
   if (root.localName !== 'svg' || root.namespaceURI !== SVG_NS) return null;
