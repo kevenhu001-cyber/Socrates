@@ -15,7 +15,9 @@ import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
 import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { ThinkingSpark } from './ThinkingSpark';
-import { ToolRunRow } from './ToolRunRow';
+import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
+import { publicSearchLabel, ToolRunRow } from './ToolRunRow';
+import { publicToolDetailOf } from './publicToolDetail';
 import { ToolRunGroupRow } from './ToolRunGroupRow';
 import { ToolRunDisclosureBody } from './ToolRunDisclosure';
 import { useElapsed } from './useElapsed';
@@ -41,9 +43,12 @@ export interface TurnActivitySurfaceProps {
   onInspect?: () => void;
 }
 
-function SummaryStep({ step }: { step: ThinkingStep }) {
+export function SummaryStep({ step, inline = false }: { step: ThinkingStep; inline?: boolean }) {
   return (
-    <div className="activity-summary-step" data-testid="thinking-step">
+    <div
+      className={`activity-summary-step${inline ? ' inline-public-summary' : ''}`}
+      data-testid="thinking-step"
+    >
       <Icon name="thinking" size={16} className="activity-step-glyph" />
       <div className="activity-summary-copy">
         {step.title ? (
@@ -72,10 +77,17 @@ function activityLabel(
   latestTool?: ToolCallRecord,
 ) {
   if (props.isLive) {
-    if (props.status?.phase === 'thinking' && hasSummary && latestStep?.title?.trim()) {
+    if (
+      !props.statusOnly &&
+      props.status?.phase === 'thinking' &&
+      hasSummary &&
+      latestStep?.title?.trim()
+    ) {
       return clip(latestStep.title.trim(), 72);
     }
-    return props.statusLabel || props.status?.label || i18n('think.thinking', 'Thinking…');
+    return props.statusOnly && props.status?.phase === 'thinking'
+      ? i18n('think.thinking', 'Thinking…')
+      : props.statusLabel || props.status?.label || i18n('think.thinking', 'Thinking…');
   }
   if (settledSeconds) {
     return tf('think.thoughtDuration', 'Thought for {sec}s', {
@@ -192,6 +204,12 @@ function buildSurfaceCaption(
   latestStep?: ThinkingStep,
   latestTool?: ToolCallRecord,
 ) {
+  const view = headerTool ? toolRunView(headerTool) : undefined;
+  const searchLabel =
+    headerTool && view && working
+      ? publicSearchLabel(headerTool, view.state, publicToolDetailOf(view, headerTool))
+      : '';
+  if (searchLabel) return { label: searchLabel, labelContent: undefined };
   const liveParts = working ? liveToolParts(headerTool) : null;
   if (!liveParts) {
     return {
@@ -266,8 +284,11 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     latestStep,
     latestTool,
   );
+  const headerSites = liveToolPhase ? toolActivitySites(headerTool) : [];
   const headerIcon =
-    working || props.compactArchive ? undefined : (
+    headerTool && liveToolPhase ? (
+      <ToolActivityIcon name={headerTool.name} sites={headerSites} />
+    ) : working || props.compactArchive ? undefined : (
       <Icon name="thinking" size={16} className="activity-leading-glyph" />
     );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
@@ -345,7 +366,9 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
             ) : undefined
           }
           icon={headerIcon}
-          iconWidth={16}
+          iconWidth={
+            headerSites.length > 1 ? headerSites.length * 16 + (headerSites.length - 1) * 2 : 16
+          }
           fullWidth={false}
           disclosureIcon={
             <Icon

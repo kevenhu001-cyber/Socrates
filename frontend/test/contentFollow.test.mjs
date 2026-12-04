@@ -6,6 +6,10 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   const previousAway = uiStore.getState()._userScrolledAway;
   dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: away });
   const frames = [];
+  let frameClock = 0;
+  const previousNow = Date.now;
+  const epoch = previousNow();
+  Date.now = () => epoch + frameClock;
   const observers = [];
   const scrollListeners = new Set();
   const previous = {
@@ -91,6 +95,7 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   globalThis.window = {};
 
   function restore() {
+    Date.now = previousNow;
     dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: previousAway });
     for (const key of Object.keys(previous)) {
       if (previous[key] === undefined) delete globalThis[key];
@@ -100,9 +105,12 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   /* Frame timestamps must advance: the content-follow animation keeps a
      ~300 ms idle window after reaching the bottom before it settles, so a
      constant timestamp would keep scheduling frames forever. */
-  let frameClock = 0;
   function flushFrames() {
-    while (frames.length) frames.shift()((frameClock += 16));
+    let count = 0;
+    while (frames.length) {
+      assert.ok(++count < 250, 'content follow settles within four simulated seconds');
+      frames.shift()((frameClock += 16));
+    }
   }
   function fireGrowth({ grow = true, scrollBeforeResize = false, amount = 20, flush = true } = {}) {
     const messageObserver = observers.find((observer) => observer.targets.includes(message));
@@ -133,9 +141,10 @@ test('ResizeObserver follows a pinned reader when the newest message grows witho
     const dispose = initChatComposerReserve({ list: h.list });
     try {
       h.fireGrowth({ flush: false });
-      h.frames.shift()(16);
-      assert.equal(h.list.scrollTop, 420, 'settled content reaches the true bottom in one frame');
-      assert.equal(h.frames.length, 0, 'a settled reflow does not start a glide');
+      assert.equal(h.list.scrollTop, 400, 'growth does not immediately jump the viewport');
+      h.flushFrames();
+      assert.equal(h.list.scrollTop, 420, 'the damped follow reaches the true bottom');
+      assert.equal(h.frames.length, 0, 'the follow settles without a polling loop');
     } finally {
       dispose();
     }
@@ -243,6 +252,7 @@ test('a first bottom scroll delivered after viewport shrink retains the pre-resi
       // pinned in the old 600px viewport, not in the new 412px viewport yet.
       h.fireScroll();
       h.fireComposerResize();
+      h.flushFrames();
       assert.equal(h.list.scrollHeight - h.list.scrollTop - h.list.clientHeight, 0);
     } finally {
       dispose();
@@ -265,6 +275,7 @@ test('a viewport shrink overlapping a genuine upward scroll never restores the b
           const readingTop = h.list.scrollTop;
           h.fireScroll();
           h.fireComposerResize();
+          h.flushFrames();
           assert.equal(h.list.scrollTop, readingTop);
         } finally {
           dispose();
@@ -301,6 +312,7 @@ test('a composer shrink re-pins a reader whose transcript height settled after t
       h.list.clientHeight -= 188;
       h.fireScroll();
       h.fireComposerResize();
+      h.flushFrames();
       assert.equal(
         h.list.scrollHeight - h.list.scrollTop - h.list.clientHeight,
         0,
@@ -337,6 +349,7 @@ test('a composer shrink re-pins a reader even when a later sample replaced the p
          shared metrics no longer carry the pre-shrink viewport height. */
       h.fireGrowth({ grow: false });
       h.fireComposerResize();
+      h.flushFrames();
       assert.equal(
         h.list.scrollHeight - h.list.scrollTop - h.list.clientHeight,
         0,
@@ -361,6 +374,7 @@ test('a downward scroll that was not pinned before viewport shrink keeps its rea
       h.list.clientHeight -= 188;
       h.fireScroll();
       h.fireComposerResize();
+      h.flushFrames();
       assert.equal(h.list.scrollTop, 200);
       // The old geometry is only for this observer delivery. It must not
       // survive and make a later history position look like the old bottom.
@@ -368,6 +382,7 @@ test('a downward scroll that was not pinned before viewport shrink keeps its rea
       h.list.clientHeight -= 20;
       h.fireScroll();
       h.fireComposerResize();
+      h.flushFrames();
       assert.equal(h.list.scrollTop, 400);
     } finally {
       dispose();

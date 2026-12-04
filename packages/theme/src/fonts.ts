@@ -32,7 +32,8 @@ export const CJK_FONT_FAMILY = {
 export type FontWeight = keyof typeof FONT_FAMILY;
 
 /** The web adapter registers the bundled faces with their real weights. */
-export const WEB_FONT_FAMILY = '"Geist Sans", "Noto Sans SC", sans-serif';
+export const WEB_FONT_FAMILY =
+  '"Inter", "PingFang SC Web", "PingFang SC", "Noto Sans SC", sans-serif';
 const WEB_FONT_WEIGHT: Readonly<Record<FontWeight, '400' | '500' | '600' | '700'>> = {
   regular: '400',
   medium: '500',

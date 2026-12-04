@@ -138,7 +138,7 @@ function bindModalTabTrap(overlay: HTMLElement) {
   );
 }
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener(
     'keydown',
     function (e) {

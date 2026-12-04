@@ -1006,7 +1006,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   .app-shell .sidebar-footer .sidebar-footer-actions {
     display: flex;
     align-items: center;
-    gap: 0;
+    gap: var(--ui-space-xs);
   }
 
   /* 图1 closes the drawer on a single full-width blue
@@ -1896,9 +1896,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   gap: var(--ui-space-xs);
   box-sizing: border-box;
   width: 100%;
-  min-height: 32px;
+  height: 28px;
+  min-height: 28px;
   margin: 0;
-  padding: 6px 10px;
+  padding: 4px 10px;
   border: 0;
   border-radius: var(--ui-radius-row);
   background: transparent;
@@ -1937,7 +1938,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 /* Groups are three scans of the rail, so their shelves need a little air
    between them; the row rhythm inside a group stays tight. */
 .app-shell .sidebar-nav-group + .sidebar-nav-group {
-  margin-top: var(--ui-space-xxs);
+  margin-top: var(--ui-space-xs);
 }
 .app-shell .sidebar-nav-group-label:focus-visible {
   outline: none;

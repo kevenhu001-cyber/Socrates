@@ -228,16 +228,13 @@
 .rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
   animation-play-state: paused;
 }
-.rn-turn-activity .thinking-step-summary {
+:is(.rn-turn-activity, .inline-public-summary) .thinking-step-summary {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
   line-height: var(--ui-line-height-relaxed);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.rn-turn-activity .thinking-step-summary {
   max-height: none;
 }
 
@@ -554,4 +551,24 @@
     opacity: 0.35;
     transform: scale(0.82);
   }
+}
+
+/* Public progress summaries can sit directly in the mobile reading flow.
+   They remain quieter than assistant prose and use the Socrates step scale. */
+.activity-summary-step.inline-public-summary {
+  --activity-glyph-size: 18px;
+  --activity-step-height: var(--ui-control-sm);
+  margin-block: var(--ui-space-xs);
+  padding-block: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+}
+.inline-public-summary .activity-summary-title {
+  color: var(--ui-text-secondary);
+}
+.inline-public-summary > .activity-step-glyph {
+  align-self: start;
+  margin-block-start: max(0px, calc((1lh - 16px) / 2));
+}
+.inline-public-summary + .tool-run-prose {
+  margin-block-start: var(--ui-space-sm);
 }

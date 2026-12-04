@@ -4,7 +4,7 @@
  * shell (`frontend/src/styles/foundations/tokens.generated.css`).
  *
  * Direction (RN-1): white canvas, pale grey fills, hairline borders, pill
- * buttons, rounded cards, Geist + Noto Sans SC. Blue actions and teal
+ * buttons, rounded cards, Inter + native CJK / Noto Sans SC. Blue actions and teal
  * identity accents sit on neutral surfaces; no dotted decoration.
  *
  * This file is the single source: `scripts/gen-ui-tokens.mjs` reads the
@@ -137,10 +137,10 @@ export const uiColorsCssVars: UiColors = Object.freeze(
   ) as unknown as UiColors,
 );
 
-/** Font stacks. Bundled fonts only: Geist Sans for Latin/UI and Noto Sans SC for Chinese. */
+/** Font stacks. Inter for Latin; deployable PingFang SC, then local PingFang and bundled Noto. */
 export const uiFont = {
-  sans: '"Geist Sans", "Noto Sans SC", sans-serif',
-  mono: '"Geist Mono", "Noto Sans SC", monospace',
+  sans: '"Inter", "PingFang SC Web", "PingFang SC", "Noto Sans SC", sans-serif',
+  mono: '"Geist Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace',
 } as const;
 
 export interface UiTypeStep {

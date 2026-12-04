@@ -33,7 +33,7 @@ export function useCopyFeedback(write: () => Promise<boolean>, scope?: string) {
     try {
       copied = await write();
     } catch {
-      // A denied clipboard write is a normal recoverable state.
+      /* empty-catch: intentional — a denied clipboard write is a normal recoverable UI state */
     }
     if (generation.current !== attempt) return;
     pending.current = false;

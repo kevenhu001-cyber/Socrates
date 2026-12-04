@@ -317,3 +317,38 @@ test('an inspected phone activity retains the disclosure and its rows through pr
     Object.assign(globalThis, previous);
   }
 });
+
+test('live public summaries use a known next tool anchor, otherwise stay at the tail', async () => {
+  const { publicInlineSummaryPlacements } =
+    await import('../src/react/tool-run/publicInlineSummaryPlacements.ts');
+  const call = (id) => ({ kind: 'tool', call: { id, name: 'web_search' } });
+  const activities = [
+    { id: 'private', kind: 'reasoning', startedAt: 1, text: 'PRIVATE' },
+    { id: 'before', kind: 'reasoning_summary', startedAt: 2, text: 'Planning search.' },
+    { id: 't1', kind: 'tool', toolCallId: 'first', startedAt: 3 },
+    { id: 'after', kind: 'reasoning_summary', startedAt: 4, text: 'Comparing sources.' },
+    { id: 't2', kind: 'tool', toolCallId: 'second', startedAt: 5 },
+    { id: 'tail', kind: 'reasoning_summary', startedAt: 6, text: 'Checking conclusions.' },
+  ];
+  const placement = publicInlineSummaryPlacements(activities, 'ignored fallback', [
+    call('first'),
+    call('second'),
+    call('unknown'),
+  ]);
+  assert.deepEqual(
+    [...placement.beforeTool].map(([id, steps]) => [id, steps.map((s) => s.id)]),
+    [
+      ['first', ['before']],
+      ['second', ['after']],
+    ],
+  );
+  assert.deepEqual(
+    placement.tail.map((s) => s.id),
+    ['tail'],
+  );
+  const deferred = publicInlineSummaryPlacements(activities, undefined, [call('first')]);
+  assert.deepEqual(
+    deferred.tail.map((s) => s.id),
+    ['after', 'tail'],
+  );
+});

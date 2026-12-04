@@ -7,7 +7,7 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
  *
  * The text in the DOM was already full width — the model is told to use
  * ，。！？ and the client normalizes anything else — but the first family in
- * the font stack (Geist Sans) carries narrow, Latin-proportioned glyphs for
+ * the font stack (Inter) carries narrow, Latin-proportioned glyphs for
  * U+3000-303F and U+FF00-FFEF. The browser painted those code points with
  * Geist, so a Chinese sentence read as English punctuation on screen even
  * though every character was U+FF0C / U+FF01 / U+FF1F.
@@ -24,7 +24,7 @@ test('Chinese punctuation renders full width instead of Latin metrics', async ({
     // Load the faces explicitly: on a machine without a CJK system font the
     // fallback metrics would otherwise decide the measurement.
     await document.fonts.load('32px "Noto Sans SC"', '，。！？；：（）、助');
-    await document.fonts.load('32px "Geist Sans"', 'A');
+    await document.fonts.load('32px "Inter"', 'A');
     const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-size:32px;';
     probe.style.fontFamily = getComputedStyle(document.body).fontFamily;

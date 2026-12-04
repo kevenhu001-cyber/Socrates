@@ -49,11 +49,13 @@ export function ModelsSettingsPane({
             className="settings-model-summary"
             leading={
               <span className="settings-model-mark">
-                <ProviderMark providerId={active.providerId} size={20} />
+                <ProviderMark providerId={active.providerId} size={20} isBuiltIn={active.isBuiltIn} />
               </span>
             }
             title={active.label || active.model}
-            description={label('当前模型', 'Active model')}
+            description={
+              active.label && active.model !== active.label ? active.model : undefined
+            }
             trailing={<Icon name="check" size={18} className="ui-group-row-check" />}
           />
         </SettingsSection>
@@ -88,7 +90,7 @@ export function ModelsSettingsPane({
       {externalApiOn && builtIn && !builtIn.isActive ? (
         <div className="settings-built-in-action">
           <Button variant="outline" onClick={() => providerState.onSetActive(builtIn.id)}>
-            <ProviderMark providerId={builtIn.providerId} size={16} />
+            <ProviderMark providerId={builtIn.providerId} size={16} isBuiltIn={builtIn.isBuiltIn} />
             {label('切换到内置模型', 'Switch to built-in model')}
           </Button>
         </div>

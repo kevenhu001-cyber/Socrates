@@ -322,8 +322,8 @@ test('Page Kit and menu component own their shared base presentation', async () 
     assert.ok(!pages.split('\n').includes(selector), `Duplicate desktop base: ${selector}`);
   }
   assert.match(menu, /\.chat-config-pop\s*\{/);
-  assert.match(menu, /\.chat-config-row\s*\{/);
-  assert.doesNotMatch(overlays, /\.chat-config-pop\s*\{|\.chat-config-row\s*\{/);
+  assert.match(menu, /\.chat-config-model-row\s*\{/);
+  assert.doesNotMatch(overlays, /\.chat-config-pop\s*\{|\.chat-config-model-row\s*\{/);
 });
 
 test('formula scrolling uses canonical theme tokens and one geometry owner', async () => {

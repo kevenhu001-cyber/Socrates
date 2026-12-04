@@ -1,0 +1,25 @@
+/* Optional licensed Web fonts. Loaded only when the complete set is provisioned. */
+@font-face {
+  font-family: 'PingFang SC Web';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./pingfang-sc/regular.woff2') format('woff2');
+  unicode-range: U+2E80-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE10-FE6F, U+FF00-FFEF, U+20000-323AF;
+}
+@font-face {
+  font-family: 'PingFang SC Web';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./pingfang-sc/medium.woff2') format('woff2');
+  unicode-range: U+2E80-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE10-FE6F, U+FF00-FFEF, U+20000-323AF;
+}
+@font-face {
+  font-family: 'PingFang SC Web';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./pingfang-sc/semibold.woff2') format('woff2');
+  unicode-range: U+2E80-303F, U+3100-312F, U+31A0-31BF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE10-FE6F, U+FF00-FFEF, U+20000-323AF;
+}

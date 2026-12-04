@@ -296,7 +296,8 @@ test('collapsed search header stays free of site-mark pills and shows domain chi
   await row.locator('.tool-run-trigger').click();
   const sources = page.locator(TURN.thoughtsPanel).getByTestId('tool-sources');
   await expect(sources.getByTestId('tool-source-host')).toHaveText([
-    'openai.com',
+    'docs.openai.com',
+    'platform.openai.com',
     'github.com',
     'vercel.com',
   ]);

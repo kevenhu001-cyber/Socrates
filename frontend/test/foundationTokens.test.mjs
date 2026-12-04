@@ -62,5 +62,6 @@ test('CSS product aliases retain Socrates geometry while inheriting matching fou
   assert.match(generated, /--ui-foundation-radius-sm:\s*6px;/);
   assert.doesNotMatch(css, /--ui-foundation-[\w-]+\s*:/);
   assert.match(css, /--ui-radius-sm:\s*10px;/);
-  assert.match(css, /--ui-radius-control:\s*var\(--ui-radius-md\);/);
+  assert.match(css, /--ui-radius-control:\s*10px;/);
+  assert.match(css, /--ui-radius-row:\s*8px;/);
 });

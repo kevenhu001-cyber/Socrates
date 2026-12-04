@@ -72,7 +72,7 @@ function installClipboardStub(page) {
 /* Boot into the chat shell and render a user + assistant turn. The
    assistant message contains a fenced code block so the code-block header
    and its injected copy control mount. */
-async function bootChatWithCodeBlock(page) {
+async function bootChatWithCodeBlock(page, markdown = ASSISTANT_MARKDOWN) {
   await page.evaluate(
     async (payload) => {
       const sessionId = '88888888-8888-4888-8888-888888888888';
@@ -89,7 +89,7 @@ async function bootChatWithCodeBlock(page) {
       // Let React commit the bubbles and the header/copy passes run.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     },
-    { md: ASSISTANT_MARKDOWN },
+    { md: markdown },
   );
 }
 
@@ -110,6 +110,11 @@ test('clicking copy on a code block writes the code content to the clipboard', a
   const copyBtn = assistant.locator('.code-block-header .code-block-copy');
   await expect(copyBtn).toHaveCount(1);
   await expect(assistant.locator('.code-block-copy-label')).toHaveCount(1);
+
+  await page.keyboard.press('Tab');
+  await copyBtn.focus();
+  await expect(copyBtn).toBeFocused();
+  await expect(copyBtn).not.toHaveCSS('box-shadow', 'none');
 
   const before = await copyBtn.boundingBox();
   expect(before).not.toBeNull();
@@ -176,4 +181,17 @@ test('code actions are aligned and code stays inside the phone viewport', async 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(1);
+});
+
+test('Markdown tables follow prose rhythm without a trailing gap', async ({ page }) => {
+  await bootChatWithCodeBlock(
+    page,
+    'Introduction.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nMore text.\n\n' +
+      '| C | D |\n| --- | --- |\n| 3 | 4 |',
+  );
+  const tables = page.locator('.msg.assistant .tool-run-prose > .ds-table-wrap');
+  await expect(tables).toHaveCount(2);
+  await expect(tables.first()).toHaveCSS('margin-top', '0px');
+  await expect(tables.first()).not.toHaveCSS('margin-bottom', '0px');
+  await expect(tables.last()).toHaveCSS('margin-bottom', '0px');
 });

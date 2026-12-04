@@ -1264,19 +1264,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     background: var(--ui-bg-selected);
     color: var(--ui-text-primary);
   }
-  .app-shell
-    :where(.ui-page-tabs)
-    [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):not(
-      :focus-visible
-    ),
-  .app-shell
-    .ui-page-tab[data-slot='tabs-trigger']:is(
-      [aria-selected='true'],
-      [data-state='on'],
-      .active
-    ):not(:focus-visible) {
-    box-shadow: none;
-  }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] {
     width: var(--ui-control-desktop);
     height: var(--ui-control-desktop);
@@ -1319,14 +1306,51 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 
 .app-shell .library-list.view-grid .library-row .library-file-icon::before {
   position: absolute;
-  inset: 15% 19% 0;
-  border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
-  background: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-bg-selected));
+  inset: 16% 24%;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bg-panel);
+  box-shadow: var(--ui-elevation-raised);
   content: '';
+}
+
+.app-shell
+  .library-list.view-grid
+  .library-row
+  .library-file-icon:has(.library-image-thumbnail)::before {
+  content: none;
 }
 
 .app-shell .library-list.view-grid .library-row .library-file-icon svg {
   position: relative;
+  transform: translateY(-5px);
+}
+
+.app-shell .library-image-thumbnail {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+
+.app-shell .library-file-extension {
+  position: absolute;
+  bottom: 19%;
+  max-width: 75%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+  color: var(--ui-text-secondary);
+  letter-spacing: 0.045em;
+}
+
+.app-shell .library-result-count {
+  margin: var(--ui-space-md) 0 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .app-shell .library-list.view-grid .library-row .library-mobile-meta {
@@ -1531,7 +1555,9 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     .library-directory
     .ui-collection.library-list:not(.view-grid)
     .library-row {
-    grid-template-columns: 24px 44px minmax(0, 1fr) 128px 80px var(--ui-control-desktop);
+    grid-template-columns: 24px 44px minmax(0, 1fr) minmax(70px, 128px) minmax(56px, 80px) var(
+        --ui-control-desktop
+      );
     min-height: 60px;
     padding: var(--ui-space-sm);
     border-bottom: 1px solid var(--ui-border-subtle);
@@ -1545,7 +1571,9 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     border-top: 0;
   }
   body.workspace-active .app-shell .library-directory .workspace-table-head {
-    grid-template-columns: 24px 44px minmax(0, 1fr) 128px 80px var(--ui-control-desktop);
+    grid-template-columns: 24px 44px minmax(0, 1fr) minmax(70px, 128px) minmax(56px, 80px) var(
+        --ui-control-desktop
+      );
     padding: 0 var(--ui-space-sm);
   }
   body.workspace-active
@@ -1579,7 +1607,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 
   /* Tile grid: three rounded tiles per row, caption underneath. */
   body.workspace-active .app-shell .library-directory .library-list.view-grid .ui-collection-body {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr));
     gap: var(--ui-space-xl) var(--ui-space-lg);
   }
   body.workspace-active .app-shell .library-directory .library-list.view-grid .library-row {
@@ -1606,7 +1634,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     grid-row: 1;
     width: 100%;
     height: auto;
-    aspect-ratio: 7 / 5;
+    aspect-ratio: 8 / 5;
   }
   body.workspace-active
     .app-shell
@@ -1620,8 +1648,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   body.workspace-active .app-shell .library-directory .library-list.view-grid .workspace-row-copy {
     grid-column: 1;
     grid-row: 2;
-    padding: var(--ui-space-md) var(--ui-space-sm) 0;
-    text-align: center;
+    padding: var(--ui-space-md) var(--ui-space-xs) 0;
+    text-align: start;
   }
   body.workspace-active .app-shell .library-directory .library-list.view-grid .library-open-item {
     text-align: center;

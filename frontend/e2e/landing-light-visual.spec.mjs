@@ -70,7 +70,7 @@ test('light conversation home has a neutral readable palette and balanced compos
   expect(geometry.composer.height).toBe(52);
   expect(geometry.topicFontSize).toBe(16);
   expect(parseFloat(geometry.titleSize)).toBe(28);
-  expect(geometry.fontFamily).toMatch(/Geist Sans|Newsreader|system-ui/);
+  expect(geometry.fontFamily).toMatch(/Inter|Newsreader|system-ui/);
   const center = ({ left, width }) => left + width / 2;
   expect(Math.abs(center(geometry.title) - center(geometry.composer))).toBeLessThanOrEqual(1);
   expect(Math.round(geometry.composer.top - geometry.title.bottom)).toBe(28);

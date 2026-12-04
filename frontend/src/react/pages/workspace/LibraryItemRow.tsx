@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { getFileExtension } from '../../attachments/FileCard';
 import { Input as ShadcnInput } from '../../ui/v3/input';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Checkbox } from '../../ui/v3/checkbox';
@@ -116,17 +118,29 @@ function LibraryItemRow({
   selection,
   renameItem,
   dispatch,
+  viewMode,
 }: Readonly<{
   item: LibraryDisplayItem;
   itemKey: string;
   tab: string;
   selection: Record<string, boolean>;
   renameItem: string | null;
+  viewMode: 'list' | 'grid';
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
 }>) {
   const name = item.name || item.title || i18n('library.untitled', 'Untitled');
   const isSelected = !!selection[item.id];
   const isRenaming = renameItem === item.id;
+  const category = getFileTypeCategory(item);
+  const ext = getFileExtension(name);
+  const thumbnailUrl = '/api/v2/files/' + encodeURIComponent(item.id) + '/raw?inline=1';
+  const [failedThumbnail, setFailedThumbnail] = useState('');
+  const showThumbnail =
+    viewMode === 'grid' &&
+    category === 'image' &&
+    tab === 'files' &&
+    failedThumbnail !== thumbnailUrl;
+  const timestamp = libraryDate(item.uploadedAt || item.updatedAt);
 
   return (
     <div className={'workspace-row library-row' + (isSelected ? ' library-row-selected' : '')}>
@@ -143,12 +157,28 @@ function LibraryItemRow({
         aria-label={name}
         className={
           'workspace-row-icon library-file-icon library-file-' +
-          getFileTypeCategory(item) +
+          category +
           (item.kind === 'image' ? ' is-image' : '')
         }
         onClick={() => dispatch.openItem(item.id, item.kind || 'file', itemKey)}
       >
-        {fileTypeGlyph(item)}
+        {showThumbnail ? (
+          <img
+            className="library-image-thumbnail"
+            src={thumbnailUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedThumbnail(thumbnailUrl)}
+          />
+        ) : (
+          fileTypeGlyph(item)
+        )}
+        {viewMode === 'grid' && ext && !showThumbnail ? (
+          <span className="library-file-extension" aria-hidden="true">
+            {ext}
+          </span>
+        ) : null}
       </UiButton>
       <div
         className="workspace-row-copy"
@@ -164,13 +194,13 @@ function LibraryItemRow({
           dispatch={dispatch}
         />
         <span className="library-mobile-meta">
-          {libraryDate(item.uploadedAt || item.updatedAt)}
+          {[ext, fileSize(item), timestamp].filter(Boolean).join(' · ')}
         </span>
       </div>
       <span className="library-owner-chip" aria-hidden="true">
         {i18n('library.ownerYou', '你')}
       </span>
-      <span className="library-updated">{libraryDate(item.uploadedAt || item.updatedAt)}</span>
+      <span className="library-updated">{timestamp}</span>
       <span className="library-size">{fileSize(item)}</span>
       <span className="library-row-actions">
         <LibraryRowActions

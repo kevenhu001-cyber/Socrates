@@ -196,7 +196,7 @@ async function mountPlotly(spec: VizSpec, stage: HTMLElement) {
   );
   const tickAngle =
     categories.length > 10 ? -40 : categories.length > 6 && longestCategory > 18 ? -28 : 0;
-  await whenFontsReady('Geist Sans');
+  await whenFontsReady('Inter');
   await Plotly.newPlot(
     stage,
     traces,
@@ -360,7 +360,7 @@ async function mountMermaid(
     }
     bindFunctions?.(stage);
   };
-  await whenFontsReady('Geist Sans');
+  await whenFontsReady('Inter');
   await draw();
   const stopWatchingTheme = watchTheme(() => {
     draw().catch((error) => {

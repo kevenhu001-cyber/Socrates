@@ -65,13 +65,15 @@ test('page-tab selection and desktop overrides cannot suppress the shared keyboa
     new URL('../src/styles/polish/app-pages.css', import.meta.url),
     'utf8',
   );
-  for (const [source, expectedShadow] of [
-    [css, 'var(--ui-elevation-raised)'],
-    [desktop, 'none'],
-  ]) {
+  const collect = (source) => {
     const rules = [];
     postcss.parse(source).walkRules((rule) => {
-      if (rule.selector.includes("[data-slot='toggle-group-item']")) rules.push(rule);
+      if (
+        rule.selector.includes("[data-slot='toggle-group-item']") &&
+        /\.(ui-page-tabs|ui-page-view-toggle|library-category-tabs)/.test(rule.selector)
+      ) {
+        rules.push(rule);
+      }
     });
     assert.ok(rules.length > 0);
     for (const rule of rules) {
@@ -80,25 +82,33 @@ test('page-tab selection and desktop overrides cannot suppress the shared keyboa
       )) {
         assert.match(selector, /\.(ui-page-tabs|ui-page-view-toggle|library-category-tabs)/);
       }
-      const shadows = rule.nodes.filter(
-        (node) => node.type === 'decl' && node.prop === 'box-shadow',
-      );
-      for (const shadow of shadows) {
-        if (shadow.value !== 'var(--ui-focus-shadow)') {
-          assert.match(rule.selector, /:not\(\s*:focus-visible\s*\)/);
-        }
-      }
     }
+    return rules;
+  };
+  const shadowOf = (rule) =>
+    rule.nodes.find((node) => node.type === 'decl' && node.prop === 'box-shadow')?.value;
+  const rules = collect(css);
+  const selected = rules.findIndex(
+    (rule) =>
+      rule.selector.includes("[data-state='on']") &&
+      shadowOf(rule) === 'var(--ui-elevation-raised)',
+  );
+  assert.ok(selected >= 0, 'selected tabs keep their raised surface');
+  // The more specific selected+focus selector must follow the selected shadow.
+  for (const selector of rules[selected].selectors) {
     assert.ok(
-      rules.some(
+      rules.slice(selected + 1).some(
         (rule) =>
-          rule.selector.includes("[data-state='on']") &&
-          rule.nodes.some(
-            (node) =>
-              node.type === 'decl' && node.prop === 'box-shadow' && node.value === expectedShadow,
-          ),
+          rule.selectors.includes(`${selector}:focus-visible`) &&
+          shadowOf(rule) === 'var(--ui-focus-shadow)',
       ),
+      `Missing keyboard ring for ${selector}`,
     );
   }
-  assert.ok(css.includes('box-shadow: var(--ui-focus-shadow)'));
+  for (const rule of collect(desktop)) {
+    assert.ok(
+      !shadowOf(rule) || shadowOf(rule) === 'var(--ui-focus-shadow)',
+      'desktop tabs may not override the shared focus shadow',
+    );
+  }
 });

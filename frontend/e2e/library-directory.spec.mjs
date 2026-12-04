@@ -82,8 +82,8 @@ test('file previews share the detail shell and ignore stale content responses', 
     await firstResponse;
     await route.fulfill({ json: { ok: true, text: 'Old file response' } });
   });
-  await page.route(/\/files\/f4\/content/, async (route) => {
-    await route.fulfill({ json: { ok: true, text: 'Current file response' } });
+  await page.route(/\/files\/f4\/raw/, async (route) => {
+    await route.fulfill({ status: 404, body: 'Missing document' });
   });
   /* Dispatch the row icon click directly so the test can focus on detail
      ownership and the stale-response race rather than row hit testing. */
@@ -95,11 +95,16 @@ test('file previews share the detail shell and ignore stale content responses', 
   await expect(page.locator('.detail-surface')).toBeVisible();
   await expect(page.locator('.detail-heading h2')).toHaveText('country_risk_data.csv');
   await openRow('lab_report.docx');
-  await expect(page.locator('.library-file-preview-text')).toHaveText('Current file response');
+  await expect(page.locator('.doc-preview-status')).toBeVisible();
+  await expect(page.locator('.detail-heading h2')).toHaveText('lab_report.docx');
+  await expect(page.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f4/raw');
+  await expect(page.locator('.library-file-preview-text')).toHaveCount(0);
   const firstCompleted = page.waitForResponse(/\/files\/f1\/content/);
   releaseFirst();
   await firstCompleted;
-  await expect(page.locator('.library-file-preview-text')).toHaveText('Current file response');
+  await expect(page.locator('.doc-preview-status')).toBeVisible();
+  await expect(page.locator('.detail-heading h2')).toHaveText('lab_report.docx');
+  await expect(page.locator('.library-file-preview-text')).toHaveCount(0);
   await expect(page.locator('.detail-surface')).toHaveCount(1);
   await expect(page.locator('#workspaceDialog')).toHaveCount(0);
   await page.locator('.detail-close').click();
@@ -448,4 +453,16 @@ test('editing a file name does not open the preview', async ({ page }) => {
   await expect(page.locator('.detail-surface')).not.toBeVisible();
   await editor.press('Escape');
   await expect(file.locator('.library-open-item')).toBeVisible();
+});
+
+test('grid previews real images and falls back to a file glyph on failure', async ({ page }) => {
+  await page.route('**/api/v2/files/f2/raw?inline=1', (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await page.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
+  await expect(page.locator('.library-list')).toHaveClass(/view-grid/);
+  const image = row(page, 'grid_mapping.png');
+  await expect(image.locator('.library-file-icon svg')).toBeVisible();
+  await expect(image.locator('.library-file-extension')).toHaveText('PNG');
+  await expect(page.locator('.library-result-count')).toHaveText('4 items');
 });

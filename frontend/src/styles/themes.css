@@ -26,10 +26,10 @@ html[data-mode] {
 
 html[data-theme='socrates'][data-mode],
 html[data-theme='socrates'][data-mode]:lang(zh) {
-  /* Web UI uses bundled Geist Sans + self-hosted Noto Sans SC exclusively (no system fallback). */
+  /* Web UI uses self-hosted Inter; PingFang SC is preferred for CJK, with bundled Noto Sans SC as the fallback. */
   --font-sans: var(--ui-font-ui);
   /* Bundled display typography remains available to learning surfaces. */
-  --font-display: 'Newsreader', 'Noto Sans SC', serif;
+  --font-display: 'Newsreader', 'PingFang SC Web', 'PingFang SC', 'Noto Sans SC', serif;
   --font-serif: var(--font-display);
   --font-mono: var(--ui-font-ui-mono);
   --ui-text-prose: var(--ui-text-primary);
@@ -561,7 +561,7 @@ html[data-theme='socrates'][data-mode='light'] {
 html[data-theme='philosophy'][data-mode],
 html[data-theme='philosophy'][data-mode]:lang(zh) {
   --font-sans: var(--ui-font-ui);
-  --font-display: 'Newsreader', 'Noto Sans SC', serif;
+  --font-display: 'Newsreader', 'PingFang SC Web', 'PingFang SC', 'Noto Sans SC', serif;
   --font-serif: var(--font-display);
   --font-mono: var(--ui-font-ui-mono);
   --ui-text-prose: color-mix(in srgb, var(--ui-text-primary) 90%, var(--ui-text-secondary));
