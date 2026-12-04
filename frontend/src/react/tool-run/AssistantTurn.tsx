@@ -357,6 +357,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
         {legacyHtml ? (
           <div
             className="tool-run-prose is-settled"
+            data-prose-last="true"
             dangerouslySetInnerHTML={{ __html: legacyHtml }}
           />
         ) : null}

@@ -1011,20 +1011,92 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     margin-bottom: 0;
   }
 }
-/* Split prose keeps its wrappers at finish; restored history can use one
-   wrapper. A block's last paragraph still needs the ordinary paragraph gap
-   when another visible block follows it. The final block has no trailing gap,
-   including an answer ending in a blank line (an empty tail follows it). */
+/* Markdown block rhythm belongs to the actual prose nodes, not the
+   surrounding tool cards, generated widgets or user bubble. A settled
+   stream can contain one display:contents wrapper per block; restored
+   history may have one wrapper for the whole answer. Use the same block
+   gap in both representations. */
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote, .code-block-wrap, pre) {
+  margin-block: 0 var(--msg-para-gap);
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol) {
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li {
+  margin: 0 0 0.375em;
+  padding-inline-start: 0.125em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li:last-child {
+  margin-bottom: 0;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li::marker {
+  color: var(--ui-text-secondary);
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :is(p, ul, ol) {
+  margin-block: 0 0.375em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :is(ul, ol) {
+  margin-block-start: 0.375em;
+  padding-inline-start: 1.5em;
+}
+.app-shell .msg-body .tool-run-prose > :is(ul, ol, blockquote) li > :last-child {
+  margin-block-end: 0;
+}
+.app-shell .msg-body .tool-run-prose > blockquote {
+  padding: 2px 0;
+  padding-inline-start: 1em;
+  border: 0;
+  border-inline-start: 2px solid var(--ui-border-strong);
+  color: var(--ui-text-secondary);
+}
+.app-shell .msg-body .tool-run-prose > blockquote > :last-child {
+  margin-block-end: 0;
+}
+/* Keep the first prose heading flush with the reading column (even when a
+   status row precedes it), but preserve section separation later on. */
 .app-shell
   .msg-list
+  .msg.assistant
   .msg-body
-  .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
-  > p:last-child,
+  .tool-run-prose:not(.tool-run-prose ~ .tool-run-prose)
+  > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-block-start: 0;
+}
+.app-shell .msg-body .tool-run-prose > .code-block-wrap > :is(.code-block-header, pre) {
+  margin-block: 0;
+}
+.app-shell .msg-body .tool-run-prose > pre:has(> code),
+.app-shell .msg-body .tool-run-prose .code-block-wrap > pre {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.app-shell .msg-body .tool-run-prose .code-block-wrap > pre > code {
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  word-break: inherit;
+}
+.app-shell .msg-body .code-block-wrap > pre[tabindex='0']:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ui-border-strong);
+  outline: 2px solid var(--ui-border-strong);
+  outline-offset: -2px;
+}
+/* A non-final settled paragraph keeps its gap across source block
+   boundaries. The last visible block (which can precede an empty tail)
+   does not leave an extra gap above the turn actions. */
 .app-shell
   .msg-body
   .tool-run-prose.is-settled:not(.is-tail):not([data-prose-last])
   > p:last-child {
   margin-bottom: var(--msg-para-gap);
+}
+.app-shell
+  .msg-body
+  .tool-run-prose:is(.is-tail, [data-prose-last])
+  > :is(p, ul, ol, blockquote, .code-block-wrap, pre):last-child {
+  margin-block-end: 0;
 }
 
 /* Streaming cursor — the single owner (render state from AssistantTurn's
