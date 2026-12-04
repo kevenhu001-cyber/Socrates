@@ -1127,13 +1127,12 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
      keeps the visual tooltip and the screen-reader name in sync; the
      older `attr(title)` lookup rendered an empty bubble because the RN
      row does not emit a `title`. */
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after,
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after {
     content: attr(aria-label);
     position: absolute;
     left: calc(100% + 10px);
     top: 50%;
-    transform: translateY(-50%);
+    transform: translate(-4px, -50%);
     background: var(--ui-bg-overlay);
     color: var(--ui-text-primary);
     padding: var(--ui-tooltip-padding);
@@ -1147,18 +1146,43 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     pointer-events: none;
     z-index: var(--ui-z-popover);
     opacity: 0;
-    animation: railTooltipIn var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-delay)
-      forwards;
+    visibility: hidden;
+    transition:
+      opacity var(--ui-duration-exit) var(--ui-ease-out),
+      transform var(--ui-duration-exit) var(--ui-ease-out),
+      visibility 0s linear var(--ui-duration-exit);
   }
-  @keyframes railTooltipIn {
-    from {
+  @media (hover: hover) and (pointer: fine) {
+    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after {
+      --ui-tooltip-show-delay: var(--ui-tooltip-delay);
+    }
+  }
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
+    --ui-tooltip-show-delay: 0s;
+  }
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, -50%);
+    transition:
+      opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+      transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+      visibility 0s linear var(--ui-tooltip-show-delay, 0s);
+  }
+  @media (hover: none), (pointer: coarse) {
+    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover:not(:focus-visible)::after {
       opacity: 0;
-      transform: translate(-4px, -50%);
+      visibility: hidden;
+      transition: none;
     }
-    to {
-      opacity: 1;
-      transform: translate(0, -50%);
-    }
+  }
+  .app-shell
+    .sidebar.collapsed
+    .sidebar-nav
+    .sidebar-nav-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
   }
   .app-shell .sidebar.collapsed .sidebar-footer {
     justify-content: center;
@@ -1176,15 +1200,15 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   }
 }
 
-@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+@media (min-width: 769px) and (prefers-reduced-motion: reduce),
+  (min-width: 769px) and (forced-colors: active) {
   .app-shell .sidebar,
   .app-shell .sidebar ~ .main {
     transition: none;
   }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after,
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
-    animation: none;
-    opacity: 1;
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after,
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
+    transition: none;
   }
 }
 

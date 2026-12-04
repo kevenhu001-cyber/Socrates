@@ -50,10 +50,14 @@ export function ToolRunDisclosureBody({
   id,
   open,
   children,
+  className = 'tool-run-disclosure',
+  testId,
 }: {
   id: string;
   open: boolean;
   children: ReactNode;
+  className?: string;
+  testId?: string;
 }) {
   const [retained, setRetained] = useState(open);
   useEffect(() => {
@@ -74,7 +78,8 @@ export function ToolRunDisclosureBody({
   return (
     <div
       id={id}
-      className={`ui-collapse tool-run-disclosure${open ? '' : ' collapsed'}`}
+      className={`ui-collapse ${className}${open ? '' : ' collapsed'}`}
+      data-testid={testId}
       aria-hidden={!open}
       inert={!open}
       onTransitionEnd={(event) => {
