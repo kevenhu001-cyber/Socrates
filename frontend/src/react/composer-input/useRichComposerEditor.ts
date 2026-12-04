@@ -20,6 +20,7 @@ import {
 } from '../../composer/controller.ts';
 import type { ComposerSurface } from '../../composer/types.ts';
 import { addComposerFiles } from '../../attachments/render.ts';
+import { getComposerToolsSnapshot } from '../composer/composerTools.state';
 import { ExtensionToken } from './extensionToken';
 import type { ComposerShapeHandlers } from './useComposerShape';
 import { getActiveTemplateExtensionKey, getLegacyActionsOrNull } from '../legacy/gateway.ts';
@@ -112,6 +113,14 @@ export function useRichComposerEditor({
         return false;
       },
       handleDOMEvents: {
+        // The phone tools sheet keeps editor focus for the IME. Bypass
+        // ProseMirror's key handler without preventing the event, so Escape
+        // reaches the sheet instead of triggering Stop or being swallowed.
+        keydown: (_view, event) =>
+          event.key === 'Escape' &&
+          !event.isComposing &&
+          event.keyCode !== 229 &&
+          getComposerToolsSnapshot().isOpen,
         focus: (view) => {
           shape.handleComposerFocus(view.dom as HTMLElement);
           return false;

@@ -82,11 +82,12 @@ html:is([data-main-view='profilePage'], [data-main-view='settingsPage']) .app-sh
 
 @media (min-width: 769px) {
   .app-shell .top-bar-left [data-topbar-model='lockup'] {
-    box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+    --topbar-model-keyline: inset 0 0 0 1px var(--ui-border-subtle);
+    box-shadow: var(--topbar-model-keyline);
   }
 
   .app-shell .top-bar-left [data-topbar-model='lockup']:focus-visible {
-    box-shadow: var(--ui-focus-shadow);
+    box-shadow: var(--topbar-model-keyline), var(--ui-focus-shadow);
   }
 
   .app-shell .top-bar {

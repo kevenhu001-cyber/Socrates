@@ -119,7 +119,7 @@ test('phone home header carries the incognito toggle; new-chat stays out of it',
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('#sidebar')).toBeVisible();
   await page
-    .getByRole('navigation', { name: 'Quick navigation' })
+    .getByRole('navigation', { name: 'Primary navigation' })
     .getByRole('button', { name: 'More', exact: true })
     .click();
   const popover = page.locator('#moreNavPopover');

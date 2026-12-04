@@ -52,6 +52,32 @@ test('mobile composer groups tools and reflects the active tool', async ({ page 
   await expect(page.locator('#composerToolsBtn')).toBeFocused();
 });
 
+test('Escape backs out of mobile tools before leaving the focused draft', async ({ page }) => {
+  await mockAuthedApp(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await enterChat(page);
+
+  const editor = page.locator('#composerRoot .rich-composer-editor');
+  const menu = page.locator('#composerToolsMenu');
+  const draft = 'Keep this draft while browsing tools.';
+  await editor.fill(draft);
+  await page.locator('#composerToolsBtn').click();
+  await expect(editor).toBeFocused();
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitem', { name: 'Back to tools' })).toBeVisible();
+  await expect(editor).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Back to tools' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText(draft);
+});
+
 test('mobile Plugins shortcut opens the connector directory', async ({ page }) => {
   await mockAuthedApp(page);
   await page.setViewportSize({ width: 390, height: 844 });

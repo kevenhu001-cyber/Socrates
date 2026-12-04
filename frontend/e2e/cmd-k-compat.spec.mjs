@@ -95,12 +95,35 @@ test('phone drawer exposes global conversation search without filtering only rec
   await mockAuthedApp(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
+  const overlay = page.locator('#cmdKOverlay');
+  await page.route('**/search**', (route) =>
+    route.fulfill({
+      json: { hits: [{ id: 'archived-chat', title: 'Archived conversation' }] },
+    }),
+  );
+
   await page.locator('#sidebarOpenBtn').click();
-  const search = page.locator('#navSearch');
+  const search = page.locator('#sidebar').getByRole('button', { name: 'Search chats', exact: true });
+  await expect(search).toBeHidden();
+  await page.getByRole('button', { name: 'Filter recent chats' }).click();
+  const recents = page.locator('#sidebarSearch');
   await expect(search).toBeVisible();
+  await recents.fill('local filter');
+  await expect(recents).toBeFocused();
+  await expect(overlay).toBeHidden();
+  await recents.fill('');
+
   await search.click();
-  await expect(page.locator('#cmdKOverlay')).not.toHaveClass(/hidden/);
-  await expect(page.locator('#cmdKInput')).toBeFocused();
+  await expect(overlay).toBeVisible();
+  const input = page.locator('#cmdKInput');
+  await expect(input).toBeFocused();
+  const request = page.waitForRequest(
+    (candidate) =>
+      candidate.method() === 'POST' && /\/search(?:\?|$)/.test(candidate.url()),
+  );
+  await input.fill('archived');
+  expect((await request).postDataJSON()).toMatchObject({ q: 'archived', scope: 'all' });
+  await expect(overlay.getByText('Archived conversation', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#cmdKOverlay')).toHaveClass(/hidden/);
+  await expect(overlay).toBeHidden();
 });

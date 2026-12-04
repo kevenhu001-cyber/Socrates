@@ -126,8 +126,6 @@ for (const format of ['native', 'openui']) {
           return same;
         });
         expect(isPrimaryBlue).toBe(false);
-        await reset.click();
-        await expect(slider).toHaveValue('2');
       } else {
         await expect(slider).toHaveCSS('outline-style', 'none');
       }
@@ -191,6 +189,10 @@ for (const format of ['native', 'openui']) {
       await page.keyboard.press('Escape');
       await expect(tools).toBeHidden();
       await expect(slider).toHaveValue('3');
+      if (format === 'openui') {
+        await shell.getByRole('button', { name: '重置计划' }).click();
+        await expect(slider).toHaveValue('2');
+      }
       expect(errors).toEqual([]);
     });
   }
