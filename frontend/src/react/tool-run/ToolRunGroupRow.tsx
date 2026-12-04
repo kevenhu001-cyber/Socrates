@@ -4,7 +4,7 @@ import { categoryIcon } from '../../ui/icons/toolIcons.ts';
 import { toolCategory } from '../../render/toolCategory.ts';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolRunRow } from './ToolRunRow';
-import { useToolRunDisclosure } from './ToolRunDisclosure';
+import { ToolRunDisclosureBody, useToolRunDisclosure } from './ToolRunDisclosure';
 import { Button } from '../ui/v3/button';
 import { groupViewOf, type ToolCallRecord, type TurnSegment } from './toolRunModel';
 
@@ -73,20 +73,16 @@ export function ToolRunGroupRow({ calls, live }: ToolRunGroupRowProps) {
           )}
           <span className="tool-run-group-label">{label}</span>
           {meta.length ? <span className="tool-run-group-meta">{meta.join(' · ')}</span> : null}
-          <Icon name={disclosure.open ? 'chevronUp' : 'chevronDown'} size={16} />
+          <Icon name="chevronDown" size={16} className="tool-run-chevron" />
         </Button>
       </WebUiTheme>
-      <div
-        id={bodyId}
-        className="tool-run-group-body"
-        hidden={!disclosure.open}
-        aria-hidden={!disclosure.open}
-        inert={!disclosure.open}
-      >
-        {disclosure.open
-          ? calls.map((call) => <ToolRunRow key={call.id} call={call} live={live} />)
-          : null}
-      </div>
+      <ToolRunDisclosureBody id={bodyId} open={disclosure.open}>
+        <div className="tool-run-group-body">
+          {calls.map((call) => (
+            <ToolRunRow key={call.id} call={call} live={live} />
+          ))}
+        </div>
+      </ToolRunDisclosureBody>
     </div>
   );
 }

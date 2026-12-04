@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type DisclosureState = {
   expanded: ReadonlySet<string>;
@@ -33,4 +41,53 @@ export function useToolRunDisclosure(id: string) {
 
 export function useExpandedToolIds() {
   return useContext(ToolRunDisclosure)?.expanded;
+}
+
+/** Keep the region ID stable and retain its content only through a closing
+ * transition. A rapid reopen cancels disposal; closed details are inert
+ * immediately, even while their visual height is still animating. */
+export function ToolRunDisclosureBody({
+  id,
+  open,
+  children,
+}: {
+  id: string;
+  open: boolean;
+  children: ReactNode;
+}) {
+  const [retained, setRetained] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setRetained(true);
+      return;
+    }
+    if (!retained) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) {
+      setRetained(false);
+      return;
+    }
+    // Fallback for a hidden ancestor or a zero-height region: no transitionend
+    // is guaranteed. CSS owns the actual timing (220ms by default).
+    const timeout = window.setTimeout(() => setRetained(false), 350);
+    return () => window.clearTimeout(timeout);
+  }, [open, retained]);
+  return (
+    <div
+      id={id}
+      className={`ui-collapse tool-run-disclosure${open ? '' : ' collapsed'}`}
+      aria-hidden={!open}
+      inert={!open}
+      onTransitionEnd={(event) => {
+        if (
+          !open &&
+          event.target === event.currentTarget &&
+          event.propertyName === 'grid-template-rows'
+        ) {
+          setRetained(false);
+        }
+      }}
+    >
+      <div className="ui-collapse-inner">{open || retained ? children : null}</div>
+    </div>
+  );
 }

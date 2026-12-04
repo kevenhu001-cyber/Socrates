@@ -1,5 +1,4 @@
 import { DetailSection, ImageOutput } from '@socrates/ui/turn';
-import { Button } from '../ui/v3/button';
 import { SourceAvatar } from '../sources/SourceAvatar';
 import {
   basename,
@@ -7,7 +6,6 @@ import {
   secondLevelDomainOf,
   translate,
 } from '../../chat/toolPresentation/toolPresentationModel';
-import { openExternal } from './copyText';
 import type { PublicToolDetail } from './publicToolDetail';
 import type { DetailSection as Section, SourceItem } from './toolRunModel';
 
@@ -36,7 +34,7 @@ function compactSearchSources(
     if (!dedupeKey || seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     out.push({
-      key: `${dedupeKey}:${item.url}`,
+      key: dedupeKey,
       url: item.url || '',
       domain,
     });
@@ -50,30 +48,44 @@ function ResultSection({ section, exactHosts }: { section: Section; exactHosts: 
     return (
       <DetailSection title={section.title} kind="sources">
         <div className="tool-source-results is-domain-only" data-testid="tool-sources">
-          {chips.map((source) => (
-            <Button
-              variant="surface"
-              size="surface"
-              key={source.key}
-              type="button"
-              className="tool-source-chip"
-              data-testid="tool-source"
-              role={source.url ? 'link' : undefined}
-              disabled={!source.url}
-              aria-label={source.domain}
-              onClick={() => source.url && openExternal(source.url)}
-            >
-              <SourceAvatar
-                url={source.url}
-                host={source.domain}
-                className="tool-source-avatar is-favicon"
-                testId="tool-source-monogram"
-              />
-              <span className="tool-source-domain is-compact" data-testid="tool-source-host">
-                {source.domain}
+          {chips.map((source) => {
+            const content = (
+              <>
+                <SourceAvatar
+                  url={source.url}
+                  host={source.domain}
+                  className="tool-source-avatar is-favicon"
+                  testId="tool-source-monogram"
+                />
+                <span className="tool-source-domain is-compact" data-testid="tool-source-host">
+                  {source.domain}
+                </span>
+              </>
+            );
+            return source.url ? (
+              <a
+                key={source.key}
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                role="link"
+                className="tool-source-chip"
+                data-testid="tool-source"
+                aria-label={source.domain}
+              >
+                {content}
+              </a>
+            ) : (
+              <span
+                key={source.key}
+                className="tool-source-chip"
+                data-testid="tool-source"
+                aria-disabled="true"
+              >
+                {content}
               </span>
-            </Button>
-          ))}
+            );
+          })}
         </div>
       </DetailSection>
     );
@@ -118,11 +130,7 @@ export function ToolRunDetail({ detail, exactHosts = false }: ToolRunDetailProps
   return (
     <>
       {results.map((section, index) => (
-        <ResultSection
-          key={`${section.kind}-${index}`}
-          section={section}
-          exactHosts={exactHosts}
-        />
+        <ResultSection key={`${section.kind}-${index}`} section={section} exactHosts={exactHosts} />
       ))}
       <ToolImagesSection images={images} />
     </>

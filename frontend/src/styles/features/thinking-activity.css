@@ -455,7 +455,7 @@
   align-self: start;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.activity-inline-timeline > .rn-tool-row > .tool-run-detail-body {
+.activity-inline-timeline > .rn-tool-row > .tool-run-disclosure .tool-run-detail-body {
   margin-inline-start: calc(var(--activity-glyph-size) + var(--ui-space-sm));
 }
 @media (max-width: 768px) {

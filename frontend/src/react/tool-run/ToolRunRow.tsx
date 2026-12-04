@@ -17,7 +17,7 @@ import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
 import { ToolRunDetail } from './ToolRunDetail';
 import { publicToolDetailOf, type PublicToolDetail } from './publicToolDetail';
-import { useToolRunDisclosure } from './ToolRunDisclosure';
+import { ToolRunDisclosureBody, useToolRunDisclosure } from './ToolRunDisclosure';
 import { toolRunView, type ToolCallRecord, type ToolRunView } from './toolRunModel';
 
 interface ToolRunRowProps {
@@ -79,13 +79,9 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
       ) : null}
       {expandable ? (
         <Icon
-          name={
-            inline
-              ? disclosure.open ? 'chevronDown' : 'chevronRight'
-              : disclosure.open ? 'chevronUp' : 'chevronDown'
-          }
+          name={inline ? 'chevronRight' : 'chevronDown'}
           size={inline ? 14 : 16}
-          className={inline ? 'inline-tool-chevron' : undefined}
+          className={`tool-run-chevron${inline ? ' inline-tool-chevron' : ''}`}
         />
       ) : null}
     </>
@@ -119,10 +115,12 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
             {rowContent}
           </div>
         )}
-        {disclosure.open && expandable ? (
-          <div id={detailId} className="tool-run-detail-body" data-testid="tool-detail">
-            <ToolRunDetail detail={detail} exactHosts={inline} />
-          </div>
+        {expandable ? (
+          <ToolRunDisclosureBody id={detailId} open={disclosure.open}>
+            <div className="tool-run-detail-body" data-testid="tool-detail">
+              <ToolRunDetail detail={detail} exactHosts={inline} />
+            </div>
+          </ToolRunDisclosureBody>
         ) : null}
       </WebUiTheme>
     </div>

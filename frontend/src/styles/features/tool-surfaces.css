@@ -505,7 +505,12 @@
 }
 .rn-tool-row button.tool-run-trigger:hover,
 .rn-tool-row button.tool-run-trigger:focus-visible {
+  background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
+}
+.rn-tool-row button.tool-run-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
 }
 .tool-run-trigger .tool-run-label {
   flex: 1 1 auto;
@@ -631,9 +636,6 @@
   margin-block-start: var(--ui-space-xs);
   padding-inline-start: calc(18px + var(--ui-space-sm));
 }
-.tool-run-group-body[hidden] {
-  display: none;
-}
 
 /* Failures stay legible without turning a tool row into an alert card. */
 .rn-tool-row[data-error='1'] .tool-inline-tool-icon,
@@ -660,26 +662,25 @@
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
-/* Expanding a tool is a disclosure, not a page jump: the detail arrives on
- * the same short opacity/offset clock as the other overlays. */
-.tool-run-detail-body {
-  animation: tool-detail-in var(--ui-duration-fast) var(--ui-ease-out);
+/* Use the shared content-sized collapse track rather than snapping the
+   transcript height and replaying an entry animation on every disclosure. */
+.tool-run-disclosure {
+  min-width: 0;
 }
-
-@keyframes tool-detail-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.tool-run-chevron {
+  flex: none;
+  color: var(--ui-text-secondary);
+  transition: transform var(--ui-duration-normal) var(--ui-ease-out);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .tool-run-detail-body {
-    animation: none;
+:is(.tool-run-trigger, .tool-run-group-trigger)[aria-expanded='true'] .tool-run-chevron {
+  transform: rotate(180deg);
+}
+.tool-run-trigger[aria-expanded='true'] .inline-tool-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .tool-run-chevron {
+    transition: none;
   }
 }
 
