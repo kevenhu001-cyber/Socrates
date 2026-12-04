@@ -20,7 +20,7 @@ test('fresh Supabase bootstrap tracks migrations and denies browser database acc
     assert.equal(rights.rows[0].unprotected, 0);
     const permissions = await db.query(`SELECT has_table_privilege('anon', 'public.users', 'SELECT') AS users, has_table_privilege('authenticated', 'public.messages', 'SELECT') AS messages`);
     assert.deepEqual(permissions.rows[0], { users: false, messages: false });
-    await db.query("SELECT vector_dims('[1,2,3]'::vector)");
+    await db.query("SELECT extensions.vector_dims('[1,2,3]'::extensions.vector)");
     await assert.rejects(db.exec('BEGIN;\n' + sql + '\nCOMMIT;'), /requires a fresh, empty application database/);
     await db.exec('ROLLBACK;');
   } finally {

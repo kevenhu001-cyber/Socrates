@@ -18,6 +18,7 @@ const sql = [
     END IF;
   END $$;
   SET LOCAL search_path = public, extensions;
+  CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
   CREATE SCHEMA IF NOT EXISTS drizzle;
   CREATE TABLE drizzle.__drizzle_migrations (
     id serial PRIMARY KEY, hash text NOT NULL, created_at bigint
