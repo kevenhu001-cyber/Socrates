@@ -11,7 +11,7 @@
 //   2. After an upward gesture, auto-scroll stops (the reader is no
 //      longer tracked to the bottom) and the "↓ new response" pill
 //      (#newReplyPill) becomes visible.
-//   3. Clicking the pill clears state._userScrolledAway and snaps back
+//   3. Clicking the pill clears state._userScrolledAway and glides back
 //      to the bottom (re-pins).
 //
 // Boot pattern and stream mocking mirror streaming-render.spec.mjs /
@@ -297,8 +297,32 @@ test('upward gesture stops auto-scroll and shows the new-reply pill; clicking it
   await expect(visiblePill).toHaveClass(/visible/);
   await expect(visiblePill).toBeVisible();
 
-  // Clicking the pill clears the scrolled-away flag and snaps to bottom.
+  // Observe the actual intermediate positions from the click until arrival.
+  // A direct scrollTop snap would contain no frame between start and end.
+  await page.evaluate(() => {
+    const list = document.getElementById('msgList');
+    document.getElementById('newReplyPill').addEventListener(
+      'click',
+      () => {
+        const start = list.scrollTop;
+        window.__returnGlide = new Promise((resolve) => {
+          const positions = [];
+          const until = performance.now() + 550;
+          const sample = () => {
+            positions.push(list.scrollTop);
+            if (performance.now() < until) requestAnimationFrame(sample);
+            else resolve({ start, positions });
+          };
+          requestAnimationFrame(sample);
+        });
+      },
+      { once: true },
+    );
+  });
   await visiblePill.click();
+  const motion = await page.evaluate(() => window.__returnGlide);
+  const end = Math.max(...motion.positions);
+  expect(motion.positions.some((top) => top > motion.start + 1 && top < end - 1)).toBe(true);
   await expect
     .poll(() => page.evaluate(() => window.__socratesTestState.ui()._userScrolledAway))
     .toBe(false);

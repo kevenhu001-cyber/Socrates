@@ -10,6 +10,7 @@
 // snap-to-bottom.
 import { cancelScrollAnimation, scrollContainer, smoothScrollToBottom } from './scroll.ts';
 import { recordScrollIntent } from './scrollCoordinator.ts';
+import { planSendGlide } from '../../ui/motion/index.ts';
 import { dispatchUi, uiStore } from '../../store/index.ts';
 
 const SCROLL_SLACK = 64; /* pixels from bottom considered "pinned" */
@@ -54,7 +55,14 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
   document.addEventListener(
     'wheel',
     function (ev) {
-      if (isOverlayControl(ev.target)) return;
+      const scroller = scrollContainer();
+      if (
+        isOverlayControl(ev.target) ||
+        !scroller ||
+        !(ev.target instanceof Node) ||
+        !scroller.contains(ev.target)
+      )
+        return;
       markUserScrollIntent();
       if (ev.deltaY < 0) releasePin();
       else if (ev.deltaY > 0) clearUpIntent();
@@ -66,7 +74,14 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
   document.addEventListener(
     'touchstart',
     function (ev) {
-      touchY = isOverlayControl(ev.target) ? null : (ev.touches[0]?.clientY ?? null);
+      const scroller = scrollContainer();
+      touchY =
+        isOverlayControl(ev.target) ||
+        !scroller ||
+        !(ev.target instanceof Node) ||
+        !scroller.contains(ev.target)
+          ? null
+          : (ev.touches[0]?.clientY ?? null);
     },
     { passive: true, capture: true },
   );
@@ -273,10 +288,17 @@ export function wireScrollPill() {
      both gestures are wired here. */
   function activateNewReplyPill(): void {
     const sc = scrollContainer();
-    if (sc) smoothScrollToBottom(sc, { smooth: false, owner: 'user' });
     upIntentAt = 0;
     markUserScrollIntent();
     dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: false });
+    if (sc) {
+      const bottom = () => Math.max(0, sc.scrollHeight - sc.clientHeight);
+      smoothScrollToBottom(sc, {
+        owner: 'user',
+        target: bottom,
+        plan: planSendGlide(bottom() - sc.scrollTop, sc.clientHeight),
+      });
+    }
   }
 
   document.addEventListener('click', function (ev) {

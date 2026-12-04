@@ -1134,7 +1134,17 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   transition:
     opacity var(--ui-duration-fast) var(--ui-ease-out),
     transform var(--ui-duration-overlay) var(--ui-ease-spring-gentle, cubic-bezier(0.16, 1, 0.3, 1)),
-    background var(--ui-duration-hover) ease;
+    background var(--ui-duration-hover) ease,
+    visibility 0s linear var(--ui-duration-overlay);
+}
+.app-shell .new-reply-pill.visible {
+  transition-delay: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .new-reply-pill {
+    transition: none;
+    transform: none;
+  }
 }
 .app-shell .new-reply-pill-glyph {
   display: block;

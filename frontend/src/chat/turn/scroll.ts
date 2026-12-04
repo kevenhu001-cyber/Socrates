@@ -69,6 +69,7 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   startedAt: number;
   followsBottom: boolean;
   lastFrameAt: number;
+  velocity: number;
   idleSince: number;
   handle: number;
   cancelled: boolean;
@@ -76,11 +77,15 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   stop: () => void;
   onScroll: () => void;
 }
-import { planMotionForUser, easeOutHouse } from '../../ui/motion/index.ts';
+import { planMotionForUser, easeOutHouse, smoothDampStep } from '../../ui/motion/index.ts';
 import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from './scrollDecision.ts';
-import { beginScrollOwner, endScrollOwner, writeScrollTop } from './scrollCoordinator.ts';
+import {
+  beginScrollOwner,
+  endScrollOwner,
+  scrollOwnerOf,
+  writeScrollTop,
+} from './scrollCoordinator.ts';
 import { uiBridge } from '../../store/index.ts';
-import { getChatRuntimeSnapshot } from '../../store/chatRuntimeStore.ts';
 import { TurnAnchorList } from '@/chat/turn/anchor/ownership.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
@@ -230,9 +235,19 @@ export function velocityScrollTo(
 
 function activeBottomFollowAnimation(list: HTMLElement, options: ScrollOptions) {
   const active = activeScrollAnims && activeScrollAnims.get(list);
-  return options.retarget === true && active && active.retargetKey === 'bottom-follow'
+  return options.retarget === true &&
+    options.smooth !== false &&
+    active &&
+    active.retargetKey === 'bottom-follow' &&
+    scrollOwnerOf(list) === (options.owner || 'content') &&
+    !prefersReducedMotion()
     ? active.promise
     : null;
+}
+
+function isFollowingBottom(list: HTMLElement): boolean {
+  const active = activeScrollAnims?.get(list);
+  return !!active && active.retargetKey === 'bottom-follow' && scrollOwnerOf(list) === 'content';
 }
 
 function resolveUsableScrollPlan(
@@ -266,7 +281,9 @@ function startScroll(list: HTMLElement, targetTop: number, options: ScrollOption
   const resolveTarget = targetResolver(list, targetTop, liveTarget);
   const initialTarget = resolveTarget();
   const distance = initialTarget - startTop;
-  if (!isFinite(distance) || distance === 0) return Promise.resolve();
+  if (!isFinite(distance)) return Promise.resolve();
+  if (distance === 0 && options.smooth !== false && !prefersReducedMotion())
+    return Promise.resolve();
   const ownerToken = beginScrollOwner(list, owner);
   if (ownerToken == null) return Promise.resolve();
   const absDistance = Math.abs(distance);
@@ -392,6 +409,7 @@ function animateScroll(list: HTMLElement, config: ScrollSetup) {
     startedAt: 0,
     followsBottom: options.retarget === true,
     lastFrameAt: 0,
+    velocity: 0,
     idleSince: 0,
     handle: 0,
     cancelled: false,
@@ -418,7 +436,19 @@ function animateScroll(list: HTMLElement, config: ScrollSetup) {
 
 function cancelOnForeignScroll(animation: ScrollAnimation) {
   if (animation.cancelled) return;
-  if (Math.abs(animation.list.scrollTop - animation.lastWrittenTop) > 1) animation.stop();
+  const { list, lastWrittenTop } = animation;
+  // A shrinking layout can clamp the scroll position without reader input.
+  const bottom = Math.max(0, list.scrollHeight - list.clientHeight);
+  if (
+    animation.followsBottom &&
+    lastWrittenTop > bottom &&
+    Math.abs(list.scrollTop - bottom) <= 1
+  ) {
+    animation.lastWrittenTop = list.scrollTop;
+    animation.velocity = 0;
+    return;
+  }
+  if (Math.abs(list.scrollTop - lastWrittenTop) > 1) animation.stop();
 }
 
 function stopScrollAnimation(animation: ScrollAnimation) {
@@ -436,7 +466,8 @@ function advanceScrollAnimation(animation: ScrollAnimation, now: number) {
   if (animation.cancelled) return;
   const { list } = animation;
   if (
-    (list.dataset && list.dataset.turnViewportOwner === 'turn') ||
+    scrollOwnerOf(list) !== animation.owner ||
+    (animation.owner !== 'user' && list.dataset && list.dataset.turnViewportOwner === 'turn') ||
     (typeof window !== 'undefined' && uiBridge.getSnapshot()._userScrolledAway)
   ) {
     animation.stop();
@@ -475,16 +506,23 @@ function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
   const { list } = animation;
   const current = list.scrollTop;
   const remaining = animation.resolveTarget() - current;
-  const elapsed = animation.lastFrameAt ? Math.min(25, now - animation.lastFrameAt) : 16;
+  const elapsed = animation.lastFrameAt
+    ? Math.max(1, Math.min(32, now - animation.lastFrameAt))
+    : 16;
   animation.lastFrameAt = now;
   if (remaining > 1) {
-    /* Consecutive streamed lines feed the same motion. Bound catch-up per
-       frame so a delayed render or a newly expanded block cannot yank the reader. */
-    const step = Math.min(
-      remaining,
-      Math.max(1, remaining * (1 - Math.exp(-elapsed / 65))),
-      elapsed * 0.7,
+    // Carry velocity across streamed chunks rather than starting a new ease-out
+    // at every line. Large layout changes catch up faster without a hard snap.
+    const spring = smoothDampStep(
+      current,
+      current + remaining,
+      animation.velocity,
+      0.12,
+      elapsed / 1000,
     );
+    const speedLimit = 0.7 + Math.min(2.5, Math.max(0, remaining - 160) / 320);
+    const step = Math.min(remaining, Math.max(1, spring.value - current), elapsed * speedLimit);
+    animation.velocity = Math.min(spring.velocity, speedLimit * 1000);
     if (!writeScrollTop(list, current + step, animation.owner)) {
       animation.stop();
       return false;
@@ -497,6 +535,7 @@ function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
     writeScrollTop(list, current + remaining, animation.owner);
     animation.lastWrittenTop = list.scrollTop;
   }
+  animation.velocity = 0;
   // Keep the live target for nearby chunks even after reaching the current bottom.
   animation.idleSince ||= now;
   if (now - animation.idleSince < 300) return true;
@@ -673,7 +712,7 @@ function createComposerResizeHandler(
       return;
     }
     if (list.dataset && list.dataset.turnViewportOwner === 'turn') return;
-    smoothScrollToBottom(list, { smooth: false });
+    smoothScrollToBottom(list, { smooth: true, retarget: true });
     hooks.rememberMetrics();
     hooks.armComposerFollow();
   };
@@ -791,7 +830,11 @@ function createPinMetrics(
       current.clientHeight !== previous.clientHeight &&
       Math.abs(current.scrollTop - previous.scrollTop) <= 1;
     pinState.lastMetrics = current;
-    if (!geometryOnly) pinState.lastPinned = wasPinned(current);
+    if (!geometryOnly) {
+      pinState.lastPinned =
+        !userScrolledAway() &&
+        (wasPinned(current) || (pinState.lastPinned && isFollowingBottom(list)));
+    }
   }
   function rememberScrollPosition() {
     const current = readMetrics();
@@ -806,7 +849,11 @@ function createPinMetrics(
     )
       return;
     pinState.lastMetrics = current;
-    pinState.lastPinned = wasPinned(current);
+    // A moving bottom is not a reader gesture. Keep the pin while our
+    // continuous follower catches up, even outside the geometric slack.
+    pinState.lastPinned =
+      !userScrolledAway() &&
+      (wasPinned(current) || (pinState.lastPinned && isFollowingBottom(list)));
   }
   return { readMetrics, userScrolledAway, wasPinned, rememberMetrics, rememberScrollPosition };
 }
@@ -868,7 +915,7 @@ function createComposerFollowController(
       stopComposerFollow();
       return;
     }
-    smoothScrollToBottom(list, { smooth: false });
+    smoothScrollToBottom(list, { smooth: true, retarget: true });
     rememberMetrics();
     if (Date.now() < composerFollowUntil) {
       composerFollowFrame = requestAnimationFrame(runComposerFollow);
@@ -956,8 +1003,7 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
      expand. Observe the newest message and keep following only when the
      reader was already pinned before that size change. A reader who
      deliberately moved upward keeps the exact same scrollTop. Steady
-     stream updates share a glide; a settled reply's async reflow is
-     a layout correction, like a composer resize, rather than a glide. */
+     stream updates and late rich-content reflows share a single glide. */
   function scheduleContentFollow(baselineOverride?: ContentMetrics | null) {
     if (contentFrame || !list) return;
     /* The mutation fallback passes the baseline captured BEFORE the DOM
@@ -991,19 +1037,14 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
         return;
       }
       const pinned =
-        wasPinned(growth.beforeGrowth) || (followOwnedElsewhere && pinState.lastPinned);
+        wasPinned(growth.beforeGrowth) ||
+        (pinState.lastPinned && (followOwnedElsewhere || isFollowingBottom(list)));
       followOwnedElsewhere = false;
       const shouldFollow = growth.grew && pinned;
       if (shouldFollow && !userScrolledAway()) {
-        if (getChatRuntimeSnapshot().isStreaming) {
-          /* Keep one animation whose target moves with successive chunks. */
-          smoothScrollToBottom(list, { smooth: true, retarget: true });
-        } else {
-          /* An image, formula or tool card can add hundreds of pixels at once.
-             Keep the pinned content visible instead of trailing that reflow. */
-          const bottom = Math.max(0, list.scrollHeight - list.clientHeight);
-          velocityScrollTo(list, bottom, { smooth: false });
-        }
+        // The final render and late images must not replace an in-flight
+        // follow with a snap; they simply move its destination.
+        smoothScrollToBottom(list, { smooth: true, retarget: true });
       }
       contentMetrics = current;
       rememberMetrics();
@@ -1042,6 +1083,7 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
   return function () {
     if (contentFrame) cancelAnimationFrame(contentFrame);
     stopComposerFollow();
+    cancelScrollAnimationFor(list);
     messageObservers.disconnect();
     composerLayout.disconnect();
     list.removeEventListener('scroll', rememberScrollPosition);
