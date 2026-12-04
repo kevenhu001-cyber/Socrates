@@ -27,7 +27,7 @@ function animateSurfaceEntrance(host: HTMLElement, previousView?: string, reveal
   const easing = style.getPropertyValue('--ui-ease-out').trim() || 'cubic-bezier(0.2, 0, 0, 1)';
   const animation = host.animate(
     [
-      { opacity: 0, transform: 'translateY(4px)' },
+      { opacity: 0.84, transform: 'translateY(4px)' },
       { opacity: 1, transform: 'translateY(0px)' },
     ],
     { duration, easing },
@@ -155,9 +155,13 @@ export function activateMainView(viewId: string, doc?: Document | null) {
   applyWorkspaceClasses(currentDocument, viewId);
 
   toggleShareBtn(viewId);
-  // Keep the landing and chat composer geometry intact; reveal the content
-  // column when entering another surface. Same-session navigation is a no-op.
-  animateSurfaceEntrance(target, previousView, viewId !== 'topicSetup' && viewId !== 'chatView');
+  // Chat owns its composer geometry; Settings owns a single entrance on
+  // its content so opening it never stacks a second animation on the host.
+  animateSurfaceEntrance(
+    target,
+    previousView,
+    viewId !== 'topicSetup' && viewId !== 'chatView' && viewId !== 'settingsPage',
+  );
   return true;
 }
 
