@@ -1264,19 +1264,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     background: var(--ui-bg-selected);
     color: var(--ui-text-primary);
   }
-  .app-shell
-    :where(.ui-page-tabs)
-    [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):not(
-      :focus-visible
-    ),
-  .app-shell
-    .ui-page-tab[data-slot='tabs-trigger']:is(
-      [aria-selected='true'],
-      [data-state='on'],
-      .active
-    ):not(:focus-visible) {
-    box-shadow: none;
-  }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] {
     width: var(--ui-control-desktop);
     height: var(--ui-control-desktop);

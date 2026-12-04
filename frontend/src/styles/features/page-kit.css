@@ -263,11 +263,6 @@
     color var(--ui-duration-hover) var(--ui-ease-out);
 }
 
-:where(.ui-page-tabs) [data-slot='toggle-group-item']:not(:focus-visible),
-.ui-page-tab[data-slot='tabs-trigger']:not(:focus-visible) {
-  box-shadow: none;
-}
-
 :where(.ui-page-tabs) [data-slot='toggle-group-item']:focus-visible,
 .ui-page-tab[data-slot='tabs-trigger']:focus-visible {
   box-shadow: var(--ui-focus-shadow);
@@ -296,15 +291,12 @@
 .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
   background: var(--ui-bg-segment-active);
   color: var(--ui-text-primary);
+  box-shadow: var(--ui-elevation-raised);
 }
 :where(.ui-page-tabs)
-  [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):not(
-    :focus-visible
-  ),
-.ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active):not(
-    :focus-visible
-  ) {
-  box-shadow: var(--ui-elevation-raised);
+  [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):focus-visible,
+.ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active):focus-visible {
+  box-shadow: var(--ui-focus-shadow);
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
