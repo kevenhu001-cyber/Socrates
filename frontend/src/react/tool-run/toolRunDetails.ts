@@ -89,12 +89,16 @@ function sourceCandidateOf(value: unknown): SourceCandidate | null {
   const item = value as {
     title?: unknown;
     url?: unknown;
+    sourceUrl?: unknown;
     date?: unknown;
     source?: unknown;
     snippet?: unknown;
   } | null;
   if (!item) return null;
-  const url = String(item.url || '').trim();
+  // Image results carry both the delivery URL (often our own media proxy)
+  // and the original page. Use the actual result site for links and branding.
+  const sourcePage = typeof item.sourceUrl === 'string' ? item.sourceUrl.trim() : '';
+  const url = /^https?:\/\//i.test(sourcePage) ? sourcePage : String(item.url || '').trim();
   const title = String(item.title || url || '').trim();
   if (!title) return null;
   return {

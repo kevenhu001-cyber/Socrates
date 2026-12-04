@@ -16,7 +16,7 @@ function isConnector(name: string): boolean {
 }
 
 export function toolActivitySites(call?: ToolCallRecord, limit = 2): string[] {
-  if (!call || isConnector(call.name)) return [];
+  if (!call) return [];
   if (toolCategory(call.name) === 'fetch') {
     const url = urlOf(call.input);
     return faviconProxyUrl(url) ? [url] : [];
@@ -55,7 +55,6 @@ export function ToolSiteMarks({ sites }: { sites: readonly string[] }) {
           host={hostOf(url)}
           className="tool-site-mark"
           testId="tool-site-mark"
-          loadingFallback
         />
       ))}
     </span>

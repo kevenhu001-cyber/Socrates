@@ -185,7 +185,10 @@ test('group status: decision > running > error > stopped > done', () => {
 
 test('source cards carry favicon, monogram and safe links only', () => {
   assert.equal(hostOf('https://www.arxiv.org/abs/1'), 'arxiv.org');
-  assert.equal(faviconUrlOf('https://arxiv.org/abs/1'), 'https://arxiv.org/favicon.ico');
+  assert.equal(
+    faviconUrlOf('https://arxiv.org/abs/1'),
+    '/api/v2/favicons?url=https%3A%2F%2Farxiv.org',
+  );
   assert.equal(faviconUrlOf('javascript:alert(1)'), null);
   assert.equal(monogramOf('www.github.com'), 'G');
   assert.equal(monogramOf(''), '?');

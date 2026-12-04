@@ -30,10 +30,16 @@ export function createFaviconRouter(
           'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'private, max-age=86400',
           'Cross-Origin-Resource-Policy': 'same-origin',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
         })
         .send(bytes);
     } catch (error) {
-      if (!res.headersSent) res.set('Cache-Control', 'no-store');
+      if (!res.headersSent) {
+        res.set(
+          'Cache-Control',
+          error instanceof ApiError && error.status === 404 ? 'private, max-age=300' : 'no-store',
+        );
+      }
       next(
         error instanceof ApiError
           ? error

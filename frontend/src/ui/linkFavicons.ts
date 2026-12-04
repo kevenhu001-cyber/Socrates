@@ -1,7 +1,12 @@
+import { monogramOf } from '@socrates/core';
+import { faviconProxyUrl } from '../util/faviconProxy';
+
 const EXTERNAL_LINK_SELECTOR = [
   '.msg-body p a[href^="http"]',
   '.msg-body li a[href^="http"]',
   '.msg-body blockquote a[href^="http"]',
+  '.msg-body td a[href^="http"]',
+  '.msg-body th a[href^="http"]',
   '.wsr-title[href^="http"]',
   '.link-card-title[href^="http"]',
 ].join(',');
@@ -16,79 +21,32 @@ function parsedUrl(rawUrl: unknown) {
   }
 }
 
-/* the error fallback used to point at
-   https://www.google.com/s2/favicons?domain_url=… . That host is
-   unreachable from mainland China, so on a restricted network every
-   link whose own /favicon.ico failed (which is most foreign links)
-   fired a second request that hung until the browser's own timeout —
-   and an <img> that never settles keeps the page's loading indicator
-   spinning long after the transcript is readable. Render a monogram
-   from the hostname instead: same-origin bytes, no round trip, and it
-   still identifies the site. */
-function fallbackFavicon(url: URL | null) {
-  const host = String(url?.hostname || '').replace(/^www\./i, '');
-  const letter = /^[a-z0-9]/i.test(host) ? host.charAt(0).toUpperCase() : '?';
-  /* Stable hue per host so the same site keeps the same colour. */
-  let hue = 7;
-  for (let index = 0; index < host.length; index++) {
-    hue = (hue * 31 + (host.codePointAt(index) ?? 0)) % 360;
-  }
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
-    '<rect width="64" height="64" rx="14" fill="hsl(' +
-    hue +
-    ',56%,45%)"/>' +
-    '<text x="32" y="45" font-family="Geist Sans,sans-serif" font-size="34"' +
-    ' font-weight="600" fill="#ffffff" text-anchor="middle">' +
-    letter +
-    '</text>' +
-    '</svg>';
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-}
-
 export function createLinkFavicon(rawUrl: unknown) {
   const url = parsedUrl(rawUrl);
   if (!url) return null;
-  const image = document.createElement('img');
-  image.className = 'site-link-favicon';
-  image.alt = '';
-  image.width = 16;
-  image.height = 16;
-  image.loading = 'lazy';
-  image.decoding = 'async';
-  image.referrerPolicy = 'no-referrer';
-  image.src = url.origin + '/favicon.ico';
-  image.dataset.fallback = fallbackFavicon(url);
-  /* a dropped SYN never fires `error`, so the
-     origin attempt can hang for minutes behind a network that silently
-     discards the packets. Swap to the local monogram after a short
-     watchdog; if the real icon lands afterwards the browser still
-     paints it, and aborting the dead request frees the connection. */
-  let settled = false;
-  const watchdog = setTimeout(function () {
-    if (!settled) image.src = image.dataset.fallback || '';
-  }, 2500);
-  const settle = function () {
-    settled = true;
-    clearTimeout(watchdog);
-  };
-  image.addEventListener('load', settle);
-  image.addEventListener('error', function onError() {
-    settle();
-    if (image.dataset.fallback) {
-      const next = image.dataset.fallback;
-      delete image.dataset.fallback;
-      image.src = next;
-      return;
-    }
-    image.classList.add('is-unavailable');
-  });
-  return image;
+  const mark = document.createElement('span');
+  mark.className = 'site-link-favicon';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.dataset.glyph = monogramOf(url.hostname);
+  const src = faviconProxyUrl(url.href);
+  if (src) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.width = 16;
+    image.height = 16;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('load', () => mark.classList.add('is-loaded'), { once: true });
+    image.addEventListener('error', () => image.remove(), { once: true });
+    image.src = src;
+    mark.append(image);
+  }
+  return mark;
 }
 
 function decorateLink(link: HTMLElement) {
-  if (link.dataset.faviconDecorated === '1') return;
-  link.dataset.faviconDecorated = '1';
+  if (link.firstElementChild?.classList.contains('site-link-favicon')) return;
   const favicon = createLinkFavicon(link.getAttribute('href'));
   if (!favicon) return;
   link.classList.add('has-site-favicon');
@@ -145,6 +103,11 @@ export function initLinkFavicons() {
   };
   const observer = new MutationObserver(function (records) {
     for (const record of records) {
+      if (
+        record.target instanceof HTMLAnchorElement &&
+        record.target.matches(EXTERNAL_LINK_SELECTOR)
+      )
+        pending.add(record.target);
       const added = record.addedNodes;
       for (const node of added) {
         if (node instanceof Element) pending.add(node);

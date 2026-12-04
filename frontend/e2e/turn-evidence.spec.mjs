@@ -1,5 +1,6 @@
 import { test, expect } from './_state-fixture.mjs';
-import { prepareChatWorkbench } from './_chat-workbench.mjs';
+import { prepareChatWorkbench, WORKBENCH_VIEWPORTS } from './_chat-workbench.mjs';
+import { publishChatRuntime } from './_lib.mjs';
 
 const source = {
   id: 'source-1',
@@ -18,7 +19,7 @@ for (const theme of ['light', 'dark'])
     }) => {
       await page.addInitScript((theme) => localStorage.setItem('socrates-theme', theme), theme);
       await prepareChatWorkbench(page);
-      await page.route(/\/api\/favicons\?/, (route) =>
+      await page.route(/\/api\/v2\/favicons\?/, (route) =>
         route.fulfill({
           status: 200,
           contentType: 'image/png',
@@ -102,7 +103,7 @@ for (const theme of ['light', 'dark'])
       await expect(panel.locator('.source-card')).toHaveAttribute('href', source.url);
       await expect(panel.locator('.source-card-favicon')).toHaveAttribute(
         'src',
-        `/api/favicons?url=${encodeURIComponent('https://example.test')}`,
+        `/api/v2/favicons?url=${encodeURIComponent('https://example.test')}`,
       );
       await expect(panel.locator('.source-card-favicon')).toBeVisible();
       await expect(panel.locator('.source-card-avatar')).toHaveAttribute('aria-hidden', 'true');
@@ -137,8 +138,7 @@ for (const theme of ['light', 'dark'])
         expect(panelBox.x + panelBox.width).toBeLessThanOrEqual((await page.viewportSize()).width);
       }
       if (theme === 'light') {
-        if (mobile)
-          await page.screenshot({ path: 'test-results/sources-panel-light-mobile.png' });
+        if (mobile) await page.screenshot({ path: 'test-results/sources-panel-light-mobile.png' });
         else await page.screenshot({ path: 'test-results/sources-panel-light-desktop.png' });
       }
       await page.keyboard.press('Escape');
@@ -196,7 +196,7 @@ test('historical evidence restores; stale and unsafe metadata cannot create refe
 test('adjacent source markers collapse into one pill with +N and a glyph fallback', async ({
   page,
 }) => {
-  await page.route(/\/api\/favicons\?/, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.route(/\/api\/v2\/favicons\?/, (route) => route.fulfill({ status: 404, body: '' }));
   const second = {
     id: 'source-2',
     url: 'https://www.second.test/a',
@@ -244,4 +244,97 @@ test('adjacent source markers collapse into one pill with +N and a glyph fallbac
   const list = page.locator('#sourcesPanel').getByRole('list', { name: 'Sources' });
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(list.getByRole('listitem').last()).toHaveCSS('border-top-width', '1px');
+});
+
+test('phone search links use first-party favicons and never leave an empty icon on failure', async ({
+  page,
+}) => {
+  await prepareChatWorkbench(page, { viewport: WORKBENCH_VIEWPORTS.mobile });
+  const requested = new Set();
+  const direct = [];
+  page.on('request', (request) => {
+    const target = new URL(request.url());
+    if (/(?:icon-good|icon-missing)\.test$/.test(target.hostname)) direct.push(target.href);
+  });
+  await page.route('**/api/v2/favicons?*', async (route) => {
+    const origin = new URL(route.request().url()).searchParams.get('url');
+    if (origin) requested.add(origin);
+    if (origin === 'https://icon-good.test') {
+      await route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="royalblue" d="M0 0h16v16H0z"/></svg>',
+      });
+    } else {
+      await route.fulfill({ status: 404, body: '' });
+    }
+  });
+  const good = { id: 'good', url: 'https://icon-good.test/news', title: 'Icon source' };
+  const missing = { id: 'miss', url: 'https://icon-missing.test/news', title: 'No icon source' };
+  await page.evaluate(
+    (messages) => window.__socratesTestState.patch({ session: { messages } }),
+    [
+      {
+        clientId: 'mixed-source-logos',
+        role: 'assistant',
+        toolCalls: [
+          {
+            id: 'photo-source',
+            name: 'image_search',
+            input: { query: 'Photo' },
+            status: 'completed',
+            results: [
+              {
+                title: 'A photo',
+                url: 'https://media-thumbnail.test/image.png',
+                sourceUrl: good.url,
+              },
+            ],
+          },
+        ],
+        rawText:
+          'Results: [Research link](https://icon-good.test/news) and [Other link](https://icon-missing.test/news).',
+        turnRuntime: {
+          version: 1,
+          turnId: 'mixed-source-logos',
+          seq: 2,
+          lifecycle: 'done',
+          generation: 'done',
+          activities: [],
+          uiSurfaces: [],
+          sources: [good, missing],
+          citations: [],
+          claims: [],
+        },
+      },
+    ],
+  );
+  await publishChatRuntime(page, { type: 'state-synced', reason: 'favicon-fixture' });
+  const answer = page.locator('[data-client-id="mixed-source-logos"]');
+  const first = answer.getByRole('link', { name: 'Research link' }).locator('.site-link-favicon');
+  await expect(first).toHaveClass(/is-loaded/);
+  await expect(first.locator('img')).toHaveJSProperty('naturalWidth', 16);
+  const second = answer.getByRole('link', { name: 'Other link' }).locator('.site-link-favicon');
+  await expect(second).toBeVisible();
+  await expect(second).toHaveAttribute('data-glyph', 'I');
+  await expect(second.locator('img')).toHaveCount(0);
+  await answer.locator('.turn-sources').click();
+  const panel = page.locator('#sourcesPanel');
+  await expect(
+    panel.getByRole('link', { name: /Icon source · icon-good/ }).locator('img'),
+  ).toBeVisible();
+  const failedAvatar = panel
+    .getByRole('link', { name: /No icon source/ })
+    .locator('.source-card-avatar');
+  await expect(failedAvatar).toHaveText('I');
+  await expect(failedAvatar.locator('img')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await answer.getByTestId('turn-activity-toggle').click();
+  const photo = answer.getByTestId('tool-row-photo-source');
+  await photo.click();
+  await expect(answer.getByTestId('tool-sources').locator('img')).toHaveAttribute(
+    'src',
+    /icon-good\.test/,
+  );
+  expect([...requested].sort()).toEqual(['https://icon-good.test', 'https://icon-missing.test']);
+  expect(direct).toEqual([]);
 });

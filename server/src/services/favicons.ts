@@ -1,14 +1,18 @@
 import net from 'node:net';
 import { ApiError, BadRequest } from '../lib/errors.js';
 import { createPinnedAgent, resolveAndPin } from '../lib/publicHttp.js';
+import { declaredIconUrls, safeSvgIcon } from './faviconMarkup.js';
 import { createRemoteCache } from './intelligentUiRemote.js';
 
 const MAX_BYTES = 256 * 1024;
 const MAX_REDIRECTS = 2;
 const TIMEOUT_MS = 4_000;
+const DISCOVERY_TIMEOUT_MS = 5_000;
+const ATTEMPT_TIMEOUT_MS = 1_700;
+const HTML_BYTES = 128 * 1024;
 const USER_AGENT = 'Socrates/1.0 (+https://topodrive.top; favicon)';
 const ACCEPT =
-  'image/avif,image/webp,image/png,image/x-icon,image/vnd.microsoft.icon,image/*;q=0.8';
+  'image/avif,image/webp,image/png,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,image/*;q=0.8';
 
 export interface Favicon {
   bytes: Buffer;
@@ -99,7 +103,11 @@ export function sniffImage(bytes: Buffer): string | null {
   return null;
 }
 
-async function readCapped(body: ReadableStream<Uint8Array>): Promise<Buffer> {
+async function readCapped(
+  body: ReadableStream<Uint8Array>,
+  max = MAX_BYTES,
+  prefix = false,
+): Promise<Buffer> {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -107,9 +115,14 @@ async function readCapped(body: ReadableStream<Uint8Array>): Promise<Buffer> {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
+      if (size + value.byteLength >= max && prefix) {
+        chunks.push(value.subarray(0, max - size));
+        await reader.cancel().catch(() => {});
+        break;
+      }
       size += value.byteLength;
-      if (size > MAX_BYTES) {
-        await reader.cancel();
+      if (size > max) {
+        await reader.cancel().catch(() => {});
         throw notFound();
       }
       chunks.push(value);
@@ -126,62 +139,142 @@ async function readCapped(body: ReadableStream<Uint8Array>): Promise<Buffer> {
  * connection is pinned to the validated address, so a rebinding DNS answer
  * cannot move the request to an internal host between check and connect.
  */
-export async function readFavicon(target: URL, deps: FaviconDeps = {}): Promise<Favicon> {
+async function readRemote(
+  target: URL,
+  deps: FaviconDeps,
+  signal: AbortSignal,
+  kind: 'image' | 'html',
+): Promise<{ bytes: Buffer; url: URL }> {
   const fetchImpl = deps.fetchImpl || fetch;
   const resolve = deps.resolve || resolveAndPin;
-  let current = target;
+  let current = validateRemoteUrl(target.href);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let agent: ReturnType<typeof createPinnedAgent> | null = null;
-    let response: Response;
+    let response: Response | undefined;
     try {
+      signal.throwIfAborted();
       const addresses = await resolve(current.hostname);
+      signal.throwIfAborted();
       agent = createPinnedAgent(addresses);
       response = await fetchImpl(current.href, {
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept: ACCEPT, 'user-agent': USER_AGENT },
+        signal,
+        headers: {
+          accept: kind === 'html' ? 'text/html,application/xhtml+xml' : ACCEPT,
+          'user-agent': USER_AGENT,
+        },
         dispatcher: agent,
       } as RequestInit & { dispatcher: unknown });
-    } catch (error) {
-      await agent?.close().catch(() => {});
-      if (error instanceof ApiError) throw error;
-      if (/blocked|dns-timeout/i.test(String((error as Error)?.message || ''))) throw rejected();
-      throw unavailable();
-    }
-    if (isRedirect(response.status)) {
-      const location = response.headers.get('location');
-      await response.body?.cancel().catch(() => {});
-      await agent.close().catch(() => {});
-      if (!location) throw unavailable();
-      try {
+      if (isRedirect(response.status)) {
+        const location = response.headers.get('location');
+        if (!location) throw unavailable();
         current = validateRemoteUrl(new URL(location, current).href);
-      } catch {
-        throw rejected();
+        continue;
       }
-      continue;
-    }
-    if (!response.ok || !response.body) {
-      await response.body?.cancel().catch(() => {});
-      await agent.close().catch(() => {});
-      throw notFound();
-    }
-    const length = Number(response.headers.get('content-length'));
-    if (Number.isFinite(length) && length > MAX_BYTES) {
-      await response.body.cancel().catch(() => {});
-      await agent.close().catch(() => {});
-      throw notFound();
-    }
-    let bytes: Buffer;
-    try {
-      bytes = await readCapped(response.body);
+      // Treat temporary overload/blocks as retryable rather than recording a permanent miss.
+      if (response.status === 429 || response.status >= 500) throw unavailable();
+      if (!response.ok || !response.body) throw notFound();
+      if (
+        kind === 'html' &&
+        !/^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i.test(
+          response.headers.get('content-type') || '',
+        )
+      )
+        throw notFound();
+      if (kind === 'image' && Number(response.headers.get('content-length')) > MAX_BYTES)
+        throw notFound();
+      return {
+        bytes: await readCapped(
+          response.body,
+          kind === 'html' ? HTML_BYTES : MAX_BYTES,
+          kind === 'html',
+        ),
+        url: current,
+      };
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      if (/^Blocked:/i.test(String((error as Error)?.message || ''))) throw rejected();
+      throw unavailable();
     } finally {
-      await agent.close().catch(() => {});
+      await response?.body?.cancel().catch(() => {});
+      await agent?.close().catch(() => {});
     }
-    const type = sniffImage(bytes);
-    if (!type) throw notFound();
-    return { bytes, type };
   }
   throw unavailable();
+}
+
+export async function readFavicon(
+  target: URL,
+  deps: FaviconDeps = {},
+  signal = AbortSignal.timeout(TIMEOUT_MS),
+): Promise<Favicon> {
+  const { bytes } = await readRemote(target, deps, signal, 'image');
+  const type = sniffImage(bytes);
+  if (type) return { bytes, type };
+  const svg = safeSvgIcon(bytes);
+  if (svg) return { bytes: svg, type: 'image/svg+xml' };
+  throw notFound();
+}
+
+async function discoverFavicon(target: URL, deps: FaviconDeps): Promise<Favicon> {
+  const budget = AbortSignal.timeout(DISCOVERY_TIMEOUT_MS);
+  const addresses = new Map<string, ReturnType<typeof resolveAndPin>>();
+  const resolve = deps.resolve ?? resolveAndPin;
+  const pinned = {
+    ...deps,
+    resolve(host: string) {
+      let records = addresses.get(host);
+      if (!records) {
+        records = resolve(host);
+        addresses.set(host, records);
+      }
+      return records;
+    },
+  };
+  const attempt = () => AbortSignal.any([budget, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)]);
+  let transient: unknown;
+  async function lookup(url: URL): Promise<Favicon | null> {
+    try {
+      return await readFavicon(url, pinned, attempt());
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) transient = error;
+      return null;
+    }
+  }
+
+  const first = await lookup(target);
+  if (first) return first;
+  if (transient instanceof BadRequest) throw transient;
+  const home = new URL('/', target);
+  const seen = new Set([target.href]);
+  let declared: string[] = [];
+  try {
+    const page = await readRemote(home, pinned, attempt(), 'html');
+    declared = declaredIconUrls(page.bytes.toString('utf8'), page.url);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) transient = error;
+  }
+  let count = 0;
+  for (const url of [
+    ...declared,
+    new URL('/favicon.svg', home).href,
+    new URL('/favicon.png', home).href,
+  ]) {
+    if (budget.aborted || count === 3) break;
+    let candidate: URL;
+    try {
+      candidate = validateRemoteUrl(url);
+    } catch {
+      // Ignore unsuitable declarations and continue to the next public candidate.
+      continue;
+    }
+    if (seen.has(candidate.href)) continue;
+    seen.add(candidate.href);
+    count++;
+    const found = await lookup(candidate);
+    if (found) return found;
+  }
+  throw transient ?? (budget.aborted ? unavailable() : notFound());
 }
 
 const iconCache = createRemoteCache<Favicon>(
@@ -191,7 +284,26 @@ const iconCache = createRemoteCache<Favicon>(
   16 * 1024 * 1024,
 );
 
-export function getFavicon(value: unknown, deps?: FaviconDeps): Promise<Favicon> {
+const misses = new Map<string, number>();
+const MISS_TTL_MS = 5 * 60_000;
+export function getFavicon(value: unknown, deps: FaviconDeps = {}): Promise<Favicon> {
   const target = faviconTarget(value);
-  return iconCache(target.href, () => readFavicon(target, deps));
+  const missUntil = misses.get(target.href);
+  if (missUntil && missUntil > Date.now()) return Promise.reject(notFound());
+  misses.delete(target.href);
+  return iconCache(target.href, async () => {
+    try {
+      return await discoverFavicon(target, deps);
+    } catch (error) {
+      // Cache definitive misses briefly so reopening source panels does not probe repeatedly.
+      if (error instanceof ApiError && error.status === 404) {
+        if (misses.size >= 512) {
+          const oldest = misses.keys().next().value;
+          if (oldest) misses.delete(oldest);
+        }
+        misses.set(target.href, Date.now() + MISS_TTL_MS);
+      }
+      throw error;
+    }
+  });
 }

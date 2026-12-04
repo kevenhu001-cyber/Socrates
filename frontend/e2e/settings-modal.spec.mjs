@@ -4,12 +4,15 @@
 // provider CRUD, tone selection, and persistence through visible UI/API effects.
 
 import { test, expect } from '@playwright/test';
+import { PROVIDER_PRESETS } from '../../packages/contracts/src/providerPresets.js';
 import { gotoAndSettle, login } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 test.beforeEach(async ({ page }, testInfo) => {
   const hydrateSettings = testInfo.title.includes('restore server preferences');
+  const catalogueMarks = testInfo.title.includes('displays real brand marks');
   const apiKeys =
+    catalogueMarks ||
     testInfo.title.includes('provider activation failure') ||
     testInfo.title.includes('retired provider') ||
     testInfo.title.includes('provider update patches existing')
@@ -24,15 +27,19 @@ test.beforeEach(async ({ page }, testInfo) => {
               hasKey: true,
               isActive: true,
             },
-            {
-              id: 'provider-two',
-              label: 'Second provider',
-              url: 'https://openrouter.ai/api/v1',
-              providerId: 'openrouter',
-              model: 'second',
-              hasKey: true,
-              isActive: false,
-            },
+            ...(catalogueMarks
+              ? []
+              : [
+                  {
+                    id: 'provider-two',
+                    label: 'Second provider',
+                    url: 'https://openrouter.ai/api/v1',
+                    providerId: 'openrouter',
+                    model: 'second',
+                    hasKey: true,
+                    isActive: false,
+                  },
+                ]),
             ...(testInfo.title.includes('retired provider')
               ? [
                   {
@@ -57,7 +64,9 @@ test.beforeEach(async ({ page }, testInfo) => {
           voiceLanguage: 'en-US',
         },
       }
-    : undefined;
+    : catalogueMarks
+      ? { preferences: { theme: 'dark' } }
+      : undefined;
   await mockAuthedApp(page, { apiKeys, user, lang: hydrateSettings ? false : undefined });
   // Vite source paths may contain /api/ but are not HTTP API calls.
   await page.route('**/src/**', (route) => route.continue());
@@ -855,18 +864,73 @@ async function addPreset(overlay, preset = 'deepseek') {
 }
 
 test('preset provider catalogue searches and displays real brand marks', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+
+  // The real model chooser and the Settings list, detail, and catalogue
+  // should all use the same local brand marks, not generic model symbols.
+  await page.locator('#topModelSwitcher').click();
+  const pop = page.locator('.chat-config-pop');
+  const modelMark = pop.getByRole('option', { name: /^First provider/ }).locator('img');
+  await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
+  await expect
+    .poll(() => modelMark.evaluate((img) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#composerRoot .rich-composer-editor').focus();
+  await page.locator('#effortTrigger').click();
+  await pop.getByRole('button', { name: 'Back to model list', exact: false }).click();
+  await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+
   const overlay = await openModelsPane(page);
-  await overlay.locator('#addProviderBtn').click();
+  await expect(
+    overlay.locator('.provider-nav-item[data-provider-id="provider-one"] img'),
+  ).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
+  await editProvider(overlay, 'provider-one');
+  await expect(overlay.locator('.provider-row[data-id="provider-one"] img')).toHaveAttribute(
+    'src',
+    '/provider-marks/deepseek-dark.svg',
+  );
+
   const directory = overlay.locator('#settings-provider-catalogue');
-  expect(await directory.locator('[data-preset]').count()).toBeGreaterThanOrEqual(15);
-  for (const brand of ['deepseek', 'openrouter', 'openai']) {
-    const mark = directory.locator(`[data-preset="${brand}"] img`);
-    await expect(mark).toHaveAttribute('data-provider-mark', brand);
+  const verifyMarks = async (suffix) => {
+    await expect(directory.locator('[data-preset] img')).toHaveCount(PROVIDER_PRESETS.length);
     await expect
-      .poll(() => mark.evaluate((img) => img.complete && img.naturalWidth > 0))
-      .toBe(true);
-  }
+      .poll(() =>
+        directory.locator('[data-preset] img').evaluateAll((images) =>
+          images.map((image) => {
+            const url = new URL(image.currentSrc || image.src);
+            return [
+              image.dataset.providerMark,
+              url.origin === location.origin && image.complete && image.naturalWidth > 0
+                ? url.pathname
+                : null,
+            ];
+          }),
+        ),
+      )
+      .toEqual(
+        PROVIDER_PRESETS.map(({ id }) => [
+          id,
+          `/provider-marks/${id.replace(/-intl$/, '')}${suffix}.svg`,
+        ]),
+      );
+  };
+  await overlay.locator('#addProviderBtn').click();
+  await verifyMarks('-dark');
+  await directory.getByRole('searchbox').press('Escape');
+  await overlay.locator('#settingsMobileBack').click();
+  const themeOptions = overlay.locator('.settings-theme-options');
+  await themeOptions.getByRole('radio', { name: 'Light', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+  await overlay.locator('.settings-nav [data-section="models"]').click();
+  await overlay.locator('#addProviderBtn').click();
+  await verifyMarks('');
   const search = directory.getByRole('searchbox', { name: 'Search providers' });
   await expect(search).toBeFocused();
   await search.fill('openrouter');

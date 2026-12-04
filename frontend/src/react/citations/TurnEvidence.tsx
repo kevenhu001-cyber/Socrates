@@ -93,9 +93,11 @@ function chipFavicon(url: string, host: string): HTMLSpanElement {
     img.alt = '';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.src = src;
+    img.loading = 'lazy';
+    img.addEventListener('load', () => box.classList.add('is-loaded'), { once: true });
     // Missing favicons keep the monogram glyph underneath.
     img.addEventListener('error', () => img.remove(), { once: true });
+    img.src = src;
     box.append(img);
   }
   return box;
