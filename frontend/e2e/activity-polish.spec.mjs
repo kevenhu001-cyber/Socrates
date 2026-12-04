@@ -42,7 +42,10 @@ for (const mobile of [false, true]) {
 
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).not.toHaveAttribute('aria-haspopup', /.*/);
-    await expect(page.locator(TURN.body)).toHaveAttribute('id', await toggle.getAttribute('aria-controls'));
+    await expect(page.locator(TURN.body)).toHaveAttribute(
+      'id',
+      await toggle.getAttribute('aria-controls'),
+    );
     await expect(label).toHaveText('Thought for 6s');
     await expect(toggle.locator('.activity-leading-glyph')).toBeVisible();
     await expect(toggle.getByTestId('tool-site-mark')).toHaveCount(0);
@@ -212,14 +215,14 @@ for (const mobile of [false, true]) {
       });
     }
 
-    // Expanding search row reveals ONLY compact [favicon] + second-level domain chips.
+    // Expanding search row reveals ONLY compact [favicon] + actual hostname chips.
     const detail = await openToolDetail(page, page, 'reference-search');
     await expect(detail.getByTestId('tool-source-title')).toHaveCount(0);
     await expect(detail.getByTestId('tool-sources-open')).toHaveCount(0);
     await expect(detail.getByTestId('tool-source-host')).toHaveText([
-      'openai.com',
+      'docs.openai.com',
       'anthropic.com',
-      'bbc.co.uk',
+      'news.bbc.co.uk',
     ]);
     await expect(detail).not.toContainText('Should Not Appear');
     await expect(detail).not.toContainText('Long snippet text');

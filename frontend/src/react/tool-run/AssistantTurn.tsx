@@ -3,7 +3,8 @@
  * Parsing, prose caching, and streaming-tail decoration live in focused modules.
  */
 import { TurnEvidence } from '../citations/TurnEvidence';
-import { TurnActivitySurface } from './TurnActivitySurface';
+import { SummaryStep, TurnActivitySurface } from './TurnActivitySurface';
+import { publicInlineSummaryPlacements } from './publicInlineSummaryPlacements';
 import { ToolRunRow } from './ToolRunRow';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
@@ -123,6 +124,7 @@ function TurnSegmentsView({
   prose,
   inlineProgress,
   activeToolId,
+  summaryPlacements,
 }: {
   segments: TurnSegment[];
   message: ChatMessage;
@@ -132,6 +134,7 @@ function TurnSegmentsView({
   prose: ReturnType<typeof useProseRenderer>;
   inlineProgress: boolean;
   activeToolId?: string;
+  summaryPlacements: ReturnType<typeof publicInlineSummaryPlacements>;
 }): React.ReactElement {
   return (
     <>
@@ -143,6 +146,9 @@ function TurnSegmentsView({
           return members.flatMap((call) => [
             ...(inlineProgress
               ? [
+                  ...(summaryPlacements.beforeTool.get(call.id) || []).map((step) => (
+                    <SummaryStep key={`summary-${step.id}`} step={step} inline />
+                  )),
                   <ToolRunRow
                     key={`live-tool-${call.id}`}
                     call={call}
@@ -173,6 +179,11 @@ function TurnSegmentsView({
           />
         );
       })}
+      {inlineProgress
+        ? summaryPlacements.tail.map((step) => (
+            <SummaryStep key={`summary-${step.id}`} step={step} inline />
+          ))
+        : []}
     </>
   );
 }
@@ -296,6 +307,11 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
   // phone, or regroup its focused rows when playback finishes.
   const [inspectedLiveActivity, setInspectedLiveActivity] = useState(false);
   const inlineProgress = phone && isLive && hasAnswerProse && !inspectedLiveActivity;
+  const summaryPlacements = useMemo(
+    () =>
+      publicInlineSummaryPlacements(presentation.activities, presentation.publicSummary, segments),
+    [presentation.activities, presentation.publicSummary, segments],
+  );
   const activeToolPlaced =
     inlineProgress &&
     activeTool !== undefined &&
@@ -351,6 +367,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           prose={prose}
           inlineProgress={inlineProgress}
           activeToolId={activeTool?.id}
+          summaryPlacements={summaryPlacements}
         />
         {renderTailStatus ? activity : null}
         <TurnIndicators

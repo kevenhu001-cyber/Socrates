@@ -37,7 +37,7 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
   const inline = inlineActive !== undefined;
   const stateLabel = executionStateLabel(view.state, live);
   const detail = publicToolDetailOf(view, call);
-  const searchLabel = inline ? inlineSearchLabel(call, view.state, detail) : '';
+  const searchLabel = publicSearchLabel(call, view.state, detail);
   const label = searchLabel || (stateLabel ? toolActionLabel(call) : view.label);
   const { expandable } = detail;
   const testId = `tool-row-${view.id}`;
@@ -45,14 +45,14 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
   const sites = toolActivitySites(call);
   const rowContent = (
     <>
-      {running && search ? (
+      {running && search && !sites.length ? (
         <Icon
           name="activitySpinner"
           size={16}
           className="activity-step-glyph socrates-step-spinner"
           data-testid="thinking-step-spinner"
         />
-      ) : search && (!inline || !sites.length) ? (
+      ) : search && !sites.length ? (
         <Icon name="search" size={16} className="activity-step-glyph" />
       ) : (
         <ToolActivityIcon name={view.name} sites={sites} />
@@ -69,7 +69,7 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
           {stateLabel}
         </span>
       ) : null}
-      {running && !search ? (
+      {running && (!search || sites.length > 0) ? (
         <Icon
           name="activitySpinner"
           size={16}
@@ -118,7 +118,7 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
         {expandable ? (
           <ToolRunDisclosureBody id={detailId} open={disclosure.open}>
             <div className="tool-run-detail-body" data-testid="tool-detail">
-              <ToolRunDetail detail={detail} exactHosts={inline} />
+              <ToolRunDetail detail={detail} />
             </div>
           </ToolRunDisclosureBody>
         ) : null}
@@ -127,7 +127,7 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
   );
 });
 
-function inlineSearchLabel(
+export function publicSearchLabel(
   call: ToolCallRecord,
   state: ToolRunView['state'],
   detail: PublicToolDetail,

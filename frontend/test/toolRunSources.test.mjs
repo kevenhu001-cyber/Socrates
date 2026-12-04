@@ -165,3 +165,42 @@ async function withDom(run) {
     Object.assign(globalThis, previous);
   }
 }
+
+test('source detail keeps distinct subdomains and deduplicates pages on the same site', async () => {
+  await withDom(async ({ root, document, React, act }) => {
+    const { ToolRunRow } = await import('../src/react/tool-run/ToolRunRow.tsx');
+    const { ToolRunDisclosureProvider } =
+      await import('../src/react/tool-run/ToolRunDisclosure.tsx');
+    await act(() =>
+      root.render(
+        React.createElement(
+          ToolRunDisclosureProvider,
+          null,
+          React.createElement(ToolRunRow, {
+            live: false,
+            call: {
+              id: 'search',
+              name: 'web_search',
+              status: 'completed',
+              results: [
+                { url: 'https://help.example.test/one', title: 'One' },
+                { url: 'https://help.example.test/two', title: 'Two' },
+                { url: 'https://docs.example.test/three', title: 'Three' },
+              ],
+            },
+          }),
+        ),
+      ),
+    );
+    const row = document.querySelector('[data-testid="tool-row-search"]');
+    assert.equal(row.querySelectorAll('[data-testid="tool-site-mark"]').length, 2);
+    assert.equal(row.getAttribute('aria-expanded'), 'false');
+    await act(() => row.click());
+    assert.deepEqual(
+      [...document.querySelectorAll('[data-testid="tool-source-host"]')].map(
+        (node) => node.textContent,
+      ),
+      ['help.example.test', 'docs.example.test'],
+    );
+  });
+});

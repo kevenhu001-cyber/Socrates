@@ -472,10 +472,10 @@ for (const theme of ['light', 'dark']) {
       const brand = toolRow(bubble, 'github-jobs').locator('.is-connector-brand svg');
       await expect(brand).toBeVisible();
       const tool = toolRow(bubble, 'search-example');
-      await expect(tool.getByTestId('tool-site-mark')).toHaveCount(0);
-      /* The object is clipped to one line; the full query lives in the panel. */
+      await expect(tool.getByTestId('tool-site-mark')).toHaveCount(2);
+      /* Returned sites replace the long query with a compact count. */
       const label = tool.locator(TURN.stepTitle);
-      await expect(label).toHaveText(/检查 GitHub Actions/);
+      await expect(label).toHaveText('已搜索 2 个网站');
       const labelType = await label.evaluate((node) => ({
         size: getComputedStyle(node).fontSize,
         lineHeight: getComputedStyle(node).lineHeight,

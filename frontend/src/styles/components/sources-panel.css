@@ -382,16 +382,13 @@
   overflow-wrap: anywhere;
 }
 
-/* Search result pills: compact favicon + second-level domain only. */
+/* Search result links: one compact favicon and actual hostname per source. */
 .tool-source-results.is-domain-only {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-xs);
   min-width: 0;
-  padding: var(--ui-space-xs);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-2xl);
-  background: var(--ui-bg-surface);
+  padding-block: var(--ui-space-xxs);
 }
 .tool-source-chip {
   display: inline-flex;
