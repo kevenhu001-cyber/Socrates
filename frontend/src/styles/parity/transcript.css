@@ -760,7 +760,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
    parity/transcript.css's --ui-radius-bubble role. */
 @media (max-width: 768px) {
   .app-shell .msg-list .msg.user .msg-body {
-    max-width: min(85%, 560px);
+    max-width: min(78%, 560px);
     padding: 10px 16px;
   }
 }

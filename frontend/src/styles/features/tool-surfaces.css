@@ -1071,3 +1071,32 @@
     transition: none;
   }
 }
+
+/* Mobile live execution sits in the reading column rather than in a card.
+   Only actionable rows get a full touch target; their details stay collapsed. */
+@media (max-width: 768px) {
+  .inline-live-tool {
+    margin-block: var(--ui-space-xs);
+    color: var(--ui-text-secondary);
+  }
+  .inline-live-tool .tool-run-trigger {
+    color: var(--ui-text-secondary);
+    width: fit-content;
+  }
+  .inline-live-tool button.tool-run-trigger {
+    min-height: var(--ui-control-touch);
+  }
+  .inline-live-tool + .tool-run-prose {
+    margin-block-start: var(--ui-space-sm);
+  }
+  .inline-live-tool .inline-tool-chevron {
+    flex: none;
+  }
+  .inline-live-tool .tool-run-detail-body {
+    margin-block-start: var(--ui-space-xs);
+  }
+  .activity-archive-chevron {
+    flex: none;
+    color: var(--ui-text-secondary);
+  }
+}

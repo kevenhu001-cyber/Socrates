@@ -311,7 +311,10 @@ test('a second input line expands the mobile composer and keeps the latest messa
     const bar = document.getElementById('chatInputBar');
     list.scrollTop = list.scrollHeight;
     window.__socratesTestState.patch({ ui: { _userScrolledAway: false } });
-    return { barHeight: bar.getBoundingClientRect().height };
+    return {
+      barHeight: bar.getBoundingClientRect().height,
+      paddingBottom: Number.parseFloat(getComputedStyle(list).paddingBottom),
+    };
   });
 
   const editor = page.locator('#composerRoot .rich-composer-editor').first();
@@ -344,7 +347,8 @@ test('a second input line expands the mobile composer and keeps the latest messa
   });
 
   expect(after.barHeight).toBeGreaterThan(before.barHeight);
-  expect(after.paddingBottom).toBe(36);
+  // Multiline typing resizes the real composer; it must not add transcript padding.
+  expect(after.paddingBottom).toBe(before.paddingBottom);
   expect(after.listBottom).toBeLessThanOrEqual(after.barTop);
   expect(after.distanceFromBottom).toBeLessThanOrEqual(2);
   expect(after.clearance).toBeGreaterThanOrEqual(8);

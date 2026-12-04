@@ -4,6 +4,8 @@
  */
 import { TurnEvidence } from '../citations/TurnEvidence';
 import { TurnActivitySurface } from './TurnActivitySurface';
+import { ToolRunRow } from './ToolRunRow';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -149,6 +151,8 @@ function TurnSegmentsView({
   calls,
   readOnly,
   prose,
+  inlineProgress,
+  activeToolId,
 }: {
   segments: TurnSegment[];
   message: ChatMessage;
@@ -156,6 +160,8 @@ function TurnSegmentsView({
   calls: ToolCallRecord[];
   readOnly?: boolean;
   prose: ReturnType<typeof useProseRenderer>;
+  inlineProgress: boolean;
+  activeToolId?: string;
 }): React.ReactElement {
   return (
     <>
@@ -164,14 +170,24 @@ function TurnSegmentsView({
           const members = segment.kind === 'group' ? groupOutputCalls(segment) : [segment.call];
           // Parallel tools can join a group after its first output has mounted.
           // Keep attachments keyed by call at the transcript level across regrouping.
-          return members.map((call) => (
+          return members.flatMap((call) => [
+            ...(inlineProgress
+              ? [
+                  <ToolRunRow
+                    key={`live-tool-${call.id}`}
+                    call={call}
+                    live
+                    inlineActive={call.id === activeToolId}
+                  />,
+                ]
+              : []),
             <ToolRunAttachments
               key={`output-${call.id}`}
               call={call}
               tools={calls}
               readOnly={readOnly}
-            />
-          ));
+            />,
+          ]);
         }
         return (
           <TurnSegmentContent
@@ -234,6 +250,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
   /* Tool rows, group labels and the activity caption are localized at render
      time; a language switch must repaint the already-rendered answer too. */
   useLocaleRefresh();
+  const phone = useMobileViewport();
   const rawText = typeof message.rawText === 'string' ? message.rawText : '';
   const isLive = Boolean(live);
   /* callsForMessage derives purely from the message snapshot: reconcile keeps
@@ -298,6 +315,36 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
     hasSettledTool,
     activeTool,
   });
+  const inlineProgress = phone && isLive && hasAnswerProse;
+  const activeToolPlaced =
+    inlineProgress &&
+    activeTool !== undefined &&
+    segments.some((segment) =>
+      segment.kind === 'group'
+        ? groupOutputCalls(segment).some((call) => call.id === activeTool.id)
+        : segment.kind === 'tool' && segment.call.id === activeTool.id,
+    );
+  const renderTailStatus =
+    inlineProgress &&
+    !activeToolPlaced &&
+    presentation.activityLive &&
+    presentation.activityStatus?.phase !== 'answering';
+  const activity = (
+    <TurnActivitySurface
+      activities={presentation.activities}
+      publicSummary={presentation.publicSummary}
+      isLive={presentation.activityLive}
+      status={presentation.activityStatus}
+      activityStartedAt={presentation.activityStartedAt}
+      reasoningDurationSec={presentation.reasoningDurationSec}
+      statusLabel={presentation.activityLabel}
+      answerStarted={hasAnswerProse}
+      activeTool={activeTool}
+      calls={calls}
+      statusOnly={inlineProgress}
+      compactArchive={phone && !isLive}
+    />
+  );
   const liveStatus = presentation.status;
   const legacyHtml = settledProseFor(liveStatus, storedProse);
   const messageId = String(message.clientId || message.id || '');
@@ -305,18 +352,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
   return (
     <ToolRunDisclosureProvider>
       <TurnEvidence runtime={message.turnRuntime} text={rawText} entryId={messageId}>
-        <TurnActivitySurface
-          activities={presentation.activities}
-          publicSummary={presentation.publicSummary}
-          isLive={presentation.activityLive}
-          status={presentation.activityStatus}
-          activityStartedAt={presentation.activityStartedAt}
-          reasoningDurationSec={presentation.reasoningDurationSec}
-          statusLabel={presentation.activityLabel}
-          answerStarted={hasAnswerProse}
-          activeTool={activeTool}
-          calls={calls}
-        />
+        {!inlineProgress ? activity : null}
         {legacyHtml ? (
           <div
             className="tool-run-prose is-settled"
@@ -330,7 +366,10 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           calls={calls}
           readOnly={readOnly}
           prose={prose}
+          inlineProgress={inlineProgress}
+          activeToolId={activeTool?.id}
         />
+        {renderTailStatus ? activity : null}
         <TurnIndicators
           presentation={presentation}
           status={liveStatus}
