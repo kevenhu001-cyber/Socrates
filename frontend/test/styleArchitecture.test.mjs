@@ -343,8 +343,14 @@ test('formula scrolling uses canonical theme tokens and one geometry owner', asy
 
 test('external link favicons stay with chat', async () => {
   const chat = await read('src/styles/components/chat.css');
-  assert.match(chat, /a\.has-site-favicon\s*\{/);
-  assert.match(chat, /\.site-link-favicon\.is-unavailable\s*\{/);
+  // Links reserve the glyph slot rather than making the whole link a flex row.
+  // Pending/failed images keep the domain fallback; only a loaded image shows.
+  assert.match(chat, /\.site-link-favicon\s*\{[^}]*width:\s*16px/);
+  assert.match(
+    chat,
+    /\.site-link-favicon:not\(\.is-loaded\)::before\s*\{[^}]*content:\s*attr\(data-glyph\)/,
+  );
+  assert.match(chat, /\.site-link-favicon\.is-loaded img\s*\{[^}]*visibility:\s*visible/);
 });
 
 test('retired imperative tool cards retain history cleanup but no visual skin', async () => {

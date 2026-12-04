@@ -212,7 +212,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     background: var(--ui-bg-raised);
   }
 
-  .app-shell .library-list.view-grid .library-row:hover {
+  .app-shell .library-list.view-grid .library-row:is(:hover, :focus-within) {
     border-color: var(--ui-border-strong);
     background: var(--ui-bg-hover);
   }
@@ -758,7 +758,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   background: transparent;
 }
 
-.app-shell .scheduled-task-list .task-row:hover {
+.app-shell .scheduled-task-list .task-row:is(:hover, :focus-within) {
   background: var(--ui-bg-hover);
 }
 
@@ -769,6 +769,11 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-md);
   background: var(--ui-bg-surface);
+}
+
+.app-shell .scheduled-task-list .task-row .workspace-row-icon svg {
+  width: var(--ui-icon-action);
+  height: var(--ui-icon-action);
 }
 
 .app-shell .scheduled-task-list .task-row .task-main {
@@ -907,7 +912,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     scrollbar-width: none;
   }
 
-  .app-shell [data-slot='toggle-group-item'],
+  .app-shell :where(.ui-page-tabs) [data-slot='toggle-group-item'],
   .app-shell .ui-page-tab[data-slot='tabs-trigger'] {
     height: var(--ui-control-touch);
     padding-inline: var(--ui-space-md);
@@ -1224,9 +1229,9 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     box-shadow: none;
   }
   .app-shell .ui-page-search > svg {
-    width: 20px;
-    height: 20px;
-    color: var(--ui-text-primary);
+    width: var(--ui-icon-nav);
+    height: var(--ui-icon-nav);
+    color: var(--ui-text-secondary);
   }
   .app-shell .ui-page-search input {
     font-size: var(--ui-font-size-md);
@@ -1242,7 +1247,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     border: 0;
     background: transparent;
   }
-  .app-shell [data-slot='toggle-group-item'],
+  .app-shell :where(.ui-page-tabs) [data-slot='toggle-group-item'],
   .app-shell .ui-page-tab[data-slot='tabs-trigger'] {
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
@@ -1251,11 +1256,25 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     font-size: var(--ui-font-size-md);
     font-weight: var(--ui-font-weight-regular);
   }
-  .app-shell [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active),
+  .app-shell
+    :where(.ui-page-tabs)
+    [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active),
   .app-shell
     .ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active) {
     background: var(--ui-bg-selected);
     color: var(--ui-text-primary);
+  }
+  .app-shell
+    :where(.ui-page-tabs)
+    [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):not(
+      :focus-visible
+    ),
+  .app-shell
+    .ui-page-tab[data-slot='tabs-trigger']:is(
+      [aria-selected='true'],
+      [data-state='on'],
+      .active
+    ):not(:focus-visible) {
     box-shadow: none;
   }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] {
@@ -1264,8 +1283,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     padding: 0;
   }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] svg {
-    width: 20px;
-    height: 20px;
+    width: var(--ui-icon-nav);
+    height: var(--ui-icon-nav);
   }
 
   .app-shell .ui-page-section-head {

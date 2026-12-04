@@ -221,8 +221,12 @@
 }
 
 /* The activity is a disclosure inside the answer, not a card or overlay. */
-.rn-turn-activity .activity-inline-body {
-  padding-block-end: var(--ui-space-xs);
+/* The outer collapse track must reach zero: spacing travels with its content. */
+.rn-turn-activity .activity-inline-body .activity-inline-timeline {
+  padding-block: var(--ui-space-xxs) var(--ui-space-sm);
+}
+.rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
+  animation-play-state: paused;
 }
 .rn-turn-activity .thinking-step-summary {
   margin: 0;

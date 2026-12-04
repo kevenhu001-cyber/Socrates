@@ -5,7 +5,7 @@ import { Button } from '../ui/v3/button';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { setCurrentSessionId, useSessionListSnapshot } from './sessionList.store';
+import { useSessionListSnapshot } from './sessionList.store';
 import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { detailCache } from '../../session/detailCache.ts';
 import { SessionListEmptyState } from './SessionListEmptyState';
@@ -103,8 +103,8 @@ export function SessionList() {
   }, [sessions]);
 
   const handlePick = useCallback((id: string) => {
-    /* Update the highlight on the click frame instead of waiting for fetch. */
-    setCurrentSessionId(id);
+    // The selected row must describe the transcript actually on screen.
+    // Navigation feedback owns the pending state until the restore commits.
     getLegacyActions().sessions.loadSession(id);
   }, []);
 

@@ -150,13 +150,6 @@
   border-radius: var(--ui-radius-2xl);
   max-width: 90%;
 }
-/* Attachment chip strip inside a user bubble. Sits
-   below the text body, same horizontal padding so it lines up. */
-.msg.assistant[data-stream-settled] .stream-cursor {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
 /* Fallback geometry for standalone and shared transcript hosts. */
 .msg-list {
   gap: 20px;
@@ -578,18 +571,53 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
+  visibility: hidden;
   transition:
-    opacity var(--ui-duration-fast) ease,
-    transform var(--ui-duration-fast) ease;
+    opacity var(--ui-duration-exit) var(--ui-ease-out),
+    transform var(--ui-duration-exit) var(--ui-ease-out),
+    visibility 0s linear var(--ui-duration-exit);
   z-index: var(--ui-z-menu);
 }
-.msg-toolbar-btn:not([aria-expanded='true']):hover::after,
-.msg-toolbar-btn:not([aria-expanded='true']):focus-visible::after {
+/* Hover waits for intent, keyboard focus does not. Keep the pseudo-element
+   painted during dismissal so a short pointer reversal continues naturally. */
+@media (hover: hover) and (pointer: fine) {
+  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover::after {
+    --ui-tooltip-show-delay: var(--ui-tooltip-delay);
+  }
+}
+.msg-toolbar-btn:not(
+    :disabled,
+    [aria-disabled='true'],
+    [aria-expanded='true']
+  ):focus-visible::after {
+  --ui-tooltip-show-delay: 0s;
+}
+.msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
+    :focus-visible,
+    :hover
+  )::after {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0);
   transition:
-    opacity var(--ui-duration-fast) ease var(--ui-tooltip-delay),
-    transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-delay);
+    opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+    transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+    visibility 0s linear var(--ui-tooltip-show-delay, 0s);
+}
+@media (hover: none), (pointer: coarse) {
+  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover:not(
+      :focus-visible
+    )::after {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+}
+/* A tooltip must never linger above its own menu or a now-disabled action. */
+.msg-toolbar-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
 }
 .msg-toolbar-btn.active {
   color: var(--ui-text-primary);
@@ -725,9 +753,13 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .msg-toolbar:has([aria-expanded='true']) {
   opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .msg-toolbar,
-  .msg-toolbar-btn::after {
+  .msg-toolbar-btn::after,
+  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
+      :focus-visible,
+      :hover
+    )::after {
     transition: none;
   }
   .app-shell .msg-toolbar-btn.is-copied svg,
@@ -1151,19 +1183,6 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   height: 100%;
   object-fit: cover;
   flex-shrink: 0;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .msg-toolbar-btn:hover:not(:focus-visible)::after {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .msg-toolbar-btn::after,
-  .msg-toolbar-btn:hover::after,
-  .msg-toolbar-btn:focus-visible::after {
-    transition: none;
-  }
 }
 
 @media (hover: none) {
