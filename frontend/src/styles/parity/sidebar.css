@@ -1006,7 +1006,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   .app-shell .sidebar-footer .sidebar-footer-actions {
     display: flex;
     align-items: center;
-    gap: var(--ui-space-xxs);
+    gap: var(--ui-space-xs);
   }
 
   /* 图1 closes the drawer on a single full-width blue
