@@ -17,7 +17,7 @@ import { RichComposer } from './RichComposer';
 import { useComposerSurface } from './useComposerSurface';
 import { readComposerSurface } from '../../composer/controller.ts';
 import { composerLifecycleStore } from '../../composer/lifecycle.store.ts';
-import { reportSwallow } from '../../util/reportSwallow.ts';
+import { toggleSpeechInput } from '../../composer/voiceInput.ts';
 import { useSendGlyphStore } from '../../composer/sendGlyph.store.ts';
 import { toggleComposerTools, useComposerToolsSnapshot } from '../composer/composerTools.store';
 import { getAppMode, subscribeAppMode } from '../../config/providers.ts';
@@ -130,7 +130,7 @@ function useControlTitles(tools: string, voice: string, primary: string): void {
 function useComposerVoiceState() {
   const voicePhaseRaw = useVoiceInputStore((state) => state.phase);
   const voiceSeconds = useVoiceInputStore((state) => state.elapsedSeconds);
-  const voiceAnalyser = useVoiceInputStore((state) => state.analyser);
+  const voiceSpeaking = useVoiceInputStore((state) => state.speaking);
   const voicePhase: 'idle' | 'recording' | 'transcribing' =
     voicePhaseRaw === 'idle'
       ? 'idle'
@@ -161,7 +161,7 @@ function useComposerVoiceState() {
     voiceUnavailable,
     voiceLabel,
     voiceTimerLabel,
-    voiceAnalyser,
+    voiceSpeaking,
   };
 }
 
@@ -193,10 +193,7 @@ function usePrimaryClickHandler(
 }
 
 function toggleVoice(): void {
-  const target = readComposerSurface();
-  void import('../../composer/voiceInput.ts')
-    .then(({ toggleSpeechInput }) => toggleSpeechInput(target))
-    .catch((error) => reportSwallow(error, 'react/composer-input.voiceInput'));
+  toggleSpeechInput(readComposerSurface());
 }
 
 function buildComposerControls(opts: {
@@ -309,7 +306,7 @@ export function ComposerShell({
     voiceUnavailable,
     voiceLabel,
     voiceTimerLabel,
-    voiceAnalyser,
+    voiceSpeaking,
   } = useComposerVoiceState();
   const phone = useComposerPhone();
   const focused = useEditorFocus(phone);
@@ -400,7 +397,7 @@ export function ComposerShell({
           }
           body={
             <div id="composerRoot" className="composer-editor-root" aria-label={composerLabel}>
-              {phone && voiceRecording ? <VoiceSpectrum analyser={voiceAnalyser} /> : null}
+              {phone && voiceRecording ? <VoiceSpectrum speaking={voiceSpeaking} /> : null}
               <RichComposer placeholder={placeholder} onSubmit={onSubmit} onEscape={onEscape} />
             </div>
           }

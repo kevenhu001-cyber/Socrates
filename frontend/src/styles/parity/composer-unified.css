@@ -535,7 +535,12 @@
   border-radius: var(--ui-radius-pill);
   background: var(--ui-action);
   transform-origin: center;
-  will-change: transform;
+}
+.app-shell .composer-shell .composer-voice-spectrum[data-speaking='true'] > span:nth-child(3n) {
+  transform: scaleY(2);
+}
+.app-shell .composer-shell .composer-voice-spectrum[data-speaking='true'] > span:nth-child(3n + 2) {
+  transform: scaleY(1.5);
 }
 @media (max-width: 768px) {
   .app-shell .composer-shell.voice-recording-active .rich-composer-editor {
