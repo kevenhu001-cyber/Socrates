@@ -1,18 +1,7 @@
-import {
-  useEffect,
-  useState,
-  type CSSProperties,
-  type ComponentProps,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, type CSSProperties, type ComponentProps, type ReactNode } from 'react';
 import { cn } from 'cn';
 import { Dialog } from '@base-ui/react/dialog';
 import { setModalOpen } from '../../ui/modalA11y.ts';
-
-/* The CSS exit is a 150ms scrim fade. Base UI unmounts a closed portal on the
-   same tick, so the closing frame never exists unless the host keeps the root
-   mounted for the animation's lifetime. */
-const EXIT_MS = 180;
 
 export type DialogFocus = Pick<Dialog.Popup.Props, 'initialFocus' | 'finalFocus'>;
 
@@ -47,38 +36,33 @@ export function FoundationDialog({
   keepMounted?: boolean;
   children: ReactNode;
 }) {
-  const [present, setPresent] = useState(open);
-
-  useEffect(() => {
-    if (open) {
-      setPresent(true);
-      return;
-    }
-    const timer = window.setTimeout(() => setPresent(false), EXIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  useEffect(() => {
+  // The primitive owns presence through its starting/ending styles. Holding
+  // its open flag true for a second timer also holds dismissal and focus
+  // management open, even though the application has already closed.
+  useLayoutEffect(() => {
     if (!open) return;
     setModalOpen(id, true, null, { focusManaged: true });
     return () => setModalOpen(id, false);
   }, [id, open]);
 
   return (
-    <Dialog.Root data-slot="dialog" open={present} onOpenChange={onOpenChange}>
+    <Dialog.Root data-slot="dialog" open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal data-slot="dialog-portal" keepMounted={keepMounted}>
         <Dialog.Backdrop
           data-slot="dialog-overlay"
           data-ui-motion="scrim"
           id={id}
-          className={cn(overlayClassName, !present && 'hidden')}
+          className={overlayClassName}
+          render={(props) => (
+            <div {...props} className={cn(props.className, props.hidden && 'hidden')} />
+          )}
           data-state={open ? 'open' : 'closing'}
-          inert={!present}
           aria-label={ariaLabel}
           data-i18n-aria={dataI18nAria}
           style={{ zIndex: 'var(--ui-z-modal)' }}
         >
           <Dialog.Popup
+            inert={!open}
             data-slot="dialog-content"
             data-ui-motion="dialog"
             role={role}

@@ -34,6 +34,7 @@ function ConfirmDialog() {
         cancel();
       });
     const dismissKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return;
       if (event.key !== 'Escape' && event.key !== 'Tab') return;
       if (event.key === 'Escape') {
         event.preventDefault();

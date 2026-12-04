@@ -1,5 +1,5 @@
 import { Button as UiButton } from '../../ui/Button';
-import { Ellipsis, Pause, Play, Trash2 } from 'lucide-react';
+import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { ScheduledTask } from './types';
 import { formatScheduledTime, scheduledStatusLabel, scheduledText } from './scheduled.copy';
@@ -34,16 +34,7 @@ export function ScheduledTaskRow({
   return (
     <div className="workspace-row task-row">
       <span className="workspace-row-icon">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4" width="18" height="18" rx="3" />
-          <path d="M8 2v4m8-4v4M3 10h18" />
-        </svg>
+        <Icon name="calendar" size={20} />
       </span>
       <UiButton type="button" className="task-main" onClick={() => onEdit(task.id)}>
         <span className="workspace-row-copy">
@@ -96,23 +87,19 @@ export function ScheduledTaskRow({
               className="task-more-btn"
               aria-label={task.title + ' · ' + scheduledText('sidebar.nav.more', 'More')}
             >
-              <Ellipsis aria-hidden="true" />
+              <Icon name="more" size={20} />
             </UiButton>
           </Menu.Trigger>
           <Menu.Content align="end" minWidth={176}>
             <Menu.Item className="flex items-center gap-2" onSelect={() => onRun(task.id)}>
-              <Play size={15} aria-hidden="true" />
+              <Icon name="play" size={16} />
               {scheduledText('scheduled.runNow', 'Run now')}
             </Menu.Item>
             <Menu.Item
               className="flex items-center gap-2"
               onSelect={() => onToggle(task.id, active)}
             >
-              {active ? (
-                <Pause size={15} aria-hidden="true" />
-              ) : (
-                <Play size={15} aria-hidden="true" />
-              )}
+              {active ? <Icon name="pause" size={16} /> : <Icon name="play" size={16} />}
               {active
                 ? scheduledText('scheduled.pause', 'Pause')
                 : scheduledText('scheduled.resume', 'Resume')}
@@ -121,7 +108,7 @@ export function ScheduledTaskRow({
               className="flex items-center gap-2 text-destructive"
               onSelect={() => onRemove(task.id)}
             >
-              <Trash2 size={15} aria-hidden="true" />
+              <Icon name="trash" size={16} />
               {scheduledText('scheduled.delete', 'Delete')}
             </Menu.Item>
           </Menu.Content>

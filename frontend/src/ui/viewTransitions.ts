@@ -1,50 +1,42 @@
-/*
- * legacy/viewTransitions.ts
- *
- * Tiny wrapper around `document.startViewTransition` (Chrome/Edge 111+,
- * Safari 18+). Used for page/surface swaps where a browser-native cross-fade
- * avoids exposing intermediate shell state.
- *
- * Message streaming no longer uses element-scoped View Transitions: a live
- * bubble changes too frequently for snapshot/morph work to be a sensible hot
- * path. Finish-state polish is handled by lightweight opacity transitions.
- *
- * On browsers without View Transitions the callback runs immediately —
- * behavior stays identical to the pre-wrapper code path.
- *
- * TypeScript's DOM lib already declares `startViewTransition` since
- * 5.6, so we delegate to the built-in signature and only guard the
- * feature-detect branch.
+/**
+ * Native snapshots are optional visual polish, never the owner of a state
+ * mutation. Keep the mutation ordered even when the browser defers the
+ * update callback until the next paint or skips an older snapshot.
  */
+import { prefersMinimalSurfaceMotion } from './motion/index.ts';
 
-import { prefersReducedMotion } from './motion/index.ts';
+type PendingTransition = {
+  transition?: ViewTransition;
+  apply: () => void;
+};
+let activeTransition: PendingTransition | null = null;
 
-let activeTransition: ViewTransition | null = null;
-let featureChecked = false;
-let supported = false;
+function skipSnapshot(transition?: ViewTransition): void {
+  try {
+    transition?.skipTransition();
+  } catch {
+    /* empty-catch: intentional — snapshot cancellation is optional;
+       a browser adapter failure must not drop the underlying mutation. */
+  }
+}
 
-function detect(): boolean {
-  if (featureChecked) return supported;
-  featureChecked = true;
-  supported =
-    typeof document !== 'undefined' &&
-    typeof (document as Document).startViewTransition === 'function';
-  return supported;
+function flushPreviousTransition(): void {
+  const previous = activeTransition;
+  activeTransition = null;
+  if (!previous) return;
+  skipSnapshot(previous.transition);
+  // skipTransition does not promise to run the update callback inline.
+  // Commit it before capturing a newer state; its later callback is inert.
+  previous.apply();
 }
 
 /**
- * Wrap a DOM mutation in `document.startViewTransition` so the browser
- * captures the pre-state, runs the mutation, and cross-fades to the
- * post-state in one native paint. No-op when the browser lacks the API.
- *
- * The browser schedules `update` after capturing the old state (not in
- * the click task). Callers must keep it synchronous and must NOT await
- * network work inside it. Reduced motion bypasses snapshotting entirely.
+ * Run a synchronous DOM mutation in one native crossfade when supported.
+ * Callers must not await network work in the callback.
  */
 export function withViewTransition(update: () => void): void {
-  if (typeof document === 'undefined' || prefersReducedMotion()) {
-    activeTransition?.skipTransition();
-    activeTransition = null;
+  flushPreviousTransition();
+  if (typeof document === 'undefined' || prefersMinimalSurfaceMotion()) {
     update();
     return;
   }
@@ -53,37 +45,38 @@ export function withViewTransition(update: () => void): void {
     update();
     return;
   }
-  /* Keep rapid navigation responsive instead of stacking snapshot fades.
-     skipTransition still runs the old update callback, preserving order. */
-  activeTransition?.skipTransition();
-  activeTransition = null;
   let invoked = false;
-  try {
-    const transition = start(() => {
+  const entry: PendingTransition = {
+    apply: () => {
+      if (invoked) return;
       invoked = true;
       update();
-    });
-    activeTransition = transition;
-    // Skipping a transition rejects `ready`; it is expected on rapid input.
+    },
+  };
+  activeTransition = entry;
+  try {
+    const transition = start(entry.apply);
+    entry.transition = transition;
+    // An inline adapter can dispatch a newer transition from its callback.
+    if (activeTransition !== entry) skipSnapshot(transition);
+    const finish = () => {
+      if (activeTransition === entry) activeTransition = null;
+    };
     void transition.ready?.catch(() => {
-      /* intentional: superseded snapshot */
+      /* superseded snapshot */
     });
-    void transition.finished?.then(
-      () => {
-        if (activeTransition === transition) activeTransition = null;
-      },
-      () => {
-        if (activeTransition === transition) activeTransition = null;
-      },
-    );
+    void transition.updateCallbackDone?.catch(() => {
+      /* finished rejects as well; cleanup below */
+    });
+    void transition.finished?.then(finish, finish);
   } catch (error) {
-    // Never replay a mutation that itself threw in a synchronous adapter.
+    if (activeTransition === entry) activeTransition = null;
     if (invoked) throw error;
-    update();
+    entry.apply();
   }
 }
 
-/** Test-only — does the current browser support View Transitions. */
+/** Feature detection must not cache SSR or an obsolete document's result. */
 export function hasViewTransitions(): boolean {
-  return detect();
+  return typeof document !== 'undefined' && typeof document.startViewTransition === 'function';
 }

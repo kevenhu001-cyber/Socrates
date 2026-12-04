@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Button } from '../ui/v3/button';
-import { Images } from 'lucide-react';
+import { Image as ImageIcon, Images } from 'lucide-react';
 import { SourceAvatar } from '../sources/SourceAvatar';
+import { useImageLoadState } from '../intelligent-ui/useImageLoadState';
 import { i18n } from '../../ui/legacyI18n';
 import type { ToolCallRecord } from './toolRunModel.types';
 
@@ -80,14 +81,18 @@ function ImageTile({
   item,
   additional,
   onOpen,
-  onFail,
+  onStatus,
 }: {
   item: WebImage;
   additional: number;
   onOpen: () => void;
-  onFail: () => void;
+  onStatus: (src: string, failed: boolean) => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const { status, imageProps } = useImageLoadState(item.src);
+  const failed = status === 'failed';
+  useEffect(() => {
+    if (status !== 'pending') onStatus(item.src, failed);
+  }, [status, failed, item.src, onStatus]);
   return (
     <div className="inline-web-image-tile">
       {failed ? (
@@ -100,6 +105,8 @@ function ImageTile({
           size="surface"
           className="inline-web-image-open"
           aria-label={item.alt}
+          disabled={status !== 'loaded'}
+          aria-busy={status === 'pending' || undefined}
           onClick={onOpen}
         >
           <img
@@ -110,11 +117,11 @@ function ImageTile({
             decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
-            onError={() => {
-              setFailed(true);
-              onFail();
-            }}
+            {...imageProps}
           />
+          {status === 'pending' && (
+            <ImageIcon className="inline-web-image-placeholder" size={24} aria-hidden="true" />
+          )}
           {additional > 0 && (
             <span className="inline-web-image-more" aria-hidden="true">
               <Images size={14} aria-hidden="true" /> +{additional}
@@ -147,6 +154,15 @@ export function InlineWebImages({
   const images = imagesOf(results, answerText);
   const [active, setActive] = useState<string | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const markStatus = useCallback((src: string, isFailed: boolean) => {
+    setFailed((current) => {
+      if (current.has(src) === isFailed) return current;
+      const next = new Set(current);
+      if (isFailed) next.add(src);
+      else next.delete(src);
+      return next;
+    });
+  }, []);
   if (!images.length) return null;
   const available = images.filter((item) => !failed.has(item.src));
   const initialIndex = available.findIndex((item) => item.src === active);
@@ -163,14 +179,14 @@ export function InlineWebImages({
           item={item}
           additional={index === THUMBNAILS - 1 ? images.length - THUMBNAILS : 0}
           onOpen={() => setActive(item.src)}
-          onFail={() => setFailed((current) => new Set([...current, item.src]))}
+          onStatus={markStatus}
         />
       ))}
-      {initialIndex >= 0 && (
+      {active !== null && available.length > 0 && (
         <Suspense fallback={null}>
           <Lightbox
             images={available}
-            initialIndex={initialIndex}
+            initialIndex={Math.max(0, initialIndex)}
             open
             onClose={() => setActive(null)}
           />

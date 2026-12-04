@@ -413,12 +413,17 @@
     border-color var(--ui-duration-fast) var(--ui-ease-out),
     background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
-.tool-source-chip:disabled {
+.msg-body a.tool-source-chip,
+.msg-body a.tool-source-chip:hover {
+  color: var(--ui-text-primary);
+  text-decoration: none;
+}
+.tool-source-chip[aria-disabled='true'] {
   cursor: default;
   opacity: 0.72;
 }
-.tool-source-chip:not(:disabled):hover,
-.tool-source-chip:not(:disabled):focus-visible {
+a.tool-source-chip:hover,
+a.tool-source-chip:focus-visible {
   border-color: var(--ui-border-default);
   background: var(--ui-bg-hover);
 }
@@ -427,6 +432,7 @@
   box-shadow: var(--ui-focus-shadow);
 }
 .tool-source-avatar.is-favicon {
+  flex: none;
   width: 16px;
   height: 16px;
   border-radius: var(--ui-radius-pill);

@@ -93,14 +93,30 @@ test('search images render within the answer as a phone collage, with attributio
     'href',
     previews[0].sourceUrl,
   );
+  await expect(gallery.locator('.inline-web-image-source').first()).toHaveCSS(
+    'text-decoration-line',
+    'none',
+  );
   const box = await gallery.boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   const figPicture = gallery.getByRole('button', { name: 'Fixture photo 1' });
   await figPicture.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#appShell')).toHaveAttribute('inert', '');
+  const zoomReset = dialog.getByRole('button', { name: 'Reset zoom' });
+  await expect(zoomReset).toBeDisabled();
+  const resetBefore = await zoomReset.boundingBox();
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(zoomReset).toBeEnabled();
+  const resetAfter = await zoomReset.boundingBox();
+  expect(resetAfter.x).toBeCloseTo(resetBefore.x, 0);
+  expect(resetAfter.y).toBeCloseTo(resetBefore.y, 0);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#appShell')).not.toHaveAttribute('inert', '');
+  await expect(figPicture).toBeFocused();
 });
 
 test('missing results do not create empty blocks and a failed image keeps its source', async ({

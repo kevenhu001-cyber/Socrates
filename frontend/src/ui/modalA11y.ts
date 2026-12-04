@@ -71,6 +71,24 @@ export function setModalOpen(
   updateAppShellInert();
 }
 
+export function hasOpenModal(): boolean {
+  return _openTracker.size > 0;
+}
+
+function topModalId(): string | undefined {
+  const keys = Array.from(_openTracker.keys());
+  return keys[keys.length - 1];
+}
+
+export function hasManagedModalOnTop(): boolean {
+  const id = topModalId();
+  return id !== undefined && _managedFocus.has(id);
+}
+
+function isTopModal(id: string): boolean {
+  return topModalId() === id;
+}
+
 export function trapFocus(e: KeyboardEvent, container: HTMLElement) {
   if (e.key !== 'Tab' || !container) return;
   const candidates = Array.from(
@@ -78,7 +96,10 @@ export function trapFocus(e: KeyboardEvent, container: HTMLElement) {
       'a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ),
   ).filter(function (el) {
-    return el.offsetParent !== null || el.getClientRects().length > 0;
+    return (
+      !el.closest('[inert], [hidden], [aria-hidden="true"]') &&
+      (el.offsetParent !== null || el.getClientRects().length > 0)
+    );
   });
   if (candidates.length === 0) {
     e.preventDefault();
@@ -111,7 +132,7 @@ function bindModalTabTrap(overlay: HTMLElement) {
   overlay.addEventListener(
     'keydown',
     function (e: KeyboardEvent) {
-      trapFocus(e, overlay);
+      if (!e.defaultPrevented && isTopModal(overlay.id)) trapFocus(e, overlay);
     },
     true,
   );
@@ -121,7 +142,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener(
     'keydown',
     function (e) {
-      if (e.key !== 'Tab' || _openTracker.size === 0) return;
+      if (e.key !== 'Tab' || e.defaultPrevented || _openTracker.size === 0) return;
       const keys = Array.from(_openTracker.keys());
       const activeOverlayId = keys[keys.length - 1];
       if (_managedFocus.has(activeOverlayId)) return;
@@ -169,7 +190,8 @@ function focusEl(el: HTMLElement | null) {
 
 function bindModalEsc(overlay: HTMLElement, closeFn: () => void) {
   function onKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || !isTopModal(overlay.id))
+      return;
     e.stopPropagation();
     closeFn();
   }
@@ -203,24 +225,33 @@ export function installModalA11y(opts: {
   if (!overlay || _wired[opts.overlayId]) return;
   _wired[opts.overlayId] = true;
 
+  let pendingFocus: ReturnType<typeof setTimeout> | undefined;
   function handleOpen() {
+    clearTimeout(pendingFocus);
     try {
       _openTracker.set(opts.overlayId, document.activeElement);
     } catch (error) {
       reportSwallow(error, 'legacy/modalA11y.ts:154');
     }
     updateAppShellInert();
-    setTimeout(function () {
-      focusFirst(overlay);
+    pendingFocus = setTimeout(function () {
+      if (isTopModal(opts.overlayId) && overlay?.isConnected) focusFirst(overlay);
     }, 50);
     if (typeof opts.onOpen === 'function') opts.onOpen();
   }
 
   function handleClose() {
+    clearTimeout(pendingFocus);
+    const wasTop = isTopModal(opts.overlayId);
     const prev = _openTracker.get(opts.overlayId);
     _openTracker.delete(opts.overlayId);
     updateAppShellInert();
-    if (prev && typeof (prev as HTMLElement).focus === 'function') {
+    if (
+      wasTop &&
+      prev?.isConnected &&
+      !prev.closest('[inert], [hidden]') &&
+      typeof (prev as HTMLElement).focus === 'function'
+    ) {
       try {
         (prev as HTMLElement).focus({ preventScroll: true });
       } catch (error) {

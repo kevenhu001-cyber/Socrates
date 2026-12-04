@@ -1,7 +1,8 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { Check, ClipboardX, Copy, Expand } from 'lucide-react';
 import { Button } from '../ui/v3/button';
-import { Textarea } from '../ui/v3/textarea';
+import { copyText } from '../ui/clipboard';
+import { useCopyFeedback } from '../ui/useCopyFeedback';
 import { openVizModalRaw } from '../../render/vizStubs.ts';
 import { esc } from '../../render/text.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
@@ -16,50 +17,16 @@ function translate(key: string, fallback: string): string {
 }
 
 export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProps) {
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const fallbackRef = useRef<HTMLTextAreaElement>(null);
-  const feedbackTimer = useRef<number | null>(null);
+  const { state: copyState, copy: copyCode } = useCopyFeedback(async () => {
+    const text = codeElement.querySelector('code')?.textContent || '';
+    return text ? copyText(text) : false;
+  });
   const [, refreshLang] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     document.addEventListener('socrates:langchange', refreshLang);
     return () => document.removeEventListener('socrates:langchange', refreshLang);
   }, []);
-
-  useEffect(
-    () => () => {
-      if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
-    },
-    [],
-  );
-
-  async function copyCode() {
-    const text = codeElement.querySelector('code')?.textContent || '';
-    if (!text) {
-      setCopyState('failed');
-      return;
-    }
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const fallback = fallbackRef.current;
-        if (!fallback) throw new Error('Clipboard fallback is unavailable');
-        const previous = document.activeElement as HTMLElement | null;
-        fallback.value = text;
-        fallback.focus();
-        fallback.select();
-        const copied = document.execCommand('copy');
-        previous?.focus?.();
-        if (!copied) throw new Error('Clipboard copy failed');
-      }
-      setCopyState('copied');
-    } catch {
-      setCopyState('failed');
-    }
-    if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
-    feedbackTimer.current = window.setTimeout(() => setCopyState('idle'), 1800);
-  }
 
   function expandCode() {
     const code = codeElement.querySelector('code')?.textContent || '';
@@ -87,9 +54,7 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
         <Expand aria-hidden="true" />
       </Button>
       <Button
-        variant={
-          copyState === 'failed' ? 'destructive' : copyState === 'copied' ? 'secondary' : 'ghost'
-        }
+        variant="ghost"
         size="sm"
         className={`code-block-copy${copyState === 'copied' ? ' copied' : ''}${copyState === 'failed' ? ' copy-failed' : ''}`}
         aria-label={copyLabel}
@@ -103,27 +68,14 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
         ) : (
           <Copy aria-hidden="true" />
         )}
-        <span className="code-block-copy-label">{copyLabel}</span>
+        <span
+          className="code-block-copy-label"
+          data-copy-success={translate('tool.copied', 'Copied')}
+          data-copy-failed={translate('tool.copyFailed', 'Copy failed')}
+        >
+          <span>{copyLabel}</span>
+        </span>
       </Button>
-      <Textarea
-        variant="plain"
-        ref={fallbackRef}
-        aria-hidden="true"
-        tabIndex={-1}
-        readOnly
-        className="code-block-clipboard-fallback"
-        style={{
-          position: 'fixed',
-          left: '-9999px',
-          top: 0,
-          width: '1px',
-          height: '1px',
-          minHeight: 0,
-          opacity: 0,
-          padding: 0,
-          border: 0,
-        }}
-      />
     </>
   );
 }

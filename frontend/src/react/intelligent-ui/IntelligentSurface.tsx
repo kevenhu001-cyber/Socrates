@@ -3,7 +3,7 @@ import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { Button as BaseButton } from '../ui/Button';
-import { copyText } from '../tool-run/copyText';
+import { copyText } from '../ui/clipboard';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 export type IntelligentDisplayMode = 'inline' | 'compact' | 'carousel' | 'fullscreen' | 'pip';

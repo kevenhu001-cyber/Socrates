@@ -115,3 +115,14 @@ test('pending formulas hold their place with blank space, never an ellipsis', ()
     assert.match(html, /data-math-pending="inline"/);
   });
 });
+
+test('the scrollable display formula becomes keyboard reachable only after its delimiter settles', () => {
+  const renderer = {
+    renderToString: () => '<span class="katex-display"><span class="katex">K</span></span>',
+  };
+  withKatex(renderer, () => {
+    const math = 'x_{scrollregion}';
+    assert.doesNotMatch(renderStreamMath(math, true, true), /tabindex/);
+    assert.match(renderStreamMath(math, true, false), /class="katex-display" tabindex="0"/);
+  });
+});

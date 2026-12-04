@@ -257,3 +257,52 @@ html[data-main-view$='Panel'] .app-shell .mobile-newchat-btn {
     color: var(--ui-text-primary);
   }
 }
+
+/* Session navigation feedback stays above the current canvas, not in the
+   scrolling transcript. The old rows retain geometry until commit. */
+.session-load-indicator {
+  position: absolute;
+  inset-block-start: var(--ui-space-md);
+  inset-inline-start: 50%;
+  z-index: var(--ui-z-header);
+  max-inline-size: calc(100% - 2 * var(--ui-space-lg));
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-overlay);
+  box-shadow: var(--ui-shadow-popover);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-text-ui-line);
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -3px);
+  transition:
+    opacity var(--ui-duration-exit) var(--ui-ease-out),
+    transform var(--ui-duration-exit) var(--ui-ease-out),
+    visibility 0s linear var(--ui-duration-exit);
+}
+.session-load-indicator[data-visible='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition:
+    opacity var(--ui-duration-fast) var(--ui-ease-out),
+    transform var(--ui-duration-fast) var(--ui-ease-out),
+    visibility 0s;
+}
+@media (max-width: 768px) {
+  body[data-conversation-active='true'] .session-load-indicator {
+    inset-block-start: calc(
+      var(--ui-mobile-header) + env(safe-area-inset-top, 0px) + var(--ui-space-xs)
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .session-load-indicator,
+  .session-load-indicator[data-visible='true'] {
+    transition: none;
+  }
+}

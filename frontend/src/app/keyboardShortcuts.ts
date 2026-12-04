@@ -5,6 +5,7 @@
  * otherwise via window.* / typeof-guarded globals at event time.
  */
 import { shellHost } from '../ui/shellHosts.ts';
+import { hasManagedModalOnTop } from '../ui/modalA11y.ts';
 import { sessionBridge } from '../store/index.ts';
 import { showToast } from '../ui/toast.js';
 import { openCheatsheet, closeCheatsheet } from '../native/cheatsheet.js';
@@ -49,7 +50,7 @@ function isVisible(id: string) {
 }
 
 function closeVisibleOverlay(event: KeyboardEvent, id: string, close: () => void) {
-  if (!isVisible(id)) return false;
+  if (!isVisible(id) || shellHost(id)?.dataset.state === 'closing') return false;
   event.preventDefault();
   close();
   return true;
@@ -57,6 +58,8 @@ function closeVisibleOverlay(event: KeyboardEvent, id: string, close: () => void
 
 function closeOpenModal(event: KeyboardEvent) {
   if (event.key !== 'Escape') return false;
+  // Modal primitives own Escape while on top, including nested confirmation.
+  if (hasManagedModalOnTop()) return true;
   if (typeof isFindOpen === 'function' && isFindOpen()) {
     event.preventDefault();
     closeFindInSession();
@@ -82,9 +85,7 @@ function closeOpenModal(event: KeyboardEvent) {
 
   if (modalClosers.some(([id, close]) => closeVisibleOverlay(event, id, close))) return true;
   if (event.defaultPrevented || isVisible('confirmOverlay')) return false;
-  /* The phone drawer's own Escape listener only sees events that originate
-     inside it. A click-opened drawer keeps focus on the opener, so dismiss it
-     here and restore focus to #sidebarOpenBtn. */
+  /* Fallback for the phone drawer, including focus outside the panel. */
   if (shellHost('sidebarBackdrop')?.classList.contains('show')) {
     event.preventDefault();
     dismissSidebarOnMobile();
@@ -256,6 +257,7 @@ const SHORTCUT_HANDLERS = [
 ];
 
 function dispatchShortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing) return;
   for (const handleShortcut of SHORTCUT_HANDLERS) {
     if (handleShortcut(event)) return;
   }
