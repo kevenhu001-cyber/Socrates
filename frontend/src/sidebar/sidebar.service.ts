@@ -8,7 +8,7 @@ import {
 import { DESKTOP_VIEWPORT_MIN_PX, isMobileViewport } from './breakpoints.ts';
 import { renderRecents } from '../session/recentsView';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
-import { prefersReducedMotion } from '../ui/motion/index.ts';
+import { prefersMinimalSurfaceMotion } from '../ui/motion/index.ts';
 
 const RECENTS_FILTER_KEY = 'socrates-recents-filter';
 let mainShiftAnimation: Animation | null = null;
@@ -46,7 +46,7 @@ function visibleMainOffset(main: HTMLElement | null): number {
  * surface across that jump with a transform.
  */
 function animateDesktopSidebarMotion(main: HTMLElement, beforeInset: number): void {
-  if (prefersReducedMotion() || typeof main.animate !== 'function') return;
+  if (prefersMinimalSurfaceMotion() || typeof main.animate !== 'function') return;
 
   const afterInset = mainSidebarInset(main);
   const deltaX = beforeInset - afterInset;
@@ -60,10 +60,15 @@ function animateDesktopSidebarMotion(main: HTMLElement, beforeInset: number): vo
   const easing =
     style.getPropertyValue('--ui-ease-spatial').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)';
   if (duration <= 0) return;
-  mainShiftAnimation = main.animate(
+  const animation = main.animate(
     [{ transform: `translateX(${deltaX}px)` }, { transform: 'translateX(0)' }],
     { duration, easing },
   );
+  mainShiftAnimation = animation;
+  const release = () => {
+    if (mainShiftAnimation === animation) mainShiftAnimation = null;
+  };
+  void animation.finished.then(release, release);
 }
 
 export function hydrateRecentsFilterState(): void {

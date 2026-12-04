@@ -1391,7 +1391,7 @@
   padding: 4px 8px;
   font-size: var(--ui-font-size-xxs);
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
   pointer-events: none;
 }
 .intui-image-clickable:hover .intui-image-zoom-hint {
@@ -1449,14 +1449,14 @@
   cursor: zoom-in;
   transition:
     transform 0.15s ease,
-    opacity 0.15s ease;
+    opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .intui-gallery-item-clickable:hover {
   opacity: 0.92;
 }
 .intui-entity-image.is-clickable {
   cursor: zoom-in;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .intui-entity-image.is-clickable:hover {
   opacity: 0.9;
@@ -1471,7 +1471,7 @@
   display: flex;
   flex-direction: column;
   color: var(--ui-on-action);
-  animation: intui-fade-in 0.2s ease-out;
+  animation: intui-fade-in var(--ui-duration-feedback) var(--ui-ease-out);
 }
 @keyframes intui-fade-in {
   from {
@@ -1565,7 +1565,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease-out;
+  transition: transform var(--ui-duration-fast) var(--ui-ease-out);
 }
 .intui-lightbox-img-wrapper img {
   max-width: 100%;

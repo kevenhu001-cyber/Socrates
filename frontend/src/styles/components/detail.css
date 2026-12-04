@@ -174,8 +174,8 @@
 }
 @keyframes detail-enter {
   from {
-    opacity: 0;
-    transform: translateX(28px);
+    opacity: 0.78;
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
