@@ -32,6 +32,9 @@ export interface TurnActivitySurfaceProps {
   answerStarted?: boolean;
   activeTool?: ToolCallRecord;
   calls: ReadonlyArray<ToolCallRecord>;
+  /** A paragraph-safe live row is not ready yet. Show only its current status. */
+  statusOnly?: boolean;
+  compactArchive?: boolean;
 }
 
 function SummaryStep({ step }: { step: ThinkingStep }) {
@@ -225,7 +228,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   useLocaleRefresh();
   const { steps, timeline } = useActivityTimeline(activities, calls, props.publicSummary);
   const hasSummary = steps.length > 0;
-  const expandable = timeline.length > 0;
+  const expandable = !props.statusOnly && timeline.length > 0;
   const open = expandable && disclosure === 'open';
   const latestEntry = timeline[timeline.length - 1];
   const latestStep = latestEntry?.kind === 'step' ? latestEntry.step : undefined;
@@ -255,7 +258,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     latestStep,
     latestTool,
   );
-  const headerIcon = working ? undefined : (
+  const headerIcon = working || props.compactArchive ? undefined : (
     <Icon name="thinking" size={16} className="activity-leading-glyph" />
   );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
@@ -335,7 +338,13 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           icon={headerIcon}
           iconWidth={16}
           fullWidth={false}
-          disclosureIcon={<Icon name="chevronDown" size={14} className="activity-chevron" />}
+          disclosureIcon={
+            <Icon
+              name={props.compactArchive && !open ? 'chevronRight' : 'chevronDown'}
+              size={14}
+              className={props.compactArchive ? 'activity-archive-chevron' : 'activity-chevron'}
+            />
+          }
           expandable={expandable}
           open={open}
           inlineBody={expandable}

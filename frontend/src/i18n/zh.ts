@@ -492,11 +492,7 @@ export const zh = {
   /* These four (greeting.chat, sidebar.nav.new / .library / .more) were
        left holding the English strings when the landing was redesigned, so
        the zh locale rendered a half-English sidebar. */
-  'home.morning': '早上好',
-  'home.afternoon': '下午好',
-  'home.evening': '晚上好',
-  'home.help': '我能为你提供什么帮助？',
-  'home.navigation': '首页导航',
+  'home.mobilePrompt': '今天想聊点什么？',
   'greeting.chat': '随时可以开始。',
   'greeting.tutor': '我们从哪里开始？',
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
@@ -1665,6 +1661,8 @@ export const zh = {
   'tool.actionWrite': '正在更新文件',
   'tool.actionDefault': '正在使用工具',
   /*  (zh) — see en block for context. */
+  'tool.inlineSearchedSites': '已搜索 {n} 个网站',
+  'tool.inlineSearchingSites': '正在搜索 {n} 个网站',
   'tool.searchDone': '已找到 {n} 条搜索结果',
   'tool.searchEmpty': '未找到相关搜索结果',
   'tool.searchFailed': '网络搜索失败',

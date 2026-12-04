@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { ComposerControls, type ComposerControlsProps } from '@socrates/ui/composer';
 
 interface WebComposerFrameProps {
-  quietMobileHome: boolean;
   focused: boolean;
   expanded: boolean;
   compact: boolean;
@@ -18,7 +17,6 @@ interface WebComposerFrameProps {
  * Shared controls provide behavior and accessible labels, not frame geometry.
  */
 export function WebComposerFrame({
-  quietMobileHome,
   focused,
   expanded,
   compact,
@@ -34,7 +32,6 @@ export function WebComposerFrame({
       data-layout="inline"
       data-focused={String(focused)}
       data-expanded={String(expanded)}
-      data-quiet-mobile-home={quietMobileHome || undefined}
     >
       <div data-composer-slot="top" data-visible={String(topVisible)}>
         {top}

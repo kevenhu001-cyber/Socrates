@@ -56,14 +56,10 @@ async function setupTutor(page, { failDiagnostic = false, failCurriculum = false
   return streams;
 }
 
-async function openTutor(page, { mobile = false } = {}) {
-  const mode = mobile
-    ? page
-        .getByRole('navigation', { name: '首页导航' })
-        .getByRole('button', { name: '辅导', exact: true })
-    : page.locator('#topModeTutor');
+async function openTutor(page) {
+  const mode = page.locator('#topModeTutor');
   await mode.click();
-  await expect(mode).toHaveAttribute(mobile ? 'aria-pressed' : 'aria-selected', 'true');
+  await expect(mode).toHaveAttribute('aria-selected', 'true');
   await page.locator('#composerRoot .rich-composer-editor').fill('Explain derivatives');
   await page.locator('#composerPrimaryBtn').click();
   await expect(page.locator('#tutorExplorationDialog')).toBeVisible();
@@ -84,7 +80,7 @@ for (const width of [1440, 390]) {
         session: { totalQ: 80, practiceAttempts: 3, teachingStage: 'check' },
       });
     });
-    await openTutor(page, { mobile: width <= 768 });
+    await openTutor(page);
     await page.locator('.tutor-explore-skip').click();
     await expect(page.locator('#chatView')).toBeVisible();
     await expect(page.locator('#msgList .msg.assistant .msg-body').last()).toContainText(LESSON);

@@ -93,17 +93,17 @@ async function enterChat(page) {
   await page.waitForTimeout(300);
 }
 
-test('phone home header starts dictation and keeps incognito in the composer menu', async ({
+test('phone home composer starts dictation and shares incognito state with the drawer', async ({
   page,
 }) => {
   await bootVoiceFixture(page, { width: 390, height: 844 });
   const newChat = page.locator('#mobileNewChatBtn');
-  const headerVoice = page.locator('.mobile-home-voice');
+  const mic = page.locator('#composerMicBtn');
   await expect(newChat).toBeHidden();
-  await expect(headerVoice).toHaveAccessibleName('Voice input');
-  await headerVoice.click();
+  await expect(mic).toHaveAccessibleName('Voice input');
+  await mic.click();
   await expect(page.locator('#composerInputWrap')).toHaveAttribute('data-voice-recording', 'true');
-  await headerVoice.click();
+  await mic.click();
   await expect(page.locator('#composerInputWrap')).not.toHaveAttribute('data-voice-recording');
 
   await page.locator('#composerToolsBtn').click();
@@ -132,7 +132,8 @@ test('phone home header starts dictation and keeps incognito in the composer men
   /* New-chat becomes available in the active conversation header;
      the incognito toggle yields its slot to the conversation actions. */
   await expect(newChat).toBeVisible();
-  await expect(headerVoice).toBeHidden();
+  await expect(page.locator('#chatView').locator('#composerMicBtn')).toBeVisible();
+  await expect(page.locator('#homeIncognitoBtn')).toBeHidden();
 });
 
 test('the phone starts native dictation from the click and shows detected speech', async ({ page }) => {

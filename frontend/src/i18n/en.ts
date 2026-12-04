@@ -530,11 +530,7 @@ export const en = {
   'topic.model': 'Model',
   'topic.extensions': 'Extensions',
   /* ChatGPT-style main page (2026-07-20) */
-  'home.morning': 'Good morning',
-  'home.afternoon': 'Good afternoon',
-  'home.evening': 'Good evening',
-  'home.help': 'What can I help you with?',
-  'home.navigation': 'Home navigation',
+  'home.mobilePrompt': 'What’s on your mind today?',
   'greeting.chat': "What's the plan for today?",
   'greeting.tutor': "Let's explore.",
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
@@ -1740,6 +1736,8 @@ export const en = {
   'tool.actionDefault': 'Using a tool',
   /* inline completion labels shown in the thinking
        pill after a search tool_result lands (ChatGPT-style feedback). */
+  'tool.inlineSearchedSites': 'Searched {n} sites',
+  'tool.inlineSearchingSites': 'Searching {n} sites…',
   'tool.searchDone': 'Found {n} web results',
   'tool.searchEmpty': 'No web results found',
   'tool.searchFailed': 'Web search failed',

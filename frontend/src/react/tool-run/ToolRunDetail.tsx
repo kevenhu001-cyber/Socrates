@@ -13,6 +13,7 @@ import type { DetailSection as Section, SourceItem } from './toolRunModel';
 
 export interface ToolRunDetailProps {
   detail: PublicToolDetail;
+  exactHosts?: boolean;
 }
 
 interface CompactSourceChip {
@@ -21,12 +22,16 @@ interface CompactSourceChip {
   domain: string;
 }
 
-function compactSearchSources(items: ReadonlyArray<SourceItem>): CompactSourceChip[] {
+function compactSearchSources(
+  items: ReadonlyArray<SourceItem>,
+  exactHosts: boolean,
+): CompactSourceChip[] {
   const seen = new Set<string>();
   const out: CompactSourceChip[] = [];
   for (const item of items) {
     const raw = item.url || item.host || '';
-    const domain = secondLevelDomainOf(raw) || hostOf(raw) || item.host || item.title;
+    const domain =
+      (!exactHosts && secondLevelDomainOf(raw)) || hostOf(raw) || item.host || item.title;
     const dedupeKey = (domain || item.url || item.title).toLowerCase();
     if (!dedupeKey || seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
@@ -39,9 +44,9 @@ function compactSearchSources(items: ReadonlyArray<SourceItem>): CompactSourceCh
   return out;
 }
 
-function ResultSection({ section }: { section: Section }) {
+function ResultSection({ section, exactHosts }: { section: Section; exactHosts: boolean }) {
   if (section.kind === 'sources') {
-    const chips = compactSearchSources(section.items);
+    const chips = compactSearchSources(section.items, exactHosts);
     return (
       <DetailSection title={section.title} kind="sources">
         <div className="tool-source-results is-domain-only" data-testid="tool-sources">
@@ -109,12 +114,16 @@ function ToolImagesSection({ images }: { images: PublicToolDetail['images'] }) {
 /** Only explicitly structured public results may enter the transcript.
  * Raw arguments, stdout/stderr, JSON responses and technical diagnostics are
  * for the tool runtime, not an alternate user-facing answer. */
-export function ToolRunDetail({ detail }: ToolRunDetailProps) {
+export function ToolRunDetail({ detail, exactHosts = false }: ToolRunDetailProps) {
   const { sections: results, images } = detail;
   return (
     <>
       {results.map((section, index) => (
-        <ResultSection key={`${section.kind}-${index}`} section={section} />
+        <ResultSection
+          key={`${section.kind}-${index}`}
+          section={section}
+          exactHosts={exactHosts}
+        />
       ))}
       <ToolImagesSection images={images} />
     </>

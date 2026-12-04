@@ -2,79 +2,77 @@ import { test, expect } from './_state-fixture.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 
-test('phone home uses the reference composition without losing real entry points', async ({ page }) => {
+test('phone web home uses the two-line composer without a second navigation bar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page, { lang: 'zh' });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
+  await page.evaluate(() => document.fonts.ready);
 
   const home = page.locator('#topicSetup');
-  const dock = page.getByRole('navigation', { name: '首页导航' });
-  const greeting = home.getByRole('heading', { name: /早上好|下午好|晚上好/ });
+  const greeting = home.getByRole('heading', { name: '今天想聊点什么？' });
   const frame = home.locator('[data-composer-frame]');
+  const editor = frame.locator('.rich-composer-editor');
+  const tools = frame.locator('#composerToolsBtn');
+  const effort = frame.locator('#effortTrigger');
+  const mic = frame.locator('#composerMicBtn');
+  const primary = frame.locator('#composerPrimaryBtn');
   await expect(greeting).toBeVisible();
-  await expect(home.getByText('我能为你提供什么帮助？')).toBeVisible();
   await expect(page.locator('#sidebarOpenBtn')).toBeVisible();
-  const voice = page.locator('.mobile-home-voice');
-  await expect(voice).toBeVisible();
-  const drawer = page.locator('#sidebarOpenBtn');
-  const voiceBackground = await voice.evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(voiceBackground).not.toBe('rgba(0, 0, 0, 0)');
-  await expect(drawer).toHaveCSS('background-color', voiceBackground);
-  await expect(drawer).toHaveCSS('border-top-width', '1px');
+  await expect(page.locator('#homeIncognitoBtn')).toBeVisible();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
-  await expect(dock).toBeVisible();
-  await expect(frame).toHaveAttribute('data-quiet-mobile-home', 'true');
-  await expect(home.locator('#effortTrigger')).toBeHidden();
-  const [heroBox, frameBox, dockBox] = await Promise.all([
-    greeting.boundingBox(), frame.boundingBox(), dock.boundingBox(),
+  await expect(page.locator('#mobileHomeNav')).toHaveCount(0);
+  await expect(mic).toBeVisible();
+  await expect(effort).toBeVisible();
+  await expect(primary).toBeHidden();
+
+  const [heroBox, box, inputBox, toolsBox, effortBox, micBox] = await Promise.all([
+    greeting.boundingBox(), frame.boundingBox(), editor.boundingBox(), tools.boundingBox(),
+    effort.boundingBox(), mic.boundingBox(),
   ]);
-  expect(heroBox.y).toBeGreaterThan(422 - 75);
-  expect(heroBox.y).toBeLessThan(422);
-  expect(frameBox.height).toBeLessThanOrEqual(58);
-  expect(frameBox.y).toBeLessThan(dockBox.y);
-  expect(dockBox.y + dockBox.height).toBeLessThanOrEqual(844);
-  await page.screenshot({ path: 'test-results/mobile-home-reference-dark.png', animations: 'disabled' });
-  await page.evaluate(() => {
-    document.documentElement.dataset.keyboardPhase = 'open';
-  });
-  await expect(dock).toBeHidden();
-  await expect(frame).toBeVisible();
-  await page.evaluate(() => {
-    delete document.documentElement.dataset.keyboardPhase;
-  });
-  await expect(dock).toBeVisible();
+  expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(360);
+  expect(heroBox.y + heroBox.height / 2).toBeLessThan(460);
+  expect(box.x).toBeCloseTo(16, 0);
+  expect(844 - box.y - box.height).toBeLessThanOrEqual(32);
+  expect(box.height).toBeGreaterThan(75);
+  expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(toolsBox.y + 1);
+  expect(effortBox.x).toBeGreaterThan(toolsBox.x);
+  expect(micBox.x).toBeGreaterThan(effortBox.x);
+  await editor.focus();
+  expect((await frame.boundingBox()).height).toBeCloseTo(box.height, 0);
+  await editor.fill('保留这条草稿');
+  await expect(primary).toBeEnabled();
 
-  await dock.getByRole('button', { name: '辅导' }).click();
-  await expect(dock.getByRole('button', { name: '辅导' })).toHaveAttribute('aria-pressed', 'true');
-  await dock.getByRole('button', { name: '聊天' }).click();
-  await expect(dock.getByRole('button', { name: '聊天' })).toHaveAttribute('aria-pressed', 'true');
+  const mode = page.getByRole('tablist', { name: '会话模式' });
+  const tutor = mode.getByRole('tab', { name: '辅导' });
+  await tutor.click();
+  await expect(tutor).toHaveAttribute('aria-selected', 'true');
+  await mode.getByRole('tab', { name: '聊天' }).click();
+  await expect(editor).toContainText('保留这条草稿');
+  await editor.fill('');
+  await expect(primary).toBeHidden();
 
-  await home.locator('#composerToolsBtn').click();
+  await tools.click();
   const menu = page.locator('#composerToolsMenu');
   await expect(menu.getByRole('menuitemcheckbox', { name: '无痕对话' })).toBeVisible();
   await menu.getByRole('menuitem', { name: /模型/ }).click();
   await expect(page.locator('.chat-config-pop')).toBeVisible();
   await page.keyboard.press('Escape');
-
-  await dock.getByRole('button', { name: /插件/ }).click();
-  await expect(page.locator('#pluginsPanel')).toBeVisible();
-  await expect(home).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: 'test-results/mobile-home-reference-dark.png', animations: 'disabled' });
 });
 
-test('narrow mobile fits the dock and desktop retains the normal header', async ({ page }) => {
+test('narrow home keeps its switches within view and desktop restores the model header', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await mockAuthedApp(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  const dock = page.getByRole('navigation', { name: 'Home navigation' });
-  await expect(dock).toBeVisible();
+  await expect(page.locator('#topModeSwitch')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#effortTrigger')).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await page.setViewportSize({ width: 1200, height: 850 });
-  await expect(dock).toBeHidden();
   await expect(page.locator('#topModelSwitcher')).toBeVisible();
-  await expect(page.locator('.top-mode-switch')).toBeVisible();
-  await expect(page.locator('.mobile-home-voice')).toBeHidden();
+  await expect(page.locator('#topModeSwitch')).toBeVisible();
 });
