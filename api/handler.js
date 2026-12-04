@@ -7,18 +7,34 @@ process.env.UPLOAD_DIR = '/tmp/socrates-uploads';
 process.env.EXEC_SCRATCH_DIR = '/tmp/socrates-exec';
 process.env.EXEC_PYODIDE_PACKAGE_CACHE_DIR = '/tmp/socrates-pyodide-packages';
 
+// Keep diagnostics useful when a dependency fails to load, without ever
+// writing error messages containing connection strings, tokens or user data.
+function initializationDiagnostic(error, phase) {
+  const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code || '') ? error.code : 'UNKNOWN';
+  const missing = /^Cannot find package '([@a-zA-Z0-9_./-]+)'/.exec(error?.message || '')?.[1];
+  const frames = String(error?.stack || '')
+    .split('\n')
+    .slice(1, 6)
+    .map((line) => line.match(/(?:server\/dist|server\/node_modules|node_modules|api)\/[A-Za-z0-9_@./-]+:\d+:\d+/)?.[0])
+    .filter(Boolean);
+  return { phase, code, missingPackage: missing, frames, node: process.version };
+}
+
 let runtimePromise;
 function runtime() {
   if (!runtimePromise) {
+    let phase = 'database-module';
     runtimePromise = (async () => {
       const { initDb } = await import('../server/dist/db/index.js');
+      phase = 'application-module';
       const { default: app } = await import('../server/dist/app.js');
+      phase = 'database-pool';
       initDb(process.env.DATABASE_URL);
       return app;
     })().catch((error) => {
       runtimePromise = undefined;
       // Do not log connection URLs, database passwords, or Clerk keys.
-      console.error('[cloud] API initialization failed', error?.name || 'Error');
+      console.error('[cloud] API initialization failed', initializationDiagnostic(error, phase));
       throw error;
     });
   }

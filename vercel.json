@@ -11,7 +11,8 @@
   "functions": {
     "api/handler.js": {
       "maxDuration": 300,
-      "includeFiles": "{server/dist/**,prompts/**,server/src/status/**,server/package.json,packages/core/**,packages/contracts/**}"
+      "includeFiles": "{server/dist/**,server/node_modules/**,prompts/**,server/package.json,packages/core/**,packages/contracts/**}",
+      "excludeFiles": "{server/node_modules/@electric-sql/**,server/node_modules/**/*.map,server/node_modules/**/*.d.ts,server/node_modules/**/*.d.mts,server/node_modules/**/*.d.cts,server/dist/**/*.map}"
     }
   },
   "rewrites": [
