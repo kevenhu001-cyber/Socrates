@@ -4,7 +4,7 @@ import { Icon } from '../icons/Icon';
 import { useCallback, useRef, useState } from 'react';
 import { useUserInfo } from './sidebarChrome.store';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import { getCurrentLang, i18n } from '../../ui/legacyI18n.ts';
+import { getCurrentLang } from '../../ui/legacyI18n.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';

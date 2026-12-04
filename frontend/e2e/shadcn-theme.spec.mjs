@@ -68,6 +68,12 @@ for (const style of ['socrates', 'philosophy']) {
       await expect(appearance).toHaveAccessibleName('Theme');
       await expect(appearance.locator('svg').first()).toBeVisible();
       await expect(settings.locator('#settings-appearance')).toHaveValue(mode);
+      const group = settings.locator('.settings-general .settings-section-body').first();
+      await expect(group).toBeVisible();
+      await expect(group).toHaveCSS('border-top-width', '1px');
+      await expect(group).toHaveCSS('border-radius', '24px');
+      await expect(group).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(group.locator('[data-settings-group]').first()).toHaveCSS('border-width', '0px');
       await expect(settings.locator('.settings-nav input')).toHaveAttribute('data-slot', 'input');
       await expect(settings.getByRole('button', { name: 'Close settings' })).toHaveAttribute(
         'data-slot',
@@ -99,9 +105,9 @@ for (const style of ['socrates', 'philosophy']) {
       ).toBeGreaterThan(0);
       const section = settings.locator('.settings-pane:visible .settings-section').first();
       await expect(section).toBeVisible();
-      // Settings v2 is a quiet document: the section owns a divider, not a
-      // card inset. The page padding is asserted on .settings-body above.
-      await expect(section).toHaveCSS('border-bottom-width', '1px');
+      // Personalization retains the full-width, unframed tone section.
+      // General paints its keyline on the single preference panel above.
+      await expect(section).toHaveCSS('border-bottom-width', '0px');
       const tones = settings.locator('#tonePresetOptions');
       const firstTone = tones.getByRole('radio').first();
       await expect(firstTone).toHaveAttribute('data-ui-variant', 'outline');
