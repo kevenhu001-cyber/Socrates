@@ -33,3 +33,135 @@ test('source details retain readable long titles and snippets', () => {
   assert.equal(source.title, title);
   assert.equal(source.snippet, snippet);
 });
+
+test('tool disclosures animate both ways without keeping closed content focusable', async () => {
+  await withDom(async ({ root, document, React, act }) => {
+    const { ToolRunDisclosureBody } = await import('../src/react/tool-run/ToolRunDisclosure.tsx');
+    const render = (open) =>
+      root.render(
+        React.createElement(
+          ToolRunDisclosureBody,
+          { id: 'detail', open },
+          React.createElement('button', { id: 'detail-action' }, 'Source'),
+        ),
+      );
+    await act(() => render(false));
+    const region = document.getElementById('detail');
+    assert.equal(region.getAttribute('aria-hidden'), 'true');
+    assert.ok(region.hasAttribute('inert'));
+    assert.equal(region.textContent, '');
+    await act(() => render(true));
+    const button = document.getElementById('detail-action');
+    assert.equal(region.getAttribute('aria-hidden'), 'false');
+    assert.ok(!region.hasAttribute('inert'));
+    await act(() => render(false));
+    assert.equal(document.getElementById('detail-action'), button);
+    assert.ok(region.hasAttribute('inert'));
+    await act(() => render(true));
+    assert.equal(document.getElementById('detail-action'), button, 'reopen retains content');
+    await act(() => render(false));
+    await act(() => {
+      const end = new document.defaultView.Event('transitionend', { bubbles: true });
+      Object.defineProperty(end, 'propertyName', { value: 'grid-template-rows' });
+      region.dispatchEvent(end);
+    });
+    assert.equal(region.textContent, '');
+    assert.equal(document.getElementById('detail'), region, 'aria-controls remains valid');
+  });
+});
+
+test('source favicon load state belongs to the current origin, not a previous visit', async () => {
+  await withDom(async ({ root, document, React, act }) => {
+    const { SourceAvatar } = await import('../src/react/sources/SourceAvatar.tsx');
+    const render = (host, path) =>
+      root.render(
+        React.createElement(SourceAvatar, {
+          url: 'https://' + host + path,
+          host,
+          className: 'avatar',
+        }),
+      );
+    await act(() => render('alpha.test', '/first'));
+    const original = document.querySelector('img');
+    await act(() => original.dispatchEvent(new document.defaultView.Event('load')));
+    assert.equal(document.querySelector('.avatar').textContent, '');
+    await act(() => render('alpha.test', '/second'));
+    assert.equal(document.querySelector('img'), original, 'same-origin URL update preserves image');
+    await act(() => render('beta.test', '/'));
+    assert.equal(document.querySelector('.avatar').textContent, 'B');
+    await act(() =>
+      document.querySelector('img').dispatchEvent(new document.defaultView.Event('error')),
+    );
+    assert.equal(document.querySelector('img'), null);
+    await act(() => render('alpha.test', '/'));
+    assert.equal(
+      document.querySelector('.avatar').textContent,
+      'A',
+      'show fallback until new image loads',
+    );
+    assert.notEqual(document.querySelector('img'), original);
+  });
+});
+
+test('source chips keep focused links when the representative page changes', async () => {
+  await withDom(async ({ root, document, React, act }) => {
+    const { ToolRunDetail } = await import('../src/react/tool-run/ToolRunDetail.tsx');
+    const render = (url) =>
+      root.render(
+        React.createElement(ToolRunDetail, {
+          detail: {
+            sections: [
+              {
+                kind: 'sources',
+                title: '',
+                items: normalizeSources([
+                  { title: 'Result', url },
+                  { title: 'Unsafe', url: 'javascript:alert(1)' },
+                ]),
+              },
+            ],
+            images: [],
+            expandable: true,
+            entryKey: 'search',
+          },
+        }),
+      );
+    await act(() => render('https://example.test/first'));
+    const link = document.querySelector('a.tool-source-chip');
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+    assert.equal(document.querySelectorAll('a.tool-source-chip').length, 1);
+    assert.equal(document.querySelector('[aria-disabled=true].tool-source-chip').tagName, 'SPAN');
+    link.focus();
+    await act(() => render('https://example.test/second'));
+    assert.equal(document.activeElement, link);
+    assert.equal(link.href, 'https://example.test/second');
+  });
+});
+
+async function withDom(run) {
+  const { JSDOM } = await import('jsdom');
+  const React = (await import('react')).default;
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://local.test/' });
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    Element: dom.window.Element,
+    React,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(dom.window.document.getElementById('root'));
+  try {
+    await run({ root, document: dom.window.document, React, act });
+  } finally {
+    await act(() => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+}

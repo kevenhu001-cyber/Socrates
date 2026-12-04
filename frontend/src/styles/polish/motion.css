@@ -43,11 +43,10 @@
   animation-timing-function: var(--ui-ease-out);
 }
 
-/* Reuse the settings reveal for auth states and activity details.
-   The layout is committed once; animation only moves the newly visible content. */
+/* Reuse the settings reveal for auth states. The activity disclosure uses
+   the shared reversible collapse track instead of a second entrance. */
 @media (prefers-reduced-motion: no-preference) {
-  .auth-gate .auth-view:not(.hidden),
-  .activity-inline-body[aria-hidden='false'] {
+  .auth-gate .auth-view:not(.hidden) {
     animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
   }
   .auth-gate :is(.auth-tab, .auth-btn, .auth-input) {
@@ -121,11 +120,11 @@
 .anchored-menu[data-anchored-menu][data-starting-style],
 .anchored-menu[data-anchored-menu][data-ending-style] {
   opacity: 0;
-  transform: translateY(-6px) scale(var(--ui-overlay-enter-scale));
+  transform: translateY(-3px) scale(var(--ui-overlay-enter-scale));
 }
 .anchored-menu[data-anchored-menu][data-placement='above'][data-starting-style],
 .anchored-menu[data-anchored-menu][data-placement='above'][data-ending-style] {
-  transform: translateY(6px) scale(var(--ui-overlay-enter-scale));
+  transform: translateY(3px) scale(var(--ui-overlay-enter-scale));
 }
 [data-ui-motion='dialog'][data-starting-style],
 [data-ui-motion='dialog'][data-ending-style] {
@@ -177,5 +176,22 @@
   .sidebar-nav-btn:active:not([disabled]),
   .composer-tools-item:active {
     transform: none;
+  }
+}
+
+/* A resolved URL is not a painted image. Media frames own geometry; only
+   their pixels fade in after a successful load, never on each stream frame. */
+img[data-image-load],
+.app-shell .msg-body img[data-image-load] {
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
+}
+img[data-image-load='pending'],
+.app-shell .msg-body img[data-image-load='pending']:hover {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  img[data-image-load],
+  .app-shell .msg-body img[data-image-load] {
+    transition: none;
   }
 }

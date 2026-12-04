@@ -1,5 +1,38 @@
 import { useState } from 'react';
-import { faviconUrlOf } from '@socrates/core';
+import { faviconUrlOf, monogramOf } from '@socrates/core';
+
+/** A changed origin has an independent loading lifecycle. Returning to a
+ * previous origin must not reuse an old load/error flag or briefly hide the
+ * placeholder before the new image actually decodes. */
+function Favicon({
+  src,
+  monogram,
+  imageClassName,
+}: {
+  src: string;
+  monogram: string;
+  imageClassName?: string;
+}) {
+  const [status, setStatus] = useState<'pending' | 'loaded' | 'failed'>('pending');
+  return (
+    <>
+      {status !== 'loaded' && <span>{monogram}</span>}
+      {status !== 'failed' && (
+        <img
+          className={imageClassName}
+          src={src}
+          alt=""
+          style={status === 'loaded' ? undefined : { position: 'absolute', visibility: 'hidden' }}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('failed')}
+        />
+      )}
+    </>
+  );
+}
 
 /** Shared source avatar: stable dimensions and a host monogram on image failure. */
 export function SourceAvatar({
@@ -16,28 +49,19 @@ export function SourceAvatar({
   testId?: string;
 }>) {
   const src = faviconUrlOf(url);
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const monogram =
-    host
-      .replace(/^www\./i, '')
-      .charAt(0)
-      .toUpperCase() || '?';
+  const monogram = monogramOf(host);
   return (
-    <span className={className} title={host} aria-hidden="true" data-testid={testId}>
-      {(!src || loadedSrc !== src || failedSrc === src) && <span>{monogram}</span>}
-      {src && failedSrc !== src && (
-        <img
-          className={imageClassName}
-          src={src}
-          alt=""
-          style={loadedSrc === src ? undefined : { position: 'absolute', visibility: 'hidden' }}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onLoad={() => setLoadedSrc(src)}
-          onError={() => setFailedSrc(src)}
-        />
+    <span
+      className={className}
+      style={{ position: 'relative' }}
+      title={host}
+      aria-hidden="true"
+      data-testid={testId}
+    >
+      {src ? (
+        <Favicon key={src} src={src} monogram={monogram} imageClassName={imageClassName} />
+      ) : (
+        <span>{monogram}</span>
       )}
     </span>
   );

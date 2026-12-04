@@ -18,7 +18,6 @@ import { restoreConnectorReturnContext } from './nav.ts';
 import { ensureConnectorIcons } from './connectorIconLoader.ts';
 import { getActiveDestination } from './navigation.store';
 import { setSidebarPanelView } from './sidebar.store';
-import { activateMainView } from './mainViewController.ts';
 import { DESTINATIONS } from './navigation.destinations';
 import { loadSettingsPage } from '../react/settings/settings.preload';
 import { publishProfileSnapshot } from '../state/profile.ts';
@@ -27,17 +26,20 @@ function closeAllPanels(): void {
   setSidebarPanelView('recents');
 }
 
+function isCurrentPage(name: 'images' | 'assistants' | 'sites' | 'exam'): boolean {
+  return (
+    getActiveDestination() === name &&
+    document.documentElement.dataset.mainView === DESTINATIONS[name].host
+  );
+}
+
 function openCreation(name: 'images' | 'assistants' | 'sites'): void {
-  void import('../react/creation/creationSurfaceHost.tsx')
-    .then(({ mountCreationSurface }) => {
-      if (getActiveDestination() !== name) return;
-      mountCreationSurface(name);
-      if (getActiveDestination() !== name) return;
-      activateMainView(DESTINATIONS[name].host, document);
-    })
-    .catch((error) => {
-      reportSwallow(error, 'sidebar/navigation.openCreation');
-    });
+  // The navigation service already activated the page. Use the common loader
+  // for delayed loading/error feedback; never replay a stale activation.
+  void loadPage(DESTINATIONS[name].host, async () => {
+    const { mountCreationSurface } = await import('../react/creation/creationSurfaceHost.tsx');
+    return () => mountCreationSurface(name);
+  });
 }
 
 function openLibrary(): void {
@@ -63,7 +65,9 @@ function openPlugins(): void {
 
 function openExam(): void {
   void import('../exam/index.ts')
-    .then((module) => module.openExamPanel())
+    .then((module) => {
+      if (isCurrentPage('exam')) return module.openExamPanel(() => isCurrentPage('exam'));
+    })
     .catch((error) => {
       reportSwallow(error, 'sidebar/navigation.openExam');
     });

@@ -143,14 +143,22 @@ export function SettingsNavigation({
      every row. Focus follows the selection, matching the visual state. */
   const onCategoryKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
-    if (!keys.includes(event.key)) return;
+    if (
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !keys.includes(event.key)
+    )
+      return;
     const items = Array.from(
       event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-section]'),
     );
     if (!items.length) return;
-    event.preventDefault();
     const current = items.findIndex((item) => item === document.activeElement);
-    const index = Math.max(0, current);
+    if (current < 0) return;
+    event.preventDefault();
+    const index = current;
     const next =
       event.key === 'Home'
         ? 0

@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { JSDOM } from 'jsdom';
+import postcss from 'postcss';
+import { PageTabs, PageViewToggle } from '../src/react/ui/page/PageTabs.tsx';
+import { INTERFACE_ICON_STROKE } from '../src/ui/icons/interfaceIcons.ts';
+
+globalThis.React = React;
+
+test('page tabs preserve the selected state and complete localized labels', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(PageTabs, {
+      items: [
+        { value: 'all', label: '全部' },
+        { value: 'shared', label: '由其他成员与我共享的项目' },
+      ],
+      value: 'shared',
+      onChange() {},
+      ariaLabel: '项目筛选',
+    }),
+  );
+  const document = new JSDOM(html).window.document;
+  const tabs = document.querySelector('.ui-page-tabs');
+  assert.equal(tabs.getAttribute('aria-label'), '项目筛选');
+  assert.equal(tabs.querySelector('[data-state="on"]').textContent, '由其他成员与我共享的项目');
+  assert.equal(tabs.querySelectorAll('[data-slot="toggle-group-item"]').length, 2);
+});
+
+test('grid and list toggles use named controls with shared decorative SVG glyphs', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(PageViewToggle, {
+      value: 'grid',
+      onChange() {},
+      ariaLabel: '显示方式',
+      gridLabel: '网格',
+      listLabel: '列表',
+    }),
+  );
+  const document = new JSDOM(html).window.document;
+  const controls = [...document.querySelectorAll('button[data-slot="toggle-group-item"]')];
+  assert.deepEqual(
+    controls.map((control) => control.getAttribute('aria-label')),
+    ['网格', '列表'],
+  );
+  assert.equal(controls[0].dataset.state, 'on');
+  for (const control of controls) {
+    const svg = control.querySelector('svg');
+    assert.equal(svg.getAttribute('stroke-width'), String(INTERFACE_ICON_STROKE));
+    assert.equal(svg.getAttribute('width'), '18');
+    assert.equal(svg.getAttribute('aria-hidden'), 'true');
+    assert.equal(svg.getAttribute('focusable'), 'false');
+  }
+  assert.equal(controls[0].querySelectorAll('rect').length, 4);
+});
+
+test('page-tab selection and desktop overrides cannot suppress the shared keyboard ring', async () => {
+  const css = await readFile(
+    new URL('../src/styles/features/page-kit.css', import.meta.url),
+    'utf8',
+  );
+  const desktop = await readFile(
+    new URL('../src/styles/polish/app-pages.css', import.meta.url),
+    'utf8',
+  );
+  for (const [source, expectedShadow] of [
+    [css, 'var(--ui-elevation-raised)'],
+    [desktop, 'none'],
+  ]) {
+    const rules = [];
+    postcss.parse(source).walkRules((rule) => {
+      if (rule.selector.includes("[data-slot='toggle-group-item']")) rules.push(rule);
+    });
+    assert.ok(rules.length > 0);
+    for (const rule of rules) {
+      for (const selector of rule.selectors.filter((item) =>
+        item.includes("[data-slot='toggle-group-item']"),
+      )) {
+        assert.match(selector, /\.(ui-page-tabs|ui-page-view-toggle|library-category-tabs)/);
+      }
+      const shadows = rule.nodes.filter(
+        (node) => node.type === 'decl' && node.prop === 'box-shadow',
+      );
+      for (const shadow of shadows) {
+        if (shadow.value !== 'var(--ui-focus-shadow)') {
+          assert.match(rule.selector, /:not\(\s*:focus-visible\s*\)/);
+        }
+      }
+    }
+    assert.ok(
+      rules.some(
+        (rule) =>
+          rule.selector.includes("[data-state='on']") &&
+          rule.nodes.some(
+            (node) =>
+              node.type === 'decl' && node.prop === 'box-shadow' && node.value === expectedShadow,
+          ),
+      ),
+    );
+  }
+  assert.ok(css.includes('box-shadow: var(--ui-focus-shadow)'));
+});

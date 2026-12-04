@@ -179,8 +179,13 @@ test('streaming keeps settled Markdown mounted and follows a pinned reader', asy
     )
     .toBeLessThanOrEqual(2);
 
+  const pendingToolbar = bubble.locator('.msg-toolbar');
+  await expect(pendingToolbar).toHaveCSS('opacity', '0');
+  await expect(pendingToolbar).toHaveAttribute('inert', '');
   await page.evaluate(() => window.__smoothStreamPromise);
   await waitForStreamHandoff(page);
+  await expect(pendingToolbar).toHaveCSS('opacity', '1');
+  await expect(pendingToolbar).not.toHaveAttribute('inert');
   await expect(bubble).toContainText('Stable heading');
   await expect(bubble).toContainText('The final Markdown remains correct.');
   /* P_finish-stream-boundary — the bubble tree stays mounted across the

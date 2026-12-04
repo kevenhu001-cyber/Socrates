@@ -20,18 +20,19 @@ export function PageErrorState({
   compact = false,
   busy = false,
 }: Readonly<PageErrorStateProps>) {
-  const action = onRetry && retryLabel ? (
-    <Button type="button" variant="outline" disabled={busy} onClick={onRetry}>
-      {retryLabel}
-    </Button>
-  ) : null;
+  const action =
+    onRetry && retryLabel ? (
+      <Button type="button" variant="outline" disabled={busy} onClick={onRetry}>
+        {retryLabel}
+      </Button>
+    ) : null;
 
   if (compact) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3" data-page-error="refresh">
-        <div role="alert" className="min-w-0 flex-1 text-sm text-muted-foreground">
-          {title}
-          {description ? <p>{description}</p> : null}
+      <div className="ui-page-error-compact" data-page-error="refresh">
+        <div role="alert" className="ui-page-error-copy">
+          <p className="ui-page-error-title">{title}</p>
+          {description ? <p className="ui-page-error-description">{description}</p> : null}
         </div>
         {action}
       </div>

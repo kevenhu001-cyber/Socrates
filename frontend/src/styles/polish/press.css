@@ -11,10 +11,18 @@
  *
  * Per-control intensity: set `--press-opacity`; compact icon controls use the
  * stronger --ui-press-opacity-sm value. Reduced motion uses the same stable
- * geometry and a slightly quieter dim.
+ * geometry and the same paint state.
  */
 
-:where(button, [role='button'], [role='tab'], [role='menuitem'], [role='option']) {
+:where(
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  [role='option']
+) {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -41,6 +49,8 @@
    backgrounds, so the currently selected row still visibly presses. */
 :is(
     [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
     [role='option'],
     .press-tint,
     .recent-item,
@@ -56,6 +66,8 @@
 .app-shell
   :is(
     [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
     [role='option'],
     .press-tint,
     .recent-item,
@@ -76,6 +88,8 @@
     :disabled,
     [aria-disabled='true'],
     [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
     [role='option'],
     .press-tint,
     .recent-item,
@@ -98,32 +112,34 @@
       color var(--ui-duration-hover) var(--ui-ease-out),
       box-shadow var(--ui-duration-hover) var(--ui-ease-out);
   }
-
-  :is(button, [role='button'], [role='tab']):not(
-      :disabled,
-      [aria-disabled='true'],
-      [role='menuitem'],
-      [role='option'],
-      .press-tint,
-      .recent-item,
-      .composer-tools-item,
-      .tool-run-summary,
-      .sidebar-nav-btn,
-      .sidebar-more-item,
-      .user-row,
-      .kb-node,
-      .home-quick-action,
-      .thinking-status-clickable
-    ):active {
-    scale: 1;
-    opacity: var(--press-opacity, var(--ui-press-opacity));
-  }
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* Press is the same paint state when reduced motion is enabled. Only the
+   timing changes: a fast acknowledgement and a gentler release. */
+:is(button, [role='button'], [role='tab']):not(
+    :disabled,
+    [aria-disabled='true'],
+    [role='menuitem'],
+    [role='menuitemradio'],
+    [role='menuitemcheckbox'],
+    [role='option'],
+    .press-tint,
+    .recent-item,
+    .composer-tools-item,
+    .tool-run-summary,
+    .sidebar-nav-btn,
+    .sidebar-more-item,
+    .user-row,
+    .kb-node,
+    .home-quick-action,
+    .thinking-status-clickable
+  ):active {
+  scale: 1;
+  opacity: var(--press-opacity, var(--ui-press-opacity));
+}
+@media (prefers-reduced-motion: no-preference) {
   :is(button, [role='button'], [role='tab']):not(:disabled, [aria-disabled='true']):active {
-    scale: 1;
-    opacity: var(--ui-press-opacity);
+    transition-duration: var(--ui-duration-micro);
   }
 }
 

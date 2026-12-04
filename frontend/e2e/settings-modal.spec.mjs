@@ -1522,3 +1522,22 @@ test('narrow phone settings controls stay inside their shared row slots', async 
   }
   await expect(panel.locator('#settingsMobileBack')).toBeVisible();
 });
+
+test('settings search resets only the newly selected detail pane scroll position', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings({ section: 'models' }));
+  const overlay = page.locator('#settingsPage');
+  const body = overlay.locator('.settings-body');
+  await expect(overlay.locator('.settings-pane:visible')).toBeVisible();
+  await body.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await overlay.getByRole('searchbox', { name: 'Search settings' }).fill('Archived sessions');
+  await expect(overlay.locator('.settings-nav [data-section="data"]')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBe(0);
+});
