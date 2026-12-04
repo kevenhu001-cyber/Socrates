@@ -163,7 +163,7 @@ test('flashcard and written question use existing learning controls', async ({ p
   await expectNoGlobalError(page);
 });
 
-test('native tool commits and patches enable grading after streaming completes', async ({
+test('native quiz drafts stay hidden until commit and the updated question remains gradeable', async ({
   page,
 }) => {
   await prepareChatWorkbench(page, { lang: 'en' });
@@ -194,7 +194,8 @@ test('native tool commits and patches enable grading after streaming completes',
     ctl.append('Select an answer.');
   }, quiz);
   const card = page.locator('[data-learning-kind="quiz"]');
-  await expect(card.locator('[data-letter="A"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('turn-activity-toggle')).toBeVisible();
+  await expect(card).toHaveCount(0);
   await page.evaluate(() =>
     window.__learningEvent({
       type: 'ui.patch',
@@ -203,12 +204,13 @@ test('native tool commits and patches enable grading after streaming completes',
       props: { q: 'Updated question: which expression equals $2^2$?' },
     }),
   );
-  await expect(card).toContainText('Updated question');
-  await page.evaluate((node) => {
+  await expect(card).toHaveCount(0);
+  await page.evaluate(() => {
+    const draft = window.__socratesTestState.session().messages.at(-1).turnRuntime.uiSurfaces[0];
     window.__learningEvent({
       type: 'ui.commit',
       surfaceId: 'learning-tool',
-      nodes: [{ ...node, q: 'Updated question: which expression equals $2^2$?' }],
+      nodes: draft.nodes,
     });
     window.__learningCtl.recordToolResult({
       id: 'learning-tool',
@@ -218,7 +220,8 @@ test('native tool commits and patches enable grading after streaming completes',
       output: 'Question rendered',
     });
     window.__learningCtl.finish();
-  }, quiz);
+  });
+  await expect(card).toContainText('Updated question');
   await card.locator('[data-letter="A"]').click();
   await card.getByTestId('quiz-submit').click();
   await expect(card.getByTestId('quiz-feedback')).toHaveAttribute('data-verdict', 'correct');

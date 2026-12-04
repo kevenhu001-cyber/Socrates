@@ -616,6 +616,12 @@ function errorLabel(call: ToolCallLike): RunLabel {
   if (name === 'create_site') {
     return { text: translate('tool.siteFailed', 'Site creation failed') };
   }
+  if (name === 'render_intelligent_ui') {
+    return { text: translate('tool.visualFailed', 'Could not create the visual') };
+  }
+  if (name === 'patch_intelligent_ui') {
+    return { text: translate('tool.visualUpdateFailed', 'Could not update the visual') };
+  }
   return {
     text: target
       ? tf('tool.actionFailedOn', 'Failed: {target}', { target })

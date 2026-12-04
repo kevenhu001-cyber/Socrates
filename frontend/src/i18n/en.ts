@@ -1750,6 +1750,8 @@ export const en = {
   'tool.doneSchedule': 'Task scheduled',
   'tool.verb.schedule': 'Schedule task',
   'tool.siteFailed': 'Site creation failed',
+  'tool.visualFailed': 'Could not create the visual',
+  'tool.visualUpdateFailed': 'Could not update the visual',
   'tool.doneRead': 'Read files',
   'tool.doneWrite': 'Edited files',
   'tool.doneWriteFiles': 'Edited {n} files',
