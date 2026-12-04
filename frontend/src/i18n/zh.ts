@@ -572,7 +572,7 @@ export const zh = {
   'home.chip.plugins': '插件',
   'home.explore.label': '探索灵感',
   'home.explore.hint': '滑动探索',
-  'sidebar.group.chats': '对话',
+  'sidebar.group.start': '开始',
   'sidebar.group.workspace': '工作区',
   'sidebar.group.explore': '探索',
   'sidebar.rail.home': '主页',

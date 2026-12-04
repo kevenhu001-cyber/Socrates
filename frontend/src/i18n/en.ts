@@ -612,7 +612,7 @@ export const en = {
   'home.chip.plugins': 'Plugins',
   'home.explore.label': 'Explore ideas',
   'home.explore.hint': 'Swipe to explore',
-  'sidebar.group.chats': 'Chats',
+  'sidebar.group.start': 'Start',
   'sidebar.group.workspace': 'Workspace',
   'sidebar.group.explore': 'Explore',
   'sidebar.rail.home': 'Home',

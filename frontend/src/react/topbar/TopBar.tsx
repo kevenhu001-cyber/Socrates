@@ -180,7 +180,11 @@ function ModelSwitcher({
       narrow={phone && narrow}
       brand="Socrates"
       model={modelLabel}
-      mark={modelLabel ? <ProviderMark providerId={active?.providerId} size={16} /> : undefined}
+      mark={
+        modelLabel ? (
+          <ProviderMark providerId={active?.providerId} size={16} isBuiltIn={active?.isBuiltIn} />
+        ) : undefined
+      }
       status={effortStatus}
       accessibilityLabel={`${visibleLabel} — ${purpose}`}
       expanded={snapshot.open && snapshot.triggerId === 'topModelSwitcher'}

@@ -135,7 +135,13 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
                 onClick={() => onPickModel(provider.id)}
                 className="chat-config-model-row"
                 selected={selected}
-                leading={<ProviderMark providerId={provider.providerId} size={20} />}
+                leading={
+                  <ProviderMark
+                    providerId={provider.providerId}
+                    size={20}
+                    isBuiltIn={provider.isBuiltIn}
+                  />
+                }
                 title={name}
                 description={hint || undefined}
                 trailing={

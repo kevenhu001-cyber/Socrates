@@ -44,7 +44,10 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
 
   await expect
     .poll(() => page.locator('#sidebarNav .sidebar-nav-group-label').allTextContents())
-    .toEqual(['Chats', 'Workspace', 'Explore']);
+    .toEqual(['Start', 'Workspace', 'Explore']);
+  await expect(page.locator('.recents-title')).toHaveText('Conversations');
+  await expect(page.locator('.sidebar-nav-group-label').first()).toHaveCSS('height', '28px');
+  await expect(page.locator('.sidebar-footer-actions')).toHaveCSS('gap', '4px');
 
   for (const id of ['navExam', 'navImages', 'navAssistants', 'navSkills']) {
     await expect(page.locator(`#${id}`)).toBeHidden();

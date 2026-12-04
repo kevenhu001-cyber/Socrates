@@ -257,7 +257,7 @@ function useComposerEffortControl(phone: boolean) {
         visible: true,
         caption,
         value: model,
-        mark: <ProviderMark providerId={active?.providerId} size={14} />,
+        mark: <ProviderMark providerId={active?.providerId} size={14} isBuiltIn={active?.isBuiltIn} />,
         level: effort,
         accessibilityLabel: status ? `${model} · ${caption}: ${status}` : model,
         expanded: configuration.open && configuration.triggerId === 'effortTrigger',

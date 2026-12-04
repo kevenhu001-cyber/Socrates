@@ -14,7 +14,7 @@ export interface NavGroupSpec {
 }
 
 export const NAV_GROUPS: Record<NavGroupKey, NavGroupSpec> = {
-  chats: { i18nKey: 'sidebar.group.chats', label: 'Chats' },
+  chats: { i18nKey: 'sidebar.group.start', label: 'Start' },
   workspace: { i18nKey: 'sidebar.group.workspace', label: 'Workspace' },
   explore: { i18nKey: 'sidebar.group.explore', label: 'Explore' },
 };

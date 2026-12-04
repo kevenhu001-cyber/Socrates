@@ -175,6 +175,10 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   const builtInRow = overlay.locator('.settings-model-summary');
   await expect(builtInRow).toContainText('Beagle');
   await expect(builtInRow).toContainText('Active model');
+  await expect(builtInRow.locator('[data-provider-mark="beagle-built-in"]')).toHaveAttribute(
+    'viewBox',
+    '0 0 24 24',
+  );
   await expect(builtInRow).not.toContainText(
     /settings\.(builtInTag|builtInHint|noCustomProviders)/,
   );
