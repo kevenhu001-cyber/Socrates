@@ -1,5 +1,4 @@
 import type { ToolRun } from '../toolRunState.ts';
-import type { ToolApproval } from './approvals.ts';
 
 interface ToolUseInput {
   id?: string;
@@ -43,7 +42,6 @@ interface ToolUseMessage<TEntry extends ToolUseEntry> {
   toolCalls?: TEntry[];
   _orphanDeltas?: Record<string, ToolCallDelta[]>;
   _orphanProgress?: Record<string, ToolProgress[]>;
-  _orphanApprovals?: Record<string, ToolApproval[]>;
 }
 
 interface ToolUseRuntimeOptions<
@@ -65,8 +63,6 @@ interface ToolUseRuntimeOptions<
   ) => void;
   recordRowOffset: (entry: TEntry) => number | null;
   renderProgress: (progress: ToolProgress, skipQueuedDrain?: boolean) => void;
-  renderApproval: (approval: ToolApproval) => void;
-  drainAgentFrames: (entry: TEntry, message: TMessage) => void;
   connectExecution: (executionId: string, toolCallId: string) => void;
 
   notifyToolRun: (message: TMessage | null) => void;
@@ -152,16 +148,6 @@ function replayPendingProgress<
   for (const progress of [...queued, ...(orphaned || [])]) options.renderProgress(progress, true);
 }
 
-function replayApprovals<TEntry extends ToolUseEntry, TMessage extends ToolUseMessage<TEntry>>(
-  options: ToolUseRuntimeOptions<TEntry, TMessage>,
-  message: TMessage,
-  entry: TEntry,
-): void {
-  const queued = message._orphanApprovals?.[entry.id];
-  if (queued) delete message._orphanApprovals![entry.id];
-  for (const approval of queued || []) options.renderApproval({ ...approval, id: entry.id });
-}
-
 /** Record a tool_use once and replay any data frames that arrived before it. */
 export function createToolUseRuntime<
   TEntry extends ToolUseEntry,
@@ -189,8 +175,6 @@ export function createToolUseRuntime<
     options.recordRowOffset(entry);
     replayPendingDeltas(options, message, entry);
     replayPendingProgress(options, message, entry);
-    replayApprovals(options, message, entry);
-    options.drainAgentFrames(entry, message);
     if (call.name === 'code_interpreter' && call.executionId) {
       entry.executionId = call.executionId;
       options.connectExecution(call.executionId, entry.id);

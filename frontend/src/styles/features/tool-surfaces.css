@@ -400,20 +400,6 @@
   color: var(--tool-card-text-subtle);
 }
 
-/* ── Unboxed assistant response ────────────────────────────────────
-   The Codex reference keeps the assistant's prose on the page surface.
-   Only an actual tool result gets a contained card. The previous activity
-   treatment wrapped the entire answer in a panel, which made normal prose
-   look like a user bubble and broke the visual hierarchy of the page. */
-.msg.assistant .msg-body:has(.agent-run-host) {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ui-text-primary);
-}
 /* Visuals embedded in prose use the text column directly. Tool output cards
    have a bounded surface, so their controls and caption belong to the result. */
 .app-shell
@@ -485,8 +471,7 @@
 
 /* Tool triggers use the prose column and its type scale. */
 .rn-turn-activity,
-.rn-tool-row,
-.rn-tool-approval {
+.rn-tool-row {
   display: flex;
   flex-direction: column;
   min-width: 0;

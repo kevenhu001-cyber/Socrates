@@ -585,7 +585,6 @@ private fun ColumnScope.FeatureDetail(kind: String, item: FeatureItem, vm: Featu
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.runTask(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "处理中…" else "立即运行") }
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.openTaskExecution(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("查看执行结果") }
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.toggle(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (ScheduledTaskPresentation.isActive(item.raw.optString("status"))) "暂停任务" else "恢复任务") }
-        if (kind == "Codex") SocratesOutlinedButton(onClick = { vm.openAgentRunReader(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("读取运行详情与事件片段") }
         if (editable) SocratesOutlinedButton(onClick = onEdit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { ReferenceIcon(ReferenceGlyph.Compose, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("编辑") }
         if (kind != "Codex" && !connector && !(kind == "插件" && item.raw.optBoolean("isBuiltin", false))) SocratesTextButton(onClick = { vm.requestDelete(item) }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp)); Text("删除", color = MaterialTheme.colorScheme.error) }
     }

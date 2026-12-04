@@ -68,7 +68,7 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .app-shell :is(.shimmer-text, .agent-step-label).shimmer-text,
+  .app-shell .shimmer-text,
   .app-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
     animation: none;
   }

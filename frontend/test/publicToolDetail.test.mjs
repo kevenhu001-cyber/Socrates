@@ -3,7 +3,7 @@ import test from 'node:test';
 import { publicToolDetailOf } from '../src/react/tool-run/publicToolDetail.ts';
 
 const base = { id: 't', name: 'code_interpreter', sections: [], tech: [] };
-test('raw execution, error and approval data never create an empty public disclosure', () => {
+test('raw execution and error data never create an empty public disclosure', () => {
   const view = {
     ...base,
     sections: [
@@ -13,12 +13,11 @@ test('raw execution, error and approval data never create an empty public disclo
     tech: [{ kind: 'args', text: 'private' }],
     liveOutput: 'private',
     livePreview: 'private',
-    approval: {},
   };
   assert.equal(publicToolDetailOf(view).expandable, false);
   assert.deepEqual(publicToolDetailOf(view).sections, []);
 });
-test('nonempty sources or files, images and actual agent data create a real disclosure', () => {
+test('nonempty sources or files and images create a real disclosure', () => {
   for (const section of [
     { kind: 'sources', items: [{ url: 'https://example.test' }] },
     { kind: 'files', paths: ['result.txt'] },
@@ -31,7 +30,6 @@ test('nonempty sources or files, images and actual agent data create a real disc
   });
   assert.equal(img.expandable, true);
   assert.equal(img.images[0].uri, '/api/files/a/raw');
-  assert.equal(publicToolDetailOf({ ...base, agentRun: { steps: [{}] } }).expandable, true);
   assert.equal(
     publicToolDetailOf({
       ...base,

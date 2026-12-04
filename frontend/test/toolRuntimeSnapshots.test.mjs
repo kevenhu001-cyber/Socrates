@@ -59,8 +59,7 @@ test('tool lifecycle preserves frozen historical snapshots and excludes runtime 
   assert.equal(finished.toolCalls[0]._run.phase, 'succeeded');
   assert.equal(finished.toolCalls[0]._toolResultApplied, true);
   assert.equal(started.toolCalls[0].output, null);
-  for (const key of ['_orphanProgress', '_orphanDeltas', '_orphanApprovals', '_orphanAgentFrames'])
-    assert.equal(finished[key], undefined);
+  for (const key of ['_orphanProgress', '_orphanDeltas']) assert.equal(finished[key], undefined);
   for (const key of ['_liveBuffer', '_pendingDeltas', '_pendingProgress'])
     assert.equal(finished.toolCalls[0][key], undefined);
   assert.equal(JSON.parse(JSON.stringify(finished)).toolCalls[0]._run, undefined);
@@ -102,51 +101,6 @@ test('session, knowledge and exam snapshots reject nested writes', () => {
   dispatchExam({ type: 'exam/set', key: 'examAnswers', value: { ...exam.examAnswers, 0: 'b' } });
   assert.equal(exam.examAnswers[0], 'a');
   assert.equal(examBridge.getSnapshot().examAnswers[0], 'b');
-});
-
-test('pending approval remains actionable after a frozen message is finalized', async () => {
-  const h = harness();
-  h.runtime.recordToolUse({ id: 'agent', name: 'workspace_agent', input: {} });
-  const revision = h.read()._toolRunRev;
-  h.runtime.recordToolApproval({
-    id: 'agent',
-    runId: 'run',
-    approvalId: 'approval',
-    status: 'pending',
-  });
-  const before = h.read();
-  assert.equal(before._toolRunRev, revision + 1, 'one approval publishes one snapshot');
-  h.runtime.dispose();
-  h.loseOwnership();
-  dispatchSession({
-    type: 'session/update-message',
-    index: 0,
-    clientId: 'owned',
-    patch: { rawText: 'finished', _streamSettled: true },
-  });
-  const originalFetch = globalThis.fetch;
-  const requests = [];
-  globalThis.fetch = async (url, options) => {
-    requests.push({ url, options });
-    return { ok: true, status: 200, text: async () => '{"ok":true}' };
-  };
-  try {
-    await h.runtime.decideApproval('agent', 'decline');
-    assert.equal(requests.length, 1);
-    assert.equal(JSON.parse(requests[0].options.body).decision, 'decline');
-    assert.equal(before.toolCalls[0].approval.status, 'pending');
-    assert.equal(h.read().toolCalls[0].approval.status, 'decline');
-    assert.equal(h.read().rawText, 'finished');
-    dispatchSession({
-      type: 'session/set',
-      key: 'messages',
-      value: [{ clientId: 'replacement', toolCalls: [] }],
-    });
-    await h.runtime.decideApproval('agent', 'decline');
-    assert.equal(requests.length, 1, 'a switched session cannot send decisions for the old row');
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
 });
 
 test('diagnostic and teaching updates accept frozen knowledge snapshots', async () => {

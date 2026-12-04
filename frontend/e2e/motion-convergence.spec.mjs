@@ -194,10 +194,10 @@ test('composer menu opens crisply without a competing entrance animation', async
 });
 
 /* RN-2: the thinking line and tool rows are react-native-web components. The
-   live 3D dot glyph (JS) and tool-row breathing (JS) stop under reduced motion; unified-turn-ui.spec.mjs and turn-activity.spec.mjs own
-   those checks. This test keeps the CSS-owned cues: agent steps stay still,
-   recording is the one persistent ring. */
-test('agent steps and recording share one primary persistent cue', async ({ page }) => {
+   live 3D dot glyph (JS) and tool-row breathing (JS) stop under reduced motion;
+   unified-turn-ui.spec.mjs and turn-activity.spec.mjs own those checks. This
+   test keeps the CSS-owned cue: recording is the one persistent ring. */
+test('recording keeps one primary persistent cue', async ({ page }) => {
   const normal = await page.evaluate(() => {
     const shell = document.getElementById('appShell');
     if (!shell) return null;
@@ -205,10 +205,6 @@ test('agent steps and recording share one primary persistent cue', async ({ page
     fixture.id = 'motion-convergence-fixture';
     fixture.className = 'composer-shell';
     fixture.innerHTML = `
-      <div class="agent-step" data-state="running">
-        <span class="agent-step-icon"></span>
-        <span class="agent-step-label">Running command</span>
-      </div>
       <button type="button" data-composer-control="mic" data-voice-phase="recording"></button>
     `;
     shell.appendChild(fixture);
@@ -219,16 +215,12 @@ test('agent steps and recording share one primary persistent cue', async ({ page
     };
 
     return {
-      agentLabel: animation('.agent-step-label'),
-      agentIcon: animation('.agent-step-icon'),
       voiceCore: animation('[data-composer-control="mic"]'),
       voiceHalo: animation('[data-composer-control="mic"]', '::before'),
     };
   });
 
   expect(normal).not.toBeNull();
-  expect(normal.agentLabel).toBe('none');
-  expect(normal.agentIcon).toBe('none');
   expect(normal.voiceCore).toBe('none');
   expect(normal.voiceHalo).toBe('ui-mic-halo');
 
@@ -236,21 +228,12 @@ test('agent steps and recording share one primary persistent cue', async ({ page
   const reduced = await page.evaluate(() => {
     const fixture = document.getElementById('motion-convergence-fixture');
     if (!fixture) return null;
-    const animation = (selector, pseudo) => {
-      const node = fixture.querySelector(selector);
-      return node ? getComputedStyle(node, pseudo).animationName : null;
-    };
-    return {
-      agent: animation('.agent-step-label'),
-      voiceHalo: animation('[data-composer-control="mic"]', '::before'),
-    };
+    const node = fixture.querySelector('[data-composer-control="mic"]');
+    return node ? getComputedStyle(node, '::before').animationName : null;
   });
 
-  expect(reduced).not.toBeNull();
-  expect(reduced.agent).toBe('none');
-  expect(reduced.voiceHalo).toBe('none');
+  expect(reduced).toBe('none');
 });
-
 
 test('intelligent UI motion uses shared tokens and snaps for reduced motion', async ({ page }) => {
   const normal = await page.evaluate(() => {
@@ -269,7 +252,9 @@ test('intelligent UI motion uses shared tokens and snaps for reduced motion', as
       animation: getComputedStyle(content).animationName,
       animationDuration: getComputedStyle(content).animationDuration,
       iconDuration: getComputedStyle(icon).transitionDuration,
-      stepProperties: getComputedStyle(step).transitionProperty.split(',').map((x) => x.trim()),
+      stepProperties: getComputedStyle(step)
+        .transitionProperty.split(',')
+        .map((x) => x.trim()),
     };
     fixture.remove();
     return result;
@@ -312,8 +297,9 @@ test('intelligent UI motion uses shared tokens and snaps for reduced motion', as
   });
 });
 
-
-test('shared icon, visualization and research affordances use semantic motion clocks', async ({ page }) => {
+test('shared icon, visualization and research affordances use semantic motion clocks', async ({
+  page,
+}) => {
   const result = await page.evaluate(() => {
     const fixture = document.createElement('div');
     fixture.innerHTML = `
@@ -351,7 +337,9 @@ test('shared icon, visualization and research affordances use semantic motion cl
   expect(result.icon.properties).not.toContain('all');
   expect(result.glyph.properties).toContain('transform');
   expect(result.glyph.durations).toContain('0.22s');
-  expect(result.viz.properties).toEqual(expect.arrayContaining(['background-color', 'border-color']));
+  expect(result.viz.properties).toEqual(
+    expect.arrayContaining(['background-color', 'border-color']),
+  );
   expect(result.viz.durations).toContain('0.22s');
   expect(result.status.properties).toContain('opacity');
   expect(result.status.durations).toContain('0.15s');

@@ -36,10 +36,9 @@ export interface ToolRun {
 }
 
 /* Approval payloads are a dormant part of the tool contract. The workspace
- * agent runs unattended — `GET /api/agent-runs/capabilities` reports
- * `approvalPolicy: 'never'` and the server never emits a `tool_approval`
- * frame — so no client currently receives one. The types are kept so the
- * web client's defensive frame routing stays typed; do not build UI on
+ * agent that could have requested one was retired, and the server never emits
+ * a `tool_approval` frame, so no client receives one. The types are kept so
+ * the web client's defensive frame routing stays typed; do not build UI on
  * them without a matching server emit + decision endpoint. */
 export type ToolApprovalDecision = 'accept' | 'acceptForSession' | 'decline' | 'interrupt';
 

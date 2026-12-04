@@ -27,7 +27,6 @@ interface ArtifactSummary {
 }
 
 export interface ToolResultProjection {
-  awaitingApproval: boolean;
   runPhase: string;
 
   entryPatch: Record<string, unknown>;
@@ -96,14 +95,7 @@ function pythonErrorHint(stderr: string): string {
   return matched ? '\n\nHint: ' + matched.hint : '';
 }
 
-function formatDisplay(
-  result: ToolResultInput,
-  entryName: string,
-  translate: (key: string, fallback: string) => string,
-): string {
-  if (result.status === 'awaiting_approval') {
-    return translate('tool.codexApprovalCopy', 'Review the action before it continues.');
-  }
+function formatDisplay(result: ToolResultInput, entryName: string): string {
   if (result.ok === false) {
     const errorMessage =
       result.userMessage || result.error || result.errorCode || result.output || 'failed';
@@ -116,8 +108,7 @@ function formatDisplay(
   return (result.output || '(no output)') + (result.stderr ? '\n[stderr]\n' + result.stderr : '');
 }
 
-function runPhaseForResult(result: ToolResultInput, awaitingApproval: boolean): string {
-  if (awaitingApproval) return TOOL_RUN_PHASES.running;
+function runPhaseForResult(result: ToolResultInput): string {
   if (result.ok !== false) return TOOL_RUN_PHASES.succeeded;
   if (result.status === 'timeout') return TOOL_RUN_PHASES.timed_out;
   if (result.status === 'cancelled') return TOOL_RUN_PHASES.cancelled;
@@ -182,14 +173,11 @@ function buildEntryPatch(
 export function projectToolResult(
   result: ToolResultInput,
   entryName: string,
-  translate: (key: string, fallback: string) => string,
   existingArtifacts: ArtifactSummary[] = [],
 ): ToolResultProjection {
-  const awaitingApproval = result.status === 'awaiting_approval';
-  const display = formatDisplay(result, entryName, translate);
+  const display = formatDisplay(result, entryName);
   return {
-    awaitingApproval,
-    runPhase: runPhaseForResult(result, awaitingApproval),
+    runPhase: runPhaseForResult(result),
 
     entryPatch: buildEntryPatch(result, display, existingArtifacts),
   };

@@ -192,7 +192,6 @@ export function ScheduledTaskFormView({
   task: {
     title?: string | null;
     prompt?: string | null;
-    agentKind?: string | null;
     projectId?: string | null;
     frequency?: string | null;
     nextRunAt?: string | number | null;
@@ -227,16 +226,6 @@ export function ScheduledTaskFormView({
           />
         </Field>
         <div className="workspace-form-grid">
-          <Field label={i18n('dialog.task.agent', 'Agent')} wide>
-            <NativeSelect name="agentKind" defaultValue={task?.agentKind || 'native'}>
-              <NativeSelectOption value="native">
-                {i18n('dialog.task.nativeAgent', 'Socrates · native tools')}
-              </NativeSelectOption>
-              <NativeSelectOption value="codex">
-                {i18n('dialog.task.codexAgent', 'Pi Agent · project workspace')}
-              </NativeSelectOption>
-            </NativeSelect>
-          </Field>
           <Field label={i18n('dialog.task.project', 'Project')} wide>
             <NativeSelect name="projectId" defaultValue={task?.projectId || ''}>
               <NativeSelectOption value="">
@@ -318,15 +307,6 @@ interface ReferenceSummary {
   date?: string;
 }
 
-interface ProjectRunSummary {
-  id: string;
-  task?: string;
-  status?: string;
-  startedAt?: string | number;
-  summary?: string;
-  error?: string;
-}
-
 /** The connector marks come from a lazily loaded brand-icon module, so the
  * markup is trusted local HTML rather than user input. */
 function ConnectorMark({ provider }: { provider: string }) {
@@ -350,96 +330,6 @@ export function timeLabel(value: unknown): string {
         hour: 'numeric',
         minute: '2-digit',
       });
-}
-
-export function runStatusLabel(status: unknown): string {
-  const labels: Record<string, string> = {
-    completed: 'Completed',
-    running: 'Running',
-    starting: 'Starting',
-    planning: 'Planning',
-    awaiting_approval: 'Needs approval',
-    disconnected: 'Ready to resume',
-    failed: 'Failed',
-    interrupted: 'Stopped',
-  };
-  return labels[String(status || '')] || String(status || 'Unknown');
-}
-
-function ProjectRunHistory({
-  projectId,
-  onOpenRun,
-}: {
-  projectId: string;
-  onOpenRun: (runId: string) => void;
-}) {
-  const [runs, setRuns] = useState<ProjectRunSummary[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setRuns(null);
-    setFailed(false);
-    apiFetch<{ runs?: ProjectRunSummary[] }>(
-      '/api/agent-runs?projectId=' + encodeURIComponent(projectId) + '&limit=8',
-    )
-      .then((result) => {
-        if (cancelled) return;
-        setRuns(Array.isArray(result?.runs) ? result.runs : []);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId]);
-
-  return (
-    <div className="project-run-history">
-      <div className="project-runtime-heading">
-        {i18n('dialog.project.runsTitle', 'Workspace agent runs')}
-      </div>
-      {failed ? (
-        <p className="workspace-note">
-          {i18n('dialog.project.runsFailed', 'Run history is unavailable right now.')}
-        </p>
-      ) : null}
-      {!failed && runs === null ? (
-        <div className="workspace-loading">
-          {i18n('dialog.project.runsLoading', 'Loading agent runs…')}
-        </div>
-      ) : null}
-      {!failed && runs !== null && runs.length === 0 ? (
-        <p className="workspace-note">
-          {i18n(
-            'dialog.project.runsEmpty',
-            'Runs, approvals, and generated artifacts will appear here.',
-          )}
-        </p>
-      ) : null}
-      {runs?.map((run) => (
-        <div className="project-run-row" key={run.id}>
-          <div className="project-run-copy">
-            <strong>{run.task || i18n('dialog.project.untitledRun', 'Untitled agent task')}</strong>
-            <span>
-              {runStatusLabel(run.status) +
-                (timeLabel(run.startedAt) ? ' · ' + timeLabel(run.startedAt) : '')}
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="workspace-row-action project-run-open"
-            onClick={() => onOpenRun(String(run.id))}
-          >
-            {i18n('dialog.project.viewRun', 'View run')}
-          </Button>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 type FileContentState =
@@ -508,15 +398,11 @@ export function LibraryFilePreview({ fileId }: { fileId: string }) {
 }
 
 export function ProjectWorkspaceView({
-  projectId,
   name,
   description,
-  onOpenRun,
 }: {
-  projectId: string;
   name: string;
   description: string;
-  onOpenRun: (runId: string) => void;
 }) {
   return (
     <>
@@ -540,20 +426,6 @@ export function ProjectWorkspaceView({
           'Project instructions are saved with this project. Files and chats remain available as shared context for future work.',
         )}
       </p>
-      <ProjectRunHistory projectId={projectId} onOpenRun={onOpenRun} />
-    </>
-  );
-}
-
-export function AgentRunView({ title, subtitle }: { title: string; subtitle: string }) {
-  return (
-    <>
-      <DialogHeader title={title} subtitle={subtitle} />
-      <div id="agentRunDetails" className="agent-run-details">
-        <div className="workspace-loading">
-          {i18n('dialog.project.runsLoading', 'Loading agent runs…')}
-        </div>
-      </div>
     </>
   );
 }

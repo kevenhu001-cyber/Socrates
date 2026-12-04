@@ -1,6 +1,6 @@
 import { test, expect } from './_state-fixture.mjs';
 import { prepareChatWorkbench, WORKBENCH_VIEWPORTS } from './_chat-workbench.mjs';
-import { TURN, openActivity, toolRow, toolRowButton } from './_turn-ui.mjs';
+import { TURN, openActivity, toolRow } from './_turn-ui.mjs';
 
 const nodes = [
   { id: 'panel', type: 'panel', title: 'Estimate', state: { count: 2 } },
@@ -216,41 +216,6 @@ test('a live tool names its action and spins once beside the public summary', as
   await expect(activity.locator(TURN.toggle)).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('pending approvals remain visible with activity collapsed', async ({ page }) => {
-  await prepareChatWorkbench(page, {
-    messages: [
-      {
-        ...message,
-        turnRuntime: undefined,
-        toolCalls: [
-          {
-            id: 'approval-tool',
-            name: 'workspace_agent',
-            status: 'running',
-            textOffset: 0,
-            approval: {
-              runId: 'run-1',
-              approvalId: 'approval-1',
-              status: 'pending',
-              kind: 'commandExecution',
-              reason: 'Run the verification command',
-            },
-          },
-        ],
-      },
-    ],
-  });
-  await expect(page.locator(TURN.toggle)).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator(TURN.thoughtsPanel)).toBeHidden();
-  await expect(page.locator(TURN.approval)).toBeVisible();
-  await expect(page.locator('[data-approval-action="accept"]')).toBeVisible();
-  expect(
-    await page
-      .locator(TURN.approval)
-      .evaluate((node) => Boolean(node.closest('[data-testid="turn-activity"]'))),
-  ).toBe(false);
-});
-
 test('live activity keeps tool rows folded until requested', async ({ page }) => {
   await prepareChatWorkbench(page);
   await page.evaluate(async () => {
@@ -290,92 +255,6 @@ test('live activity keeps tool rows folded until requested', async ({ page }) =>
   });
   await expect(page.locator('.tool-activity-burst-caption')).toHaveCount(0);
   await expect(page.locator('[data-testid="turn-activity-toggle"]')).toBeVisible();
-});
-
-test('live workspace steps stay behind the row disclosure', async ({ page }) => {
-  await prepareChatWorkbench(page);
-  await page.evaluate(async () => {
-    const ctl = await window.addStreamingMessage({ userPrompt: 'Read project files.' });
-    window.__unifiedController = ctl;
-    ctl.recordToolUse({
-      id: 'agent',
-      name: 'workspace_agent',
-      input: { task: 'Read project files.' },
-    });
-    ctl.recordAgentStep({
-      type: 'step',
-      id: 'agent',
-      runId: 'run-preview',
-      stepId: 'read',
-      kind: 'read',
-      status: 'done',
-    });
-    ctl.recordAgentStep({
-      type: 'step',
-      id: 'agent',
-      runId: 'run-preview',
-      stepId: 'command',
-      kind: 'command',
-      status: 'running',
-      command: 'npm test',
-    });
-  });
-  const preview = page.getByTestId('agent-activity-preview');
-  await expect(preview).toHaveCount(0);
-  await openActivity(page);
-  await toolRowButton(page, 'agent').click();
-  await expect(preview).toHaveCount(0);
-  await expect(page.locator('.agent-step')).toHaveCount(2);
-  await toolRowButton(page, 'agent').click();
-  await expect(preview).toHaveCount(0);
-  await expect(page.locator('.agent-step')).toHaveCount(0);
-  await page.evaluate(() => {
-    const ctl = window.__unifiedController;
-    ctl.recordToolResult({
-      id: 'agent',
-      name: 'workspace_agent',
-      status: 'completed',
-      ok: true,
-      output: 'Done.',
-    });
-    ctl.append('Finished.');
-    ctl.finish();
-  });
-  await expect(preview).toHaveCount(0);
-});
-
-test('stopped workspace steps retain an unconfirmed outcome', async ({ page }) => {
-  await prepareChatWorkbench(page, {
-    messages: [
-      {
-        clientId: 'cancelled-agent',
-        role: 'assistant',
-        rawText: 'Stopped.',
-        toolCalls: [
-          {
-            id: 'cancelled',
-            name: 'workspace_agent',
-            textOffset: 0,
-            status: 'cancelled',
-            runId: 'cancelled-run',
-            steps: [
-              { stepId: 'read', kind: 'read', status: 'done' },
-              { stepId: 'command', kind: 'command', status: 'running', command: 'npm test' },
-            ],
-          },
-        ],
-      },
-    ],
-  });
-  await openActivity(page);
-  await toolRow(page, 'cancelled').click();
-  const run = page.locator('.agent-run');
-  await expect(run).toHaveAttribute('data-state', 'cancelled');
-  await expect(run.locator('.agent-run-elapsed')).toHaveText('Stopped');
-  expect(await run.getAttribute('data-duration-ms')).toBeNull();
-  await expect(run.locator('[data-step-id="read"]')).toHaveAttribute('data-state', 'done');
-  await expect(run.locator('[data-step-id="command"]')).toHaveAttribute('data-state', 'stopped');
-  await expect(run.locator('[data-step-id="command"] .agent-step-meta')).toContainText('Stopped');
 });
 
 test('collapsed search header stays free of site-mark pills and shows domain chips in detail', async ({

@@ -236,15 +236,14 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun loadCodex() {
-        val token = generation.incrementAndGet()
-        listJob = viewModelScope.launch {
-            try {
-                val response = withContext(Dispatchers.IO) { api.requestResource("GET", "agent-runs/capabilities") }
-                if (generation.get() == token) _state.value = _state.value.copy(loading = false, codexEnabled = response.optBoolean("enabled"), notice = if (response.optBoolean("enabled")) "Codex 工作区已启用；原生端不提供工作区编辑器。" else "服务端未启用 Codex 工作区，无法创建 Codex 任务。")
-                val runs = withContext(Dispatchers.IO) { api.requestResource("GET", "agent-runs") }
-                if (generation.get() == token) _state.value = _state.value.copy(items = FeatureModels.items(runs, "runs", listOf("task", "summary")), loading = false)
-            } catch (e: Exception) { if (generation.get() == token) _state.value = _state.value.copy(loading = false, error = e.message ?: "无法读取 Codex 能力") }
-        }
+        /* The server-side workspace agent was retired. There is nothing to
+           list here any more, and the old /agent-runs endpoints are gone. */
+        _state.value = _state.value.copy(
+            loading = false,
+            codexEnabled = false,
+            items = emptyList(),
+            notice = "工作区智能体已下线，此页面不再提供运行记录。",
+        )
     }
 
     suspend fun thumbnail(id: String, rawUrl: String): Bitmap? {

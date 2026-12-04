@@ -1,4 +1,4 @@
-/* Parse SSE frames into chat deltas and typed tool/agent events. The HTTP
+/* Parse SSE frames into chat deltas and typed tool events. The HTTP
  * transport owns retries and reader lifecycle; this module owns the wire
  * protocol and its semantic-output state. */
 import { createInlineThinkScanner, type InlineThinkScanner } from './inlineThinkScanner.ts';
@@ -11,9 +11,6 @@ import { type StreamCallOptions } from './stream.ts';
 const CALLBACK_BY_EVENT: Record<string, string> = Object.freeze({
   tool_use: 'onToolUse',
   tool_result: 'onToolResult',
-  tool_approval: 'onToolApproval',
-  agent_step: 'onAgentStep',
-  agent_plan: 'onAgentPlan',
   tool_progress: 'onToolProgress',
   execution_start: 'onExecutionStart',
   tool_call_delta: 'onToolCallDelta',
@@ -37,11 +34,23 @@ export interface StreamProcessorContext {
   opts?: StreamCallOptions | null;
 }
 
+/* Tools whose successful result is itself the visible answer: the transcript
+   draws a card. Discovery/search tools are steps, so their success must not
+   make an empty turn look answered. Mirrors the server's finalize guard. */
+const VISIBLE_ARTIFACT_TOOLS = new Set([
+  'render_intelligent_ui',
+  'patch_intelligent_ui',
+  'render_visualization',
+]);
+
 interface ProcessorState {
   full: string;
   reasoning: string;
   receivedDone: boolean;
   hasToolOutput: boolean;
+  /** Ids of tool calls whose result the transcript renders as an answer. */
+  artifactCalls: Set<string>;
+  hasVisibleArtifact: boolean;
   formattedHtml: { html: string; widgets?: unknown[] } | null;
   semanticActivity: boolean;
   streamError: ChatApiError | null;
@@ -95,6 +104,28 @@ function isSuccessfulToolResult(value: unknown): boolean {
   );
 }
 
+function noteArtifactToolUse(state: ProcessorState, payload: unknown): void {
+  const calls = Array.isArray(payload) ? payload : [payload];
+  for (const call of calls) {
+    if (!call || typeof call !== 'object') continue;
+    const id = (call as { id?: unknown }).id;
+    const name = (call as { name?: unknown }).name;
+    if (typeof id !== 'string' || !id || typeof name !== 'string') continue;
+    if (!VISIBLE_ARTIFACT_TOOLS.has(name)) continue;
+    if (state.artifactCalls.size >= 64) state.artifactCalls.clear();
+    state.artifactCalls.add(id);
+  }
+}
+
+function noteArtifactToolResult(state: ProcessorState, payload: unknown): void {
+  if (!payload || typeof payload !== 'object') return;
+  const result = payload as { id?: unknown; ok?: unknown; status?: unknown };
+  if (typeof result.id !== 'string' || !state.artifactCalls.has(result.id)) return;
+  if (result.ok === false) return;
+  if (['failed', 'error', 'stopped', 'cancelled'].includes(String(result.status))) return;
+  state.hasVisibleArtifact = true;
+}
+
 function dispatchCallbackEvent(
   state: ProcessorState,
   context: StreamProcessorContext,
@@ -109,11 +140,11 @@ function dispatchCallbackEvent(
   if (dataParts.length) {
     try {
       const payload = JSON.parse(dataParts.join('\n'));
-      if (
-        eventName === 'tool_approval' ||
-        (eventName === 'tool_result' && isSuccessfulToolResult(payload))
-      ) {
+      if (eventName === 'tool_result' && isSuccessfulToolResult(payload)) {
         state.hasToolOutput = true;
+        noteArtifactToolResult(state, payload);
+      } else if (eventName === 'tool_use') {
+        noteArtifactToolUse(state, payload);
       }
       if (typeof callback === 'function') {
         // Include any visible text held for a possible split <think> tag.
@@ -321,6 +352,8 @@ export function createStreamFrameProcessor(context: StreamProcessorContext) {
     reasoning: '',
     receivedDone: false,
     hasToolOutput: false,
+    artifactCalls: new Set<string>(),
+    hasVisibleArtifact: false,
     formattedHtml: null,
     semanticActivity: false,
     streamError: null,
@@ -357,6 +390,9 @@ export function createStreamFrameProcessor(context: StreamProcessorContext) {
     },
     get hasToolOutput() {
       return state.hasToolOutput;
+    },
+    get hasVisibleArtifact() {
+      return state.hasVisibleArtifact;
     },
     get formattedHtml() {
       return state.formattedHtml;

@@ -33,10 +33,6 @@ const VERBS: ReadonlyArray<[RegExp, CopyRef]> = [
     { key: 'tool.verb.visual', fallback: 'Create visual' },
   ],
   [/^cite_sources$/, { key: 'tool.verb.cite', fallback: 'Check references' }],
-  [
-    /^(?:workspace_agent|initialize_workspace)$/,
-    { key: 'tool.verb.workspace', fallback: 'Work in workspace' },
-  ],
   [/^create_site$/, { key: 'tool.verb.site', fallback: 'Create site' }],
   [/^schedule_task$/, { key: 'tool.verb.schedule', fallback: 'Schedule task' }],
   [

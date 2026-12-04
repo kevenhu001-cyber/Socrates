@@ -51,6 +51,123 @@ export interface FinalizeTurnInput {
   activityStartedAt: number;
 }
 
+/**
+ * Tools whose success is itself the visible answer: the transcript draws their
+ * result as a card, so a turn that produced no prose still answered. Everything
+ * else (search, discovery, contract reads, connector plumbing) is a step, not an
+ * answer — a turn that ends after only those has nothing to show the user.
+ */
+const VISIBLE_ARTIFACT_TOOLS = new Set([
+  'render_intelligent_ui',
+  'patch_intelligent_ui',
+  'render_visualization',
+]);
+
+function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number {
+  const surfaces = runtime && Array.isArray(runtime.uiSurfaces) ? runtime.uiSurfaces : [];
+  return surfaces.filter((surface) => surface && surface.phase === 'committed').length;
+}
+
+/**
+ * Whether the turn produced something the user can read. A successful tool call
+ * is NOT an answer on its own: the models can burn the whole turn on discovery
+ * calls (search_connectors / get_ui_contract) and end with zero prose, which
+ * used to be recorded as a completed turn with an empty bubble and no retry.
+ */
+export function hasVisibleAnswer(input: {
+  fullText: string;
+  turnRuntime: TurnRuntime | null | undefined;
+  executedToolCalls: ReadonlyArray<Pick<ExecutedToolCall, 'name' | 'isError'>>;
+}): boolean {
+  if (String(input.fullText || '').trim().length > 0) return true;
+  if (committedSurfaceCount(input.turnRuntime) > 0) return true;
+  return input.executedToolCalls.some(
+    (call) => call && !call.isError && VISIBLE_ARTIFACT_TOOLS.has(String(call.name || '')),
+  );
+}
+
+interface PersistTurnMessageInput {
+  req: FinalizeTurnInput['req'];
+  sessionId: string;
+  turnId: string | null;
+  provider: FinalizeTurnInput['provider'];
+  fullText: string;
+  fullReasoning: string;
+  turnRuntime: TurnRuntime | null | undefined;
+  executedToolCalls: ExecutedToolCall[];
+  summary: string | null;
+}
+
+/**
+ * One write path for the assistant message, shared by the completed, the
+ * stopped and the failed turn. A stopped or failed turn has usually already
+ * streamed text the user read: dropping it here is what made a reload lose an
+ * answer the screen had shown (only chat_turns kept it).
+ */
+async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> {
+  const { req, sessionId, turnId, provider, fullText, fullReasoning } = args;
+  const db = getDb();
+  const assistantClientId =
+    typeof req.body?.clientTurn?.assistantClientId === 'string' &&
+    req.body.clientTurn.assistantClientId
+      ? req.body.clientTurn.assistantClientId
+      : turnId
+        ? `ast-${turnId}`
+        : `ast-${Date.now()}`;
+  const safeContent = sanitizeStoredHtml(fullText);
+  const safeRaw = sanitizePlainText(fullText);
+  const storedTurnRuntime = rebaseTurnRuntimeText(args.turnRuntime, fullText, safeRaw);
+
+  const [inserted] = await db
+    .insert(messages)
+    .values({
+      sessionId,
+      role: 'assistant',
+      content: safeContent,
+      html: safeContent,
+      rawText: safeRaw,
+      reasoningContent: fullReasoning || null,
+      /* Persisted so a session reload keeps the retrospective instead of
+         recomputing a first-sentence slice. Null for a failed turn. */
+      summary: args.summary,
+      toolCalls: args.executedToolCalls,
+      turnRuntime: storedTurnRuntime,
+      model: provider.model,
+      clientId: assistantClientId,
+      type: 'assistant',
+    })
+    .onConflictDoUpdate({
+      target: [messages.sessionId, messages.clientId],
+      set: {
+        content: safeContent,
+        html: safeContent,
+        rawText: safeRaw,
+        reasoningContent: fullReasoning || null,
+        summary: args.summary,
+        toolCalls: args.executedToolCalls,
+        turnRuntime: storedTurnRuntime,
+        model: provider.model,
+      },
+    })
+    .returning({ id: messages.id });
+
+  if (inserted?.id && safeRaw) {
+    void indexMessageChunks(inserted.id, sessionId, safeRaw).catch((idxErr) =>
+      console.warn('[chat/stream] chunk index failed:', (idxErr as Error).message),
+    );
+  }
+
+  await db
+    .update(sessions)
+    .set({
+      preview: safeRaw.slice(0, 200),
+      updatedAt: new Date(),
+      streamingText: null,
+      streamingReasoning: null,
+    })
+    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, req.userId!)));
+}
+
 export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   const {
     req,
@@ -80,8 +197,7 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   const failure = watchdogExpiry
     ? watchdogError(watchdogExpiry)
     : !abortController.signal.aborted &&
-        !fullText.trim() &&
-        !executedToolCalls.some((call) => !call.isError)
+        !hasVisibleAnswer({ fullText, turnRuntime, executedToolCalls })
       ? new ApiError(
           502,
           'CHAT_NO_ANSWER',
@@ -145,52 +261,22 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         source: 'chat',
         usageSource: settled.usageSource,
       });
-      if (sessionIdFromQuery && fullText.length > 0) {
-        const db = getDb();
-        const assistantClientId =
-          typeof req.body?.clientTurn?.assistantClientId === 'string' &&
-          req.body.clientTurn.assistantClientId
-            ? req.body.clientTurn.assistantClientId
-            : `ast-${turnId}`;
-        const safeContent = sanitizeStoredHtml(fullText);
-        const safeRaw = sanitizePlainText(fullText);
-        const storedTurnRuntime = rebaseTurnRuntimeText(turnRuntime, fullText, safeRaw);
-        db.insert(messages)
-          .values({
+      if (sessionIdFromQuery && (fullText.length > 0 || executedToolCalls.length > 0)) {
+        try {
+          await persistTurnMessage({
+            req,
             sessionId: sessionIdFromQuery,
-            role: 'assistant',
-            content: safeContent,
-            html: safeContent,
-            rawText: safeRaw,
-            reasoningContent: fullReasoning || null,
-            toolCalls: executedToolCalls,
-            turnRuntime: storedTurnRuntime,
-            model: provider.model,
-            clientId: assistantClientId,
-            type: 'assistant',
-          })
-          .onConflictDoUpdate({
-            target: [messages.sessionId, messages.clientId],
-            set: {
-              content: safeContent,
-              html: safeContent,
-              rawText: safeRaw,
-              reasoningContent: fullReasoning || null,
-              toolCalls: executedToolCalls,
-              turnRuntime: storedTurnRuntime,
-            },
-          })
-          .catch((err) => console.error('[chat/stream] persist interrupted message failed:', err));
-
-        db.update(sessions)
-          .set({
-            preview: safeRaw.slice(0, 200),
-            updatedAt: new Date(),
-            streamingText: null,
-            streamingReasoning: null,
-          })
-          .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)))
-          .catch(() => {});
+            turnId,
+            provider,
+            fullText,
+            fullReasoning,
+            turnRuntime,
+            executedToolCalls,
+            summary: null,
+          });
+        } catch (err) {
+          console.error('[chat/stream] persist interrupted message failed:', err);
+        }
       }
     }
     return;
@@ -227,6 +313,38 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     });
   }
   if (failure) {
+    /* The user may already have read this text: a failed generation must not
+     * erase it from the session (only chat_turns kept it before). */
+    if (sessionIdFromQuery && req.userId) {
+      if (fullText || executedToolCalls.length > 0) {
+        try {
+          await persistTurnMessage({
+            req,
+            sessionId: sessionIdFromQuery,
+            turnId,
+            provider,
+            fullText,
+            fullReasoning,
+            turnRuntime,
+            executedToolCalls,
+            summary: null,
+          });
+        } catch (err) {
+          console.error('[chat/stream] persist failed-turn partial message failed:', err);
+        }
+      } else {
+        /* A turn that failed before it produced a byte still has to drop the
+           streaming mirror the close handler wrote; leaving it behind makes a
+           reload render a spinner that can never finish. */
+        await getDb()
+          .update(sessions)
+          .set({ streamingText: null, streamingReasoning: null })
+          .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId)))
+          .catch((err) => {
+            console.error('[chat/stream] clear failed-turn stream failed:', err.message);
+          });
+      }
+    }
     if (turnId) {
       clearTurnTimer();
       checkpointTurn();
@@ -244,69 +362,18 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
   let persistenceFailure: unknown;
   //  & backend persistence — save completed assistant message to messages table
   if (sessionIdFromQuery && req.userId && (fullText || executedToolCalls.length > 0)) {
-    const db = getDb();
-    const assistantClientId =
-      typeof req.body?.clientTurn?.assistantClientId === 'string' &&
-      req.body.clientTurn.assistantClientId
-        ? req.body.clientTurn.assistantClientId
-        : turnId
-          ? `ast-${turnId}`
-          : `ast-${Date.now()}`;
-
-    const safeContent = sanitizeStoredHtml(fullText);
-    const safeRaw = sanitizePlainText(fullText);
-    const storedTurnRuntime = rebaseTurnRuntimeText(turnRuntime, fullText, safeRaw);
-
     try {
-      const [inserted] = await db
-        .insert(messages)
-        .values({
-          sessionId: sessionIdFromQuery,
-          role: 'assistant',
-          content: safeContent,
-          html: safeContent,
-          rawText: safeRaw,
-          reasoningContent: fullReasoning || null,
-          /* persisted so a session reload still shows the
-           model's retrospective instead of recomputing a first-sentence
-           slice. Null when generation failed; the client falls back. */
-          summary: turnSummary,
-          toolCalls: executedToolCalls,
-          turnRuntime: storedTurnRuntime,
-          model: provider.model,
-          clientId: assistantClientId,
-          type: 'assistant',
-        })
-        .onConflictDoUpdate({
-          target: [messages.sessionId, messages.clientId],
-          set: {
-            content: safeContent,
-            html: safeContent,
-            rawText: safeRaw,
-            reasoningContent: fullReasoning || null,
-            summary: turnSummary,
-            toolCalls: executedToolCalls,
-            turnRuntime: storedTurnRuntime,
-            model: provider.model,
-          },
-        })
-        .returning({ id: messages.id });
-
-      if (inserted?.id && safeRaw) {
-        void indexMessageChunks(inserted.id, sessionIdFromQuery, safeRaw).catch((idxErr) =>
-          console.warn('[chat/stream] chunk index failed:', (idxErr as Error).message),
-        );
-      }
-
-      await db
-        .update(sessions)
-        .set({
-          preview: safeRaw.slice(0, 200),
-          updatedAt: new Date(),
-          streamingText: null,
-          streamingReasoning: null,
-        })
-        .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)));
+      await persistTurnMessage({
+        req,
+        sessionId: sessionIdFromQuery,
+        turnId,
+        provider,
+        fullText,
+        fullReasoning,
+        turnRuntime,
+        executedToolCalls,
+        summary: turnSummary,
+      });
     } catch (err) {
       console.error('[chat/stream] Failed to persist completed assistant message:', err);
       persistenceFailure = err;

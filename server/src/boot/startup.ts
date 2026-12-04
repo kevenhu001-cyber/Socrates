@@ -83,30 +83,6 @@ function trimTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
-/** Reconcile one private Codex directory per existing conversation.
- * New sessions are initialized by POST /api/sessions; this startup pass
- * backfills older sessions and repairs rows left behind by an interrupted
- * deploy without starting a Codex thread for any of them. */
-function reconcileSessionWorkspaces(): void {
-  void (async () => {
-    try {
-      const { ensureSessionWorkspacesOnStartup } =
-        await import('../services/tools/agentRuntime.js');
-      const result = await ensureSessionWorkspacesOnStartup();
-      if (result.checked > 0) {
-        console.log(
-          `[agent-runtime] session workspace reconciliation checked ${result.checked}: ${result.created} new, ${result.failed} failed`,
-        );
-      }
-    } catch (err) {
-      console.warn(
-        '[agent-runtime] session workspace reconciliation skipped:',
-        (err as Error).message,
-      );
-    }
-  })();
-}
-
 /** Warm up Pyodide code-interpreter pool.
  * Pay the ~3-5 s cold-start cost at boot so the first user request
  * doesn't block on loading the WASM interpreter. Non-blocking —
@@ -242,24 +218,6 @@ function startResearchDaemon(): void {
     });
 }
 
-/** Reconnect persisted Codex threads after a process restart.
- * A failed reconnect is recorded as `disconnected`; the run and event
- * history remain available for an explicit resume and are never discarded. */
-function recoverAgentRuns(): void {
-  void (async () => {
-    try {
-      const { recoverAgentRunsOnStartup } = await import('../services/tools/agentRuntime.js');
-      const result = await recoverAgentRunsOnStartup();
-      if (result.checked > 0)
-        console.log(
-          `[agent-runtime] restart recovery checked ${result.checked}: ${result.recovered} reconnected, ${result.disconnected} disconnected`,
-        );
-    } catch (err) {
-      console.warn('[agent-runtime] restart recovery skipped:', (err as Error).message);
-    }
-  })();
-}
-
 /** Start self-hosted status monitor (records component state
  * transitions to status_monitor_events for real uptime history). */
 function startMonitor(): void {
@@ -283,7 +241,6 @@ export function startWorkerDaemons(): void {
   );
   startSchedulerDaemon();
   startResearchDaemon();
-  recoverAgentRuns();
   startMonitor();
 }
 
@@ -294,7 +251,6 @@ export function startBackgroundTasks(): void {
   void import('../services/core/chatTurns.js')
     .then(({ startChatTurnRecovery }) => startChatTurnRecovery())
     .catch((err) => console.warn('[chat-turns] recovery not started:', (err as Error).message));
-  reconcileSessionWorkspaces();
   warmPyodidePool();
   warmCjkFontCache();
   sweepStaleScratchDirs();

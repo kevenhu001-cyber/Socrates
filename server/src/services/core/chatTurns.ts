@@ -8,7 +8,7 @@
  * workspace semantics.
  */
 
-import { and, asc, desc, eq, gt, inArray, lt, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, max, or, sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { chatTurnEvents, chatTurns, sessions } from '../../db/schema/index.js';
 import { BadRequest, Conflict, NotFound } from '../../lib/errors.js';
@@ -37,6 +37,37 @@ type RuntimeSubscriber = (event: ChatTurnEvent) => void;
 const subscribers = new Map<string, Set<RuntimeSubscriber>>();
 const sequenceQueues = new Map<string, Promise<void>>();
 const MAX_EVENT_PAYLOAD_CHARS = 120_000;
+
+/** A heartbeat tick must never outlive its own interval. The UPDATE competes
+ *  with the event-insert queue for the same row lock, so an unbounded await
+ *  could park the tick (and the turn) forever. */
+const HEARTBEAT_TIMEOUT_MS = 5_000;
+
+/** The one error string the stale-turn reaper writes. It is also what makes a
+ *  reaped row re-writable by a turn that actually finished (see
+ *  setChatTurnStatus). */
+export const HEARTBEAT_EXPIRED_ERROR =
+  'Execution heartbeat expired; retry explicitly with a new turn.';
+
+/** The one error string the never-claimed reaper writes. */
+export const NEVER_CLAIMED_ERROR = 'This turn was created but never started; send it again.';
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+    if (typeof timer.unref === 'function') timer.unref();
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -303,11 +334,15 @@ export async function withChatTurnExecution<T>(
   const heartbeat = setInterval(() => {
     if (renewing) return;
     renewing = true;
-    void runExecutionHeartbeat(controller, () => touchChatTurnExecution(userId, turnId)).finally(
-      () => {
-        renewing = false;
-      },
-    );
+    /* A tick that cannot finish in time is treated like a failed tick: it
+       leaves the turn running and lets the next tick try again, so one slow
+       UPDATE can no longer stop every later heartbeat (which made a healthy
+       long answer look stale to the reaper). */
+    void runExecutionHeartbeat(controller, () =>
+      withTimeout(touchChatTurnExecution(userId, turnId), HEARTBEAT_TIMEOUT_MS),
+    ).finally(() => {
+      renewing = false;
+    });
   }, 20_000);
   heartbeat.unref();
   try {
@@ -320,12 +355,12 @@ export async function withChatTurnExecution<T>(
   }
 }
 
-export async function recoverStaleChatTurns(staleAfterMs = 120_000): Promise<number> {
+export async function recoverStaleChatTurns(staleAfterMs = 180_000): Promise<number> {
   const rows = await getDb()
     .update(chatTurns)
     .set({
       status: 'interrupted',
-      error: 'Execution heartbeat expired; retry explicitly with a new turn.',
+      error: HEARTBEAT_EXPIRED_ERROR,
       completedAt: sql`now()`,
       updatedAt: sql`now()`,
     })
@@ -345,12 +380,46 @@ export async function recoverStaleChatTurns(staleAfterMs = 120_000): Promise<num
   return rows.length;
 }
 
+/**
+ * A row is created before any worker claims it. If the process dies between
+ * those two steps nothing ever claims it again (there is no queue to lose it
+ * from), so the client would wait on a turn that can never start — every later
+ * visit to that session renders a spinner with no error and no retry.
+ */
+export async function reclaimNeverClaimedChatTurns(staleAfterMs = 300_000): Promise<number> {
+  const rows = await getDb()
+    .update(chatTurns)
+    .set({
+      status: 'interrupted',
+      error: NEVER_CLAIMED_ERROR,
+      completedAt: sql`now()`,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(chatTurns.status, 'queued'),
+        lt(chatTurns.updatedAt, sql`now() - ${staleAfterMs} * interval '1 millisecond'`),
+      ),
+    )
+    .returning({ id: chatTurns.id });
+  for (const row of rows) {
+    await publishChatTurnEvent(row.id, 'turn_interrupted', {
+      status: 'interrupted',
+      reason: 'never_claimed',
+    });
+  }
+  return rows.length;
+}
+
 let recoveryTimer: ReturnType<typeof setInterval> | null = null;
 export function startChatTurnRecovery(): void {
   if (recoveryTimer) return;
   const recover = () => {
     void recoverStaleChatTurns().catch((err) =>
       console.warn('[chat-turns] recovery failed:', (err as Error).message),
+    );
+    void reclaimNeverClaimedChatTurns().catch((err) =>
+      console.warn('[chat-turns] queued reclaim failed:', (err as Error).message),
     );
   };
   recoveryTimer = setInterval(recover, 30_000);
@@ -407,13 +476,34 @@ export async function setChatTurnStatus(
       ...(patch.fullReasoning !== undefined ? { fullReasoning: patch.fullReasoning } : {}),
       ...(patch.toolCalls !== undefined ? { toolCalls: patch.toolCalls as never } : {}),
       ...(patch.turnRuntime !== undefined ? { turnRuntime: patch.turnRuntime } : {}),
-      ...(patch.error !== undefined ? { error: patch.error } : {}),
+      /* A completed turn never carries a failure reason: it must also clear the
+         one the reaper wrote when a slow turn looked stale. */
+      ...(status === 'completed'
+        ? { error: patch.error ?? null }
+        : patch.error !== undefined
+          ? { error: patch.error }
+          : {}),
       ...(terminal ? { completedAt: new Date() } : {}),
       updatedAt: new Date(),
     })
-    // A late worker must never turn an explicit Stop/recovery interruption
-    // into success (or resurrect a completed turn).
-    .where(and(eq(chatTurns.id, turnId), inArray(chatTurns.status, ['queued', 'running'])));
+    /* A late worker must never turn an explicit Stop into success (or resurrect
+       a completed turn). The one exception is a row the reaper closed while the
+       worker was still producing: the answer exists, so the late completion is
+       the truth and the reaper's guess is not. */
+    .where(
+      and(
+        eq(chatTurns.id, turnId),
+        status === 'completed'
+          ? or(
+              inArray(chatTurns.status, ['queued', 'running']),
+              and(
+                eq(chatTurns.status, 'interrupted'),
+                eq(chatTurns.error, HEARTBEAT_EXPIRED_ERROR),
+              ),
+            )!
+          : inArray(chatTurns.status, ['queued', 'running']),
+      ),
+    );
 }
 
 export async function interruptChatTurn(userId: string, turnId: string) {

@@ -195,9 +195,9 @@ test('intent can label waiting, and terminal state retires the activity cue', ()
   );
 });
 
-test('approval and answer playback have distinct activity phases', () => {
+test('an awaiting tool and answer playback have distinct activity phases', () => {
   const message = { ...live, rawText: 'The answer has started.', _activity: { type: 'done' } };
-  const activeTool = { name: 'workspace_agent', status: 'awaiting_approval' };
+  const activeTool = { name: 'code_interpreter', status: 'awaiting_approval' };
   assert.equal(
     deriveTurnPresentationState(message, { activeTool }).activityStatus.phase,
     'tool-awaiting',

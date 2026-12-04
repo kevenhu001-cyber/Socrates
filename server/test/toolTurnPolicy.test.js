@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createToolTurnPolicy, hashToolArguments } from '../src/services/tools/toolTurnPolicy.js';
 
-const ALL_TOOLS = ['web_search', 'code_interpreter', 'render_intelligent_ui', 'workspace_agent'];
+const ALL_TOOLS = ['web_search', 'code_interpreter', 'render_intelligent_ui', 'create_document'];
 
 test('default budget offers tools for twelve hops', () => {
   const policy = createToolTurnPolicy();
@@ -63,7 +63,7 @@ test('a third consecutive failure withdraws only the failing tool', () => {
   assert.deepEqual(policy.enabledToolNames(ALL_TOOLS), [
     'web_search',
     'code_interpreter',
-    'workspace_agent',
+    'create_document',
   ]);
   assert.deepEqual(policy.disabledTools(), [
     { name: 'render_intelligent_ui', reason: 'invalid_tool_arguments' },

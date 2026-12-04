@@ -4,7 +4,6 @@ import { getDb } from '../../db/index.js';
 import { sessions, messages, apiKeys } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { encrypt, encryptionKey } from '../../lib/crypto.js';
-import { ensureSessionWorkspaceForSession } from '../../services/tools/agentRuntime.js';
 import { sanitizeLogValue } from '../../lib/logRedaction.js';
 
 const router = Router();
@@ -37,17 +36,6 @@ router.post('/', async (req, res, next) => {
             currentNode: s.currentNode || 0,
           })
           .onConflictDoNothing();
-
-        /* Imported conversations are real sessions too. Create their private
-         * workspace immediately; the startup reconciliation remains a
-         * backstop for records imported by an older server. */
-        try {
-          await ensureSessionWorkspaceForSession(req.userId!, sessionId, null);
-        } catch (workspaceErr) {
-          console.warn(
-            `[migrate] workspace initialization deferred for ${sanitizeLogValue(sessionId, 64)}: ${sanitizeLogValue((workspaceErr as Error).message, 300)}`,
-          );
-        }
 
         if (Array.isArray(s.messages)) {
           for (const m of s.messages) {

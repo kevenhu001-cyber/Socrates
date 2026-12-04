@@ -1,5 +1,11 @@
 import { ApiError } from './errors.js';
-import { localizeErrorCode, upstreamFailureMessage, type ErrorLocale } from './errorMessages.js';
+import {
+  isTransportFailure,
+  localizeErrorCode,
+  transportFailureMessage,
+  upstreamFailureMessage,
+  type ErrorLocale,
+} from './errorMessages.js';
 
 export interface SseErrorFrame {
   error: string;
@@ -55,7 +61,9 @@ export function buildSseErrorFrame(
     ? localizeErrorCode((err as ApiError).code, locale, (err as ApiError).message)
     : status !== undefined
       ? upstreamFailureMessage(status, locale, failure?.reason)
-      : (failure?.message ?? 'The model connection failed. Please try again.');
+      : isTransportFailure(failure?.message)
+        ? transportFailureMessage(locale)
+        : (failure?.message ?? 'The model connection failed. Please try again.');
 
   const frame: SseErrorFrame = {
     error: message,

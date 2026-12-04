@@ -11,7 +11,7 @@ const AssistantTurn = lazy(() =>
   preloadAssistantTurn().then((module) => ({ default: module.AssistantTurn })),
 );
 export interface MountAssistantTurnOptions {
-  /** Share / replay: hides Retry and approval. Default true here. */
+  /** Share / replay: hides Retry. Default true here. */
   readOnly?: boolean;
 }
 

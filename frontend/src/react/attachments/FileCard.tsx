@@ -211,7 +211,8 @@ export function FileCard({
           await task.destroy();
         }
       } catch {
-        /* A missing thumbnail leaves the file icon and preview action usable. */
+        /* empty-catch: intentional — a missing thumbnail leaves the file icon
+           and the preview action usable. */
       }
     })();
     return () => {

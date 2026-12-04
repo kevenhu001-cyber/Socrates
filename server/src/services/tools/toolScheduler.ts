@@ -10,10 +10,8 @@
  */
 export interface ToolSchedulingEntry {
   /* `true` serializes same-named calls; a string names a lane SHARED
-   * across tools that mutate the same state — e.g. workspace_agent and
-   * initialize_workspace both touch the conversation workspace, so they
-   * share the 'workspace' lane, while code_interpreter's scratch dir is
-   * independent and gets its own 'code' lane. */
+   * across tools that mutate the same state. Only code_interpreter uses
+   * one today: its scratch dir is independent and gets the 'code' lane. */
   sessionSerial?: boolean | string;
 }
 

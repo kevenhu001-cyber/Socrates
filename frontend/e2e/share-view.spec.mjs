@@ -231,7 +231,6 @@ test('a shared turn lays its tool rows out declaratively, read-only', async ({ p
   /* Read-only: nothing in the turn can retry a call or answer a permission
      prompt, and the legacy card chrome must not come back alongside. */
   await expect(panel.getByTestId('tool-error-retry')).toHaveCount(0);
-  await expect(panel.locator('[data-approval-action]')).toHaveCount(0);
   await expect(body.locator('.agent-tool-card')).toHaveCount(0);
   await expect(panel.locator('.agent-tool-card')).toHaveCount(0);
 

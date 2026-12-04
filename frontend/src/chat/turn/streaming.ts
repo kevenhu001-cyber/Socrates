@@ -50,7 +50,7 @@ import { normalizePublicTurnActivity } from '../toolPresentation/turnActivityMod
 import { dispatchBatch, sessionBridge, updateSessionMessage } from '../../store/index.ts';
 import { turnState, streamRetryViewport } from './state.ts';
 import { setChatStopState, markTurnInProgress, quietTurn } from './ui.ts';
-import { registerLiveTurnRuntime, claimLiveSearchRetry } from '../liveTurn.ts';
+import { claimLiveSearchRetry } from '../liveTurn.ts';
 import { generateId } from '../../util/ids.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from './messageSnapshot';
@@ -343,9 +343,6 @@ function createStreamingTurnApi(
     recordToolCallDelta: context.toolRuntime.recordToolCallDelta,
     recordExecutionStart: context.toolRuntime.recordExecutionStart,
     recordToolResult: context.toolRuntime.recordToolResult,
-    recordToolApproval: context.toolRuntime.recordToolApproval,
-    recordAgentStep: context.toolRuntime.recordAgentStep,
-    recordAgentPlan: context.toolRuntime.recordAgentPlan,
     ...recordingApi,
     append: appendStreamDelta,
     ...thinkingApi,
@@ -542,7 +539,6 @@ function createStreamingToolRuntime(
   });
   state.toolRuntime = runtime;
   claimLiveSearchRetry(onSearchRetry);
-  registerLiveTurnRuntime(state.clientId, runtime);
   return runtime;
 }
 

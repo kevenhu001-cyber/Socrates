@@ -148,7 +148,6 @@ test('simple explanations do not prewarm visualization or workspace tools', () =
   for (const [content, mode] of cases) {
     const deferred = selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, mode);
     assert.ok(deferred.has('render_intelligent_ui'), `visual should stay deferred: ${content}`);
-    assert.ok(deferred.has('workspace_agent'), `workspace should stay deferred: ${content}`);
     assert.ok(deferred.has('create_site'), `site should stay deferred: ${content}`);
     assert.ok(deferred.has('create_document'), `document should stay deferred: ${content}`);
     assert.ok(deferred.has('arxiv_search'), `arxiv should stay deferred: ${content}`);
@@ -156,7 +155,7 @@ test('simple explanations do not prewarm visualization or workspace tools', () =
   }
 });
 
-test('a short follow-up inherits topic but not a definitional workspace intent', () => {
+test('a short follow-up inherits the topic without enabling a retired tool', () => {
   const deferred = selectDeferredCoreTools(
     {
       messages: [
@@ -167,31 +166,29 @@ test('a short follow-up inherits topic but not a definitional workspace intent',
     },
     'chat',
   );
-  assert.ok(deferred.has('workspace_agent'));
+  assert.ok(deferred.has('code_interpreter'));
 });
 
-test('plan and algorithm wording does not pull in the workspace agent', () => {
+test('plan and algorithm wording never enables a code-execution tool by itself', () => {
   const plan = selectDeferredCoreTools(
     { messages: [{ role: 'user', content: '写一个项目计划' }] },
     'chat',
   );
-  assert.ok(plan.has('workspace_agent'));
+  assert.ok(plan.has('code_interpreter'));
   assert.ok(!plan.has('create_document'));
 
   const algorithm = selectDeferredCoreTools(
     { messages: [{ role: 'user', content: '实现这个函数' }] },
     'chat',
   );
-  assert.ok(algorithm.has('workspace_agent'));
+  assert.ok(algorithm.has('code_interpreter'));
 });
 
-test('explicit artifact and workspace requests prewarm the matching tool', () => {
+test('explicit artifact requests prewarm the matching tool', () => {
   const cases = [
     ['画一个函数图像', 'render_intelligent_ui'],
     ['做一个交互演示', 'render_intelligent_ui'],
     ['update a visual with the latest result', 'render_intelligent_ui'],
-    ['修改 src/app.ts 并运行测试', 'workspace_agent'],
-    ['帮我修复这个 bug', 'workspace_agent'],
     ['写一份实现计划', 'create_document'],
     ['帮我做一个网站', 'create_site'],
     ['每天晚上 8 点提醒我复习', 'schedule_task'],

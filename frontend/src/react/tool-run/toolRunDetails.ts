@@ -11,16 +11,12 @@ import {
 } from '../../chat/toolPresentation/toolPresentationModel';
 import { durationOf, toolRunStateOf } from '../../chat/toolPresentation/toolPresentationState';
 import type {
-  ApprovalDecision,
-  ApprovalView,
   SourceItem,
   ToolCallRecord,
   ToolRunState,
   ToolRunView,
 } from './toolRunModel.types.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
-
-type ApprovalRecord = NonNullable<ToolCallRecord['approval']>;
 
 /* ── per-row view ──────────────────────────────────────────────────────── */
 
@@ -29,108 +25,6 @@ const DETAIL_HEAD_LINES = 5;
 const DETAIL_TAIL_LINES = 5;
 const MAX_SOURCES = 12;
 const MAX_SOURCE_HOSTS = 8;
-const DEFAULT_APPROVAL_DECISIONS: ApprovalDecision[] = [
-  'accept',
-  'acceptForSession',
-  'decline',
-  'stop',
-];
-
-function normalizeApprovalDecision(value: unknown): ApprovalDecision | null {
-  const decision = String(value || '').trim();
-  if (decision === 'accept') return 'accept';
-  if (decision === 'acceptForSession' || decision === 'accept_for_session')
-    return 'acceptForSession';
-  if (decision === 'decline' || decision === 'reject') return 'decline';
-  if (decision === 'stop' || decision === 'interrupt' || decision === 'cancel') return 'stop';
-  return null;
-}
-
-function approvalDecisionsOf(raw: unknown): ApprovalDecision[] {
-  if (!Array.isArray(raw)) return DEFAULT_APPROVAL_DECISIONS.slice();
-  const seen = new Set<ApprovalDecision>();
-  const decisions: ApprovalDecision[] = [];
-  for (const value of raw) {
-    const normalized = normalizeApprovalDecision(value);
-    if (normalized && !seen.has(normalized)) {
-      seen.add(normalized);
-      decisions.push(normalized);
-    }
-  }
-  return decisions;
-}
-
-function normalizeApprovalState(value: unknown): string {
-  const state = String(value || '')
-    .trim()
-    .toLowerCase();
-  if (!state || state === 'pending') return 'pending';
-  if (new Set(['accept', 'accepted', 'accepted_for_session', 'acceptforsession']).has(state))
-    return 'accepted';
-  if (new Set(['decline', 'declined', 'rejected']).has(state)) return 'declined';
-  if (new Set(['stop', 'stopped', 'cancelled', 'canceled', 'interrupted']).has(state))
-    return 'stopped';
-  return state;
-}
-
-function approvalTitleOf(kind: string): string {
-  if (kind === 'commandExecution')
-    return translate('tool.codexCommandApproval', 'The agent wants to run a command');
-  if (kind === 'fileChange')
-    return translate('tool.codexFileApproval', 'The agent wants to change files');
-  return translate('tool.codexApproval', 'The agent needs your approval');
-}
-
-function approvalStatusTextOf(state: string, uiText: string): string {
-  if (uiText) return uiText;
-  if (state === 'declined') return translate('tool.approvalDeclined', 'Declined');
-  if (state === 'stopped') return translate('tool.runStopped', 'Stop requested');
-  if (state === 'accepted') return translate('tool.approvalAccepted', 'Approved');
-  return translate('tool.awaitingApproval', 'Waiting for your decision');
-}
-
-function approvalFactsOf(
-  approval: ApprovalRecord,
-  kind: string,
-): Array<{ label: string; value: string }> {
-  const facts: Array<{ label: string; value: string }> = [];
-  const action = approvalActionText(approval.command || approval.changes, kind);
-  if (action) facts.push({ label: translate('tool.action', 'Action'), value: action });
-  /* A command approval can carry both an executable action and a structured
-     change payload. Keep those separate so the user can see what will run
-     and what data it will touch before choosing a scope. */
-  if (approval.command && approval.changes != null) {
-    facts.push({
-      label: translate('tool.data', 'Data'),
-      value: approvalActionText(approval.changes, translate('tool.details', 'Details')),
-    });
-  }
-  if (approval.reason)
-    facts.push({ label: translate('tool.reason', 'Reason'), value: String(approval.reason) });
-  facts.push({
-    label: translate('tool.destination', 'Destination'),
-    value: String(approval.cwd || '[workspace]'),
-  });
-  return facts;
-}
-
-function approvalDisabledOf(approval: ApprovalRecord, state: string): boolean {
-  if (approval.ui && typeof approval.ui.disabled === 'boolean') return approval.ui.disabled;
-  return state !== 'pending';
-}
-
-function approvalActionText(value: unknown, fallback: string): string {
-  if (typeof value === 'string') return value.trim() || fallback;
-  if (value == null) return fallback;
-  try {
-    const text = JSON.stringify(value);
-    if (!text) return fallback;
-    return text.length > 1_200 ? `${text.slice(0, 1_197)}…` : text;
-  } catch (_) {
-    return String(value) || fallback;
-  }
-}
-
 /**
  * Line-aware head/tail truncation. Mirrors the tool-call detail truncation
  * (TOOL_CALL_MAX_LINES) without the WASM hop: the mechanism library path is
@@ -385,16 +279,6 @@ function appendArgumentsAndLiveDetails(
 }
 
 function appendSupplementalDetails(view: ToolRunView, call: ToolCallRecord): void {
-  const approval = approvalViewOf(call);
-  if (approval) view.approval = approval;
-  if (Array.isArray(call.steps) && call.steps.length) {
-    view.agentRun = {
-      runId: call.runId ?? null,
-      steps: call.steps,
-      plan: call.plan ?? null,
-      durationMs: (call._run && call._run.durationMs) || call.durationMs || null,
-    };
-  }
   const summary = fileSummaryOf([call]);
   if (summary) view.fileSummary = summary;
 }
@@ -431,36 +315,6 @@ export function toolRunView(call: ToolCallRecord): ToolRunView {
   appendArgumentsAndLiveDetails(view, call, state, failed);
   appendSupplementalDetails(view, call);
   return view;
-}
-
-/**
- * The approval prompt, projected from the data `chat/toolRuntime/index.ts` records on
- * `call.approval`. Previously this was built only as DOM by `renderApproval`,
- * which meant a decision card vanished whenever the row it hung from was
- * re-rendered. `approval.ui` is the runtime's own status line ("Saving your
- * decision…") written while the POST is in flight.
- */
-export function approvalViewOf(call: ToolCallRecord): ApprovalView | null {
-  const approval = call.approval;
-  if (!approval || !approval.approvalId || !approval.runId) return null;
-  const kind = String(approval.kind || '');
-  const title = approvalTitleOf(kind);
-  const status = String(approval.status || 'pending');
-  const state = normalizeApprovalState(
-    approval.ui && approval.ui.state ? approval.ui.state : status,
-  );
-  const uiText = approval.ui && approval.ui.text ? approval.ui.text : '';
-  const decisions = approvalDecisionsOf(approval.availableDecisions);
-  return {
-    approvalId: String(approval.approvalId),
-    runId: String(approval.runId),
-    title,
-    facts: approvalFactsOf(approval, kind),
-    status: approvalStatusTextOf(state, uiText),
-    state,
-    disabled: approvalDisabledOf(approval, state),
-    decisions,
-  };
 }
 
 function extractFieldFromJson(argsJson: string, ...keys: string[]): string {

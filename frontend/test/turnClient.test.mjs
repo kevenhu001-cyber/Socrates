@@ -32,6 +32,16 @@ test('pending turn round-trips per session', () => {
   assert.equal(loadPendingTurn('sess-1'), null);
 });
 
+/* The pointer is first written before the server has answered with a turn id.
+   Dropping it made a reload during that window restore nothing at all. */
+test('a pointer without a turn id still survives for the clientTurnId', () => {
+  savePendingTurn('sess-early', { turnId: '', clientTurnId: 'c-early', lastSeq: 0 });
+  const loaded = loadPendingTurn('sess-early');
+  assert.equal(loaded.turnId, '');
+  assert.equal(loaded.clientTurnId, 'c-early');
+  clearPendingTurn('sess-early');
+});
+
 test('pending turns are isolated per session', () => {
   savePendingTurn('sess-a', { turnId: 't-a', clientTurnId: 'c-a', lastSeq: 1 });
   savePendingTurn('sess-b', { turnId: 't-b', clientTurnId: 'c-b', lastSeq: 2 });

@@ -5,7 +5,6 @@ import { getDb } from '../../db/index.js';
 import { projects, scheduledTasks, sessions } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { NotFound, BadRequest } from '../../lib/errors.js';
-import { WORKSPACE_AGENT_BACKGROUND_ENABLED } from '../../services/tools/agentRuntime.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -61,10 +60,8 @@ router.post('/', async (req, res, next) => {
        explicit time still executes on the next scheduler poll instead
        of sitting dormant forever with a NULL nextRunAt. */
     const firstRun = parseNextRunAt(nextRunAt) || new Date();
-    const normalizedAgentKind = agentKind === 'codex' ? 'codex' : 'native';
-    if (normalizedAgentKind === 'codex' && !WORKSPACE_AGENT_BACKGROUND_ENABLED) {
-      throw new BadRequest('Codex background runs are disabled');
-    }
+    if (agentKind === 'codex') throw new BadRequest('Agent background runs are unavailable');
+    const normalizedAgentKind = 'native';
     return await durableJsonWrite(req, res, 'scheduled-tasks.create.v1', async (tx) => {
       if (sessionId) {
         const [session] = await tx
@@ -160,9 +157,6 @@ router.patch('/:id', async (req, res, next) => {
       patch.agentKind !== 'codex'
     ) {
       throw new BadRequest('agentKind must be native or codex');
-    }
-    if (patch.agentKind === 'codex' && !WORKSPACE_AGENT_BACKGROUND_ENABLED) {
-      throw new BadRequest('Codex background runs are disabled');
     }
     if (patch.projectId) {
       const [project] = await db

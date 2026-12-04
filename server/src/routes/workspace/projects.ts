@@ -20,7 +20,6 @@ import {
 import { requireAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { NotFound, BadRequest } from '../../lib/errors.js';
-import { removeProjectWorkspace } from '../../services/util/workspacePaths.js';
 
 const router = Router();
 router.use(requireAuth, resourceScope('projects'));
@@ -261,9 +260,6 @@ router.delete('/:id', async (req, res, next) => {
         codeInterpreter.reapSessionScratch(sessionId, req.userId!).catch(() => {}),
       ),
     );
-    /* Workspace keys are namespaced as `project:<id>` in the runtime. Use
-       the same key here so deletion removes the actual server-owned tree. */
-    removeProjectWorkspace(req.userId!, `project:${projectId}`);
     return res.status(204).end();
   } catch (err) {
     next(err);

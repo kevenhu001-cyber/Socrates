@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 
 /* Data-only runtime: the tests assert on message.toolCalls[] (the single
    source react/tool-run renders from), never on mounted DOM. Rows, groups,
-   approval panels and step hosts are drawn by React; the runtime only keeps
+   and step hosts are drawn by React; the runtime only keeps
    the data current and publishes `tool-run-updated`. */
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
 globalThis.window = dom.window;
@@ -434,96 +434,12 @@ function agentRuntimeHarness() {
   return { message, runtime };
 }
 
-function stepFrame(overrides = {}) {
-  return {
-    type: 'step',
-    id: 'agent-1',
-    runId: 'run-1',
-    stepId: 's1',
-    kind: 'command',
-    title: 'ran a command',
-    detail: 'npm test',
-    command: 'npm test',
-    status: 'running',
-    exitCode: null,
-    durationMs: null,
-    diffStat: null,
-    output: null,
-    ...overrides,
-  };
-}
-
-test('agent steps persist on the tool call keyed by stepId', () => {
+test('a long-running tool latches its terminal phase and duration on the data', () => {
   const { message, runtime } = agentRuntimeHarness();
-  runtime.recordToolUse({ id: 'agent-1', name: 'workspace_agent', input: { task: 'do it' } });
-  runtime.recordAgentStep(stepFrame());
-  runtime.recordAgentStep(stepFrame({ status: 'done', durationMs: 1500 }));
-  runtime.recordAgentStep(
-    stepFrame({ stepId: 's2', kind: 'read', command: 'cat a.ts', status: 'done' }),
-  );
-
-  const entry = message.toolCalls.find((call) => call.id === 'agent-1');
-  assert.equal(entry.runId, 'run-1');
-  assert.deepEqual(
-    entry.steps.map((step) => [step.stepId, step.status]),
-    [
-      ['s1', 'done'],
-      ['s2', 'done'],
-    ],
-  );
-  assert.equal(entry.steps[0].durationMs, 1500);
-  runtime.dispose();
-});
-
-test('agent plan frames update the persisted checklist in place', () => {
-  const { message, runtime } = agentRuntimeHarness();
-  runtime.recordToolUse({ id: 'agent-1', name: 'workspace_agent', input: {} });
-  runtime.recordAgentPlan({
-    type: 'plan',
-    id: 'agent-1',
-    runId: 'run-1',
-    steps: [
-      { title: 'a', status: 'in_progress' },
-      { title: 'b', status: 'todo' },
-    ],
-    explanation: 'why',
-  });
-  runtime.recordAgentPlan({
-    type: 'plan',
-    id: 'agent-1',
-    runId: 'run-1',
-    steps: [
-      { title: 'a', status: 'done' },
-      { title: 'b', status: 'in_progress' },
-    ],
-  });
-  const entry = message.toolCalls.find((call) => call.id === 'agent-1');
-  assert.deepEqual(
-    entry.plan.steps.map((step) => step.status),
-    ['done', 'in_progress'],
-  );
-  runtime.dispose();
-});
-
-test('agent frames that arrive before tool_use are replayed', () => {
-  const { message, runtime } = agentRuntimeHarness();
-  runtime.recordAgentStep(stepFrame({ id: '', stepId: 'early' }));
-  assert.equal(message._orphanAgentFrames, undefined, 'buffer stays private');
-
-  runtime.recordToolUse({ id: 'agent-1', name: 'workspace_agent', input: {} });
-  const entry = message.toolCalls.find((call) => call.id === 'agent-1');
-  assert.equal(entry.steps.length, 1);
-  assert.equal(entry.steps[0].stepId, 'early');
-  runtime.dispose();
-});
-
-test('the agent result latches the terminal phase and duration on the data', () => {
-  const { message, runtime } = agentRuntimeHarness();
-  runtime.recordToolUse({ id: 'agent-1', name: 'workspace_agent', input: {} });
-  runtime.recordAgentStep(stepFrame());
+  runtime.recordToolUse({ id: 'agent-1', name: 'code_interpreter', input: {} });
   runtime.recordToolResult({
     id: 'agent-1',
-    name: 'workspace_agent',
+    name: 'code_interpreter',
     ok: true,
     status: 'completed',
     output: 'done',
@@ -597,13 +513,12 @@ test('Intelligent UI result snapshots survive tool runtime projection for sessio
   runtime.dispose();
 });
 
-test('a failed agent run marks the entry failed on the data', () => {
+test('a failed tool run marks the entry failed on the data', () => {
   const { message, runtime } = agentRuntimeHarness();
-  runtime.recordToolUse({ id: 'agent-1', name: 'workspace_agent', input: {} });
-  runtime.recordAgentStep(stepFrame());
+  runtime.recordToolUse({ id: 'agent-1', name: 'code_interpreter', input: {} });
   runtime.recordToolResult({
     id: 'agent-1',
-    name: 'workspace_agent',
+    name: 'code_interpreter',
     ok: false,
     status: 'failed',
     error: 'boom',
@@ -713,108 +628,6 @@ test('cancelling a turn publishes the stopped state', () => {
     );
   } finally {
     h.runtime.dispose();
-  }
-});
-
-/* P_tool-postfinish-approval — regression: main.js's finish() pins the
-   runtime for a pending approval via dispose(), then applies the final
-   html/rawText patch through session/update-message, whose reducer
-   REPLACES the message object (`{ ...current, ...patch }`). activeMessage()
-   must keep treating the swapped object as the same message (by
-   clientId) or the approval POST is silently dropped. */
-test('decideApproval still POSTs after dispose when the store swaps the message object', async () => {
-  const runId = '11111111-1111-4111-8111-111111111111';
-  const approvalId = '22222222-2222-4222-8222-222222222222';
-  const pendingCall = {
-    id: 'tc-codex-1',
-    name: 'workspace_agent',
-    approval: {
-      id: 'tc-codex-1',
-      runId,
-      approvalId,
-      status: 'pending',
-      kind: 'commandExecution',
-      reason: 'Run the verification command',
-      ui: { text: 'Try again', disabled: false },
-    },
-  };
-
-  let message = { clientId: 'msg-postfinish-1', id: 'msg-postfinish-1', toolCalls: [pendingCall] };
-  const calls = [];
-  const originalFetch = globalThis.fetch;
-  const originalTimeout = window.setTimeout;
-  const scheduledPolls = [];
-  window.setTimeout = (callback) => {
-    scheduledPolls.push(callback);
-    return 1;
-  };
-  globalThis.fetch = async (url, opts = {}) => {
-    calls.push({ url: String(url), method: opts.method || 'GET', body: opts.body });
-    if (String(url).includes('/approvals/')) {
-      return {
-        ok: true,
-        status: 200,
-        text: async () => JSON.stringify({ ok: true, status: 'accepted' }),
-      };
-    }
-    /* Run-status poll: report completed so the poll self-terminates. */
-    return {
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ run: { id: runId, status: 'completed' }, approvals: [] }),
-    };
-  };
-
-  try {
-    const runtime = createToolRuntime({
-      body: makeBody(),
-      stillOwnsSlot: () => true,
-      getMessage: () => message,
-      EventSource: null,
-      mode: 'compact',
-    });
-    /* Finish the turn while an approval is pending: this pins
-       postFinishApprovalMessage and keeps the runtime alive. */
-    runtime.dispose();
-    assert.equal(
-      typeof runtime.decideApproval,
-      'function',
-      'runtime must stay actionable after dispose',
-    );
-
-    /* The store then swaps the message object (same clientId, fresh
-       object with the same pending approval) — exactly what the final
-       session/update-message write-back does in main.js finish(). */
-    message = {
-      clientId: 'msg-postfinish-1',
-      id: 'msg-postfinish-1',
-      toolCalls: [{ ...pendingCall }],
-    };
-
-    await runtime.decideApproval('tc-codex-1', 'accept');
-
-    const post = calls.find((c) => c.method === 'POST' && c.url.includes('/approvals/'));
-    assert.ok(post, 'approval decision must be POSTed after finish');
-    assert.equal(JSON.parse(post.body).decision, 'accept');
-    assert.ok(post.url.includes(runId), 'POST uses the durable run id');
-    assert.ok(post.url.includes(approvalId), 'POST uses the durable approval id');
-    assert.equal(
-      message.toolCalls[0].approval.status,
-      'accept',
-      'entry approval flips to accepted',
-    );
-    assert.equal(message.toolCalls[0].approval.ui.state, 'accepted');
-    assert.equal(message.toolCalls[0].approval.ui.disabled, true);
-    await runtime.decideApproval('tc-codex-1', 'accept');
-    assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
-    assert.equal(scheduledPolls.length, 1);
-    const requestCount = calls.length;
-    message = { clientId: 'another-message', toolCalls: [] };
-    await scheduledPolls[0]();
-    assert.equal(calls.length, requestCount, 'lost ownership stops polling before a request');
-  } finally {
-    globalThis.fetch = originalFetch;
-    window.setTimeout = originalTimeout;
   }
 });
 

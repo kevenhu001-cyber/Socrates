@@ -29,12 +29,6 @@ import {
 import { getActiveApiKey } from './apiKey.js';
 import { callChatCompletion } from './llm/complete.js';
 import {
-  WORKSPACE_AGENT_BACKGROUND_ENABLED,
-  createAgentRun,
-  ensureSessionWorkspaceForSession,
-  runAgentTurn,
-} from '../tools/agentRuntime.js';
-import {
   SERVER_SYSTEM_POLICY,
   appendFinalOutputConstraints,
   injectUserContext,
@@ -106,101 +100,10 @@ async function executeTask(
   const db = getDb();
   const [owner] = await db.select().from(users).where(eq(users.id, task.userId)).limit(1);
   if (!owner) throw new NotFound('Task owner no longer exists');
-  let agentRunId: string | undefined;
   let content = '';
-  let sessionId = task.sessionId;
-
-  /* The workspace agent needs its session before thread/start so the first turn gets the
-   * same isolated directory as retries and later scheduled runs. Native
-   * tasks can continue creating their result session after completion. */
-  if (task.agentKind === 'codex') {
-    if (!WORKSPACE_AGENT_BACKGROUND_ENABLED)
-      throw new Error('Workspace agent background runs are disabled');
-    if (sessionId) {
-      const [existing] = await db
-        .select({ id: sessions.id })
-        .from(sessions)
-        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, task.userId)))
-        .limit(1);
-      if (!existing) sessionId = null;
-    }
-    if (!sessionId) {
-      sessionId = await withScheduledTaskLease(lease, async (tx) => {
-        const [session] = await tx
-          .insert(sessions)
-          .values({
-            userId: task.userId,
-            title: `⏰ ${task.title}`,
-            topic: task.title,
-            mode: 'chat',
-            phase: 'chat',
-            kind: 'chat',
-            projectId: task.projectId,
-          })
-          .returning({ id: sessions.id });
-        await tx
-          .update(scheduledTasks)
-          .set({ sessionId: session.id })
-          .where(eq(scheduledTasks.id, task.id));
-        return session.id;
-      });
-    }
-    await ensureSessionWorkspaceForSession(task.userId, sessionId, task.projectId || null);
-  }
-
-  if (task.agentKind === 'codex') {
-    /* A workspace execution is never automatically replayed after lease
-     * loss. Its run history is retained for review of possible side effects. */
-    const created = await createAgentRun({
-      userId: task.userId,
-      task: (task.prompt || '').trim() || task.title,
-      sessionId,
-      projectId: task.projectId,
-      kind: 'scheduled',
-      source: 'scheduled',
-    });
-    agentRunId = created.run.id;
-    await withScheduledTaskLease(lease, async (tx) => {
-      await tx
-        .update(scheduledTasks)
-        .set({ lastRunId: agentRunId })
-        .where(eq(scheduledTasks.id, task.id));
-    });
-    const rawPolicy =
-      task.runPolicy && typeof task.runPolicy === 'object' && !Array.isArray(task.runPolicy)
-        ? (task.runPolicy as Record<string, unknown>)
-        : {};
-    const policyDuration = Number(rawPolicy.maxDurationMs);
-    const controller = new AbortController();
-    const policyTimer =
-      Number.isFinite(policyDuration) && policyDuration >= 60_000
-        ? setTimeout(
-            () => controller.abort('scheduled_policy_timeout'),
-            Math.min(policyDuration, 900_000),
-          )
-        : null;
-    policyTimer?.unref?.();
-    let result;
-    try {
-      result = await runAgentTurn(
-        agentRunId,
-        task.userId,
-        undefined,
-        AbortSignal.any([signal, controller.signal]),
-      );
-    } finally {
-      if (policyTimer) clearTimeout(policyTimer);
-    }
-    if (result.status === 'awaiting_approval') {
-      return { runId: agentRunId, awaitingApproval: true, sessionId };
-    }
-    if (result.status !== 'completed')
-      throw new Error(result.error || `Agent run ${result.status}`);
-    content = (result.output || result.summary || '').trim();
-    if (!content) throw new Error('The agent returned an empty response');
-  }
+  const sessionId = task.sessionId;
   const provider = await getActiveApiKey(task.userId);
-  if (task.agentKind !== 'codex' && (!provider || !provider.keyPlaintext)) {
+  if (!provider || !provider.keyPlaintext) {
     throw new Error('No active LLM provider for user');
   }
 
@@ -225,23 +128,21 @@ async function executeTask(
   chatMessages = injectUserContext(chatMessages, owner);
   chatMessages = appendFinalOutputConstraints(chatMessages);
 
-  if (task.agentKind !== 'codex') {
-    const result = await callChatCompletion({
-      apiBase: (provider!.url || '').replace(/\/+$/, ''),
-      apiKey: provider!.keyPlaintext!,
-      model: provider!.model,
-      userId: task.userId,
-      messages: chatMessages,
-      maxTokens: 8000,
-      temperature: 0.5,
-      signal,
-    });
+  const result = await callChatCompletion({
+    apiBase: (provider.url || '').replace(/\/+$/, ''),
+    apiKey: provider.keyPlaintext,
+    model: provider.model,
+    userId: task.userId,
+    messages: chatMessages,
+    maxTokens: 8000,
+    temperature: 0.5,
+    signal,
+  });
 
-    content = (result.content || '').trim();
-    if (!content) throw new Error('LLM returned an empty response');
-  }
+  content = (result.content || '').trim();
+  if (!content) throw new Error('LLM returned an empty response');
 
-  return { runId: agentRunId, content, promptText, model: provider?.model || null, sessionId };
+  return { runId: undefined, content, promptText, model: provider.model, sessionId };
 }
 
 const activeControllers = new Set<AbortController>();

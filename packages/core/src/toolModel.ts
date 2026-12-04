@@ -28,8 +28,6 @@ export interface ToolArtifactRef {
 }
 
 const LABELS: Record<string, string> = {
-  workspace_agent: 'Agent',
-  initialize_workspace: 'Workspace',
   render_intelligent_ui: 'Visual',
   patch_intelligent_ui: 'Visual',
   web_search: 'Search',
@@ -80,8 +78,6 @@ export function toolInputPreview(name: string, input: JsonValue | undefined): st
         .filter(Boolean)
         .join(' · ');
     }
-    case 'workspace_agent':
-      return field(record, 'task');
     default: {
       const raw = JSON.stringify(record);
       return raw.length > 120 ? `${raw.slice(0, 119)}…` : raw;

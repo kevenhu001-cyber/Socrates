@@ -266,7 +266,10 @@ export function savePendingTurn(
   pointer: Omit<PendingTurn, 'sessionId' | 'updatedAt'>,
 ): void {
   try {
-    if (!sessionId || !pointer.turnId) return;
+    /* A pointer without a turnId is still useful: resolvePendingSnapshot()
+       recovers the turn from clientTurnId (createChatTurn is idempotent on it).
+       Dropping it here made a reload during the first POST restore nothing. */
+    if (!sessionId) return;
     const record: PendingTurn = { ...pointer, sessionId, updatedAt: Date.now() };
     /* the pending-turn pointer is rewritten on
        every turn-bump (interrupt, retry, re-attach) — 1–5 writes per

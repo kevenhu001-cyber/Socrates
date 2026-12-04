@@ -190,8 +190,35 @@ export function upstreamFailureMessage(
       ? '模型网关无法转发请求，请核对模型配置中的 Chat Completions 接口地址。'
       : 'The model gateway could not relay the request. Check the Chat Completions URL in the model settings.';
   }
+  if (status === 429 && reason === 'quota_exhausted') {
+    /* Retrying cannot help and used to read as a busy-model message, so users
+       kept pressing Retry against a spent balance. */
+    return locale === 'zh'
+      ? '该模型服务商的额度或余额已用尽，请更换模型或服务商后重试。'
+      : 'The quota or credit for this provider is exhausted. Switch models or providers, then retry.';
+  }
   if (locale === 'zh') {
     return `模型服务返回错误（上游 ${status}），请稍后重试或切换模型。`;
   }
   return `LLM request failed (upstream ${status}). Try again later or switch model.`;
+}
+
+/**
+ * Connection-level failures never carry an upstream status: the request did
+ * not reach the provider. The raw message is `fetch failed`, an undici cause
+ * code or a socket phrase — never something to show a user, and meaningless in
+ * Chinese.
+ */
+const TRANSPORT_FAILURE_PATTERN =
+  /fetch failed|network|socket hang up|terminated|other side closed|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EPIPE|UND_ERR_|getaddrinfo|certificate/i;
+
+export function isTransportFailure(message: unknown): boolean {
+  return typeof message === 'string' && TRANSPORT_FAILURE_PATTERN.test(message);
+}
+
+/** The sentence for a request that never reached the provider. */
+export function transportFailureMessage(locale: ErrorLocale): string {
+  return locale === 'zh'
+    ? '无法连接到模型服务商（网络中断或连接被拒绝），自动重试后仍未恢复。请检查网络或代理后重试。'
+    : 'Could not reach the model provider (network interrupted or connection refused) and the automatic retries did not recover. Check the network or proxy, then retry.';
 }

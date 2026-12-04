@@ -1,10 +1,6 @@
-import type { AgentPlanData, AgentStepData } from '../../chat/toolRuntime/agentSteps';
 import type { ToolCallLike } from '../../chat/toolPresentation/toolPresentationModel';
 
 export type ToolRunState = 'running' | 'done' | 'error' | 'stopped' | 'awaiting';
-
-/** Decisions a provider can expose for a pending tool approval. */
-export type ApprovalDecision = 'accept' | 'acceptForSession' | 'decline' | 'stop';
 
 export interface SourceItem {
   title: string;
@@ -52,16 +48,6 @@ export interface ToolRunView {
    * sandbox run looked frozen.
    */
   liveOutput?: string;
-  /** Set when the call is blocked on a user decision (legacy approvals). */
-  approval?: ApprovalView;
-  /** Agent-run step log, rendered by the React ToolRunAgentSteps component. */
-  agentRun?: {
-    runId: string | null;
-    steps: AgentStepData[];
-    plan: AgentPlanData | null;
-    /** Final wall-clock, when the run reported one. */
-    durationMs: number | null;
-  };
   /** Distinct file paths touched, for the "Edited N files" summary card. */
   fileSummary?: { count: number; paths: string[] };
 }
@@ -143,34 +129,6 @@ export interface ToolCallRecord extends ToolCallLike {
   _run?: { phase?: string; durationMs?: number; startedAt?: number; endedAt?: number };
   _cancelled?: boolean;
   _liveOutput?: string;
-  approval?: {
-    runId?: string;
-    approvalId?: string;
-    kind?: string;
-    command?: string;
-    changes?: unknown;
-    availableDecisions?: string[];
-    reason?: string;
-    cwd?: string;
-    status?: string;
-    ui?: { text: string; state?: string; disabled?: boolean };
-  };
-  steps?: AgentStepData[];
-  plan?: AgentPlanData | null;
-  runId?: string;
-}
-
-export interface ApprovalView {
-  approvalId: string;
-  runId: string;
-  title: string;
-  facts: Array<{ label: string; value: string }>;
-  status: string;
-  /** 'pending' until a decision is sent; then 'accepted' / 'declined' / 'stopped'. */
-  state: string;
-  disabled: boolean;
-  /** Provider-supported actions, normalized to the UI's decision vocabulary. */
-  decisions: ApprovalDecision[];
 }
 
 export interface ThinkRange {

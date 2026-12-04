@@ -311,10 +311,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               ...(toolsAllowed && activeToolDefs.length > 0
                 ? {
                     tools: activeToolDefs,
-                    /* Let the model select workspace_agent from the user's
-                 intent. There is no client-side Agent switch or forced
-                 first hop: ordinary questions stay native, while project
-                 and file work can enter the Codex runtime automatically. */
+                    /* Let the model choose a tool from the user's intent;
+                 there is no client-side switch or forced first hop. */
                     tool_choice: 'auto',
                   }
                 : {}),
@@ -502,10 +500,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         const requestedName = call.function?.name || '';
         /* Fuzzy matching is always attempted, then gated on the RESOLVED
          * target: a near-miss name that lands on a side-effecting tool
-         * (code_interpreter, workspace_agent, initialize_workspace) must
-         * fail closed as unknown_tool, not execute on a guess. The old
-         * code gated on the requested name, which let `code_interprete`
-         * slide straight into the sandbox. */
+         * (code_interpreter) must fail closed as unknown_tool, not
+         * execute on a guess. The old code gated on the requested
+         * name, which let `code_interprete` slide straight into the
+         * sandbox. */
         const resolved = resolveToolName(requestedName, toolNames, { allowFuzzy: true });
         if (resolved.name && resolved.match === 'fuzzy' && !FUZZY_SAFE(resolved.name)) {
           resolved.name = null;

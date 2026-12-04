@@ -152,7 +152,7 @@ dynamic import 与退役全局字段；类型 import、注释和字符串不计�
 4. 一个工具容器从结构化 turn 变为 fallback 时，先释放 root 再允许写入旧 HTML。
 5. 宿主替换后旧节点的 live / shared 状态不继承；旧 claim 清理也不能清掉新 claim。
 
-消息工具栏、Retry、approval 等写操作不会在分享 turn 中出现。
+消息工具栏、Retry 等写操作不会在分享 turn 中出现。
 分享提示条跟随 transcript 位于 chatPage，避免被隐藏的旧 landing 容器连带隐藏。
 
 ## 样式、动效和静态资源

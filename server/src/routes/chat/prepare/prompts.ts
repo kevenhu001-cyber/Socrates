@@ -269,9 +269,6 @@ const GET_UI_CONTRACT_ROUTING_HINT =
 const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
 When a user message contains \`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers, those files are stored on the server. Call \`read_attachment\` with the pointer's fileId to read a file on demand: documents return extracted text page by page (page forward with \`offset\` until hasMore is false), image attachments return a visual description (optionally focused by \`question\`), and media/binary files return metadata. Always read an attachment before answering questions about its contents; never guess from the filename. If the message also contains native image content, prefer it; use \`read_attachment\` for a second look or for files with no inline preview.`;
 
-const WORKSPACE_AGENT_ROUTING_HINT = `## Workspace agent (Pi)
-Choose \`workspace_agent\` only when the user asks to change, create, run, or inspect files in the project workspace: editing or reviewing files; implementing, fixing, or refactoring code in the project; inspecting a repository; running commands or tests; performing an experiment; using project workspace context; or doing work that should be resumed later. This includes a request that changes only one file. Do not use it for explaining code, writing a short snippet in chat, or a general algorithm question unless the user asks to put it in the project. Call \`initialize_workspace\` first only when the user wants an explicit or clean workspace. Do not wait for the user to enable Agent, start a worker, or provide a special mode. Include the concrete desired outcome and constraints in \`task\`, then let the workspace agent perform the work instead of returning an imagined patch or merely describing commands. Ordinary explanations, short calculations, and a single quick lookup belong in the native response path. The server owns the workspace, model, sandbox, and resource limits. Never ask for or invent an absolute workspace path. While the agent works, the interface streams each step it takes (commands run, files edited, files read) directly into the conversation, so do not narrate those steps yourself or paste raw command output. After the tool returns, summarize what changed, tests run, and created artifacts. In Tutor mode, explain relevant decisions if useful; offer exercises only when the active learning activity or user requests them.`;
-
 const WEB_SEARCH_ROUTING_HINT = `## Web search
 When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs; do not search for stable definitions or arithmetic. One concise query is usually enough, and a successful result does not need a confirming second search. The required parameter is \`query\` (a concise search string, 1-6 words). Do not use \`q\` or \`keyword\`. An optional \`count\` (1-12, default 6) may be provided.`;
 
@@ -282,7 +279,7 @@ const WEB_FETCH_ROUTING_HINT = `## Web fetch
 When \`web_fetch\` is supplied, call it to read the content of specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers the question; one source is enough for one lookup unless the user asks for broader coverage. Pass \`url\` (a single http/https URL string) or \`urls\` (an array of up to 4 URLs). Start with small pages; continue with the returned next_offset when needed.`;
 
 const CONNECTOR_DISCOVERY_ROUTING_HINT = `## Connected app connectors
-When a request needs connected apps or a native capability not currently listed (computation, visuals, images, files/workspace, documents, sites, papers), call \`search_connectors\` with a short English query. Then call \`get_connector_spec\` with the exact tool name to read its arguments; that tool becomes callable on the next step. Never guess a connector tool name or call a deferred tool before reading its spec. If no match appears, use the connected services list in the result to refine the query.`;
+When a request needs connected apps or a native capability not currently listed (computation, visuals, images, documents, sites, papers), call \`search_connectors\` with a short English query. Then call \`get_connector_spec\` with the exact tool name to read its arguments; that tool becomes callable on the next step. Never guess a connector tool name or call a deferred tool before reading its spec. If no match appears, use the connected services list in the result to refine the query.`;
 
 export function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
@@ -321,7 +318,6 @@ The current instant is ${new Date().toISOString()}. ${zone ? `The device time zo
     );
   }
   if (nameSet.has('read_attachment')) blocks.push(READ_ATTACHMENT_ROUTING_HINT);
-  if (nameSet.has('workspace_agent')) blocks.push(WORKSPACE_AGENT_ROUTING_HINT);
   if (blocks.length === 0) return messages;
   const hint = `${TOOL_ROUTING_HINTS_MARKER}\n${blocks.join('\n\n')}`;
   return appendAppendix(messages, TOOL_ROUTING_HINTS_MARKER, hint);

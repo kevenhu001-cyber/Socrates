@@ -247,7 +247,7 @@ export type ChatRuntimeEvent =
   | { type: 'stream-aborted'; messageId: string; textLength: number; reason?: string }
   | { type: 'stream-failed'; messageId: string; textLength: number; error?: string }
   | { type: 'stream-retry-replaced'; messageId: string; messageIndex: number }
-  /* A tool call on this message changed state (progress / result / approval
+  /* A tool call on this message changed state (progress / result
      / delta arguments) without any text delta to ride on. The session domain
      publishes a new immutable message identity for that write; this event
      coalesces the notification so React observes it on the next paint. */

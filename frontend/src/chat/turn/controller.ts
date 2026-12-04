@@ -178,9 +178,7 @@ function runChatTurnStream(
     (delta) => controller.append(delta),
     (reasoning) => controller.appendThinking(reasoning),
     {
-      ...toolCallbacksForStream(controller, {
-        workspaceRunFinishedMessage: 'Workspace run finished',
-      }),
+      ...toolCallbacksForStream(controller),
       onRetry: (notice) => controller.setRetryStatus?.(notice),
       sessionId: pending.sessionId,
       clientTurn: pending.clientTurn,

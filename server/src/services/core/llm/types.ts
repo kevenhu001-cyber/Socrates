@@ -1,6 +1,8 @@
 /**
  * Public request/response types and the provider error shape.
  */
+import { isPermanentQuotaError } from '../llmProtocol.js';
+
 export const DEFAULT_MAX_TOKENS = Math.max(
   256,
   Number.parseInt(process.env.LLM_DEFAULT_MAX_TOKENS || '8192', 10) || 8192,
@@ -35,7 +37,7 @@ export interface ChatCompletionRequestOptions {
 /** Preserve the upstream status and recognized cause without exposing the response body. */
 export class LlmProviderError extends Error {
   readonly status: number;
-  readonly reason?: 'model_unavailable' | 'endpoint_rejected';
+  readonly reason?: 'model_unavailable' | 'endpoint_rejected' | 'quota_exhausted';
   readonly code = 'LLM_UPSTREAM_ERROR';
   /** Provider retries are exhausted here; the browser must not replay them. */
   readonly retryable = false;
@@ -52,6 +54,11 @@ export class LlmProviderError extends Error {
       } else if (/request path cannot be relayed/i.test(body)) {
         reason = 'endpoint_rejected';
       }
+    } else if (status === 429 && isPermanentQuotaError(body)) {
+      /* A spent balance shares the 429 status with a temporary rpm window, and
+         the two need opposite copy: one says "wait a minute", the other says
+         "switch model or provider". */
+      reason = 'quota_exhausted';
     }
     super(`LLM API error ${status}${reason ? ` (${reason})` : ''}`);
     this.name = 'LlmProviderError';

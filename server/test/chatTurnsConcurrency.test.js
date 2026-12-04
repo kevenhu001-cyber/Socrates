@@ -24,6 +24,7 @@ import {
   recoverStaleChatTurns,
   setChatTurnStatus,
   getChatTurn,
+  interruptChatTurn,
 } from '../src/services/core/chatTurns.js';
 import { registerStreamRoute } from '../src/routes/chat/stream.js';
 import { encrypt, encryptionKey } from '../src/lib/crypto.js';
@@ -161,16 +162,41 @@ test(
     await claimChatTurnExecution(userId, live.id);
     await db
       .update(chatTurns)
-      .set({ updatedAt: new Date(Date.now() - 180000) })
+      .set({ updatedAt: new Date(Date.now() - 240000) })
       .where(eq(chatTurns.id, stale.id));
     assert.equal(await touchChatTurnExecution(userId, live.id), true);
     await recoverStaleChatTurns();
     assert.equal((await getChatTurn(userId, stale.id)).status, 'interrupted');
     assert.equal((await getChatTurn(userId, live.id)).status, 'running');
+
+    /* The reaper guesses. A worker that really finished has the answer in
+       hand, so its late completion is the truth and must land — otherwise the
+       row stays "interrupted" while the message is already in the session. */
     await setChatTurnStatus(stale.id, 'completed');
-    assert.equal((await getChatTurn(userId, stale.id)).status, 'interrupted');
+    const reapedThenFinished = await getChatTurn(userId, stale.id);
+    assert.equal(reapedThenFinished.status, 'completed');
+    assert.equal(reapedThenFinished.error, null, 'the reaper reason is cleared');
     await assert.rejects(() => claimChatTurnExecution(userId, stale.id), { status: 409 });
     assert.equal(await touchChatTurnExecution(userId, stale.id), false);
+
+    /* A late failure says nothing the reaper did not already say: keep it. */
+    const reaped = (await createChatTurn({ userId, clientTurnId: 'reaped-execution' })).turn;
+    await claimChatTurnExecution(userId, reaped.id);
+    await db
+      .update(chatTurns)
+      .set({ updatedAt: new Date(Date.now() - 240000) })
+      .where(eq(chatTurns.id, reaped.id));
+    await recoverStaleChatTurns();
+    await setChatTurnStatus(reaped.id, 'failed', { error: 'late failure' });
+    assert.equal((await getChatTurn(userId, reaped.id)).status, 'interrupted');
+
+    /* An explicit Stop is a decision, not a guess: a late success must never
+       resurrect it. */
+    const stopped = (await createChatTurn({ userId, clientTurnId: 'stopped-execution' })).turn;
+    await claimChatTurnExecution(userId, stopped.id);
+    await interruptChatTurn(userId, stopped.id);
+    await setChatTurnStatus(stopped.id, 'completed');
+    assert.equal((await getChatTurn(userId, stopped.id)).status, 'interrupted');
   },
 );
 
