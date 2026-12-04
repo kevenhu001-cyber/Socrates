@@ -8,6 +8,7 @@ import { resetDomains } from '../../store/index.ts';
 import { turnState } from '../../chat/turn/state.ts';
 import { saveState } from '../../session/saveState.ts';
 import { apiFetch } from '../../util/api/index.ts';
+import { requestClerkSignOut } from '../../auth/clerkSession.ts';
 import { showGate, showAuthSignin } from '../../auth/index.ts';
 import { showToast } from '../../ui/toast.js';
 import { startNewComposerSession } from '../../react/composer-input/lifecycle.ts';
@@ -229,6 +230,7 @@ function clearCurrentUserMirror(): void {
 }
 
 export async function signOut() {
+  requestClerkSignOut();
   try {
     await apiFetch('/api/auth/logout', { method: 'POST' });
   } catch (e) {

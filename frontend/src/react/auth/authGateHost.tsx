@@ -1,8 +1,12 @@
 import { shellHost } from '../../ui/shellHosts.ts';
+import { lazy, Suspense } from 'react';
+import { clerkPublishableKey } from '../../auth/clerkSession.ts';
 import { flushSync } from 'react-dom';
 import { mountOwnedRoot, type OwnedRootHandle } from '../lib/boot/ownedRoot';
 import { applyLegacyI18n } from '../../ui/legacyI18n.ts';
 import { AuthGate } from './AuthGate';
+
+const ClerkGate = lazy(() => import('./ClerkGate'));
 
 let gateRoot: OwnedRootHandle | null = null;
 let gateHost: HTMLElement | null = null;
@@ -21,7 +25,18 @@ export function mountAuthGate(): OwnedRootHandle | null {
   if (gateHost !== host) unmountAuthGate();
   if (!gateRoot) {
     flushSync(() => {
-      gateRoot = mountOwnedRoot(host, 'auth-gate', <AuthGate />);
+      gateRoot = mountOwnedRoot(
+        host,
+        'auth-gate',
+        clerkPublishableKey &&
+          !(window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView ? (
+          <Suspense fallback={<div role="status">Loading…</div>}>
+            <ClerkGate />
+          </Suspense>
+        ) : (
+          <AuthGate />
+        ),
+      );
     });
   }
   gateHost = host;

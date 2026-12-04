@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { exchangeClerkSession, CLERK_BRIDGE_TTL_MS } from '../../services/core/clerkAuth.js';
 import type { Request, Response, CookieOptions } from 'express';
 import { randomBytes, createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import { eq, and, gt, sql } from 'drizzle-orm';
@@ -271,6 +272,21 @@ router.post(
     }
   },
 );
+
+/* Clerk is opt-in during migration. Existing credential, mobile and OAuth
+ * contracts remain untouched until the identity import and rollout are verified. */
+router.post('/clerk/session', authLimiter, async (req, res, next) => {
+  try {
+    const result = await exchangeClerkSession(req.body?.token, req.get('origin'));
+    clearSidCookie(res, req);
+    res.cookie('sid', result.sid, { ...getSessionCookieOptions(req), maxAge: CLERK_BRIDGE_TTL_MS });
+    setCsrfCookie(res, req);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ user: result.user });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /* ─── Mobile bearer-token contract ─────────────────────────────
  *

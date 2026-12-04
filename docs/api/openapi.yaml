@@ -2690,6 +2690,10 @@ paths:
     post:
       tags: [users]
       summary: EXISTING
+  /api/auth/clerk/session:
+    post:
+      tags: [users]
+      summary: Exchange a verified Clerk session for a short-lived Socrates browser session (opt-in)
   /api/auth/register:
     post:
       tags: [users]

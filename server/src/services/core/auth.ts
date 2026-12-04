@@ -160,7 +160,10 @@ export function publicUser(user: User) {
 
 /** Create the existing browser-cookie session.  Exported only for the
  * one-time mobile WebView hand-off; mobile API requests use token pairs. */
-export async function createBrowserSession(userId: string) {
+export async function createBrowserSession(
+  userId: string,
+  ttlMs = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
+) {
   const db = getDb();
   // Opportunistic cleanup — drop any expired sessions for this user
   // so the table doesn't grow unbounded. Done in the same await
@@ -171,7 +174,7 @@ export async function createBrowserSession(userId: string) {
     .where(and(eq(authSessions.userId, userId), sql`${authSessions.expiresAt} < NOW()`));
 
   const token = generateSessionToken();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + ttlMs);
   await db.insert(authSessions).values({ token, userId, expiresAt });
   return token;
 }
