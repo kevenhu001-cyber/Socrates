@@ -130,17 +130,14 @@ const VISUAL_VERB =
 const VISUAL_NOUN =
   /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|chart|diagram|graph|plot|visual|simulation|animation)/i;
 
-const WORKSPACE_ACTION =
-  /(?:修改|编辑|创建|新建|删除|重命名|移动|修复|调试|实现|重构|运行|执行|测试|检查|审查|查看|读取|写入|编写|加|改|review|inspect|read|write|create|edit|update|delete|rename|move|fix|debug|implement|refactor|run|execute|test|check)/i;
-const WORKSPACE_OBJECT =
-  /(?:代码|源码|文件|仓库|项目|脚本|测试|工作区|目录|bug|repo|repository|codebase|workspace|file|script|test)/i;
-
 const DOCUMENT_VERB =
   /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
 const DOCUMENT_NOUN = /(?:计划|方案|需求文档|文档|规格|spec|plan|document|proposal)/i;
 
 const SITE_VERB = /(?:创建|制作|搭建|生成|建|做|写|build|create|make|generate|code)/i;
-const SITE_NOUN = /(?:网站|网页|website|web\s*page|html|site)/i;
+const SITE_NOUN = /(?:站点|网站|网页|website|web\s*page|html|site)/i;
+const SCHEDULE_INTENT =
+  /(?:定时任务|安排.{0,12}任务|提醒我|到时提醒|每(?:天|日|周|星期|月|小时)|\bschedul(?:e|ed|ing)\b|\bremind me\b|\b(?:daily|weekly|monthly|hourly)\b)/i;
 
 const PAPER_VERB = /(?:找|搜索|查找|检索|查|阅读|读|推荐|search|find|look\s+up|read|recommend)/i;
 const PAPER_NOUN = /(?:论文|文献|paper|literature|arxiv)/i;
@@ -169,10 +166,9 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
     'get_ui_contract',
     'patch_intelligent_ui',
     'image_search',
-    'workspace_agent',
-    'initialize_workspace',
     'create_document',
     'create_site',
+    'schedule_task',
     'arxiv_search',
   ]);
   const enable = (...names: string[]) => names.forEach((name) => deferred.delete(name));
@@ -196,11 +192,9 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
     );
   if (needsCodeExecution) enable('code_interpreter');
   if (IMAGE_VERB.test(intent) && IMAGE_NOUN.test(intent)) enable('image_search');
-  if (!definitional && WORKSPACE_ACTION.test(intent) && WORKSPACE_OBJECT.test(intent)) {
-    enable('workspace_agent', 'initialize_workspace');
-  }
   if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable('create_document');
   if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable('create_site');
+  if (!definitional && SCHEDULE_INTENT.test(intent)) enable('schedule_task');
   if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable('arxiv_search');
   return deferred;
 }

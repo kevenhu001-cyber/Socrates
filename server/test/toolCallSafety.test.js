@@ -285,7 +285,6 @@ test('repairToolArguments works without a schema', () => {
 
 const REGISTRY_NAMES = [
   'code_interpreter',
-  'workspace_agent',
   'render_intelligent_ui',
   'web_search',
   'web_fetch',
@@ -331,9 +330,9 @@ test('resolveToolName maps documented synonyms onto canonical tools', () => {
   }
 });
 
-test('resolveToolName never aliases generic shell names onto workspace_agent', () => {
+test('resolveToolName never aliases generic shell names onto a real executor', () => {
   /* bash/shell/terminal are the names a model hallucinates when it wants a
-     direct shell; routing that guess to a real host-side agent turns a
+     direct shell; routing that guess to a real host-side executor turns a
      benign typo into an execution. They must surface as unknown_tool. */
   for (const requested of [
     'bash',

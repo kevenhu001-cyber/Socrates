@@ -49,18 +49,6 @@ test('canonical examples satisfy their own schemas without repair', () => {
     ['web_search', WEB_SEARCH_TOOL.function.parameters],
     ['web_fetch', WEB_FETCH_TOOL.function.parameters],
     [
-      'initialize_workspace',
-      {
-        type: 'object',
-        properties: {
-          max_memory_mb: { type: 'integer', minimum: 64, maximum: 4096 },
-          max_disk_mb: { type: 'integer', minimum: 16, maximum: 8192 },
-          reset: { type: 'boolean' },
-        },
-        additionalProperties: false,
-      },
-    ],
-    [
       'create_site',
       {
         type: 'object',

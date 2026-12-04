@@ -95,7 +95,7 @@ export function createToolResultArchive() {
           ? Math.min(12000, Math.floor(configured))
           : 2500;
       const budget =
-        toolName === 'code_interpreter' || toolName === 'workspace_agent' || opts.failed
+        toolName === 'code_interpreter' || opts.failed
           ? Math.max(base, 4000)
           : base;
       if (estimateContextTokens(raw) <= budget) return raw;

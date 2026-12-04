@@ -79,6 +79,7 @@ export function createBuildMessageContent({
       name: attachment.name,
       mime: attachment.mime,
       fileId: attachment.fileId,
+      libraryReference: attachment.libraryReference,
       /* Durable files render from storage. Persist inline bytes only when
          upload failed and the image is the only usable copy this turn. */
       dataUrl: attachment.fileId ? undefined : attachment.dataUrl,

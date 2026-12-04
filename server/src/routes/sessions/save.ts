@@ -16,13 +16,7 @@ import { sanitizePlainText, sanitizeStoredHtml } from '../../lib/sanitize.js';
 import { getSessionLimit } from '../../lib/tiers.js';
 import { isUuid } from '../../lib/validate.js';
 import { indexMessageChunks } from '../../services/embeddings/chunkIndex.js';
-import { ensureSessionWorkspaceForSession } from '../../services/tools/agentRuntime.js';
 import { md5Hex, SessionPayloadSchema, sanitizeSessionPayload } from './payload.js';
-
-/* see the save handler. Bounded so a long-lived
-   process cannot grow it without limit. */
-const WORKSPACE_ENSURE_MEMO_MAX = 5_000;
-const _workspaceEnsured = new Set<string>();
 
 /** Create or upsert one session graph. */
 export async function saveSession(
@@ -517,26 +511,24 @@ export async function saveSession(
            ORDER is unaffected — the client already sends
            createdAt = base + index, so ordering was and remains
            index-ordered. */
-          const upsertRows = dedupedRows.filter(
-            (r) => {
-              if (r.clientId == null) return true;
-              if (priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || '')) return true;
-              return (
-                priorMessageMetadata.get(r.clientId) !==
-                JSON.stringify([
-                  r.role,
-                  r.content,
-                  r.html,
-                  r.type,
-                  r.sources,
-                  r.reasoningContent,
-                  r.turnRuntime,
-                  r.attachments,
-                  r.toolCalls,
-                ])
-              );
-            },
-          );
+          const upsertRows = dedupedRows.filter((r) => {
+            if (r.clientId == null) return true;
+            if (priorRawTextHashes.get(r.clientId) !== md5Hex(r.rawText || '')) return true;
+            return (
+              priorMessageMetadata.get(r.clientId) !==
+              JSON.stringify([
+                r.role,
+                r.content,
+                r.html,
+                r.type,
+                r.sources,
+                r.reasoningContent,
+                r.turnRuntime,
+                r.attachments,
+                r.toolCalls,
+              ])
+            );
+          });
           /* RETURNING covers both new inserts and
            conflict updates, so a re-save of an existing session
            re-indexes in place. The sessionChunks index is written
@@ -567,7 +559,7 @@ export async function saveSession(
                 role: messages.role,
                 clientId: messages.clientId,
               });
-          /* Metadata-only updates reach RETURNING too. Re-index only new
+            /* Metadata-only updates reach RETURNING too. Re-index only new
            assistant messages or rows whose searchable rawText changed. */
             indexedRows = upserted.filter(
               (r) =>
@@ -590,6 +582,8 @@ export async function saveSession(
           for (const m of persistMsgs) {
             if (!Array.isArray(m.attachments)) continue;
             for (const a of m.attachments) {
+              // Selecting an existing library file does not transfer its lifecycle to this chat.
+              if (a?.libraryReference) continue;
               const fid =
                 a && typeof a === 'object' && typeof a.fileId === 'string' ? a.fileId.trim() : '';
               if (fid && isUuid(fid)) referencedFileIds.add(fid);
@@ -631,45 +625,6 @@ export async function saveSession(
         return txResult;
       });
 
-    /* Workspace creation is intentionally after the session transaction: a
-     * slow filesystem or a concurrent save must never hold the sessions row
-     * lock. It is safe to retry here, and the agent-run path repeats the same
-     * idempotent ensure before starting Codex.
-     *
-     * this ran on EVERY save. For a session that
-     * already has a workspace, getOrCreateWorkspace is a SELECT plus an
-     * UPDATE that only touches lastUsedAt/updatedAt/status, followed by a
-     * blocking mkdirSync — two more round-trips and a synchronous filesystem
-     * call, on the response path of a request the user is waiting on. The
-     * folder only has to exist before the first agent turn, and the run path
-     * calls getOrCreateWorkspace itself, so remembering that we already did it
-     * is safe and self-repairing: if the row or directory is removed
-     * underneath us, the next agent run recreates it.
-     *
-     * The id is recorded BEFORE the await so two concurrent saves cannot both
-     * miss and stampede the same ensure. Session ids are server-minted UUIDs
-     * and never reused, so a stale entry cannot outlive its session in a way
-     * that matters; the bound below keeps the set from growing without limit. */
-    if (sessionId.session?.id && !_workspaceEnsured.has(sessionId.session.id)) {
-      _workspaceEnsured.add(sessionId.session.id);
-      if (_workspaceEnsured.size > WORKSPACE_ENSURE_MEMO_MAX) {
-        const oldest = _workspaceEnsured.values().next();
-        if (!oldest.done) _workspaceEnsured.delete(oldest.value);
-      }
-      try {
-        await ensureSessionWorkspaceForSession(
-          req.userId!,
-          sessionId.session.id,
-          sessionId.session.projectId || null,
-        );
-      } catch (workspaceErr) {
-        /* Let a later save retry rather than pinning the failure. */
-        _workspaceEnsured.delete(sessionId.session.id);
-        console.warn(
-          `[sessions] workspace initialization deferred for ${sessionId.session.id}: ${(workspaceErr as Error).message}`,
-        );
-      }
-    }
     /* the client just POSTed this row, so echoing the
        whole record back was pure waste: kbNodes / mistakes / teachingPlan /
        boundariesHistory / examData are large JSONB blobs (hundreds of KB on

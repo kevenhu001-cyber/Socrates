@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { focusComposer, setComposerMarkdown } from '../../composer/controller.ts';
+import { toggleAppMode } from '../../app/lifecycle/mode.ts';
 import { dispatchExtension } from '../../extensions/index.ts';
 import { closeDetailSurface, openDetailSurface } from '../detailSurface/controller.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
@@ -90,7 +91,6 @@ function useCreationEditor(
 ) {
   const [editor, setEditor] = useState<CreationEditor>(null);
   const [draft, setDraft] = useState<EditorDraft>(emptyEditorDraft);
-  const [generatingSite, setGeneratingSite] = useState(false);
 
   function setDraftField(field: EditorField, value: string) {
     if (field === 'visibility') {
@@ -124,23 +124,6 @@ function useCreationEditor(
       closeLabel: currentCopy().cancel,
       content: frame,
     });
-  }
-
-  async function generateSite() {
-    const prompt = draft.prompt.trim();
-    if (!prompt) return;
-    setGeneratingSite(true);
-    try {
-      const result = await api<{ source?: string }>('/api/creations/sites/generate', {
-        method: 'POST',
-        body: { prompt },
-      });
-      setDraft((previous) => ({ ...previous, source: result.source || '' }));
-    } catch (cause) {
-      notice((cause as Error)?.message || currentCopy().error);
-    } finally {
-      setGeneratingSite(false);
-    }
   }
 
   async function publishSite(saved: CreationItem) {
@@ -200,13 +183,11 @@ function useCreationEditor(
   return {
     editor,
     draft,
-    generatingSite,
     setDraftField,
     openEditor,
     closeEditor,
     previewSite,
     previewDraft: () => previewSite(draft.source, currentCopy().preview),
-    generateSite,
     submitEditor,
   };
 }
@@ -284,13 +265,11 @@ export function useCreationSurfaceController(
   const {
     editor,
     draft,
-    generatingSite,
     setDraftField,
     openEditor,
     closeEditor,
     previewSite,
     previewDraft,
-    generateSite,
     submitEditor,
   } = useCreationEditor(name, load, setBusy);
 
@@ -300,8 +279,10 @@ export function useCreationSurfaceController(
       return;
     }
     if (name === 'sites') {
-      const didReset = await getLegacyActions().navigation.resetApp();
-      if (didReset !== false) dispatchExtension('createSite');
+      if (!(await getLegacyActions().navigation.startNewChat())) return;
+      await toggleAppMode('chat');
+      setComposerMarkdown('topic', currentCopy().siteStarter);
+      dispatchExtension('createSite');
       return;
     }
     openEditor('assistants', null);
@@ -350,7 +331,6 @@ export function useCreationSurfaceController(
     editor,
     draft,
     busy,
-    generatingSite,
     query,
     setQuery,
     ...preferences,
@@ -359,7 +339,6 @@ export function useCreationSurfaceController(
     closeEditor,
     handleAction,
     load,
-    generateSite,
     submitImageForm: (event: SyntheticEvent<HTMLFormElement>) => {
       event.preventDefault();
       void submitImage();

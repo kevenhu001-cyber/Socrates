@@ -33,11 +33,11 @@ export function ScheduledEmptyState({ searching, scope, onCreate }: ScheduledEmp
       title={scheduledText('scheduled.empty', 'Let Socrates follow up')}
       description={scheduledText(
         'scheduled.emptyDesc',
-        'Create a reminder, recurring briefing, or monitoring task.',
+        'Describe a reminder or recurring task in chat.',
       )}
       action={
         <Button type="button" onClick={onCreate}>
-          {scheduledText('scheduled.createTask', 'Create task')}
+          {scheduledText('scheduled.createInChat', 'Schedule in chat')}
         </Button>
       }
     />

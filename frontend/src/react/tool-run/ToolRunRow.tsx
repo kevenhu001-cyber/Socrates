@@ -14,36 +14,18 @@ import { Icon } from '../icons/Icon';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
-import { ToolRunAgentSteps } from './ToolRunAgentSteps';
-import { ToolRunApproval } from './ToolRunApproval';
 import { ToolRunDetail } from './ToolRunDetail';
 import { publicToolDetailOf } from './publicToolDetail';
 import { useToolRunDisclosure } from './ToolRunDisclosure';
-import {
-  agentRunStateOf,
-  runStartedAt,
-  toolRunView,
-  type ToolCallRecord,
-  type ToolRunView,
-} from './toolRunModel';
+import { toolRunView, type ToolCallRecord, type ToolRunView } from './toolRunModel';
 
 interface ToolRunRowProps {
   call: ToolCallRecord;
-  messageId?: string;
-  readOnly?: boolean;
   live: boolean;
-  /** Approvals have their own visible surface outside the activity. */
-  approvalOutside?: boolean;
 }
 
 /** The same sentence-safe position owns the trigger, its detail and its actions. */
-export const ToolRunRow = memo(function ToolRunRow({
-  call,
-  messageId,
-  readOnly,
-  live,
-  approvalOutside,
-}: ToolRunRowProps) {
+export const ToolRunRow = memo(function ToolRunRow({ call, live }: ToolRunRowProps) {
   useLocaleRefresh();
   const view = toolRunView(call);
   const disclosure = useToolRunDisclosure(view.id);
@@ -120,25 +102,9 @@ export const ToolRunRow = memo(function ToolRunRow({
         {disclosure.open && expandable ? (
           <div id={detailId} className="tool-run-detail-body" data-testid="tool-detail">
             <ToolRunDetail detail={detail} />
-            {view.agentRun ? (
-              <ToolRunAgentSteps
-                run={view.agentRun}
-                live={running}
-                state={view.state === 'awaiting' ? 'awaiting' : agentRunStateOf(view.state)}
-                startedAt={runStartedAt(call)}
-              />
-            ) : null}
           </div>
         ) : null}
       </WebUiTheme>
-      {view.approval && !approvalOutside ? (
-        <ToolRunApproval
-          view={view.approval}
-          messageId={messageId ?? ''}
-          toolCallId={view.id}
-          readOnly={readOnly}
-        />
-      ) : null}
     </div>
   );
 });

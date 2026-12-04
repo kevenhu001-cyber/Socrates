@@ -144,21 +144,6 @@ test('mount gate accepts paragraph starts that no sentence test would', () => {
   assert.equal(isRowMountableAt('我先查一下相关资料', 2), false);
 });
 
-test('approval rows mount immediately even mid-paragraph', () => {
-  const calls = [
-    call({
-      id: 's',
-      textOffset: '我先查一下'.length,
-      approval: { approvalId: 'ap1', runId: 'r1', status: 'pending' },
-    }),
-  ];
-  const layout = buildTurnLayout('我先查一下相关资料', calls, {
-    inlineThink: true,
-    deferOpenParagraph: true,
-  });
-  assert.ok(layout.some((s) => s.kind === 'group' || s.kind === 'tool'));
-});
-
 test('finalized layout mounts every row (nothing starves)', () => {
   const calls = [
     call({ id: 's', textOffset: 2, output: 'ok', durationMs: 1 }),

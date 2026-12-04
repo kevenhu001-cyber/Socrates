@@ -50,7 +50,6 @@ interface ToolResultRuntimeOptions<
   setRun: (entry: TEntry, phase: string, patch?: Partial<ToolRun>) => ToolRun | null;
 
   notifyToolRun: (message: TMessage | null) => void;
-  translate: (key: string, fallback: string) => string;
 }
 
 /** Own terminal-result idempotency, field mapping and snapshot publication. */
@@ -101,15 +100,15 @@ export function createToolResultRuntime<
 
     if (result.executionId && !entry.executionId) entry.executionId = result.executionId;
     flushPendingProgress(entry);
-    const projection = projectToolResult(result, entry.name, options.translate, entry.artifacts);
+    const projection = projectToolResult(result, entry.name, entry.artifacts);
     options.setRun(entry, projection.runPhase, {
       endedAt: Date.now(),
       durationMs: result.durationMs || 0,
     });
     Object.assign(entry, projection.entryPatch);
-    /* Awaiting approval remains active; other results are latched before
-       publishing so the frozen snapshot contains the terminal transition. */
-    if (!projection.awaitingApproval) entry._toolResultApplied = true;
+    /* Latched before publishing so the frozen snapshot contains the terminal
+       transition. */
+    entry._toolResultApplied = true;
 
     options.notifyToolRun(message);
   }

@@ -12,10 +12,6 @@
    - `toolTurnPolicy.ts`：跨轮次工具调用状态、参数哈希与重复执行拦截策略。
 3. **调度与并发控制**：
    - `toolScheduler.ts`：多工具调用调度器，负责区分可并发执行的工具与须串行执行的注册敏感工具。
-4. **工作区智能体运行态**：
-   - `agentRuntime.ts`：持久化 Agent 任务生命周期（Run/Event/Approval/Workspace 状态机与恢复逻辑）。
-   - `agentStepProjection.ts`：将智能体内部执行步骤映射为结构化、可阅读的统一事件流。
-   - `piAgent.ts`：底层智能体子进程调度与事件流封装。
 
 ## 导入规范
 

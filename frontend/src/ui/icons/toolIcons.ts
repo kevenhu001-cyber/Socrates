@@ -99,15 +99,6 @@ export const STROKE_ICONS: Record<string, string> = {
   arrowDown: interfaceIcon('arrowDown'),
 };
 
-export function agentStepIcon(kind: string): string {
-  if (kind === 'file_change') return STROKE_ICONS.fileChange;
-  if (kind === 'read') return STROKE_ICONS.read;
-  if (kind === 'search') return STROKE_ICONS.search;
-  if (kind === 'mcp') return STROKE_ICONS.mcp;
-  if (kind === 'plan') return STROKE_ICONS.plan;
-  return STROKE_ICONS.command;
-}
-
 const CONNECTOR_NAMES = new Set([
   'oc_github',
   'oc_gmail',
@@ -134,8 +125,6 @@ const TOOL_ICONS = new Map<string, string>([
   ['code_interpreter', STROKE_ICONS.code],
   ['Code', STROKE_ICONS.code],
   ['create_document', STROKE_ICONS.plan],
-  ['workspace_agent', STROKE_ICONS.agent],
-  ['initialize_workspace', STROKE_ICONS.agent],
   ['github_list_repos', STROKE_ICONS.repo],
   ['gitee_list_repos', STROKE_ICONS.repo],
   ['Read', STROKE_ICONS.read],

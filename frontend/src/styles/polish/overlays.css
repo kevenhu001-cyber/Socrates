@@ -676,11 +676,11 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 @keyframes ui-overlay-in {
   from {
     opacity: 0;
-    transform: scale(var(--ui-overlay-enter-scale));
+    transform: translateY(var(--ui-overlay-enter-y, 0px)) scale(var(--ui-overlay-enter-scale));
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { FileIcon } from './FileIcon';
+import { i18n } from '../../ui/legacyI18n.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 
 export interface FileCardProps {
@@ -124,6 +125,7 @@ function FileCardBody({
   description: string;
   onRemove?: () => void;
 }) {
+  const removeLabel = i18n('chat.attach.remove.aria', 'Remove attachment');
   return (
     <>
       {draft ? (
@@ -144,8 +146,8 @@ function FileCardBody({
         <Button
           variant="plain"
           className="file-card-remove"
-          aria-label="Delete attachment"
-          title="Delete attachment"
+          aria-label={removeLabel}
+          title={removeLabel}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

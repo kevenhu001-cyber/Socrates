@@ -68,8 +68,6 @@ test.beforeEach(async ({ page }) => {
         url: item.visibility === 'private' ? null : '/s/test-token',
       });
     }
-    if (path === '/api/creations/sites/generate')
-      return respond({ source: '<html><h1>Generated course</h1></html>' });
     return respond({ code: 'NOT_FOUND' }, 404);
   });
   await gotoAndSettle(page, '/');
@@ -98,7 +96,18 @@ test('assistant can be created and started from More', async ({ page }) => {
   await expect(page.locator('#composerRoot')).toContainText('Help me with algebra');
 });
 
-test('Create site returns to chat and activates create-site mode', async ({ page }) => {
+test('Sites and scheduled tasks start with editable chat drafts', async ({ page }) => {
+  const creationRequests = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      /\/api\/(?:v2\/)?(?:creations\/(?:items\/sites|sites\/generate)|scheduled-tasks|chat\/stream)(?:\?|$)/.test(
+        request.url(),
+      )
+    ) {
+      creationRequests.push(request.url());
+    }
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('#navProjects').click();
@@ -111,12 +120,31 @@ test('Create site returns to chat and activates create-site mode', async ({ page
   await expect(sitesTitle).toBeVisible();
   const sitesHeading = await sitesTitle.boundingBox();
   expect(sitesHeading?.x).toBeCloseTo(projectsHeading?.x, 0);
-  expect(sitesHeading?.y).toBeCloseTo(projectsHeading?.y, 0);
-  await page.getByRole('button', { name: 'Create site' }).click();
+  await expect(sitesTitle).toBeInViewport();
+  const buildInChat = page.locator('.creation-sites-new');
+  await expect(buildInChat).toHaveAccessibleName('Build in chat');
+  await buildInChat.click();
   await expect(page.locator('#sitesPanel')).toBeHidden();
   await expect(page.locator('#topicSetup')).toBeVisible();
   await expect(page.locator('#composerRoot [data-extension-key="createSite"]')).toBeVisible();
+  await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
+    'Help me build a website:',
+  );
   await expect(page.locator('.creation-editor[data-editor="sites"]')).toHaveCount(0);
+
+  await page.locator('#navScheduled').click();
+  await page.getByRole('button', { name: 'Schedule in chat' }).click();
+  await expect(page.locator('#topicSetup')).toBeVisible();
+  await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
+    'Help me schedule a task:',
+  );
+  await page.locator('#navScheduled').click();
+  await page.getByRole('button', { name: /Daily briefing/ }).click();
+  await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
+    'Schedule a brief daily planning prompt based on the goals I provide.',
+  );
+  await expect(page.locator('#taskForm')).toBeHidden();
+  expect(creationRequests).toEqual([]);
 });
 
 test('image gallery supports generation and editing', async ({ page }) => {

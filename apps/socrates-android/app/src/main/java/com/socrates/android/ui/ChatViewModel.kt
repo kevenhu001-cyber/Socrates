@@ -248,10 +248,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = e.message ?: "无法加载会话") } }
         }
     }
-    fun newChat() {
-        if (_state.value.streaming) { error("请先停止当前回复，再开启新对话。"); return }
+    fun newChat(starter: String = ""): Boolean {
+        if (_state.value.streaming) { error("请先停止当前回复，再开启新对话。"); return false }
         loadEpoch++
-        _state.update { ChatWorkspace.open(it) }
+        _state.update { ChatWorkspace.open(it, starter = starter) }
+        return true
     }
     fun startBoundChat(id: String, title: String, assistant: Boolean = false, source: String? = null): Boolean {
         if (_state.value.streaming) { error("请先停止当前回复，再切换工作区。"); return false }

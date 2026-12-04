@@ -178,16 +178,6 @@ export interface LegacyRender {
   renderAssistantProgressive?(rawText: string, opts?: { complete?: boolean }): string;
 }
 
-/**
- * Live-turn controls that a declarative render needs to hand back to the
- * streaming pipeline: retrying a turn that failed before its first token,
- * and answering a tool-approval request the run is blocked on.
- */
-export interface LegacyLiveTurn {
-  /** Null when the turn's runtime is gone (page reload, or already decided). */
-  decideApproval(messageId: string, toolCallId: string, decision: string): void | Promise<void>;
-}
-
 export interface LegacyActions {
   messages: LegacyMessages;
   navigation: LegacyNavigation;
@@ -199,7 +189,6 @@ export interface LegacyActions {
   profile: LegacyProfile;
   postRender: LegacyPostRender;
   render: LegacyRender;
-  liveTurn?: LegacyLiveTurn;
 }
 
 export type LegacyDomain = keyof LegacyActions;

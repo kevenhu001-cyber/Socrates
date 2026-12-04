@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appRouteFixture } from './_appRouteFixture.js';
+import { randomUUID } from 'node:crypto';
+import { sessions } from '../src/db/schema/index.js';
+import { executeScheduleTask } from '../src/routes/chat/pipeline/executors/scheduleTask.js';
 
 const f = appRouteFixture();
 const base = '/api/scheduled-tasks';
@@ -169,5 +172,41 @@ test('delete is owner-scoped and removes the task from subsequent lists', async 
     (await f.request(`${base}/${otherTaskId}`, { as: f.other, method: 'DELETE' })).status,
     204,
   );
+  assert.deepEqual((await f.request(base, { as: f.other })).body.tasks, []);
+});
+
+test('the chat tool persists a recurring task once and exposes it in the directory', async () => {
+  const [session] = await f.db.insert(sessions).values({ userId: f.owner.id }).returning();
+  const ctx = {
+    req: { userId: f.owner.id },
+    turnId: randomUUID(),
+    sessionIdFromQuery: session.id,
+    projectIdFromBody: null,
+    emitter: { event() {} },
+  };
+  const call = { id: 'schedule-1' };
+  const args = {
+    title: 'Daily notes',
+    prompt: 'Remind me to review my notes.',
+    frequency: 'daily',
+    nextRunAt: new Date(Date.now() + 3_600_000).toISOString(),
+  };
+  const missingOffset = await executeScheduleTask(
+    { ...args, nextRunAt: args.nextRunAt.slice(0, -1) },
+    call,
+    ctx,
+    {},
+  );
+  assert.equal(missingOffset.result.status, 'failed');
+  const first = await executeScheduleTask(args, call, ctx, {});
+  const replay = await executeScheduleTask(args, call, ctx, {});
+  assert.equal(first.result.status, 'completed');
+  assert.equal(replay.result.output, first.result.output);
+  const tasks = (await f.request(base)).body.tasks;
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].id, JSON.parse(first.result.output).id);
+  assert.equal(tasks[0].sessionId, session.id);
+  assert.equal(tasks[0].frequency, 'daily');
+  assert.equal(new Date(tasks[0].nextRunAt).toISOString(), args.nextRunAt);
   assert.deepEqual((await f.request(base, { as: f.other })).body.tasks, []);
 });

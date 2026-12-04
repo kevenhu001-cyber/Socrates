@@ -26,11 +26,8 @@ interface StreamingTurnController {
   recordToolUse(call: unknown): void;
   recordTurnEvent?(event: unknown): void;
   recordToolResult(data: unknown): void;
-  recordToolApproval?(data: unknown): void;
   recordToolProgress?(data: unknown): void;
   recordExecutionStart?(data: unknown): void;
-  recordAgentStep?(data: unknown): void;
-  recordAgentPlan?(data: unknown): void;
   finish(): void;
   /** Finalize the bubble as an error: clears the live spinner and the elapsed
    *  timer, keeps the partial text, and renders a Retry affordance. */
@@ -240,24 +237,12 @@ const turnEventAppliers: Record<string, TurnEventApplier> = {
     ctl.recordToolResult(data);
     return false;
   },
-  tool_approval: (data, { ctl }) => {
-    if (typeof ctl.recordToolApproval === 'function') ctl.recordToolApproval(data);
-    return false;
-  },
   tool_progress: (data, { ctl }) => {
     ctl.recordToolProgress?.(data);
     return false;
   },
   execution_start: (data, { ctl }) => {
     ctl.recordExecutionStart?.(data);
-    return false;
-  },
-  agent_step: (data, { ctl }) => {
-    ctl.recordAgentStep?.(data);
-    return false;
-  },
-  agent_plan: (data, { ctl }) => {
-    ctl.recordAgentPlan?.(data);
     return false;
   },
   turn_done: completeRecoveredTurn,

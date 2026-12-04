@@ -1212,11 +1212,16 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
     min-width: 0;
     max-width: 100%;
   }
-  .settings-page :is(.settings-choice--segmented, .settings-choice--color, .settings-choice:has(textarea)) > [data-settings-row-control] {
+  .settings-page
+    :is(.settings-choice--segmented, .settings-choice--color, .settings-choice:has(textarea))
+    > [data-settings-row-control] {
     width: 100%;
     flex-wrap: wrap;
   }
-  .settings-page .settings-choice--segmented > [data-settings-row-control] [data-slot='toggle-group'] {
+  .settings-page
+    .settings-choice--segmented
+    > [data-settings-row-control]
+    [data-slot='toggle-group'] {
     max-width: 100%;
     height: auto;
     min-height: var(--ui-control-desktop);

@@ -8,6 +8,7 @@ import { READ_ATTACHMENT_TOOL } from '../embeddings/attachmentReader.js';
 import { SAVE_MEMORY_TOOL } from '../memoryTool.js';
 import { DOCUMENT_TOOL } from '../core/planning.js';
 import { CREATE_SITE_TOOL } from '../siteCreation.js';
+import { SCHEDULE_TASK_TOOL } from '../core/scheduledTaskCreation.js';
 import {
   ARXIV_TOOL,
   CONNECTOR_TOOL_NAMES,
@@ -25,8 +26,6 @@ import {
   GET_CONNECTOR_SPEC_TOOL,
   SEARCH_CONNECTORS_TOOL,
 } from '../integrations/connectorDiscovery.js';
-import { INITIALIZE_WORKSPACE_TOOL, WORKSPACE_AGENT_TOOL } from './agentRuntime.js';
-import { PI_AGENT_ENABLED } from './piAgent.js';
 
 /** The model-facing capability registry. Route-specific executors retain
  * their streaming/session semantics while availability is defined once.
@@ -73,25 +72,6 @@ export function createToolRegistry({
       enabled: Boolean(codeInterpreterToolDef),
       pure: false,
       sessionSerial: 'code',
-    },
-    /* The workspace agent runs on the Pi coding-agent CLI (read / bash /
-       edit / write) inside the server-owned conversation workspace. It is
-       feature-flagged so Chat can fall back to native tools when Pi is not
-       installed on the host. initialize_workspace shares its lane: a reset
-       must not overlap an in-flight agent run. */
-    {
-      name: 'workspace_agent',
-      modelDefinition: WORKSPACE_AGENT_TOOL,
-      enabled: PI_AGENT_ENABLED,
-      pure: false,
-      sessionSerial: 'workspace',
-    },
-    {
-      name: 'initialize_workspace',
-      modelDefinition: INITIALIZE_WORKSPACE_TOOL,
-      enabled: PI_AGENT_ENABLED,
-      pure: false,
-      sessionSerial: 'workspace',
     },
     /* Tutor and Chat share the same native capability surface. Pedagogical
        search restraint belongs in the Tutor system policy; hiding the schema
@@ -186,6 +166,13 @@ export function createToolRegistry({
       enabled: true,
       pure: false,
       sessionSerial: false,
+    },
+    {
+      name: 'schedule_task',
+      modelDefinition: SCHEDULE_TASK_TOOL,
+      enabled: true,
+      pure: false,
+      sessionSerial: 'scheduled-tasks',
     },
 
     /* Connected-app discovery. The model sees these two small tools instead

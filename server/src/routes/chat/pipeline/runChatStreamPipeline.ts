@@ -219,6 +219,26 @@ async function executeChatStreamPipeline(
       // Detached mode: keep the run alive, drop only the socket feed.
       sseDetached = true;
       checkpointTurn();
+      /* A reload may have lost its pending-turn pointer (another tab, private
+         mode, storage quota); mirroring the partial answer onto the session is
+         the only copy that survives without chat_turns. The completion and
+         stop paths clear it again. */
+      if (
+        !streamCompleted &&
+        sessionIdFromQuery &&
+        (toolState.fullText || toolState.fullReasoning)
+      ) {
+        getDb()
+          .update(sessions)
+          .set({
+            streamingText: toolState.fullText || null,
+            streamingReasoning: toolState.fullReasoning || null,
+          })
+          .where(and(eq(sessions.id, sessionIdFromQuery), eq(sessions.userId, req.userId!)))
+          .catch((err) =>
+            console.error('[chat/stream] save detached streaming text failed:', err.message),
+          );
+      }
       return;
     }
     if (!abortController.signal.aborted) {
@@ -312,9 +332,6 @@ async function executeChatStreamPipeline(
         name === 'turn_event' ||
         name === 'tool_use' ||
         name === 'tool_result' ||
-        name === 'tool_approval' ||
-        name === 'agent_step' ||
-        name === 'agent_plan' ||
         name === 'execution_start' ||
         name === 'error'
       ) {

@@ -36,7 +36,6 @@ export const TURN = Object.freeze({
   error: '[data-testid="tool-error"]',
   errorMessage: '[data-testid="tool-error-message"]',
   errorRetry: '[data-testid="tool-error-retry"]',
-  approval: '[data-testid="tool-approval"]',
 });
 
 function resolvePage(scope) {

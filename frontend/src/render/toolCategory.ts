@@ -55,8 +55,6 @@ const TOOL_CATEGORIES = new Map<string, string>([
   ['render_intelligent_ui', 'visual'],
   ['patch_intelligent_ui', 'visual'],
   ['create_document', 'plan'],
-  ['workspace_agent', 'agent'],
-  ['initialize_workspace', 'agent'],
   ...Array.from(READ_TOOLS, (name) => [name, 'read'] as const),
   ...Array.from(WRITE_TOOLS, (name) => [name, 'write'] as const),
   ['save_memory', 'memory'],

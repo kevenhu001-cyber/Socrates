@@ -74,29 +74,12 @@ class TaskExecutionRepository(private val request: (String, String, JSONObject?)
             runCount = task.optInt("runCount", 0).coerceAtLeast(0),
             sessionId = reference(task, "sessionId"), runId = reference(task, "lastRunId"),
         )
-        val runId = snapshot.runId ?: return snapshot
-        return try {
-            val envelope = request("GET", "agent-runs/$runId", null)
-            val run = envelope.optJSONObject("run") ?: error("服务器未返回运行详情，请刷新重试。")
-            check(run.opt("id") == runId) { "服务器返回的运行记录不匹配，请刷新重试。" }
-            val artifacts = envelope.optJSONArray("artifacts")
-            val items = (0 until (artifacts?.length() ?: 0)).mapNotNull { index ->
-                val artifact = artifacts?.optJSONObject(index) ?: return@mapNotNull null
-                val id = text(artifact, "id")
-                if (!validId(id)) return@mapNotNull null
-                TaskRunArtifact(id, text(artifact, "name"), text(artifact, "type"))
-            }.distinctBy { it.id }
-            snapshot.copy(run = TaskRunDetail(runId, text(run, "status"), text(run, "task"),
-                text(run, "summary"), text(run, "error"), text(run, "startedAt"),
-                text(run, "completedAt"), items))
-        } catch (e: CancellationException) { throw e
-        } catch (e: Exception) {
-            if ((e as? ApiException)?.statusCode == 401) throw e
-            // Retain the task's real session link when an independent run has disappeared.
-            snapshot.copy(runError = if ((e as? ApiException)?.statusCode == 404)
-                "最近运行记录已删除或不可访问；仍可查看任务的关联会话。"
-                else e.message ?: "运行详情加载失败，请刷新重试。")
-        }
+        if (snapshot.runId == null) return snapshot
+        /* The workspace-agent run endpoint was retired with the agent. Keep
+           the task's real session link and say so instead of calling it. */
+        return snapshot.copy(
+            runError = "该任务关联的运行记录来自已下线的工作区智能体，无法再读取；仍可查看任务的关联会话。",
+        )
     }
 }
 

@@ -36,7 +36,6 @@ export interface TurnActivitySurfaceProps {
   activeTool?: ToolCallRecord;
   calls: ReadonlyArray<ToolCallRecord>;
   messageId: string;
-  readOnly?: boolean;
 }
 
 function SummaryStep({ step }: { step: ThinkingStep }) {
@@ -92,13 +91,8 @@ function activityLabel(
 }
 
 /** Render short bursts as individual rows and fold only large, settled runs.
- * Failed, active, approval and agent-run entries stay independently visible. */
-function toolActivityRows(
-  calls: ReadonlyArray<ToolCallRecord>,
-  messageId: string,
-  readOnly: boolean | undefined,
-  live: boolean,
-): ReactElement[] {
+ * Failed and active entries stay independently visible. */
+function toolActivityRows(calls: ReadonlyArray<ToolCallRecord>, live: boolean): ReactElement[] {
   const rows: ReactElement[] = [];
   let completedBurst: ToolCallRecord[] = [];
 
@@ -109,46 +103,25 @@ function toolActivityRows(
         <ToolRunGroupRow
           key={`tool-group-${completedBurst[0].id}`}
           calls={completedBurst}
-          messageId={messageId}
-          readOnly={readOnly}
           live={live}
         />,
       );
     } else {
       for (const call of completedBurst) {
-        rows.push(
-          <ToolRunRow
-            key={`tool-${call.id}`}
-            call={call}
-            messageId={messageId}
-            readOnly={readOnly}
-            live={live}
-            approvalOutside
-          />,
-        );
+        rows.push(<ToolRunRow key={`tool-${call.id}`} call={call} live={live} />);
       }
     }
     completedBurst = [];
   };
 
   for (const call of calls) {
-    const view = toolRunView(call);
-    const canGroup = toolRunStateOf(call) === 'done' && !view.agentRun && !view.approval;
+    const canGroup = toolRunStateOf(call) === 'done';
     if (canGroup) {
       completedBurst.push(call);
       continue;
     }
     flushBurst();
-    rows.push(
-      <ToolRunRow
-        key={`tool-${call.id}`}
-        call={call}
-        messageId={messageId}
-        readOnly={readOnly}
-        live={live}
-        approvalOutside
-      />,
-    );
+    rows.push(<ToolRunRow key={`tool-${call.id}`} call={call} live={live} />);
   }
   flushBurst();
   return rows;
@@ -262,10 +235,9 @@ function useThoughtsSync(
 }
 
 /** One stable borderless activity trigger per assistant turn; opening reveals the
- * external Thoughts drawer (desktop) or sheet (mobile). Pending approvals
- * deliberately remain in the transcript, outside the activity log. */
+ * external Thoughts drawer (desktop) or sheet (mobile). */
 export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
-  const { activities, calls, activeTool, status, messageId, readOnly } = props;
+  const { activities, calls, activeTool, status, messageId } = props;
   const id = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const intentRef = useRef('');
@@ -333,11 +305,11 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         {timeline.flatMap((entry) =>
           entry.kind === 'step'
             ? [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />]
-            : toolActivityRows(entry.tools, messageId, readOnly, live),
+            : toolActivityRows(entry.tools, live),
         )}
       </>
     ),
-    [intent, timeline, messageId, readOnly, live, overviewTitle],
+    [intent, timeline, live, overviewTitle],
   );
   const timelineContent = useMemo(
     () => (

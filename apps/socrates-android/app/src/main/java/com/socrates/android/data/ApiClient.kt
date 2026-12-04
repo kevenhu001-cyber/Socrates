@@ -294,6 +294,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             })
         }
         val payload = JSONObject().put("sessionId", sessionId).put("mode", if (context?.optString("mode") == "tutor") "tutor" else "chat").put("messages", wireMessages).apply {
+            put("clientTimeZone", java.time.ZoneId.systemDefault().id)
             SessionActions.addReasoningEffort(this, context?.optString("reasoning_effort")?.takeIf { it.isNotBlank() })
             listOf("projectId", "assistantId").forEach { key -> (context?.opt(key) as? String)?.takeIf { it.isNotBlank() }?.let { put(key, it) } }
             context?.optJSONObject("clientTurn")?.let { put("clientTurn", JSONObject(it.toString())) }

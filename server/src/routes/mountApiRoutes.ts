@@ -35,7 +35,6 @@ import minimaxRouter from './providers/minimaxProxy.js';
 import mistakesRouter from './learning/mistakes.js';
 import knowledgeBoundaryRouter from './learning/knowledgeBoundary.js';
 import visionRouter from './media/vision.js';
-import agentRunsRouter from './workspace/agentRuns.js';
 import researchJobsRouter from './workspace/researchJobs.js';
 import executionRouter from './workspace/execution.js';
 import scheduledTasksRouter from './workspace/scheduledTasks.js';
@@ -74,7 +73,6 @@ export function mountDomainRoutes(app: Express): void {
   // Workspace & Agent
   app.use('/api/projects', projectRouter);
   app.use('/api/scheduled-tasks', scheduledTasksRouter);
-  app.use('/api/agent-runs', agentRunsRouter);
   app.use('/api/research-jobs', researchJobsRouter);
   app.use('/api/prompts', promptRouter);
   app.use('/api/notifications', notificationRouter);

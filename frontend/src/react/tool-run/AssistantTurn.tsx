@@ -7,7 +7,6 @@ import { TurnActivitySurface } from './TurnActivitySurface';
 import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  approvalViewOf,
   buildTurnLayout,
   groupOutputCalls,
   runStartedAt,
@@ -21,7 +20,6 @@ import { TurnStatus } from './TurnStatus.js';
 import { TurnSegmentContent } from './TurnSegmentContent';
 import { ToolRunAttachments } from './ToolRunAttachments';
 import { preloadIntelligentUiBlock } from '../intelligent-ui/LazyIntelligentUiBlock';
-import { ToolRunApproval } from './ToolRunApproval';
 import { useProseRenderer, useScaffoldTurnProse } from './proseRenderer';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { stripLegacyTerminalHtml } from './toolRunLegacyHtml';
@@ -33,7 +31,7 @@ export interface AssistantTurnProps {
    * carry rawText. It is rendered inside the same turn surface, never as a
    * second message-body renderer. */
   html?: string;
-  /** Share / replay: no Retry, no approval affordances. */
+  /** Share / replay: no Retry affordance. */
   readOnly?: boolean;
   /** Paint public prose with the streaming renderer and split the live tail. */
   live?: boolean;
@@ -320,20 +318,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           activeTool={activeTool}
           calls={calls}
           messageId={messageId}
-          readOnly={readOnly}
         />
-        {calls.map((call) => {
-          const approval = approvalViewOf(call);
-          return approval ? (
-            <ToolRunApproval
-              key={call.id}
-              view={approval}
-              messageId={messageId}
-              toolCallId={call.id}
-              readOnly={readOnly}
-            />
-          ) : null;
-        })}
         {legacyHtml ? (
           <div
             className="tool-run-prose is-settled"

@@ -1335,8 +1335,18 @@ test('mobile general preferences use one continuous settings group', async ({ pa
     const groupStyle = group ? getComputedStyle(group) : null;
     const last = group?.lastElementChild;
     return {
-      radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map((value) => Number.parseFloat(value)),
-      borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+      radii: [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ].map((value) => Number.parseFloat(value)),
+      borders: [
+        style.borderTopWidth,
+        style.borderRightWidth,
+        style.borderBottomWidth,
+        style.borderLeftWidth,
+      ],
       nestedBorder: groupStyle?.borderTopWidth,
       nestedRadius: groupStyle?.borderTopLeftRadius,
       overflow: element.scrollWidth - element.clientWidth,
@@ -1357,7 +1367,9 @@ test('narrow phone settings controls stay inside their shared row slots', async 
   const panel = page.locator('#settingsPage');
   await expect(panel).toBeVisible();
   await panel.locator('.settings-nav [data-section="display"]').click();
-  const controls = panel.locator('.settings-pane:visible .settings-choice--segmented > [data-settings-row-control]');
+  const controls = panel.locator(
+    '.settings-pane:visible .settings-choice--segmented > [data-settings-row-control]',
+  );
   await expect(controls).toHaveCount(2);
   for (const control of await controls.all()) {
     const geometry = await control.evaluate((element) => {

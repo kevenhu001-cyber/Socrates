@@ -48,18 +48,6 @@ export function publishActiveWorkflowFinish(ok: boolean): void {
   });
 }
 
-/* Codex runs use the same lightweight agent-run
- * bridge as Explore/Research. */
-export function publishWorkspaceAgentEvent(
-  runId: unknown,
-  stage: AgentRunEvent['stage'],
-  status: AgentRunEvent['status'],
-  extra?: Partial<AgentRunEvent> | null,
-): void {
-  if (!runId) return;
-  publishEvent({ runId: String(runId), workflow: 'agent', stage, status }, extra);
-}
-
 /** Fields the tool-callback adapter reads off stream frames. */
 export interface ToolCallFrame {
   id?: string;
@@ -67,26 +55,17 @@ export interface ToolCallFrame {
 }
 export interface ToolResultFrame {
   id?: string;
-  runId?: string;
   ok?: boolean;
   status?: string;
   error?: string;
 }
 export interface ToolProgressFrame {
-  runId?: string;
   phase?: string;
   event?: string;
 }
 export type TurnSummaryFrame = string | { summary?: unknown; phase?: string } | null | undefined;
 
-export interface ToolStreamCallbackOptions {
-  workspaceRunFinishedMessage?: string;
-}
-
-export function toolCallbacksForStream(
-  ctl: StreamingTurnController,
-  options: ToolStreamCallbackOptions = {},
-) {
+export function toolCallbacksForStream(ctl: StreamingTurnController) {
   return {
     onToolUse(calls: unknown): void {
       if (!Array.isArray(calls)) return;
@@ -104,21 +83,6 @@ export function toolCallbacksForStream(
     },
     onToolResult(result: ToolResultFrame | null | undefined): void {
       ctl.recordToolResult(result);
-      if (result && result.runId) {
-        const agentWaiting = result.status === 'awaiting_approval';
-        publishWorkspaceAgentEvent(
-          result.runId,
-          agentWaiting ? 'awaiting_approval' : result.ok === false ? 'failed' : 'completed',
-          agentWaiting ? 'running' : result.ok === false ? 'failed' : 'succeeded',
-          {
-            message:
-              result.error ||
-              (agentWaiting
-                ? 'Approval required'
-                : options.workspaceRunFinishedMessage || 'Codex workspace run finished'),
-          },
-        );
-      }
       const tmpl = getActiveTemplate();
       if (result && result.id && tmpl && tmpl.runId) {
         publishActiveWorkflowEvent('reading', 'running', {
@@ -127,36 +91,11 @@ export function toolCallbacksForStream(
         });
       }
     },
-    onToolApproval(approval: { runId?: string } | null | undefined): void {
-      if (ctl.recordToolApproval) ctl.recordToolApproval(approval);
-      if (approval && approval.runId) {
-        publishWorkspaceAgentEvent(approval.runId, 'awaiting_approval', 'running', {
-          message: 'Approval required',
-        });
-      }
-    },
     onToolProgress(progress: ToolProgressFrame | null | undefined): void {
       if (ctl.recordToolProgress) ctl.recordToolProgress(progress);
-      if (progress && progress.runId) {
-        publishWorkspaceAgentEvent(
-          progress.runId,
-          progress.phase === 'planning' ? 'planning' : 'working',
-          'running',
-          { message: progress.event || progress.phase || 'Working' },
-        );
-      }
     },
     onExecutionStart(event: unknown): void {
       if (ctl.recordExecutionStart) ctl.recordExecutionStart(event);
-    },
-    /* Codex activity is rendered as its own step list in
-       the message flow (运行了命令 / 编辑了文件 / 读取了文件 / 更新了计划),
-       so the agent is no longer an opaque single card. */
-    onAgentStep(step: unknown): void {
-      if (step && ctl.recordAgentStep) ctl.recordAgentStep(step);
-    },
-    onAgentPlan(plan: unknown): void {
-      if (plan && ctl.recordAgentPlan) ctl.recordAgentPlan(plan);
     },
     onToolCallDelta(delta: unknown): void {
       if (delta && ctl.recordToolCallDelta) ctl.recordToolCallDelta(delta);

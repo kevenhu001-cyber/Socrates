@@ -30,14 +30,34 @@ const RECOVERY_MESSAGES: Record<string, [string, string]> = {
     'boot.messagesUnavailable',
     'The conversation could not load. Your messages have not been changed.',
   ],
+  /* These surfaces used to fail silently: a lazy chunk that 404s after a
+     deploy left the welcome area, the Recents list, the model picker and the
+     workflow layer empty with no explanation. Every host now reports. */
+  'home-hero': ['boot.homeUnavailable', 'The start screen could not load.'],
+  'session-list': ['boot.recentsUnavailable', 'Your recent chats could not load.'],
+  'chat-configuration': [
+    'boot.configurationUnavailable',
+    'The model and reasoning settings could not load.',
+  ],
+  'workflow-layer': [
+    'boot.workflowUnavailable',
+    'This workflow view could not load. Your conversation is unchanged.',
+  ],
 };
+
+const GENERIC_RECOVERY: [string, string] = [
+  'boot.surfaceUnavailable',
+  'Part of this page could not load.',
+];
 
 const mountOptions: MountRegistryOptions = {
   onFailure: (failure) => {
-    const message = RECOVERY_MESSAGES[failure.spec.label];
-    if (!message) return;
-    const isComposer = failure.spec.label === 'composer-shell';
-    if (isComposer) mountBasicComposer(failure.host);
+    const message = RECOVERY_MESSAGES[failure.spec.label] || GENERIC_RECOVERY;
+    if (failure.spec.label === 'composer-shell') mountBasicComposer(failure.host);
+    /* A failed dynamic import usually means the tab still holds the previous
+       build's entry document, so its chunk hashes no longer exist. Retrying
+       cannot fix that; re-fetching the entry can, and the handoff below
+       keeps whatever the reader had typed. */
     const reload =
       isImportLoadError(failure.error) && canReloadComposer()
         ? {

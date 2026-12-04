@@ -59,7 +59,7 @@ import com.socrates.android.data.LibrarySelectionState
 import org.json.JSONObject
 
 @Composable
-fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> Unit, onAuthLost: () -> Unit = {}, onUseFile: (String, String, String) -> Unit = { _, _, _ -> }, onUseProject: (String, String) -> Unit = { _, _ -> }, onUseAssistant: (String, String, String?) -> Unit = { _, _, _ -> }, onOpenSession: (String) -> Unit = {}) {
+fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> Unit, onDraftChat: (String) -> Unit, onAuthLost: () -> Unit = {}, onUseFile: (String, String, String) -> Unit = { _, _, _ -> }, onUseProject: (String, String) -> Unit = { _, _ -> }, onUseAssistant: (String, String, String?) -> Unit = { _, _, _ -> }, onOpenSession: (String) -> Unit = {}) {
     val vm: FeatureViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val execution by vm.taskExecution.state.collectAsStateWithLifecycle()
@@ -117,7 +117,11 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Box(Modifier.size(SocratesDesign.Touch), contentAlignment = Alignment.Center) {
-                        if (kind in setOf("项目", "记忆", "助手", "定时任务", "图像") && state.selected == null && !editing) {
+                        if (kind == "定时任务" && state.selected == null && !editing) {
+                            SocratesIconButton(onClick = { onDraftChat("请帮我安排定时任务：") }, enabled = !state.busy) {
+                                ReferenceIcon(ReferenceGlyph.Plus, "在聊天中安排任务")
+                            }
+                        } else if (kind in setOf("项目", "记忆", "助手", "图像") && state.selected == null && !editing) {
                             SocratesIconButton(onClick = { vm.select(null); editing = true }, enabled = !state.busy) { ReferenceIcon(ReferenceGlyph.Plus, "新增$kind") }
                         }
                     }
@@ -170,7 +174,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                             else vm.connectConnector(item.id) { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         }, onRefreshConnector = vm::refreshConnectorStatus, onDisconnectConnector = { disconnectConnector = it }) { editing = true }
                     else -> FeatureList(kind, state.items, state.legacyPluginItems, state.connectorConfigured, state.openConnectorAvailable, state.loading, busy, vm, query, taskFilter, libraryFilter, projectFilter, onStartChat,
-                        onScheduledTemplate = { template -> vm.select(null); vm.setScheduledTemplate(template.title, template.prompt); editing = true }, onCreate = { editing = true; vm.select(null) }, onSelect = vm::select,
+                        onScheduledTemplate = { template -> onDraftChat(template.prompt) }, onCreate = { editing = true; vm.select(null) }, onSelect = vm::select,
                         onConnectConnector = { item ->
                             if (item.raw.optJSONObject("credentialInput")?.optJSONArray("fields")?.length()?.let { it > 0 } == true) credentialConnector = item
                             else vm.connectConnector(item.id) { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -315,11 +319,11 @@ private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, lega
 private data class ScheduledTemplate(val title: String, val description: String, val prompt: String, val icon: String)
 
 private val scheduledTemplates = listOf(
-    ScheduledTemplate("每日简报", "每天早晨汇总我关注的最新动态。", "Send me a concise daily briefing with the latest updates on my saved topics.", "☀️"),
-    ScheduledTemplate("邮件监控", "找出需要我处理或回复的消息。", "Check my inbox and tell me which messages need a reply or follow-up.", "📥"),
-    ScheduledTemplate("每周研究动态", "比较我关注主题的最新研究进展。", "Give me a weekly research briefing comparing the latest work on my chosen topic.", "🔎"),
-    ScheduledTemplate("AI 研究摘要", "每周五发送值得关注的新研究。", "Give me the best new AI research every Friday with a short explanation of why it matters.", "🤖"),
-    ScheduledTemplate("项目状态", "持续跟进项目进展和待解决事项。", "Give me a weekly progress brief on my active project and its next milestone.", "💻"),
+    ScheduledTemplate("每日简报", "每天早晨根据我提供的目标提示我做计划。", "请每天早晨根据我提供的目标，提醒我安排当天的计划。", "☀️"),
+    ScheduledTemplate("回顾提醒", "提醒我回顾还有哪些事没做完。", "请安排一次提醒，帮我回顾还没做完的工作。", "📥"),
+    ScheduledTemplate("每周研究复盘", "每周用检查清单回顾我的研究进展。", "请安排每周研究复盘，提供回顾进展和规划下一步的检查清单。", "🔎"),
+    ScheduledTemplate("每周 AI 概念", "用简短的例子讲解一个 AI 概念。", "请每周安排一次 AI 概念讲解，并提供一个简短的例子。", "🤖"),
+    ScheduledTemplate("项目复盘", "提醒我回顾项目进展和待解决事项。", "请每周提醒我回顾项目进展、待解决事项和下一个里程碑。", "💻"),
 )
 
 @Composable
@@ -581,7 +585,6 @@ private fun ColumnScope.FeatureDetail(kind: String, item: FeatureItem, vm: Featu
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.runTask(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "处理中…" else "立即运行") }
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.openTaskExecution(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("查看执行结果") }
         if (kind == "定时任务") SocratesOutlinedButton(onClick = { vm.toggle(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (ScheduledTaskPresentation.isActive(item.raw.optString("status"))) "暂停任务" else "恢复任务") }
-        if (kind == "Codex") SocratesOutlinedButton(onClick = { vm.openAgentRunReader(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("读取运行详情与事件片段") }
         if (editable) SocratesOutlinedButton(onClick = onEdit, enabled = !busy, modifier = Modifier.fillMaxWidth()) { ReferenceIcon(ReferenceGlyph.Compose, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("编辑") }
         if (kind != "Codex" && !connector && !(kind == "插件" && item.raw.optBoolean("isBuiltin", false))) SocratesTextButton(onClick = { vm.requestDelete(item) }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(8.dp)); Text("删除", color = MaterialTheme.colorScheme.error) }
     }

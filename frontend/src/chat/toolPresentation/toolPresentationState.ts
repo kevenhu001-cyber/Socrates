@@ -4,7 +4,6 @@ import type { ToolCallLike } from './toolPresentationModel';
 type ToolRunState = 'running' | 'done' | 'error' | 'stopped' | 'awaiting';
 interface ToolStateRecord extends ToolCallLike {
   _run?: { phase?: string; durationMs?: number; startedAt?: number };
-  approval?: { approvalId?: string; runId?: string; status?: string } | null;
 }
 
 /* ── state ─────────────────────────────────────────────────────────────── */
@@ -13,14 +12,6 @@ const APPROVAL_STATUSES = new Set(['awaiting', 'awaiting_approval', 'pending_app
 const CANCELLED_STATUSES = new Set(['stopped', 'cancelled', 'aborted']);
 const FAILED_STATUSES = new Set(['failed', 'timed_out', 'timeout', 'error']);
 
-/** True while a recorded approval is still asking (a decided one is history). */
-function isAwaitingDecision(call: ToolStateRecord): boolean {
-  const approval = call.approval;
-  if (!approval || !approval.approvalId || !approval.runId) return false;
-  const status = String(approval.status || 'pending');
-  return status === 'pending';
-}
-
 function explicitStateOf(
   call: ToolStateRecord,
   phase: string,
@@ -28,9 +19,6 @@ function explicitStateOf(
 ): ToolRunState | null {
   if (phase === 'cancelled' || CANCELLED_STATUSES.has(status)) return 'stopped';
   if (APPROVAL_STATUSES.has(status) || status === 'awaiting_approval') return 'awaiting';
-  /* A human decision takes precedence over the run phase so a pending prompt
-     cannot be hidden behind a generic "Working…" status. */
-  if (isAwaitingDecision(call)) return 'awaiting';
   if (
     phase === 'failed' ||
     phase === 'timed_out' ||
@@ -72,18 +60,6 @@ export function toolRunStateOf(call: ToolStateRecord | null | undefined): ToolRu
      wrote any terminal field. Anything reaching here without one never
      resolved. */
   return persistedStateOf(call, status);
-}
-
-/**
- * Translate the generic tool row state to the agent-run activity state.
- * Live rows deliberately leave the terminal state unset; the agent step
- * renderer owns its live status until the enclosing tool actually settles.
- */
-export function agentRunStateOf(state: ToolRunState): 'done' | 'failed' | 'cancelled' | undefined {
-  if (state === 'running' || state === 'awaiting') return undefined;
-  if (state === 'error') return 'failed';
-  if (state === 'stopped') return 'cancelled';
-  return 'done';
 }
 
 export function durationOf(call: ToolStateRecord): number {

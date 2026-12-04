@@ -8,7 +8,6 @@ import { dispatchSession, sessionStore } from '../../../store/index.ts';
 import { openDetailSurface } from '../../detailSurface/controller.ts';
 import { mountDialogCard, unmountDialogCard } from './workspace.dialogHost';
 import {
-  AgentRunView,
   ArxivSearchView,
   ConnectorCredentialsView,
   LibraryFilePreview,
@@ -17,7 +16,6 @@ import {
   ProjectWorkspaceView,
   ScheduledTaskFormView,
   ZoteroSearchView,
-  runStatusLabel,
   timeLabel,
 } from './workspace.dialogViews';
 import { useWorkspaceStore } from './workspace.store';
@@ -45,19 +43,6 @@ function openLibraryDetail(
     closeLabel,
     content: <div className="artifact-preview-body library-detail-content">{content}</div>,
   });
-}
-
-interface ProjectRunDetails {
-  run?: {
-    id: string;
-    task?: string;
-    status?: string;
-    startedAt?: string | number;
-    summary?: string;
-    error?: string;
-  };
-  artifacts?: Array<{ id: string; name?: string }>;
-  events?: Array<{ event?: string; data?: { command?: string; delta?: unknown } }>;
 }
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
@@ -243,15 +228,11 @@ export async function openProjectWorkspace(projectId: string): Promise<void> {
   if (!project) return;
   const dialog = showWorkspaceDialogView(
     <ProjectWorkspaceView
-      projectId={projectId}
       name={String(project.name)}
       description={String(
         project.description ||
           i18n('dialog.project.defaultDesc', 'A focused place for related work.'),
       )}
-      onOpenRun={(runId) => {
-        void openAgentRunDetails(runId);
-      }}
     />,
   );
   dialog.querySelector('[data-action="new-chat"]')?.addEventListener('click', async () => {
@@ -276,116 +257,18 @@ export async function openProjectWorkspace(projectId: string): Promise<void> {
   });
 }
 
-function appendRunArtifacts(host: HTMLElement, artifacts: ProjectRunDetails['artifacts']): void {
-  if (!Array.isArray(artifacts) || !artifacts.length) return;
-  const title = document.createElement('strong');
-  title.className = 'agent-run-details-section-title';
-  title.textContent = i18n('dialog.project.artifacts', 'Created artifacts');
-  const list = document.createElement('ul');
-  list.className = 'agent-run-artifacts';
-  artifacts.forEach((artifact) => {
-    const item = document.createElement('li');
-    item.textContent = artifact.name || artifact.id;
-    list.appendChild(item);
-  });
-  host.append(title, list);
-}
-
-function appendRunEvents(host: HTMLElement, events: ProjectRunDetails['events']): void {
-  if (!Array.isArray(events) || !events.length) return;
-  const activity = document.createElement('details');
-  activity.className = 'agent-run-details-activity';
-  const title = document.createElement('summary');
-  title.textContent = i18n('dialog.project.activity', 'Activity');
-  const list = document.createElement('ol');
-  events.slice(-40).forEach((event) => {
-    const item = document.createElement('li');
-    const payload = event.data || {};
-    item.textContent =
-      String(event.event || 'event') +
-      (payload.command
-        ? ': ' + payload.command
-        : payload.delta
-          ? ': ' + String(payload.delta).slice(0, 160)
-          : '');
-    list.appendChild(item);
-  });
-  activity.append(title, list);
-  host.appendChild(activity);
-}
-
-function renderRunDetails(host: HTMLElement, result: ProjectRunDetails): void {
-  host.replaceChildren();
-  const run = result?.run;
-  const summary = document.createElement('p');
-  summary.className = 'agent-run-details-summary';
-  summary.textContent =
-    run?.summary || run?.error || i18n('dialog.project.noRunSummary', 'No summary was saved.');
-  const status = document.createElement('div');
-  status.className = 'agent-run-details-status';
-  status.textContent =
-    runStatusLabel(run?.status) +
-    (timeLabel(run?.startedAt) ? ' · ' + timeLabel(run?.startedAt) : '');
-  host.append(summary, status);
-  appendRunArtifacts(host, result?.artifacts);
-  appendRunEvents(host, result?.events);
-}
-
-async function openAgentRunDetails(runId: string): Promise<void> {
-  const dialog = showWorkspaceDialogView(
-    <AgentRunView
-      title={i18n('dialog.project.runDetails', 'Agent run')}
-      subtitle={i18n('dialog.project.runDetailsLoading', 'Loading the execution record…')}
-    />,
-  );
-  try {
-    const result = await apiFetch<ProjectRunDetails>(
-      '/api/agent-runs/' + encodeURIComponent(runId),
-    );
-    const host = dialog.querySelector<HTMLElement>('#agentRunDetails');
-    if (!host) return;
-    renderRunDetails(host, result);
-  } catch (error) {
-    const host = dialog.querySelector('#agentRunDetails');
-    if (host)
-      host.textContent =
-        error instanceof Error
-          ? error.message
-          : i18n('dialog.project.runsFailed', 'Run history is unavailable right now.');
-  }
-}
-
 type ScheduledTask = ReturnType<typeof useScheduledStore.getState>['tasks'][number];
 
 function bindScheduledTaskForm(
   dialog: HTMLDivElement,
-  task: ScheduledTask | null,
-  editing: boolean,
-  initialPrompt: string,
+  task: ScheduledTask,
   activeProjectId: string,
 ): void {
   const form = dialog.querySelector<HTMLFormElement>('#taskForm');
   if (!form) return;
-  const titleInput = form.elements.namedItem('title') as HTMLInputElement | null;
-  const promptInput = form.elements.namedItem('prompt') as HTMLTextAreaElement | null;
-  if (titleInput) titleInput.value = task?.title || initialPrompt.slice(0, 120);
-  if (promptInput) promptInput.value = task?.prompt || initialPrompt;
-  (form.elements.namedItem('frequency') as HTMLSelectElement).value = task?.frequency || 'once';
-  const agentSelect = form.elements.namedItem('agentKind') as HTMLSelectElement;
-  agentSelect.value = task?.agentKind || 'native';
   (form.elements.namedItem('projectId') as HTMLSelectElement).value = String(activeProjectId);
-  const request = apiFetch;
-  void request<{ background?: boolean }>('/api/agent-runs/capabilities')
-    .then((capabilities) => {
-      if (capabilities?.background === false) {
-        const codex = agentSelect.querySelector<HTMLOptionElement>('option[value="codex"]');
-        if (codex) codex.disabled = true;
-        if (agentSelect.value === 'codex') agentSelect.value = 'native';
-      }
-    })
-    .catch(() => undefined);
   dialog.querySelector('[data-action="delete-task"]')?.addEventListener('click', () => {
-    if (task) void deleteScheduledTask(task.id, closeWorkspaceDialog);
+    void deleteScheduledTask(task.id, closeWorkspaceDialog);
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -395,11 +278,10 @@ function bindScheduledTaskForm(
     if (nextRunAt) {
       const date = new Date(nextRunAt);
       body.nextRunAt = Number.isNaN(date.getTime()) ? null : date.toISOString();
-    } else if (editing) body.nextRunAt = null;
-    else delete body.nextRunAt;
+    } else body.nextRunAt = null;
     if (!body.projectId) body.projectId = null;
     try {
-      await saveScheduledTask(task?.id || null, body);
+      await saveScheduledTask(task.id, body);
       closeWorkspaceDialog();
     } catch (error) {
       reportEmptyCatch(error, 'empty catch: react/pages/workspace/workspace.dialogs.tsx');
@@ -408,20 +290,18 @@ function bindScheduledTaskForm(
   });
 }
 
-export async function openScheduledTaskForm(taskId?: string, initialPrompt = ''): Promise<void> {
-  const task = taskId
-    ? useScheduledStore.getState().tasks.find((item) => item.id === taskId) || null
-    : null;
-  const editing = Boolean(task);
+export function openScheduledTaskForm(taskId: string): void {
+  const task = useScheduledStore.getState().tasks.find((item) => item.id === taskId);
+  if (!task) return;
   const projectOptions = getCachedProjects().map((project) => ({
     id: String(project.id),
     name: String(project.name),
   }));
-  const activeProjectId = task?.projectId || sessionStore.getState().currentProjectId || '';
+  const activeProjectId = task.projectId || '';
   const dialog = showWorkspaceDialogView(
-    <ScheduledTaskFormView task={task} editing={editing} projectOptions={projectOptions} />,
+    <ScheduledTaskFormView task={task} projectOptions={projectOptions} />,
   );
-  bindScheduledTaskForm(dialog, task, editing, initialPrompt, String(activeProjectId));
+  bindScheduledTaskForm(dialog, task, String(activeProjectId));
 }
 
 function credentialDialog(

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createToolRegistry } from '../src/services/tools/toolCapabilityCatalog.js';
 import { toolArgumentPolicy } from '../src/services/tools/toolArgumentPolicy.js';
 import { toolResultBudgetEnabled } from '../src/services/tools/toolResultBudget.js';
-import { PI_AGENT_ENABLED } from '../src/services/tools/piAgent.js';
 
 test('the argument policy declares which validator owns each tool', () => {
   assert.equal(toolArgumentPolicy('render_intelligent_ui').validation, 'none');
@@ -38,13 +37,11 @@ test('tool registry exposes the same native search and visual tools in tutor mod
     codeInterpreterToolDef: { function: { name: 'code_interpreter' } },
     mode: 'chat',
   });
-  const workspaceTools = PI_AGENT_ENABLED ? ['workspace_agent', 'initialize_workspace'] : [];
   assert.deepEqual(
     chat.definitions.map((tool) => tool.function.name),
     [
       ...(toolResultBudgetEnabled() ? ['read_tool_result'] : []),
       'code_interpreter',
-      ...workspaceTools,
       'web_search',
       'image_search',
       'web_fetch',
@@ -56,6 +53,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'cite_sources',
       'create_document',
       'create_site',
+      'schedule_task',
       'arxiv_search',
     ],
   );
@@ -64,7 +62,6 @@ test('tool registry exposes the same native search and visual tools in tutor mod
     tutor.definitions.map((tool) => tool.function.name),
     [
       ...(toolResultBudgetEnabled() ? ['read_tool_result'] : []),
-      ...workspaceTools,
       'web_search',
       'image_search',
       'web_fetch',
@@ -76,17 +73,17 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'cite_sources',
       'create_document',
       'create_site',
+      'schedule_task',
       'arxiv_search',
     ],
   );
-  /* sessionSerial carries the lane name: workspace tools share 'workspace'
-     (a reset must not overlap an agent run); code_interpreter's scratch
-     dir is an independent 'code' lane. */
+  /* sessionSerial carries the lane name: code_interpreter's scratch dir
+     is an independent 'code' lane. The retired workspace agent must not
+     come back to the catalog. */
   assert.equal(chat.get('code_interpreter').sessionSerial, 'code');
-  assert.equal(chat.get('workspace_agent').sessionSerial, 'workspace');
-  assert.equal(chat.get('initialize_workspace').sessionSerial, 'workspace');
-  assert.equal(chat.get('initialize_workspace').pure, false);
-  assert.equal(tutor.get('workspace_agent').pure, false);
+  assert.equal(chat.get('schedule_task').pure, false);
+  assert.equal(chat.get('workspace_agent'), null);
+  assert.equal(chat.get('initialize_workspace'), null);
   assert.equal(chat.get('render_visualization'), null);
   assert.equal(chat.get('render_intelligent_ui').enabled, true);
   assert.equal(

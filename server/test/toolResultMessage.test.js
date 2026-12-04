@@ -83,21 +83,16 @@ test('visualization, plan and spec feedback covers success and correction paths'
   assert.match(fallback, /\[field_errors:/);
 });
 
-test('workspace, search, fetch and connector failures explain the next action', () => {
-  const workspace = formatToolResultContent('workspace_agent', {
-    status: 'completed',
-    runId: 'run-1',
-    workspaceId: 'ws-1',
-    output: 'changed files',
-  });
-  assert.match(workspace, /workspace run is rendered inline/);
-  const workspaceFailure = formatToolResultContent('workspace_agent', {
+test('search, fetch and connector failures explain the next action', () => {
+  /* The workspace agent was retired: its name must fall through to the
+     generic failure copy instead of a workspace-specific instruction. */
+  const retired = formatToolResultContent('workspace_agent', {
     status: 'failed',
-    runId: 'run-2',
     errorCode: 'agent_failed',
     error: 'runner stopped',
   });
-  assert.match(workspaceFailure, /Do not start a duplicate run/);
+  assert.doesNotMatch(retired, /workspace run is rendered inline/);
+  assert.doesNotMatch(retired, /Do not start a duplicate run/);
 
   const search = formatToolResultContent('web_search', {
     status: 'failed',
@@ -156,15 +151,6 @@ test('failure feedback keeps error narration out of the answer body', () => {
   });
   assert.match(code, /internal/i);
   assert.doesNotMatch(code, /explain the error to the user/i);
-
-  const workspace = formatToolResultContent('workspace_agent', {
-    status: 'failed',
-    runId: 'run-1',
-    errorCode: 'agent_failed',
-    error: 'runner stopped',
-  });
-  assert.match(workspace, /internal/i);
-  assert.doesNotMatch(workspace, /report the failure/i);
 
   const connector = formatToolResultContent('arxiv_search', {
     status: 'failed',

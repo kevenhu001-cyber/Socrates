@@ -98,7 +98,6 @@ import {
 import { formatMsgProgressive } from '../render/markdown.ts';
 import { stripCitationMarkers } from '../render/text.ts';
 import { stripChatArtifacts } from '../util/stripChatArtifacts.ts';
-import { decideLiveApproval } from '../chat/liveTurn.ts';
 import { startSession } from '../chat/sessionBootstrap/index.ts';
 import { submitChatMessage } from '../chat/sendPipeline.ts';
 import { setRecentsSearch } from '../session/recentsView';
@@ -305,12 +304,6 @@ const legacyActions: LegacyActions = {
         stripCitationMarkers(stripChatArtifacts(String(rawText || ''))),
         opts,
       );
-    },
-  },
-  /* Live controls remain owned by the streaming pipeline. */
-  liveTurn: {
-    decideApproval: function (messageId, toolCallId, decision) {
-      return decideLiveApproval(messageId, toolCallId, decision) ?? undefined;
     },
   },
 };

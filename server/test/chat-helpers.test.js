@@ -1054,13 +1054,12 @@ describe('appendToolRoutingHints', () => {
     );
   });
 
-  test('tells the model when to use the agent and that it streams its steps', () => {
-    const out = appendToolRoutingHints([{ role: 'system', content: 'base' }], ['workspace_agent']);
-    assert.match(out[0].content, /Choose `workspace_agent` only when the user asks/);
-    assert.match(out[0].content, /Do not use it for explaining code/);
-    assert.match(out[0].content, /Do not wait for the user to enable Agent/);
-    assert.match(out[0].content, /streams each step it takes/);
-    assert.match(out[0].content, /do not narrate those steps yourself/);
+  test('never advertises the retired workspace agent', () => {
+    const out = appendToolRoutingHints([{ role: 'system', content: 'base' }], [
+      'workspace_agent',
+      'initialize_workspace',
+    ]);
+    assert.equal(out[0].content, 'base');
   });
 
   test('stays absent when the agent tool is not callable', () => {

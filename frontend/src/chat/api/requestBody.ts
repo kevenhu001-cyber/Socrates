@@ -103,6 +103,7 @@ export function buildChatRequestBody(
     max_tokens: maxTokens,
     mode: appMode === 'tutor' ? 'tutor' : 'chat',
     response_speed: getStoredResponseSpeed(),
+    clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
   const activeId = getProviderConfigSnapshot().activeId;
   if (activeId && !activeId.startsWith('new-')) body.providerId = activeId;

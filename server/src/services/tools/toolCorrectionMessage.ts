@@ -59,8 +59,6 @@ const CANONICAL_EXAMPLES: Record<string, Record<string, unknown>> = {
   image_search: { query: 'James Webb Space Telescope Carina Nebula', count: 4 },
   web_fetch: { url: 'https://example.com/article' },
   code_interpreter: { language: 'python', code: 'import pandas as pd\nprint(pd.__version__)' },
-  workspace_agent: { task: 'Read server/src/app.ts and list the registered routes.' },
-  initialize_workspace: { max_memory_mb: 512, max_disk_mb: 1024, reset: false },
   create_site: {
     title: 'Course notes',
     source:

@@ -111,26 +111,26 @@ test('tool dispatch serializes registry-marked calls but keeps independent tools
 });
 
 test('tool dispatch uses named serial lanes: shared lane serializes, separate lanes run concurrently', async () => {
-  /* code_interpreter ('code' lane) must not wait behind workspace_agent
-     ('workspace' lane); but initialize_workspace shares 'workspace' and
-     must wait behind an in-flight agent run. */
+  /* code_interpreter ('code' lane) must not wait behind the 'read' lane;
+     but every tool in the 'read' lane must wait behind the in-flight
+     first call. */
   const calls = [
-    { name: 'workspace_agent', id: 'agent' },
+    { name: 'read_attachment', id: 'first' },
     { name: 'code_interpreter', id: 'code' },
-    { name: 'initialize_workspace', id: 'init' },
+    { name: 'read_tool_result', id: 'second' },
   ];
   const registry = {
     get(name) {
-      if (name === 'workspace_agent' || name === 'initialize_workspace')
-        return { sessionSerial: 'workspace' };
+      if (name === 'read_attachment' || name === 'read_tool_result')
+        return { sessionSerial: 'read' };
       if (name === 'code_interpreter') return { sessionSerial: 'code' };
       return { sessionSerial: false };
     },
   };
   const events = [];
-  let releaseAgent;
-  const agentGate = new Promise((resolve) => {
-    releaseAgent = resolve;
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
   });
   const task = dispatchToolCalls(
     calls,
@@ -138,7 +138,7 @@ test('tool dispatch uses named serial lanes: shared lane serializes, separate la
     registry,
     async (call) => {
       events.push(`${call.id}:start`);
-      if (call.id === 'agent') await agentGate;
+      if (call.id === 'first') await firstGate;
       events.push(`${call.id}:end`);
       return call.id;
     },
@@ -147,16 +147,16 @@ test('tool dispatch uses named serial lanes: shared lane serializes, separate la
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
-  /* agent is gated, code runs concurrently, init waits on the shared lane. */
-  assert.deepEqual(events, ['agent:start', 'code:start', 'code:end']);
-  releaseAgent();
-  assert.deepEqual(await task, ['agent', 'code', 'init']);
+  /* the first call is gated, code runs concurrently, the second waits. */
+  assert.deepEqual(events, ['first:start', 'code:start', 'code:end']);
+  releaseFirst();
+  assert.deepEqual(await task, ['first', 'code', 'second']);
   assert.deepEqual(events, [
-    'agent:start',
+    'first:start',
     'code:start',
     'code:end',
-    'agent:end',
-    'init:start',
-    'init:end',
+    'first:end',
+    'second:start',
+    'second:end',
   ]);
 });

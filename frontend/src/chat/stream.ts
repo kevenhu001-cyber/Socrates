@@ -119,13 +119,44 @@ function createRetryHooks(
   };
 }
 
+/**
+ * Whether a retry must re-attach to the turn the server already owns instead of
+ * minting a second one.
+ *
+ * A pure transport break (no HTTP status) says nothing about the server-side
+ * turn: it is still running and will persist its answer. Interrupting it and
+ * generating a second reply throws away a paid run and can leave two answers in
+ * one session. An answer from our own server (any HTTP status, including a
+ * provider 5xx frame) is a decision: re-generate.
+ */
+export function shouldRebindServerTurn(input: {
+  boundTurnId: string | null | undefined;
+  requestedTurnId?: string | null;
+  error: unknown;
+}): boolean {
+  if (!input.boundTurnId) return false;
+  if (typeof input.requestedTurnId === 'string' && input.requestedTurnId) return false;
+  const status = (input.error as { status?: unknown } | null | undefined)?.status;
+  return typeof status !== 'number';
+}
+
 function prepareNextAttempt(
   opts: StreamCallOptions | null | undefined,
   activeTurn: { current: string | null },
+  error: unknown,
 ): void {
+  const requestedTurnId = opts && typeof opts.turnId === 'string' ? opts.turnId : null;
+  if (
+    opts &&
+    typeof opts === 'object' &&
+    shouldRebindServerTurn({ boundTurnId: activeTurn.current, requestedTurnId, error })
+  ) {
+    (opts as { turnId?: string }).turnId = activeTurn.current as string;
+    activeTurn.current = null;
+    return;
+  }
   /* Retire a replaced server turn while preserving an explicit same-turn rebind. */
-  const rebindsSameTurn = !!(opts && typeof opts.turnId === 'string' && opts.turnId);
-  if (!rebindsSameTurn) abandonServerTurn(activeTurn.current);
+  if (!requestedTurnId) abandonServerTurn(activeTurn.current);
   if (
     opts &&
     typeof opts === 'object' &&
@@ -184,7 +215,7 @@ async function executeStreamAttempts(args: {
     if (outcome.kind === 'success' || outcome.kind === 'cancelled') return outcome.result;
     if (outcome.kind === 'retry') {
       lastError = outcome.error;
-      prepareNextAttempt(args.opts, activeTurn);
+      prepareNextAttempt(args.opts, activeTurn, outcome.error);
       continue;
     }
     return null;

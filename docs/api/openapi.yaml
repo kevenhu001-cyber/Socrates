@@ -3252,6 +3252,8 @@ paths:
         registry for the current turn. Tool arguments are one JSON object that
         matches the supplied function schema, without an input or arguments
         wrapper. The stream shares the authenticated chat rate-limit bucket.
+        Clients may send an optional IANA `clientTimeZone` to resolve local
+        times when a user requests a scheduled task in chat.
         Instant uses the same provider-specific no-thinking controls as `/api/chat`.
         A successful priority-service fallback emits `preference_fallback`
         before content frames.
@@ -3561,140 +3563,6 @@ paths:
         '302': {description: Redirect to the selected provider's fixed attribution page}
         '401': {description: Authentication required}
         '404': {description: Unknown attribution provider}
-  /api/agent-runs/capabilities:
-    get:
-      tags: [agents]
-      operationId: getUnifiedAgentCapabilities
-      summary: Return the unified native/Pi workspace-agent runtime capabilities and fixed policy
-      responses:
-        '200':
-          description: Runtime capabilities
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  enabled: { type: boolean }
-                  background: { type: boolean }
-                  adapters: { type: array, items: { type: string, enum: [native, pi] } }
-                  mcp: { type: object, additionalProperties: true }
-                  policy: { type: object, additionalProperties: true }
-  /api/agent-runs:
-    get:
-      tags: [agents]
-      operationId: listAgentRuns
-      summary: List durable agent runs owned by the caller
-      parameters:
-        - { in: query, name: sessionId, schema: { type: string, format: uuid } }
-        - { in: query, name: projectId, schema: { type: string, format: uuid } }
-        - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 100 } }
-      responses:
-        '200':
-          description: Agent runs
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  runs: { type: array, items: { $ref: '#/components/schemas/AgentRuntimeRun' } }
-    post:
-      tags: [agents]
-      operationId: createAgentRun
-      summary: Create a durable project workspace run
-      description: The server resolves the session/project owner, provider, workspace, sandbox, MCP catalog, and approval policy. The client cannot supply cwd, credentials, or policy overrides.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [task]
-              properties:
-                task: { type: string, maxLength: 20000 }
-                sessionId: { type: string, format: uuid, nullable: true }
-                projectId: { type: string, format: uuid, nullable: true }
-                kind: { type: string, enum: [chat, tutor, scheduled, retry] }
-                source: { type: string, enum: [chat, tutor, scheduled, api] }
-      responses:
-        '201':
-          description: Durable run created; start a turn with the returned id
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  run: { $ref: '#/components/schemas/AgentRuntimeRun' }
-                  workspace: { type: object, properties: { id: { type: string, format: uuid, nullable: true } } }
-  /api/agent-runs/{runId}:
-    parameters:
-      - { $ref: '#/components/parameters/AgentRunId' }
-    get:
-      tags: [agents]
-      operationId: getAgentRun
-      summary: Read a durable run, replayable events, approvals, and artifacts
-      responses:
-        '200':
-          description: Agent run details
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  run: { $ref: '#/components/schemas/AgentRuntimeRun' }
-                  approvals: { type: array, items: { $ref: '#/components/schemas/AgentApproval' } }
-                  artifacts: { type: array, items: { $ref: '#/components/schemas/Artifact' } }
-                  events: { type: array, items: { $ref: '#/components/schemas/AgentRuntimeEvent' } }
-  /api/agent-runs/{runId}/events:
-    get:
-      tags: [agents]
-      operationId: streamAgentRunEvents
-      summary: Replay and follow normalized Agent Runtime events over SSE
-      parameters:
-        - { $ref: '#/components/parameters/AgentRunId' }
-        - { in: query, name: after, schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        '200': { description: text/event-stream of agent_event frames }
-  /api/agent-runs/{runId}/turns:
-    post:
-      tags: [agents]
-      operationId: startUnifiedAgentTurn
-      summary: Start or continue a unified workspace turn over SSE
-      parameters:
-        - { $ref: '#/components/parameters/AgentRunId' }
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                input: { type: string, maxLength: 20000, nullable: true }
-      responses:
-        '200': { description: text/event-stream containing agent_event, agent_result, and agent_done frames }
-  /api/agent-runs/{runId}/interrupt:
-    post:
-      tags: [agents]
-      operationId: interruptAgentRun
-      parameters: [{ $ref: '#/components/parameters/AgentRunId' }]
-      responses:
-        '200': { description: Interrupt requested }
-  /api/agent-runs/{runId}/resume:
-    post:
-      tags: [agents]
-      operationId: resumeAgentRun
-      parameters: [{ $ref: '#/components/parameters/AgentRunId' }]
-      requestBody:
-        content:
-          application/json:
-            schema: { type: object, properties: { input: { type: string, maxLength: 20000 } } }
-      responses:
-        '200': { description: Resumed run }
-  /api/agent-runs/{runId}/retry:
-    post:
-      tags: [agents]
-      operationId: retryAgentRun
-      parameters: [{ $ref: '#/components/parameters/AgentRunId' }]
-      responses:
-        '202': { description: Retry run accepted }
   /api/creations/items/{type}:
     parameters:
       - in: path
@@ -4717,11 +4585,6 @@ components:
       name: threadId
       required: true
       schema: { type: string, format: uuid }
-    AgentRunId:
-      in: path
-      name: runId
-      required: true
-      schema: { type: string, format: uuid }
 
   responses:
     IdempotencyConflict:
@@ -4898,6 +4761,7 @@ components:
         tokenCount: { type: integer, nullable: true }
         attachments:
           type: array
+          description: Message attachments may include a fileId and an optional libraryReference flag. A library reference retains the original file's ownership and lifecycle when saved with a conversation.
           items: { $ref: '#/components/schemas/FileRef' }
         createdAt: { type: string, format: date-time }
         editedAt: { type: string, format: date-time, nullable: true }
@@ -5385,50 +5249,6 @@ components:
           items: { $ref: '#/components/schemas/FileDiff' }
         startedAt: { type: string, format: date-time }
         completedAt: { type: string, format: date-time, nullable: true }
-
-    AgentRuntimeRun:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        userId: { type: string, format: uuid }
-        sessionId: { type: string, format: uuid, nullable: true }
-        projectId: { type: string, format: uuid, nullable: true }
-        workspaceId: { type: string, format: uuid, nullable: true, description: Opaque workspace id; never a filesystem path }
-        threadId: { type: string, nullable: true }
-        task: { type: string }
-        status: { type: string, enum: [planning, starting, running, awaiting_approval, completed, failed, interrupted, disconnected] }
-        mode: { type: string, enum: [workspace, native] }
-        kind: { type: string, enum: [chat, tutor, scheduled, retry] }
-        source: { type: string, enum: [chat, tutor, scheduled, api] }
-        providerMode: { type: string, enum: [user, server], nullable: true }
-        model: { type: string, nullable: true }
-        summary: { type: string, nullable: true }
-        error: { type: string, nullable: true }
-        usage: { type: object, additionalProperties: true }
-        startedAt: { type: string, format: date-time }
-        completedAt: { type: string, format: date-time, nullable: true }
-
-    AgentRuntimeEvent:
-      type: object
-      properties:
-        runId: { type: string, format: uuid }
-        sequence: { type: integer }
-        event: { type: string }
-        data: { type: object, additionalProperties: true }
-        createdAt: { type: string, format: date-time }
-
-    AgentApproval:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        runId: { type: string, format: uuid }
-        threadId: { type: string }
-        requestId: { type: string }
-        kind: { type: string, enum: [commandExecution, fileChange] }
-        status: { type: string, enum: [pending, accepted, accepted_for_session, declined, cancelled] }
-        payload: { type: object, additionalProperties: true }
-        createdAt: { type: string, format: date-time }
-        decidedAt: { type: string, format: date-time, nullable: true }
 
     AgentMcpServer:
       type: object

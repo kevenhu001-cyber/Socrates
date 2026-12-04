@@ -16,8 +16,7 @@ import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 
-const PRIMARY_TOOLS = ['webSearch', 'createImage', 'deepResearch'];
-const DESKTOP_PRIMARY_TOOLS = ['upload', ...PRIMARY_TOOLS];
+const DESKTOP_PRIMARY_TOOLS = ['upload', 'webSearch', 'createImage', 'deepResearch'];
 const MOBILE_MORE_TOOLS = ['write', 'analyze', 'explore', 'createSite', 'exam', 'skills'];
 
 const MOBILE_MEDIA_BY_ACTION = new Map(MOBILE_MEDIA_ACTIONS.map((item) => [item.action, item]));
@@ -53,7 +52,7 @@ function MoreTools({ onMore, phone = false }: { onMore: () => void; phone?: bool
 }
 
 function MobileToolsMenu({
-  primarySpecs,
+  mobileTool,
   secondarySpecs,
   renderMobileItem,
   onPick,
@@ -62,7 +61,7 @@ function MobileToolsMenu({
   more,
   onMore,
 }: Readonly<{
-  primarySpecs: MenuItemSpec[];
+  mobileTool: (key: string) => ReactNode;
   secondarySpecs: MenuItemSpec[];
   renderMobileItem: (spec: MenuItemSpec) => ReactNode;
   onPick: (action: ComposerToolsAction) => void;
@@ -94,10 +93,29 @@ function MobileToolsMenu({
         >
           {mobileMediaRow('photos')}
           {mobileMediaRow('upload')}
-          {mobileMediaRow('camera')}
+          <MobileToolRow
+            action="libraryAttachment"
+            iconName="document"
+            title={i18n('composer.tools.library', 'Add from library')}
+            subtitle={i18n('composer.tools.library.desc', 'Search your saved files')}
+            onPick={onPick}
+          />
         </div>
         <div className="composer-tools-group">
-          {primarySpecs.map(renderMobileItem)}
+          {mobileTool('createImage')}
+          {mobileTool('webSearch')}
+          <MobileToolRow
+            action="projectChat"
+            iconName="folder"
+            title={i18n('composer.tools.projectChat', 'Chat in a project')}
+            subtitle={i18n(
+              'composer.tools.projectChat.desc',
+              'Choose where to start the conversation',
+            )}
+            onPick={onPick}
+          />
+          {mobileTool('deepResearch')}
+          {mobileMediaRow('camera')}
           <MoreTools phone onMore={onMore} />
         </div>
       </div>
@@ -137,10 +155,9 @@ export function ComposerToolMenuItems({
 }) {
   const isPhone = useMobileViewport();
   const definitions = toolDefinitions();
+  const findTool = (key: string) => definitions.find((spec) => spec.key === key);
   const findTools = (actions: ReadonlyArray<string>) =>
-    actions
-      .map((key) => definitions.find((spec) => spec.key === key))
-      .filter((spec): spec is MenuItemSpec => Boolean(spec));
+    actions.map(findTool).filter((spec): spec is MenuItemSpec => Boolean(spec));
   const renderDesktopItem = (spec: MenuItemSpec) => (
     <MenuItem key={spec.key} spec={spec} active={spec.key === activeKey} onPick={onPick} />
   );
@@ -162,7 +179,10 @@ export function ComposerToolMenuItems({
   if (isPhone) {
     return (
       <MobileToolsMenu
-        primarySpecs={findTools(PRIMARY_TOOLS)}
+        mobileTool={(key) => {
+          const spec = findTool(key);
+          return spec ? renderMobileItem(spec) : null;
+        }}
         secondarySpecs={findTools(MOBILE_MORE_TOOLS)}
         renderMobileItem={renderMobileItem}
         onPick={onPick}

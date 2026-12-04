@@ -6,11 +6,7 @@
  */
 export type * from './toolRunModel.types.ts';
 export { attachmentOutputsOf, toolOutputsOf } from './toolOutputs.ts';
-export {
-  agentRunStateOf,
-  runStartedAt,
-  toolRunStateOf,
-} from '../../chat/toolPresentation/toolPresentationState';
+export { runStartedAt, toolRunStateOf } from '../../chat/toolPresentation/toolPresentationState';
 export {
   buildTurnLayout,
   findThinkRanges,
@@ -22,7 +18,6 @@ export {
   visualizationSpecKey,
 } from './toolRunLayout.ts';
 export {
-  approvalViewOf,
   clippedText,
   detailText,
   extractCodePreview,

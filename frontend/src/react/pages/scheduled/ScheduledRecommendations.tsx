@@ -78,17 +78,17 @@ const RECOMMENDATIONS = [
     titleKey: 'scheduled.template.daily',
     titleFallback: 'Daily briefing',
     descriptionKey: 'scheduled.template.dailyDesc',
-    descriptionFallback: 'Summarize the updates I care about each morning.',
-    prompt: 'Send me a concise daily briefing with the latest updates on my saved topics.',
+    descriptionFallback: 'Start each morning with a plan for the goals I provide.',
+    prompt: 'Schedule a brief daily planning prompt based on the goals I provide.',
   },
   {
     icon: <InboxIcon />,
     tone: 'rose',
     titleKey: 'scheduled.template.inbox',
-    titleFallback: 'Inbox check',
+    titleFallback: 'Review reminder',
     descriptionKey: 'scheduled.template.inboxDesc',
-    descriptionFallback: 'Surface messages that need my attention.',
-    prompt: 'Check my inbox and tell me which messages need a reply or follow-up.',
+    descriptionFallback: 'Remind me to review anything I still need to finish.',
+    prompt: 'Schedule a reminder to review my unfinished work.',
   },
   {
     icon: <SearchIcon />,
@@ -96,27 +96,27 @@ const RECOMMENDATIONS = [
     titleKey: 'scheduled.template.research',
     titleFallback: 'Weekly research pulse',
     descriptionKey: 'scheduled.template.researchDesc',
-    descriptionFallback: 'Compare the latest work in a topic I follow.',
-    prompt: 'Give me a weekly research briefing comparing the latest work on my chosen topic.',
+    descriptionFallback: 'Review my research progress with a weekly checklist.',
+    prompt: 'Schedule a weekly checklist to review my research progress and plan next steps.',
   },
   {
     icon: <RobotIcon />,
     tone: 'emerald',
     titleKey: 'scheduled.template.digest',
-    titleFallback: 'AI research digest',
+    titleFallback: 'AI concept of the week',
     descriptionKey: 'scheduled.template.digestDesc',
-    descriptionFallback: 'Send the best new work every Friday.',
-    prompt:
-      'Give me the best new AI research every Friday with a short explanation of why it matters.',
+    descriptionFallback: 'Explain an AI concept with a short example.',
+    prompt: 'Schedule a weekly explanation of an AI concept with a short example.',
   },
   {
     icon: <LaptopIcon />,
     tone: 'sky',
     titleKey: 'scheduled.template.project',
-    titleFallback: 'Project status',
+    titleFallback: 'Project review',
     descriptionKey: 'scheduled.template.projectDesc',
-    descriptionFallback: 'Keep me posted on progress and blockers.',
-    prompt: 'Give me a weekly progress brief on my active project and its next milestone.',
+    descriptionFallback: 'Remind me to review project progress and blockers.',
+    prompt:
+      'Schedule a weekly reminder to review project progress, blockers, and the next milestone.',
   },
 ] as const;
 
@@ -140,7 +140,9 @@ export function ScheduledRecommendations({
             type="button"
             className="scheduled-recommendation"
             key={recommendation.titleKey}
-            onClick={() => onSelect(recommendation.prompt)}
+            onClick={() =>
+              onSelect(scheduledText(`${recommendation.titleKey}Prompt`, recommendation.prompt))
+            }
           >
             <span
               className="scheduled-recommendation-icon"

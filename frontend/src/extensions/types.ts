@@ -50,7 +50,7 @@ export interface ExtensionContext {
       body?: string;
       shortcut?: string;
       runId?: string;
-      workflow?: 'explore' | 'deepResearch' | 'research' | 'analyze' | 'agent';
+      workflow?: 'explore' | 'deepResearch' | 'research' | 'analyze';
       /** Output rendering mode forwarded to the legacy setActiveTemplate.
        *  When 'canvas', the assistant's reply is wrapped in .canvas-block. */
       outputMode?: ExtensionOutputMode;
@@ -82,7 +82,7 @@ export interface ExtensionContext {
 /** Workflow-stage event published to the agent-run store. */
 export interface AgentRunEvent {
   runId: string;
-  workflow: 'explore' | 'deepResearch' | 'research' | 'analyze' | 'agent';
+  workflow: 'explore' | 'deepResearch' | 'research' | 'analyze';
   stage:
     | 'queued'
     | 'recovering'

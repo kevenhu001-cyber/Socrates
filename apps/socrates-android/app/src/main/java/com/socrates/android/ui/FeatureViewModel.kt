@@ -236,15 +236,14 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun loadCodex() {
-        val token = generation.incrementAndGet()
-        listJob = viewModelScope.launch {
-            try {
-                val response = withContext(Dispatchers.IO) { api.requestResource("GET", "agent-runs/capabilities") }
-                if (generation.get() == token) _state.value = _state.value.copy(loading = false, codexEnabled = response.optBoolean("enabled"), notice = if (response.optBoolean("enabled")) "Codex 工作区已启用；原生端不提供工作区编辑器。" else "服务端未启用 Codex 工作区，无法创建 Codex 任务。")
-                val runs = withContext(Dispatchers.IO) { api.requestResource("GET", "agent-runs") }
-                if (generation.get() == token) _state.value = _state.value.copy(items = FeatureModels.items(runs, "runs", listOf("task", "summary")), loading = false)
-            } catch (e: Exception) { if (generation.get() == token) _state.value = _state.value.copy(loading = false, error = e.message ?: "无法读取 Codex 能力") }
-        }
+        /* The server-side workspace agent was retired. There is nothing to
+           list here any more, and the old /agent-runs endpoints are gone. */
+        _state.value = _state.value.copy(
+            loading = false,
+            codexEnabled = false,
+            items = emptyList(),
+            notice = "工作区智能体已下线，此页面不再提供运行记录。",
+        )
     }
 
     suspend fun thumbnail(id: String, rawUrl: String): Bitmap? {
@@ -270,7 +269,6 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
     fun setAssistantStarter(value: String) { _state.value = _state.value.copy(assistantStarter = value) }
     fun setAssistantDescription(value: String) { _state.value = _state.value.copy(assistantDescription = value) }
     fun setPrompt(value: String) { _state.value = _state.value.copy(prompt = value) }
-    fun setScheduledTemplate(title: String, prompt: String) { _state.value = _state.value.copy(name = title.take(120), prompt = prompt, frequency = "once", taskAt = ZonedDateTime.now().plusHours(1).withSecond(0).withNano(0).toOffsetDateTime().toString()) }
     fun setSystemPrompt(value: String) { _state.value = _state.value.copy(systemPrompt = value) }
     fun setIncludeDisabledMemories(value: Boolean) { _state.value = _state.value.copy(includeDisabledMemories = value); load() }
     fun loadMoreMemories() {
@@ -383,12 +381,13 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
             "项目" -> { body.put("name", s.name).put("description", s.description).put("systemPrompt", s.systemPrompt); method = if (current == null) "POST" else "PATCH"; endpoint = "projects" + (current?.let { "/${it.id}" } ?: "") }
             "记忆" -> { require(s.description.isNotBlank()) { "记忆内容不能为空。" }; body.put("text", s.description); method = if (current == null) "POST" else "PATCH"; endpoint = "memory" + (current?.let { "/${it.id}" } ?: "") }
             "定时任务" -> {
+                requireNotNull(current) { "请在聊天中安排新任务。" }
                 require(s.prompt.isNotBlank()) { "执行内容不能为空。" }
                 require(s.frequency in setOf("once", "hourly", "daily", "weekly", "monthly")) { "请选择支持的重复频率。" }
                 val instant = runCatching { java.time.OffsetDateTime.parse(s.taskAt.trim()).toInstant() }.getOrElse { throw IllegalArgumentException("请输入 ISO 8601 日期时间，并包含时区偏移。") }
                 require(instant.isAfter(java.time.Instant.now())) { "运行时间必须晚于当前时间。" }
                 body.put("title", s.name).put("prompt", s.prompt).put("frequency", s.frequency).put("nextRunAt", instant.toString())
-                method = if (current == null) "POST" else "PATCH"; endpoint = "scheduled-tasks" + (current?.let { "/${it.id}" } ?: "")
+                method = "PATCH"; endpoint = "scheduled-tasks/${current.id}"
             }
             "插件" -> { body.put("name", s.name).put("description", s.description).put("type", "extension"); method = if (current == null) "POST" else "PATCH"; endpoint = "plugins" + (current?.let { "/${it.id}" } ?: "") }
             "助手" -> { val config = AssistantConfig.fromSource(current?.raw?.optString("source")).copy(description = s.assistantDescription.trim(), instructions = s.description.trim(), starter = s.assistantStarter.trim()); body.put("title", s.name.trim()).put("source", config.toSource()); method = if (current == null) "POST" else "PATCH"; endpoint = "creations/items/assistants" + (current?.let { "/${it.id}" } ?: "") }

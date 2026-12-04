@@ -10,8 +10,6 @@ import { groupViewOf, type ToolCallRecord, type TurnSegment } from './toolRunMod
 
 interface ToolRunGroupRowProps {
   calls: ReadonlyArray<ToolCallRecord>;
-  messageId: string;
-  readOnly?: boolean;
   live: boolean;
 }
 
@@ -20,10 +18,10 @@ interface ToolRunGroupRowProps {
  *
  * The group owns only the summary row. Each original call remains a normal
  * ToolRunRow underneath it, preserving per-call identity, output and
- * disclosure state. Only completed, non-agent bursts are grouped; active,
- * failed and approval entries remain independent rows.
+ * disclosure state. Only completed bursts are grouped; active and failed
+ * entries remain independent rows.
  */
-export function ToolRunGroupRow({ calls, messageId, readOnly, live }: ToolRunGroupRowProps) {
+export function ToolRunGroupRow({ calls, live }: ToolRunGroupRowProps) {
   useLocaleRefresh();
   const firstCall = calls[0];
   const groupId = `tool-group:${firstCall?.id || 'unknown'}`;
@@ -86,16 +84,7 @@ export function ToolRunGroupRow({ calls, messageId, readOnly, live }: ToolRunGro
         inert={!disclosure.open}
       >
         {disclosure.open
-          ? calls.map((call) => (
-              <ToolRunRow
-                key={call.id}
-                call={call}
-                messageId={messageId}
-                readOnly={readOnly}
-                live={live}
-                approvalOutside
-              />
-            ))
+          ? calls.map((call) => <ToolRunRow key={call.id} call={call} live={live} />)
           : null}
       </div>
     </div>

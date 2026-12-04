@@ -104,19 +104,6 @@ test('M4 orphan deltas are capped after flush', () => {
   h.dispose();
 });
 
-test('M4 orphan approvals are capped', () => {
-  const message = { toolCalls: [] };
-  const h = makeRuntime(message);
-  for (let i = 0; i < 60; i++) {
-    h.runtime.recordToolApproval({ id: `nope-${i}`, runId: `run-${i}`, approvalId: `ap-${i}` });
-  }
-  h.runtime.recordToolUse({ id: 'nope-0', name: 'workspace_agent' });
-  assert.equal(message.toolCalls[0].approval, undefined);
-  h.runtime.recordToolUse({ id: 'nope-59', name: 'workspace_agent' });
-  assert.equal(message.toolCalls.at(-1).approval.approvalId, 'ap-59');
-  h.dispose();
-});
-
 // The shell mirrors session/update-message; entries are replaced on each commit.
 function createToolRuntime(options) {
   return createRuntime({

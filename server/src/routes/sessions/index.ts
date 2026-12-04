@@ -8,7 +8,6 @@ import { Router } from 'express';
 import { eq, and, gt, isNull, sql, inArray } from 'drizzle-orm';
 import fs from 'node:fs/promises';
 import { codeInterpreter } from '../../services/codeInterpreter/index.js';
-import { removeSessionWorkspacesForUser } from '../../services/tools/agentRuntime.js';
 import { getDb } from '../../db/index.js';
 import {
   sessions,
@@ -260,11 +259,6 @@ router.delete('/:id', async (req, res, next) => {
        mid-run the dir might already be gone, and the TTL sweep
        would catch that case anyway. */
     await codeInterpreter.reapSessionScratch(req.params.id, req.userId!).catch(() => {});
-    await removeSessionWorkspacesForUser(req.userId!, [req.params.id]).catch((err) => {
-      console.warn(
-        `[sessions] workspace cleanup deferred for ${sanitizeLogValue(req.params.id, 64)}: ${sanitizeLogValue((err as Error).message, 300)}`,
-      );
-    });
 
     return res.status(204).end();
   } catch (err) {
@@ -327,9 +321,6 @@ router.delete('/', async (req, res, next) => {
         codeInterpreter.reapSessionScratch(id, req.userId!).catch(() => {}),
       ),
     );
-    await removeSessionWorkspacesForUser(req.userId!, allDeletedIds).catch((err) => {
-      console.warn(`[sessions] bulk workspace cleanup deferred: ${(err as Error).message}`);
-    });
 
     return res.json({ ok: true, deleted });
   } catch (err) {

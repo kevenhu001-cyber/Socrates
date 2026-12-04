@@ -14,8 +14,6 @@ import { executeGetUiContract } from './uiContract.js';
  */
 
 import type { ToolExecutor } from './types.js';
-import { executeWorkspaceAgent } from './workspaceAgent.js';
-import { executeInitializeWorkspace } from './workspaceInit.js';
 import { executeCodeInterpreter } from './codeInterpreter.js';
 import { executeWebSearch } from './webSearch.js';
 import { executeImageSearch } from './imageSearch.js';
@@ -25,6 +23,7 @@ import { executeReadAttachment } from './readAttachment.js';
 import { executeSaveMemory } from './saveMemory.js';
 import { executeDocumentTool } from './document.js';
 import { executeCreateSite } from './createSite.js';
+import { executeScheduleTask } from './scheduleTask.js';
 import { executePersonalConnector, executeProjectConnector } from './connectors.js';
 import { executeOpenConnector } from './openConnector.js';
 import { executeGetConnectorSpec, executeSearchConnectors } from './connectorDiscovery.js';
@@ -39,8 +38,6 @@ export interface ToolExecutorRegistry {
 
 export function createToolExecutorRegistry(): ToolExecutorRegistry {
   const exact = new Map<string, ToolExecutor>([
-    ['workspace_agent', executeWorkspaceAgent],
-    ['initialize_workspace', executeInitializeWorkspace],
     ['code_interpreter', executeCodeInterpreter],
     ['web_search', executeWebSearch],
     ['image_search', executeImageSearch],
@@ -54,6 +51,7 @@ export function createToolExecutorRegistry(): ToolExecutorRegistry {
     ['cite_sources', executeCiteSources],
     ['create_document', executeDocumentTool],
     ['create_site', executeCreateSite],
+    ['schedule_task', executeScheduleTask],
     ['search_connectors', executeSearchConnectors],
     ['get_connector_spec', executeGetConnectorSpec],
   ]);

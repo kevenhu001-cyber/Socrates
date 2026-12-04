@@ -10,6 +10,8 @@ import { openChatConfiguration } from '../chat-configuration/chatConfiguration.b
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { t as legacyT } from '../../ui/legacyI18n.ts';
 import { loadPluginCatalog, normalisePluginId } from '../../composer/pluginCatalog.ts';
+import { reportSwallow } from '../../util/reportSwallow.ts';
+import { i18n } from './composerToolsMenuData';
 import type { ComposerMode, ComposerToolsAction, ComposerToolsSnapshot } from './types';
 
 export function getComposerToolsSnapshot(): ComposerToolsSnapshot {
@@ -127,6 +129,22 @@ export function useComposerToolsDispatch(): {
       /* Close before opening a native picker. Its synthetic input click must
          never leave the menu open behind the camera or file chooser. */
       closeComposerTools();
+      if (action === 'libraryAttachment' || action === 'projectChat') {
+        const revision = getComposerToolsSnapshot().revision;
+        void import('./ComposerContextPicker')
+          .then(({ openComposerContextPicker }) => {
+            if (getComposerToolsSnapshot().revision !== revision) return;
+            const trigger = snap.triggerId ? shellHost(snap.triggerId) : null;
+            if (trigger?.getClientRects().length) openComposerContextPicker(action, trigger);
+          })
+          .catch((error) => {
+            reportSwallow(error, 'composer.tools.contextPicker');
+            getLegacyActions().messages.showToast?.(
+              i18n('composer.context.loadFailed', 'Could not load items'),
+            );
+          });
+        return;
+      }
       if (action === 'model' || action === 'reasoningEffort') {
         const trigger = snap.triggerId ? shellHost(snap.triggerId) : null;
         if (trigger) {

@@ -24,8 +24,20 @@ import { PhoneSidebarToggle } from '../../ui/page/PageHeader';
 import { PageFrame } from '../../ui/page/PageFrame';
 import { PageShell } from '../../layout/PageShell';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
+import { getLegacyActions } from '../../legacy/gateway.ts';
+import { focusComposer, setComposerMarkdown } from '../../../composer/controller.ts';
+import { toggleAppMode } from '../../../app/lifecycle/mode.ts';
 
 const PANEL_ID = 'scheduledPanel';
+
+async function openSchedulingChat(
+  prompt = scheduledText('scheduled.chatStarter', 'Help me schedule a task: '),
+) {
+  if (!(await getLegacyActions().navigation.startNewChat())) return;
+  await toggleAppMode('chat');
+  setComposerMarkdown('topic', prompt);
+  focusComposer('topic');
+}
 
 function ScheduledDiscoveryView({
   phone,
@@ -40,24 +52,34 @@ function ScheduledDiscoveryView({
   onSelectTemplate: (prompt: string) => void;
   onCreate: () => void;
 }>) {
+  const create = (
+    <Button type="button" className="scheduled-discovery-create" onClick={onCreate}>
+      <Plus aria-hidden="true" />
+      {scheduledText('scheduled.createInChat', 'Schedule in chat')}
+    </Button>
+  );
   return (
     <PageFrame
       aria-labelledby="scheduled-directory-title"
       data-page-width="reading"
       className="scheduled-directory scheduled-discovery"
     >
-      {phone ? <PhoneSidebarToggle /> : null}
+      {phone ? (
+        <div className="scheduled-discovery-toolbar">
+          <PhoneSidebarToggle />
+          {create}
+        </div>
+      ) : null}
       <div className="scheduled-hero">
         <CalendarCheck className="scheduled-hero-icon" size={40} strokeWidth={1.75} aria-hidden />
-        <p className="ui-page-eyebrow">{scheduledText('sidebar.group.workspace', 'Workspace')}</p>
+        {phone ? null : (
+          <p className="ui-page-eyebrow">{scheduledText('sidebar.group.workspace', 'Workspace')}</p>
+        )}
         <h1 id="scheduled-directory-title" data-page-title="">
           {title}
         </h1>
         <p className="scheduled-hero-subtitle">{description}</p>
-        <Button type="button" className="scheduled-discovery-create" onClick={onCreate}>
-          <Plus aria-hidden="true" />
-          {scheduledText('scheduled.createTask', 'Create task')}
-        </Button>
+        {phone ? null : create}
       </div>
       <ScheduledRecommendations showHeading={false} onSelect={onSelectTemplate} />
     </PageFrame>
@@ -85,7 +107,7 @@ export function ScheduledPage() {
   const title = scheduledText('scheduled.title', 'Scheduled');
   const description = scheduledText(
     'scheduled.subtitle',
-    'Let Socrates plan follow-ups, reminders, and recurring updates for you.',
+    'Ask Socrates for reminders, recurring plans, and checklists.',
   );
 
   if (snap.error && snap.tasks.length === 0) {
@@ -107,7 +129,7 @@ export function ScheduledPage() {
   }
 
   const searching = query.trim().length > 0;
-  const createTask = (initialPrompt?: string) => openScheduledTaskForm(undefined, initialPrompt);
+  const createTask = (prompt?: string) => void openSchedulingChat(prompt);
 
   if (snap.tasks.length === 0) {
     return (
@@ -115,7 +137,7 @@ export function ScheduledPage() {
         phone={phone}
         title={title}
         description={description}
-        onSelectTemplate={(prompt) => createTask(prompt)}
+        onSelectTemplate={createTask}
         onCreate={() => createTask()}
       />
     );
@@ -132,11 +154,11 @@ export function ScheduledPage() {
         <Button
           type="button"
           className="ui-page-primary-action"
-          aria-label={scheduledText('scheduled.new', 'New')}
+          aria-label={scheduledText('scheduled.createInChat', 'Schedule in chat')}
           onClick={() => createTask()}
         >
           <Plus aria-hidden="true" />
-          <span>{scheduledText('scheduled.new', 'New')}</span>
+          <span>{scheduledText('scheduled.createInChat', 'Schedule in chat')}</span>
         </Button>
       }
       toolbar={
@@ -169,9 +191,7 @@ export function ScheduledPage() {
           onRetry={() => void loadScheduledTasks()}
         />
       ) : null}
-      {!searching && scope === 'all' ? (
-        <ScheduledRecommendations onSelect={(prompt) => createTask(prompt)} />
-      ) : null}
+      {!searching && scope === 'all' ? <ScheduledRecommendations onSelect={createTask} /> : null}
 
       {visibleTasks.length === 0 ? (
         <ScheduledEmptyState searching={searching} scope={scope} onCreate={() => createTask()} />

@@ -1,21 +1,11 @@
 /* chat/liveTurn.ts — extracted from legacy entry.
- * Live-turn registries: retry owner, runtime map for Codex approvals,
- * message lookup, approval checks, search-retry wiring.
+ * Live-turn registries: retry owner, search-retry wiring.
  * Zero-behavior-change lift; state lives in turn/state.ts.
  */
 import { transcriptHost } from '../ui/transcriptHost.ts';
-import { sessionBridge } from '../store/index.ts';
 import { streamRetryViewport, turnState } from './turn/state.ts';
-import type { ActiveChatController, LiveTurnRuntime } from './turn/state.ts';
+import type { ActiveChatController } from './turn/state.ts';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
-
-/** The store message the registries look turns up by. */
-export interface LiveTurnMessage {
-  clientId?: string;
-  id?: string;
-  toolCalls?: Array<{ approval?: { status?: string } | null } | null>;
-  [key: string]: unknown;
-}
 
 /** Detail carried by the document-level `tool-retry` event. */
 export interface ToolRetryDetail {
@@ -82,65 +72,6 @@ export function retryRecoveredTurn(messageId: string): boolean {
     reportEmptyCatch(error, 'chat/liveTurn.retryRecoveredTurn');
   }
   return true;
-}
-
-/* a declarative row answers a Codex approval through
-   __socratesLegacy.liveTurn, and the only code that can POST a decision lives
-   inside the runtime that recorded it (chat/toolRuntime/index.ts needs the message
-   closure to write the outcome back onto toolCalls[].approval). */
-export function registerLiveTurnRuntime(
-  messageId: string | null | undefined,
-  runtime: LiveTurnRuntime | null | undefined,
-): void {
-  if (!messageId || !runtime) return;
-  turnState.liveTurnRuntimes.set(String(messageId), runtime);
-  if (turnState.liveTurnRuntimes.size > 16) {
-    const oldest = turnState.liveTurnRuntimes.keys().next().value;
-    if (oldest !== undefined) turnState.liveTurnRuntimes.delete(oldest);
-  }
-}
-
-export function liveTurnMessage(messageId?: string | null): LiveTurnMessage | null {
-  const key = String(messageId || '');
-  const msgs = sessionBridge.getSnapshot().messages;
-  if (!key || !Array.isArray(msgs)) return null;
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    const m = msgs[i] as LiveTurnMessage | null | undefined;
-    if (m && (String(m.clientId || '') === key || String(m.id || '') === key)) return m;
-  }
-  return null;
-}
-
-export function approvalStillPending(message: LiveTurnMessage | null): boolean {
-  const calls = message && Array.isArray(message.toolCalls) ? message.toolCalls : [];
-  for (let i = 0; i < calls.length; i++) {
-    const call = calls[i];
-    const ap = call && call.approval;
-    if (ap && (!ap.status || ap.status === 'pending')) return true;
-  }
-  return false;
-}
-
-export function decideLiveApproval(
-  messageId: string | null | undefined,
-  toolCallId: string,
-  decision: string,
-): Promise<void> | null {
-  const key = String(messageId || '');
-  const runtime = turnState.liveTurnRuntimes.get(key);
-  const message = liveTurnMessage(key);
-  if (!runtime || !approvalStillPending(message)) {
-    turnState.liveTurnRuntimes.delete(key);
-    return null;
-  }
-  if (typeof runtime.decideApproval !== 'function') return null;
-  /* The runtime records a failed POST into approval.ui (which the row paints)
-     and re-enables the buttons, so the rejection has nowhere useful left to
-     go — swallow it rather than leave an unhandled promise. */
-  return Promise.resolve(runtime.decideApproval(toolCallId, decision)).then(
-    () => undefined,
-    () => undefined,
-  );
 }
 
 /* Retry on a failed search row re-issues the query

@@ -116,12 +116,6 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
     );
   }
 
-  if (toolName === 'workspace_agent') {
-    return result.status === 'completed'
-      ? `[status: completed]\n[run_id: ${result.runId || 'unknown'}]\n[workspace_id: ${result.workspaceId || 'unknown'}]\n${result.output || result.stdout || '(no output)'}\nThe workspace run is rendered inline. Summarize the concrete changes, tests, and artifacts in the user's language.`
-      : `[status: ${result.status || 'failed'}]\n[run_id: ${result.runId || 'unknown'}]\n[error_code: ${result.errorCode || 'workspace_agent_failed'}]\n${result.error || 'The workspace agent did not complete.'}\nDo not start a duplicate run; continue with a corrected task. Keep diagnostics internal; state only a material limitation.`;
-  }
-
   if (result.correction) {
     /* Schema + copy-ready example, already assembled by
        toolCorrectionMessage for this rejection. */

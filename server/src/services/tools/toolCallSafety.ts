@@ -897,11 +897,10 @@ const TOOL_NAME_ALIASES: Record<string, string> = {
   execute_code: 'code_interpreter',
   code: 'code_interpreter',
   repl: 'code_interpreter',
-  /* workspace_agent deliberately has NO aliases: generic shell names
-   * (`bash`, `shell`, `terminal`, `run_command`, …) are exactly what a
-   * model hallucinates when it wants to run a command directly, and
-   * mapping that guess onto a real host-side agent turns a benign
-   * hallucination into an execution. Those calls get the standard
+  /* No host-side command tool exists: generic shell names (`bash`,
+   * `shell`, `terminal`, `run_command`, …) are exactly what a model
+   * hallucinates when it wants to run a command directly, so they must
+   * never alias onto a real executor. Those calls get the standard
    * unknown_tool correction instead. */
   // visualization
   visualize: 'render_intelligent_ui',

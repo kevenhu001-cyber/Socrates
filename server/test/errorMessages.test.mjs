@@ -80,6 +80,53 @@ test('the upstream failure sentence interpolates the status in both locales', ()
   assert.notEqual(en, zh);
 });
 
+test('a spent balance reads as quota, not as a busy model', () => {
+  /* 429 covers two opposite situations. A permanent quota failure that is
+     answered with "try again later" is a turn the user retries forever. */
+  const spent = new LlmProviderError(
+    429,
+    JSON.stringify({ error: { message: 'insufficient_quota', type: 'insufficient_quota' } }),
+  );
+  assert.equal(spent.reason, 'quota_exhausted');
+  assert.match(spent.message, /quota_exhausted/);
+  const zh = buildSseErrorFrame(spent, { locale: 'zh' });
+  const en = buildSseErrorFrame(spent);
+  assert.match(zh.message, /额度或余额已用尽/);
+  assert.match(en.message, /quota or credit/);
+  assert.equal(zh.retryable, false);
+
+  /* A temporary rpm window keeps its cooldown copy and its retry-after. */
+  const rpm = new LlmProviderError(
+    429,
+    JSON.stringify({ error: { message: 'quota_exceeded_error: rpm exhausted' } }),
+    4_000,
+  );
+  assert.equal(rpm.reason, undefined);
+  assert.equal(rpm.retryAfterMs, 4_000);
+});
+
+test('a connection failure never reaches the user as "fetch failed"', () => {
+  /* undici reports the whole class as one opaque string with no status. */
+  for (const message of [
+    'fetch failed',
+    'read ECONNRESET',
+    'connect ECONNREFUSED 10.0.0.1:443',
+    'getaddrinfo ENOTFOUND api.example.com',
+  ]) {
+    const error = Object.assign(new Error(message), { retryable: false });
+    const zh = buildSseErrorFrame(error, { locale: 'zh' });
+    const en = buildSseErrorFrame(error);
+    assert.match(zh.message, /无法连接到模型服务商/, message);
+    assert.match(en.message, /Could not reach the model provider/, message);
+    assert.equal(zh.status, undefined);
+    assert.doesNotMatch(zh.message, /fetch failed|ENOTFOUND|ECONNREFUSED/, message);
+  }
+  /* An ordinary single-line failure stays exactly as composed: only the
+     transport class is rewritten. */
+  const other = new Error('The response ended before any content');
+  assert.equal(buildSseErrorFrame(other).message, 'The response ended before any content');
+});
+
 test('known upstream 400s have the same actionable JSON and SSE copy', () => {
   const locale = 'zh';
   for (const [providerMessage, expected] of [

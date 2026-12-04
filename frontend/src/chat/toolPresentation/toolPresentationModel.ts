@@ -426,11 +426,6 @@ const RUNNING_STATIC_LABELS = new Map<string, () => RunLabel>([
     () => ({ text: translate('tool.actionPatchUi', 'Updating the visual…') }),
   ],
   ['render_intelligent_ui', () => ({ text: translate('tool.actionVisual', 'Creating a visual') })],
-  ['workspace_agent', () => ({ text: translate('tool.actionCodex', 'Working in the workspace…') })],
-  [
-    'initialize_workspace',
-    () => ({ text: translate('tool.actionInitWorkspace', 'Initializing the workspace…') }),
-  ],
   ['create_document', () => ({ text: translate('tool.actionDocument', 'Drafting a document…') })],
   [
     'create_site',
@@ -580,13 +575,9 @@ const DONE_STATIC_LABELS = new Map<string, () => RunLabel>([
   ['cite_sources', () => ({ text: translate('tool.doneCite', 'Added references') })],
   ['patch_intelligent_ui', () => ({ text: translate('tool.donePatchUi', 'Updated the visual') })],
   ['render_intelligent_ui', () => ({ text: translate('tool.doneVisual', 'Created a visual') })],
-  ['workspace_agent', () => ({ text: translate('tool.doneCodex', 'Workspace run') })],
-  [
-    'initialize_workspace',
-    () => ({ text: translate('tool.doneInitWorkspace', 'Workspace ready') }),
-  ],
   ['create_document', () => ({ text: translate('tool.doneDocument', 'Drafted a document') })],
-  ['create_site', () => ({ text: translate('tool.doneSite', 'Site published') })],
+  ['create_site', () => ({ text: translate('tool.doneSite', 'Site created') })],
+  ['schedule_task', () => ({ text: translate('tool.doneSchedule', 'Task scheduled') })],
 ]);
 
 function doneLabel(call: ToolCallLike): RunLabel {
@@ -621,9 +612,6 @@ function errorLabel(call: ToolCallLike): RunLabel {
         ? tf('tool.searchFailedFor', 'Search failed: {query}', { query: target })
         : translate('tool.searchFailed', 'Web search failed'),
     };
-  }
-  if (name === 'workspace_agent') {
-    return { text: translate('tool.codexFailed', 'The workspace task failed') };
   }
   if (name === 'create_site') {
     return { text: translate('tool.siteFailed', 'Site creation failed') };

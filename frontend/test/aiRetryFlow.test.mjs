@@ -324,16 +324,20 @@ test('turn execution conflict sanitizes lastCallError when detached recovery fai
   assert.equal(lastError.includes('Turn execution conflict'), true);
 });
 
-test('a retried turn interrupts the superseded server turn instead of leaving it running', async () => {
-  /* P_retry-abandons-superseded-turn — a retry renews clientTurn.id and opens
-     a NEW server turn. Without an explicit interrupt the previous turn keeps
-     generating upstream tokens until the server's stale-turn reclaim runs
-     (120 s), so one user action can leave several concurrent paid
-     generations. */
+test('a transport retry re-attaches to the bound server turn instead of interrupting it', async () => {
+  /* A pure transport break (no HTTP status) says nothing about the server-side
+     turn: it is still generating and will persist its answer. Interrupting it
+     and minting a second turn throws that paid run away and can leave two
+     answers in one session, so the retry carries the bound turnId instead.
+     A decision from our own server — an error frame or an HTTP status — still
+     retires the turn; see the next test. */
   const requested = [];
+  const bodies = [];
   installStreamEnvironment((url, opts) => {
     const target = String(url);
     requested.push(target);
+    if (typeof opts?.body === 'string' && target.includes('/chat/stream'))
+      bodies.push(JSON.parse(opts.body));
     if (target.includes('/interrupt')) {
       return {
         ok: true,
@@ -374,12 +378,79 @@ test('a retried turn interrupts the superseded server turn instead of leaving it
   );
 
   assert.equal(result?.text, 'second attempt');
-  /* The abandoned turn must be interrupted on the server. */
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(
+    requested.some((r) => r.includes('/interrupt')),
+    false,
+    `a transport retry must not kill the turn it re-attaches to (requests: ${JSON.stringify(requested)})`,
+  );
+  assert.equal(bodies.length, 2, 'the retry must send a second stream request');
+  assert.equal(
+    bodies[1].turnId,
+    'turn-orphan-1',
+    'the retry must re-attach to the turn the server already owns',
+  );
+});
+
+test('a retry after a server error frame retires the superseded turn', async () => {
+  /* Here the server answered: the turn reported an upstream failure, so its
+     result is final. The client re-generates, and the replaced turn must be
+     interrupted instead of left running until the stale-turn reclaim. */
+  const requested = [];
+  const bodies = [];
+  installStreamEnvironment((url, opts) => {
+    const target = String(url);
+    requested.push(target);
+    if (typeof opts?.body === 'string' && target.includes('/chat/stream'))
+      bodies.push(JSON.parse(opts.body));
+    if (target.includes('/interrupt')) {
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        async text() {
+          return JSON.stringify({
+            turn: { id: 'turn-superseded-1', status: 'interrupted' },
+            idempotent: false,
+          });
+        },
+      };
+    }
+    if (requested.filter((r) => r.includes('/chat/stream')).length === 1) {
+      return {
+        ok: true,
+        status: 200,
+        body: streamBody([
+          'event: turn_bound\ndata: {"turnId":"turn-superseded-1"}\n\n',
+          'event: error\ndata: {"status":502,"message":"upstream exploded"}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      body: streamBody(['data: {"choices":[{"delta":{"content":"regenerated"}}]}\n\n']),
+    };
+  });
+
+  const { callAPIStream } = await import('../src/chat/stream.ts');
+  const result = await callAPIStream(
+    [{ role: 'user', content: 'replace the dead turn' }],
+    256,
+    () => {},
+    () => {},
+    { maxAttempts: 2, sleep: async () => {}, clientTurn: { id: 'turn-client-2' } },
+  );
+
+  assert.equal(result?.text, 'regenerated');
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(
-    requested.some((r) => r.includes('/chat-turns/turn-orphan-1/interrupt')),
+    requested.some((r) => r.includes('/chat-turns/turn-superseded-1/interrupt')),
     `the superseded turn was never interrupted (requests: ${JSON.stringify(requested)})`,
   );
+  assert.equal(bodies.length, 2, 'the retry must send a second stream request');
+  assert.equal(bodies[1].turnId, undefined, 'a replaced turn must not be re-attached');
 });
 
 test('a retry that rebinds the same turn does not interrupt it', async () => {

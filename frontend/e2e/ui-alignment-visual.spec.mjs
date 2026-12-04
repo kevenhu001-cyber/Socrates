@@ -76,54 +76,6 @@ for (const [device, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
       await burst.click();
       await expect(page.getByTestId('tool-row-search-a')).toBeHidden();
       await capture(page, info, `${device}-${theme}-completed-folded`);
-
-      await page.evaluate(async () => {
-        const ctl = await window.addStreamingMessage({ userPrompt: '检查项目代码。' });
-        window.__alignmentController = ctl;
-        ctl.recordToolUse({
-          id: 'alignment-agent',
-          name: 'workspace_agent',
-          input: { task: '检查项目代码' },
-        });
-        ctl.recordAgentStep({
-          type: 'step',
-          id: 'alignment-agent',
-          runId: 'alignment-run',
-          stepId: 'read',
-          kind: 'read',
-          status: 'done',
-        });
-        ctl.recordAgentStep({
-          type: 'step',
-          id: 'alignment-agent',
-          runId: 'alignment-run',
-          stepId: 'test',
-          kind: 'command',
-          status: 'running',
-          command: 'npm run test:unit',
-        });
-      });
-      await expect(page.getByTestId('agent-activity-preview')).toBeVisible();
-      await expect(page.getByTestId('agent-activity-preview')).toHaveCount(0);
-      await capture(page, info, `${device}-${theme}-live-workspace`);
-      const activity = page.getByTestId('turn-activity-toggle').last();
-      if ((await activity.getAttribute('aria-expanded')) === 'false') await activity.click();
-      await page.getByTestId('tool-row-alignment-agent').click();
-      await expect(page.locator('.agent-step')).toHaveCount(2);
-      await capture(page, info, `${device}-${theme}-live-details`);
-      await page.evaluate(() => {
-        const ctl = window.__alignmentController;
-        ctl.recordToolResult({
-          id: 'alignment-agent',
-          name: 'workspace_agent',
-          ok: true,
-          status: 'completed',
-          output: 'Done.',
-        });
-        ctl.append('检查完成。');
-        ctl.finish();
-      });
-      await expect(page.getByTestId('agent-activity-preview')).toHaveCount(0);
     });
   }
 }

@@ -5,6 +5,7 @@ import { ImportDeadlineError, isImportLoadError, retryImport } from '../../../ut
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { hasOwnedRoot } from './ownedRoot';
 import { LOADING_FEEDBACK_DELAY_MS } from '../../../ui/motion/index';
+import { canReloadComposer, reloadWithComposerDrafts } from '../../../composer/reloadDrafts.ts';
 
 type PageMount = (host: HTMLElement) => void;
 interface PageState {
@@ -84,6 +85,16 @@ export function loadPage(
               'If retry fails, save any unsaved work and reload the page.',
             );
             panel.appendChild(hint);
+            /* A missing chunk means this tab holds an older entry document;
+               retrying the same URL cannot heal it, a reload can. */
+            if (isImportLoadError(error) && canReloadComposer()) {
+              const reload = document.createElement('button');
+              reload.type = 'button';
+              reload.className = 'btn btn-ghost btn-touch ui-page-status-retry';
+              reload.textContent = i18n('boot.composerReload', 'Reload page and keep draft');
+              reload.addEventListener('click', () => void reloadWithComposerDrafts());
+              panel.appendChild(reload);
+            }
           }
           panel.appendChild(retry);
           host.replaceChildren(panel);

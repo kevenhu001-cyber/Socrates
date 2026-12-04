@@ -421,7 +421,11 @@ async function finishEmptyStream(
   stream: StreamRead,
   context: StreamAttemptContext,
 ) {
-  if (processor.hasToolOutput) {
+  /* Only a rendered artifact answers a turn that produced no prose. A search,
+     a contract read or a connector lookup is a step: treating any tool output
+     as an answer is how a turn with an empty bubble ended without an error and
+     without a Retry affordance. */
+  if (processor.hasVisibleArtifact) {
     return completed({
       text: processor.full || '',
       html: processor.formattedHtml?.html || null,

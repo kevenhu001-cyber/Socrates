@@ -27,9 +27,6 @@ export interface StreamingTurnController extends ActiveChatController {
   recordToolCallDelta(delta: unknown): void;
   recordExecutionStart(event: unknown): void;
   recordToolResult(result: unknown): void;
-  recordToolApproval(approval: unknown): void;
-  recordAgentStep(step: unknown): void;
-  recordAgentPlan(plan: unknown): void;
   recordTurnSnapshot(payload: unknown): void;
   recordTurnEvent(payload: unknown): void;
   recordTurnActivity(payload: unknown): void;
@@ -44,11 +41,6 @@ export interface LiveRetryOwner {
      bare `ActiveChatController` satisfies this weak type. */
   owner: { getClientId?: () => string; clientId?: string; abort?: () => void };
   run: () => void;
-}
-
-/** Per-message runtime that can POST a Codex tool-approval decision. */
-export interface LiveTurnRuntime {
-  decideApproval?(toolCallId: string, decision: unknown): unknown;
 }
 
 export interface TurnUiState {
@@ -77,7 +69,6 @@ export interface TurnState {
   chatStreaming: boolean;
   turnUi: TurnUiState;
   liveRetryOwner: LiveRetryOwner | null;
-  liveTurnRuntimes: Map<string, LiveTurnRuntime>;
   liveSearchRetry: ((query: string, detail?: unknown) => void) | null;
   toolRetryWired: boolean;
   pendingAssistantBranchInfo: unknown | null;
@@ -96,7 +87,6 @@ export const turnState: TurnState = {
   chatStreaming: false,
   turnUi: { inProgress: false },
   liveRetryOwner: null,
-  liveTurnRuntimes: new Map(),
   liveSearchRetry: null,
   toolRetryWired: false,
   pendingAssistantBranchInfo: null,
@@ -126,9 +116,6 @@ export function resetTurnState(): void {
   turnState.turnUi = { inProgress: false };
   turnState.liveRetryOwner = null;
   turnState.pendingAssistantBranchInfo = null;
-  if (turnState.liveTurnRuntimes && typeof turnState.liveTurnRuntimes.clear === 'function') {
-    turnState.liveTurnRuntimes.clear();
-  }
   turnState.liveSearchRetry = null;
 }
 

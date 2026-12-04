@@ -3,44 +3,35 @@
  *
  * Data-only orchestrator for the tool lifecycle:
  *   tool_call_delta -> tool_use -> tool_progress -> tool_result
- * plus approval decisions and Codex agent steps/plans.
  *
- * Rendering belongs to react/tool-run, which draws rows, groups, approval
- * panels and step lists from `message.toolCalls[]`. This module never
- * touches the DOM: mutations stay in private drafts. High-frequency progress
- * updates publish detached snapshots at most once per frame; terminal and
- * approval transitions publish immediately. The chat message controller supplies ownership and the
- * textOffset callback; this module never reaches into global chat state
- * directly.
+ * Rendering belongs to react/tool-run, which draws rows and groups from
+ * `message.toolCalls[]`. This module never touches the DOM: mutations stay in
+ * private drafts. High-frequency progress updates publish detached snapshots
+ * at most once per frame; terminal transitions publish immediately. The chat
+ * message controller supplies ownership and the textOffset callback; this
+ * module never reaches into global chat state directly.
  *
  * What used to live here and where it went:
- *   inline rows / cards / approval panels / agent hosts — react/tool-run
+ *   inline rows / cards — react/tool-run
  *   row copy — react/tool-run/labels.ts (single source)
  *   category table — render/toolCategory.ts (single source)
  *   snapshot projection — chat/toolRuntime/projection.ts
  *   progress and tool-use event lifecycles — chat/toolRuntime/progress.ts, toolUse.ts
- *   approval and agent event lifecycles — chat/toolRuntime/approvals.ts, agentFrames.ts
  *   terminal result projection and write-back — chat/toolRuntime/resultProjection.ts, resultRuntime.ts
  */
 /* Type-only: the stream controller injects the runtime event publisher so
    this data orchestrator does not depend on a browser global or React tree. */
 import type { ChatRuntimeEvent } from '../../react/types/domain';
 
-import type { AgentPlanData, AgentStepData } from './agentSteps';
 import { TOOL_RUN_PHASES, isTerminalToolPhase, transitionToolRun } from '../toolRunState.ts';
 import type { ToolRun } from '../toolRunState.ts';
 import type { LiveOutputBufferHandle } from '../liveOutput.ts';
 import { copyToolData, mergeToolCalls } from './projection.ts';
-import { createAgentFrameRuntime } from './agentFrames.ts';
-import type { AgentPlanFrame, AgentStepFrame } from './agentFrames.ts';
-import { createApprovalRuntime } from './approvals.ts';
-import type { ToolApproval } from './approvals.ts';
 import { createToolUseRuntime } from './toolUse.ts';
 import { createToolResultRuntime } from './resultRuntime.ts';
 import type { ToolResultInput } from './resultProjection.ts';
 import { createProgressRuntime } from './progress.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
-export type { AgentPlanFrame, AgentStepFrame } from './agentFrames.ts';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -67,12 +58,6 @@ interface ToolCallEntry {
   errorCode?: string | null;
   detail?: unknown;
   retryable?: boolean;
-  /** Codex run id, when this call is a workspace-agent run. */
-  runId?: string;
-  /** Projected Codex steps, persisted so history replay can rebuild them. */
-  steps?: AgentStepData[];
-  /** Latest Codex plan snapshot for this run. */
-  plan?: AgentPlanData | null;
   /** Character offset into the message's rawText where the row belongs.
       Persisted with the message so history replay can rebuild the inline
       layout. Chosen by the stream controller's onInlineTool. */
@@ -94,7 +79,6 @@ interface ToolCallEntry {
    * `_liveBuffer` — same string, on the data instead of in a DOM node.
    */
   _liveOutput?: string;
-  approval?: ToolApproval;
 }
 
 interface ToolMessage {
@@ -106,8 +90,6 @@ interface ToolMessage {
   _toolRunRev?: number;
   _orphanDeltas?: Record<string, ToolCallDelta[]>;
   _orphanProgress?: Record<string, ToolProgress[]>;
-  _orphanApprovals?: Record<string, ToolApproval[]>;
-  _orphanAgentFrames?: Record<string, Array<AgentStepFrame | AgentPlanFrame>>;
 }
 
 interface ToolProgress {
@@ -177,13 +159,6 @@ export interface ToolRuntime {
   recordToolCallDelta: (delta: ToolCallDelta) => void;
   recordExecutionStart: (event: ExecutionEvent) => void;
   recordToolResult: (result: ToolResult) => void;
-  recordToolApproval: (approval: ToolApproval) => void;
-  /** Answer a pending approval from a declarative row. */
-  decideApproval: (toolCallId: string, decision: string) => Promise<void>;
-  /** `event: agent_step` — persist one Codex step. */
-  recordAgentStep: (step: AgentStepFrame) => void;
-  /** `event: agent_plan` — update the run's persisted checklist. */
-  recordAgentPlan: (plan: AgentPlanFrame) => void;
   /** Accepted for compatibility; grouping is derived by React, so a no-op. */
   noteTextDelta: () => void;
   cancel: () => void;
@@ -193,22 +168,6 @@ export interface ToolRuntime {
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
-
-function translate(key: string, fallback: string): string {
-  try {
-    const w = window as unknown as Record<string, unknown>;
-    if (typeof w.t === 'function') {
-      const translated = (w.t as (key: string) => string)(key);
-      // The lightweight test dictionary returns the key for unknown
-      // strings. Treat that as a miss so new runtime copy stays human.
-      return translated && translated !== key ? translated : fallback;
-    }
-  } catch (_) {
-    reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts', 'expected');
-    /* ignore */
-  }
-  return fallback;
-}
 
 function findEntry(message: ToolMessage | null, id: string): ToolCallEntry | null {
   if (!message || !Array.isArray(message.toolCalls)) return null;
@@ -254,7 +213,6 @@ function setRun(
 
 interface ToolRuntimeLifecycle {
   disposed: boolean;
-  postFinishApprovalMessage: ToolMessage | null;
 }
 
 interface ToolRuntimeMessageReader {
@@ -310,18 +268,6 @@ function createToolRuntimePublisher(
 
   function activeMessage(): ToolMessage | null {
     if (lifecycle.disposed) return null;
-    if (lifecycle.postFinishApprovalMessage) {
-      const current = getMessage();
-      if (!current) return null;
-      /* Store updates replace the object; ids preserve the turn's ownership. */
-      const pinned = String(
-        lifecycle.postFinishApprovalMessage.clientId ||
-          lifecycle.postFinishApprovalMessage.id ||
-          '',
-      );
-      const now = String(current.clientId || current.id || '');
-      return pinned && pinned === now ? current : null;
-    }
     if (!stillOwnsSlot()) return null;
     return getMessage() || null;
   }
@@ -412,7 +358,7 @@ function pushPending(
 
 function pushOrphan(
   message: ToolMessage,
-  bucket: '_orphanProgress' | '_orphanDeltas' | '_orphanApprovals',
+  bucket: '_orphanProgress' | '_orphanDeltas',
   id: string,
   value: never,
 ): void {
@@ -598,12 +544,6 @@ function createExecutionConnector(
 interface ToolRuntimeHandlers {
   renderProgress: ReturnType<typeof createProgressRuntime>['renderProgress'];
   resultRuntime: ReturnType<typeof createToolResultRuntime>;
-  agentFrames: {
-    recordAgentStep: (frame: AgentStepFrame) => void;
-    recordAgentPlan: (frame: AgentPlanFrame) => void;
-    drainAgentFrames: (entry: ToolCallEntry, message: ToolMessage) => void;
-  };
-  approvalRuntime: ReturnType<typeof createApprovalRuntime>;
   toolUseRuntime: ReturnType<typeof createToolUseRuntime>;
   closeConnection: (connection: ExecutionConnection) => void;
   connectExecution: (executionId: string, toolCallId: string) => void;
@@ -661,23 +601,8 @@ function createToolRuntimeHandlers(context: {
     renderProgress,
     setRun: (entry, phase, patch) => setRun(entry, phase, patch),
     notifyToolRun: context.notifyToolRun,
-    translate,
   });
   writeToolResult = resultRuntime.recordToolResult;
-  const agentFrames = createAgentFrameRuntime<ToolCallEntry, ToolMessage>({
-    activeMessage: context.activeMessage,
-    findEntry,
-    onToolActivity: () => onToolActivity(),
-    notifyToolRun: context.notifyToolRun,
-  });
-  const approvalRuntime = createApprovalRuntime({
-    activeMessage: context.activeMessage,
-    findEntry,
-    notifyToolRun: context.notifyToolRun,
-    pushOrphan,
-    recordToolResult: resultRuntime.recordToolResult,
-    translate,
-  });
   const toolUseRuntime = createToolUseRuntime({
     activeMessage: context.activeMessage,
     findEntry,
@@ -692,16 +617,12 @@ function createToolRuntimeHandlers(context: {
     pushPending: (entry, key, value) => pushPending(entry, key, value as never),
     recordRowOffset: context.recordRowOffset,
     renderProgress,
-    renderApproval: approvalRuntime.renderApproval,
-    drainAgentFrames: agentFrames.drainAgentFrames,
     connectExecution,
     notifyToolRun: context.notifyToolRun,
   });
   return {
     renderProgress,
     resultRuntime,
-    agentFrames,
-    approvalRuntime,
     toolUseRuntime,
     closeConnection,
     connectExecution,
@@ -747,29 +668,6 @@ function createToolRuntimeDisposer(deps: ToolDisposerDeps) {
     /* A turn can finish before the scheduled progress paint. Commit the
        latest draft before finishRender reads the session snapshot. */
     deps.flushPendingToolPublish();
-    const message = deps.getMessage();
-    const hasPendingApproval = !!(
-      message &&
-      Array.isArray(message.toolCalls) &&
-      message.toolCalls.some(
-        (entry) =>
-          !!(
-            entry &&
-            entry.approval &&
-            (!entry.approval.status || entry.approval.status === 'pending')
-          ),
-      )
-    );
-    if (hasPendingApproval) {
-      /* The stream can finish while a Codex turn is paused for approval.
-       * Keep the runtime state alive so the declarative approval row stays
-       * actionable after finish(). */
-      deps.lifecycle.postFinishApprovalMessage = message;
-      deps.pendingDeltas.length = 0;
-      Array.from(deps.executionConnections.values()).forEach(deps.closeConnection);
-      deps.executionConnections.clear();
-      return;
-    }
     deps.lifecycle.disposed = true;
     deps.pendingDeltas.length = 0;
     const deltaFrame = deps.getDeltaFrame();
@@ -805,7 +703,7 @@ function createToolRuntimeDisposer(deps: ToolDisposerDeps) {
 
 export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   const stillOwnsSlot = options.stillOwnsSlot || (() => true);
-  const lifecycle: ToolRuntimeLifecycle = { disposed: false, postFinishApprovalMessage: null };
+  const lifecycle: ToolRuntimeLifecycle = { disposed: false };
   const publisher = createToolRuntimePublisher(options, stillOwnsSlot, lifecycle);
   const {
     getMessage,
@@ -865,15 +763,8 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     recordRowOffset,
     notifyToolRun,
   });
-  const {
-    renderProgress,
-    resultRuntime,
-    agentFrames,
-    approvalRuntime,
-    toolUseRuntime,
-    closeConnection,
-    connectExecution,
-  } = handlers;
+  const { renderProgress, resultRuntime, toolUseRuntime, closeConnection, connectExecution } =
+    handlers;
 
   function flushDeltas(): void {
     flushToolCallDeltas({
@@ -933,10 +824,6 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     recordToolCallDelta,
     recordExecutionStart,
     recordToolResult: resultRuntime.recordToolResult,
-    recordToolApproval: approvalRuntime.recordToolApproval,
-    decideApproval: approvalRuntime.decideApproval,
-    recordAgentStep: agentFrames.recordAgentStep,
-    recordAgentPlan: agentFrames.recordAgentPlan,
     noteTextDelta,
     cancel,
     dispose,

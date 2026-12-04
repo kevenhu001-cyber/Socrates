@@ -16,6 +16,8 @@ export type ComposerToolsAction =
   | 'photos'
   | 'upload'
   | 'wechatFiles'
+  | 'libraryAttachment'
+  | 'projectChat'
   | 'createImage'
   | 'webSearch'
   | 'write'

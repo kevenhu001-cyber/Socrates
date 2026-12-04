@@ -16,8 +16,8 @@ function imageOutputsOf(call: ToolCallRecord | undefined) {
 }
 
 /** One public projection drives both the disclosure affordance and the body.
- * Internal execution data and a separately rendered approval never create
- * an empty disclosure. The original execution record remains untouched. */
+ * Internal execution data never creates an empty disclosure. The original
+ * execution record remains untouched. */
 export function publicToolDetailOf(view: ToolRunView, call?: ToolCallRecord) {
   const sections = view.sections.filter(
     (section) =>
@@ -29,7 +29,7 @@ export function publicToolDetailOf(view: ToolRunView, call?: ToolCallRecord) {
     sections,
     images,
     entryKey: call?.id || view.id,
-    expandable: Boolean(sections.length || images.length || view.agentRun),
+    expandable: Boolean(sections.length || images.length),
   };
 }
 

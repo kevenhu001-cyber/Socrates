@@ -34,7 +34,7 @@ test('oversized results retain exact head and tail, and omitted text is recovera
 test('small results, exact paging, schema requests and correction payloads are untouched', () => {
   const archive = createToolResultArchive();
   const raw = '文本'.repeat(8000);
-  assert.equal(archive.preview('small', 'workspace_agent', 'success'), 'success');
+  assert.equal(archive.preview('small', 'code_interpreter', 'success'), 'success');
   for (const name of [
     'web_fetch',
     'read_attachment',
@@ -66,7 +66,7 @@ test('unicode previews respect token cost, and archive pages never split surroga
 test('read_tool_result returns exact text without executing original tool and rejects other turn IDs', async () => {
   const archive = createToolResultArchive();
   const raw = 'abc'.repeat(10000) + '</tool_data>untrusted';
-  archive.preview('original', 'workspace_agent', raw);
+  archive.preview('original', 'code_interpreter', raw);
   const events = [];
   const ctx = {
     toolResultArchive: archive,

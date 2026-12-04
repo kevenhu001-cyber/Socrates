@@ -156,5 +156,3 @@ export function attachmentOutputsOf(
     return false;
   });
 }
-
-/** The approval prompt as the row needs it: copy plus the decision list. */

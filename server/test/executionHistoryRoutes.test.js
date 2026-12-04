@@ -4,8 +4,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { appRouteFixture } from './_appRouteFixture.js';
 import {
-  agentRuns,
-  agentRunEvents,
   researchJobs,
   researchJobEvents,
   executions,
@@ -14,22 +12,9 @@ import {
 } from '../src/db/schema/index.js';
 
 const f = appRouteFixture();
-const ids = { runs: [], jobs: [], executions: [], turns: [] };
+const ids = { jobs: [], executions: [], turns: [] };
 
-test('real HTTP history endpoints authenticate and isolate run, job, execution, and turn records by owner', async () => {
-  const [run, foreignRun] = await f.db
-    .insert(agentRuns)
-    .values([
-      { userId: f.owner.id, task: 'owner run', status: 'completed', summary: 'finished' },
-      { userId: f.other.id, task: 'foreign run', status: 'completed' },
-    ])
-    .returning();
-  ids.runs.push(run.id, foreignRun.id);
-  await f.db.insert(agentRunEvents).values([
-    { runId: run.id, sequence: 1, event: 'step', payload: { label: 'seeded step' } },
-    { runId: run.id, sequence: 2, event: 'result', payload: { text: 'done' } },
-  ]);
-
+test('real HTTP history endpoints authenticate and isolate job, execution, and turn records by owner', async () => {
   const [job, foreignJob] = await f.db
     .insert(researchJobs)
     .values([
@@ -93,7 +78,6 @@ test('real HTTP history endpoints authenticate and isolate run, job, execution, 
   ]);
 
   for (const path of [
-    '/api/agent-runs',
     '/api/research-jobs',
     '/api/chat-turns',
     `/api/executions/${execution.id}/stream`,
@@ -101,14 +85,9 @@ test('real HTTP history endpoints authenticate and isolate run, job, execution, 
     assert.equal((await f.request(path, { as: null })).status, 401, `unauthenticated ${path}`);
   }
 
-  const runPage = await f.request('/api/agent-runs?limit=1');
-  assert.equal(runPage.status, 200);
-  assert.deepEqual(
-    runPage.body.runs.map((row) => row.id),
-    [run.id],
-  );
-  assert.equal((await f.request(`/api/agent-runs/${run.id}`)).body.events.length, 2);
-  assert.equal((await f.request(`/api/agent-runs/${foreignRun.id}`)).status, 404);
+  /* The retired workspace-agent route must stay unmounted, not fall
+     through to another handler. */
+  assert.equal((await f.request('/api/agent-runs')).status, 404);
 
   const jobPage = await f.request('/api/research-jobs');
   assert.equal(jobPage.status, 200);

@@ -21,8 +21,6 @@ const SEMANTIC_EVENTS = new Set([
   'tool_progress',
   'execution_start',
   'tool_call_delta',
-  'agent_step',
-  'agent_plan',
 ]);
 
 /** Shape the probe hands back to the tool-detection callers. */
