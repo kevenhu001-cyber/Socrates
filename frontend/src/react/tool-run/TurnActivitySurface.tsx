@@ -65,6 +65,9 @@ function activityLabel(
   latestTool?: ToolCallRecord,
 ) {
   if (props.isLive) {
+    if (props.status?.phase === 'thinking' && hasSummary && latestStep?.title?.trim()) {
+      return clip(latestStep.title.trim(), 72);
+    }
     return props.statusLabel || props.status?.label || i18n('think.thinking', 'Thinking…');
   }
   if (settledSeconds) {
@@ -301,7 +304,9 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         event.preventDefault();
         event.stopPropagation();
         setDisclosure('visited');
-        root.current?.querySelector<HTMLButtonElement>('button[aria-controls]')?.focus({ preventScroll: true });
+        root.current
+          ?.querySelector<HTMLButtonElement>('button[aria-controls]')
+          ?.focus({ preventScroll: true });
       }}
       className={`rn-turn-activity${live ? ' is-live' : ''}${quiet ? ' turn-activity-quiet' : ''}`}
       data-turn-surface-part="activity"
@@ -336,7 +341,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           inlineBody={expandable}
           bodyClassName="activity-inline-body"
           bodyInert={!open}
-          onToggle={() => setDisclosure((previous) => previous === 'open' ? 'visited' : 'open')}
+          onToggle={() => setDisclosure((previous) => (previous === 'open' ? 'visited' : 'open'))}
           bodyId={bodyId}
         >
           {disclosure === 'closed' ? null : (

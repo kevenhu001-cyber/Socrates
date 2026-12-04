@@ -2,7 +2,7 @@ import { Checkbox } from '../ui/v3/checkbox';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { Button } from '../ui/v3/button';
-import { TrashIcon } from 'lucide-react';
+import { ChevronDownIcon, TrashIcon } from 'lucide-react';
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderTextField } from './ProviderTextField';
@@ -60,9 +60,22 @@ export function ProviderRow({
           <ProviderMark providerId={provider.providerId} size={22} />
           <div className="min-w-0 break-words">
             {provider.label || preset?.label || i18n('provider.label', 'Display name')}
-            {preset && provider.label && provider.label !== preset.label ? (
-              <div className="text-xs font-normal text-muted-foreground">{preset.label}</div>
-            ) : null}
+            <div className="text-xs font-normal text-muted-foreground">
+              {[
+                preset && provider.label !== preset.label ? preset.label : null,
+                !preset
+                  ? null
+                  : provider.hasKey
+                    ? language === 'zh'
+                      ? '已保存密钥'
+                      : 'Key saved'
+                    : language === 'zh'
+                      ? '未配置密钥'
+                      : 'Key not configured',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
           </div>
         </div>
         {isProviderSelectable(provider) ? (
@@ -105,37 +118,48 @@ export function ProviderRow({
             error={errors.model}
             onChange={(value) => onFieldChange(provider.id, 'model', value)}
           />
-          <Field
-            orientation="horizontal"
-            className="provider-multimodal"
-            title={i18n('provider.multimodalHint', 'Multimodal (vision-capable)')}
-          >
-            <Checkbox
-              id={`provider-${provider.id}-vision`}
-              data-field="vision"
-              checked={provider.vision}
-              onCheckedChange={(checked) => onFieldChange(provider.id, 'vision', checked)}
-            />
-            <FieldLabel htmlFor={`provider-${provider.id}-vision`}>
-              {i18n('provider.multimodal', 'Multimodal (vision-capable)')}
-            </FieldLabel>
-          </Field>
-          {/* the per-provider statement of
-            how this endpoint encodes "no thinking". "Automatic" leaves the
-            decision to the server's capability registry; the other values
-            are the four encodings the server accepts. */}
-          <PreferenceSelect
-            id={`provider-${provider.id}-instant`}
-            label={i18n('provider.instantEncoding', 'Instant encoding')}
-            value={provider.instantEncoding ?? 'auto'}
-            options={[
-              { value: 'auto', label: i18n('provider.instantEncodingAuto', 'Automatic') },
-              ...INSTANT_ENCODING_OPTIONS.map((encoding) => ({ value: encoding, label: encoding })),
-            ]}
-            onValueChange={(value) =>
-              onFieldChange(provider.id, 'instantEncoding', value === 'auto' ? '' : value)
-            }
-          />
+          <details className="provider-advanced">
+            <summary>
+              {language === 'zh' ? '高级设置' : 'Advanced settings'}
+              <ChevronDownIcon size={16} aria-hidden />
+            </summary>
+            <div className="provider-advanced-fields">
+              <Field
+                orientation="horizontal"
+                className="provider-multimodal"
+                title={i18n('provider.multimodalHint', 'Multimodal (vision-capable)')}
+              >
+                <Checkbox
+                  id={`provider-${provider.id}-vision`}
+                  data-field="vision"
+                  checked={provider.vision}
+                  onCheckedChange={(checked) => onFieldChange(provider.id, 'vision', checked)}
+                />
+                <FieldLabel htmlFor={`provider-${provider.id}-vision`}>
+                  {i18n('provider.multimodal', 'Multimodal (vision-capable)')}
+                </FieldLabel>
+              </Field>
+              {/* the per-provider statement of
+                how this endpoint encodes "no thinking". "Automatic" leaves the
+                decision to the server's capability registry; the other values
+                are the four encodings the server accepts. */}
+              <PreferenceSelect
+                id={`provider-${provider.id}-instant`}
+                label={i18n('provider.instantEncoding', 'Instant encoding')}
+                value={provider.instantEncoding ?? 'auto'}
+                options={[
+                  { value: 'auto', label: i18n('provider.instantEncodingAuto', 'Automatic') },
+                  ...INSTANT_ENCODING_OPTIONS.map((encoding) => ({
+                    value: encoding,
+                    label: encoding,
+                  })),
+                ]}
+                onValueChange={(value) =>
+                  onFieldChange(provider.id, 'instantEncoding', value === 'auto' ? '' : value)
+                }
+              />
+            </div>
+          </details>
         </FieldGroup>
       ) : (
         <p className="text-sm text-muted-foreground">

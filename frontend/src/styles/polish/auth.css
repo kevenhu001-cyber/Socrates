@@ -63,10 +63,10 @@ html[data-boot-state='checking'] .boot-loading-logo {
   color: var(--ui-text-primary);
 }
 
-/* Keep the focused page and its existing form flow. A single raised panel
- * separates account access from the canvas without adding a dialog. */
+/* A focused, unframed account page: the form itself is the visual hierarchy.
+ * Keep the product mark and the established authentication flow. */
 .auth-gate {
-  --auth-panel-width: 27rem;
+  --auth-panel-width: 25rem;
   --auth-panel-padding: clamp(var(--ui-space-md), 4vw, var(--ui-space-xl));
   --auth-field-height: calc(var(--ui-control-touch) + var(--ui-space-xs));
   justify-content: flex-start;
@@ -91,9 +91,9 @@ html[data-boot-state='checking'] .boot-loading-logo {
   flex: none;
   margin-block: auto;
   padding: var(--auth-panel-padding);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-tile);
-  background: var(--ui-bg-surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
@@ -102,7 +102,7 @@ html[data-boot-state='checking'] .boot-loading-logo {
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-sm);
-  margin-bottom: var(--ui-space-xxl);
+  margin-bottom: var(--ui-space-xl);
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-lg);
   font-weight: var(--ui-font-weight-semibold);
@@ -126,8 +126,8 @@ html[data-boot-state='checking'] .boot-loading-logo {
   padding: var(--ui-space-xxs);
   margin-bottom: var(--ui-space-xl);
   border: 0;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-sunken);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bg-raised);
 }
 
 .auth-gate .auth-tabs[hidden] {
@@ -140,9 +140,9 @@ html[data-boot-state='checking'] .boot-loading-logo {
   min-height: var(--ui-control-touch);
   padding-inline: var(--ui-space-xs);
   border: 0;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-row);
   background: transparent;
-  color: var(--ui-text-primary);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
   white-space: normal;
 }
@@ -189,8 +189,8 @@ html[data-boot-state='checking'] .boot-loading-logo {
   margin-bottom: var(--ui-space-xxs);
   padding: 0 var(--ui-space-md);
   border: 1px solid var(--ui-border-strong);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-sunken);
+  border-radius: var(--ui-radius-control);
+  background: transparent;
   color: var(--ui-text-primary);
   font-size: max(1rem, var(--ui-font-size-md));
   box-shadow: none;
@@ -223,7 +223,7 @@ html[data-boot-state='checking'] .boot-loading-logo {
   height: auto;
   margin: var(--ui-space-xs) 0 0;
   padding: var(--ui-space-xs) var(--ui-space-md);
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-control);
   box-shadow: none;
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
@@ -254,7 +254,7 @@ html[data-boot-state='checking'] .boot-loading-logo {
 
 .auth-gate .auth-btn.secondary {
   border: 1px solid var(--ui-border-strong);
-  background: var(--ui-bg-raised);
+  background: transparent;
   color: var(--ui-text-primary);
 }
 

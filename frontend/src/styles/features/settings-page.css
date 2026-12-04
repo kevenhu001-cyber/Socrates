@@ -8,7 +8,7 @@
 
 .settings-page .settings-shell {
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr);
+  grid-template-columns: minmax(188px, 220px) minmax(0, 1fr);
   min-height: 0;
   flex: 1;
 }
@@ -29,7 +29,7 @@
 .settings-page .settings-nav-categories {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-sm);
+  gap: var(--ui-space-xs);
   min-height: 0;
   padding: var(--ui-space-xxs);
   overflow-y: auto;
@@ -96,8 +96,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--ui-space-md);
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--ui-border-subtle);
+  padding-bottom: var(--ui-space-sm);
+  border-bottom: 0;
 }
 .settings-page .settings-pane-heading {
   display: flex;
@@ -119,7 +119,7 @@
   font-size: var(--ui-font-size-xl);
   line-height: 28px;
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 .settings-page .settings-pane-description {
   max-width: 62ch;
@@ -646,7 +646,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     gap: var(--ui-space-md);
     padding: var(--ui-space-md) var(--ui-space-sm);
     border-inline-end: 1px solid var(--ui-border-subtle);
-    background: var(--ui-bg-page);
+    background: var(--ui-bg-rail);
   }
 
   .settings-page .settings-nav-item {
@@ -666,8 +666,12 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     overscroll-behavior: contain;
   }
 
+  .settings-page .settings-pane-eyebrow {
+    display: none;
+  }
+
   .settings-page .settings-pane-header h2 {
-    font-size: var(--ui-font-size-lg);
+    font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-semibold);
   }
 
@@ -709,7 +713,7 @@ html[data-main-view='settingsPage'] .settings-host .settings-pane {
 html[data-main-view='settingsPage'] .settings-host .settings-section:not(.settings-danger-zone) {
   gap: var(--ui-space-md);
   margin: 0;
-  padding: 0 0 var(--ui-space-xl);
+  padding: 0 0 var(--ui-space-lg);
   border: 0;
   border-bottom: 1px solid var(--ui-border-subtle);
   border-radius: 0;
@@ -718,7 +722,7 @@ html[data-main-view='settingsPage'] .settings-host .settings-section:not(.settin
 html[data-main-view='settingsPage'] .settings-host .settings-section-heading > h3 {
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 /* The provider editor keeps its list and fields in separate columns. */
@@ -770,7 +774,7 @@ html[data-main-view='settingsPage'] .settings-host .provider-nav-error {
 
 html[data-main-view='settingsPage'] .settings-host .provider-workbench-detail {
   min-width: 0;
-  padding: 18px;
+  padding: var(--ui-space-lg);
 }
 
 html[data-main-view='settingsPage'] .settings-host .provider-editor[hidden] {
@@ -1436,4 +1440,41 @@ html[data-main-view='settingsPage'] .settings-host .settings-choice {
   .settings-page[data-mobile-index='false'] .settings-body {
     animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) both;
   }
+}
+
+/* Provider editing: ordinary credentials first; compatibility overrides are opt-in. */
+.provider-advanced {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+.provider-advanced > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-sm);
+  min-height: var(--ui-control-md);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.provider-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.provider-advanced > summary:focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+  border-radius: var(--ui-radius-row);
+}
+.provider-advanced > summary:hover {
+  color: var(--ui-text-primary);
+}
+.provider-advanced[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.provider-advanced-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-sm);
+  padding-block: var(--ui-space-xs) var(--ui-space-md);
 }
