@@ -12,11 +12,11 @@ import {
 } from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { cn } from 'cn';
+import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import {
   ENABLED_MENU_ITEM_SELECTOR,
   MENU_ANCHOR_GAP,
   MENU_EDGE_GUTTER,
-  MENU_PHONE_BREAKPOINT,
   MENU_PHONE_SPILL_OFFSET,
 } from './menuPrimitive';
 
@@ -68,7 +68,8 @@ export function FoundationMenu({
     if (changed && open) focusTarget?.current?.focus({ preventScroll: true });
   }, [contentKey, focusTarget, open]);
   const triggerId = (trigger.props as ComponentPropsWithRef<'button'>).id || generatedId;
-  const phoneSpill = spill && window.innerWidth <= MENU_PHONE_BREAKPOINT;
+  const mobile = useMobileViewport();
+  const phoneSpill = spill && mobile;
   const host = appShellHost();
   return (
     <Menu.Root
@@ -103,6 +104,7 @@ export function FoundationMenu({
               render={(props, state) => (
                 <div
                   {...props}
+                  inert={!state.open}
                   data-anchored-menu=""
                   data-state={state.open ? 'open' : 'closing'}
                   data-placement={state.side === 'top' ? 'above' : 'below'}
@@ -112,7 +114,7 @@ export function FoundationMenu({
               onFocus={(event) => {
                 // Preserve Socrates' first-item focus on pointer opening. Keyboard
                 // opening (including ArrowUp) is handled by Base UI list navigation.
-                if (event.target === event.currentTarget) {
+                if (open && event.target === event.currentTarget) {
                   const selected = event.currentTarget.querySelector<HTMLElement>(
                     '[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"]):not(:disabled)',
                   );

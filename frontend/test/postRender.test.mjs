@@ -48,4 +48,23 @@ test('tool and visualization artifacts do not receive code headers', () => {
     '<div class="viz"><pre><code>const y = 2;</code></pre></div>';
   wireCodeBlockHeaders(body);
   assert.equal(body.querySelectorAll('.code-block-header').length, 0);
+  assert.equal(body.querySelectorAll('pre[tabindex]').length, 0);
+});
+
+test('completed code is a keyboard-scrollable named region, including promoted tails', () => {
+  const body = document.createElement('div');
+  body.className = 'tool-run-prose is-live is-tail';
+  body.innerHTML = '<pre><code class="language-python">print(1)</code></pre>';
+  wireCodeBlockHeaders(body);
+  const pre = body.querySelector('pre');
+  assert.equal(pre.hasAttribute('tabindex'), false);
+  assert.equal(pre.hasAttribute('role'), false);
+
+  body.classList.replace('is-live', 'is-settled');
+  wireCodeBlockHeaders(body);
+  assert.equal(pre.tabIndex, 0);
+  assert.equal(pre.getAttribute('role'), 'region');
+  assert.equal(pre.getAttribute('aria-label'), 'Python');
+  assert.equal(body.querySelector('pre'), pre);
+  assert.equal(body.querySelectorAll('.code-block-header').length, 1);
 });
