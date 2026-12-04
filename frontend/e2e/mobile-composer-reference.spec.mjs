@@ -166,16 +166,14 @@ test('mobile composer keeps model selector and reference controls discoverable',
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
-  await expect(effort).toContainText('思考强度');
-  await expect(pop.locator('.chat-config-effort-header')).toContainText('中');
-  const slider = pop.getByRole('slider', { name: '思考强度' });
-  await expect(slider).toHaveAttribute('aria-valuetext', '中');
-
+  await expect(effort).toContainText('5.6 Luna');
+  await expect(
+    pop.getByRole('radiogroup', { name: '思考强度' }).getByRole('radio', { name: '中' }),
+  ).toBeChecked();
   const popBox = await pop.boundingBox();
   const triggerBox = await effort.boundingBox();
   expect(popBox.y + popBox.height).toBeLessThan(triggerBox.y);
   await page.screenshot({ path: 'test-results/socrates-mobile-composer-reference.png' });
-  await pop.getByRole('button', { name: /返回模型列表/ }).click();
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
   expect((await pop.boundingBox()).x).toBeCloseTo(popBox.x, 0);
   await page.screenshot({ path: 'test-results/socrates-mobile-model-picker-reference.png' });
@@ -195,36 +193,24 @@ test('desktop configuration reuses the same content in an anchored popover', asy
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const geometry = await pop.boundingBox();
-  expect(geometry?.width).toBeLessThanOrEqual(304);
+  expect(geometry?.width).toBeLessThanOrEqual(344);
   /* Desktop configuration is anchored below the top-bar model switcher. */
   const triggerBox = await trigger.boundingBox();
   expect(geometry?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
 
-  await pop.getByRole('button', { name: /^模型设置$/ }).click();
-  await pop.getByRole('button', { name: /^速度/ }).click();
-  await expect(pop.getByRole('option', { name: /快速/ })).toBeVisible();
-  await pop.getByRole('option', { name: /快速/ }).click();
+  await pop.getByRole('radiogroup', { name: '速度' }).getByRole('radio', { name: '快速' }).click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-response-speed')))
     .toBe('fast');
 
-  await pop.getByRole('button', { name: /思考强度/ }).click();
-  const slider = pop.locator('input[type="range"]');
-  await expect(slider).toBeVisible();
-  /* React-controlled input: set through the native setter so the synthetic
-     onChange sees a real value transition. */
-  await slider.evaluate((node) => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-    setter.call(node, '3');
-    node.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  await pop
+    .getByRole('radiogroup', { name: '思考强度' })
+    .getByRole('radio', { name: '高' })
+    .click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
     .toBe('high');
 
-  /* Escape returns through model settings and the list before dismissing. */
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();
 });

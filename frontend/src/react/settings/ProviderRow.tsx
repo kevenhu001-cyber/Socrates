@@ -51,32 +51,31 @@ export function ProviderRow({
 }: ProviderRowProps) {
   const preset = getProviderPreset(provider.providerId);
   return (
-    <div
-      className={`provider-row flex flex-col gap-4 rounded-xl border border-border bg-transparent p-4${provider.isActive ? ' active' : ''}`}
-      data-id={provider.id}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3">
-        <div className="flex min-w-0 items-center gap-3 text-sm font-medium">
+    <div className={`provider-row${provider.isActive ? ' is-active' : ''}`} data-id={provider.id}>
+      <div className="provider-row-head">
+        <span className="settings-model-mark">
           <ProviderMark providerId={provider.providerId} size={22} />
-          <div className="min-w-0 break-words">
+        </span>
+        <div className="provider-row-copy">
+          <strong>
             {provider.label || preset?.label || i18n('provider.label', 'Display name')}
-            <div className="text-xs font-normal text-muted-foreground">
-              {[
-                preset && provider.label !== preset.label ? preset.label : null,
-                !preset
-                  ? null
-                  : provider.hasKey
-                    ? language === 'zh'
-                      ? '已保存密钥'
-                      : 'Key saved'
-                    : language === 'zh'
-                      ? '未配置密钥'
-                      : 'Key not configured',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </div>
-          </div>
+          </strong>
+          <span>
+            {[
+              preset && provider.label !== preset.label ? preset.label : null,
+              !preset
+                ? null
+                : provider.hasKey
+                  ? language === 'zh'
+                    ? '已保存密钥'
+                    : 'Key saved'
+                  : language === 'zh'
+                    ? '未配置密钥'
+                    : 'Key not configured',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
         </div>
         {isProviderSelectable(provider) ? (
           <ProviderActiveButton active={provider.isActive} id={provider.id} />
@@ -162,18 +161,18 @@ export function ProviderRow({
           </details>
         </FieldGroup>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="provider-empty">
           {i18n(
             'provider.legacyUnavailable',
             'This endpoint is no longer supported. Add a preset provider with a new key, or remove this old connection.',
           )}
         </p>
       )}
-      <div className="flex items-center justify-end border-t border-border/60 pt-3">
+      <div className="provider-row-actions">
         <Button
-          variant="destructive"
+          variant="ghost"
           type="button"
-          className="provider-del"
+          className="provider-del settings-danger-text"
           title={language === 'zh' ? '移除' : 'Remove'}
           aria-label={language === 'zh' ? '移除' : 'Remove'}
           onClick={() => onRemove(provider.id)}

@@ -146,7 +146,7 @@ for (const [device, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
         await capturePage('settings-index', settings);
       }
       await settings.locator('.settings-nav [data-section="display"]').click();
-      await expect(settings.locator('.settings-choice--segmented .ui-page-tabs')).toHaveCount(2);
+      await expect(settings.locator('.settings-choice--segmented .ui-quiet-segmented')).toHaveCount(2);
       await capturePage('settings-display', settings);
     });
   }

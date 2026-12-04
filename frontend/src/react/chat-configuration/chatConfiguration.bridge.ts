@@ -1,6 +1,8 @@
-import { useSyncExternalStore } from 'react';
 import { createImmutableBridge, useBridge } from '../../store/index.ts';
-import { getProviderConfigSnapshot, isProviderSelectable } from '../../config/providerConfig.service.ts';
+import {
+  getProviderConfigSnapshot,
+  isProviderSelectable,
+} from '../../config/providerConfig.service.ts';
 import { getStoredReasoningEffort, getStoredResponseSpeed } from '../../config/chatPreferences.ts';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
@@ -19,25 +21,6 @@ declare global {
 
 type Action = Omit<ChatConfigurationSnapshot, 'revision'>;
 let returnFocus: HTMLElement | null = null;
-let currentView: ChatConfigurationView = 'main';
-const viewListeners = new Set<() => void>();
-
-export function setChatConfigurationView(view: ChatConfigurationView): void {
-  if (currentView === view) return;
-  currentView = view;
-  for (const listener of viewListeners) listener();
-}
-
-export function useChatConfigurationView(): ChatConfigurationView {
-  return useSyncExternalStore(
-    (listener) => {
-      viewListeners.add(listener);
-      return () => viewListeners.delete(listener);
-    },
-    () => currentView,
-    () => 'main',
-  );
-}
 
 const factoryBridge = createImmutableBridge<ChatConfigurationSnapshot, Action>({
   initial: {
@@ -76,18 +59,19 @@ export function openChatConfiguration(
   returnFocus =
     trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   /* The trigger is still mid-press when its click opens the popover. */
-  const rect = trigger ? restingRect(trigger) : null;
+  const rect = returnFocus ? restingRect(returnFocus) : null;
   const providerConfig = getProviderConfigSnapshot();
-  const providers: ChatProviderOption[] = providerConfig.providers.filter(isProviderSelectable).map((provider) => ({
-    id: provider.id,
-    providerId: provider.providerId,
-    label: provider.label,
-    model: provider.model,
-    url: provider.url,
-    isBuiltIn: provider.isBuiltIn,
-    capabilities: provider.capabilities,
-  }));
-  setChatConfigurationView(initialView);
+  const providers: ChatProviderOption[] = providerConfig.providers
+    .filter(isProviderSelectable)
+    .map((provider) => ({
+      id: provider.id,
+      providerId: provider.providerId,
+      label: provider.label,
+      model: provider.model,
+      url: provider.url,
+      isBuiltIn: provider.isBuiltIn,
+      capabilities: provider.capabilities,
+    }));
   installChatConfigurationBridge().publish({
     open: true,
     providers,
@@ -111,7 +95,6 @@ export function openChatConfiguration(
 
 export function closeChatConfiguration(restoreFocus = true): void {
   const current = installChatConfigurationBridge().getSnapshot();
-  setChatConfigurationView('main');
   installChatConfigurationBridge().publish({
     open: false,
     providers: current.providers,

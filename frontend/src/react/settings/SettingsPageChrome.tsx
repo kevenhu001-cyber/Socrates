@@ -1,7 +1,9 @@
 import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
-import { PageTabs } from '../ui/page/PageTabs';
+import { QuietSegmented } from '../ui/page/QuietSegmented';
+import { GroupCard } from '../ui/page/GroupCard';
+import { GroupRow } from '../ui/page/GroupRow';
 import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
@@ -31,31 +33,27 @@ function SettingsIdentity({
 }: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
   const user = useUserInfo();
   const free = user.tier === 'diophantus' || user.tier === 'free';
+  const secondary =
+    user.email && user.displayName
+      ? user.email
+      : free
+        ? label('免费版', 'Free')
+        : user.tierLabel;
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="surface"
+    <GroupRow
       className="settings-index-identity"
       data-section="account"
       aria-label={label('账户', 'Account')}
       onClick={onOpen}
-    >
-      <span className="settings-identity-avatar" aria-hidden="true">
-        {user.isSignedIn && user.initials ? user.initials : <Icon name="user" size={22} />}
-      </span>
-      <span className="settings-identity-copy">
-        <span>{user.displayName || user.email || label('访客', 'Guest')}</span>
-        <span>
-          {user.email && user.displayName
-            ? user.email
-            : free
-              ? label('免费版', 'Free')
-              : user.tierLabel}
+      leading={
+        <span className="settings-identity-avatar" aria-hidden="true">
+          {user.isSignedIn && user.initials ? user.initials : <Icon name="user" size={22} />}
         </span>
-      </span>
-      <Icon name="chevronRight" className="settings-category-chevron" size={16} />
-    </Button>
+      }
+      title={user.displayName || user.email || label('访客', 'Guest')}
+      description={secondary}
+      trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
+    />
   );
 }
 
@@ -74,14 +72,14 @@ function MobileAppearance({
     ['system', label('跟随系统', 'System')],
   ] as const;
   return (
-    <div className="settings-index-appearance">
+    <GroupCard className="settings-index-appearance">
       <div className="settings-index-appearance-title">
         <span className="settings-category-icon">
           <Icon name="moon" size={20} />
         </span>
         {title}
       </div>
-      <PageTabs
+      <QuietSegmented
         className="settings-theme-options"
         ariaLabel={title}
         value={appearance}
@@ -92,7 +90,7 @@ function MobileAppearance({
           void savePreference({ theme: mode });
         }}
       />
-    </div>
+    </GroupCard>
   );
 }
 
@@ -173,22 +171,20 @@ export function SettingsNavigation({
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        size="surface"
+      <GroupRow
         key={key}
         data-section={key}
-        className="ui-choice-row settings-nav-item press-tint"
+        className="settings-nav-item"
         aria-current={current ? 'page' : undefined}
         onClick={() => onSectionChange(key)}
-      >
-        <span className="settings-category-icon">
-          <Icon name={categoryIcon} size={20} />
-        </span>
-        <span className="settings-category-name">{name}</span>
-        <Icon name="chevronRight" className="settings-category-chevron" size={16} />
-      </Button>
+        leading={
+          <span className="settings-category-icon">
+            <Icon name={categoryIcon} size={20} />
+          </span>
+        }
+        title={<span className="settings-category-name">{name}</span>}
+        trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
+      />
     );
   };
 
@@ -216,7 +212,7 @@ export function SettingsNavigation({
 
   return (
     <nav className="settings-nav" aria-label={label('设置分类', 'Settings categories')}>
-      {!mobile ? search : null}
+      {search}
       <div className="settings-category-list" ref={categoryListRef}>
         {showOverview ? (
           <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
@@ -229,11 +225,11 @@ export function SettingsNavigation({
         >
           {groups.map((group, index) =>
             group.length ? (
-              <div className="settings-index-group" key={settingsGroups[index][0]}>
+              <div className="settings-index-section" key={settingsGroups[index][0]}>
                 {!query.trim() ? (
                   <p className="settings-index-group-label">{groupLabels[index]}</p>
                 ) : null}
-                {group.map(renderCategory)}
+                <GroupCard className="settings-index-group">{group.map(renderCategory)}</GroupCard>
               </div>
             ) : null,
           )}
@@ -243,9 +239,10 @@ export function SettingsNavigation({
             </p>
           ) : null}
         </div>
-        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
+        {showOverview ? (
+          <MobileAppearance label={label} savePreference={savePreference} />
+        ) : null}
       </div>
-      {mobile ? search : null}
     </nav>
   );
 }

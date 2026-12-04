@@ -117,18 +117,30 @@ export function SettingsModelActions({
 }) {
   return (
     <div className="settings-actions settings-provider-actions">
-      <Button
-        variant="ghost"
-        type="button"
-        className="settings-clear-api"
-        id="clearSettingsBtn"
-        onClick={confirmClearSettings}
-      >
-        {label('清除 API 设置', 'Clear API settings')}
-      </Button>
       <Button type="button" id={SAVE_BTN_ID} disabled={saving} onClick={() => void onSave()}>
         {saving ? label('正在保存…', 'Saving…') : label('保存服务商', 'Save providers')}
       </Button>
     </div>
+  );
+}
+
+export function ClearProviderSettings({
+  label,
+  disabled,
+}: {
+  label: SettingsLabel;
+  disabled: boolean;
+}) {
+  return (
+    <Button
+      variant="outline"
+      type="button"
+      className="settings-clear-api"
+      id="clearSettingsBtn"
+      disabled={disabled}
+      onClick={confirmClearSettings}
+    >
+      {label('清除 API 设置', 'Clear API settings')}
+    </Button>
   );
 }

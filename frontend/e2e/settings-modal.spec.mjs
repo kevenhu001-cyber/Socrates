@@ -15,7 +15,8 @@ test.beforeEach(async ({ page }, testInfo) => {
     catalogueMarks ||
     testInfo.title.includes('provider activation failure') ||
     testInfo.title.includes('retired provider') ||
-    testInfo.title.includes('provider update patches existing')
+    testInfo.title.includes('provider update patches existing') ||
+    testInfo.title.includes('clear API settings')
       ? {
           providers: [
             {
@@ -164,15 +165,16 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   // React-owned settings controls and provider list.
   await expect(overlay.locator('#stgToggleTrack')).toBeVisible();
   await expect(overlay.locator('#addProviderBtn')).toBeVisible();
-  await expect(overlay.locator('#clearSettingsBtn')).toBeVisible();
+  await expect(overlay.locator('#clearSettingsBtn')).toHaveCount(0);
   await expect(overlay.locator('#settingsCloseBtn')).toBeVisible();
   await expect(overlay.locator('#cancelSettingsBtn')).toHaveCount(0);
-  await expect(overlay.locator('#saveSettingsBtn')).toBeVisible();
+  await expect(overlay.locator('#saveSettingsBtn')).toHaveCount(0);
 
   // React owns both provider rows and tone preset buttons.
   await expect(overlay.locator('#providerList')).toBeVisible();
-  const builtInRow = overlay.locator('#providerList .provider-row.built-in-row');
-  await expect(builtInRow).toContainText('Built-in · Active');
+  const builtInRow = overlay.locator('.settings-model-summary');
+  await expect(builtInRow).toContainText('Beagle');
+  await expect(builtInRow).toContainText('Active model');
   await expect(builtInRow).not.toContainText(
     /settings\.(builtInTag|builtInHint|noCustomProviders)/,
   );
@@ -352,10 +354,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(accountTab).toHaveClass(/settings-index-identity/);
   await expect(accountTab.locator('.settings-identity-avatar')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
-  await expect(overlay.locator('.settings-index-group').first()).not.toHaveCSS(
-    'background-color',
-    'rgba(0, 0, 0, 0)',
-  );
+  expect((await search.boundingBox()).y).toBeGreaterThan((await accountTab.boundingBox()).y);
   await expect(
     overlay.locator('.settings-index-group .settings-category-description').first(),
   ).toBeHidden();
@@ -383,14 +382,12 @@ test('model provider actions stay inside the settings pane on mobile', async ({ 
   const overlay = page.locator('#settingsPage');
   await page.setViewportSize({ width: 390, height: 844 });
   await overlay.locator('.settings-nav [data-section="models"]').click();
-  const actions = overlay.locator('#addProviderBtn');
-  await actions.scrollIntoViewIfNeeded();
-  const bounds = await overlay.locator('.settings-provider-actions').evaluate((element) => {
-    const body = element.closest('.settings-body').getBoundingClientRect();
-    const controls = [
-      document.getElementById('addProviderBtn'),
-      ...element.querySelectorAll('button'),
-    ].filter(Boolean);
+  await addPreset(overlay);
+  const bounds = await overlay.locator('.settings-body').evaluate((element) => {
+    const body = element.getBoundingClientRect();
+    const controls = Array.from(
+      element.querySelectorAll('#addProviderBtn, #saveSettingsBtn, #clearSettingsBtn'),
+    );
     const buttons = controls.map((button) => {
       const rect = button.getBoundingClientRect();
       return { left: rect.left, right: rect.right };
@@ -417,7 +414,7 @@ test('model detail opens directly on mobile and returns through the settings ind
   await expect(back).toBeVisible();
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await back.click();
-  /* Returning from a category keeps the search field available at the bottom. */
+  /* Returning from a category keeps search above the list. */
   await expect(overlay.locator('.settings-index-group')).toHaveCount(3);
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
   await search.click();
@@ -459,7 +456,7 @@ test('display settings persist text size, content width, grid, and background co
     .filter({ hasText: 'Content width' });
   await widthGroup.locator('[data-slot="toggle-group-item"]').filter({ hasText: /^XL$/ }).click();
   for (const group of [fontGroup, widthGroup]) {
-    const tabs = group.locator('.ui-page-tabs[data-slot="toggle-group"]');
+    const tabs = group.locator('.ui-quiet-segmented[data-slot="toggle-group"]');
     await expect(tabs).toBeVisible();
     const selected = tabs.locator('[data-slot="toggle-group-item"][aria-checked="true"]');
     await expect(selected).toHaveCount(1);
@@ -467,7 +464,7 @@ test('display settings persist text size, content width, grid, and background co
       radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
       height: element.getBoundingClientRect().height,
     }));
-    expect(geometry.radius).toBeGreaterThanOrEqual(geometry.height / 2);
+    expect(Math.abs(geometry.radius - 8)).toBeLessThanOrEqual(1);
     await selected.click();
     await expect(selected).toHaveCount(1);
   }
@@ -847,14 +844,16 @@ test('clear API settings confirms before clearing provider configuration', async
   await expect(confirmation).toBeVisible();
   await confirmation.locator('#confirmOkBtn').click();
   await expect(confirmation).toHaveCount(0);
-  await expect(overlay.locator('#providerList .provider-row.built-in-row')).toBeVisible();
+  await expect(overlay.locator('.settings-model-summary')).toBeVisible();
   await expect(overlay).toBeVisible();
 });
 
 async function editProvider(overlay, id) {
   const navItem = overlay.locator(`#providerList .provider-nav-item[data-provider-id="${id}"]`);
+  const back = overlay.getByRole('button', { name: 'Back to providers' });
+  if (await back.isVisible()) await back.click();
   await navItem.click();
-  await expect(navItem).toHaveAttribute('aria-pressed', 'true');
+  await expect(navItem).toBeHidden();
   await expect(overlay.locator(`#providerList .provider-row[data-id="${id}"]`)).toBeVisible();
 }
 
@@ -882,7 +881,6 @@ test('preset provider catalogue searches and displays real brand marks', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#effortTrigger').click();
-  await pop.getByRole('button', { name: 'Back to model list', exact: false }).click();
   await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
@@ -960,7 +958,7 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   const overlay = await openModelsPane(page);
 
   // With no custom provider, the built-in model is the provider-list empty state.
-  const builtInRow = overlay.locator('#providerList .provider-row.built-in-row');
+  const builtInRow = overlay.locator('.settings-model-summary');
   await expect(builtInRow).toBeVisible();
 
   // The provider service adds a typed store entry; React paints the new editable row.
@@ -998,7 +996,7 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   await expect(firstProviderRow).toHaveCount(0);
 });
 
-test('provider navigation keeps drafts and adapts from desktop rail to mobile tabs', async ({
+test('provider navigation keeps drafts when switching between the list and editor', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1020,20 +1018,9 @@ test('provider navigation keeps drafts and adapts from desktop rail to mobile ta
   await editProvider(overlay, secondId);
   await expect(second.locator('input[data-field="key"]')).toHaveValue('unsaved-key-b');
 
-  const desktop = await overlay.locator('.provider-workbench').evaluate((element) => {
-    const nav = element.querySelector('.provider-workbench-nav').getBoundingClientRect();
-    const detail = element.querySelector('.provider-workbench-detail').getBoundingClientRect();
-    return { navRight: nav.right, detailLeft: detail.left };
-  });
-  expect(desktop.navRight).toBeLessThanOrEqual(desktop.detailLeft + 1);
-
+  await expect(overlay.locator('.provider-workbench-nav')).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
-  const mobile = await overlay.locator('.provider-workbench').evaluate((element) => {
-    const nav = element.querySelector('.provider-workbench-nav').getBoundingClientRect();
-    const detail = element.querySelector('.provider-workbench-detail').getBoundingClientRect();
-    return { navBottom: nav.bottom, detailTop: detail.top };
-  });
-  expect(mobile.navBottom).toBeLessThanOrEqual(mobile.detailTop + 1);
+  await expect(overlay.locator('.provider-workbench-detail')).toBeVisible();
   await editProvider(overlay, firstId);
   await expect(first.locator('input[data-field="key"]')).toHaveValue('unsaved-key-a');
 });
@@ -1065,6 +1052,7 @@ test('provider save submits the configured fields and secret to the API', async 
 
 test('provider update patches existing fields and a replacement key', async ({ page }) => {
   const overlay = await openModelsPane(page);
+  await editProvider(overlay, 'provider-one');
   const row = overlay.locator('#providerList .provider-row[data-id="provider-one"]');
   await row.locator('input[data-field="label"]').fill('Updated provider');
   await row.locator('input[data-field="model"]').fill('updated-model');
@@ -1291,7 +1279,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   expect(
     await selectedTheme.evaluate((element) => {
       const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius);
-      return radius >= element.getBoundingClientRect().height / 2;
+      return Math.abs(radius - 8) <= 1;
     }),
   ).toBe(true);
   await selectedTheme.focus();
@@ -1358,7 +1346,7 @@ test('desktop settings shares the chat canvas and header rhythm with aligned cat
   const search = panel.getByRole('searchbox', { name: 'Search settings' });
   await expect(search).toHaveCSS('border-width', '0px');
   await expect(search).toHaveCSS('box-shadow', 'none');
-  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-width', '1px');
+  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-width', '0px');
   await search.focus();
   await expect(search).toHaveCSS('box-shadow', 'none');
   const row = panel.locator('.settings-nav-item[data-section="general"]');
@@ -1428,7 +1416,7 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
   const navWidth = await nav.evaluate((node) => node.getBoundingClientRect().width);
-  expect(navWidth).toBeCloseTo(216, 0);
+  expect(navWidth).toBeCloseTo(232, 0);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');
@@ -1488,7 +1476,7 @@ test('mobile general preferences use one continuous settings group', async ({ pa
     };
   });
   for (const radius of geometry.radii) expect(radius).toBeGreaterThanOrEqual(24);
-  expect(geometry.borders).toEqual(['1px', '1px', '1px', '1px']);
+  expect(geometry.borders).toEqual(['0px', '0px', '0px', '0px']);
   expect(geometry.nestedBorder).toBe('0px');
   expect(geometry.nestedRadius).toBe('0px');
   expect(geometry.overflow).toBeLessThanOrEqual(1);

@@ -854,3 +854,243 @@
     flex: 0 0 auto;
   }
 }
+
+/* ── Grouped inset grammar ─────────────────────────────────────────────
+   One card + one row language shared by settings and the model panel.
+   The card paints from --ui-group-bg; rows carry a hairline that starts at
+   the text column, so a leading glyph keeps its own gutter. */
+.ui-group-label {
+  margin: 0 0 var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-group-title-size);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-text-ui-line);
+  letter-spacing: 0;
+}
+
+.ui-group-label.is-danger {
+  color: var(--ui-danger);
+}
+
+.ui-group-hint {
+  margin: var(--ui-space-sm) 0 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-group-hint-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ui-group-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ui-radius-group);
+  background: var(--ui-group-bg);
+}
+
+.ui-group-card + .ui-group-card {
+  margin-top: var(--ui-group-gap);
+}
+
+.ui-group-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ui-group-row-height);
+  margin: 0;
+  padding: var(--ui-space-sm) var(--ui-group-padding);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--ui-text-row-title);
+  line-height: 1.35;
+  text-align: start;
+}
+
+button.ui-group-row {
+  cursor: pointer;
+  appearance: none;
+}
+
+.ui-group-row + .ui-group-row::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--ui-group-padding) 0;
+  top: 0;
+  height: 1px;
+  background: var(--ui-group-divider);
+  pointer-events: none;
+}
+
+.ui-group-row:has(.ui-group-row-leading) + .ui-group-row::before {
+  inset-inline-start: calc(
+    var(--ui-group-padding) + var(--ui-group-icon-size) + var(--ui-space-md)
+  );
+}
+
+.ui-group-row.is-interactive {
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
+}
+
+.ui-group-row.is-interactive:where(:enabled):is(:hover, :focus-visible) {
+  background: var(--ui-group-bg-hover);
+}
+
+.ui-group-row:where(:enabled):focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.ui-group-row[aria-selected='true'],
+.ui-group-row.is-selected {
+  background: var(--ui-group-selected);
+}
+
+.ui-group-row:disabled {
+  opacity: var(--ui-opacity-disabled);
+  cursor: not-allowed;
+}
+
+.ui-group-row-leading {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-group-icon-size);
+  block-size: var(--ui-group-icon-size);
+  color: var(--ui-text-primary);
+}
+
+.ui-group-row-leading svg {
+  inline-size: var(--ui-group-icon-size);
+  block-size: var(--ui-group-icon-size);
+}
+
+.ui-group-row-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--ui-space-xxs);
+}
+
+.ui-group-row-title {
+  color: var(--ui-text-primary);
+  font-size: var(--ui-text-row-title);
+  font-weight: var(--ui-font-weight-regular);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ui-group-row-description {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-text-row-desc);
+  font-weight: var(--ui-font-weight-regular);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ui-group-row-value {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-text-row-title);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-group-row-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-sm);
+  max-width: 55%;
+  min-width: 0;
+}
+
+.ui-group-row-chevron {
+  flex: none;
+  inline-size: var(--ui-group-chevron-size);
+  block-size: var(--ui-group-chevron-size);
+  color: var(--ui-text-tertiary);
+}
+
+.ui-group-row-check {
+  flex: none;
+  color: var(--ui-link);
+}
+
+/* Quiet segmented control: a track with a raised thumb, not an accent block. */
+.ui-quiet-segmented {
+  --segmented-control-size: var(--ui-control-sm);
+  --segmented-control-radius: var(--ui-radius-control);
+  --segmented-control-option-radius: calc(var(--ui-radius-control) - 2px);
+  --segmented-control-background: var(--ui-segment-track);
+  --segmented-control-thumb-background: var(--ui-segment-thumb);
+  --segmented-control-thumb-shadow: var(--ui-segment-thumb-shadow);
+  --segmented-control-option-highlight-background-color: transparent;
+  --segmented-control-font-weight: var(--ui-font-weight-medium);
+  --segmented-control-gutter: 2px;
+  --segmented-control-gap: 2px;
+  flex: 0 0 auto;
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-quiet-segmented [data-slot='toggle-group-item'] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: calc(var(--ui-control-sm) - 4px);
+  padding-inline: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ui-quiet-segmented [data-slot='toggle-group-item'][data-state='on'] {
+  color: var(--ui-text-primary);
+}
+
+@media (max-width: 768px) {
+  .ui-group-card {
+    border-radius: var(--ui-radius-group-mobile);
+  }
+
+  .ui-group-row {
+    min-height: var(--ui-group-row-height-mobile);
+    padding: var(--ui-space-md);
+  }
+
+  .ui-group-row + .ui-group-row::before {
+    inset-inline: var(--ui-group-padding) 0;
+  }
+
+  .ui-group-row:has(.ui-group-row-leading) + .ui-group-row::before {
+    inset-inline-start: calc(
+      var(--ui-group-padding) + var(--ui-group-icon-size) + var(--ui-space-md)
+    );
+  }
+
+  .ui-group-row-title,
+  .ui-group-row-value {
+    font-size: var(--ui-font-size-md);
+  }
+
+  .ui-group-row-description {
+    font-size: var(--ui-font-size-sm);
+  }
+
+  .ui-group-label {
+    margin-inline: var(--ui-space-xs);
+  }
+}

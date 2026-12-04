@@ -1,3 +1,4 @@
+import { SurfaceButton } from '../ui/v3/button';
 import { useState } from 'react';
 import { normalizeIntelligentUiImageUrl, type IntelligentUiNode } from '@socrates/core';
 import { MathText } from '../rn/useInlineMath';
@@ -143,7 +144,7 @@ function ImageContent({
   const { status, imageProps } = useImageLoadState(finalSrc);
   if (finalSrc && status !== 'failed') {
     return (
-      <button
+      <SurfaceButton
         type="button"
         className="intui-image-clickable"
         onClick={onOpen}
@@ -169,7 +170,7 @@ function ImageContent({
             <ZoomIn size={16} />
           </span>
         )}
-      </button>
+      </SurfaceButton>
     );
   }
   if (loading) {

@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
+import { GroupCard, GroupLabel } from '../ui/page/GroupCard';
 
 /**
  * SettingsSection — one labelled group inside a settings pane.
  *
- * The group owns the heading row (title, optional description, optional
- * actions) and a body slot for SettingsRow controls. It replaces the repeated
- * `<section><div class="settings-section-head">…` markup so every pane keeps
- * the same heading level, gap and divider treatment.
+ * The label sits above the card and the explanation below it, matching the
+ * grouped-inset reference. The card owns the surface; rows own their own
+ * hairlines and controls.
  */
 export function SettingsSection({
   title,
@@ -28,22 +28,27 @@ export function SettingsSection({
   /** Draw the group as the destructive area (uses the danger edge/tint). */
   danger?: boolean;
 }>) {
-  const hasHeader = Boolean(title || description || actions);
   return (
     <section
       className={cn('settings-section', danger && 'settings-danger-zone', className)}
       data-settings-section=""
     >
-      {hasHeader ? (
+      {title || actions ? (
         <div className={cn('settings-section-head', actions && 'settings-section-head--actions')}>
-          <div className="settings-section-heading">
-            {title ? <h3>{title}</h3> : null}
-            {description ? <p id={descriptionId}>{description}</p> : null}
-          </div>
+          {title ? (
+            <GroupLabel danger={danger} className="settings-section-heading">
+              {title}
+            </GroupLabel>
+          ) : null}
           {actions ? <div className="settings-section-actions">{actions}</div> : null}
         </div>
       ) : null}
-      <div className="settings-section-body">{children}</div>
+      <GroupCard className="settings-section-body">{children}</GroupCard>
+      {description ? (
+        <p id={descriptionId} className="ui-group-hint">
+          {description}
+        </p>
+      ) : null}
     </section>
   );
 }

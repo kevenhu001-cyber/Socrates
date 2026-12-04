@@ -2,12 +2,15 @@ import { Switch } from '../ui/v3/switch';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
-import { settingsGroupLabel } from './settingsNavigation';
+import { Icon } from '../icons/Icon';
+import { Button } from '../ui/v3/button';
+import { ProviderMark } from '../providers/ProviderMark';
+import { GroupRow } from '../ui/page/GroupRow';
 import { useProviderListState } from './useProviderListState';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 import { toggleExternalApi } from './settings.service';
 import { ModelsProviderSection } from './ModelsProviderSection';
-import { ImageVoiceSettingsSection } from './ModelsPreferenceSections';
+import { ClearProviderSettings, ImageVoiceSettingsSection } from './ModelsPreferenceSections';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 
 interface ModelsSettingsPaneProps {
@@ -34,40 +37,46 @@ export function ModelsSettingsPane({
     isActive:
       provider.id === providerConfig.activeId || (!providerConfig.activeId && provider.isBuiltIn),
   }));
+  const active = providers.find((provider) => provider.isActive);
+  const builtIn = providers.find((provider) => provider.isBuiltIn);
+  const hasExternalProviders = providers.some((provider) => !provider.isBuiltIn);
   return (
-    <div className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('模型与语音', 'Models & voice')}
-        eyebrow={settingsGroupLabel('models', label)}
-        description={label(
-          '配置对话和图片模型。语音输入使用浏览器麦克风。',
-          'Configure chat and image models. Voice input uses your browser microphone.',
-        )}
-      />
-      <SettingsSection
-        title={label('连接方式', 'Connection')}
-        description={label(
-          '选择 Socrates 是否可以使用你自己的 API 凭据。',
-          'Choose whether Socrates may use your own API credentials.',
-        )}
-      >
-        <SettingsRow
-          labelId="stgToggle"
-          htmlFor={TRACK_ID}
-          label={label('使用外部 API', 'Use External API')}
-          className="settings-choice settings-choice--switch"
-          control={
-            <Switch
-              id={TRACK_ID}
-              aria-labelledby="stgToggle"
-              checked={externalApiOn}
-              onCheckedChange={toggleExternalApi}
-            />
-          }
-        />
-      </SettingsSection>
+    <div className="settings-pane settings-pane--models" hidden={hidden}>
+      <SettingsPaneHeader title={label('模型与语音', 'Models & voice')} />
+      {active ? (
+        <SettingsSection title={label('当前模型', 'Active model')}>
+          <GroupRow
+            className="settings-model-summary"
+            leading={
+              <span className="settings-model-mark">
+                <ProviderMark providerId={active.providerId} size={20} />
+              </span>
+            }
+            title={active.label || active.model}
+            description={label('当前模型', 'Active model')}
+            trailing={<Icon name="check" size={18} className="ui-group-row-check" />}
+          />
+        </SettingsSection>
+      ) : null}
       <ModelsProviderSection
         externalApiOn={externalApiOn}
+        connection={
+          <SettingsRow
+            labelId="stgToggle"
+            htmlFor={TRACK_ID}
+            label={label('使用外部 API', 'Use External API')}
+            description={label('使用你自己的服务商密钥。', 'Use your own provider credentials.')}
+            className="settings-choice settings-choice--switch settings-external-api"
+            control={
+              <Switch
+                id={TRACK_ID}
+                aria-labelledby="stgToggle"
+                checked={externalApiOn}
+                onCheckedChange={toggleExternalApi}
+              />
+            }
+          />
+        }
         language={language}
         providers={providers}
         providerErrors={providerConfig.errors}
@@ -76,8 +85,21 @@ export function ModelsSettingsPane({
         saving={providerConfig.saving}
         onSave={providerState.saveProviders}
       />
+      {externalApiOn && builtIn && !builtIn.isActive ? (
+        <div className="settings-built-in-action">
+          <Button variant="outline" onClick={() => providerState.onSetActive(builtIn.id)}>
+            <ProviderMark providerId={builtIn.providerId} size={16} />
+            {label('切换到内置模型', 'Switch to built-in model')}
+          </Button>
+        </div>
+      ) : null}
       <div id="stgStatus" />
       <ImageVoiceSettingsSection label={label} savePreference={savePreference} />
+      {hasExternalProviders ? (
+        <SettingsSection title={label('危险操作', 'Danger zone')} danger>
+          <ClearProviderSettings label={label} disabled={providerConfig.saving} />
+        </SettingsSection>
+      ) : null}
     </div>
   );
 }

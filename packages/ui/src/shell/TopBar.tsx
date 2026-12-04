@@ -133,6 +133,8 @@ export function TopBarAction({
 export interface TopBarModelSwitcherProps {
   brand: string;
   model: string;
+  mark?: ReactNode;
+  status?: string;
   accessibilityLabel: string;
   expanded: boolean;
   /** Phones: a chip that names the model only (the brand would run under the mode switch). */
@@ -146,6 +148,8 @@ export interface TopBarModelSwitcherProps {
 export function TopBarModelSwitcher({
   brand,
   model,
+  mark,
+  status,
   accessibilityLabel,
   expanded,
   compact,
@@ -158,7 +162,7 @@ export function TopBarModelSwitcher({
   const brandSize = Math.round(13 * typeScale * 10) / 10;
   const brandLine = Math.round(22 * typeScale * 10) / 10;
   /* The phone chip keeps its compact label so the other controls still fit. */
-  const modelSize = Math.round((compact ? 14 : 16) * typeScale * 10) / 10;
+  const modelSize = Math.round((compact ? 14 : 15) * typeScale * 10) / 10;
   const showSettings = compact && !model;
   return (
     <button
@@ -193,12 +197,13 @@ export function TopBarModelSwitcher({
           paddingRight: showSettings ? 0 : uiStep[75] + (compact ? 0 : 2),
           width: showSettings ? PILL : undefined,
           justifyContent: showSettings ? 'center' : 'flex-start',
-          borderRadius: uiRadius.pill,
+          borderRadius: 'var(--ui-radius-control)',
+          border: 0,
           backgroundColor: pressed
             ? colors.fillPressed
             : expanded || hovered
               ? colors.fillHover
-              : colors.fill,
+              : 'transparent',
           transitionProperty: 'background-color',
           transitionDuration: `${uiMotion.fast}ms`,
         },
@@ -209,7 +214,8 @@ export function TopBarModelSwitcher({
           <UiIcon name="sliders" size={18} color={colors.inkSecondary} />
         </div>
       ) : null}
-      {compact ? null : (
+      {compact ? null : mark}
+      {compact || model ? null : (
         <span
           {...dataAttributes({ part: 'model-brand' })}
           style={domStyle([
@@ -246,6 +252,11 @@ export function TopBarModelSwitcher({
       >
         {model}
       </span>
+      {!compact && model && status ? (
+        <span className="topbar-model-status" {...dataAttributes({ part: 'model-status' })}>
+          {status}
+        </span>
+      ) : null}
       {showSettings || narrow ? null : (
         <span
           aria-hidden="true"

@@ -239,6 +239,11 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-dialog: var(--ui-bg-surface);
   --ui-scrollbar-thumb: rgb(255 255 255 / 16%);
   --ui-scrollbar-thumb-hover: rgb(255 255 255 / 28%);
+  /* Grouped-inset grammar: the card is one rung above the page; the quiet
+     segment thumb is a light wash over it, never an accent fill. */
+  --ui-group-bg: var(--ui-bg-panel);
+  --ui-segment-track: color-mix(in srgb, var(--ui-text-primary) 6%, var(--ui-group-bg));
+  --ui-segment-thumb: color-mix(in srgb, var(--ui-text-primary) 12%, var(--ui-group-bg));
 }
 
 [data-mode='light'] {

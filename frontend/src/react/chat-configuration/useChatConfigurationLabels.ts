@@ -1,21 +1,28 @@
 import { useEffect, useState } from 'react';
 
 import { getStoredReasoningEffort, type ReasoningEffort } from '../../config/chatPreferences';
+import { i18n } from '../../ui/legacyI18n.ts';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 
 function isReasoningEffort(value: unknown): value is ReasoningEffort {
   return value === 'high' || value === 'medium' || value === 'low' || value === 'instant';
 }
 
-/** Active model copy is rendered from the provider store by React surfaces. */
-export function useActiveModelLabel(): string {
-  return useProviderConfigStore((snapshot) => {
-    const active = snapshot.providers.find((provider) => provider.id === snapshot.activeId);
-    if (!active) return '';
-    return active.label && active.label !== 'Default'
-      ? active.label
-      : active.model || active.label || '';
-  });
+export function effortLabel(value: ReasoningEffort): string {
+  return i18n(`effort.${value}`, value);
+}
+
+export function useActiveModel() {
+  return useProviderConfigStore((snapshot) =>
+    snapshot.providers.find((provider) => provider.id === snapshot.activeId),
+  );
+}
+
+export function activeModelLabel(active: ReturnType<typeof useActiveModel>): string {
+  if (!active) return '';
+  return active.label && active.label !== 'Default'
+    ? active.label
+    : active.model || active.label || '';
 }
 
 /** The legacy preference event remains the domain notification for saves. */

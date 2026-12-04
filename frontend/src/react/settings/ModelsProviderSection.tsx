@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/v3/button';
 import { ProviderList } from './ProviderList';
 import { ProviderCatalogue, PROVIDER_CATALOGUE_ID } from './ProviderCatalogue';
@@ -12,6 +12,7 @@ const PROVIDER_LIST_ID = 'providerList';
 
 export function ModelsProviderSection({
   externalApiOn,
+  connection,
   language,
   providers,
   providerErrors,
@@ -21,6 +22,7 @@ export function ModelsProviderSection({
   onSave,
 }: {
   externalApiOn: boolean;
+  connection: ReactNode;
   language: 'zh' | 'en';
   providers: Parameters<typeof ProviderList>[0]['providers'];
   providerErrors: Parameters<typeof ProviderList>[0]['providerErrors'];
@@ -34,10 +36,7 @@ export function ModelsProviderSection({
   return (
     <SettingsSection
       title={label('模型服务商', 'Model providers')}
-      description={label(
-        '从预置目录连接服务商，API 地址由 Socrates 固定。',
-        'Connect a preset provider. Socrates sets its API endpoint.',
-      )}
+      className="settings-model-providers"
       actions={
         <Button
           variant="outline"
@@ -54,6 +53,7 @@ export function ModelsProviderSection({
         </Button>
       }
     >
+      {connection}
       {catalogueOpen && externalApiOn ? (
         <ProviderCatalogue
           label={label}
@@ -78,7 +78,9 @@ export function ModelsProviderSection({
         onSetActive={providerState.onSetActive}
         onRemove={providerState.onRemove}
       />
-      <SettingsModelActions label={label} saving={saving} onSave={onSave} />
+      {externalApiOn && providers.some((provider) => !provider.isBuiltIn && provider.providerId) ? (
+        <SettingsModelActions label={label} saving={saving} onSave={onSave} />
+      ) : null}
     </SettingsSection>
   );
 }

@@ -1,21 +1,32 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { ProviderMark } from '../providers/ProviderMark';
 import { Icon } from '../icons/Icon';
-import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
-import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
+import { GroupCard, GroupHint, GroupLabel } from '../ui/page/GroupCard';
+import { GroupRow } from '../ui/page/GroupRow';
+import { QuietSegmented } from '../ui/page/QuietSegmented';
+import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ChatProviderOption } from './types';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
 
-export function effortLabel(value: ReasoningEffort): string {
-  return i18n(`effort.${value}`, value);
+function speedLabel(value: ResponseSpeed): string {
+  return i18n(`chatconfig.speed.${value}`, value === 'fast' ? 'Fast' : 'Standard');
 }
 
-export function speedLabel(value: ResponseSpeed): string {
-  return i18n(`chatconfig.speed.${value}`, value === 'fast' ? 'Fast' : 'Standard');
+function effortHint(value: ReasoningEffort): string {
+  switch (value) {
+    case 'instant':
+      return i18n('chatconfig.effortHint.instant', 'Answers immediately, without extra reasoning');
+    case 'low':
+      return i18n('chatconfig.effortHint.low', 'Quick reasoning for straightforward questions');
+    case 'high':
+      return i18n('chatconfig.effortHint.high', 'Deeper reasoning for complex questions');
+    default:
+      return i18n('chatconfig.effortHint.medium', 'A balance of speed and reasoning depth');
+  }
 }
 
 function providerName(provider: ChatProviderOption): string {
@@ -41,49 +52,13 @@ function providerHint(provider: ChatProviderOption): string {
   return i18n('chatconfig.modelHint.standard', 'Answers directly');
 }
 
-function BackButton({
-  label,
-  onBack,
-  initialFocus,
-  backToSettings,
-}: {
-  label: string;
-  onBack: () => void;
-  initialFocus?: boolean;
-  backToSettings?: boolean;
-}) {
-  const destination = backToSettings
-    ? i18n('chatconfig.backToSettings', 'Back to model settings')
-    : i18n('chatconfig.backToModels', 'Back to model list');
-  return (
-    <Button
-      variant="surface"
-      className="ui-choice-row chat-config-row chat-config-back press-tint"
-      data-initial-focus={initialFocus}
-      aria-label={`${destination} · ${label}`}
-      onClick={onBack}
-    >
-      <Icon name="chevronLeft" size={18} />
-      <strong className="chat-config-back-label">{label}</strong>
-    </Button>
-  );
-}
-
 interface ModelPickerPanelProps {
   providers: ReadonlyArray<ChatProviderOption>;
   activeId: string;
-  compact?: boolean;
   onPickModel: (id: string) => void;
-  onOpenSettings: () => void;
 }
 
-export function ModelPickerPanel({
-  providers,
-  activeId,
-  compact = false,
-  onPickModel,
-  onOpenSettings,
-}: ModelPickerPanelProps) {
+export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
@@ -101,10 +76,13 @@ export function ModelPickerPanel({
     matches[0]?.id;
   const title = i18n('chatconfig.models', 'Models');
   const searchLabel = i18n('chatconfig.searchModels', 'Search models');
-  const singleModel = providers.length === 1;
 
   const navigateModels = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (
+      event.nativeEvent.isComposing ||
+      !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
+    )
+      return;
     const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
     const current = options.findIndex((option) => option === event.target);
     if (current < 0) return;
@@ -122,298 +100,143 @@ export function ModelPickerPanel({
   };
 
   return (
-    <>
-      {compact || singleModel ? null : <div className="chat-config-section-label">{title}</div>}
-      {providers.length > 6 ? (
-        <PageSearchField
-          className="chat-config-search"
-          label={searchLabel}
-          query={query}
-          onQuery={setQuery}
-        />
-      ) : null}
-      <div
-        className={`chat-config-model-list${singleModel ? ' chat-config-single-model' : ''}`}
-        role="listbox"
-        aria-label={title}
-        onKeyDown={navigateModels}
-      >
-        {matches.map((provider) => {
-          const name = providerName(provider);
-          const hint = providerHint(provider);
-          const selected = activeId === provider.id;
-          return (
-            <Button
-              key={provider.id}
-              variant="surface"
-              className="ui-choice-row chat-config-row chat-config-model-row press-tint"
-              role="option"
-              aria-selected={selected}
-              aria-label={hint ? `${name}. ${hint}` : name}
-              tabIndex={provider.id === tabStop ? 0 : -1}
-              data-initial-focus={provider.id === initialId || undefined}
-              onFocus={() => setFocusedId(provider.id)}
-              onClick={() => onPickModel(provider.id)}
-            >
-              <span className="chat-config-model-mark" aria-hidden="true">
-                <ProviderMark providerId={provider.providerId} size={16} />
-              </span>
-              <span className="chat-config-model-copy">
-                <strong>{name}</strong>
-                {hint ? <small>{hint}</small> : null}
-              </span>
-              {selected ? <Icon name="check" size={18} className="chat-config-check" /> : null}
-            </Button>
-          );
-        })}
-      </div>
-      {!matches.length ? (
-        <div className="chat-config-empty" role="status">
-          {providers.length
-            ? i18n('chatconfig.noMatchingModels', 'No matching models.')
-            : i18n('chatconfig.noModels', 'No models yet.')}
-        </div>
-      ) : null}
-      <div className="chat-config-divider chat-config-model-divider" />
-      <SettingsRow
-        icon={compact ? 'gear' : 'sliders'}
-        label={i18n('chatconfig.modelSettings', 'Model settings')}
-        onClick={onOpenSettings}
-        initialFocus={!providers.length}
-      />
-    </>
-  );
-}
-
-function SettingsRow({
-  icon,
-  label,
-  value,
-  onClick,
-  initialFocus,
-}: {
-  icon: 'sliders' | 'clock' | 'gear';
-  label: string;
-  value?: string;
-  onClick: () => void;
-  initialFocus?: boolean;
-}) {
-  return (
-    <Button
-      variant="surface"
-      className="ui-choice-row chat-config-row chat-config-action-row press-tint"
-      data-initial-focus={initialFocus || undefined}
-      onClick={onClick}
-    >
-      <span className="chat-config-row-lead" aria-hidden="true">
-        <Icon name={icon} size={18} />
-      </span>
-      <span className="chat-config-row-copy">
-        <strong>{label}</strong>
-      </span>
-      <span className="chat-config-value">
-        {value}
-        <Icon name="chevronRight" size={16} />
-      </span>
-    </Button>
-  );
-}
-
-export function ModelSettingsPanel({
-  effort,
-  speed,
-  showEffort,
-  onBack,
-  onOpenEffort,
-  onOpenSpeed,
-  onManageModels,
-}: {
-  effort: ReasoningEffort;
-  speed: ResponseSpeed;
-  showEffort: boolean;
-  onBack: () => void;
-  onOpenEffort: () => void;
-  onOpenSpeed: () => void;
-  onManageModels: () => void;
-}) {
-  return (
-    <>
-      <BackButton
-        label={i18n('chatconfig.modelSettings', 'Model settings')}
-        onBack={onBack}
-        initialFocus
-      />
-      {showEffort ? (
-        <SettingsRow
-          icon="sliders"
-          label={i18n('chatconfig.effort', 'Reasoning effort')}
-          value={effortLabel(effort)}
-          onClick={onOpenEffort}
-        />
-      ) : null}
-      <SettingsRow
-        icon="clock"
-        label={i18n('chatconfig.speed', 'Speed')}
-        value={speedLabel(speed)}
-        onClick={onOpenSpeed}
-      />
-      <div className="chat-config-divider" />
-      <SettingsRow
-        icon="gear"
-        label={i18n('chatconfig.manageModels', 'Manage models')}
-        onClick={onManageModels}
-      />
-    </>
-  );
-}
-
-interface EffortPanelProps {
-  effort: ReasoningEffort;
-  speed: ResponseSpeed;
-  compact?: boolean;
-  /** False when the active model cannot switch thinking off. */
-  supportsInstant?: boolean;
-  backToSettings: boolean;
-  onBack: () => void;
-  onCommit: (effort: ReasoningEffort, speed: ResponseSpeed) => void;
-}
-
-export function EffortPanel({
-  effort,
-  speed,
-  compact = false,
-  supportsInstant = true,
-  backToSettings,
-  onBack,
-  onCommit,
-}: EffortPanelProps) {
-  /* a model that cannot switch thinking off
-     has no Instant stop. Offering it would promise a mode the server
-     rejects with a capability error. */
-  const stops = supportsInstant ? EFFORT_STOPS : EFFORT_STOPS.filter((stop) => stop !== 'instant');
-  const rawIndex = stops.indexOf(effort);
-  const sliderIndex = rawIndex < 0 ? Math.min(1, stops.length - 1) : rawIndex;
-  const fraction = stops.length > 1 ? sliderIndex / (stops.length - 1) : 1;
-  const backDestination = backToSettings
-    ? i18n('chatconfig.backToSettings', 'Back to model settings')
-    : i18n('chatconfig.backToModels', 'Back to model list');
-  return (
-    <>
-      {compact ? (
-        <Button
-          variant="surface"
-          className="ui-choice-row chat-config-row chat-config-effort-header press-tint"
-          data-initial-focus
-          aria-label={`${backDestination} · ${effortLabel(effort)}`}
-          onClick={onBack}
-        >
-          <span className="chat-config-effort-header-label">{effortLabel(effort)}</span>
-          <Icon name="chevronRight" size={16} />
-        </Button>
-      ) : (
-        <>
-          <BackButton
-            label={i18n('chatconfig.effort', 'Reasoning effort')}
-            onBack={onBack}
-            backToSettings={backToSettings}
-            initialFocus
-          />
-          <Button
-            variant="surface"
-            className="ui-choice-row chat-config-row press-tint"
-            aria-pressed={effort === 'instant'}
-            disabled={!supportsInstant}
-            onClick={() => onCommit('instant', speed)}
-          >
-            <span className="chat-config-row-copy">
-              <strong>{i18n('effort.instant', 'Instant')}</strong>
-              <small>
-                {supportsInstant
-                  ? i18n('chatconfig.instantHint', 'Answer directly without thinking')
-                  : i18n('chatconfig.instantUnsupported', 'This model always reasons')}
-              </small>
-            </span>
-            {effort === 'instant' ? <Icon name="check" size={18} /> : null}
-          </Button>
-        </>
-      )}
-      <div
-        className="chat-config-slider"
-        style={
-          {
-            '--chat-config-fraction': fraction,
-          } as CSSProperties
-        }
-      >
-        <div className="chat-config-slider-track" aria-hidden="true">
-          <div className="chat-config-slider-fill" />
-          <div className="chat-config-slider-dots">
-            {stops.map((stop, index) => (
-              <span
-                key={stop}
-                data-active={index === sliderIndex || undefined}
-                data-filled={index <= sliderIndex || undefined}
-              />
-            ))}
+    <section className="chat-config-models">
+      <GroupLabel as="h2">{title}</GroupLabel>
+      <GroupCard className="chat-config-model-card">
+        {providers.length > 6 ? (
+          <div className="chat-config-search-row">
+            <PageSearchField
+              className="chat-config-search"
+              label={searchLabel}
+              query={query}
+              onQuery={setQuery}
+            />
           </div>
-          <div className="chat-config-slider-thumb" />
+        ) : null}
+        <div
+          className="chat-config-model-list"
+          role="listbox"
+          aria-label={title}
+          onKeyDown={navigateModels}
+        >
+          {matches.map((provider) => {
+            const name = providerName(provider);
+            const hint = providerHint(provider);
+            const selected = activeId === provider.id;
+            return (
+              <GroupRow
+                key={provider.id}
+                role="option"
+                aria-selected={selected}
+                aria-label={hint ? `${name}. ${hint}` : name}
+                tabIndex={provider.id === tabStop ? 0 : -1}
+                data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
+                onFocus={() => setFocusedId(provider.id)}
+                onClick={() => onPickModel(provider.id)}
+                className="chat-config-model-row"
+                selected={selected}
+                leading={<ProviderMark providerId={provider.providerId} size={20} />}
+                title={name}
+                description={hint || undefined}
+                trailing={
+                  selected ? (
+                    <Icon name="check" size={18} className="ui-group-row-check" />
+                  ) : null
+                }
+              />
+            );
+          })}
         </div>
-        <ShadcnNativeControl
-          type="range"
-          min={0}
-          max={stops.length - 1}
-          step={1}
-          value={sliderIndex}
-          aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
-          aria-valuetext={effortLabel(effort)}
-          onChange={(event) => onCommit(stops[Number(event.target.value)], speed)}
-        />
-      </div>
-    </>
+        {!matches.length ? (
+          <div className="chat-config-empty" role="status">
+            {providers.length
+              ? i18n('chatconfig.noMatchingModels', 'No matching models.')
+              : i18n('chatconfig.noModels', 'No models yet.')}
+          </div>
+        ) : null}
+      </GroupCard>
+    </section>
   );
-}
-
-interface SpeedPanelProps {
-  effort: ReasoningEffort;
-  speed: ResponseSpeed;
-  backToSettings: boolean;
-  onBack: () => void;
-  onCommit: (effort: ReasoningEffort, speed: ResponseSpeed) => void;
 }
 
 const SPEED_OPTIONS: ResponseSpeed[] = ['standard', 'fast'];
 
-export function SpeedPanel({ effort, speed, backToSettings, onBack, onCommit }: SpeedPanelProps) {
-  const title = i18n('chatconfig.speed', 'Speed');
+export function ResponsePreferences({
+  effort,
+  speed,
+  supportsEffort,
+  supportsInstant,
+  onEffortChange,
+  onSpeedChange,
+}: {
+  effort: ReasoningEffort;
+  speed: ResponseSpeed;
+  supportsEffort: boolean;
+  supportsInstant: boolean;
+  onEffortChange: (effort: ReasoningEffort) => void;
+  onSpeedChange: (speed: ResponseSpeed) => void;
+}) {
+  const effortTitle = i18n('chatconfig.effort', 'Reasoning effort');
+  const speedTitle = i18n('chatconfig.speed', 'Speed');
+  const effortOptions = supportsInstant
+    ? EFFORT_STOPS
+    : EFFORT_STOPS.filter((value) => value !== 'instant');
+
   return (
-    <>
-      <BackButton label={title} onBack={onBack} backToSettings={backToSettings} />
-      <div role="listbox" aria-label={title}>
-        {SPEED_OPTIONS.map((option) => (
-          <Button
-            key={option}
-            variant="surface"
-            className="ui-choice-row chat-config-row press-tint"
-            role="option"
-            aria-selected={speed === option}
-            data-initial-focus={speed === option || undefined}
-            onClick={() => onCommit(effort, option)}
-          >
-            <span className="chat-config-row-copy">
-              <strong>{speedLabel(option)}</strong>
-              <small>
-                {option === 'standard'
-                  ? i18n('chatconfig.speed.standardHint', 'Works with every configured model')
-                  : i18n(
-                      'chatconfig.speed.fastHint',
-                      'Prefers low-latency service; falls back automatically',
-                    )}
-              </small>
+    <section className="chat-config-preferences">
+      <GroupLabel as="h2">{i18n('chatconfig.responsePreferences', 'Response preferences')}</GroupLabel>
+      <GroupCard>
+        {supportsEffort ? (
+          <GroupRow
+            className="chat-config-preference"
+            title={effortTitle}
+            control={
+              <span data-chat-config-focus="effort" className="chat-config-preference-control">
+                <QuietSegmented
+                  ariaLabel={effortTitle}
+                  value={effort}
+                  items={effortOptions.map((value) => ({
+                    value,
+                    label: effortLabel(value),
+                  }))}
+                  onChange={onEffortChange}
+                />
+              </span>
+            }
+          />
+        ) : null}
+        <GroupRow
+          className="chat-config-preference"
+          title={speedTitle}
+          control={
+            <span className="chat-config-preference-control">
+              <QuietSegmented
+                ariaLabel={speedTitle}
+                value={speed}
+                items={SPEED_OPTIONS.map((value) => ({ value, label: speedLabel(value) }))}
+                onChange={onSpeedChange}
+              />
             </span>
-            {speed === option ? <Icon name="check" size={18} /> : null}
-          </Button>
-        ))}
-      </div>
-    </>
+          }
+        />
+      </GroupCard>
+      <GroupHint>
+        {supportsEffort ? effortHint(effort) : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
+      </GroupHint>
+    </section>
+  );
+}
+
+export function ManageModelsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <GroupCard className="chat-config-manage-card">
+      <GroupRow
+        className="chat-config-action-row"
+        data-chat-config-focus="manage"
+        leading={<Icon name="gear" size={18} />}
+        title={i18n('chatconfig.manageModels', 'Manage models')}
+        onClick={onClick}
+      />
+    </GroupCard>
   );
 }

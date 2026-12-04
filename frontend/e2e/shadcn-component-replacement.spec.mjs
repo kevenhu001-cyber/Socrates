@@ -73,18 +73,18 @@ test('provider workbench preserves text editing, selects an editor and persists 
   await settings.locator('[data-section="models"]').click();
   const first = settings.locator('.provider-row[data-id="first"]');
   const second = settings.locator('.provider-row[data-id="second"]');
+  await settings.locator('.provider-workbench-nav [data-provider-id="first"]').click();
   const name = first.getByRole('textbox', { name: 'Display name', exact: true });
   await name.focus();
   await page.keyboard.press('ArrowDown');
   await expect(name).toBeFocused();
   await expect(first.getByRole('radio')).toBeChecked();
 
-  /* The workbench keeps one editor mounted at a time. Choosing the second
-     provider in the navigator reveals its form; the radio then activates it
-     without switching the visible editor back. */
+  /* The list opens each provider's editor without changing the active model. */
+  await settings.getByRole('button', { name: 'Back to providers' }).click();
   const navSecond = settings.locator('.provider-workbench-nav [data-provider-id="second"]');
   await navSecond.click();
-  await expect(navSecond).toHaveAttribute('aria-pressed', 'true');
+  await expect(navSecond).toBeHidden();
   await expect(second).toBeVisible();
   await expect(first).toBeHidden();
   await second.getByRole('radio').focus();

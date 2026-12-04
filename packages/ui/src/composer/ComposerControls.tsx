@@ -21,8 +21,9 @@ export interface ComposerEffortControl {
   visible: boolean;
   /** "Effort" caption; hidden when `compact`. */
   caption: string;
-  /** Current level ("Medium"). */
+  /** Visible model and reasoning status. */
   value: string;
+  mark?: ReactNode;
   /** Raw level id, mirrored to `data-effort`. */
   level: string;
   accessibilityLabel: string;
@@ -238,22 +239,16 @@ export function ComposerControls({
                   paddingLeft: compact ? uiStep[100] - 2 : uiStep[100],
                   paddingRight: uiStep[100] - 2,
                   borderRadius: uiRadius.pill,
-                  borderWidth: 1,
+                  borderWidth: 0,
                   borderStyle: 'solid',
-                  borderColor: compact
-                    ? 'transparent'
-                    : effortPress.hovered || effort.expanded
-                      ? colors.hairlineStrong
-                      : colors.hairline,
+                  borderColor: 'transparent',
                   backgroundColor: effortPress.pressed
                     ? colors.fillPressed
                     : effort.expanded
                       ? colors.fillPressed
                       : effortPress.hovered
                         ? colors.fillHover
-                        : compact
-                          ? 'transparent'
-                          : colors.fill,
+                        : colors.fill,
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -261,6 +256,7 @@ export function ComposerControls({
                   transitionDuration: '150ms',
                 }}
               >
+                {effort.mark}
                 {compact ? null : (
                   <UiText variant="labelSm" tone="secondary" numberOfLines={1}>
                     {effort.caption}

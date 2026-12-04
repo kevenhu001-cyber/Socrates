@@ -15,10 +15,13 @@ import {
   useChatConfigurationSnapshot,
 } from '../chat-configuration/chatConfiguration.bridge';
 import {
-  useActiveModelLabel,
+  activeModelLabel,
+  effortLabel,
+  useActiveModel,
   useStoredReasoningEffort,
 } from '../chat-configuration/useChatConfigurationLabels';
-import { effortLabel } from '../chat-configuration/ChatConfigurationPanels';
+import { ProviderMark } from '../providers/ProviderMark';
+import { resolveEffectiveEffort } from '../../config/effectiveEffort';
 import { toggleSidebar } from '../../sidebar/sidebar.service.ts';
 import { startNewChat, toggleIncognito } from '../../app/lifecycle/index.ts';
 import { toggleAppMode } from '../../app/lifecycle/mode.ts';
@@ -160,17 +163,26 @@ function ModelSwitcher({
   conversationActive: boolean;
 }) {
   const snapshot = useChatConfigurationSnapshot();
-  const modelLabel = useActiveModelLabel();
+  const active = useActiveModel();
+  const modelLabel = activeModelLabel(active);
   const effort = useStoredReasoningEffort();
+  const effortStatus =
+    active && active.capabilities?.supportsEffort !== false
+      ? effortLabel(resolveEffectiveEffort(effort, active.capabilities))
+      : undefined;
   const purpose = t('topbar.modelSwitcher', 'Model and reasoning');
-  const visibleLabel = ['Socrates', modelLabel].filter(Boolean).join(' ');
+  const visibleLabel = [modelLabel || 'Socrates', !phone && effortStatus]
+    .filter(Boolean)
+    .join(' · ');
   const narrow = useNarrowPhone();
   return (
     <TopBarModelSwitcher
       narrow={phone && narrow}
       brand="Socrates"
       model={modelLabel}
-      accessibilityLabel={`${visibleLabel} — ${purpose}${modelLabel ? '' : ` · ${effortLabel(effort)}`}`}
+      mark={modelLabel ? <ProviderMark providerId={active?.providerId} size={16} /> : undefined}
+      status={effortStatus}
+      accessibilityLabel={`${visibleLabel} — ${purpose}`}
       expanded={snapshot.open && snapshot.triggerId === 'topModelSwitcher'}
       compact={phone}
       visible={!phone || !conversationActive}

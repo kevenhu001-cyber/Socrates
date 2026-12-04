@@ -1,18 +1,15 @@
 import type { ComponentProps } from 'react';
 import { cn } from 'cn';
-import { FieldGroup } from '../ui/v3/form';
+import { GroupCard } from '../ui/page/GroupCard';
 
 /**
- * SettingsGroup — a continuous group of related preference rows.
- * The settings surface owns responsive paint; FieldGroup retains its form
- * layout contract and each SettingsRow owns its accessible control.
+ * SettingsGroup — one continuous group card of related preference rows.
+ * Rows own their accessible control; the card owns the surface and radius.
  */
-export function SettingsGroup({ className, ...props }: ComponentProps<typeof FieldGroup>) {
+export function SettingsGroup({ className, children, ...props }: ComponentProps<'div'>) {
   return (
-    <FieldGroup
-      {...props}
-      className={cn('settings-preference-fields', className)}
-      data-settings-group=""
-    />
+    <GroupCard className={cn('settings-preference-fields', className)} data-settings-group="" {...props}>
+      {children}
+    </GroupCard>
   );
 }

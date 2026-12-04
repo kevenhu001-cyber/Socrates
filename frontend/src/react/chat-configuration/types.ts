@@ -21,7 +21,7 @@ export interface ChatConfigurationAnchor {
   height: number;
 }
 
-export type ChatConfigurationView = 'main' | 'settings' | 'effort' | 'speed';
+export type ChatConfigurationView = 'main' | 'effort';
 
 export interface ChatConfigurationSnapshot {
   open: boolean;
@@ -31,7 +31,7 @@ export interface ChatConfigurationSnapshot {
   speed: ResponseSpeed;
   anchorRect: ChatConfigurationAnchor | null;
   triggerId: string | null;
-  /** Which panel the next open should land on. The model list is the default. */
+  /** Which control should receive focus when the panel opens. */
   initialView: ChatConfigurationView;
   revision: number;
 }

@@ -19,6 +19,13 @@
   gap: var(--ui-space-xs);
   flex-shrink: 0;
 }
+.topbar-model-status {
+  flex: none;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  line-height: var(--ui-text-ui-line);
+}
+
 /* Admin pages do not expose conversation actions. */
 body.admin-active #topModelSwitcher,
 body.admin-active #findBtn,

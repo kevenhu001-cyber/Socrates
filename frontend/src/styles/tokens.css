@@ -59,7 +59,12 @@
   --ui-radius-xs: 6px;
   --ui-radius-sm: 10px;
   --ui-radius-md: 12px;
-  --ui-radius-control: var(--ui-radius-md);
+  /* Grouped-inset grammar: controls are rounded rectangles, not capsules. */
+  --ui-radius-control: 10px;
+  --ui-radius-panel: 16px;
+  --ui-radius-group: 16px;
+  --ui-radius-group-mobile: 24px;
+  --ui-radius-sheet: 24px;
   --ui-radius-lg: var(--ui-radius-md);
   --ui-radius-xl: var(--ui-radius-md);
   --ui-radius-2xl: 16px;
@@ -86,11 +91,11 @@
   --ui-radius-tools-card: 12px;
   --ui-radius-tools-row: 8px;
   /* Apps SDK UI control geometry, adapted to the existing theme contract. */
-  /* Action buttons are capsules; menu rows and multiline fields are not. */
-  --ui-button-radius: var(--ui-radius-pill);
+  /* Grouped-inset grammar: one rounded-rectangle ladder for controls. */
+  --ui-button-radius: var(--ui-radius-control);
   --ui-input-radius: var(--ui-radius-control);
-  --ui-select-radius: var(--ui-radius-pill);
-  --ui-segment-radius: var(--ui-radius-pill);
+  --ui-select-radius: var(--ui-radius-control);
+  --ui-segment-radius: var(--ui-radius-control);
   --ui-switch-width: 36px;
   --ui-switch-width-sm: 32px;
   --ui-switch-thumb: 16px;
@@ -286,11 +291,56 @@
   --ui-z-sheet: 1600;
 
   --ui-border-alpha: 0.25;
+
+  /* Grouped-inset surfaces (settings, model panel). The card is one rung
+     above the page in every theme; rows carry their own hairline. */
+  --ui-group-bg: var(--ui-bg-panel);
+  --ui-group-bg-hover: color-mix(in srgb, var(--ui-text-primary) 5%, var(--ui-group-bg));
+  --ui-group-selected: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-group-bg));
+  --ui-group-divider: var(--ui-border-subtle);
+  --ui-group-row-height: 56px;
+  --ui-group-row-height-mobile: 64px;
+  --ui-group-icon-size: 20px;
+  --ui-group-chevron-size: 16px;
+  --ui-group-padding: var(--ui-space-md);
+  --ui-group-gap: var(--ui-space-xl);
+  --ui-group-title-size: var(--ui-font-size-sm);
+  --ui-group-title-weight: var(--ui-font-weight-medium);
+  --ui-group-hint-size: var(--ui-font-size-xs);
+
+  /* Type roles for the new surfaces. Values are aliases of the existing
+     ladder so the user's font preference still scales them. */
+  --ui-text-page-title: var(--ui-font-size-2xl);
+  --ui-text-pane-title: var(--ui-font-size-xl);
+  --ui-text-group-title: var(--ui-group-title-size);
+  --ui-text-row-title: var(--ui-font-size-md);
+  --ui-text-row-desc: var(--ui-font-size-sm);
+  --ui-text-micro-label: var(--ui-font-size-xs);
+
+  /* Segmented controls: a quiet track with a raised thumb, never a solid
+     accent block. Theme blocks publish the two surface values. */
+  --ui-segment-track: color-mix(in srgb, var(--ui-text-primary) 6%, var(--ui-group-bg));
+  --ui-segment-thumb: var(--ui-bg-elevated);
+  --ui-segment-thumb-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+
+  /* The SDK derives button/input/select radii from these; point every rung
+     at the product control radius so a pill is an explicit choice. */
+  --control-radius-sm: var(--ui-radius-control);
+  --control-radius-md: var(--ui-radius-control);
+  --control-radius-lg: var(--ui-radius-control);
+  --control-radius-xl: var(--ui-radius-control);
+
+  --ui-shadow-panel: var(--ui-shadow-popover);
+  --ui-duration-panel: 140ms;
+  --ui-duration-segment: 160ms;
 }
 
 @media (max-width: 768px) {
   :root {
     /* 50px rail + 275px panel, with a narrow-screen bound from the reference. */
     --ui-sidebar-mobile: min(326px, 86vw);
+    --ui-group-icon-size: 24px;
+    --ui-group-chevron-size: 18px;
+    --ui-group-padding: var(--ui-space-md);
   }
 }

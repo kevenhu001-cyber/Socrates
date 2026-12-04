@@ -25,15 +25,16 @@ import { useStore } from 'zustand';
 import { useIsChatStreaming } from '../useChatRuntime';
 import { VoiceSpectrum } from './VoiceSpectrum';
 import {
-  useActiveModelLabel,
+  activeModelLabel,
+  effortLabel,
+  useActiveModel,
   useStoredReasoningEffort,
 } from '../chat-configuration/useChatConfigurationLabels';
-import { effortLabel } from '../chat-configuration/ChatConfigurationPanels';
-import { useProviderConfigStore } from '../../config/providerConfig.store.ts';
+import { resolveEffectiveEffort } from '../../config/effectiveEffort';
+import { ProviderMark } from '../providers/ProviderMark';
 import {
   openChatConfiguration,
   useChatConfigurationSnapshot,
-  useChatConfigurationView,
 } from '../chat-configuration/chatConfiguration.bridge';
 import { useVoiceInputStore } from '../../composer/voiceInput.store.ts';
 import { voiceInputUnavailableReason } from '../../composer/voiceInputAvailability.ts';
@@ -243,36 +244,24 @@ function buildComposerControls(opts: {
   };
 }
 
-function useComposerEffortControl(phone: boolean, landing: boolean) {
-  const effort = useStoredReasoningEffort();
-  const model = useActiveModelLabel();
-  const supportsEffort = useProviderConfigStore((snapshot) => {
-    const active = snapshot.providers.find((provider) => provider.id === snapshot.activeId);
-    return active?.capabilities?.supportsEffort !== false;
-  });
+function useComposerEffortControl(phone: boolean) {
+  const storedEffort = useStoredReasoningEffort();
+  const active = useActiveModel();
+  const effort = resolveEffectiveEffort(storedEffort, active?.capabilities);
+  const model = activeModelLabel(active) || i18n('chatconfig.model', 'Model');
   const caption = i18n('chatconfig.effort', 'Reasoning effort');
-  const compactCaption = i18n('chatconfig.effortCompact', 'Effort');
   const configuration = useChatConfigurationSnapshot();
-  const activeView = useChatConfigurationView();
-  const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
-  const effortSliderOpen = expanded && activeView === 'effort';
-  const pillValue = effortSliderOpen
-    ? caption
-    : supportsEffort
-      ? landing ? effortLabel(effort) : `${compactCaption} · ${effortLabel(effort)}`
-      : model || i18n('chatconfig.model', 'Model');
+  const status = active && active.capabilities?.supportsEffort !== false ? effortLabel(effort) : '';
   return phone
     ? {
         visible: true,
         caption,
-        value: pillValue,
+        value: model,
+        mark: <ProviderMark providerId={active?.providerId} size={14} />,
         level: effort,
-        accessibilityLabel: supportsEffort
-          ? [caption, effortLabel(effort), model].filter(Boolean).join(' · ')
-          : pillValue,
-        expanded,
-        onPress: () =>
-          openChatConfiguration(anchor('effortTrigger'), supportsEffort ? 'effort' : 'main'),
+        accessibilityLabel: status ? `${model} · ${caption}: ${status}` : model,
+        expanded: configuration.open && configuration.triggerId === 'effortTrigger',
+        onPress: () => openChatConfiguration(anchor('effortTrigger')),
       }
     : undefined;
 }
@@ -311,7 +300,7 @@ export function ComposerShell({
   const focused = useEditorFocus(phone);
   // The phone reference keeps the editor above its controls even when empty.
   const expanded = phone || focused || hasDraft || attachments.length > 0 || voiceActive;
-  const effortControl = useComposerEffortControl(phone, surface !== 'chat');
+  const effortControl = useComposerEffortControl(phone);
   /* Dictation owns the microphone while it runs; the primary stays a send
      control and cannot submit a half-transcribed turn. */
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);

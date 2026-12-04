@@ -1,3 +1,4 @@
+import { SurfaceButton } from '../ui/v3/button';
 import { CircleCheck, Image as ImageIcon, Info, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { MathText } from '../rn/useInlineMath';
 import { LazyLearningNode } from './LazyLearningNode';
@@ -853,7 +854,7 @@ function GalleryTile({
           {i18n('webImages.unavailable', 'Image unavailable')}
         </div>
       ) : (
-        <button
+        <SurfaceButton
           type="button"
           className="intui-gallery-frame intui-gallery-item-clickable"
           disabled={status !== 'loaded'}
@@ -877,7 +878,7 @@ function GalleryTile({
           {status === 'pending' && (
             <ImageIcon className="intui-image-placeholder" size={20} aria-hidden="true" />
           )}
-        </button>
+        </SurfaceButton>
       )}
       {image.caption || image.sourceUrl ? (
         <figcaption>

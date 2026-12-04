@@ -1,4 +1,4 @@
-import { PageTabs } from '../ui/page/PageTabs';
+import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { Switch } from '../ui/v3/switch';
 import { Label as ShadcnLabel } from '../ui/v3/form';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
@@ -6,7 +6,6 @@ import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
-import { settingsGroupLabel } from './settingsNavigation';
 import {
   DISPLAY_FONT_STEPS,
   DISPLAY_WIDTH_STEPS,
@@ -68,29 +67,22 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
   const gridLabel = label('对话背景网格', 'Conversation grid');
 
   return (
-    <section className="settings-pane" hidden={hidden}>
+    <section className="settings-pane settings-pane--display" hidden={hidden}>
       <SettingsPaneHeader
         title={label('显示', 'Display')}
-        eyebrow={settingsGroupLabel('display', label)}
         description={label(
           '控制对话的阅读密度、内容宽度与背景。',
           'Control reading density, content width, and the conversation background.',
         )}
       />
-      <SettingsSection
-        title={label('阅读与版式', 'Reading & layout')}
-        description={label(
-          '调整对话文字大小、内容宽度和背景。',
-          'Adjust conversation text size, content width, and background.',
-        )}
-      >
+      <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
         <SettingsRow
           labelId="settings-font-size-label"
           label={label('文字大小', 'Text size')}
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={
-            <PageTabs
+            <QuietSegmented
               ariaLabel={label('文字大小', 'Text size')}
               value={String(display.font)}
               onChange={(val) => settingsPreferenceActions.setFont(Number(val))}
@@ -107,7 +99,7 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={
-            <PageTabs
+            <QuietSegmented
               ariaLabel={label('内容宽度', 'Content width')}
               value={String(display.width)}
               onChange={(val) => settingsPreferenceActions.setWidth(Number(val))}
@@ -118,6 +110,8 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
             />
           }
         />
+      </SettingsSection>
+      <SettingsSection title={label('背景', 'Background')}>
         <SettingsRow
           htmlFor="settings-conversation-grid"
           label={gridLabel}

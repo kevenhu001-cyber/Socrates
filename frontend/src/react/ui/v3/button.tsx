@@ -8,13 +8,13 @@ import { cn } from 'cn';
 /** Shell controls can own their geometry. Standard actions use Apps SDK UI. */
 const VARIANT_MAP = {
   surface: { color: 'secondary', variant: 'ghost', pill: false },
-  default: { color: 'primary', variant: 'solid', pill: true },
-  outline: { color: 'secondary', variant: 'outline', pill: true },
-  secondary: { color: 'secondary', variant: 'soft', pill: true },
+  default: { color: 'primary', variant: 'solid', pill: false },
+  outline: { color: 'secondary', variant: 'outline', pill: false },
+  secondary: { color: 'secondary', variant: 'soft', pill: false },
   pill: { color: 'secondary', variant: 'soft', pill: true },
   ghost: { color: 'secondary', variant: 'ghost', pill: false },
   link: { color: 'secondary', variant: 'ghost', pill: false },
-  destructive: { color: 'danger', variant: 'soft', pill: true },
+  destructive: { color: 'danger', variant: 'soft', pill: false },
 } satisfies Record<string, Pick<AppsSdkButtonProps, 'color' | 'variant' | 'pill'>>;
 
 const SIZE_MAP = {
