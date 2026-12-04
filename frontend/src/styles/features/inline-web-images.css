@@ -44,6 +44,14 @@
   cursor: zoom-in;
   background: transparent;
 }
+.inline-web-image-open:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.inline-web-image-placeholder {
+  position: absolute;
+  color: var(--ui-text-tertiary);
+}
 .inline-web-image-open:focus-visible {
   z-index: 1;
 }
