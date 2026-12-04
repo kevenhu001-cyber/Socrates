@@ -1,4 +1,4 @@
-import { CircleCheck, Info, OctagonAlert, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Image as ImageIcon, Info, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { MathText } from '../rn/useInlineMath';
 import { LazyLearningNode } from './LazyLearningNode';
 import { NativeVisualization } from './NativeVisualization';
@@ -18,7 +18,10 @@ import { UiAccordion } from './UiAccordion';
 import { UiSteps } from './UiSteps';
 import { UiBadge } from './UiBadge';
 import { ImageLightbox } from './ImageLightbox';
-import { useRemote, MEDIA_API } from './openui/remoteData';
+import { useRemoteImages } from './openui/remoteImages';
+import { useImageLoadState } from './useImageLoadState';
+import { SourceAvatar } from '../sources/SourceAvatar';
+import { webUrl } from './openui/style';
 import {
   isSafeIntelligentUiStateKey,
   intelligentUiControlIssues,
@@ -812,6 +815,7 @@ interface GalleryImage {
   src: string;
   alt: string;
   caption: string;
+  sourceUrl?: string;
 }
 
 function resolvedGalleryImages(node: IntelligentUiNode, context: RenderContext): GalleryImage[] {
@@ -826,29 +830,100 @@ function resolvedGalleryImages(node: IntelligentUiNode, context: RenderContext):
       src,
       alt: asProse(resolve(rawImage.alt, context)) || caption,
       caption,
+      sourceUrl: webUrl(resolve(rawImage.sourceUrl, context)) || undefined,
     });
   }
   return images;
+}
+
+function GalleryTile({
+  image,
+  index,
+  onOpen,
+}: {
+  image: GalleryImage;
+  index: number;
+  onOpen(): void;
+}) {
+  const { status, imageProps } = useImageLoadState(image.src);
+  return (
+    <figure>
+      {status === 'failed' ? (
+        <div className="intui-gallery-frame" role="status">
+          {i18n('webImages.unavailable', 'Image unavailable')}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="intui-gallery-frame intui-gallery-item-clickable"
+          disabled={status !== 'loaded'}
+          aria-busy={status === 'pending' || undefined}
+          aria-label={
+            image.alt ||
+            i18n('intui.previewImage', 'Preview image {n}').replace('{n}', String(index + 1))
+          }
+          onClick={onOpen}
+        >
+          <img
+            key={image.src}
+            src={image.src}
+            alt={image.alt}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            {...imageProps}
+          />
+          {status === 'pending' && (
+            <ImageIcon className="intui-image-placeholder" size={20} aria-hidden="true" />
+          )}
+        </button>
+      )}
+      {image.caption || image.sourceUrl ? (
+        <figcaption>
+          {image.caption && <MathText text={image.caption} />}
+          {image.sourceUrl && (
+            <a
+              href={image.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="intui-image-source-link"
+            >
+              <SourceAvatar
+                url={image.sourceUrl}
+                host={new URL(image.sourceUrl).hostname}
+                className="intui-image-source-avatar"
+              />
+              {i18n('intui.imageSource', 'Image source')}
+            </a>
+          )}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
 }
 
 function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const directImages = resolvedGalleryImages(node, context);
   const query = asProse(resolve(node.query, context));
-  const searchPath =
-    !directImages.length && query ? `${MEDIA_API}/images?q=${encodeURIComponent(query)}` : null;
-  const { data: remoteResults, loading } =
-    useRemote<Array<{ url: string; title: string; sourceUrl: string }>>(searchPath);
+  const {
+    images: remoteResults,
+    loading,
+    retry,
+    path,
+  } = useRemoteImages(directImages.length ? null : query);
 
   const images: GalleryImage[] = directImages.length
     ? directImages
-    : (remoteResults || []).map((r) => ({
+    : remoteResults.map((r) => ({
         src: r.url,
         alt: r.title,
         caption: r.title,
+        sourceUrl: r.sourceUrl,
       }));
 
-  if (!images.length && !loading) return null;
+  if (!images.length && !loading && !path) return null;
   const columns = Math.min(
     4,
     Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length === 1 ? 1 : 2))),
@@ -856,37 +931,12 @@ function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: R
   const style = { '--intui-gallery-columns': columns } as CSSProperties;
   const label = asProse(resolve(node.label || node.title, context));
   const renderImage = (image: GalleryImage, index: number) => (
-    <figure
-      key={`${node.id}-image-${index}`}
-      className="intui-gallery-item-clickable"
-      onClick={() => setLightboxIndex(index)}
-      role="button"
-      tabIndex={0}
-      aria-label={
-        image.alt ||
-        i18n('intui.previewImage', 'Preview image {n}').replace('{n}', String(index + 1))
-      }
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          setLightboxIndex(index);
-        }
-      }}
-    >
-      <img
-        src={image.src}
-        alt={image.alt}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        draggable={false}
-      />
-      {image.caption ? (
-        <figcaption>
-          <MathText text={image.caption} />
-        </figcaption>
-      ) : null}
-    </figure>
+    <GalleryTile
+      key={`${image.src}-${index}`}
+      image={image}
+      index={index}
+      onOpen={() => setLightboxIndex(index)}
+    />
   );
   return (
     <section
@@ -906,6 +956,13 @@ function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: R
             {i18n('intui.imageLoading', 'Finding images…')}
           </span>
         </div>
+      ) : !images.length ? (
+        <div className="intui-image-error" role="status">
+          <span>{i18n('intui.imageFailed', 'Images are temporarily unavailable.')}</span>
+          <BaseButton type="button" variant="outline" size="sm" onClick={retry}>
+            {i18n('intui.retry', 'Try again')}
+          </BaseButton>
+        </div>
       ) : (
         <div className="intui-image-gallery" style={style}>
           {images[0] ? renderImage(images[0], 0) : null}
@@ -916,7 +973,7 @@ function UiImageGallery({ node, context }: { node: IntelligentUiNode; context: R
           ) : null}
         </div>
       )}
-      {lightboxIndex !== null && (
+      {lightboxIndex !== null && images.length > 0 && (
         <ImageLightbox
           images={images}
           initialIndex={lightboxIndex}
