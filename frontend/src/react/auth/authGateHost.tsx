@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { mountOwnedRoot, type OwnedRootHandle } from '../lib/boot/ownedRoot';
 import { applyLegacyI18n } from '../../ui/legacyI18n.ts';
 import { AuthGate } from './AuthGate';
+import { isEmbeddedNative } from '../legacy/gateway';
 
 const ClerkGate = lazy(() => import('./ClerkGate'));
 
@@ -28,8 +29,7 @@ export function mountAuthGate(): OwnedRootHandle | null {
       gateRoot = mountOwnedRoot(
         host,
         'auth-gate',
-        clerkPublishableKey &&
-          !(window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView ? (
+        clerkPublishableKey && !isEmbeddedNative() ? (
           <Suspense fallback={<div role="status">Loading…</div>}>
             <ClerkGate />
           </Suspense>
