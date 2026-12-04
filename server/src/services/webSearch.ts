@@ -154,9 +154,9 @@ export const IMAGE_SEARCH_TOOL = {
     name: 'image_search',
     description:
       'Search the web for real-world images, photographs, diagrams, and illustrations. ' +
-      'Returns a list of image results with title, direct image URL (url), and source page URL (sourceUrl). ' +
+      'Results are rendered automatically inside the reply with attribution to the original page. ' +
       'Use this tool when the user asks for pictures, images, photos, or when visual illustrations from the web would make your explanation richer. ' +
-      'You can display the resulting images directly on the page by calling `render_intelligent_ui` with an `image` or `image-gallery` node, or with Markdown image syntax `![title](url)`.',
+      'Call just after the paragraph the images illustrate when possible. Do not repeat them as Markdown or a separate visual tool.',
     parameters: {
       type: 'object',
       properties: {

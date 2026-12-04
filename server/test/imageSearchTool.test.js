@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { executeImageSearch } from '../src/routes/chat/pipeline/executors/imageSearch.js';
+import {
+  createImageSearchExecutor,
+  executeImageSearch,
+} from '../src/routes/chat/pipeline/executors/imageSearch.js';
 import { IMAGE_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { createToolRegistry } from '../src/services/tools/toolCapabilityCatalog.js';
 import { validateIntelligentUi } from '@socrates/core/intelligentUiValidation';
@@ -38,19 +41,45 @@ test('executeImageSearch rejects empty query', async () => {
   assert.equal(events[0].data.ok, false);
 });
 
-test('executeImageSearch executes search and emits tool_result', async () => {
+test('image search emits bounded proxied previews with original attribution, not model-authored URLs', async () => {
   const events = [];
-  const emitter = {
-    event: (name, data) => events.push({ name, data }),
-  };
-  const ctx = { emitter, req: {} };
-  const call = { id: 'call_2', name: 'image_search' };
-
-  const { result } = await executeImageSearch({ query: 'Moon Apollo', count: 2 }, call, ctx);
+  const previews = [1, 2, 3].map((index) => ({
+    title: `Fixture photo ${index}`,
+    url: `/api/v2/intelligent-ui/image?url=thumb${index}`,
+    sourceUrl: `https://catalog.example/item-${index}`,
+    author: 'Archive',
+    license: 'CC BY',
+  }));
+  const execute = createImageSearchExecutor(async (query) => {
+    assert.equal(query, 'Moon Apollo');
+    return previews;
+  });
+  const ctx = { emitter: { event: (name, data) => events.push({ name, data }) }, req: {} };
+  const { result } = await execute(
+    { query: ' Moon   Apollo  ', count: 2 },
+    { id: 'call_2', name: 'image_search' },
+    ctx,
+  );
   assert.equal(result.status, 'completed');
-  assert.ok(events.some((e) => e.name === 'tool_progress' && e.data.phase === 'searching'));
-  assert.ok(events.some((e) => e.name === 'tool_result' && e.data.ok === true));
-  assert.ok(result.output.length > 0);
+  assert.deepEqual(result.results, previews.slice(0, 2));
+  assert.deepEqual(events[1].data.results, previews.slice(0, 2));
+  assert.equal(events[1].data.ok, true);
+  assert.equal(events[0].data.phase, 'searching');
+  assert.doesNotMatch(result.output, /api\/v2|thumb/);
+  assert.match(result.output, /displayed inline/);
+});
+
+test('image search distinguishes upstream failure from an empty answer', async () => {
+  const ctx = { emitter: { event: () => {} }, req: {} };
+  const call = { id: 'image-check', name: 'image_search' };
+  const empty = await createImageSearchExecutor(async () => [])({ query: 'photo' }, call, ctx);
+  const failed = await createImageSearchExecutor(async () => {
+    throw new Error('offline');
+  })({ query: 'photo' }, call, ctx);
+  assert.equal(empty.result.status, 'completed');
+  assert.deepEqual(empty.result.results, []);
+  assert.equal(failed.result.status, 'failed');
+  assert.equal(failed.result.retryable, true);
 });
 
 test('validateIntelligentUi accepts image, accordion, steps, and badge nodes', () => {
