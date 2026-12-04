@@ -46,7 +46,8 @@ export function imageUrl(value: unknown): string | null {
   if (
     url.hostname === 'upload.wikimedia.org' &&
     url.pathname.startsWith('/wikipedia/') &&
-    !/\.svg(?:\/|$)/i.test(url.pathname)
+    (!/\.svg(?:\/|$)/i.test(url.pathname) ||
+      (/^\/wikipedia\/commons\/thumb\//.test(url.pathname) && /\.svg\.png$/i.test(url.pathname)))
   )
     return url.href;
   if (/^t(?:se|s)[1-4]\.mm\.bing\.net$/.test(url.hostname) && /^\/th(?:\/|$)/.test(url.pathname))
@@ -125,9 +126,9 @@ export async function searchUiImages(query: string): Promise<UiSearchImage[]> {
         format: 'json',
         formatversion: '2',
         generator: 'search',
-        gsrsearch: `${query} filetype:bitmap`,
+        gsrsearch: query,
         gsrnamespace: '6',
-        gsrlimit: '6',
+        gsrlimit: '12',
         prop: 'imageinfo',
         iiprop: 'url|mime|extmetadata',
         iiurlwidth: '960',
@@ -140,7 +141,7 @@ export async function searchUiImages(query: string): Promise<UiSearchImage[]> {
         if (
           !info ||
           typeof info.mime !== 'string' ||
-          !/^image\/(jpeg|png|webp|gif|avif)$/.test(info.mime)
+          !/^image\/(jpeg|png|webp|gif|avif|svg\+xml)$/.test(info.mime)
         )
           continue;
         const metadata = isRecord(info.extmetadata) ? info.extmetadata : {};
@@ -149,7 +150,7 @@ export async function searchUiImages(query: string): Promise<UiSearchImage[]> {
           ? metadata.LicenseShortName.value
           : undefined;
         add(
-          info.thumburl || info.url,
+          info.mime === 'image/svg+xml' ? info.thumburl : info.thumburl || info.url,
           typeof page.title === 'string' ? page.title.replace(/^File:/, '') : '',
           info.descriptionurl,
           text(artist),

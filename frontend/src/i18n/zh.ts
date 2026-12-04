@@ -7,6 +7,9 @@ export const zh = {
   'common.details': '详细信息',
   'tool.uiInvalid': '组件未能显示。',
 
+  'webImages.title': '网络图片',
+  'webImages.source': '图片来源',
+  'webImages.unavailable': '图片暂时无法加载',
   'intui.learning.incomplete': '这张学习卡片的内容不完整，下面保留可读部分。',
   'boot.composerUnavailable': '可以继续使用简易编辑器。重试可恢复富文本编辑。',
   'boot.composerReload': '刷新页面并保留草稿',
@@ -1494,7 +1497,8 @@ export const zh = {
   'settings.noProviders': '尚未配置服务商。',
   'provider.label': '显示名',
   'provider.url': 'Base URL',
-  'provider.legacyUnavailable': '旧地址已不再支持。请选择一个预置服务商并填写新的密钥，或移除这条旧连接。',
+  'provider.legacyUnavailable':
+    '旧地址已不再支持。请选择一个预置服务商并填写新的密钥，或移除这条旧连接。',
   'provider.modelRequired': '请输入模型 ID。',
   'provider.keyTooShort': '请输入至少 8 个字符的 API 密钥。',
   'provider.key': 'API 密钥',

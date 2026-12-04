@@ -39,6 +39,15 @@ const localGet = (url, options = {}) =>
 const json = (data) =>
   new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
 
+test('Wikimedia drawings may use their rasterized preview, never the raw SVG', () => {
+  const base = 'https://upload.wikimedia.org/wikipedia/commons/';
+  assert.equal(imageUrl(base + 'a/aa/diagram.svg'), null);
+  assert.equal(
+    imageUrl(base + 'thumb/a/aa/diagram.svg/960px-diagram.svg.png'),
+    base + 'thumb/a/aa/diagram.svg/960px-diagram.svg.png',
+  );
+});
+
 test('remote inputs reject arbitrary hosts, credentials, redirects and invalid coordinates', () => {
   for (const value of [
     'javascript:alert(1)',

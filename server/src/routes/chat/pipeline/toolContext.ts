@@ -191,7 +191,13 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
       intent,
     );
   if (needsCodeExecution) enable('code_interpreter');
-  if (IMAGE_VERB.test(intent) && IMAGE_NOUN.test(intent)) enable('image_search');
+  if (
+    (IMAGE_VERB.test(intent) && IMAGE_NOUN.test(intent)) ||
+    /(?:配图|附图|插入(?:网络|网上)?图片|网上.{0,12}(?:图片|照片)|(?:include|add|embed) (?:some |web |real )?(?:images|photos))/i.test(
+      intent,
+    )
+  )
+    enable('image_search');
   if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable('create_document');
   if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable('create_site');
   if (!definitional && SCHEDULE_INTENT.test(intent)) enable('schedule_task');

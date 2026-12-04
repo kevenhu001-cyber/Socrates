@@ -185,6 +185,7 @@ function TurnSegmentsView({
               key={`output-${call.id}`}
               call={call}
               tools={calls}
+              answerText={message.rawText}
               readOnly={readOnly}
             />,
           ]);

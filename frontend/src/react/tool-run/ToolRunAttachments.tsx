@@ -17,6 +17,7 @@ import { NormalizedVisualizationsContext } from '../intelligent-ui/openui/normal
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 
+import { InlineWebImages } from './InlineWebImages';
 import { ToolOutputRenderer } from '../tool-output/ToolOutputRenderer';
 import {
   attachmentOutputsOf,
@@ -29,6 +30,7 @@ export interface ToolRunAttachmentsProps {
   call: ToolCallRecord;
   tools?: ReadonlyArray<ToolCallRecord>;
   readOnly?: boolean;
+  answerText?: string;
 }
 
 interface IntelligentUiDocument {
@@ -153,12 +155,22 @@ function renderIntelligentUiAttachment(
   );
 }
 
-export function ToolRunAttachments({ call, tools = [call], readOnly }: ToolRunAttachmentsProps) {
+export function ToolRunAttachments({
+  call,
+  tools = [call],
+  readOnly,
+  answerText = '',
+}: ToolRunAttachmentsProps) {
   const outputs = attachmentOutputsOf(call);
   /* A callback ref also observes a host that first appears when a running
      call settles. An effect keyed only by call.id misses that transition. */
   const [host, setHost] = useState<HTMLDivElement | null>(null);
 
+  if (call.name === 'image_search') {
+    return toolRunStateOf(call) === 'done' ? (
+      <InlineWebImages results={call.results} answerText={answerText} />
+    ) : null;
+  }
   if (call.name === 'render_intelligent_ui') {
     const intelligentUiAttachment = renderIntelligentUiAttachment(call, tools, readOnly);
     if (intelligentUiAttachment === false) return null;

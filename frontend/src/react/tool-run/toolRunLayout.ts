@@ -233,6 +233,43 @@ function tryGetCachedLayout(
   return null;
 }
 
+function imageAnchor(
+  raw: string,
+  start: number,
+  think: ThinkRange[],
+  live: boolean,
+): number | null {
+  let cursor = start;
+  for (const range of think) {
+    if (range.end <= cursor) continue;
+    if (raw.slice(cursor, range.start).trim()) break;
+    cursor = range.end;
+  }
+  // Calls that begin before the model writes usually illustrate its first paragraph.
+  // Wait for that block rather than mounting a collage which will then jump down.
+  if (
+    raw
+      .slice(0, start)
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .trim()
+  )
+    return start;
+  const blocks = raw.slice(cursor).matchAll(/([^]*?)(?:\r?\n[ \t]*\r?\n|$)/g);
+  for (const block of blocks) {
+    const body = block[1].trim();
+    if (!body || /^#{1,6}[^\n]*$/.test(body)) continue;
+    if (
+      body === block[0].trim() &&
+      (block.index ?? 0) + block[0].length === raw.length &&
+      live &&
+      !/\r?\n[ \t]*\r?\n$/.test(block[0])
+    )
+      return null;
+    return cursor + (block.index ?? 0) + block[0].length;
+  }
+  return live ? null : raw.length;
+}
+
 function filterMountableCalls(
   raw: string,
   toolCalls: ReadonlyArray<ToolCallRecord> | null | undefined,
@@ -290,11 +327,16 @@ export function buildTurnLayout(
   let prev = 0;
   for (const call of calls) {
     const persistedOffset = Math.min(call.textOffset as number, raw.length);
+    const imageOffset =
+      call.name === 'image_search'
+        ? imageAnchor(raw, persistedOffset, think, defer)
+        : persistedOffset;
+    if (imageOffset == null) continue;
     /* Live/default turns keep paragraph-atomic placement; restored turns use
        the next sentence boundary so one long paragraph cannot strand every
        tool row at EOF. Both paths keep code/table spans atomic, and `prev`
        preserves order when several calls share a sentence. */
-    const offset = Math.max(prev, snapToolOffsetOutOfBlock(raw, rowAnchor(raw, persistedOffset)));
+    const offset = Math.max(prev, snapToolOffsetOutOfBlock(raw, rowAnchor(raw, imageOffset)));
     pushProse(prev, offset);
     segments.push({ kind: 'tool', call });
     prev = offset;

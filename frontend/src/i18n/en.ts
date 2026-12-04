@@ -4,6 +4,9 @@ export const en = {
   'common.details': 'Details',
   'tool.uiInvalid': 'Component could not be displayed.',
 
+  'webImages.title': 'Images from the web',
+  'webImages.source': 'Image source',
+  'webImages.unavailable': 'Image unavailable',
   'intui.learning.incomplete':
     'This learning card is incomplete. Its available content is shown below.',
   'boot.composerUnavailable':
@@ -713,10 +716,14 @@ export const en = {
   'voice.unsupported': 'Voice input is not supported in this browser.',
   'voice.permission': 'Allow microphone access for this site to use voice input.',
   'voice.error': 'Voice input could not start. Please try again.',
-  'voice.serviceUnavailable': 'Speech recognition is unavailable. Try a full browser and check system dictation settings.',
-  'voice.audioCapture': 'No microphone audio is available. Check the input device and close other apps using it.',
-  'voice.network': 'Could not reach the browser’s speech service. Check your connection and try again.',
-  'voice.languageUnavailable': 'The browser cannot recognize this language. Choose another dictation language.',
+  'voice.serviceUnavailable':
+    'Speech recognition is unavailable. Try a full browser and check system dictation settings.',
+  'voice.audioCapture':
+    'No microphone audio is available. Check the input device and close other apps using it.',
+  'voice.network':
+    'Could not reach the browser’s speech service. Check your connection and try again.',
+  'voice.languageUnavailable':
+    'The browser cannot recognize this language. Choose another dictation language.',
   'voice.noSpeech': 'No speech detected.',
   'profile.usage': 'Token usage',
   'profile.usage.desc': 'View daily token usage heatmap and monthly breakdown.',
@@ -1563,7 +1570,8 @@ export const en = {
   'settings.noProviders': 'No providers configured yet.',
   'provider.label': 'Display name',
   'provider.url': 'Base URL',
-  'provider.legacyUnavailable': 'This endpoint is no longer supported. Add a preset provider with a new key, or remove this old connection.',
+  'provider.legacyUnavailable':
+    'This endpoint is no longer supported. Add a preset provider with a new key, or remove this old connection.',
   'provider.modelRequired': 'Enter a model ID.',
   'provider.keyTooShort': 'Enter an API key of at least 8 characters.',
   'provider.key': 'API key',
