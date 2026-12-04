@@ -258,9 +258,10 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     latestStep,
     latestTool,
   );
-  const headerIcon = working || props.compactArchive ? undefined : (
-    <Icon name="thinking" size={16} className="activity-leading-glyph" />
-  );
+  const headerIcon =
+    working || props.compactArchive ? undefined : (
+      <Icon name="thinking" size={16} className="activity-leading-glyph" />
+    );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
   const durationLabel =
     working && elapsedSec
@@ -340,7 +341,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           fullWidth={false}
           disclosureIcon={
             <Icon
-              name={props.compactArchive && !open ? 'chevronRight' : 'chevronDown'}
+              name={props.compactArchive ? 'chevronRight' : 'chevronDown'}
               size={14}
               className={props.compactArchive ? 'activity-archive-chevron' : 'activity-chevron'}
             />

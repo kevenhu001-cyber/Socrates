@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { JSDOM } from 'jsdom';
+import { act } from 'react';
 
 /* The copy-control observer must wire a `.code-block-header` that is
    inserted on its own (wireCodeBlockHeaders inserts the header node
@@ -69,4 +70,61 @@ test('a header inside a tool card is left alone', async () => {
   await nextMutation();
 
   assert.equal(header.querySelector('.code-block-copy'), null);
+});
+
+test('copy feedback waits for a confirmed clipboard write, ignores repeated pending clicks and supports failure', async () => {
+  const copy = document.querySelector('.msg-body .code-block-copy');
+  assert.ok(copy);
+  const original = Object.getOwnPropertyDescriptor(globalThis.navigator, 'clipboard');
+  const originalExec = document.execCommand;
+  let settle;
+  let calls = 0;
+  Object.defineProperty(globalThis.navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText(text) {
+        assert.equal(text, 'const x = 1;');
+        calls++;
+        return new Promise((resolve) => {
+          settle = resolve;
+        });
+      },
+    },
+  });
+  try {
+    await act(async () => {
+      copy.click();
+      copy.click();
+    });
+    assert.equal(calls, 1, 'only one clipboard write while pending');
+    assert.equal(copy.classList.contains('copied'), false);
+    await act(async () => {
+      settle();
+    });
+    assert.equal(copy.classList.contains('copied'), true);
+    assert.equal(copy.getAttribute('data-ui-variant'), 'ghost');
+
+    // Denial must fall back to the browser selection path, not claim success.
+    globalThis.navigator.clipboard.writeText = async () => {
+      throw new Error('denied');
+    };
+    document.execCommand = () => false;
+    await act(async () => {
+      copy.click();
+    });
+    assert.ok(await waitFor(() => copy.classList.contains('copy-failed')));
+    assert.equal(copy.classList.contains('copied'), false);
+    assert.equal(copy.getAttribute('data-ui-variant'), 'ghost');
+
+    document.execCommand = () => true;
+    await act(async () => {
+      copy.click();
+    });
+    assert.ok(await waitFor(() => copy.classList.contains('copied')));
+    assert.equal(copy.classList.contains('copy-failed'), false);
+  } finally {
+    if (original) Object.defineProperty(globalThis.navigator, 'clipboard', original);
+    else delete globalThis.navigator.clipboard;
+    document.execCommand = originalExec;
+  }
 });

@@ -14,7 +14,7 @@ import type { ChatMessage } from '../types/domain';
  * remaining actions dispatch through the typed legacy gateway.
  */
 export interface MessageToolbarCallbacks {
-  onCopy: () => void;
+  onCopy: () => Promise<boolean>;
   onEdit?: () => void;
   onDelete?: () => void;
   onShare?: () => void;

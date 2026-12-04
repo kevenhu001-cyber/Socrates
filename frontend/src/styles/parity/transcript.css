@@ -137,13 +137,10 @@
   border-radius: var(--ui-radius-sm);
   margin: 8px 0;
   cursor: zoom-in;
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+  transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
 }
 .msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img):hover {
   opacity: 0.92;
-  transform: scale(1.005);
 }
 /* A minimal header bar atop <pre> blocks with
    the language label + an expand button. Always visible at low opacity,
@@ -436,9 +433,7 @@
     font-weight: var(--ui-font-weight-medium);
     cursor: pointer;
     box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
-    transition:
-      background-color var(--ui-duration-fast) ease,
-      transform var(--ui-duration-fast) ease;
+    transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
   }
   .app-shell
     .msg-list
@@ -466,7 +461,7 @@
     ):not(
       :where(.intui *, .intui-openui *, .visualization-card *, .viz *, .code-block-actions *)
     ):active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, var(--ui-action) 78%, var(--ui-bg-page));
   }
   .app-shell
     .msg-list
@@ -1191,16 +1186,18 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   color: var(--ui-success);
 }
 .code-block-copy.copied svg {
-  animation: checkmarkPop var(--ui-duration-fast) var(--ui-ease-spring-bouncy) forwards;
-  transform-origin: center center;
+  animation: checkmarkFade var(--ui-duration-fast) var(--ui-ease-out) both;
 }
 
 /* Finishing a streamed turn is a micro interaction,
    not a page transition. Cursor-out and toolbar-in use the same fast token
    instead of stacking 150/180/300 ms clocks. */
 @media (prefers-reduced-motion: reduce) {
-  .app-shell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar) {
+  .app-shell :is(.stream-cursor, .msg.assistant[data-stream-settled] .msg-toolbar, .msg-body img) {
     transition: none;
+  }
+  .code-block-copy.copied svg {
+    animation: none;
   }
 }
 
@@ -1246,6 +1243,31 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .app-shell .msg-body .code-block-actions > button:hover {
   color: var(--ui-text-primary);
 }
+.app-shell .msg-body .code-block-actions > .code-block-copy.copied {
+  color: var(--ui-text-primary);
+}
+.app-shell .msg-body .code-block-actions > .code-block-copy.copy-failed {
+  color: var(--ui-danger);
+}
+/* Reserve the localized feedback labels without changing the header's width
+   when the write settles. The invisible cells do not participate in speech. */
+.code-block-copy-label {
+  display: inline-grid;
+}
+.code-block-copy-label > span,
+.code-block-copy-label::before,
+.code-block-copy-label::after {
+  grid-area: 1 / 1;
+}
+.code-block-copy-label::before {
+  content: attr(data-copy-success);
+  visibility: hidden;
+}
+.code-block-copy-label::after {
+  content: attr(data-copy-failed);
+  visibility: hidden;
+}
+
 @media (max-width: 768px) {
   .app-shell .msg-body .code-block-actions > button {
     width: var(--ui-control-touch);

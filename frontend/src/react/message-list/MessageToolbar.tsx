@@ -9,6 +9,7 @@ import type { MessageContextMenu } from './useMessageContextMenu';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/v3/button';
 import { TOOL_BUTTON, ToolButton } from './ToolButton';
+import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 
 const ShareIcon: IconName = 'share';
 const ThumbsUpIcon: IconName = 'thumbsUp';
@@ -91,7 +92,7 @@ interface MessageToolbarProps {
 interface MessageToolbarActionsProps {
   role: 'user' | 'assistant';
   callbacks: MessageToolbarCallbacks;
-  copied: boolean;
+  copyState: CopyFeedback;
   liked: boolean;
   onCopy: () => void;
   onThumbsUp: () => void;
@@ -167,14 +168,19 @@ function buildOverflowActions(
 function MessageToolbarActions({
   role,
   callbacks,
-  copied,
+  copyState,
   liked,
   onCopy,
   onThumbsUp,
   compact,
   contextMenu,
 }: MessageToolbarActionsProps): React.ReactElement {
-  const copyLabel = copied ? i18n('message.copied', 'Copied') : i18n('message.copy', 'Copy');
+  const copied = copyState === 'copied';
+  const copyLabel = copied
+    ? i18n('message.copied', 'Copied')
+    : copyState === 'failed'
+      ? i18n('clipboard.failed', 'Copy failed')
+      : i18n('message.copy', 'Copy');
   const { primaryActions, secondaryActions } = buildOverflowActions(
     role,
     callbacks,
@@ -206,7 +212,9 @@ function MessageToolbarActions({
       <ToolButton
         label={copyLabel}
         onClick={onCopy}
-        className={`${copied ? 'active ' : ''}${copied ? 'is-copied' : ''}`}
+        className={
+          copied ? 'active is-copied' : copyState === 'failed' ? 'is-copy-failed' : undefined
+        }
       >
         {toolbarIcon(copied ? CheckIcon : CopyIcon)}
       </ToolButton>
@@ -283,7 +291,7 @@ function MessageToolbar({
 }: MessageToolbarProps): React.ReactElement | null {
   const legacyCallbacks = useMessageToolbarCallbacks(message);
   const callbacks = onEdit ? { ...legacyCallbacks, onEdit } : legacyCallbacks;
-  const [copied, setCopied] = React.useState(false);
+  const { state: copyState, copy: handleCopy } = useCopyFeedback(callbacks.onCopy);
   const [liked, setLiked] = React.useState(false);
   const [, refreshLanguage] = React.useReducer((revision: number) => revision + 1, 0);
   React.useEffect(() => {
@@ -296,12 +304,6 @@ function MessageToolbar({
       : typeof message.clientId === 'string'
         ? message.clientId
         : '';
-
-  const handleCopy = () => {
-    callbacks.onCopy?.();
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   const handleThumbsUp = () => {
     callbacks.onThumbsUp?.();
@@ -350,7 +352,7 @@ function MessageToolbar({
       <MessageToolbarActions
         role={role}
         callbacks={callbacks}
-        copied={copied}
+        copyState={copyState}
         liked={liked}
         onCopy={handleCopy}
         onThumbsUp={handleThumbsUp}

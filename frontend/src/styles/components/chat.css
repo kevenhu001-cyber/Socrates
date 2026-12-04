@@ -583,8 +583,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     transform var(--ui-duration-fast) ease;
   z-index: var(--ui-z-menu);
 }
-.msg-toolbar-btn:hover::after,
-.msg-toolbar-btn:focus-visible::after {
+.msg-toolbar-btn:not([aria-expanded='true']):hover::after,
+.msg-toolbar-btn:not([aria-expanded='true']):focus-visible::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
   transition:
@@ -702,29 +702,38 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   }
 }
 .app-shell .msg-toolbar-btn.is-copied svg {
-  animation: checkmarkPop var(--ui-duration-fast) var(--ui-ease-spring-bouncy) forwards;
-  transform-origin: center center;
+  animation: checkmarkFade var(--ui-duration-fast) var(--ui-ease-out) both;
 }
 .app-shell .msg-toolbar-btn.is-copied {
   color: var(--ui-ink);
 }
-@keyframes checkmarkPop {
-  0% {
-    transform: scale(0.65);
-    opacity: 0;
+@keyframes checkmarkFade {
+  from {
+    opacity: 0.35;
   }
-  60% {
-    transform: scale(1.15);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
+  to {
     opacity: 1;
   }
 }
+.app-shell .msg-toolbar-btn.is-copy-failed {
+  color: var(--ui-danger);
+}
 
-.msg:focus-within .msg-toolbar {
+/* A portalled menu moves focus outside the message. Keep its anchor visible
+   until dismissal rather than fading it while the reader chooses an action. */
+.msg:focus-within .msg-toolbar,
+.msg-toolbar:has([aria-expanded='true']) {
   opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-toolbar,
+  .msg-toolbar-btn::after {
+    transition: none;
+  }
+  .app-shell .msg-toolbar-btn.is-copied svg,
+  .msg-toolbar-btn.is-speaking {
+    animation: none;
+  }
 }
 
 .msg-toolbar-feedback {
