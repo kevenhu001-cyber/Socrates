@@ -1,9 +1,11 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useLayoutEffect, useState, useCallback, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons/Icon';
 import { Button as BaseButton } from '../ui/Button';
 import { MathText } from '../rn/useInlineMath';
-import { reportSwallow } from '../../util/reportSwallow.ts';
+import { setModalOpen } from '../../ui/modalA11y';
+import { copyText } from '../ui/clipboard';
+import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 export interface LightboxImageItem {
@@ -41,6 +43,16 @@ function useLightboxKeyboardNav({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.isComposing ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        !['Escape', 'ArrowLeft', 'ArrowRight', '+', '=', '-', '0'].includes(e.key)
+      )
+        return;
+      e.preventDefault();
+      e.stopPropagation();
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowLeft') handlePrev();
       else if (e.key === 'ArrowRight') handleNext();
@@ -48,8 +60,8 @@ function useLightboxKeyboardNav({
       else if (e.key === '-') handleZoomOut();
       else if (e.key === '0') handleResetZoom();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [open, onClose, handlePrev, handleNext, handleZoomIn, handleZoomOut, handleResetZoom]);
 }
 
@@ -58,7 +70,7 @@ interface LightboxToolbarProps {
   currentIndex: number;
   currentImage: LightboxImageItem;
   zoom: number;
-  copied: boolean;
+  copyState: CopyFeedback;
   handleZoomIn: () => void;
   handleZoomOut: () => void;
   handleResetZoom: () => void;
@@ -71,7 +83,7 @@ function LightboxToolbar({
   currentIndex,
   currentImage,
   zoom,
-  copied,
+  copyState,
   handleZoomIn,
   handleZoomOut,
   handleResetZoom,
@@ -80,7 +92,12 @@ function LightboxToolbar({
 }: LightboxToolbarProps) {
   const title =
     currentImage.title || currentImage.alt || i18n('intui.imagePreview', 'Image preview');
-  const copyLabel = i18n('intui.copyImageLink', 'Copy image link');
+  const copyLabel =
+    copyState === 'copied'
+      ? i18n('message.copied', 'Copied')
+      : copyState === 'failed'
+        ? i18n('clipboard.failed', 'Copy failed')
+        : i18n('intui.copyImageLink', 'Copy image link');
   return (
     <div className="intui-lightbox-toolbar">
       <div className="intui-lightbox-meta">
@@ -118,18 +135,17 @@ function LightboxToolbar({
         >
           <span>+</span>
         </BaseButton>
-        {zoom !== 1 && (
-          <BaseButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleResetZoom}
-            aria-label={i18n('intui.resetZoom', 'Reset zoom')}
-            title={i18n('intui.resetZoom', 'Reset zoom')}
-          >
-            1:1
-          </BaseButton>
-        )}
+        <BaseButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={handleResetZoom}
+          disabled={zoom === 1}
+          aria-label={i18n('intui.resetZoom', 'Reset zoom')}
+          title={i18n('intui.resetZoom', 'Reset zoom')}
+        >
+          1:1
+        </BaseButton>
 
         <BaseButton
           type="button"
@@ -138,9 +154,11 @@ function LightboxToolbar({
           onClick={handleCopy}
           aria-label={copyLabel}
           title={copyLabel}
+          className={copyState === 'failed' ? 'intui-lightbox-copy-failed' : undefined}
         >
-          <span aria-live="polite">
-            {copied ? i18n('message.copied', 'Copied') : i18n('message.copy', 'Copy')}
+          <Icon name={copyState === 'copied' ? 'copyCheck' : 'copy'} size={18} />
+          <span className="sr-only" aria-live="polite">
+            {copyLabel}
           </span>
         </BaseButton>
 
@@ -232,16 +250,47 @@ function LightboxImageStage({
 }
 
 export function ImageLightbox({ images, initialIndex = 0, open, onClose }: ImageLightboxProps) {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
-  const [zoom, setZoom] = useState(1);
-  const [copied, setCopied] = useState(false);
+  const [selection, setSelection] = useState(() => ({
+    src: images[initialIndex]?.src,
+    index: initialIndex,
+  }));
+  const matchingIndex = images.findIndex((image) => image.src === selection.src);
+  const currentIndex =
+    matchingIndex >= 0 ? matchingIndex : Math.max(0, Math.min(selection.index, images.length - 1));
+  const currentImage = images[currentIndex];
+  const hasImage = Boolean(currentImage);
+  useLayoutEffect(() => {
+    if (currentImage && matchingIndex < 0)
+      setSelection({ src: currentImage.src, index: currentIndex });
+  }, [currentImage, currentIndex, matchingIndex]);
+  const [zoomState, setZoomState] = useState<{ src?: string; value: number }>({
+    src: currentImage?.src,
+    value: 1,
+  });
+  const zoom = zoomState.src === currentImage?.src ? zoomState.value : 1;
+  const setZoom = useCallback(
+    (update: (previous: number) => number) => {
+      setZoomState((previous) => ({
+        src: currentImage?.src,
+        value:
+          Math.round(update(previous.src === currentImage?.src ? previous.value : 1) * 10) / 10,
+      }));
+    },
+    [currentImage?.src],
+  );
   const dialogRef = useRef<HTMLDivElement>(null);
+  const modalId = useId();
+  const { state: copyState, copy: handleCopy } = useCopyFeedback(async () => {
+    if (!currentImage?.src) return false;
+    return copyText(new URL(currentImage.src, document.baseURI).href);
+  }, currentImage?.src);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !hasImage) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     if (!dialog) return;
+    setModalOpen(modalId, true, opener, { focusManaged: true });
     dialog.querySelector<HTMLElement>('.intui-lightbox-close')?.focus({ preventScroll: true });
     const trap = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;
@@ -261,46 +310,32 @@ export function ImageLightbox({ images, initialIndex = 0, open, onClose }: Image
     document.addEventListener('keydown', trap);
     return () => {
       document.removeEventListener('keydown', trap);
+      setModalOpen(modalId, false);
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, hasImage, modalId]);
 
-  useEffect(() => {
-    setCurrentIndex(initialIndex);
-    setZoom(1);
-  }, [initialIndex, open]);
-
-  const currentImage = images[currentIndex] || images[0];
-
-  const handlePrev = useCallback(() => {
-    if (images.length <= 1) return;
-    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-    setZoom(1);
-  }, [images.length]);
-
-  const handleNext = useCallback(() => {
-    if (images.length <= 1) return;
-    setCurrentIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-    setZoom(1);
-  }, [images.length]);
-
-  const handleZoomIn = useCallback(() => setZoom((prev) => Math.min(prev + 0.3, 3)), []);
-  const handleZoomOut = useCallback(() => setZoom((prev) => Math.max(prev - 0.3, 0.5)), []);
-  const handleResetZoom = useCallback(() => setZoom(1), []);
-
-  const handleCopy = async () => {
-    if (!currentImage?.src) return;
-    try {
-      await navigator.clipboard.writeText(currentImage.src);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      reportSwallow(error, 'react/intelligent-ui/ImageLightbox.copyImageLink', 'expected');
-    }
-  };
+  const navigate = useCallback(
+    (direction: number) => {
+      if (images.length <= 1) return;
+      setSelection((previous) => {
+        const match = images.findIndex((image) => image.src === previous.src);
+        const index = match >= 0 ? match : Math.max(0, Math.min(previous.index, images.length - 1));
+        const next = (index + direction + images.length) % images.length;
+        return { src: images[next].src, index: next };
+      });
+      setZoomState({ src: undefined, value: 1 });
+    },
+    [images],
+  );
+  const handlePrev = useCallback(() => navigate(-1), [navigate]);
+  const handleNext = useCallback(() => navigate(1), [navigate]);
+  const handleZoomIn = useCallback(() => setZoom((prev) => Math.min(prev + 0.3, 3)), [setZoom]);
+  const handleZoomOut = useCallback(() => setZoom((prev) => Math.max(prev - 0.3, 0.6)), [setZoom]);
+  const handleResetZoom = useCallback(() => setZoom(() => 1), [setZoom]);
 
   useLightboxKeyboardNav({
-    open,
+    open: open && hasImage,
     onClose,
     handlePrev,
     handleNext,
@@ -332,7 +367,7 @@ export function ImageLightbox({ images, initialIndex = 0, open, onClose }: Image
         currentIndex={currentIndex}
         currentImage={currentImage}
         zoom={zoom}
-        copied={copied}
+        copyState={copyState}
         handleZoomIn={handleZoomIn}
         handleZoomOut={handleZoomOut}
         handleResetZoom={handleResetZoom}

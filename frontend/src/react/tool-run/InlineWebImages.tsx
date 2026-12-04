@@ -166,11 +166,11 @@ export function InlineWebImages({
           onFail={() => setFailed((current) => new Set([...current, item.src]))}
         />
       ))}
-      {initialIndex >= 0 && (
+      {active !== null && available.length > 0 && (
         <Suspense fallback={null}>
           <Lightbox
             images={available}
-            initialIndex={initialIndex}
+            initialIndex={Math.max(0, initialIndex)}
             open
             onClose={() => setActive(null)}
           />

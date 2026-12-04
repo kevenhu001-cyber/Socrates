@@ -1503,6 +1503,7 @@
   flex: 1 1 12rem;
 }
 .intui-lightbox-counter {
+  flex: none;
   font-size: var(--ui-font-size-xs);
   color: var(--ui-text-secondary);
   font-variant-numeric: tabular-nums;
@@ -1525,6 +1526,10 @@
   color: var(--ui-text-primary);
   border-radius: var(--ui-button-radius);
   min-height: var(--ui-control-sm);
+  min-width: var(--ui-control-sm);
+}
+.intui-lightbox-actions .intui-lightbox-copy-failed {
+  color: var(--ui-danger);
 }
 .intui-lightbox-actions button:hover {
   background: var(--ui-bg-hover);
@@ -1543,7 +1548,7 @@
   border-radius: var(--ui-radius-sm);
   text-decoration: none;
   background: var(--ui-bg-control);
-  transition: background 0.15s ease;
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
 }
 .intui-lightbox-link-btn:hover {
   background: var(--ui-bg-hover);
@@ -1623,6 +1628,12 @@
   .intui-lightbox-actions button,
   .intui-lightbox-link-btn {
     min-height: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+  }
+  .intui-lightbox-actions {
+    gap: var(--ui-space-xxs);
+    justify-content: flex-end;
+    max-width: 100%;
   }
   .intui-lightbox-link-btn {
     display: inline-flex;

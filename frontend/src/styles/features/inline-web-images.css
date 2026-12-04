@@ -45,8 +45,15 @@
   background: transparent;
 }
 .inline-web-image-open:focus-visible {
-  box-shadow: var(--ui-focus-shadow);
   z-index: 1;
+}
+/* The gallery clips its rounded edge, so paint focus inside the image. */
+.inline-web-image-open:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: var(--ui-space-xs);
+  box-shadow: var(--ui-focus-shadow);
+  pointer-events: none;
 }
 .msg-body .inline-web-image-open img {
   display: block;
@@ -99,8 +106,22 @@
   height: 14px;
   overflow: hidden;
 }
-.inline-web-image-site img {
+.msg-body .inline-web-image-site img {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  cursor: inherit;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.msg-body .inline-web-image-source,
+.msg-body .inline-web-image-source:hover {
+  color: var(--ui-text-primary);
+  text-decoration: none;
+  font-weight: var(--ui-font-weight-medium);
+}
+.msg-body .inline-web-image-source:hover {
+  background: var(--ui-bg-raised);
 }

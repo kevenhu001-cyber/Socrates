@@ -123,15 +123,16 @@
     color-mix(in srgb, var(--ui-border-default) calc(var(--ui-border-alpha) * 100%), transparent);
   margin: 14px 0;
 }
-.msg-body a:not(:where(.exec-artifact-link)) {
+.msg-body a:not(:where(.exec-artifact-link, .inline-web-image-source)) {
   color: var(--ui-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.msg-body a:hover {
+.msg-body a:not(.inline-web-image-source):hover {
   color: var(--ui-text-primary);
 }
-.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img) {
+.msg-body
+  img:not([aria-hidden='true'], [aria-hidden='true'] img, :where(.inline-web-image-site img)) {
   max-width: 100%;
   max-height: 280px;
   border-radius: var(--ui-radius-sm);
@@ -139,7 +140,12 @@
   cursor: zoom-in;
   transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
 }
-.msg-body img:not([aria-hidden='true'], [aria-hidden='true'] img):hover {
+.msg-body
+  img:not(
+    [aria-hidden='true'],
+    [aria-hidden='true'] img,
+    :where(.inline-web-image-site img)
+  ):hover {
   opacity: 0.92;
 }
 /* A minimal header bar atop <pre> blocks with
@@ -361,7 +367,9 @@
   .app-shell
     .msg-list
     .msg-body
-    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(:where(.exec-artifact-link)) {
+    a:not(.code-block-copy):not([href^='#socrates-citation-']):not(
+      :where(.exec-artifact-link, .inline-web-image-source)
+    ) {
     color: inherit;
     font-weight: var(--ui-font-weight-medium);
     text-decoration: underline;
@@ -373,7 +381,7 @@
     .msg-list
     .msg-body
     a:not(.code-block-copy):not([href^='#socrates-citation-']):not(
-      :where(.exec-artifact-link)
+      :where(.exec-artifact-link, .inline-web-image-source)
     ):hover {
     text-decoration-color: currentColor;
   }
