@@ -7,7 +7,7 @@ import { TurnActivitySurface } from './TurnActivitySurface';
 import { ToolRunRow } from './ToolRunRow';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { deriveTurnPresentationState } from '../../chat/toolPresentation/turnActivityModel';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildTurnLayout,
   groupOutputCalls,
@@ -291,7 +291,11 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
     hasSettledTool,
     activeTool,
   });
-  const inlineProgress = phone && isLive && hasAnswerProse;
+  // An explicitly inspected timeline belongs to the reader. Do not move
+  // that disclosure out of the header when the first prose arrives on a
+  // phone, or regroup its focused rows when playback finishes.
+  const [inspectedLiveActivity, setInspectedLiveActivity] = useState(false);
+  const inlineProgress = phone && isLive && hasAnswerProse && !inspectedLiveActivity;
   const activeToolPlaced =
     inlineProgress &&
     activeTool !== undefined &&
@@ -318,6 +322,8 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
       activeTool={activeTool}
       calls={calls}
       statusOnly={inlineProgress}
+      groupSettledTools={!isLive && !inspectedLiveActivity}
+      onInspect={isLive ? () => setInspectedLiveActivity(true) : undefined}
       compactArchive={phone && !isLive}
     />
   );

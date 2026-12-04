@@ -2,17 +2,14 @@ import { useState } from 'react';
 import { normalizeIntelligentUiImageUrl, type IntelligentUiNode } from '@socrates/core';
 import { MathText } from '../rn/useInlineMath';
 import { Button as BaseButton } from '../ui/Button';
-import { useRemote, MEDIA_API } from './openui/remoteData';
+import { useRemoteImages, type SearchImageResult } from './openui/remoteImages';
+import { useImageLoadState } from './useImageLoadState';
+import { i18n } from '../../ui/legacyI18n';
+import { Image as ImageIcon, ZoomIn } from 'lucide-react';
+import { SourceAvatar } from '../sources/SourceAvatar';
+import { webUrl } from './openui/style';
 import { ImageLightbox } from './ImageLightbox';
 import { asNumber, asProse, resolve, type RenderContext } from './renderRuntime';
-
-interface SearchImageResult {
-  url: string;
-  title: string;
-  sourceUrl: string;
-  author?: string;
-  license?: string;
-}
 
 function buildLightboxItems(
   directSrc: string | null,
@@ -60,27 +57,29 @@ function resolveFinalImageFields(
   const finalSrc = parsed.directSrc || resolvedSearchImage?.url || null;
   const finalTitle = parsed.title || resolvedSearchImage?.title || parsed.query;
   const finalAlt = parsed.alt || finalTitle || parsed.caption || 'Image';
-  const sourceUrl =
-    resolvedSearchImage?.sourceUrl || (typeof rawSourceUrl === 'string' ? rawSourceUrl : undefined);
+  const sourceUrl = resolvedSearchImage?.sourceUrl || webUrl(rawSourceUrl) || undefined;
   return { finalSrc, finalTitle, finalAlt, sourceUrl };
 }
 
 function useResolvedImageData(
   node: IntelligentUiNode,
   context: RenderContext,
-  activeSearchIndex: number,
+  selection: { query: string; index: number },
 ) {
   const parsed = parseImageNodeProps(node, context);
-  const searchPath =
-    !parsed.directSrc && parsed.query
-      ? `${MEDIA_API}/images?q=${encodeURIComponent(parsed.query)}`
-      : null;
-  const { data: searchImages, loading, error, retry } = useRemote<SearchImageResult[]>(searchPath);
+  const {
+    images: searchImages,
+    loading,
+    error,
+    retry,
+    path: searchPath,
+  } = useRemoteImages(parsed.directSrc ? null : parsed.query);
 
-  const resolvedSearchImage =
-    searchImages && searchImages.length > 0
-      ? searchImages[Math.min(activeSearchIndex, searchImages.length - 1)]
-      : null;
+  const activeSearchIndex =
+    selection.query === parsed.query
+      ? Math.min(selection.index, Math.max(0, searchImages.length - 1))
+      : 0;
+  const resolvedSearchImage = searchImages[activeSearchIndex] ?? null;
 
   const { finalSrc, finalTitle, finalAlt, sourceUrl } = resolveFinalImageFields(
     parsed,
@@ -114,6 +113,7 @@ function useResolvedImageData(
     query: parsed.query,
     searchPath,
     searchImages,
+    activeSearchIndex,
     lightboxItems,
     directSrc: parsed.directSrc,
   };
@@ -140,22 +140,19 @@ function ImageContent({
   onOpen: () => void;
   onRetry: () => void;
 }) {
-  if (finalSrc) {
+  const { status, imageProps } = useImageLoadState(finalSrc);
+  if (finalSrc && status !== 'failed') {
     return (
-      <div
+      <button
+        type="button"
         className="intui-image-clickable"
         onClick={onOpen}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen();
-          }
-        }}
-        aria-label={`View larger: ${finalAlt}`}
+        disabled={status !== 'loaded'}
+        aria-busy={status === 'pending' || undefined}
+        aria-label={finalAlt}
       >
         <img
+          key={finalSrc}
           src={finalSrc}
           alt={finalAlt}
           loading="lazy"
@@ -163,11 +160,16 @@ function ImageContent({
           referrerPolicy="no-referrer"
           draggable={false}
           style={{ objectFit: fit }}
+          {...imageProps}
         />
-        <span className="intui-image-zoom-hint" aria-hidden="true">
-          🔍
-        </span>
-      </div>
+        {status === 'pending' ? (
+          <ImageIcon className="intui-image-placeholder" size={24} aria-hidden="true" />
+        ) : (
+          <span className="intui-image-zoom-hint" aria-hidden="true">
+            <ZoomIn size={16} />
+          </span>
+        )}
+      </button>
     );
   }
   if (loading) {
@@ -175,19 +177,19 @@ function ImageContent({
       <div className="intui-image-loading" role="status">
         <span className="thinking-ring thinking-ring-sm" aria-hidden="true" />
         <span className="intui-image-loading-text">
-          {query ? `Searching images for "${query}"…` : 'Loading image…'}
+          {i18n('intui.imageLoading', 'Finding images…')}
         </span>
       </div>
     );
   }
-  if (error || searchPath) {
+  if (status === 'failed' || error || searchPath || query) {
     return (
       <div className="intui-image-error" role="status">
         <span className="intui-image-error-text">
-          {query ? `No images found for "${query}"` : 'Image could not be loaded.'}
+          {i18n('intui.imageFailed', 'Images are temporarily unavailable.')}
         </span>
         <BaseButton type="button" variant="outline" size="sm" onClick={onRetry}>
-          Retry
+          {i18n('intui.retry', 'Try again')}
         </BaseButton>
       </div>
     );
@@ -240,20 +242,34 @@ function ImageNavStrip({
   );
 }
 
-function ImageCaption({ caption, sourceUrl }: { caption?: string; sourceUrl?: string }) {
-  if (!caption && !sourceUrl) return null;
+function ImageCaption({
+  caption,
+  sourceUrl,
+  reserve,
+}: {
+  caption?: string;
+  sourceUrl?: string;
+  reserve: boolean;
+}) {
+  const safeSource = webUrl(sourceUrl);
+  if (!caption && !safeSource && !reserve) return null;
   return (
-    <figcaption className="intui-image-caption">
+    <figcaption className="intui-image-caption" data-reserved={reserve || undefined}>
       {caption && <MathText text={caption} />}
-      {sourceUrl && (
+      {safeSource && (
         <a
-          href={sourceUrl}
+          href={safeSource}
           target="_blank"
           rel="noopener noreferrer"
           className="intui-image-source-link"
           title="View source"
         >
-          Source ↗
+          <SourceAvatar
+            url={safeSource}
+            host={new URL(safeSource).hostname}
+            className="intui-image-source-avatar"
+          />
+          {i18n('intui.imageSource', 'Image source')}
         </a>
       )}
     </figcaption>
@@ -262,7 +278,8 @@ function ImageCaption({ caption, sourceUrl }: { caption?: string; sourceUrl?: st
 
 export function UiImage({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+  const [selection, setSelection] = useState({ query: '', index: 0 });
+  const [imageAttempt, setImageAttempt] = useState(0);
 
   const {
     title,
@@ -278,9 +295,10 @@ export function UiImage({ node, context }: { node: IntelligentUiNode; context: R
     query,
     searchPath,
     searchImages,
+    activeSearchIndex,
     lightboxItems,
     directSrc,
-  } = useResolvedImageData(node, context, activeSearchIndex);
+  } = useResolvedImageData(node, context, selection);
 
   return (
     <figure className="intui-image" data-intui-id={node.id}>
@@ -292,6 +310,7 @@ export function UiImage({ node, context }: { node: IntelligentUiNode; context: R
 
       <div className="intui-image-container" style={{ aspectRatio: styleRatio }}>
         <ImageContent
+          key={`${finalSrc || searchPath}:${imageAttempt}`}
           finalSrc={finalSrc}
           finalAlt={finalAlt}
           fit={fit}
@@ -300,17 +319,20 @@ export function UiImage({ node, context }: { node: IntelligentUiNode; context: R
           error={error}
           searchPath={searchPath}
           onOpen={() => setLightboxOpen(true)}
-          onRetry={retry}
+          onRetry={() => {
+            if (searchPath) retry();
+            setImageAttempt((previous) => previous + 1);
+          }}
         />
 
         <ImageNavStrip
           currentIndex={activeSearchIndex}
           total={searchImages?.length ?? 0}
-          onSelectIndex={setActiveSearchIndex}
+          onSelectIndex={(index) => setSelection({ query, index })}
         />
       </div>
 
-      <ImageCaption caption={caption} sourceUrl={sourceUrl} />
+      <ImageCaption caption={caption} sourceUrl={sourceUrl} reserve={Boolean(searchPath)} />
 
       {lightboxOpen && lightboxItems.length > 0 && (
         <ImageLightbox
