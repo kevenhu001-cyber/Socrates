@@ -692,8 +692,14 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-bg-control);
 }
 
-.settings-page .settings-model-summary .settings-model-mark {
-  background: var(--ui-bg-control);
+.settings-page .settings-model-summary .ui-group-row-leading {
+  inline-size: var(--ui-control-md);
+  block-size: var(--ui-control-md);
+}
+
+.settings-page .settings-model-summary .settings-model-mark svg {
+  inline-size: var(--ui-icon-nav);
+  block-size: var(--ui-icon-nav);
 }
 
 .settings-page .provider-editor-back {

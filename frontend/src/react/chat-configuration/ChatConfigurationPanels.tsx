@@ -145,9 +145,11 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
                 title={name}
                 description={hint || undefined}
                 trailing={
-                  selected ? (
-                    <Icon name="check" size={18} className="ui-group-row-check" />
-                  ) : null
+                  <span className="chat-config-selection-mark" aria-hidden="true">
+                    {selected ? (
+                      <Icon name="check" size={18} className="ui-group-row-check" />
+                    ) : null}
+                  </span>
                 }
               />
             );

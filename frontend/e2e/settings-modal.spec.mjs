@@ -174,7 +174,8 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   await expect(overlay.locator('#providerList')).toBeVisible();
   const builtInRow = overlay.locator('.settings-model-summary');
   await expect(builtInRow).toContainText('Beagle');
-  await expect(builtInRow).toContainText('Active model');
+  await expect(overlay.getByRole('heading', { name: 'Active model', exact: true })).toBeVisible();
+  await expect(builtInRow).not.toContainText('Active model');
   await expect(builtInRow.locator('[data-provider-mark="beagle-built-in"]')).toHaveAttribute(
     'viewBox',
     '0 0 24 24',
@@ -874,7 +875,10 @@ test('preset provider catalogue searches and displays real brand marks', async (
   // should all use the same local brand marks, not generic model symbols.
   await page.locator('#topModelSwitcher').click();
   const pop = page.locator('.chat-config-pop');
-  const modelMark = pop.getByRole('option', { name: /^First provider/ }).locator('img');
+  const option = pop.getByRole('option', { name: /^First provider/ });
+  const modelMark = option.locator('img');
+  await expect(option.locator('.chat-config-selection-mark')).toBeVisible();
+  await expect(option.locator('.ui-group-row-leading')).toHaveCSS('width', '32px');
   await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
   await expect
     .poll(() => modelMark.evaluate((img) => img.complete && img.naturalWidth > 0))

@@ -53,7 +53,9 @@ export function ModelsSettingsPane({
               </span>
             }
             title={active.label || active.model}
-            description={label('当前模型', 'Active model')}
+            description={
+              active.label && active.model !== active.label ? active.model : undefined
+            }
             trailing={<Icon name="check" size={18} className="ui-group-row-check" />}
           />
         </SettingsSection>

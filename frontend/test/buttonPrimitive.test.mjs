@@ -56,7 +56,7 @@ test('semantic button sizes map to the SDK 32/36/40/44px ladder', () => {
   ]) {
     const button = renderButton(Button, { variant: 'default', size }, 'Continue');
     assert.equal(button.getAttribute('data-size'), sdkSize);
-    assert.equal(button.getAttribute('data-pill'), '');
+    assert.equal(button.hasAttribute('data-pill'), false);
   }
 });
 
