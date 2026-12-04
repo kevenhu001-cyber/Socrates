@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
+import { buildLargeTranscript, routeLargeSessions } from './_large-session-fixture.mjs';
 
 /* The production build minifies #ffffff to #fff; compare expanded hex so the
    assertion is about the colour, not the build's serialization. */
@@ -170,4 +171,65 @@ test('quick display preferences stop accepting input immediately and restore foc
   await trigger.click();
   await expect(panel).toBeHidden();
   await expect(panel).toHaveAttribute('inert', '');
+});
+
+test('slow session navigation keeps the old transcript laid out beneath an independent status', async ({
+  page,
+}) => {
+  const first = 'cccccccc-0000-4000-8000-00000000000a';
+  const second = 'dddddddd-0000-4000-8000-00000000000b';
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockAuthedApp(page);
+  const simpleRows = (seed) =>
+    buildLargeTranscript(2, { seed }).map((row) => ({
+      ...row,
+      rawText: row.role === 'assistant' ? 'A stable response. '.repeat(40) : 'Stable question.',
+    }));
+  await routeLargeSessions(page, [
+    {
+      id: first,
+      title: 'First conversation',
+      messages: simpleRows('cccccccc'),
+    },
+    {
+      id: second,
+      title: 'Second conversation',
+      messages: simpleRows('dddddddd'),
+    },
+  ]);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route(new RegExp('/sessions/' + second + '\\?'), async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.waitForFunction(() => typeof window.loadSession === 'function');
+  await page.evaluate((id) => window.loadSession(id), first);
+  const old = page.locator('[data-client-id="large-cccccccc-1"]');
+  await expect(old).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const list = page.locator('#msgList');
+  const measure = () =>
+    list.evaluate((node) => ({ top: node.scrollTop, height: node.scrollHeight }));
+  const before = await measure();
+  await page.evaluate((id) => {
+    void window.loadSession(id);
+  }, second);
+  const status = page.locator('.session-load-indicator');
+  try {
+    await expect(status).toHaveAttribute('data-visible', 'true');
+    await expect(status).toBeVisible();
+    await expect(list.locator('.session-load-indicator')).toHaveCount(0);
+    await expect(old).toBeVisible();
+    expect(await measure()).toEqual(before);
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-client-id="large-dddddddd-1"]')).toBeVisible();
+  await expect(old).toHaveCount(0);
+  await expect(status).toHaveAttribute('data-visible', 'false');
 });

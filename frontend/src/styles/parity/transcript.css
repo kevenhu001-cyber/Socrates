@@ -1393,40 +1393,6 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
-.msg-list:has(> .session-load-placeholder) > :not(.session-load-placeholder) {
-  visibility: hidden;
-}
-
-.session-load-placeholder {
-  position: sticky;
-  inset-block-start: var(--ui-space-md);
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  gap: var(--ui-space-sm);
-  block-size: 0;
-  max-inline-size: 28rem;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-  pointer-events: none;
-}
-
-.session-load-placeholder p {
-  margin: 0;
-}
-
-.session-load-placeholder span {
-  flex: none;
-  inline-size: 100%;
-  block-size: var(--ui-space-sm);
-  border-radius: var(--ui-radius-pill);
-  background-color: var(--ui-bg-raised);
-}
-
-.session-load-placeholder span:last-child {
-  inline-size: 64%;
-}
-
 /* The timestamp precedes the first message. Keep the conversation's auto
    top margin on the first flex item, without affecting overflowing history. */
 .app-shell .msg-list > .msg-time-divider:first-child {
