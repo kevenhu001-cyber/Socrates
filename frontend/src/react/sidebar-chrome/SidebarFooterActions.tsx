@@ -125,8 +125,22 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
         return;
       onClose();
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      // Restore focus before the panel becomes inert, but don't steal it
+      // from a reader who already moved to another control.
+      if (popoverRef.current?.contains(document.activeElement)) {
+        shellHost('displayPrefsBtn')?.focus({ preventScroll: true });
+      }
+      onClose();
+    };
     document.addEventListener('click', onDocumentClick, true);
-    return () => document.removeEventListener('click', onDocumentClick, true);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('click', onDocumentClick, true);
+      document.removeEventListener('keydown', onEscape);
+    };
   }, [open, onClose]);
 
   useLayoutEffect(() => {
@@ -150,9 +164,7 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
         wrap.style.setProperty('--seg-x', `${selected.offsetLeft}px`);
         wrap.style.setProperty('--seg-w', `${width}px`);
       };
-      if (!wrap.style.getPropertyValue('--seg-x') || !wrap.style.getPropertyValue('--seg-w'))
-        requestAnimationFrame(applyIndicator);
-      else applyIndicator();
+      applyIndicator();
     }
   }, [open, theme, themeStyle]);
 
@@ -162,6 +174,7 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
       className={`display-prefs-popover${open ? '' : ' hidden'}`}
       id="displayPrefsPopover"
       aria-hidden={!open}
+      inert={!open}
     >
       <ThemeSelection theme={theme} themeStyle={themeStyle} />
       <Button

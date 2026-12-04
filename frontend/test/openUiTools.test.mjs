@@ -116,3 +116,99 @@ test('arithmetic diagnostics catch invalid operations while respecting guards an
     [],
   );
 });
+
+test('chart tooltip is positioned by measured dimensions rather than a fixed estimate', async () => {
+  const { chartTooltipPosition } = await import('../src/react/intelligent-ui/openui/chart.tsx');
+  for (const x of [0, 5, 160, 320]) {
+    const point = chartTooltipPosition(x, 100, 320, 180, 240, 110);
+    assert.ok(point.left >= 0 && point.left + 240 <= 320);
+    assert.ok(point.top >= 0 && point.top + 110 <= 180);
+  }
+  assert.deepEqual(chartTooltipPosition(150, 10, 320, 180, 100, 40), { left: 100, top: 10 });
+  assert.deepEqual(chartTooltipPosition(5, 40, 100, 60, 100, 70), { left: 0, top: 0 });
+});
+
+test('generated chart and table expose keyboard data feedback and settled empty states', async () => {
+  const { JSDOM } = await import('jsdom');
+  const React = (await import('react')).default;
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { Renderer } = await import('@openuidev/react-lang');
+  const { library } = await import('../src/react/intelligent-ui/openui/library.ts');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://local.test/' });
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    React,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'clientWidth', { get: () => 320 });
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'offsetWidth', { get: () => 160 });
+  Object.defineProperty(dom.window.HTMLElement.prototype, 'offsetHeight', { get: () => 80 });
+  const root = createRoot(document.getElementById('root'));
+  const render = (response) =>
+    root.render(
+      React.createElement(Renderer, {
+        response,
+        library,
+        isStreaming: false,
+        publishObservability: false,
+      }),
+    );
+  try {
+    await act(() =>
+      render(
+        'root = Col([Chart("bar", [{name:"A",value:2},{name:"B",value:3}], "name", ["value"])])',
+      ),
+    );
+    const svg = document.querySelector('.iui-chart svg');
+    assert.equal(svg.getAttribute('tabindex'), '0');
+    const press = (key) =>
+      act(() =>
+        svg.dispatchEvent(
+          new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        ),
+      );
+    await press('End');
+    assert.match(document.querySelector('.iui-chart-tooltip').textContent, /B.*3/);
+    assert.match(document.querySelector('.iui-chart [role=status]').textContent, /B, value: 3/);
+    await press('ArrowLeft');
+    assert.match(document.querySelector('.iui-chart-tooltip').textContent, /A.*2/);
+    await press('Escape');
+    assert.equal(document.querySelector('.iui-chart-tooltip'), null);
+    await act(() =>
+      render(
+        'root = Col([Chart("bar", [], "name", ["value"]), Table([{key:"a",label:"Name"}], [], "Results", true)])',
+      ),
+    );
+    assert.ok(document.querySelector('.iui-chart-empty'));
+    assert.equal(document.querySelector('.iui-chart-pending'), null);
+    assert.ok(document.querySelector('.iui-table-empty'));
+    await act(() =>
+      render(
+        'root = Col([Table([{key:"a",label:"Name"},{key:"b",label:"Value"}],[{a:"One",b:12},{a:"Two",b:2},{a:"Three"}],"Results",true)])',
+      ),
+    );
+    const headers = [...document.querySelectorAll('.iui-table th')];
+    assert.equal(headers[0].getAttribute('data-numeric'), null);
+    assert.equal(headers[1].getAttribute('data-numeric'), 'true');
+    const button = headers[1].querySelector('button');
+    button.focus();
+    await act(() => button.click());
+    assert.equal(headers[1].getAttribute('aria-sort'), 'ascending');
+    assert.deepEqual(
+      [...document.querySelectorAll('.iui-table tbody td:first-child')].map((x) => x.textContent),
+      ['Two', 'One', 'Three'],
+    );
+    assert.equal(document.activeElement, button);
+  } finally {
+    await act(() => root.unmount());
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});

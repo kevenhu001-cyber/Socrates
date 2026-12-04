@@ -8,7 +8,7 @@ export function PageLoadingState({
   children,
   active = true,
 }: Readonly<{ label: string; children: ReactNode; active?: boolean }>) {
-  const visible = useLoadingFeedbackDelay(active);
+  const visible = useLoadingFeedbackDelay(active, true);
   if (!visible) return null;
 
   return (
@@ -16,6 +16,7 @@ export function PageLoadingState({
       data-page-loading={active ? 'active' : 'leaving'}
       role={active ? 'status' : undefined}
       aria-hidden={!active || undefined}
+      inert={!active}
     >
       {active ? <span className="sr-only">{label}</span> : null}
       <div aria-hidden="true">{children}</div>

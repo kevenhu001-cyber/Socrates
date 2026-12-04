@@ -40,6 +40,7 @@ import { getActiveSocraticStage, stageName, SOCRATIC_STAGES } from '../../tutor/
 import { useConversationActive } from './useConversationActive.ts';
 import { useTopbarState } from './topbarStore.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
+import { SessionLoadIndicator } from './SessionLoadIndicator';
 
 /**
  * TopBar — the header chrome. RN-7: the controls are the shared React
@@ -137,7 +138,7 @@ function SidebarToggle() {
       aria-controls="sidebar"
       aria-expanded={isOpen}
       style={{ display: isMobile ? (isOpen ? 'none' : undefined) : 'none' }}
-      onClick={() => toggleSidebar()}
+      onClick={(event) => toggleSidebar(event.currentTarget)}
     >
       <Icon name="panel" size={20} />
       <span className="mobile-sidebar-status" aria-hidden="true" />
@@ -503,6 +504,7 @@ export function TopBar() {
       <ModeSwitch phone={phone} conversationActive={conversationActive} />
       <ConversationTitle phone={phone} conversationActive={conversationActive} />
       <TopBarRight phone={phone} conversationActive={conversationActive} />
+      <SessionLoadIndicator />
     </>
   );
 }

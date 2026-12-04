@@ -17,6 +17,7 @@ import { resetTranscriptHost } from '../../ui/transcriptHost.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { resetShareToken, toggleShareBtn } from '../../share/share.ts';
 import { clearSessionRouteInURL } from '../../session/store.ts';
+import { cancelSessionLoadIntent } from '../../session/loadIntent';
 import { scrollContainer } from '../../chat/turn/scroll.ts';
 import { saveSessionBeforeReset } from '../../session/persistence.ts';
 import { renderGreeting } from './greeting.js';
@@ -137,6 +138,7 @@ export async function resetApp(options?: ResetOptions) {
     return false;
   }
 
+  cancelSessionLoadIntent();
   prepareCurrentSessionForReset();
   resetDomains();
   if (options?.projectId) {
