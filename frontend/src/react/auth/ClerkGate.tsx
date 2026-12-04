@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ClerkProvider, SignIn, useAuth, useClerk } from '@clerk/react';
 import { AuthCard } from '../ui/page/AuthCard';
+import { Button } from '../ui/v3/button';
 import { apiFetch } from '../../util/api/index.ts';
 import { markAuthSuccess, setCurrentUser, type UserRecord } from '../../app/lifecycle/index.ts';
 import { revealAppAndHydrate } from '../../auth/index.ts';
@@ -108,18 +109,24 @@ function ClerkAccess() {
           <p role="status">{i18n('auth.signingIn', 'Signing in…')}</p>
         )}
         {error && (
-          <button className="auth-btn" type="button" onClick={() => setRetry((n) => n + 1)}>
+          <Button
+            variant="surface"
+            className="auth-btn primary"
+            type="button"
+            onClick={() => setRetry((n) => n + 1)}
+          >
             {i18n('error.retry', 'Try again')}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          variant="surface"
           className="auth-btn secondary"
           type="button"
           disabled={switching}
           onClick={() => void changeAccount()}
         >
           {i18n('auth.clerkSwitchAccount', 'Use another account')}
-        </button>
+        </Button>
       </div>
     );
   }
