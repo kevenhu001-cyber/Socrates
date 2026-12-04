@@ -36,6 +36,18 @@ interface HostRequest {
  * so the browser will accept the cookie.
  */
 export function shouldUseSharedDomain(req?: HostRequest | null): boolean {
+  if (isCloudRuntime()) return false;
   const host = (req?.headers?.host || '').toLowerCase().split(':')[0];
   return SHARED_DOMAIN_HOSTS.has(host);
+}
+
+/** The Vercel deployment is isolated from legacy .topodrive.top cookies. */
+export function isCloudRuntime(): boolean {
+  return process.env.SOCRATES_RUNTIME === 'vercel';
+}
+export function sessionCookieName(): string {
+  return isCloudRuntime() ? '__Host-socrates-sid' : 'sid';
+}
+export function csrfCookieName(): string {
+  return isCloudRuntime() ? '__Host-socrates-csrf' : 'csrf';
 }

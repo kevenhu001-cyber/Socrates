@@ -1,3 +1,4 @@
+import { getCsrfToken } from '../../util/api/request.ts';
 import { t } from '../../i18n/index';
 import type { EmbeddingProviderConfig, SystemModelConfig } from './types';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
@@ -57,8 +58,8 @@ function authHeaders(enabled = true): Record<string, string> {
 
 function csrfHeaders(): Record<string, string> {
   try {
-    const match = document.cookie.match(/\bcsrf=([^;]+)/);
-    return match ? { 'X-CSRF-Token': match[1] } : {};
+    const token = getCsrfToken();
+    return token ? { 'X-CSRF-Token': token } : {};
   } catch {
     return {};
   }

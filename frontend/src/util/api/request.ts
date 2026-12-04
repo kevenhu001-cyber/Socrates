@@ -1,3 +1,4 @@
+import { readCsrfCookie } from './csrfCookie.ts';
 import { reportSwallow } from '../reportSwallow.ts';
 import { getCurrentLanguage } from '../../i18n/languageState.ts';
 
@@ -32,8 +33,7 @@ export interface PreparedRequest {
 
 export function getCsrfToken(): string | null {
   if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(/\bcsrf=([^;]+)/);
-  return match ? match[1] : null;
+  return readCsrfCookie(document.cookie);
 }
 
 /** Apply shared URL, credentials, body, and CSRF rules to an API request. */

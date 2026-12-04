@@ -1,3 +1,4 @@
+import { readCsrfCookie } from '../util/api/csrfCookie.ts';
 /* session/persistence.ts — extracted from legacy entry.
  * Session save pipeline (requestSave/doSave) + unload keepalive wiring.
  * Zero-behavior-change lift. app-local list/stats surfaces
@@ -792,8 +793,7 @@ export function installUnloadSave(): void {
      (available during page teardown). Same pattern as getCsrfToken in
      util/api/index.ts but inlined to avoid an import dependency. */
   function _beaconCsrf(): string | null {
-    const m = /\bcsrf=([^;]+)/.exec(document.cookie);
-    return m ? m[1] : null;
+    return readCsrfCookie(document.cookie);
   }
   function _beaconSave(): void {
     /* a finished turn parked for the next paint is

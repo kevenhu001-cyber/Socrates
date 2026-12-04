@@ -22,7 +22,14 @@ export const CONSENT_VERSION = 1;
 export const CONSENT_ACCEPT = 'accept';
 export const CONSENT_ESSENTIAL = 'essential';
 
-const ESSENTIAL_COOKIE_NAMES = new Set(['sid', 'csrf', 'xsrf-token', CONSENT_COOKIE]);
+const ESSENTIAL_COOKIE_NAMES = new Set([
+  'sid',
+  'csrf',
+  '__Host-socrates-sid',
+  '__Host-socrates-csrf',
+  'xsrf-token',
+  CONSENT_COOKIE,
+]);
 
 let _cookieGuardInstalled = false;
 let _cookieGuardDocument: Document | null = null;

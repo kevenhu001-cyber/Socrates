@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { exchangeClerkSession, CLERK_BRIDGE_TTL_MS } from '../../services/core/clerkAuth.js';
 import type { Request, Response, CookieOptions } from 'express';
 import { randomBytes, createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import { eq, and, gt, sql } from 'drizzle-orm';
@@ -10,7 +11,13 @@ import { requireAuth, requireMobileBearer, requestCredential } from '../../middl
 import { authLimiter, codeLoginLimiter, resetLimiter } from '../../middleware/rateLimit.js';
 import * as authService from '../../services/core/auth.js';
 import { audit } from '../../middleware/audit.js';
-import { shouldUseSharedDomain, SHARED_COOKIE_DOMAIN } from '../../lib/cookieEnv.js';
+import {
+  shouldUseSharedDomain,
+  SHARED_COOKIE_DOMAIN,
+  sessionCookieName,
+  csrfCookieName,
+  isCloudRuntime,
+} from '../../lib/cookieEnv.js';
 import { generateSessionToken, sessionSecret } from '../../lib/crypto.js';
 
 /* HMAC key for signing OAuth state parameters — derived from
@@ -72,7 +79,7 @@ function getSessionCookieOptions(req: Request): CookieOptions {
   const isProd = shouldUseSharedDomain(req);
   const base: CookieOptions = {
     httpOnly: true,
-    secure: isProd,
+    secure: isProd || isCloudRuntime(),
     sameSite: 'lax',
     path: '/',
     maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -89,11 +96,11 @@ function getSessionCookieOptions(req: Request): CookieOptions {
  * value when multiple cookies with the same name exist.
  */
 function clearSidCookie(res: Response, req: Request) {
-  res.clearCookie('sid', { path: '/' });
+  res.clearCookie(sessionCookieName(), { path: '/', secure: isCloudRuntime() });
   // Clear the domain variant from previous code versions that used
   // `domain: '.topodrive.top'` — it may still persist in user browsers.
   if (shouldUseSharedDomain(req)) {
-    res.clearCookie('sid', { path: '/', domain: SHARED_COOKIE_DOMAIN });
+    res.clearCookie(sessionCookieName(), { path: '/', domain: SHARED_COOKIE_DOMAIN });
   }
 }
 
@@ -107,7 +114,7 @@ export function redirectMobileWebSession(
   target: authService.EmbeddedMobileTarget,
 ) {
   clearSidCookie(res, req);
-  res.cookie('sid', sid, getSessionCookieOptions(req));
+  res.cookie(sessionCookieName(), sid, getSessionCookieOptions(req));
   setCsrfCookie(res, req);
   const destination = new URL('/', `${req.protocol}://${req.get('host')}`);
   destination.searchParams.set('mobile_target', target);
@@ -137,7 +144,7 @@ function exactOrigin(req: Request) {
 }
 function strictBrowserCsrf(req: Request) {
   const header = req.get('x-csrf-token');
-  const cookie = req.cookies?.csrf;
+  const cookie = req.cookies?.[csrfCookieName()];
   if (typeof header !== 'string' || typeof cookie !== 'string' || !header) return false;
   const a = Buffer.from(header);
   const b = Buffer.from(cookie);
@@ -146,7 +153,7 @@ function strictBrowserCsrf(req: Request) {
 router.post('/mobile/browser/authorize', authLimiter, async (req, res, next) => {
   noHandoffCache(res);
   try {
-    const sid = req.cookies?.sid;
+    const sid = req.cookies?.[sessionCookieName()];
     if (
       !exactOrigin(req) ||
       !strictBrowserCsrf(req) ||
@@ -261,7 +268,7 @@ router.post(
       const result = await authService.login(email, password);
       // Clear any stale cookie variants first to avoid duplicate-cookie conflicts
       clearSidCookie(res, req);
-      res.cookie('sid', result.sid, getSessionCookieOptions(req));
+      res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
       // Seed the CSRF cookie so the first state-changing request after login
       // doesn't fail with "CSRF token required".
       setCsrfCookie(res, req);
@@ -271,6 +278,24 @@ router.post(
     }
   },
 );
+
+/* Clerk is opt-in during migration. Existing credential, mobile and OAuth
+ * contracts remain untouched until the identity import and rollout are verified. */
+router.post('/clerk/session', authLimiter, async (req, res, next) => {
+  try {
+    const result = await exchangeClerkSession(req.body?.token, req.get('origin'));
+    clearSidCookie(res, req);
+    res.cookie(sessionCookieName(), result.sid, {
+      ...getSessionCookieOptions(req),
+      maxAge: CLERK_BRIDGE_TTL_MS,
+    });
+    setCsrfCookie(res, req);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ user: result.user });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /* ─── Mobile bearer-token contract ─────────────────────────────
  *
@@ -422,7 +447,7 @@ router.get('/me', requireAuth, async (req, res, next) => {
 /* ─── Logout ─── */
 router.post('/logout', audit('logout'), async (req, res, next) => {
   try {
-    const sid = req.cookies?.sid;
+    const sid = req.cookies?.[sessionCookieName()];
     await authService.logout(sid);
     // Clear ALL cookie variants so there's no stale state in the browser
     clearSidCookie(res, req);
@@ -440,7 +465,7 @@ router.get('/verify', async (req, res, next) => {
     const result = await authService.verifyEmail(token as string);
     if (result && result.sid) {
       clearSidCookie(res, req);
-      res.cookie('sid', result.sid, getSessionCookieOptions(req));
+      res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
       setCsrfCookie(res, req);
     }
     return res.json(result);
@@ -466,7 +491,7 @@ router.post('/login-with-code', codeLoginLimiter, async (req, res, next) => {
     const { email, code } = req.body;
     const result = await authService.loginWithCode(email, code);
     clearSidCookie(res, req);
-    res.cookie('sid', result.sid, getSessionCookieOptions(req));
+    res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
     setCsrfCookie(res, req);
     return res.json({ user: result.user });
   } catch (err) {
@@ -730,7 +755,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     await db.insert(authSessions).values({ token, userId: user.id, expiresAt });
     clearSidCookie(res, req);
-    res.cookie('sid', token, getSessionCookieOptions(req));
+    res.cookie(sessionCookieName(), token, getSessionCookieOptions(req));
     return res.redirect(returnTo);
   } catch (err) {
     console.error('[auth] OAuth callback failed:', err);
