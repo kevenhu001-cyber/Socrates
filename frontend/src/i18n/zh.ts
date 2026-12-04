@@ -1675,6 +1675,8 @@ export const zh = {
   'tool.doneSchedule': '已安排任务',
   'tool.verb.schedule': '安排任务',
   'tool.siteFailed': '站点创建失败',
+  'tool.visualFailed': '未能生成可视化',
+  'tool.visualUpdateFailed': '未能更新可视化',
   'tool.doneRead': '已读取文件',
   'tool.doneWrite': '已编辑文件',
   'tool.doneWriteFiles': '编辑了 {n} 个文件',

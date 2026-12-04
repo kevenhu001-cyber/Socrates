@@ -31,7 +31,7 @@ async function start(page) {
   });
 }
 
-test('visual creation is visible before arguments or prose catch up', async ({ page }) => {
+test('visual creation has one in-turn status before validated charts appear', async ({ page }) => {
   await start(page);
   await page.evaluate(() => {
     window.__turnEventCtl.append('Here is the comparison');
@@ -44,15 +44,19 @@ test('visual creation is visible before arguments or prose catch up', async ({ p
   });
   const message = page.locator('#msgList .msg.assistant').last();
   const attachment = message.locator('[data-tool-anchor="early-viz"]');
-  const pending = attachment.locator('[data-viz-state="receiving"]');
-  await expect(pending.getByRole('status')).toHaveText('Creating the visualization…');
+  const activity = message.getByTestId('turn-activity-toggle');
+  const status = activity.getByRole('status');
+  await expect(status).toHaveText('Visualizing data…');
+  await expect(activity).toHaveAttribute('aria-expanded', 'false');
+  await expect(attachment).toHaveCount(0);
   await expect(message).toContainText('Here is the comparison');
   await page.evaluate(() => {
     // The original offset now exists, but the paragraph still has no terminator.
     window.__turnEventCtl.append(' of four views');
   });
   await expect(message).toContainText('of four views');
-  await expect(pending).toBeVisible();
+  await expect(status).toBeVisible();
+  await expect(attachment).toHaveCount(0);
   await page.screenshot({ path: 'test-results/visualization-creating.png' });
 
   const chartNodes = [
@@ -96,7 +100,7 @@ test('visual creation is visible before arguments or prose catch up', async ({ p
       ],
     });
   }, chartNodes);
-  await expect(pending).toHaveCount(0);
+  await expect(attachment).toBeVisible();
   for (const { id } of chartNodes) {
     const chart = attachment.locator(`[data-intui-id="${id}"] .visualization-stage svg`);
     await expect(chart).toBeVisible();
@@ -120,16 +124,20 @@ test('visual creation is visible before arguments or prose catch up', async ({ p
       textOffset: 30,
     });
   });
-  const stopping = message.locator('[data-tool-anchor="stopping"] [data-viz-state="receiving"]');
-  await expect(stopping).toBeVisible();
+  const stopping = message.locator('[data-tool-anchor="stopping"]');
+  await activity.click();
+  const stoppingRow = message.locator('[data-tcid="stopping"]');
+  await expect(stoppingRow).toHaveAttribute('data-state', 'running');
+  await expect(stopping).toHaveCount(0);
   await page.evaluate(() => {
     window.__turnEvent({ type: 'turn.done', phase: 'stopped' });
     window.__turnEventCtl.finish();
   });
   await expect(stopping).toHaveCount(0);
+  await expect(message.locator('[data-tcid="stopping"][data-state="running"]')).toHaveCount(0);
 });
 
-test('nodes stream before tool_use, retain local state through commit, and coexist with prose and activity', async ({
+test('committed UI retains local state through tool-result handoff alongside prose and activity', async ({
   page,
 }) => {
   await start(page);
@@ -151,23 +159,23 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
   }, nodes);
   const message = page.locator('#msgList .msg.assistant').last();
   const ui = message.locator('.intui');
-  await expect(ui).toBeVisible();
-  await expect(ui).toHaveAttribute('data-intui-streaming', 'true');
+  await expect(message.getByTestId('turn-activity-toggle')).toBeVisible();
+  await expect(ui).toHaveCount(0);
   expect(
     await page.evaluate(
       () => window.__socratesTestState.session().messages.at(-1).toolCalls?.length || 0,
     ),
   ).toBe(0);
-  await ui.getByRole('button', { name: 'Add one', exact: true }).click();
-  await expect(ui.locator('[data-intui-id="value"]')).toContainText('2');
-  await ui.locator('[data-intui-id="panel"]').evaluate((element) => {
-    element.__sameNode = true;
-  });
-  await message.getByTestId('turn-activity-toggle').click();
-  await expect(message.getByTestId('turn-activity-body')).toContainText('Checking two official sources.');
-  await message.getByTestId('turn-activity-toggle').click();
+  const activity = message.getByTestId('turn-activity-toggle');
+  const details = message.getByTestId('turn-activity-body');
+  await expect(details).toBeHidden();
+  await activity.click();
+  await expect(details).toBeVisible();
+  await expect(details).toContainText('Checking two official sources.');
+  await activity.press('Escape');
+  await expect(activity).toBeFocused();
+  await expect(details).toBeHidden();
   await expect(message.locator('.tool-run-prose').first()).toContainText('First finding.');
-  await page.screenshot({ path: 'test-results/turn-event-progressive.png' });
 
   const completeNodes = [
     ...nodes,
@@ -175,6 +183,16 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
   ];
   await page.evaluate((completeNodes) => {
     window.__turnEvent({ type: 'ui.add', surfaceId: 'ui', node: completeNodes.at(-1) });
+    window.__turnEvent({ type: 'ui.commit', surfaceId: 'ui', nodes: completeNodes });
+  }, completeNodes);
+  await expect(ui).toBeVisible();
+  await ui.getByRole('button', { name: 'Add one', exact: true }).click();
+  await expect(ui.locator('[data-intui-id="value"]')).toContainText('2');
+  await ui.locator('[data-intui-id="panel"]').evaluate((element) => {
+    element.__sameNode = true;
+  });
+
+  await page.evaluate((completeNodes) => {
     // A preceding parallel tool changes the run's first member. Its UI host
     // must retain the user's local state across the tool_use handoff.
     window.__turnEventCtl.recordToolUse({
@@ -201,7 +219,6 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
       status: 'completed',
       output: 'Rendered 4 UI nodes',
     });
-    window.__turnEvent({ type: 'ui.commit', surfaceId: 'ui', nodes: completeNodes });
     window.__turnEventCtl.append('The answer continues while the sources are checked.');
   }, completeNodes);
   await expect(ui.locator('[data-intui-id="final"]')).toContainText('New evidence arrived.');
@@ -209,12 +226,11 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
   expect(
     await ui.locator('[data-intui-id="panel"]').evaluate((element) => element.__sameNode),
   ).toBe(true);
-  /* The public step survives the tool_use handoff and commit next to the
-     prose. The RN timeline only inks a step as running while the activity
-     surface itself is live, and answer prose has started here, so the step
-     is checked for presence rather than for data-phase="running". */
-  await expect(message.locator('[data-testid="thinking-step"]')).toHaveCount(1);
-  await expect(message.locator('[data-testid="thinking-step"]')).toContainText(
+  // The public summary survives the handoff without reopening the timeline.
+  await expect(details).toBeHidden();
+  await activity.click();
+  await expect(details.getByTestId('thinking-step')).toHaveCount(1);
+  await expect(details.getByTestId('thinking-step')).toContainText(
     'Checking two official sources.',
   );
   await expect(message).toContainText('The answer continues');
@@ -232,7 +248,7 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
   await page.screenshot({ path: 'test-results/turn-event-completed.png' });
 });
 
-test('rejected previews disappear and malformed events never mount unsafe UI', async ({ page }) => {
+test('aborted drafts never enter the answer and their failure is available inline', async ({ page }) => {
   await start(page);
   await page.evaluate((nodes) => {
     window.__turnEventCtl.append('Checking the estimate.\n\n');
@@ -246,7 +262,9 @@ test('rejected previews disappear and malformed events never mount unsafe UI', a
   }, nodes);
   const message = page.locator('#msgList .msg.assistant').last();
   await expect(message.locator('[data-intui-id="unsafe"]')).toHaveCount(0);
-  await expect(message.locator('.intui')).toBeVisible();
+  const activity = message.getByTestId('turn-activity-toggle');
+  await expect(activity).toBeVisible();
+  await expect(message.locator('.intui')).toHaveCount(0);
   await page.evaluate(() => window.__turnEvent({ type: 'ui.abort', surfaceId: 'bad' }));
   await expect(message.locator('.intui')).toHaveCount(0);
   await page.evaluate(() => {
@@ -263,8 +281,15 @@ test('rejected previews disappear and malformed events never mount unsafe UI', a
       error: 'Could not validate the visual',
     });
   });
-  await expect(message.locator('[data-tool-anchor="bad"][data-tool-failed]')).toBeVisible();
   await page.evaluate(() => window.__turnEventCtl.finish());
+  await expect(message.locator('[data-tool-anchor="bad"]')).toHaveCount(0);
+  await activity.click();
+  const error = message.getByTestId('tool-row-bad');
+  await expect(error).toBeVisible();
+  await expect(error.locator('..')).toHaveAttribute('data-state', 'error');
+  await expect(error).toHaveText('Could not create the visual');
+  await expect(error).not.toHaveAttribute('aria-expanded');
+  await expect(message.getByText('Could not validate the visual', { exact: true })).toHaveCount(0);
 });
 
 test('completed checkpoint restores UI beyond the first event page and ignores older replay', async ({

@@ -4,41 +4,46 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 const NODES = ['Limits', 'Derivatives', 'Applications', 'Pitfalls', 'Connections'];
 const LESSON = 'A derivative describes the instantaneous rate of change.';
+const EXPLAIN_REQUEST =
+  "Please explain this concept, taking into account what we've already discussed.";
+const EXPLANATION = 'A focused explanation of the derivative.';
+const COMPLETION_ENDPOINT =
+  /\/api\/(?:v2\/)?(?:minimax\/v1\/chat\/completions|chat)(?:\?|$)/;
 
 async function setupTutor(page, { failDiagnostic = false, failCurriculum = false } = {}) {
   const streams = [];
   await mockAuthedApp(page, { lang: 'zh' });
-  await page.route(
-    /\/api\/(?:v2\/)?(?:minimax\/v1\/chat\/completions|chat)(?:\?|$)/,
-    async (route) => {
-      const body = route.request().postDataJSON();
-      const curriculum = body.messages.some((message) =>
-        String(message.content).includes('curriculum designer'),
-      );
-      const explaining = body.messages.some((message) =>
-        String(message.content).includes('RE-EXPLAIN'),
-      );
-      const content = curriculum
-        ? failCurriculum
-          ? 'invalid curriculum'
-          : JSON.stringify(NODES)
-        : explaining
-          ? 'A focused explanation of the derivative.'
-          : failDiagnostic
-            ? 'invalid question'
-            : JSON.stringify({
-                q: 'Which statement describes your understanding?',
-                knowledgePoint: 'Rate of change',
-                opts: [
-                  { text: 'New to me', level: 'blank' },
-                  { text: 'Some gaps', level: 'fuzzy' },
-                  { text: 'Can explain it', level: 'internalized' },
-                  { text: 'Need examples', level: 'blank' },
-                ],
-              });
-      await route.fulfill({ json: { choices: [{ message: { content } }] } });
-    },
-  );
+  await page.route(COMPLETION_ENDPOINT, async (route) => {
+    const { messages } = route.request().postDataJSON();
+    const systemText = messages
+      .filter(({ role }) => role === 'system')
+      .map(({ content }) => String(content))
+      .join('\n');
+    const last = messages.at(-1);
+    let content;
+    if (systemText.includes('curriculum designer')) {
+      content = failCurriculum ? 'invalid curriculum' : JSON.stringify(NODES);
+    } else if (last?.role === 'user' && last.content === EXPLAIN_REQUEST) {
+      content = EXPLANATION;
+    } else if (systemText.includes('thoughtful diagnostic tutor')) {
+      content = failDiagnostic
+        ? 'invalid question'
+        : JSON.stringify({
+            q: 'Which statement describes your understanding?',
+            knowledgePoint: 'Rate of change',
+            opts: [
+              { text: 'New to me', level: 'blank' },
+              { text: 'Some gaps', level: 'fuzzy' },
+              { text: 'Can explain it', level: 'internalized' },
+              { text: 'Need examples', level: 'blank' },
+            ],
+          });
+    } else {
+      await route.fulfill({ status: 422, json: { error: 'Unmatched Tutor completion fixture' } });
+      return;
+    }
+    await route.fulfill({ json: { choices: [{ message: { content } }] } });
+  });
   await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, async (route) => {
     streams.push(route.request().postDataJSON());
     await route.fulfill({
@@ -51,8 +56,14 @@ async function setupTutor(page, { failDiagnostic = false, failCurriculum = false
   return streams;
 }
 
-async function openTutor(page) {
-  await page.locator('#topModeTutor').click();
+async function openTutor(page, { mobile = false } = {}) {
+  const mode = mobile
+    ? page
+        .getByRole('navigation', { name: '首页导航' })
+        .getByRole('button', { name: '辅导', exact: true })
+    : page.locator('#topModeTutor');
+  await mode.click();
+  await expect(mode).toHaveAttribute(mobile ? 'aria-pressed' : 'aria-selected', 'true');
   await page.locator('#composerRoot .rich-composer-editor').fill('Explain derivatives');
   await page.locator('#composerPrimaryBtn').click();
   await expect(page.locator('#tutorExplorationDialog')).toBeVisible();
@@ -73,7 +84,7 @@ for (const width of [1440, 390]) {
         session: { totalQ: 80, practiceAttempts: 3, teachingStage: 'check' },
       });
     });
-    await openTutor(page);
+    await openTutor(page, { mobile: width <= 768 });
     await page.locator('.tutor-explore-skip').click();
     await expect(page.locator('#chatView')).toBeVisible();
     await expect(page.locator('#msgList .msg.assistant .msg-body').last()).toContainText(LESSON);
@@ -337,10 +348,22 @@ test('tutor help supports mistake saving, hints, explanations and another questi
     'motivate',
   );
   await page.evaluate(() => window.tutorSocratic.showExplainPrompt());
-  await page.locator('[data-tutor-action="explain"]').click();
-  await expect(page.locator('#msgList .msg.assistant .msg-body').last()).toContainText(
-    'A focused explanation',
+  const explanationRequest = page.waitForRequest(
+    (request) => request.method() === 'POST' && COMPLETION_ENDPOINT.test(request.url()),
   );
+  await page.locator('[data-tutor-action="explain"]').click();
+  const { messages } = (await explanationRequest).postDataJSON();
+  expect(messages.at(-1)).toMatchObject({ role: 'user', content: EXPLAIN_REQUEST });
+  expect(messages).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        role: 'system',
+        content: expect.stringContaining("The user clicked 'Explain this' on: Limits"),
+      }),
+      expect.objectContaining({ role: 'assistant', content: expect.stringContaining(LESSON) }),
+    ]),
+  );
+  await expect(page.locator('#msgList .msg.assistant .msg-body').last()).toContainText(EXPLANATION);
   await expect
     .poll(() => page.evaluate(() => window.__socratesTestState.session().explaining))
     .toBe(false);

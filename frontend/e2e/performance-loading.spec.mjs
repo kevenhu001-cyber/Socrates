@@ -227,74 +227,76 @@ test('production entry keeps the static closure gzip transfer under budget', () 
   expect([...scripts].some((file) => /vendor-(?:editor|tldraw|three)-/.test(file))).toBe(false);
 });
 
-test('settings and workspace code load only when opened', async ({ page }) => {
-  await mockAuthedApp(page);
-  await gotoAndSettle(page, '/');
-  await login(page);
-
-  const loadedScripts = () =>
-    page.evaluate(() =>
-      performance
-        .getEntriesByType('resource')
-        .map((entry) => new URL(entry.name).pathname)
-        .filter((path) => path.endsWith('.js')),
-    );
-  const newlyLoadedScripts = (before, after) => after.some((path) => !before.includes(path));
-  const initial = await loadedScripts();
-
-  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  await expect(page.locator('#settingsPage')).toBeVisible();
-  const afterSettings = await loadedScripts();
-  expect(newlyLoadedScripts(initial, afterSettings)).toBe(true);
-
-  await page.evaluate(() => window.__socratesTestState.actions.closeSettings());
-  await page.click('#navLibrary');
-  await expect(page.locator('#libraryPanel')).not.toHaveAttribute('aria-busy', 'true');
-  const afterWorkspace = await loadedScripts();
-  expect(newlyLoadedScripts(afterSettings, afterWorkspace)).toBe(true);
-});
-
-test('settings page and first pane preload on trigger intent before the click', async ({
-  page,
-}) => {
+function surfaceChunk(name) {
   const report = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
   );
-  const modal = report.modules.find(
-    (module) => module.id === 'src/react/settings/SettingsPage.tsx',
-  );
-  const general = report.modules.find(
-    (module) => module.id === 'src/react/settings/GeneralSettingsPane.tsx',
-  );
-  expect(modal).toBeTruthy();
-  expect(general).toBeTruthy();
+  const module = report.modules.find((entry) => entry.id === name);
+  if (!module?.chunk) throw new Error(`Missing entry graph chunk: ${name}`);
+  return module.chunk;
+}
+
+function observeChunkDownloads(page) {
+  // The browser's Resource Timing buffer can fill before these routes open.
+  const loaded = new Set();
+  page.on('response', (response) => {
+    if (response.ok() || response.status() === 304) {
+      loaded.add(new URL(response.url()).pathname);
+    }
+  });
+  return (chunk) => loaded.has(`/${chunk}`);
+}
+
+function settingsMenuItem(page) {
+  return page.getByRole('menuitem', { name: 'Settings', exact: true });
+}
+
+test('settings and workspace code load independently after their navigation actions', async ({
+  page,
+}) => {
+  const didLoadChunk = observeChunkDownloads(page);
+  const settings = surfaceChunk('src/react/settings/SettingsPage.tsx');
+  const workspace = surfaceChunk('src/react/pages/workspace/WorkspacePage.tsx');
   await mockAuthedApp(page);
   await gotoAndSettle(page, '/');
   await login(page);
 
-  const loadedScripts = () =>
-    page.evaluate(() =>
-      performance
-        .getEntriesByType('resource')
-        .map((entry) => new URL(entry.name).pathname)
-        .filter((path) => path.endsWith('.js')),
-    );
-  const trigger = page.locator('#apiSettingsBtn');
-  const beforeIntent = await loadedScripts();
-  expect(beforeIntent.some((path) => path.endsWith(modal.chunk))).toBe(false);
-  expect(beforeIntent.some((path) => path.endsWith(general.chunk))).toBe(false);
+  expect(didLoadChunk(settings)).toBe(false);
+  expect(didLoadChunk(workspace)).toBe(false);
+  await page.locator('.sidebar-account-trigger:visible').click();
+  await settingsMenuItem(page).click();
+  await expect(page.locator('#settingsPage')).toBeVisible();
+  await expect.poll(() => didLoadChunk(settings)).toBe(true);
+  expect(didLoadChunk(workspace)).toBe(false);
 
-  await trigger.hover();
-  await expect
-    .poll(async () => {
-      const paths = await loadedScripts();
-      return (
-        paths.some((path) => path.endsWith(modal.chunk)) &&
-        paths.some((path) => path.endsWith(general.chunk))
-      );
-    })
-    .toBe(true);
-  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settingsPage')).toBeHidden();
+  await page.locator('#navLibrary').click();
+  await expect(page.locator('#libraryPanel')).toBeVisible();
+  await expect.poll(() => didLoadChunk(workspace)).toBe(true);
+  await expect(page.locator('#libraryPanel')).not.toHaveAttribute('aria-busy', 'true');
+});
+
+test('settings page and first pane preload on trigger intent before the click', async ({ page }) => {
+  const didLoadChunk = observeChunkDownloads(page);
+  const modal = surfaceChunk('src/react/settings/SettingsPage.tsx');
+  const general = surfaceChunk('src/react/settings/GeneralSettingsPane.tsx');
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await login(page);
+
+  const account = page.locator('.sidebar-account-trigger:visible');
+  await account.click();
+  const settings = settingsMenuItem(page);
+  await expect(settings).toBeVisible();
+  expect(didLoadChunk(modal)).toBe(false);
+  expect(didLoadChunk(general)).toBe(false);
+
+  await settings.hover();
+  await expect.poll(() => didLoadChunk(modal)).toBe(true);
+  await expect.poll(() => didLoadChunk(general)).toBe(true);
+  await expect(page.locator('#settingsPage')).toBeHidden();
+  await settings.click();
   await expect(page.locator('#settingsPage')).toBeVisible();
   await expect(page.locator('.settings-pane:visible h2')).toHaveText('General');
 });
