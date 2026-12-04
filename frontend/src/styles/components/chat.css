@@ -838,8 +838,14 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 4px 0;
   margin: 8px 0;
+}
+.katex-display:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+  border-radius: var(--ui-radius-xs);
 }
 @supports (scrollbar-width: thin) {
   .katex-display {

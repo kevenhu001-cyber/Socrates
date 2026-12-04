@@ -2,6 +2,7 @@ import { MathText } from '../../rn/useInlineMath';
 import { Button as UiButton } from '../../ui/Button';
 import { defineComponent } from '@openuidev/react-lang';
 import { useId, useState } from 'react';
+import { i18n } from '../../../ui/legacyI18n';
 import { z } from 'zod/v4';
 import { children, color, cx, fg, webUrl } from './style';
 
@@ -181,6 +182,17 @@ export const Table = defineComponent({
     const columns = (props.columns ?? []).slice(0, 12);
     const activeSort = props.sortable && columns.some((col) => col.key === sort?.key) ? sort : null;
     const rows = (props.rows ?? []).slice(0, 100).map((row, index) => ({ row, index }));
+    // A numeric column stays aligned even when a few cells are missing.
+    const numeric = new Set(
+      columns
+        .filter((col) => {
+          const values = rows
+            .map(({ row }) => tableCell(row, col.key))
+            .filter((value) => value !== null);
+          return values.length > 0 && values.every((value) => typeof value === 'number');
+        })
+        .map((col) => col.key),
+    );
     if (activeSort) {
       const direction = activeSort.direction === 'ascending' ? 1 : -1;
       rows.sort((a, b) => {
@@ -215,7 +227,12 @@ export const Table = defineComponent({
               {columns.map((col) => {
                 const direction = activeSort?.key === col.key ? activeSort.direction : undefined;
                 return (
-                  <th scope="col" key={col.key} aria-sort={direction}>
+                  <th
+                    scope="col"
+                    key={col.key}
+                    aria-sort={direction}
+                    data-numeric={numeric.has(col.key) || undefined}
+                  >
                     {props.sortable ? (
                       <UiButton
                         className="iui-table-sort"
@@ -226,8 +243,10 @@ export const Table = defineComponent({
                           })
                         }
                       >
-                        <MathText text={col.label} />
-                        <span aria-hidden>
+                        <span className="iui-table-sort-label">
+                          <MathText text={col.label} />
+                        </span>
+                        <span className="iui-table-sort-indicator" aria-hidden>
                           {direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '↕'}
                         </span>
                       </UiButton>
@@ -240,10 +259,17 @@ export const Table = defineComponent({
             </tr>
           </thead>
           <tbody>
+            {!rows.length && columns.length > 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="iui-table-empty">
+                  {i18n('common.noData', 'No data')}
+                </td>
+              </tr>
+            ) : null}
             {rows.map(({ row, index }) => (
               <tr key={index}>
                 {columns.map((col) => (
-                  <td key={col.key}>
+                  <td key={col.key} data-numeric={numeric.has(col.key) || undefined}>
                     <MathText text={String(tableCell(row, col.key) ?? '')} />
                   </td>
                 ))}

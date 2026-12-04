@@ -148,3 +148,15 @@ test('explicit products and identifiers render regardless of letter case or leng
   assert.equal(renderInlineMathHtml('ct and xy'), null);
   assert.equal(renderInlineMathHtml('`$ct$`'), '<code>$ct$</code>');
 });
+
+test('only actual display math exposes a keyboard-scrollable math region', () => {
+  globalThis.katex = {
+    renderToString(math, opts) {
+      const inner = `<span class="katex">${math}</span>`;
+      return opts.displayMode ? `<span class="katex-display">${inner}</span>` : inner;
+    },
+  };
+  const html = renderInlineMathHtml('$$x^2$$ and $y$', 'htmlAndMathml', { display: true });
+  assert.match(html, /class="katex-display" tabindex="0"/);
+  assert.equal((html.match(/tabindex=/g) || []).length, 1);
+});

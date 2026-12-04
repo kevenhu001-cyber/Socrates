@@ -407,6 +407,8 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-scrollbar-thumb) transparent;
 }
 .ds-table-wrap {
   position: relative;
@@ -1327,6 +1329,17 @@
 /* Preserve Markdown alignment; generated tables default to reading direction. */
 :is(.ds-table, .intui-table) :is(th, td):not([align]) {
   text-align: start;
+}
+/* Keep rich-text formulas inside the card's available inline measure.
+   Display math has its own shared scroller; inline equations only acquire
+   a scrollbar when they exceed the available width. */
+:is(.intui-text, .intui-callout-text, .iui-text, .iui-caption) .math-inline > .katex {
+  display: inline-block;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 /* Long formulas scroll within their cell instead of painting across adjacent data. */
 :is(.ds-table, .intui-table) :is(th, td) .katex:not(.katex-display > .katex) {
