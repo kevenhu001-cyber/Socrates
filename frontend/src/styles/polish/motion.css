@@ -178,3 +178,20 @@
     transform: none;
   }
 }
+
+/* A resolved URL is not a painted image. Media frames own geometry; only
+   their pixels fade in after a successful load, never on each stream frame. */
+img[data-image-load],
+.app-shell .msg-body img[data-image-load] {
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
+}
+img[data-image-load='pending'],
+.app-shell .msg-body img[data-image-load='pending']:hover {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  img[data-image-load],
+  .app-shell .msg-body img[data-image-load] {
+    transition: none;
+  }
+}
