@@ -52,6 +52,17 @@ test('search images render within the answer as a phone collage, with attributio
   const answer = page.locator('[data-client-id="web-photos"]');
   const gallery = answer.getByTestId('inline-web-images');
   await expect(gallery).toBeVisible();
+  await expect(gallery).toHaveCSS('display', 'grid');
+  const tiles = gallery.locator('.inline-web-image-tile');
+  const [lead, upper, lower] = await Promise.all([
+    tiles.nth(0).boundingBox(),
+    tiles.nth(1).boundingBox(),
+    tiles.nth(2).boundingBox(),
+  ]);
+  expect(lead.width).toBeGreaterThan(upper.width);
+  expect(lead.height).toBeGreaterThan(upper.height);
+  expect(upper.x).toBeCloseTo(lower.x);
+  expect(lower.y).toBeGreaterThan(upper.y);
   expect(
     await answer
       .getByText('这是回答开头。')
