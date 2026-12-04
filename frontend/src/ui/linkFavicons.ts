@@ -1,4 +1,4 @@
-import { faviconUrlOf, monogramOf } from '@socrates/core';
+import { faviconUrlOf, monogramOf } from '@socrates/core/toolCardModel';
 
 const EXTERNAL_LINK_SELECTOR = [
   '.msg-body p a[href^="http"]',

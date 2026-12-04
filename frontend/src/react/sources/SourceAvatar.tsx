@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { faviconUrlOf } from '@socrates/core';
+import { faviconUrlOf } from '@socrates/core/toolCardModel';
 
 /** Shared source avatar: stable dimensions and a host monogram on image failure. */
 export function SourceAvatar({
