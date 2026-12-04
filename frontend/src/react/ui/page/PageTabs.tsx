@@ -1,4 +1,4 @@
-import { LayoutGrid, List } from 'lucide-react';
+import { Icon } from '../../icons/Icon';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { cn } from 'cn';
 
@@ -83,7 +83,7 @@ export function PageViewToggle({
         data-slot="toggle-group-item"
         data-i18n-aria={gridI18nKey}
       >
-        <LayoutGrid aria-hidden="true" size={16} />
+        <Icon name="grid" size={18} />
       </SegmentedControl.Option>
       <SegmentedControl.Option
         value="list"
@@ -91,7 +91,7 @@ export function PageViewToggle({
         data-slot="toggle-group-item"
         data-i18n-aria={listI18nKey}
       >
-        <List aria-hidden="true" size={16} />
+        <Icon name="list" size={18} />
       </SegmentedControl.Option>
     </SegmentedControl>
   );
