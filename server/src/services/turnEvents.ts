@@ -209,7 +209,20 @@ export function createTurnEventController(
       } else if (value.type === 'synthesizing') {
         startProcess('synthesis');
       } else if (value.type === 'public_reasoning_summary') {
-        startProcess('reasoning_summary', value.text.trim().slice(0, 500));
+        const text = value.text.trim().slice(0, 500);
+        if (!text) return;
+        // A summary describes a step; publishing it doesn't start a separate
+        // reasoning interval or count time spent streaming tool arguments.
+        endProcess();
+        const now = Date.now();
+        update({
+          id: `process-${++processId}`,
+          kind: 'reasoning_summary',
+          phase: 'done',
+          startedAt: now,
+          endedAt: now,
+          text,
+        });
       } else if (value.type === 'tool') {
         endProcess();
         if (!tools.has(value.toolCallId) && tools.size < 128) {

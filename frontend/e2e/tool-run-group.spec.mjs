@@ -154,13 +154,13 @@ async function loadFixtureSession(
     const toggle = body.getByTestId('turn-activity-toggle').last();
     await expect(toggle).toBeVisible();
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    await expect(page.locator('#thoughtsPanel')).toBeVisible();
+    await expect(page.locator('.activity-inline-body:not([aria-hidden="true"])')).toBeVisible();
   }
   return body;
 }
 
 async function openDetail(page, _body, id) {
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await panel.getByTestId(`tool-row-${id}`).click();
   const detail = panel.getByTestId('tool-detail');
   await expect(detail).toBeVisible();
@@ -169,7 +169,7 @@ async function openDetail(page, _body, id) {
 
 test('expanded calls are visible in call order', async ({ page }) => {
   await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.locator('.rn-tool-row')).toHaveCount(6);
   expect(
     await panel.locator('.rn-tool-row').evaluateAll((rows) => rows.map((row) => row.dataset.tcid)),
@@ -198,7 +198,7 @@ test('expanded calls are visible in call order', async ({ page }) => {
 
 test('a row opens its detail inline, and closes on a second press', async ({ page }) => {
   const body = await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const row = panel.getByTestId('tool-row-s1');
   await expect(row).toHaveAttribute('aria-expanded', 'false');
   const detail = await openDetail(page, body, 's1');
@@ -222,7 +222,7 @@ test('a row opens its detail inline, and closes on a second press', async ({ pag
 
 test('keyboard activation toggles the row disclosure', async ({ page }) => {
   await loadFixtureSession(page);
-  const row = page.locator('#thoughtsPanel').getByTestId('tool-row-s1');
+  const row = page.locator('.activity-inline-body:not([aria-hidden="true"])').getByTestId('tool-row-s1');
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(row).toHaveAttribute('aria-expanded', 'true');
@@ -249,7 +249,7 @@ test('raw Python output and search JSON never enter expanded tool details', asyn
     },
   ];
   const body = await loadFixtureSession(page, { toolCalls: calls });
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.getByTestId('tool-row-raw-python')).not.toHaveAttribute('aria-expanded', /.+/);
   await expect(panel.getByTestId('tool-detail')).toHaveCount(0);
   const detail = await openDetail(page, body, 'raw-search');
@@ -263,7 +263,7 @@ test('raw Python output and search JSON never enter expanded tool details', asyn
 
 test('tool failures remain visible as status without a technical disclosure', async ({ page }) => {
   await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await expect(panel.getByTestId('tool-error')).toHaveCount(0);
   await expect(panel.getByTestId('tool-error-retry')).toHaveCount(0);
   await expect(panel.getByText('Search upstream timed out after 30s')).toHaveCount(0);
@@ -278,7 +278,7 @@ test('each file action names its file without repeating its label in an empty de
   page,
 }) => {
   await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const w1 = panel.getByTestId('tool-row-w1');
   await expect(w1).toContainText('router_v2.py');
   const w2 = panel.getByTestId('tool-row-w2');
@@ -292,7 +292,7 @@ test('answer prose keeps its recorded order around the rows, with no baked-in du
   page,
 }) => {
   const body = await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const textOrder = await body
     .locator('.turn-evidence')
     .evaluate((el) =>
@@ -322,7 +322,7 @@ test('answer prose keeps its recorded order around the rows, with no baked-in du
 test('narrow viewports keep the inline panel inside the transcript column', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const body = await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const detail = await openDetail(page, body, 's1');
   const box = await detail.boundingBox();
   expect(box.width).toBeLessThanOrEqual(390);
@@ -341,7 +341,7 @@ test('narrow viewports keep the inline panel inside the transcript column', asyn
 test('phone rows stay horizontal, touch-height and one line', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   const body = await loadFixtureSession(page, { theme: 'light', language: 'zh' });
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
 
   const activity = body.locator('[data-testid="turn-activity-toggle"]').first();
   await expect(activity).toBeVisible();
@@ -374,7 +374,7 @@ test('phone rows stay horizontal, touch-height and one line', async ({ page }) =
 
 test('rows share one icon column inside Thoughts', async ({ page }) => {
   const body = await loadFixtureSession(page);
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   await body.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/tool-run-group-dark-open.png' });
   const row = panel.getByTestId('tool-row-s1');
@@ -489,7 +489,7 @@ test('a running code call streams into the open panel and keeps it open on compl
 
   const bubble = page.locator('.msg.assistant').last();
   await bubble.getByTestId('turn-activity-toggle').click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const row = panel.locator('.rn-tool-row[data-tcid="live-code"]').last();
   await expect(row).toHaveAttribute('data-state', 'running');
   await expect(row.getByTestId('thinking-step-title')).toContainText('Executing code');
@@ -542,7 +542,7 @@ test('a running code call streams into the open panel and keeps it open on compl
 
 test('activity bursts start collapsed including failed and unknown rows', async ({ page }) => {
   const body = await loadFixtureSession(page, { expandBursts: false });
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const burst = body.locator('[data-testid="turn-activity-toggle"]').last();
   await expect(burst).toHaveAttribute('aria-expanded', 'false');
   await expect(panel).toBeHidden();

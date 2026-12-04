@@ -88,20 +88,22 @@ export function ThinkingSurface({
   const { colors } = useUiTheme();
   const reduced = useReducedMotion();
   const { hovered, focused, handlers } = usePressFeedback();
+  const Header = expandable ? 'button' : 'div';
   return (
     <div data-testid="turn-activity" style={{ alignSelf: 'stretch' }}>
-      <button
-        type="button"
-        data-testid="turn-activity-toggle"
+      <Header
+        data-testid={expandable ? 'turn-activity-toggle' : undefined}
         className="rn-turn-activity-toggle"
-        role="button"
-        disabled={!expandable}
-        aria-haspopup={ariaHasPopup}
-        aria-expanded={expandable ? open : undefined}
-        aria-controls={expandable ? bodyId : undefined}
-        aria-disabled={!expandable}
-        onClick={onToggle}
-        {...handlers}
+        {...(expandable
+          ? {
+              type: 'button' as const,
+              'aria-haspopup': ariaHasPopup,
+              'aria-expanded': open,
+              'aria-controls': bodyId,
+              onClick: onToggle,
+              ...handlers,
+            }
+          : {})}
         style={{
           ...BUTTON_RESET,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
@@ -176,7 +178,7 @@ export function ThinkingSurface({
         ) : null}
         {trailing}
         {expandable ? (disclosureIcon ?? <Chevron open={open} tone="tertiary" />) : null}
-      </button>
+      </Header>
       {inlineBody ? (
         <div
           data-testid="turn-activity-body"

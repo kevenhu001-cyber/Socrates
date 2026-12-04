@@ -196,7 +196,11 @@ test(
     assert.ok(commit, 'validated UI must commit after the tool result');
     assert.deepEqual(commit.nodes, [root, child]);
     assert.equal(events.at(-1).type, 'turn.done');
-    assert.ok(events.some((event) => event.activity?.text === 'Checked the inputs.'));
+    const publicSummary = events.findIndex(
+      (event) => event.activity?.text === 'Checked the inputs.',
+    );
+    assert.notEqual(publicSummary, -1);
+    assert.ok(publicSummary < events.findIndex((event) => event.type === 'ui.begin'));
     assert.ok(
       !frames.some((text) => text.includes('opaque-token') || text.startsWith('event: error')),
     );

@@ -182,7 +182,7 @@ test('tool calls with textOffset restore as inline rows with the chart in place'
   const body = page.locator('#msgList .msg.assistant .msg-body');
   await body.getByTestId('turn-activity-toggle').click();
   await expect(
-    page.locator('#thoughtsPanel .rn-tool-row[data-tcid="inline-viz-call"]'),
+    page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="inline-viz-call"]'),
   ).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(body.locator('.visualization-card')).toContainText('Restored parabola');
@@ -276,7 +276,7 @@ test('restored edit actions keep the answer intact inside the unified activity h
   /* Each edit keeps its own row and names its file inside Thoughts. */
   await body.getByTestId('turn-activity-toggle').click();
   await expect(
-    page.locator('#thoughtsPanel .rn-tool-row [data-testid="thinking-step-title"]'),
+    page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row [data-testid="thinking-step-title"]'),
   ).toContainText(['moe.py', 'router_v2.py']);
   await page.keyboard.press('Escape');
   const flow = await body.locator('.turn-evidence > *').evaluateAll((nodes) =>

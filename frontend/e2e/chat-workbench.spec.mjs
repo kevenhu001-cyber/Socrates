@@ -402,7 +402,7 @@ test('deterministic tool fixture preserves one durable row and finalized answer'
   const answer = page.locator('#msgList .msg.assistant').last();
   await expect(answer).toContainText('A deterministic response.');
   await answer.getByTestId('turn-activity-toggle').click();
-  const toolRow = page.locator('#thoughtsPanel .rn-tool-row[data-tcid="fixture-search"]');
+  const toolRow = page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="fixture-search"]');
   await expect(toolRow).toHaveCount(1);
   await expect(toolRow).toHaveAttribute('data-state', 'done');
 });

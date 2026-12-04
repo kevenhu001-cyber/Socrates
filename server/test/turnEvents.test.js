@@ -127,10 +127,10 @@ test('prose, parallel tools and public summaries advance independently with orde
   f.ctl.toolResult('a', true);
   assert.equal(f.runtime().generation, 'streaming');
   assert.equal(f.runtime().activities.find((a) => a.toolCallId === 'b').phase, 'running');
-  assert.equal(
-    f.runtime().activities.find((a) => a.kind === 'reasoning_summary').text,
-    'Checking publication dates.',
-  );
+  const summary = f.runtime().activities.find((a) => a.kind === 'reasoning_summary');
+  assert.equal(summary.text, 'Checking publication dates.');
+  assert.equal(summary.phase, 'done');
+  assert.equal(summary.startedAt, summary.endedAt);
   f.ctl.done('stopped', 1400);
   assert.equal(f.runtime().activities.find((a) => a.toolCallId === 'b').phase, 'stopped');
   assert.deepEqual(
