@@ -47,15 +47,16 @@ for (const theme of ['light', 'dark']) {
       await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
-      await expect(settings.locator('.settings-nav button').first()).toHaveCSS('font-size', '14px');
-      await expect(settings.locator('[data-settings-id="settings-appearance"]')).toHaveCSS(
-        'font-size',
-        '14px',
-      );
+      const category = settings.locator('.settings-nav [data-section="general"]');
+      await expect(category).toHaveCSS('font-size', width < 721 ? '16px' : '14px');
+      if (width < 721) {
+        await expect(settings.locator('.settings-index-identity')).toHaveCSS('font-size', '16px');
+      }
       await expect(page).toHaveURL(/\/settings$/);
       await expect(page.locator('#mainContent #settingsPage')).toBeVisible();
       if (width < 721) await settings.locator('[data-section="general"]').click();
       const appearance = settings.locator('[data-settings-id="settings-appearance"]');
+      await expect(appearance).toHaveCSS('font-size', width < 721 ? '16px' : '14px');
       await appearance.click();
       await page
         .getByRole('option', { name: theme === 'light' ? '深色' : '浅色', exact: true })

@@ -63,6 +63,7 @@ test('mobile composer keeps the draft while adding a library file and choosing a
     project.id,
   );
 
+  const remove = page.getByRole('button', { name: 'Remove attachment', exact: true });
   const attach = async () => {
     await tools.click();
     await page.getByRole('menuitem', { name: 'Add from library' }).click();
@@ -70,10 +71,25 @@ test('mobile composer keeps the draft while adding a library file and choosing a
     await picker.getByRole('searchbox', { name: 'Search files' }).fill('notes');
     await picker.getByRole('button', { name: file.name }).click();
     await expect(picker).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Remove attachment' })).toBeVisible();
+    await expect(remove).toBeVisible();
+    const preview = page.locator('#composerAttachmentChips').getByRole('button', {
+      name: file.name,
+      exact: true,
+    });
+    await expect(preview).toBeVisible();
+    await preview.click();
+    const viewer = page.locator('[data-detail-owner="doc-preview"]');
+    await expect(viewer).toBeVisible();
+    await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(viewer).toBeHidden();
+    await preview.focus();
+    await page.keyboard.press('Tab');
+    await expect(remove).toBeFocused();
   };
   await attach();
-  await page.getByRole('button', { name: 'Remove attachment' }).click();
+  await page.keyboard.press('Enter');
+  await expect(remove).toHaveCount(0);
+  await expect(input).toHaveText('Summarize the notes.');
   await attach();
 
   const savedAttachment = page.waitForRequest((request) => {

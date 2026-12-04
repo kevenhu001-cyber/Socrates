@@ -75,7 +75,7 @@ function renderIconNode(ext: string, status?: string, onRetry?: () => void): Rea
       <Button
         variant="plain"
         className="file-card-retry-btn"
-        aria-label="Retry upload"
+        aria-label={i18n('chat.attach.retry.aria', 'Retry upload')}
         onClick={(e) => {
           e.stopPropagation();
           onRetry();
@@ -225,7 +225,8 @@ export function FileCard({
   const fallbackSub = [ext, formattedSize].filter(Boolean).join(' · ');
   const description = error || subCaption || fallbackSub;
 
-  const iconNode = renderIconNode(ext, status, onRetry);
+  const hasDraftRetry = Boolean(onRemove && status === 'error' && onRetry);
+  const iconNode = hasDraftRetry ? RETRY_ICON : renderIconNode(ext, status, onRetry);
   const isClickable = Boolean(href || onOpen || (status === 'error' && onRetry));
 
   const handleClick = (e: React.MouseEvent) => {
@@ -252,6 +253,36 @@ export function FileCard({
   /* The reference card is titled by its file name; only a failure swaps the
      title for the reason so the retry affordance explains itself. */
   const cardTitle = status === 'error' && description ? description : name;
+
+  // A removable tile has two separate actions. An interactive wrapper would
+  // swallow the remove control into its accessible name and nest two buttons.
+  if (onRemove && isClickable) {
+    const actionLabel = hasDraftRetry
+      ? `${i18n('chat.attach.retry.aria', 'Retry upload')}: ${name}`
+      : name;
+    return (
+      <div className={cardClasses} title={cardTitle}>
+        {href ? (
+          <a
+            aria-label={actionLabel}
+            className="file-card-action"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={handleClick}
+          />
+        ) : (
+          <Button
+            variant="plain"
+            aria-label={actionLabel}
+            className="file-card-action"
+            onClick={handleClick}
+          />
+        )}
+        {body}
+      </div>
+    );
+  }
 
   if (href) {
     return (

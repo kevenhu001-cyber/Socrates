@@ -956,6 +956,20 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   padding-right: 28px;
 }
 
+/* The tile's primary hit area and remove button are separate native controls. */
+.file-card .file-card-action {
+  position: absolute;
+  /* Leave room for the shared focus ring inside the clipped preview tile. */
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: inherit;
+}
+
 .file-card:hover .file-card-remove,
 .file-card:focus-within .file-card-remove,
 .file-card.uploading .file-card-remove {

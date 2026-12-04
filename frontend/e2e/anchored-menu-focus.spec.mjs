@@ -141,7 +141,8 @@ for (const variant of ['light', 'dark', 'mobile']) {
 test('a short viewport scrolls the account menu and keeps its last action reachable', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 220 });
+  // This compact account menu fits at 220px, so use a viewport that actually clips it.
+  await page.setViewportSize({ width: 1440, height: 174 });
   const trigger = page.locator('.sidebar-account-trigger');
   await trigger.focus();
   await page.keyboard.press('ArrowDown');
@@ -153,7 +154,8 @@ test('a short viewport scrolls the account menu and keeps its last action reacha
   await page.keyboard.press('End');
   const last = menu.getByRole('menuitem').last();
   await expect(last).toBeFocused();
-  await expect(last).toBeInViewport();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => menu.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
