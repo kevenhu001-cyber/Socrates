@@ -933,6 +933,7 @@ export const en = {
   'plugins.emptyPersonalDesc': 'Browse public apps to find one to connect.',
   'library.directoryDesc': 'Files and items you have added or created.',
   'library.upload': 'Upload',
+  'library.resultCount': '{n} items',
   'library.columnName': 'Name',
   'library.columnModified': 'Modified',
   'library.columnSize': 'Size',

@@ -77,6 +77,11 @@ function LibraryView({
       />
       <LibraryCategoryTabs chip={chip} onChipChange={setChip} dispatch={dispatch} />
 
+      {items.length > 0 && (
+        <p className="library-result-count" role="status">
+          {i18n('library.resultCount', '{n} items').replace('{n}', String(items.length))}
+        </p>
+      )}
       {anySelected && (
         <LibrarySelectionBar
           items={items}
@@ -117,6 +122,7 @@ function LibraryView({
                 selection={data.selection}
                 renameItem={data.renameItem}
                 dispatch={dispatch}
+                viewMode={viewMode}
               />
             ))}
           </div>

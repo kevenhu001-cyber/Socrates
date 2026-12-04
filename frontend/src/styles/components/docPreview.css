@@ -5,7 +5,7 @@
    PDF canvases) stays readable in every theme, the way the PDF canvas
    itself is already constant white. */
 
-.detail-surface[data-detail-owner='doc-preview'] {
+.detail-surface:is([data-detail-owner='doc-preview'], [data-detail-owner='library']) {
   width: min(860px, 100vw);
 }
 
@@ -23,19 +23,55 @@
 .doc-preview-actions {
   display: flex;
   justify-content: flex-end;
-  padding: var(--ui-space-xs) var(--ui-space-lg) 0;
+  padding: var(--ui-space-sm) var(--ui-space-lg);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-page);
 }
 
 .doc-preview-open-original {
-  font-size: var(--ui-font-size-xs);
-  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-height: var(--ui-control-sm);
+  padding-inline: var(--ui-space-md);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+  color: var(--ui-text-primary);
   text-decoration: none;
-  border-bottom: 1px solid var(--ui-border-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-control);
   transition: color var(--ui-duration-fast, 150ms) var(--ui-ease-out);
 }
 
 .doc-preview-open-original:hover {
-  color: var(--ui-text-primary);
+  background: var(--ui-bg-hover);
+}
+
+.doc-preview-open-original:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.doc-preview-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--ui-bg-sunken);
+}
+
+.doc-preview-stage > .doc-preview-content {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .doc-preview-open-original {
+    min-height: var(--ui-control-touch);
+  }
+  .doc-preview-toolbar .doc-preview-toolbar-btn {
+    min-width: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
+  }
 }
 
 /* ── PDF toolbar ─────────────────────────────────────────────────────── */
@@ -45,8 +81,9 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--ui-space-sm);
-  padding: var(--ui-space-sm) var(--ui-space-lg);
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  background: var(--ui-bg-page);
   border-bottom: 1px solid var(--ui-border-subtle);
 }
 
@@ -102,8 +139,9 @@
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-md);
+  border-radius: var(--ui-radius-xs);
   background: var(--doc-preview-paper);
+  box-shadow: var(--ui-elevation-raised);
 }
 
 .doc-preview-page-canvas {
@@ -137,8 +175,8 @@
   background: var(--ui-bg-raised);
   color: var(--ui-text-primary);
   box-shadow: var(--ui-elevation-raised);
-  font-size: var(--ui-font-size-sm);
-  line-height: 1.7;
+  font-size: var(--ui-font-size-md);
+  line-height: 1.75;
   overflow-wrap: break-word;
 }
 
@@ -349,8 +387,8 @@
   background: var(--ui-bg-panel);
   color: var(--ui-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--ui-font-size-xs);
-  line-height: 1.6;
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -373,7 +411,7 @@
   padding: var(--ui-space-xl);
   text-align: center;
   color: var(--ui-text-secondary);
-  background: var(--ui-bg-page);
+  background: var(--ui-bg-sunken);
 }
 
 .doc-preview-status .file-card-spinner {
@@ -443,13 +481,13 @@
   width: 100%;
   max-height: min(620px, calc(100dvh - 190px));
   margin: 0;
-  padding: 13px 14px;
+  padding: var(--ui-space-lg);
   overflow: auto;
   border: 0.5px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-sm);
   background: var(--ui-bg-sunken);
   color: var(--ui-text-primary);
-  font: var(--ui-font-size-xxs)/1.6 var(--font-mono);
+  font: var(--ui-font-size-sm)/1.7 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

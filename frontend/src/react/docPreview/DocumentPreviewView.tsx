@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { apiFetch } from '../../util/api/index.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/Button';
+import { Download, FileWarning, LockKeyhole } from 'lucide-react';
 import type {
   DocumentPreviewSource,
   PreviewEngine,
@@ -150,12 +151,18 @@ function PreviewStatus({ phase, statusText }: { phase: PreviewPhase; statusText:
           'docPreview.pdfPassword',
           'This PDF is password-protected, so it cannot be previewed here.',
         )
-      : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
+      : phase === 'loading'
+        ? i18n('docPreview.loading', 'Loading preview…')
+        : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
     <div className="doc-preview-status" role={phase === 'loading' ? 'status' : undefined}>
       {phase === 'loading' ? (
         <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
-      ) : null}
+      ) : phase === 'password' ? (
+        <LockKeyhole size={28} strokeWidth={1.5} aria-hidden="true" />
+      ) : (
+        <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
+      )}
       <span>{message}</span>
     </div>
   );
@@ -284,9 +291,11 @@ function useDocumentPreviewEngine(
 export function DocumentPreviewView({
   source,
   kind,
+  showDownload = true,
 }: {
   source: DocumentPreviewSource;
   kind: PreviewKind;
+  showDownload?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inlineUrl = '/api/v2/files/' + encodeURIComponent(source.fileId) + '/raw?inline=1';
@@ -300,9 +309,10 @@ export function DocumentPreviewView({
 
   return (
     <div className="doc-preview-body">
-      {source.fileId ? (
+      {source.fileId && showDownload ? (
         <div className="doc-preview-actions">
           <a className="doc-preview-open-original" href={downloadUrl} download={source.name}>
+            <Download size={16} strokeWidth={1.7} aria-hidden="true" />
             {i18n('library.download', 'Download original')}
           </a>
         </div>
@@ -310,21 +320,23 @@ export function DocumentPreviewView({
       {kind === 'pdf' && phase === 'ready' && counter.pages > 0 ? (
         <PdfToolbar counter={counter} engineRef={engineRef} />
       ) : null}
-      {kind === 'text' && text ? (
-        <div className="doc-preview-content doc-preview-content--text">
-          <pre className="doc-preview-text">{text.text}</pre>
-          {text.truncated ? (
-            <p className="doc-preview-note">
-              {i18n('library.preview.truncated', 'Only the first part of this file is shown.')}
-            </p>
-          ) : null}
-        </div>
-      ) : kind === 'text' ? null : (
-        <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
-      )}
-      {phase !== 'ready' && phase !== 'text' ? (
-        <PreviewStatus phase={phase} statusText={statusText} />
-      ) : null}
+      <div className="doc-preview-stage">
+        {kind === 'text' && text ? (
+          <div className="doc-preview-content doc-preview-content--text">
+            <pre className="doc-preview-text">{text.text}</pre>
+            {text.truncated ? (
+              <p className="doc-preview-note">
+                {i18n('library.preview.truncated', 'Only the first part of this file is shown.')}
+              </p>
+            ) : null}
+          </div>
+        ) : kind === 'text' ? null : (
+          <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
+        )}
+        {phase !== 'ready' && phase !== 'text' ? (
+          <PreviewStatus phase={phase} statusText={statusText} />
+        ) : null}
+      </div>
     </div>
   );
 }

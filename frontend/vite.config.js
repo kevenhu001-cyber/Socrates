@@ -8,6 +8,32 @@ import { createEntryGraphPlugin } from './scripts/entry-graph.mjs';
 import { createLocalApiStubPlugin } from './dev-stub/localApiStub.mjs';
 import { createRetryDynamicImportsPlugin } from './scripts/retry-dynamic-imports.mjs';
 
+/* Only attach the licensed font stylesheet when the complete deploy-time
+   set exists. No missing-font requests or proprietary assets in Git. */
+function createLicensedPingFangPlugin() {
+  const directory = fileURLToPath(new URL('./public/assets/fonts/pingfang-sc/', import.meta.url));
+  return {
+    name: 'socrates-licensed-pingfang',
+    transformIndexHtml() {
+      const faces = ['regular', 'medium', 'semibold'];
+      const present = faces.filter((face) => existsSync(join(directory, face + '.woff2')));
+      if (!present.length) return [];
+      if (present.length !== faces.length) {
+        throw new Error(
+          'Licensed PingFang Web fonts require regular, medium and semibold WOFF2 files.',
+        );
+      }
+      return [
+        {
+          tag: 'link',
+          attrs: { rel: 'stylesheet', href: '/assets/fonts/pingfang-sc.css' },
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
+
 function getBuildId() {
   const configured = process.env.SOCRATES_BUILD_ID || process.env.GITHUB_SHA;
   if (configured && /^[a-f0-9]{7,40}$/i.test(configured)) return configured.slice(0, 12);
@@ -611,6 +637,7 @@ export default defineConfig({
       localAuthBypass: LOCAL_AUTH_BYPASS,
       forceAuthBypass: process.env.FORCE_LOCAL_AUTH_BYPASS === '1',
     }),
+    createLicensedPingFangPlugin(),
     createStripHtmlCommentsPlugin(),
     createDeferredCssLinksPlugin(),
     createPdfjsRuntimeAssetsPlugin(),

@@ -152,19 +152,23 @@
 .artifact-preview-fallback a {
   color: var(--ui-text-primary);
 }
+.library-detail-content:has(.doc-preview-body) {
+  padding: 0;
+  overflow: hidden;
+}
 .library-detail-content .library-file-preview-text {
   max-height: none;
   overflow: visible;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  padding: var(--ui-space-xl);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-bg-panel);
 }
 .library-detail-content .library-file-preview-media {
   max-height: none;
   overflow: visible;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-bg-sunken);
 }
 .library-detail-content .library-file-preview-frame {
   flex: 1;

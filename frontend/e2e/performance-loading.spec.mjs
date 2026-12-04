@@ -20,7 +20,7 @@ test('download-first UI fonts preload one variable face without duplicate transf
   await page.evaluate(() => document.fonts.ready);
   const result = await page.evaluate(() => {
     const resources = performance.getEntriesByType('resource');
-    const fonts = resources.filter((entry) => /geist-sans.*\.woff2/.test(entry.name));
+    const fonts = resources.filter((entry) => /inter-variable.*\.woff2/.test(entry.name));
     const cjkFonts = resources.filter((entry) => /noto-sans-sc-\d+-.*\.woff2/.test(entry.name));
     /* Full-width CJK punctuation is the user-visible property that a wrong
        family order breaks: Geist carries narrow Latin-proportioned glyphs for
@@ -45,8 +45,8 @@ test('download-first UI fonts preload one variable face without duplicate transf
   expect(result.count).toBe(1);
   expect(result.initiator).toBe('link');
   expect(result.preload).toBe(1);
-  /* Self-hosted Geist Sans + Noto Sans SC only; never fall back to OS fonts. */
-  expect(result.family).toMatch(/^['"]?Geist Sans['"]?,.*['"]Noto Sans SC['"], sans-serif$/);
+  /* Self-hosted Inter with native CJK faces and bundled Noto fallback. */
+  expect(result.family).toMatch(/^['"]?Inter['"]?,.*['"]Noto Sans SC['"], sans-serif$/);
   /* Platform CJK faces may satisfy the glyphs entirely; what must never
      happen is a third-party font origin. */
   expect([...new Set(result.cjkFonts)].filter((origin) => origin !== result.appOrigin)).toEqual([]);
@@ -59,7 +59,7 @@ test('download-first UI fonts preload one variable face without duplicate transf
     selector: '#composerInputWrap .tiptap p',
   });
   const { fonts: renderedFonts } = await devTools.send('CSS.getPlatformFontsForNode', { nodeId });
-  expect(renderedFonts).toEqual([expect.objectContaining({ glyphCount: 8 })]);
+  expect(renderedFonts.reduce((sum, font) => sum + font.glyphCount, 0)).toBe(8);
   await devTools.detach();
   expect(result.commaWidth).toBeGreaterThan(14);
   expect(errors).toEqual([]);
@@ -277,7 +277,9 @@ test('settings and workspace code load independently after their navigation acti
   await expect(page.locator('#libraryPanel')).not.toHaveAttribute('aria-busy', 'true');
 });
 
-test('settings page and first pane preload on trigger intent before the click', async ({ page }) => {
+test('settings page and first pane preload on trigger intent before the click', async ({
+  page,
+}) => {
   const didLoadChunk = observeChunkDownloads(page);
   const modal = surfaceChunk('src/react/settings/SettingsPage.tsx');
   const general = surfaceChunk('src/react/settings/GeneralSettingsPane.tsx');

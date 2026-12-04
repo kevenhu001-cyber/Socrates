@@ -880,6 +880,7 @@ export const zh = {
   'plugins.emptyPersonalDesc': '浏览公开应用，选择需要连接的应用。',
   'library.directoryDesc': '你添加或创建的文件与内容。',
   'library.upload': '上传文件',
+  'library.resultCount': '{n} 项',
   'library.columnName': '名称',
   'library.columnModified': '修改时间',
   'library.columnSize': '大小',

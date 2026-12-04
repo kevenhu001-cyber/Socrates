@@ -368,9 +368,12 @@
   body.workspace-active .app-shell .library-directory .library-row .library-mobile-meta {
     display: block;
     margin-top: 0;
-    font-size: var(--ui-font-size-base-medium);
+    font-size: var(--ui-font-size-xs);
     line-height: 20px;
     color: var(--ui-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   body.workspace-active .app-shell .library-directory .library-owner-chip {
     display: grid;

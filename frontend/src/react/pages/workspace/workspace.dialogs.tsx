@@ -1,5 +1,9 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ReactElement, ReactNode } from 'react';
+import { Download } from 'lucide-react';
+import { DocumentPreviewView } from '../../docPreview/DocumentPreviewView';
+import { previewKindFor } from '../../docPreview/kinds';
+import { formatFileSize, getFileExtension } from '../../attachments/FileCard';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { apiFetch } from '../../../util/api/index.ts';
 import { i18n } from '../../../ui/legacyI18n.ts';
@@ -35,12 +39,14 @@ function openLibraryDetail(
   meta: string,
   content: ReactNode,
   closeLabel: string,
+  actions?: ReactNode,
 ): Promise<boolean> {
   return openDetailSurface({
     owner: 'library',
     title,
     meta,
     closeLabel,
+    actions,
     content: <div className="artifact-preview-body library-detail-content">{content}</div>,
   });
 }
@@ -143,8 +149,6 @@ function libraryFilePreviewBody(
         <img src={rawUrl} alt={name} />
       </div>
     );
-  if (mime === 'application/pdf')
-    return <iframe className="library-file-preview-frame" src={rawUrl} title={name} />;
   if (mime.startsWith('video/'))
     return (
       <div className="library-file-preview-media">
@@ -206,20 +210,36 @@ export function openLibraryItem(id: string, _kind: string, collection?: string):
   // Content-Disposition server-side; the `download` attribute covers the
   // inline-served kinds (images/PDF/media) so every preview can be saved.
   const downloadUrl = '/api/v2/files/' + encodeURIComponent(file.id) + '/raw';
-  const preview = libraryFilePreviewBody(mime, name, rawUrl, String(file.id));
+  const source = { fileId: String(file.id), name, mime, size: file.size, docKind: file.kind };
+  const kind = previewKindFor(name, mime, file.kind);
+  const preview =
+    kind !== 'unsupported' ? (
+      <DocumentPreviewView key={file.id} source={source} kind={kind} showDownload={false} />
+    ) : (
+      libraryFilePreviewBody(mime, name, rawUrl, String(file.id))
+    );
+  const meta = [
+    getFileExtension(name) || mime || i18n('library.preview.file', 'File'),
+    formatFileSize(file.size),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const downloadLabel = i18n('library.download', 'Download original');
 
   void openLibraryDetail(
     name,
-    mime || i18n('library.preview.file', 'File'),
-    <>
-      <div className="library-file-download">
-        <a className="workspace-row-action" href={downloadUrl} download={name}>
-          {i18n('library.download', 'Download original')}
-        </a>
-      </div>
-      {preview}
-    </>,
+    meta,
+    preview,
     i18n('dialog.close', 'Close'),
+    <a
+      className="detail-download"
+      href={downloadUrl}
+      download={name}
+      aria-label={downloadLabel}
+      title={downloadLabel}
+    >
+      <Download size={18} strokeWidth={1.7} aria-hidden="true" />
+    </a>,
   );
 }
 

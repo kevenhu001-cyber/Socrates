@@ -977,8 +977,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   max-width: 100%;
   min-width: 0;
   min-height: 64px;
-  padding: 0 14px;
-  border-radius: var(--ui-radius-lg);
+  padding: 0 var(--ui-space-md);
+  border-radius: var(--ui-radius-panel);
   border: 1px solid var(--ui-border-subtle);
   background: var(--ui-bg-surface);
   color: var(--ui-text-primary);
@@ -1029,7 +1029,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  margin-inline-end: 10px;
+  margin-inline-end: var(--ui-space-md);
 }
 
 .file-card-content {
@@ -1051,11 +1051,11 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 .file-card-subcaption {
   overflow: hidden;
-  font-size: var(--ui-font-size-xxs);
+  font-size: var(--ui-font-size-xs);
   line-height: 18px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--ui-text-tertiary);
+  color: var(--ui-text-secondary);
   font-variant-numeric: tabular-nums;
 }
 

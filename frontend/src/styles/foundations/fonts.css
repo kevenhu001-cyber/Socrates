@@ -1,30 +1,14 @@
 @import './fonts-cjk.css';
 
-/* Match site/: Geist Sans for UI, Noto Sans SC for Chinese fallback,
-   Geist Mono for code. These are the marketing site's local font assets.
-   Swap keeps text visible while a face loads; no third-party requests.
-
-   Geist ships as a variable font so the dark canvas can step a weight down
-   to a half step — 500 → 450 — instead of declaring a weight the browser
-   silently snaps back to 500. The two faces are subset to exactly the
-   characters the previous static files covered, so coverage is unchanged. */
-
+/* Inter is the self-hosted Latin UI face. Its range deliberately excludes
+   CJK punctuation so native Chinese faces or bundled Noto own full-width glyphs.
+   The variable weight axis preserves intermediate theme weights. */
 @font-face {
-  font-family: 'Geist Sans';
+  font-family: 'Inter';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('../../assets/fonts/geist-sans-variable.woff2') format('woff2');
-  /* Geist carries narrow, Latin-proportioned
-     glyphs for the CJK punctuation blocks (U+3000-303F and U+FF00-FFEF).
-     A face without a unicode-range may be used for every code point, so the
-     browser handed ，。！？；：（） to Geist — the first family in the stack —
-     and a Chinese sentence rendered them at half width: the text was full
-     width in the DOM but read as English punctuation on screen.
-     Excluding the two blocks lets those code points fall through to Noto
-     Sans SC, which carries the full-width metrics. Everything Geist does
-     cover (Latin, digits, arrows, quotes, dashes) keeps its own glyphs, so
-     the Latin face is unchanged. */
+  src: url('../../assets/fonts/inter-variable.woff2') format('woff2');
   unicode-range: U+0000-2E7F, U+3040-FEFF, U+FFF0-FFFF;
 }
 
@@ -34,7 +18,7 @@
   font-weight: 100 900;
   font-display: swap;
   src: url('../../assets/fonts/geist-mono-variable.woff2') format('woff2');
-  /* Same contract as Geist Sans above: code blocks carry Chinese prose too,
+  /* Same contract as Inter above: code blocks carry Chinese prose too,
      and their punctuation must not collapse to the Latin metrics. */
   unicode-range: U+0000-2E7F, U+3040-FEFF, U+FFF0-FFFF;
 }
