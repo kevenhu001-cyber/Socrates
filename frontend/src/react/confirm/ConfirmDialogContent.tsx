@@ -10,15 +10,6 @@ import { getLegacyActions } from '../legacy/gateway';
 import { i18n } from '../../ui/legacyI18n.ts';
 import type { ConfirmSnapshot } from './types';
 import { getConfirmReturnFocus } from './confirm.hooks';
-import { setModalOpen } from '../../ui/modalA11y.ts';
-
-function restoreConfirmFocus(): HTMLElement | null {
-  // Base UI resolves finalFocus as the confirm popup closes. Release its modal
-  // registration first so a nested parent dialog can receive focus again.
-  setModalOpen('confirmDialog', false);
-  return getConfirmReturnFocus();
-}
-
 /** Loaded on the first confirmation, not when the compatibility root boots. */
 export function ConfirmDialogContent({ snapshot }: { snapshot: ConfirmSnapshot }) {
   const title = useRef<HTMLDivElement>(null);
@@ -38,7 +29,7 @@ export function ConfirmDialogContent({ snapshot }: { snapshot: ConfirmSnapshot }
       className="confirm-box"
       role="alertdialog"
       initialFocus={title}
-      finalFocus={restoreConfirmFocus}
+      finalFocus={getConfirmReturnFocus}
     >
       <FoundationDialogTitle
         id="confirmTitle"

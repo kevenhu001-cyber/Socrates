@@ -137,7 +137,7 @@ function SidebarToggle() {
       aria-controls="sidebar"
       aria-expanded={isOpen}
       style={{ display: isMobile ? (isOpen ? 'none' : undefined) : 'none' }}
-      onClick={() => toggleSidebar()}
+      onClick={(event) => toggleSidebar(event.currentTarget)}
     >
       <Icon name="panel" size={20} />
       <span className="mobile-sidebar-status" aria-hidden="true" />
