@@ -132,3 +132,42 @@ test('floating search uses a single outline and rounded actions on a narrow scre
     ).toBe(true);
   }
 });
+
+test('quick display preferences stop accepting input immediately and restore focus on Escape', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-sb', '1');
+  });
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  const trigger = page.locator('#displayPrefsBtn');
+  const panel = page.locator('#displayPrefsPopover');
+  await expect(panel).toHaveAttribute('inert', '');
+  await trigger.click();
+  await expect(panel).not.toHaveAttribute('inert', '');
+  const choice = panel.locator('[data-theme-option="system"]');
+  await choice.focus();
+  await expect(choice).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel).toHaveAttribute('inert', '');
+  await expect(panel).toHaveCSS('pointer-events', 'none');
+
+  // Reopen from the closing state without a second delayed callback hiding it.
+  await trigger.click();
+  await expect(panel).not.toHaveAttribute('inert', '');
+  await expect(panel).toHaveCSS('opacity', '1');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(panel).toHaveCSS('transition-duration', '0s');
+  await trigger.click();
+  await expect(panel).toBeHidden();
+  await expect(panel).toHaveAttribute('inert', '');
+});
