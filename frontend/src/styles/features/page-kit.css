@@ -204,7 +204,7 @@
   animation-play-state: paused;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   [data-page-loading] {
     transition: none;
   }
@@ -227,7 +227,9 @@
   background: var(--ui-bg-panel);
 }
 
-.ui-page-tabs[data-slot='toggle-group']::-webkit-scrollbar { display: none; }
+.ui-page-tabs[data-slot='toggle-group']::-webkit-scrollbar {
+  display: none;
+}
 
 /* The app paints the selected option itself, so the SDK's sliding thumb would
    double the highlight and its JS measurement runs before fonts settle. */

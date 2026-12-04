@@ -145,7 +145,7 @@ function MessageList({ readOnly = false }: Readonly<{ readOnly?: boolean }>) {
       ro?.disconnect();
       content?.disconnect();
     };
-  }, [mounted.length]);
+  }, [readOnly]);
 
   const switchStatus = switchingSession ? (
     <div className="session-load-placeholder" role="status">

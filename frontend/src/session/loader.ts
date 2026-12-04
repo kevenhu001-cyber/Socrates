@@ -16,6 +16,7 @@ import { clearComposer } from '../composer/controller.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type { LoadedSession } from './loader.impl.ts';
+import { beginSessionLoadIntent } from './loadIntent';
 
 export type { LoadedSession, ExamDataShape } from './loader.impl.ts';
 export type { ExamQuestion } from '../exam/types.ts';
@@ -92,15 +93,17 @@ export function setCurrentSessionId(id: string | null, silent?: boolean): void {
 
 /** Full server-backed session restore; loaded only when actually requested. */
 export function loadSession(id: string): Promise<void> {
+  const isCurrent = beginSessionLoadIntent();
   return loadLoaderImpl().then(function (module) {
-    return module.loadSession(id);
+    if (isCurrent()) return module.loadSession(id);
   });
 }
 
 /** Exam-session restore shares the same deferred restore runtime. */
 export function loadExamSession(session: LoadedSession): Promise<void> {
+  const isCurrent = beginSessionLoadIntent();
   return loadLoaderImpl().then(function (module) {
-    return module.loadExamSession(session);
+    if (isCurrent()) return module.loadExamSession(session, isCurrent);
   });
 }
 

@@ -56,6 +56,7 @@ import { normalizeDetailPage, olderRowCount, sessionDetailPath } from './history
 import { flushDeferredSessionSave, seedSyncedMessages } from './persistence.ts';
 import { toggleShareBtn } from '../share/share.ts';
 import { activateMainView } from '../sidebar/mainViewController.ts';
+import { setActiveDestination } from '../sidebar/navigation.store';
 import { clearComposer } from '../composer/controller.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -174,10 +175,15 @@ function restoreExamState(session: LoadedSession, questions: ExamQuestion[]): vo
   }
 }
 
-export async function loadExamSession(session: LoadedSession): Promise<void> {
+export async function loadExamSession(
+  session: LoadedSession,
+  beforeCommit: () => boolean = () => true,
+): Promise<void> {
   const { mountExamView } = await import('../react/exam/mount.tsx');
+  if (!beforeCommit()) return;
   mountExamView();
   activateMainView('examView', document);
+  setActiveDestination(null);
   const questions = restoredExamQuestions(session);
   restoreExamState(session, questions);
   toggleShareBtn();
@@ -272,7 +278,10 @@ function revalidateCachedSession(
       normalizeDetailPage(fresh);
       if (sessionStore.getState().currentSessionId !== id) return;
       detailCache.store(id, fresh);
-      if (detailCache.signature(fresh) !== paintedSignature) {
+      if (
+        detailCache.signature(fresh) !== paintedSignature &&
+        document.documentElement.dataset.mainView === 'chatView'
+      ) {
         detailCache.invalidate(id);
         loadSession(id);
       }
@@ -500,6 +509,7 @@ function restoreLoadedChat(
   recovery: SessionLoadRecovery,
 ): void {
   activateMainView('chatView', document);
+  setActiveDestination(null);
   recovery.previousMessages = sessionStore.getState().messages.slice();
   recovery.historyRebuildStarted = true;
   resetTranscriptHost();
@@ -562,15 +572,23 @@ export async function loadSession(id: string): Promise<void> {
     if (!session) return;
     ensureSessionShape(session);
     session.messages = Array.isArray(session.messages) ? session.messages : [];
-    if (saveState.loadSessionId !== id) return;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      saveState.loadAbortCtl === controller &&
+      saveState.loadSessionId === id;
+    if (!isCurrent()) return;
 
-    hydrateSessionFields(session);
     if (session.kind === 'exam' && session.examData) {
-      endHistoryPaging();
-      await loadExamSession(session);
+      await loadExamSession(session, () => {
+        if (!isCurrent()) return false;
+        hydrateSessionFields(session);
+        endHistoryPaging();
+        return true;
+      });
       return;
     }
 
+    hydrateSessionFields(session);
     restoreLoadedChat(session, controller, recovery);
     revalidateCachedSession(id, session, cachedDetail, controller);
   } catch (error) {
