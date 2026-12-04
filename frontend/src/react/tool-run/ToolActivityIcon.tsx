@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SourceAvatar } from '../sources/SourceAvatar';
-import { faviconUrlOf } from '@socrates/core';
+import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { toolIcon } from '../../ui/icons/toolIcons.ts';
 import { connectorActivityOf, connectorToolIdOf } from '../../chat/toolPresentation/toolActivity';

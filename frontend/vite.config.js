@@ -345,6 +345,12 @@ export default defineConfig({
          barrel (demonstration/physics/visualization runtimes) into the boot
          chunk, so narrow subpaths keep that code in lazy chunks. */
       '@socrates/core/sse': fileURLToPath(new URL('../packages/core/src/sse.ts', import.meta.url)),
+      '@socrates/core/toolCardModel': fileURLToPath(
+        new URL('../packages/core/src/toolCardModel.ts', import.meta.url),
+      ),
+      '@socrates/core/turnEvidence': fileURLToPath(
+        new URL('../packages/core/src/turnEvidence.js', import.meta.url),
+      ),
       '@socrates/core/toolRun': fileURLToPath(
         new URL('../packages/core/src/toolRun.ts', import.meta.url),
       ),

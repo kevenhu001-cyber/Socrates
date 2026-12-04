@@ -1,4 +1,5 @@
-import { faviconUrlOf, isCitableTurnRange } from '@socrates/core';
+import { faviconUrlOf } from '@socrates/core/toolCardModel';
+import { isCitableTurnRange } from '@socrates/core/turnEvidence';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
