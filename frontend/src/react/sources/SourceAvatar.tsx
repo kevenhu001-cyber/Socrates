@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { faviconUrlOf, monogramOf } from '@socrates/core';
+import { faviconUrlOf, monogramOf } from '@socrates/core/toolCardModel';
 
 /** A changed origin has an independent loading lifecycle. Returning to a
  * previous origin must not reuse an old load/error flag or briefly hide the

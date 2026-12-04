@@ -30,6 +30,10 @@
       "types": "./src/sse.ts",
       "import": "./src/sse.ts"
     },
+    "./toolCardModel": {
+      "types": "./src/toolCardModel.ts",
+      "import": "./src/toolCardModel.ts"
+    },
     "./toolRun": {
       "types": "./src/toolRun.ts",
       "import": "./src/toolRun.ts"
