@@ -28,11 +28,21 @@ backend. Do not enable the new flow on production before migration verification.
   Explicit logout signs out both sessions. This pilot has a bounded revocation
   lag; before retiring legacy auth, implement and verify Clerk session/deletion
   webhooks or direct session JWT validation on every protected request.
-- The static Vercel frontend currently has no working `/api/*` endpoint. Configure
-  an explicitly verified same-origin upstream/host and cookie policy before
-  enabling Clerk on that deployment; serving frontend files alone does not
-  make application authentication or chat functional. Set the Clerk production
-  domain and OAuth callbacks only after domain ownership is confirmed.
+- The production Vercel frontend domain is `https://socrates.topodrive.top`.
+  The checked-in Vercel rewrites forward only `/api/*` (including `/api/v2/*`)
+  to the existing Express/nginx origin `https://app.topodrive.top`. Keep the
+  old site in place. Before activation, verify the upstream is reachable and
+  has the new Clerk session endpoint deployed, and verify same-origin cookie,
+  CSRF, authenticated API and SSE behavior through Vercel. Cookies with
+  `Domain=.topodrive.top` cannot work on the default `*.vercel.app` hostname.
+- For the production pilot, set Express `CLERK_ISSUER=https://clerk.socrates.topodrive.top`,
+  `CLERK_ALLOWED_ORIGINS=https://socrates.topodrive.top` and add
+  `socrates.topodrive.top` to the existing `CORS_ALLOWED_HOSTS` list (do not
+  replace other authorized hosts). Provision the secret on the Express host,
+  not in Vite. Set the frontend publishable key only after the Clerk DNS/TLS
+  checks, server migration and backend smoke checks pass. Configure Google and
+  GitHub's production OAuth credentials separately; development shared
+  credentials do not work in production.
 - Production deployment remains **manual** (the existing Vercel Git deployment
   disable flags remain unchanged). Do not enable a development Clerk key on a
   public production domain. Roll back by removing the client publishable key and
