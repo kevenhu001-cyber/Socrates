@@ -1,7 +1,7 @@
 import { shellHost } from '../ui/shellHosts.ts';
 import { activateComposerSurface } from '../composer/controller.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { prefersReducedMotion } from '../ui/motion/index.ts';
+import { MOTION_EASING, prefersMinimalSurfaceMotion } from '../ui/motion/index.ts';
 import { closeDetailSurface } from '../react/detailSurface/controller.ts';
 import { CORE_VIEW_IDS, MAIN_PAGE_IDS } from './navigation.destinations.ts';
 import { dispatchUi, uiStore } from '../store/index.ts';
@@ -16,18 +16,15 @@ function animateSurfaceEntrance(host: HTMLElement, previousView?: string, reveal
   if (host.id === previousView) return;
   activeSurfaceEntrance?.animation.cancel();
   activeSurfaceEntrance = null;
-  const forcedColors =
-    typeof window !== 'undefined' && window.matchMedia?.('(forced-colors: active)').matches;
-  if (!reveal || prefersReducedMotion() || forcedColors || typeof host.animate !== 'function')
-    return;
+  if (!reveal || prefersMinimalSurfaceMotion() || typeof host.animate !== 'function') return;
   const style = getComputedStyle(host);
-  const time = style.getPropertyValue('--ui-duration-overlay').trim();
+  const time = style.getPropertyValue('--ui-duration-page').trim();
   const value = Number.parseFloat(time);
   const duration = Number.isFinite(value) ? value * (time.endsWith('ms') ? 1 : 1000) : 220;
-  const easing = style.getPropertyValue('--ui-ease-out').trim() || 'cubic-bezier(0.2, 0, 0, 1)';
+  const easing = style.getPropertyValue('--ui-ease-out').trim() || MOTION_EASING;
   const animation = host.animate(
     [
-      { opacity: 0, transform: 'translateY(4px)' },
+      { opacity: 0.84, transform: 'translateY(4px)' },
       { opacity: 1, transform: 'translateY(0px)' },
     ],
     { duration, easing },
@@ -155,9 +152,13 @@ export function activateMainView(viewId: string, doc?: Document | null) {
   applyWorkspaceClasses(currentDocument, viewId);
 
   toggleShareBtn(viewId);
-  // Keep the landing and chat composer geometry intact; reveal the content
-  // column when entering another surface. Same-session navigation is a no-op.
-  animateSurfaceEntrance(target, previousView, viewId !== 'topicSetup' && viewId !== 'chatView');
+  // Chat owns its composer geometry; Settings owns a single entrance on
+  // its content so opening it never stacks a second animation on the host.
+  animateSurfaceEntrance(
+    target,
+    previousView,
+    viewId !== 'topicSetup' && viewId !== 'chatView' && viewId !== 'settingsPage',
+  );
   return true;
 }
 

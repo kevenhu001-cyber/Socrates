@@ -40,7 +40,7 @@
   flex-direction: column;
   gap: 6px;
   opacity: 1;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
 .knowledge-panel.hidden {
   display: none;
@@ -91,7 +91,7 @@
   border-radius: var(--ui-radius-row);
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--sidebar-font-scale));
   color: var(--ui-text-tertiary);
-  transition: background 0.06s;
+  transition: background-color var(--ui-duration-micro) var(--ui-ease-out);
 }
 .teaching-plan-subtopic.current {
   background: color-mix(in srgb, var(--ui-ink) 8%, transparent);
@@ -189,7 +189,7 @@
 .teaching-plan-progress-fill {
   height: 100%;
   background: var(--ui-text-primary);
-  transition: width 0.25s ease-out;
+  transition: width var(--ui-duration-normal) var(--ui-ease-out);
 }
 .teaching-plan-progress-text {
   font-size: var(--ui-font-size-xxs);

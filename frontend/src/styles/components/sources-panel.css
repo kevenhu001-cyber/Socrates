@@ -237,7 +237,7 @@
     height: 100%;
     min-height: 0;
     border-inline-start: 1px solid var(--ui-border-default);
-    animation: sources-panel-enter var(--ui-duration-drawer, 280ms) var(--ui-ease-out) both;
+    animation: sources-panel-enter var(--ui-duration-drawer) var(--ui-ease-emphasis) both;
   }
   .sources-backdrop {
     display: none;
@@ -246,8 +246,8 @@
 
 @keyframes sources-panel-enter {
   from {
-    opacity: 0;
-    transform: translateX(24px);
+    opacity: 0.78;
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
@@ -275,7 +275,7 @@
     overflow: hidden;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
-    animation: sources-sheet-in var(--ui-duration-drawer, 280ms) var(--ui-ease-out) both;
+    animation: sources-sheet-in var(--ui-duration-drawer) var(--ui-ease-emphasis) both;
   }
   .sources-panel-inner {
     height: auto;

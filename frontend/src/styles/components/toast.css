@@ -22,16 +22,25 @@
   font-size: calc(var(--ui-font-size-base-small) * var(--app-font-scale, 1));
   line-height: 1.45;
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(6px);
   transition:
-    opacity 0.18s var(--ease-out),
-    transform 0.18s var(--ease-out);
+    opacity var(--ui-duration-exit) var(--ui-ease-exit),
+    transform var(--ui-duration-exit) var(--ui-ease-exit);
   pointer-events: none;
   word-break: break-word;
 }
 .msg-toast.visible {
   opacity: 1;
   transform: translateY(0);
+  transition-duration: var(--ui-duration-feedback);
+  transition-timing-function: var(--ui-ease-out);
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .msg-toast,
+  .msg-toast.visible {
+    transform: none;
+    transition: none;
+  }
 }
 .msg-toast-error {
   background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-bg-surface));

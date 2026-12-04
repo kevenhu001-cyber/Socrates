@@ -259,7 +259,7 @@
   max-height: min(720px, calc(100dvh - 32px));
   overflow: auto;
   padding: var(--ui-space-xl);
-  animation: workspaceDialogIn 0.18s var(--ease-out);
+  animation: workspaceDialogIn var(--ui-duration-overlay) var(--ui-ease-out);
 }
 @keyframes workspaceDialogIn {
   from {

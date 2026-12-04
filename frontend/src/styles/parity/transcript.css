@@ -606,7 +606,7 @@
    from near-transparent: at 0.25 the opening glyphs of a fast stream spent
    their first frames invisible and the text read as a flicker. */
 .tool-run-prose.is-live .stream-append-reveal {
-  animation: stream-append-reveal 90ms ease-out backwards;
+  animation: stream-append-reveal var(--ui-duration-transcript) var(--ui-ease-out) backwards;
 }
 
 /* Older runs have already revealed themselves and only need the opacity to
@@ -951,7 +951,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
    brief hold before the bubble settles. The send glide already supplies the
    motion, so the fade decelerates on the house ease-out curve. */
 .app-shell .msg.user[data-bubble-arriving] {
-  animation: msgUserIn var(--bubble-fade-duration, 220ms) var(--ui-ease-out) both;
+  animation: msgUserIn var(--bubble-fade-duration, var(--ui-duration-normal)) var(--ui-ease-out) both;
 }
 
 .app-shell .msg.assistant:not([data-stream-settled]) {
@@ -962,7 +962,8 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   animation: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .tool-run-prose.is-live .stream-append-reveal,
   .app-shell .msg.user[data-bubble-arriving],
   .app-shell .msg.assistant:not([data-stream-settled]) {
     animation: none;

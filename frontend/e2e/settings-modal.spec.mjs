@@ -1316,10 +1316,14 @@ test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ pag
   await expect(nav).toBeVisible();
   await expect(body).toBeHidden();
   await expect(nav).toHaveCSS('animation-name', 'ui-surface-enter');
+  await expect(nav).toHaveCSS('--ui-surface-enter-offset', '-6px');
   await nav.locator('[data-section="general"]').click();
   await expect(nav).toBeHidden();
   await expect(body).toBeVisible();
   await expect(body).toHaveCSS('animation-name', 'ui-surface-enter');
+  await expect(body).toHaveCSS('--ui-surface-enter-offset', '8px');
+  await expect(overlay.locator('.settings-pane:visible')).toHaveCSS('animation-name', 'none');
+  expect(await overlay.evaluate((host) => host.getAnimations().length)).toBe(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(body).toHaveCSS('animation-name', 'none');
   await expect(overlay.locator('#settingsMobileBack')).toBeVisible();

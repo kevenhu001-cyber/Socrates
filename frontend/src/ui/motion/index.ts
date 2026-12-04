@@ -97,6 +97,15 @@ export function prefersReducedMotion() {
   }
 }
 
+/* Decorative surface movement is also unnecessary in forced-colors mode.
+ * Keep this distinct from interaction-driven scrolling and keyboard tracking. */
+export function prefersMinimalSurfaceMotion(): boolean {
+  return (
+    prefersReducedMotion() ||
+    (typeof window !== 'undefined' && !!window.matchMedia?.('(forced-colors: active)').matches)
+  );
+}
+
 export function planMotionForUser(distance: number, opts?: MotionOptions) {
   const base = planMotion(distance, opts);
   if (prefersReducedMotion()) return { ...base, duration: 0, snap: true };

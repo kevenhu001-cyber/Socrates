@@ -392,7 +392,7 @@
   }
 }
 .viz[data-viz-state='loading'] .viz-loading {
-  animation: viz-skeleton-fadeout 800ms ease-out 0s 1 forwards;
+  animation: viz-skeleton-fadeout 800ms var(--ui-ease-out) 0s 1 forwards;
   overflow: hidden;
 }
 /* When JS flips state to ready, cancel the animation so the
@@ -474,7 +474,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  animation: vizModalIn 0.1s ease-out;
+  animation: vizModalIn var(--ui-duration-overlay) var(--ui-ease-out);
 }
 @keyframes vizModalIn {
   from {

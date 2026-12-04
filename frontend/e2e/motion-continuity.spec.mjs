@@ -102,3 +102,65 @@ for (const media of [{ reducedMotion: 'reduce' }, { forcedColors: 'active' }]) {
     await expect(page.locator('#libraryPanel')).toBeVisible();
   });
 }
+
+test('menus open down or up from their trigger and use a shorter exit', async ({ page }) => {
+  const motion = await page.evaluate(() => {
+    const root = document.getElementById('appShell');
+    const measure = (placement) => {
+      const menu = document.createElement('div');
+      menu.className = 'anchored-menu';
+      menu.dataset.anchoredMenu = '';
+      menu.dataset.placement = placement;
+      menu.dataset.startingStyle = '';
+      root.append(menu);
+      const start = getComputedStyle(menu);
+      const deltaY = new DOMMatrixReadOnly(start.transform).m42;
+      const open = parseFloat(start.transitionDuration) * 1000;
+      delete menu.dataset.startingStyle;
+      menu.dataset.endingStyle = '';
+      const exit = parseFloat(getComputedStyle(menu).transitionDuration) * 1000;
+      menu.remove();
+      return { deltaY, open, exit };
+    };
+    return { below: measure('below'), above: measure('above') };
+  });
+
+  expect(motion.below.deltaY).toBeLessThan(0);
+  expect(motion.above.deltaY).toBeGreaterThan(0);
+  expect(motion.below.open).toBeGreaterThan(motion.below.exit);
+  expect(motion.above.open).toBe(motion.below.open);
+});
+
+test('toast feedback is spatial by default and static with reduced motion', async ({ page }) => {
+  const read = () =>
+    page.evaluate(() => {
+      const toast = document.createElement('div');
+      toast.className = 'msg-toast';
+      document.body.append(toast);
+      const start = getComputedStyle(toast);
+      const transform = start.transform;
+      const exitDuration = parseFloat(start.transitionDuration);
+      toast.classList.add('visible');
+      const next = getComputedStyle(toast);
+      const entranceDuration = parseFloat(next.transitionDuration);
+      toast.remove();
+      return { transform, exitDuration, entranceDuration };
+    });
+  const motion = await read();
+  expect(motion.transform).not.toBe('none');
+  expect(motion.entranceDuration).toBeGreaterThan(motion.exitDuration);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect((await read()).transform).toBe('none');
+});
+
+test('the mounted welcome heading is revealed once and skips motion on request', async ({
+  page,
+}) => {
+  const hero = page.locator('.home-hero > div').filter({
+    has: page.getByRole('heading', { level: 1 }),
+  });
+  await expect(hero).toBeVisible();
+  await expect(hero).toHaveCSS('animation-name', 'ui-surface-enter');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(hero).toHaveCSS('animation-name', 'none');
+});
