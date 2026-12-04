@@ -210,3 +210,110 @@ test('an awaiting tool and answer playback have distinct activity phases', () =>
     undefined,
   );
 });
+
+test('waiting and deferred tools own the cue until public prose can take over', () => {
+  const message = { role: 'assistant', type: 'streaming' };
+  const waiting = deriveTurnPresentationState(message);
+  assert.equal(waiting.activityStatus.phase, 'waiting');
+  assert.equal(waiting.showCursor, false);
+  const prose = { ...message, rawText: 'Answer.' };
+  assert.equal(deriveTurnPresentationState(prose).showCursor, true);
+  const working = deriveTurnPresentationState(prose, {
+    activeTool: { id: 'deferred', name: 'web_search', status: 'running' },
+  });
+  assert.equal(working.activityStatus.phase, 'tool-running');
+  assert.equal(working.showCursor, false);
+});
+
+test('an inspected phone activity retains the disclosure and its rows through prose and completion', async () => {
+  const { JSDOM } = await import('jsdom');
+  const React = (await import('react')).default;
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'https://local.test/' });
+  Object.defineProperty(dom.window, 'innerWidth', { value: 390 });
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    Element: dom.window.Element,
+    React,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, globals);
+  const root = createRoot(document.getElementById('root'));
+  let resetBridgeCache;
+  try {
+    const gateway = await import('../src/react/legacy/gateway.ts');
+    resetBridgeCache = gateway.resetBridgeCache;
+    gateway.setLegacyActions({
+      render: {
+        renderAssistantHTML: (text) => '<p>' + text + '</p>',
+        renderAssistantProgressive: (text) => '<p>' + text + '</p>',
+      },
+      postRender: {},
+    });
+    const { AssistantTurn } = await import('../src/react/tool-run/AssistantTurn.tsx');
+    const calls = Array.from({ length: 4 }, (_, index) => ({
+      id: 'search-' + index,
+      name: 'web_search',
+      status: 'running',
+      input: { query: 'Source ' + index },
+      textOffset: 0,
+    }));
+    const render = (rawText, toolCalls, live) =>
+      act(() =>
+        root.render(
+          React.createElement(AssistantTurn, {
+            live,
+            message: { role: 'assistant', clientId: 'activity-test', rawText, toolCalls },
+          }),
+        ),
+      );
+    const header = () => document.querySelector('[data-testid="turn-activity-toggle"]');
+    const region = () => document.querySelector('[data-testid="turn-activity-body"]');
+    await render('', calls, true);
+    const toggle = header();
+    const body = region();
+    assert.ok(toggle && body);
+    assert.ok(body.hasAttribute('inert'));
+    await act(() => toggle.click());
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    const first = body.querySelector('[data-tcid="search-0"]');
+    assert.ok(first);
+    toggle.focus();
+    const completed = calls.map((call) => ({ ...call, status: 'completed' }));
+    await render('Public answer.', completed, true);
+    assert.equal(header(), toggle);
+    assert.equal(region(), body);
+    assert.equal(body.querySelector('[data-tcid="search-0"]'), first);
+    assert.equal(body.querySelectorAll('.rn-tool-row').length, 4);
+    assert.equal(document.querySelectorAll('.inline-live-tool').length, 0);
+    await render('Public answer.', completed, false);
+    assert.equal(header(), toggle);
+    assert.equal(document.activeElement, toggle);
+    assert.equal(body.querySelector('[data-tcid="search-0"]'), first);
+    assert.equal(body.querySelectorAll('.tool-run-group').length, 0);
+    await act(() => toggle.click());
+    assert.ok(body.hasAttribute('inert'));
+    assert.ok(body.classList.contains('collapsed'));
+    assert.equal(body.querySelector('[data-tcid="search-0"]'), first);
+    await act(() => toggle.click());
+    assert.equal(body.querySelector('[data-tcid="search-0"]'), first, 'reopen reverses in place');
+    await act(() => toggle.click());
+    await act(() => {
+      const end = new window.Event('transitionend', { bubbles: true });
+      Object.defineProperty(end, 'propertyName', { value: 'grid-template-rows' });
+      body.dispatchEvent(end);
+    });
+    assert.equal(body.querySelector('.rn-tool-row'), null);
+    assert.equal(region(), body);
+  } finally {
+    await act(() => root.unmount());
+    resetBridgeCache?.();
+    dom.window.close();
+    Object.assign(globalThis, previous);
+  }
+});

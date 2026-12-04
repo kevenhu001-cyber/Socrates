@@ -150,13 +150,6 @@
   border-radius: var(--ui-radius-2xl);
   max-width: 90%;
 }
-/* Attachment chip strip inside a user bubble. Sits
-   below the text body, same horizontal padding so it lines up. */
-.msg.assistant[data-stream-settled] .stream-cursor {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
 /* Fallback geometry for standalone and shared transcript hosts. */
 .msg-list {
   gap: 20px;

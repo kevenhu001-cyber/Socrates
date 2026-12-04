@@ -16,7 +16,9 @@ import { clearComposer } from '../composer/controller.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type { LoadedSession } from './loader.impl.ts';
-import { beginSessionLoadIntent } from './loadIntent';
+import { runSessionLoadIntent } from './loadIntent';
+import { showToast } from '../ui/toast';
+import { t } from '../i18n/index';
 
 export type { LoadedSession, ExamDataShape } from './loader.impl.ts';
 export type { ExamQuestion } from '../exam/types.ts';
@@ -93,17 +95,32 @@ export function setCurrentSessionId(id: string | null, silent?: boolean): void {
 
 /** Full server-backed session restore; loaded only when actually requested. */
 export function loadSession(id: string): Promise<void> {
-  const isCurrent = beginSessionLoadIntent();
-  return loadLoaderImpl().then(function (module) {
-    if (isCurrent()) return module.loadSession(id);
+  return runSessionLoadIntent(async (isCurrent) => {
+    try {
+      const module = await loadLoaderImpl();
+      if (isCurrent()) await module.loadSession(id);
+    } catch (error) {
+      // A click handler may not await the facade. Keep the old conversation
+      // usable and announce failures only for the latest invocation.
+      if (isCurrent()) {
+        reportSwallow(error, 'session/loader.loadSession');
+        showToast(
+          t('session.loadFailed').replace(
+            '{msg}',
+            error instanceof Error ? error.message : String(error),
+          ),
+          { variant: 'error' },
+        );
+      }
+    }
   });
 }
 
 /** Exam-session restore shares the same deferred restore runtime. */
 export function loadExamSession(session: LoadedSession): Promise<void> {
-  const isCurrent = beginSessionLoadIntent();
-  return loadLoaderImpl().then(function (module) {
-    if (isCurrent()) return module.loadExamSession(session, isCurrent);
+  return runSessionLoadIntent(async (isCurrent) => {
+    const module = await loadLoaderImpl();
+    if (isCurrent()) await module.loadExamSession(session, isCurrent);
   });
 }
 

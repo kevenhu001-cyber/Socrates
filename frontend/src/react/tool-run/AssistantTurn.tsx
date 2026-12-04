@@ -19,6 +19,7 @@ import {
 } from './toolRunModel.js';
 import { ToolRunDisclosureProvider } from './ToolRunDisclosure';
 import { TurnStatus } from './TurnStatus.js';
+import { StreamCursor } from './StreamCursor';
 import { TurnSegmentContent } from './TurnSegmentContent';
 import { ToolRunAttachments } from './ToolRunAttachments';
 import { preloadIntelligentUiBlock } from '../intelligent-ui/LazyIntelligentUiBlock';
@@ -37,19 +38,6 @@ export interface AssistantTurnProps {
   readOnly?: boolean;
   /** Paint public prose with the streaming renderer and split the live tail. */
   live?: boolean;
-}
-
-/* Keep the cursor mounted just long enough for the shared fast opacity fade.
- * The old 300 ms settle window overlapped the toolbar transition and made a
- * finished turn feel delayed even after all content was already present. */
-const STREAM_SETTLE_MS = 120;
-
-function StreamCursor({ state, settling }: { state?: string; settling?: boolean }) {
-  const stateClass = state === 'starved' ? ' is-starved' : '';
-  const settleClass = settling ? ' is-settling' : '';
-  /* The dot is drawn by CSS (::before); no glyph, so nothing leaks into
-     copied text or the accessible name. */
-  return <span className={'stream-cursor' + stateClass + settleClass} aria-hidden="true" />;
 }
 
 function lastTextIndex(segments: TurnSegment[]): number {
@@ -126,24 +114,6 @@ function hasAnswerText(segments: TurnSegment[], storedProse: string): boolean {
   );
 }
 
-function useStreamSettling(isLive: boolean): boolean {
-  const [isSettling, setIsSettling] = useState(false);
-  const wasLiveRef = useRef(isLive);
-  useEffect(() => {
-    const justSettled = wasLiveRef.current && !isLive;
-    wasLiveRef.current = isLive;
-    if (isLive) {
-      setIsSettling(false);
-      return;
-    }
-    if (!justSettled) return;
-    setIsSettling(true);
-    const timer = setTimeout(() => setIsSettling(false), STREAM_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [isLive]);
-  return isSettling;
-}
-
 function TurnSegmentsView({
   segments,
   message,
@@ -213,7 +183,6 @@ function TurnIndicators({
   messageId,
   readOnly,
   isLive,
-  isSettling,
   hasRunningRow,
   playbackState,
 }: {
@@ -222,18 +191,25 @@ function TurnIndicators({
   messageId: string;
   readOnly?: boolean;
   isLive: boolean;
-  isSettling: boolean;
   hasRunningRow: boolean;
   playbackState?: string;
 }): React.ReactElement {
   const showStatus = Boolean(status && ['error', 'stopped'].includes(status.phase));
-  const showCursor = presentation.showCursor || (isSettling && !status && !hasRunningRow);
   return (
     <>
       {showStatus && status ? (
         <TurnStatus status={status} messageId={messageId} readOnly={readOnly} />
       ) : null}
-      {showCursor ? <StreamCursor state={playbackState} settling={!isLive && isSettling} /> : null}
+      <StreamCursor
+        state={playbackState}
+        mode={
+          presentation.showCursor
+            ? 'visible'
+            : !isLive && !status && !hasRunningRow
+              ? 'exit'
+              : 'hidden'
+        }
+      />
     </>
   );
 }
@@ -272,7 +248,6 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
     if (preparingRichOutput) preloadIntelligentUiBlock();
   }, [preparingRichOutput]);
   const storedHtml = typeof html === 'string' ? html : '';
-  const isSettling = useStreamSettling(isLive);
 
   /* Tool-call states ride on the message snapshot (see above); the layout is
      pure, so it only needs recomputing when the row or its liveness flips. */
@@ -316,7 +291,11 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
     hasSettledTool,
     activeTool,
   });
-  const inlineProgress = phone && isLive && hasAnswerProse;
+  // An explicitly inspected timeline belongs to the reader. Do not move
+  // that disclosure out of the header when the first prose arrives on a
+  // phone, or regroup its focused rows when playback finishes.
+  const [inspectedLiveActivity, setInspectedLiveActivity] = useState(false);
+  const inlineProgress = phone && isLive && hasAnswerProse && !inspectedLiveActivity;
   const activeToolPlaced =
     inlineProgress &&
     activeTool !== undefined &&
@@ -343,6 +322,8 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
       activeTool={activeTool}
       calls={calls}
       statusOnly={inlineProgress}
+      groupSettledTools={!isLive && !inspectedLiveActivity}
+      onInspect={isLive ? () => setInspectedLiveActivity(true) : undefined}
       compactArchive={phone && !isLive}
     />
   );
@@ -378,7 +359,6 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           messageId={messageId}
           readOnly={readOnly}
           isLive={isLive}
-          isSettling={isSettling}
           hasRunningRow={hasRunningRow}
           playbackState={message._playbackState}
         />

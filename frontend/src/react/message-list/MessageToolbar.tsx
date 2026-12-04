@@ -320,7 +320,7 @@ function MessageToolbar({
         data-message-id={id}
         aria-hidden="true"
         inert
-        style={{ visibility: 'hidden' }}
+        style={{ visibility: 'hidden', opacity: 0 }}
       />
     );
   }
