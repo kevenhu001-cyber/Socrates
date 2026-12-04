@@ -43,7 +43,7 @@ for (const mobile of [false, true]) {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(toggle).toHaveAttribute('aria-controls', 'thoughtsPanel');
-    await expect(label).toHaveText('Thought for 6s');
+    await expect(label).toHaveText('Tool activity');
     await expect(toggle.locator('.activity-leading-glyph')).toBeVisible();
     await expect(toggle.getByTestId('tool-site-mark')).toHaveCount(0);
     await expect(page.locator(TURN.body)).toHaveCount(0);
@@ -65,7 +65,7 @@ for (const mobile of [false, true]) {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(panel).toBeVisible();
-    await expect(panel.locator(TURN.thoughtsTitle)).toHaveText('Thoughts');
+    await expect(panel.locator(TURN.thoughtsTitle)).toHaveText('Tool activity');
     await expect(toolRow(page, 'output-polish')).toBeVisible();
 
     if (mobile) {
@@ -79,24 +79,11 @@ for (const mobile of [false, true]) {
       await expect(page.locator('#appShell')).toHaveClass(/has-thoughts-open/);
     }
 
-    const timelineGeometry = await panel.locator(TURN.timeline).evaluate((node) => {
-      const summaryTitle = node.querySelector('.activity-summary-title').getBoundingClientRect();
-      const summaryDetail = node.querySelector('.thinking-step-summary').getBoundingClientRect();
-      const bullet = node.querySelector('.activity-step-bullet').getBoundingClientRect();
-      const glyph = node.querySelector('.activity-summary-step > svg').getBoundingClientRect();
-      const toolLabel = node.querySelector('.tool-run-label').getBoundingClientRect();
-      const connector = getComputedStyle(node.firstElementChild, '::after');
-      return {
-        labelOffset: Math.abs(summaryTitle.x - toolLabel.x),
-        detailOffset: Math.abs(summaryTitle.x - summaryDetail.x),
-        bulletAlign: Math.abs(bullet.x + bullet.width / 2 - (glyph.x + glyph.width / 2)),
-        connector: connector.borderInlineStartStyle,
-      };
-    });
-    expect(timelineGeometry.labelOffset).toBeLessThanOrEqual(2);
-    expect(timelineGeometry.detailOffset).toBeLessThanOrEqual(1);
-    expect(timelineGeometry.bulletAlign).toBeLessThanOrEqual(1.5);
-    expect(timelineGeometry.connector).toBe('none');
+    await expect(page.getByTestId('turn-public-summary')).toContainText(
+      'Compared the original sources and checked the result.',
+    );
+    await expect(panel).not.toContainText('Compared the original sources');
+
 
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -185,7 +172,8 @@ for (const mobile of [false, true]) {
     }
 
     const panel = await openActivity(page);
-    await expect(panel.locator(TURN.step).first()).toBeVisible();
+    await expect(page.getByTestId('turn-public-summary')).toContainText('整理今日 AI 圈热点新闻');
+    await expect(panel).not.toContainText('整理今日 AI 圈热点新闻');
     const liveRow = toolRow(page, 'reference-search');
     await expect(liveRow.locator(TURN.spinner)).toHaveCount(1);
 
@@ -225,7 +213,8 @@ for (const mobile of [false, true]) {
 
     await expect(wrapper).not.toHaveAttribute('data-live', 'true');
     await expect(caption).not.toHaveAttribute('role', 'status');
-    await expect(caption).toHaveText('思考了 6 秒');
+    await expect(caption).toHaveText('工具记录');
+    await expect(panel.locator('.thoughts-panel-duration')).toHaveText('思考了 6 秒');
     await expect(liveRow.locator(TURN.spinner)).toHaveCount(0);
     await expect(liveRow.getByTestId('activity-source-preview')).toHaveCount(0);
 

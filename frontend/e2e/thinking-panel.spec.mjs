@@ -108,7 +108,7 @@ async function startTurn(page, immediate = true) {
   return page.locator('.msg.assistant').last();
 }
 
-test('intent stays in the unified activity and completed observations do not duplicate the answer', async ({
+test('task intent is not a public reasoning summary or an expandable card', async ({
   page,
 }) => {
   const bubble = await startTurn(page);
@@ -123,25 +123,19 @@ test('intent stays in the unified activity and completed observations do not dup
       phase: 'initial',
     }),
   );
-  const toggle = bubble.locator(TURN.toggle);
-  await expect(toggle).toBeEnabled();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const panel = page.locator('#thoughtsPanel');
-  await expect(panel).toBeVisible();
-  await expect(panel.locator(TURN.stepTitle).first()).toHaveText('Task overview');
-  await expect(panel.locator('.thinking-step-summary')).toHaveText('Preparing the comparison.');
+  await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
+  await expect(bubble.getByTestId('turn-public-summary')).toHaveCount(0);
+  await expect(page.locator('#thoughtsPanel')).toBeHidden();
   await page.evaluate(() =>
     window.__pushThinkingFrame('', {
       choices: [{ delta: { reasoning_content: 'another private thought' } }],
     }),
   );
   await expect(bubble).not.toContainText('another private thought');
-  await expect(panel).not.toContainText('another private thought');
   await page.evaluate(() => window.__finishThinking());
   await expect(bubble).toContainText('The final answer.');
   /* Settled: no spinner, no live status role, no live surface. */
-  await expect(panel.locator(TURN.spinner)).toHaveCount(0);
+  await expect(bubble.locator(TURN.spinner)).toHaveCount(0);
   await expect(bubble.locator(`${TURN.label}[role="status"]`)).toHaveCount(0);
   await expect(bubble.locator(`${TURN.wrapper}[data-live="true"]`)).toHaveCount(0);
   await expect(bubble).not.toContainText('private');
@@ -353,7 +347,7 @@ test('parallel tools keep their order, DOM identity, and open details as later c
   await page.evaluate(() => window.__finishPlain());
 });
 
-test('a task preview keeps one quiet settled header on a plain answer', async ({ page }) => {
+test('a task preview is not shown as a settled reasoning summary', async ({ page }) => {
   const bubble = await startTurn(page, false);
   await page.evaluate(() =>
     window.__pushThinkingFrame('turn_summary', {
@@ -361,19 +355,13 @@ test('a task preview keeps one quiet settled header on a plain answer', async ({
       phase: 'initial',
     }),
   );
-  const panel = await openActivity(bubble);
-  await expect(panel.locator('.thinking-step-summary')).toHaveText('Preparing an answer.');
   await page.evaluate(() => window.__finishPlain());
   await expect(bubble).toContainText('A direct answer.');
-  /* The header is the turn's own line, so it stays when the run settles. */
-  await expect(bubble.locator(TURN.surface)).toHaveCount(1);
-  await expect(bubble.locator(TURN.label)).toHaveText('Thinking summary');
-  await expect(panel.locator('.thinking-step-summary')).toBeVisible();
+  await expect(bubble.getByTestId('turn-public-summary')).toHaveCount(0);
+  await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
 });
 
-test('a long public summary has a short disclosure title, without repeating the body', async ({
-  page,
-}) => {
+test('a long public summary wraps without a separate disclosure', async ({ page }) => {
   const bubble = await startTurn(page);
   const text =
     'Comparing the assumptions across the official specifications and independently checking the numerical results';
@@ -382,11 +370,10 @@ test('a long public summary has a short disclosure title, without repeating the 
       window.__pushThinkingFrame('turn_activity', { type: 'public_reasoning_summary', text }),
     text,
   );
-  const panel = await openActivity(bubble);
-  await expect(panel.locator(TURN.stepSummary)).toHaveText(text);
-  await expect(panel.locator(TURN.stepSummary)).toBeVisible();
-  await bubble.locator(TURN.toggle).click();
-  await expect(panel).toBeHidden();
+  await expect(bubble.getByTestId('turn-public-summary')).toHaveText(text);
+  await expect(bubble.getByTestId('turn-public-summary')).toBeVisible();
+  await expect(bubble.locator(TURN.toggle)).toHaveCount(0);
+  await expect(page.locator('#thoughtsPanel')).toBeHidden();
   await page.evaluate(() => window.__finishThinking());
 });
 

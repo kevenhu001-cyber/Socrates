@@ -76,7 +76,8 @@ test('public summaries and tool logs share one disclosure; results stay visible'
   await expect(page.locator('.msg-body')).not.toContainText(message.summary);
   await toggle.click();
   const panel = page.locator(TURN.thoughtsPanel);
-  await expect(panel.getByText('Checked the assumptions.')).toBeVisible();
+  await expect(page.getByTestId('turn-public-summary')).toContainText('Checked the assumptions.');
+  await expect(panel).not.toContainText('Checked the assumptions.');
   await expect(toolRow(page, 'ui')).toBeVisible();
   /* Tool activity uses a quieter type step than prose inside Thoughts. */
   const proseSize = await page

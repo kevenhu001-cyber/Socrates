@@ -418,6 +418,38 @@ describe('streamChatCompletion: happy path', () => {
 });
 
 describe('streamChatCompletion: reasoning_content', () => {
+  test('sends buffered public summary before the first answer chunk', async () => {
+    const delta = (value) => ({ choices: [{ delta: value }] });
+    const detail = (type, value) => delta({ reasoning_details: [{ type, ...value }] });
+    globalThis.fetch = mock.fn(async () =>
+      makeSseResponse([
+        delta({ reasoning_content: 'private trace' }),
+        detail('reasoning.text', { text: 'another trace', summary: 'not a public type' }),
+        detail('reasoning.encrypted', { data: 'opaque payload' }),
+        detail('reasoning.summary', { summary: 'Compared ' }),
+        detail('reasoning.summary', { summary: 'the sources.' }),
+        delta({ content: 'The final answer.' }),
+        sseDone(),
+      ]),
+    );
+    const events = [];
+    await streamChatCompletion(
+      { ...BASE_OPTS },
+      (text) => events.push(['answer', text]),
+      () => events.push(['done']),
+      (error) => { throw error; },
+      undefined,
+      undefined,
+      undefined,
+      (text) => events.push(['summary', text]),
+    );
+    assert.deepEqual(events, [
+      ['summary', 'Compared the sources.'],
+      ['answer', 'The final answer.'],
+      ['done'],
+    ]);
+  });
+
   test('routes DeepSeek-style reasoning_content to onReasoning', async () => {
     globalThis.fetch = mock.fn(async () =>
       makeSseResponse([

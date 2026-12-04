@@ -220,10 +220,18 @@
   }
 }
 
-/* ── Activity disclosure ────────────────────────────────────────────────
+/* ── Activity and public summary ────────────────────────────────────────────────
    Flush-left inline trigger in the transcript; opening reveals the external
-   Thoughts drawer (desktop) or bottom sheet (mobile). Neither summary steps
-   nor tool disclosures introduce nested cards or timeline rails. */
+   tool drawer (desktop) or sheet (mobile). Public summaries are plain
+   transcript text, never inside a disclosure or another surface. */
+.rn-turn-activity .turn-public-summary {
+  margin: 0 0 var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-line-height-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 :is(.rn-turn-activity, .thoughts-timeline) .thinking-step-summary {
   margin: 0;
   color: var(--ui-text-secondary);
@@ -300,7 +308,7 @@
   border-radius: var(--ui-radius-pill);
   background: currentColor;
 }
-.rn-turn-activity button.rn-turn-activity-toggle:has(.activity-waiting-dot) {
+.rn-turn-activity .rn-turn-activity-toggle:has(.activity-waiting-dot) {
   box-shadow: none;
 }
 
@@ -308,7 +316,7 @@
   visibility: hidden;
 }
 
-/* Flush-left borderless inline row matching the Grok trigger layout. */
+/* Flush-left activity, subordinate to the answer below. */
 .rn-turn-activity {
   --activity-step-height: var(--ui-control-sm);
   align-self: flex-start;

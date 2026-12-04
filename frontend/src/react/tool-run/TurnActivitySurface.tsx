@@ -31,7 +31,6 @@ export interface TurnActivitySurfaceProps {
   activityStartedAt?: number;
   statusLabel?: string;
   status?: TurnActivityStatus;
-  intentSummary?: string;
   answerStarted?: boolean;
   activeTool?: ToolCallRecord;
   calls: ReadonlyArray<ToolCallRecord>;
@@ -71,6 +70,9 @@ function activityLabel(
   if (props.isLive) {
     return props.statusLabel || props.status?.label || i18n('think.thinking', 'Thinking…');
   }
+  if (hasSummary && props.answerStarted && props.calls.some((call) => call.id && call.name)) {
+    return i18n('think.toolHistory', 'Tool activity');
+  }
   if (settledSeconds) {
     return tf('think.thoughtDuration', 'Thought for {sec}s', {
       sec: Math.max(1, Math.round(settledSeconds)),
@@ -83,7 +85,7 @@ function activityLabel(
   }
   if (latestTool) return toolRunView(latestTool).label;
   if (hasSummary) {
-    return latestStep?.title || i18n('think.reasoningSummary', 'Thinking summary');
+    return i18n('think.reasoningSummary', 'Thinking summary');
   }
   if (latestStep) return i18n('think.complete', 'Finished thinking');
   if (props.calls.length)
@@ -150,17 +152,15 @@ function useActivityTimeline(
         toolStarts.set(entry.toolCallId, entry.startedAt);
       }
     }
-    const reasoningSteps = steps.length
-      ? steps
-      : (activities || [])
-          .filter((entry) => entry.kind === 'reasoning')
-          .map((entry) => ({
-            id: entry.id,
-            title: entry.phase === 'done' ? reasoningDone : reasoningLabel,
-            summary: '',
-            phase: entry.phase,
-            startedAt: entry.startedAt,
-          }));
+    const reasoningSteps = (activities || [])
+      .filter((entry) => entry.kind === 'reasoning')
+      .map((entry) => ({
+        id: entry.id,
+        title: entry.phase === 'done' ? reasoningDone : reasoningLabel,
+        summary: '',
+        phase: entry.phase,
+        startedAt: entry.startedAt,
+      }));
     return activityTimeline(
       reasoningSteps,
       calls
@@ -171,7 +171,7 @@ function useActivityTimeline(
           item: call,
         })),
     );
-  }, [steps, calls, activities, reasoningLabel, reasoningDone]);
+  }, [calls, activities, reasoningLabel, reasoningDone]);
   return { steps, timeline };
 }
 
@@ -239,19 +239,15 @@ function useThoughtsSync(
   useEffect(() => () => closeThoughtsIfKey(entryKey), [entryKey]);
 }
 
-/** One stable borderless activity trigger per assistant turn; opening reveals the
- * external Thoughts drawer (desktop) or sheet (mobile). */
+/** The public summary is part of the transcript. Only tool history opens a panel. */
 export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   const { activities, calls, activeTool, status, messageId } = props;
   const id = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const intentRef = useRef('');
   useLocaleRefresh();
-  if (props.intentSummary?.trim()) intentRef.current = props.intentSummary.trim();
-  const intent = intentRef.current;
   const { steps, timeline } = useActivityTimeline(activities, calls, props.publicSummary);
-  const hasSummary = steps.length > 0 || Boolean(intent);
-  const expandable = timeline.length > 0 || Boolean(intent);
+  const summary = steps[steps.length - 1];
+  const expandable = calls.some((call) => call.id && call.name);
   const latestEntry = timeline[timeline.length - 1];
   const latestStep = latestEntry?.kind === 'step' ? latestEntry.step : undefined;
   const latestTool =
@@ -264,9 +260,9 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     live && (status?.phase === 'tool-running' || status?.phase === 'tool-awaiting');
   const headerTool = live ? (liveToolPhase ? activeTool : undefined) : latestTool;
   const working = live && status?.phase !== 'answering' && status?.phase !== 'tool-awaiting';
-  const waiting = working && status?.phase === 'waiting' && !expandable;
+  const waiting = working && status?.phase === 'waiting' && !summary && !expandable;
   const showLoadingFeedback = useLoadingFeedbackDelay(live);
-  const quiet = working && !expandable && !liveToolPhase && !showLoadingFeedback;
+  const quiet = working && !summary && !expandable && !liveToolPhase && !showLoadingFeedback;
   const startedAt =
     status?.phase === 'tool-running' ? runStartedAt(activeTool) : props.activityStartedAt || 0;
   const elapsedMs = useElapsed(startedAt, working);
@@ -276,7 +272,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     settledSeconds,
     working,
     headerTool,
-    hasSummary,
+    Boolean(summary),
     latestStep,
     latestTool,
   );
@@ -292,7 +288,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     working && elapsedSec
       ? tf('think.rn.elapsed', '{sec}s', { sec: Math.max(1, Math.round(elapsedSec)) })
       : undefined;
-  const panelTitle = i18n('think.thoughtsTitle', 'Thoughts');
+  const panelTitle = i18n('think.toolHistory', 'Tool activity');
   const panelDurationLabel =
     !live && settledSeconds > 0
       ? tf('think.thoughtDuration', 'Thought for {sec}s', {
@@ -300,13 +296,9 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         })
       : durationLabel;
 
-  const overviewTitle = i18n('think.taskOverview', 'Task overview');
   const history = useMemo(
     () => (
       <>
-        {intent ? (
-          <SummaryStep step={{ id: 'intent', title: overviewTitle, summary: intent }} />
-        ) : null}
         {timeline.flatMap((entry) =>
           entry.kind === 'step'
             ? [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />]
@@ -314,7 +306,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         )}
       </>
     ),
-    [intent, timeline, live, overviewTitle],
+    [timeline, live],
   );
   const timelineContent = useMemo(
     () => (
@@ -337,7 +329,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
 
   useThoughtsSync(open, entryKey, panelTitle, panelDurationLabel, timelineContent);
 
-  if (!live && !expandable && !settledSeconds) return null;
+  if (!live && !expandable && !summary && !settledSeconds) return null;
 
   return (
     <div
@@ -390,6 +382,13 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           }}
           bodyId="thoughtsPanel"
         />
+        {summary ? (
+          <p className="turn-public-summary" data-testid="turn-public-summary">
+            {summary.title ? <MathText text={summary.title} /> : null}
+            {summary.title && summary.summary ? <br /> : null}
+            {summary.summary ? <MathText text={summary.summary} /> : null}
+          </p>
+        ) : null}
       </WebUiTheme>
     </div>
   );

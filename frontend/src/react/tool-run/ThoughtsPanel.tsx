@@ -23,7 +23,7 @@ function ensureThoughtsHost(): { host: HTMLElement; backdrop: HTMLElement } | nu
     host = document.createElement('aside');
     host.className = 'thoughts-panel hidden';
     host.id = 'thoughtsPanel';
-    host.setAttribute('aria-label', i18n('think.thoughtsTitle', 'Thoughts'));
+    host.setAttribute('aria-label', i18n('think.toolHistory', 'Tool activity'));
     parent.appendChild(host);
   }
   if (!backdrop) {

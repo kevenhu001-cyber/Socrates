@@ -313,7 +313,6 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           activityStartedAt={presentation.activityStartedAt}
           reasoningDurationSec={presentation.reasoningDurationSec}
           statusLabel={presentation.activityLabel}
-          intentSummary={presentation.intentSummary}
           answerStarted={hasAnswerProse}
           activeTool={activeTool}
           calls={calls}
