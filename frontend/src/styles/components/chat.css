@@ -691,6 +691,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   }
   .app-shell .msg-toolbar-feedback {
     gap: var(--ui-space-xxs);
+    flex: none;
   }
   /* The sizing is scoped to the visible rail: the same class is also used by
      the hidden context-menu trigger (`.msg-context-actions`), whose inline
@@ -802,12 +803,9 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .msg-branch-switcher {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: var(--ui-space-xxs);
-  margin-right: var(--ui-space-xs);
-  padding: 2px 4px;
-  border-radius: var(--ui-radius-pill);
-  background: color-mix(in srgb, var(--ui-bg-hover-ghost) 60%, transparent);
-  border: 1px solid var(--ui-border-subtle);
+  margin-inline-end: var(--ui-space-xs);
   color: var(--ui-text-secondary);
   font-family: var(--font-sans);
   font-size: var(--ui-font-size-xs);
@@ -819,13 +817,13 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--ui-control-badge);
-  height: var(--ui-control-badge);
-  min-width: var(--ui-control-badge);
-  min-height: var(--ui-control-badge);
+  width: var(--ui-control-sm);
+  height: var(--ui-control-sm);
+  min-width: var(--ui-control-sm);
+  min-height: var(--ui-control-sm);
   padding: 0;
   border: 0;
-  border-radius: var(--ui-radius-circle, 50%);
+  border-radius: var(--ui-radius-control);
   background: transparent;
   color: var(--ui-text-secondary);
   cursor: pointer;
@@ -851,7 +849,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 }
 
 .msg-branch-counter {
-  padding: 0 4px;
+  min-inline-size: 3ch;
+  text-align: center;
   font-weight: var(--ui-font-weight-medium);
   color: var(--ui-text-secondary);
   white-space: nowrap;

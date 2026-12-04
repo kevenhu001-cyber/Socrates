@@ -1,6 +1,7 @@
 import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
+import { prepareChatWorkbench } from './_chat-workbench.mjs';
 
 async function seedTranscript(page) {
   await mockAuthedApp(page);
@@ -131,3 +132,43 @@ for (const touch of [false, true]) {
     });
   });
 }
+
+// A version switcher and the action rail share the same control-size rung.
+test('branch navigation fits the touch toolbar without clipping its controls', async ({ page }) => {
+  await prepareChatWorkbench(page, {
+    viewport: { width: 390, height: 844 },
+    messages: [
+      { clientId: 'branch-user', role: 'user', rawText: 'Try another version.' },
+      {
+        clientId: 'branch-answer',
+        role: 'assistant',
+        rawText: 'Second version.',
+        branchInfo: {
+          currentIndex: 1,
+          variants: [
+            { clientId: 'branch-first', role: 'assistant', rawText: 'First version.' },
+            { clientId: 'branch-answer', role: 'assistant', rawText: 'Second version.' },
+          ],
+        },
+      },
+    ],
+  });
+  const toolbar = page.locator('.msg.assistant .msg-toolbar').last();
+  const switcher = toolbar.getByRole('group', { name: 'Message versions' });
+  await expect(switcher).toBeVisible();
+  await expect(switcher.locator('.msg-branch-counter')).toHaveText('2 / 2');
+  const geometry = await switcher.evaluate((group) => {
+    const rail = group.closest('.msg-toolbar').getBoundingClientRect();
+    const controls = [...group.querySelectorAll('button')].map((button) => {
+      const rect = button.getBoundingClientRect();
+      return { height: rect.height, top: rect.top - rail.top, bottom: rail.bottom - rect.bottom };
+    });
+    return { groupHeight: group.getBoundingClientRect().height, railHeight: rail.height, controls };
+  });
+  expect(geometry.groupHeight).toBeLessThanOrEqual(geometry.railHeight + 1);
+  for (const button of geometry.controls) {
+    expect(button.height).toBeCloseTo(44, 0);
+    expect(button.top).toBeGreaterThanOrEqual(-1);
+    expect(button.bottom).toBeGreaterThanOrEqual(-1);
+  }
+});
