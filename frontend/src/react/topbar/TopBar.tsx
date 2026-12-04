@@ -40,6 +40,7 @@ import { getActiveSocraticStage, stageName, SOCRATIC_STAGES } from '../../tutor/
 import { useConversationActive } from './useConversationActive.ts';
 import { useTopbarState } from './topbarStore.ts';
 import { DeferredMenu } from '../menu/DeferredMenu';
+import { SessionLoadIndicator } from './SessionLoadIndicator';
 
 /**
  * TopBar — the header chrome. RN-7: the controls are the shared React
@@ -503,6 +504,7 @@ export function TopBar() {
       <ModeSwitch phone={phone} conversationActive={conversationActive} />
       <ConversationTitle phone={phone} conversationActive={conversationActive} />
       <TopBarRight phone={phone} conversationActive={conversationActive} />
+      <SessionLoadIndicator />
     </>
   );
 }

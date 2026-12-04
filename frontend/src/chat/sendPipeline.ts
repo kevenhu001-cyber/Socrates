@@ -15,6 +15,7 @@ import { enqueuePrompt } from './promptQueue.ts';
 import { clearComposer } from '../composer/controller.ts';
 import { resetAttachments } from '../attachments/index.ts';
 import { renderAttachmentChips } from '../attachments/render.ts';
+import { cancelSessionLoadIntent, hasPendingSessionLoadIntent } from '../session/loadIntent';
 
 /* RN-14: a question the learner typed joins the question chain ("You
    asked"). Loaded lazily so the send path's first frame stays as it was. */
@@ -63,6 +64,7 @@ export async function submitChatMessage(
   if (shouldQueueChatSend() && !sendOptions.bypassQueue) {
     const input = captureSendInput(textOverride);
     if (!input || !input.text.trim()) return;
+    if (hasPendingSessionLoadIntent()) cancelSessionLoadIntent();
     const currentSessionId = (sessionStore.getState().currentSessionId as string) || null;
     enqueuePrompt({ text: input.text, sessionId: currentSessionId });
     if (input.isComposerSubmit) {
@@ -84,6 +86,9 @@ export async function submitChatMessage(
 
   const input = captureSendInput(textOverride);
   if (!input) return;
+  // A deliberate send from the still-visible conversation is a new user
+  // intent. Automatic queue drains must not cancel a newer navigation.
+  if (!sendOptions.bypassQueue && hasPendingSessionLoadIntent()) cancelSessionLoadIntent();
 
   const committed = commitSendInput(input, sendOptions);
   if (input.isComposerSubmit && !sendOptions.origin) noteTypedQuestion(input.text);
