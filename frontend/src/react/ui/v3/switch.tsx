@@ -7,5 +7,5 @@ import {
 export type SwitchProps = AppsSdkSwitchProps & AriaAttributes;
 
 export function Switch(props: SwitchProps) {
-  return <AppsSdkSwitch {...props} />;
+  return <AppsSdkSwitch data-slot="switch" {...props} />;
 }

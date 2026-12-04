@@ -61,3 +61,29 @@ OpenAI 官方 [Apps SDK UI](https://github.com/openai/apps-sdk-ui) 与 [公开 U
 4. 变更共享视觉契约时，同步更新本文、相关参考与适用守卫；只改变单一表面时记录其范围，避免把局部选择写成全局规则。
 
 现有自动守卫包括 CSS cascade 与债务、surface ownership、mobile CSS、背景阶梯、焦点环、控件尺寸、字重和中文标点字体；完整列表与当前验证规则见 [AGENTS.md](../../AGENTS.md)。守卫能限制漂移，但不能替代视觉检查与交互审查。
+
+
+## 公开设计系统对照与组件收敛清单
+
+参考：[OpenAI 插件 UI 指南](https://developers.openai.com/plugins/concepts/ui-guidelines)、[Apps SDK UI](https://github.com/openai/apps-sdk-ui)、[通过 MCP 提供 UI](https://developers.openai.com/plugins/build/chatgpt-ui)。这些是 ChatGPT 内嵌应用的公开契约，不能替代 ChatGPT 私有主界面规范。Socrates 提取可复用的视觉、交互和无障碍原则，保留自身品牌、中文排版、Philosophy 主题和工程结构。
+
+本轮源码审查确认已有 SDK 组件接入，但 SDK 在 `body[data-theme]` 再声明一套语义变量，会令 SDK 组件和原有 CSS 在相同设置页使用不同表面、文字、状态色、字号、焦点及边框。统一桥接归属于 `themes.css`，在根和 body 两处将 SDK 角色映射到产品令牌，不引入第二套颜色。直接采用 SDK 已实现的可访问控件；保留原生文件/日期/选择控件和错误恢复组件的浏览器语义；不为了统一外观改变移动键盘或虚拟列表所有权。
+
+| 组件族 | 当前代码入口 / 共享基础 | 本轮处理及后续验收要求 |
+| --- | --- | --- |
+| 主、次、轮廓、幽灵、危险、图标按钮 | `react/ui/v3/button.tsx`、`react/ui/Button.tsx` | SDK 调色板、32/36/40/44 尺寸映射、加载态和忙碌状态已统一；小图标保持紧凑档，图标按钮须有可访问名称。 |
+| 输入框、多行输入、搜索、选择框 | `react/ui/v3/{input,textarea,native-select}.tsx`、`PageSearchField`、`PreferenceSelect` | SDK 边框、占位符、字体、焦点色接入令牌；错误状态同步真实字段；搜索保留单一边框。验收长标签、自动填充、窄屏与键盘。 |
+| Checkbox、Switch、Radio、Slider、分段控件 | `react/ui/v3`、`PageTabs`、`react/settings`、`react/intelligent-ui` | 已统一 SDK 色彩角色、分段背景和开关状态；本地语义控件继续走原生键盘行为；验收选中、禁用、焦点、指针和键盘操作。 |
+| 菜单、模型选择、popover、tooltip | `react/menu`、`react/composer`、`react/topbar`、`styles/components/menu.css` | SDK 菜单圆角/间距/颜色与自有表面共享令牌；保留锚点定位和关闭时焦点归还。避免在业务页写第二套容器皮肤。 |
+| Dialog、Drawer、确认、详情 | `react/dialog`、`react/confirm`、`react/detailSurface`、`styles/polish/motion.css` | 复用语义色与动效时间；保留小屏抽屉、焦点约束和安全区，不复制另一产品的对话框布局。 |
+| Badge、静态标签、Avatar、Indicator | `react/ui/v3/badge.tsx`、`packages/ui/src/primitives`、SDK | 状态颜色来自语义角色；图标采用一致尺寸；状态不可仅靠颜色传递，非交互标签不做按钮。 |
+| 卡片、按压卡片、学习卡和列表项 | `SectionCard`、`UiCard`、`UiPressableCard`、`react/pages` | 共享交互卡和按钮采用颜色过渡，不缩放内容；禁用真实阻止点击；复核各业务卡片避免无意义套框。 |
+| 空状态、错误态、加载、Toast | `PageEmptyState`、`PageStatus`、`PageLoadingState`、`styles/components/toast.css` | SDK 空态使用同一文字梯级；错误恢复保持独立可加载；短等待不闪烁，长等待只保留一个活动反馈。 |
+| 侧边栏、页头、账户与导航 | `packages/ui/src/shell`、`parity/{sidebar,topbar}.css`、`page-kit.css` | 保留自有页面结构；中性层次、图标和焦点由共享令牌管理。验收折叠、滚动长标题、小屏抽屉及账户菜单。 |
+| Composer、附件、语音和发送 | `packages/ui/src/composer`、`react/composer-input`、`parity/composer-unified.css` | 不改已确认的输入框布局；按共享控制状态/动效审查附件、发送、停止、录音；键盘避让优先于装饰性动画。 |
+| 对话、Markdown、代码、公式、图片 | `react/message-list`、`react/render`、`parity/transcript.css` | 内容优先，保留语义标题和代码边界；自动跟随已在前一轮处理。验收多行代码、长公式、来源图标、正文图片和阅读位置。 |
+| 思考、工具执行、来源面板、可视化 | `react/tool-run`、`react/sources`、`styles/features/thinking-activity.css`、`react/intelligent-ui` | 使用真实活动状态；默认收敛公开摘要与结果；只有内容本身需要时使用卡片或独立面板。验收折叠、错误、长内容和动效。 |
+| 登录、设置、Library、Projects、Plugins、Scheduled | `react/auth`、`react/settings`、`react/pages`、`react/ui/page` | 页面继承同一基础组件状态，不强行将移动和桌面密度合并；保留不同主题和实际产品功能。 |
+| 考试、学习、知识图谱、创作工作区 | `packages/ui/src/{exam,learn,study}`、`react/creation` | 复用共享按钮、卡片、文字和语义状态；专业编辑和数据可视化保留其必要交互，不声称已有同类 ChatGPT 组件。 |
+
+**验收方式：** 表中每个组件族必须覆盖浅色、深色、Philosophy 主题、窄屏、长中文文本、字号调整、键盘焦点、禁用和减少动效（按组件适用性）。本轮完成令牌与共享组件源码改造，浏览器像素验收是独立步骤；不得将源码对照等同于视觉验证。

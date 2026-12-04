@@ -25,8 +25,19 @@ export function Textarea({
   maxRows,
   ...props
 }: TextareaProps) {
+  const invalidState =
+    invalid ?? (props['aria-invalid'] === true || props['aria-invalid'] === 'true');
+  const ariaInvalid = invalidState ? true : props['aria-invalid'];
   if (variant === 'plain') {
-    return <textarea className={className} ref={ref} {...props} />;
+    return (
+      <textarea
+        data-slot="textarea"
+        className={className}
+        ref={ref}
+        {...props}
+        aria-invalid={ariaInvalid}
+      />
+    );
   }
   return (
     <AppsSdkTextarea
@@ -34,11 +45,13 @@ export function Textarea({
       size={size}
       className={cn('ui-input-frame', className)}
       gutterSize={gutterSize}
-      invalid={invalid ?? (props['aria-invalid'] === true || props['aria-invalid'] === 'true')}
+      invalid={invalidState}
       autoResize={autoResize}
       maxRows={maxRows}
       ref={ref}
       {...props}
+      data-slot="textarea"
+      aria-invalid={ariaInvalid}
     />
   );
 }

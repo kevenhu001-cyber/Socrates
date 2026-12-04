@@ -75,8 +75,8 @@
   }
 }
 
-/* The v3 `touch` semantic maps to the SDK's 40px xl rung; the app's touch
-   contract is 44px. Keep the SDK paint and raise the target here. */
+/* The touch variant uses the SDK's full 44px rung; keep the minimum when
+   a surface overrides the button's painted height. */
 [data-ui-size='touch'] {
   min-height: var(--ui-control-touch);
 }
