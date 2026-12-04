@@ -88,12 +88,17 @@ Rust artifact is missing.
 
 In Vercel's **Production** environment only, set these secrets:
 - `DATABASE_URL`: obtain the exact session pooler connection string (port 5432)
-  from Supabase's Connect panel. Use TLS certificate verification and the supplied
-  CA if required. Direct IPv6 connections need IPv6-capable runtime networking.
+  from Supabase's Connect panel. Append `?sslmode=verify-full&sslrootcert=ops/certs/supabase-prod-ca-2021.crt`
+  (use `&` instead of `?` if the URL already has query parameters). The public
+  Supabase Root 2021 CA is bundled in the Vercel Function for verified TLS. Direct IPv6 connections need IPv6-capable runtime networking.
   Do not copy a transaction-pooler URL or use frontend/VITE_ database credentials.
   The cloud project is already initialized; do not run the bootstrap again.
 - `CLERK_SECRET_KEY`: production key from the Socrates Clerk dashboard.
 - `SESSION_SECRET`: persistent cryptographically random encryption key.
+
+Set Vercel Node.js 24 and `NODE_OPTIONS=--experimental-require-module` so the
+server can load jsdom's ESM-only transitive dependencies. The standalone runtime
+continues to use its existing settings.
 
 Other settings: `SOCRATES_RUNTIME=vercel`, `VITE_SOCRATES_RUNTIME=vercel`,
 `APP_URL=https://socrates.topodrive.top`, and the previously described Clerk
