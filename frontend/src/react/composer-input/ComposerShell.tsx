@@ -230,7 +230,6 @@ function buildComposerControls(opts: {
       timerLabel: opts.voiceTimerLabel,
       showTimer: !opts.phone,
       disabled: opts.voiceUnavailable !== null,
-      emphasized: opts.quietEmptyLanding && opts.voicePhase === 'idle',
       onPress: opts.onVoiceToggle,
     },
     primary: {
@@ -317,6 +316,9 @@ export function ComposerShell({
      control and cannot submit a half-transcribed turn. */
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);
   const primaryEnabled = streaming || canSend;
+  const quietMobileHome =
+    phone && surface !== 'chat' && !focused && !hasDraft &&
+    attachments.length === 0 && !streaming && !voiceActive;
   const { primaryLabel, toolsLabel } = controlLabels(streaming);
   const appMode = useSyncExternalStore(subscribeAppMode, getAppMode, () => 'chat');
   const composerLabel =
@@ -383,6 +385,7 @@ export function ComposerShell({
           on a viewport change. Shared controls retain their real behavior. */}
       <WebUiTheme>
         <WebComposerFrame
+          quietMobileHome={quietMobileHome}
           focused={focused}
           expanded={expanded}
           compact={phone}
@@ -427,7 +430,7 @@ export function ComposerShell({
               handlePrimaryClick,
               onVoiceToggle,
             }),
-            effort: effortControl,
+            effort: quietMobileHome ? undefined : effortControl,
           }}
         />
       </WebUiTheme>

@@ -38,6 +38,9 @@ for (const [label, model, viewport, lang] of [
     await waitForAppShell(page);
     const openEffort = async () => {
       const pop = page.locator('.chat-config-pop');
+      if (label !== 'desktop' && !(await page.locator('#effortTrigger').isVisible())) {
+        await page.locator('.rich-composer-editor').focus();
+      }
       await page.locator(label === 'desktop' ? '#topModelSwitcher' : '#effortTrigger').click();
       if (label === 'desktop') {
         await pop

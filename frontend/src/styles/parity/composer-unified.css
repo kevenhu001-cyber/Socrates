@@ -586,3 +586,24 @@
     flex: 1 1 auto;
   }
 }
+
+/* The idle phone home is a single capsule. Real work keeps the normal
+   two-row editor so attachments, selected tools and dictation have room. */
+@media (max-width: 768px) {
+  .app-shell .topic-setup .composer-shell [data-composer-frame][data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner)) {
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-home-surface, var(--ui-bg-panel));
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner))::before {
+    border-color: var(--ui-border-subtle);
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner)) [data-composer-slot='inline'] {
+    grid-template-areas: 'tools editor trailing';
+    align-items: center;
+    gap: var(--ui-step-50);
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner))
+    .rich-composer-editor p.is-editor-empty:first-child::before {
+    text-align: center;
+  }
+}

@@ -39,6 +39,9 @@ import {
 import { getActiveSocraticStage, stageName, SOCRATIC_STAGES } from '../../tutor/socraticStages.ts';
 import { useConversationActive } from './useConversationActive.ts';
 import { useTopbarState } from './topbarStore.ts';
+import { useVoiceInputStore } from '../../composer/voiceInput.store';
+import { voiceInputUnavailableReason } from '../../composer/voiceInputAvailability';
+import { toggleSpeechInput } from '../../composer/voiceInput';
 import { DeferredMenu } from '../menu/DeferredMenu';
 
 /**
@@ -139,7 +142,8 @@ function SidebarToggle() {
       style={{ display: isMobile ? (isOpen ? 'none' : undefined) : 'none' }}
       onClick={() => toggleSidebar()}
     >
-      <Icon name="panel" size={20} />
+      <Icon name="panel" className="sidebar-standard-glyph" size={20} />
+      <Icon name="menuCompact" className="mobile-home-menu-glyph" size={24} />
       <span className="mobile-sidebar-status" aria-hidden="true" />
     </Button>
   );
@@ -455,6 +459,27 @@ function PhoneConversationMenu({ sharedView }: { sharedView: boolean }) {
   );
 }
 
+function HomeDictationAction() {
+  const phase = useVoiceInputStore((state) => state.phase);
+  const reason = voiceInputUnavailableReason();
+  const label = reason === 'unsupported'
+    ? t('voice.unsupported', 'Voice input is not supported in this browser.')
+    : reason === 'https'
+      ? t('voice.requiresHttps', 'Voice input requires HTTPS')
+      : phase === 'processing'
+        ? t('voice.processing', 'Processing voice input…')
+        : phase === 'idle'
+          ? t('chrome.voiceInput', 'Voice input')
+          : t('voice.stop', 'Stop voice input');
+  return (
+    <Button type="button" variant="ghost" className="mobile-home-voice" aria-label={label}
+      title={label} aria-pressed={phase !== 'idle'} disabled={reason !== null || phase === 'processing'}
+      onClick={() => toggleSpeechInput('topic')}>
+      <Icon name="audioWaves" size={24} />
+    </Button>
+  );
+}
+
 function TopBarRight({
   phone,
   conversationActive,
@@ -466,7 +491,8 @@ function TopBarRight({
   return (
     <div className="top-bar-right">
       <WebUiTheme>
-        <IncognitoAction visible={!conversationActive && !sharedView} touch={phone} />
+        <IncognitoAction visible={!phone && !conversationActive && !sharedView} touch={phone} />
+        {phone && !conversationActive && !sharedView ? <HomeDictationAction /> : null}
         {phone && conversationActions ? <PhoneConversationMenu sharedView={sharedView} /> : null}
         <TopBarAction
           id="findBtn"

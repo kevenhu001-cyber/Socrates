@@ -530,6 +530,11 @@ export const en = {
   'topic.model': 'Model',
   'topic.extensions': 'Extensions',
   /* ChatGPT-style main page (2026-07-20) */
+  'home.morning': 'Good morning',
+  'home.afternoon': 'Good afternoon',
+  'home.evening': 'Good evening',
+  'home.help': 'What can I help you with?',
+  'home.navigation': 'Home navigation',
   'greeting.chat': "What's the plan for today?",
   'greeting.tutor': "Let's explore.",
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
