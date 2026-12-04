@@ -364,7 +364,7 @@ test('Document upload (PDF) produces a fileId pointer chip', async ({ page }) =>
 
 /* P_composer-attachment-layout — the row starts at the sheet's content edge,
    level with the tools control, and keeps two fixed preview shapes: a 64×64
-   image tile and a 240×64 document card. The row used to mirror the inline
+   image tile and a 144px-wide document preview. The row used to mirror the inline
    editor's tools-column inset, so the first card floated ~42px inside the
    sheet. The image tile once inherited a 56px flex basis from the parity
    layer, so it rendered 56×64. */
@@ -401,8 +401,10 @@ test('Composer attachment previews start level with the tools control and keep t
   expect(fileBox).not.toBeNull();
   expect(Math.round(imageBox.width)).toBe(64);
   expect(Math.round(imageBox.height)).toBe(64);
-  expect(Math.round(fileBox.width)).toBe(240);
-  expect(Math.round(fileBox.height)).toBe(64);
+  expect(Math.round(fileBox.width)).toBe(144);
+  expect(Math.round(fileBox.height)).toBe(156);
+  const pageBox = await chips.nth(1).locator('.file-card-preview').boundingBox();
+  expect(Math.round(pageBox.height)).toBe(112);
 
   /* The strip no longer mirrors the editor's tools-column inset: it starts
      at the sheet content edge with the same 8px rhythm as the tools control

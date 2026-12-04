@@ -13,7 +13,11 @@ test('preference Select supports keyboard selection and Escape closes only the t
   const settings = page.locator('#settingsPage');
   const search = settings.getByRole('searchbox');
   await search.focus();
-  await expect(search).not.toHaveCSS('box-shadow', 'none');
+  await expect(search).toBeFocused();
+  await expect(settings.locator('.settings-search .ui-page-search')).not.toHaveCSS(
+    'box-shadow',
+    'none',
+  );
   const appearance = settings.getByRole('button', { name: 'Theme', exact: true });
   await appearance.focus();
   await page.keyboard.press('Space');
@@ -144,8 +148,12 @@ test('provider Card fields and choices remain reachable on a narrow phone', asyn
   const name = provider.getByRole('textbox', { name: 'Display name', exact: true });
   await name.fill('Phone provider');
   await expect(name).toBeFocused();
-  await provider.getByRole('checkbox').check();
-  await expect(provider.getByRole('checkbox')).toBeChecked();
+  const vision = provider.getByRole('checkbox', { name: 'Multimodal (vision-capable)' });
+  await expect(vision).toBeHidden();
+  await provider.locator('summary').getByText('Advanced settings', { exact: true }).click();
+  await expect(vision).toBeVisible();
+  await vision.check();
+  await expect(vision).toBeChecked();
   await expect(provider.getByRole('radio')).toHaveCount(0);
   await expect(provider.getByRole('textbox', { name: 'Model ID' })).toBeVisible();
   const overflow = await settings

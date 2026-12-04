@@ -40,6 +40,7 @@ function rgb(value) {
    rgb() helper above reads that as 0–1 channels. */
 function parseColor(value) {
   const raw = String(value).trim();
+  if (raw === 'transparent') return { r: 0, g: 0, b: 0, a: 0 };
   const parts = (raw.match(/[\d.]+/g) ?? []).map(Number);
   if (raw.startsWith('color(')) {
     return { r: parts[0] * 255, g: parts[1] * 255, b: parts[2] * 255, a: parts[3] ?? 1 };
@@ -401,28 +402,24 @@ for (const mode of ['dark', 'light']) {
       .locator('#settingsPage .settings-general .settings-preference-fields')
       .first();
     await expect(section).toBeVisible();
-    const colors = await section.evaluate((element) => {
-      const style = getComputedStyle(element);
-      // Settings v2 keeps the section transparent and paints on the page.
-      // Walk up to the first opaque surface, then fall back to the palette.
-      let background = '';
-      for (let node = element; node; node = node.parentElement) {
-        const value = getComputedStyle(node).backgroundColor;
-        if (!/rgba?\(.*,\s*0(\.0+)?\)$/.test(value) && value !== 'transparent') {
-          background = value;
-          break;
+    const samples = await section.locator('[data-settings-row-copy] :is(label, span)').evaluateAll((labels) =>
+      labels.map((label) => {
+        // The group background can be color(srgb ...) and may have alpha.
+        const layers = [];
+        for (let node = label; node; node = node.parentElement) {
+          layers.push(getComputedStyle(node).backgroundColor);
         }
-      }
-      if (!background) {
-        const probe = document.createElement('span');
-        probe.style.backgroundColor = 'var(--ui-bg-page)';
-        document.body.appendChild(probe);
-        background = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-      }
-      return { background, text: style.color };
-    });
-    expect(contrast(rgb(colors.text), rgb(colors.background))).toBeGreaterThanOrEqual(4.5);
+        return { layers, text: getComputedStyle(label).color };
+      }),
+    );
+    expect(samples.length).toBeGreaterThan(0);
+    for (const { layers, text } of samples) {
+      const background = layers.map(parseColor).reduceRight(
+        (base, layer) => over(layer, base),
+        { r: mode === 'light' ? 255 : 0, g: mode === 'light' ? 255 : 0, b: mode === 'light' ? 255 : 0, a: 1 },
+      );
+      expect(contrast(over(parseColor(text), background), background)).toBeGreaterThanOrEqual(4.5);
+    }
     const surfaces = await page
       .locator('#settingsPage')
       .evaluate((settings) =>
@@ -523,17 +520,12 @@ test('history rows do not replay the reveal and boot spinners stop', async ({ pa
     messages.push({ id: `a${i}`, role: 'assistant', rawText: `answer ${i}`, html: '' });
   }
   await openApp(page, { mode: 'light', session: { messages } });
-  const bootAnimations = await page.evaluate(
-    () =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.animationName === 'bootSpin' && animation.playState === 'running',
-        ).length,
+  const boot = page.locator('#bootLoading');
+  await expect(boot).toBeHidden();
+  const bootAnimations = await boot.evaluate((node) =>
+    node.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running'),
   );
-  expect(bootAnimations).toBe(0);
-  await expect(page.locator('#bootLoading')).toHaveCSS('visibility', 'hidden');
+  expect(bootAnimations).toHaveLength(0);
 
   await loadSession(page);
   const rows = await page

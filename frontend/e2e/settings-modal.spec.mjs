@@ -1363,10 +1363,12 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const general = nav.locator('[data-section="general"]');
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
-  expect(await nav.evaluate((node) => Math.round(node.getBoundingClientRect().width))).toBe(188);
+  const navWidth = await nav.evaluate((node) => node.getBoundingClientRect().width);
+  expect(navWidth).toBeCloseTo(216, 0);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');
+  expect(await nav.evaluate((node) => node.getBoundingClientRect().width)).toBeCloseTo(navWidth, 0);
   await expect(page.locator('#settingsPage .settings-pane:visible')).toHaveCSS(
     'animation-name',
     'ui-surface-enter',

@@ -20,7 +20,7 @@ function history(count) {
 const firstLineOffset = (page) =>
   page.evaluate(() => {
     const list = document.getElementById('msgList');
-    const row = list.querySelector('.msg');
+    const row = list.firstElementChild;
     return Math.round(
       row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop,
     );
@@ -79,9 +79,21 @@ for (const mobile of [false, true]) {
 
     const overflowing = await geometry(page);
     expect(overflowing.scrollHeight).toBeGreaterThan(overflowing.clientHeight);
-    // The anchor margin collapses once the content overflows, so the first
-    // line of a long conversation is not pushed below a void.
-    expect(await firstLineOffset(page)).toBeLessThanOrEqual(40);
+    // The anchor margin must collapse. The normal header-safe padding on
+    // mobile and the optional first timestamp are not empty anchor space.
+    const topPadding = await page.locator('#msgList').evaluate(
+      (node) => parseFloat(getComputedStyle(node).paddingTop),
+    );
+    expect(await firstLineOffset(page)).toBeCloseTo(topPadding, 0);
+    const list = page.locator('#msgList');
+    await list.hover();
+    // Each upward gesture can mount one older window. Preserve the reader's
+    // position during the prepend, then keep scrolling until the start.
+    const first = page.locator('[data-client-id="anchored-0"]');
+    await expect(async () => {
+      await page.mouse.wheel(0, -10000);
+      await expect(first).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ intervals: [100, 150, 200], timeout: 3000 });
 
     await page.evaluate(() => {
       const list = document.getElementById('msgList');
