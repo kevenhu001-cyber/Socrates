@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { faviconProxyUrl } from '../../util/faviconProxy';
+import { faviconUrlOf } from '@socrates/core';
 
 /** Shared source avatar: stable dimensions and a host monogram on image failure. */
 export function SourceAvatar({
@@ -15,7 +15,7 @@ export function SourceAvatar({
   imageClassName?: string;
   testId?: string;
 }>) {
-  const src = faviconProxyUrl(url);
+  const src = faviconUrlOf(url);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const monogram =

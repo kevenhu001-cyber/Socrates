@@ -1,5 +1,4 @@
-import { monogramOf } from '@socrates/core';
-import { faviconProxyUrl } from '../util/faviconProxy';
+import { faviconUrlOf, monogramOf } from '@socrates/core';
 
 const EXTERNAL_LINK_SELECTOR = [
   '.msg-body p a[href^="http"]',
@@ -28,7 +27,7 @@ export function createLinkFavicon(rawUrl: unknown) {
   mark.className = 'site-link-favicon';
   mark.setAttribute('aria-hidden', 'true');
   mark.dataset.glyph = monogramOf(url.hostname);
-  const src = faviconProxyUrl(url.href);
+  const src = faviconUrlOf(url.href);
   if (src) {
     const image = document.createElement('img');
     image.alt = '';

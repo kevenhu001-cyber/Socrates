@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SourceAvatar } from '../sources/SourceAvatar';
-import { faviconProxyUrl } from '../../util/faviconProxy';
+import { faviconUrlOf } from '@socrates/core';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { toolIcon } from '../../ui/icons/toolIcons.ts';
 import { connectorActivityOf, connectorToolIdOf } from '../../chat/toolPresentation/toolActivity';
@@ -19,12 +19,12 @@ export function toolActivitySites(call?: ToolCallRecord, limit = 2): string[] {
   if (!call) return [];
   if (toolCategory(call.name) === 'fetch') {
     const url = urlOf(call.input);
-    return faviconProxyUrl(url) ? [url] : [];
+    return faviconUrlOf(url) ? [url] : [];
   }
   if (!isInlineSearchTool(call.name)) return [];
   const urls = new Map<string, string>();
   for (const source of normalizeSources(call.results)) {
-    if (source.host && !urls.has(source.host) && faviconProxyUrl(source.url)) {
+    if (source.host && !urls.has(source.host) && faviconUrlOf(source.url)) {
       urls.set(source.host, source.url);
       if (urls.size === limit) break;
     }
@@ -37,7 +37,7 @@ export function turnActivitySites(calls: ReadonlyArray<ToolCallRecord>): string[
   const urls = new Map<string, string>();
   for (const call of calls) {
     for (const url of toolActivitySites(call, 3)) {
-      const key = faviconProxyUrl(url);
+      const key = faviconUrlOf(url);
       if (key && !urls.has(key)) urls.set(key, url);
       if (urls.size === 3) return [...urls.values()];
     }
@@ -50,7 +50,7 @@ export function ToolSiteMarks({ sites }: { sites: readonly string[] }) {
     <span className="tool-site-marks" aria-hidden="true">
       {sites.map((url) => (
         <SourceAvatar
-          key={faviconProxyUrl(url)}
+          key={faviconUrlOf(url)}
           url={url}
           host={hostOf(url)}
           className="tool-site-mark"
