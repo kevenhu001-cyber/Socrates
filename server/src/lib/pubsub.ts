@@ -1,3 +1,4 @@
+import { isCloudRuntime } from './cookieEnv.js';
 /**
  * Cross-process pub/sub for SSE progress / result events.
  *
@@ -271,7 +272,9 @@ function isValidTopic(topic: string) {
 }
 
 async function ensureListener() {
-  if (shuttingDown) return;
+  // Function instances are ephemeral; durable chat events are replayed from
+  // PostgreSQL by the existing SSE polling loop, not a dedicated listener.
+  if (isCloudRuntime() || shuttingDown) return;
   if (pgListenerReady) return;
   if (pgConnectPromise) return pgConnectPromise;
   pgConnectPromise = doConnect().catch((err) => {

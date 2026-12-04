@@ -11,6 +11,7 @@
  * - cap attachments/toolCalls at 20 per message
  * - topic falls back to sessionTitle and vice versa
  */
+import { readCsrfCookie } from '../util/api/csrfCookie.ts';
 import type { TurnRuntime } from '@socrates/contracts';
 
 /** A message as it sits in the client store; only these fields are read. */
@@ -91,6 +92,5 @@ export function buildBeaconPayload({
 }
 
 export function readBeaconCsrf(cookieString?: string | null): string | null {
-  const m = String(cookieString || '').match(/\bcsrf=([^;]+)/);
-  return m ? m[1] : null;
+  return readCsrfCookie(String(cookieString || ''));
 }

@@ -3,10 +3,21 @@
   "git": {
     "deploymentEnabled": false
   },
+  "framework": "vite",
+  "installCommand": "npm ci --prefix frontend && npm ci --prefix server",
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "outputDirectory": "frontend/dist",
+  "regions": ["sin1"],
+  "functions": {
+    "api/handler.js": {
+      "maxDuration": 300,
+      "includeFiles": "{server/dist/**,prompts/**,server/src/status/**,server/package.json,packages/core/**,packages/contracts/**}"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://app.topodrive.top/api/:path*"
+      "destination": "/api/handler?__socrates_path=:path*"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { sessionCookieName } from '../lib/cookieEnv.js';
 import type { Request, Response, NextFunction } from 'express';
 import { Unauthorized } from '../lib/errors.js';
 import { getDb } from '../db/index.js';
@@ -52,7 +53,7 @@ export function requestCredential(req: Request): RequestCredential {
     return null;
   }
 
-  const sid = req.cookies?.sid;
+  const sid = req.cookies?.[sessionCookieName()];
   if (typeof sid !== 'string' || !BROWSER_SESSION_RE.test(sid)) return null;
   return { token: sid, source: 'cookie' };
 }

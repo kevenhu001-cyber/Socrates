@@ -28,21 +28,15 @@ backend. Do not enable the new flow on production before migration verification.
   Explicit logout signs out both sessions. This pilot has a bounded revocation
   lag; before retiring legacy auth, implement and verify Clerk session/deletion
   webhooks or direct session JWT validation on every protected request.
-- The production Vercel frontend domain is `https://socrates.topodrive.top`.
-  The checked-in Vercel rewrites forward only `/api/*` (including `/api/v2/*`)
-  to the existing Express/nginx origin `https://app.topodrive.top`. Keep the
-  old site in place. Before activation, verify the upstream is reachable and
-  has the new Clerk session endpoint deployed, and verify same-origin cookie,
-  CSRF, authenticated API and SSE behavior through Vercel. Cookies with
-  `Domain=.topodrive.top` cannot work on the default `*.vercel.app` hostname.
-- For the production pilot, set Express `CLERK_ISSUER=https://clerk.socrates.topodrive.top`,
-  `CLERK_ALLOWED_ORIGINS=https://socrates.topodrive.top` and add
-  `socrates.topodrive.top` to the existing `CORS_ALLOWED_HOSTS` list (do not
-  replace other authorized hosts). Provision the secret on the Express host,
-  not in Vite. Set the frontend publishable key only after the Clerk DNS/TLS
-  checks, server migration and backend smoke checks pass. Configure Google and
-  GitHub's production OAuth credentials separately; development shared
-  credentials do not work in production.
+- The cloud frontend uses `https://socrates.topodrive.top`. Its same-origin API is
+  served by the Vercel Node Function (`api/handler.js`), **not** the legacy
+  `app.topodrive.top` server. The server-deployed edition retains its existing
+  Express entry point, database and optional Clerk configuration.
+- For the cloud API, set `CLERK_ISSUER=https://clerk.socrates.topodrive.top`,
+  `CLERK_ALLOWED_ORIGINS=https://socrates.topodrive.top` and
+  `CORS_ALLOWED_HOSTS=socrates.topodrive.top`. The cloud edition uses secure
+  host-only prefixed session and CSRF cookies, separate from legacy shared-domain
+  cookies. Google and GitHub production OAuth credentials still need configuring.
 - Production deployment remains **manual** (the existing Vercel Git deployment
   disable flags remain unchanged). Do not enable a development Clerk key on a
   public production domain. Roll back by removing the client publishable key and
@@ -71,22 +65,50 @@ table or sequence access. No browser policies are intentional: the trusted
 Express service, not Supabase Data API, performs authorization. Future migrations
 must maintain this access policy (default grants are revoked).
 
-The business API is a long-lived Express process; its database listener uses
-PostgreSQL LISTEN/NOTIFY. Use the Supabase **direct connection** (IPv6-capable
-host) or **session pooler** (port 5432, IPv4-compatible), never transaction pooling
-(port 6543). Obtain the connection string and CA certificate from the project
-Connect panel; use TLS verification (`sslmode=verify-full` with the supplied
-root certificate). Set `DATABASE_URL` and a persistent `SESSION_SECRET` in the
-backend's secret environment, not in Vite or Git. Configure Clerk's secret key
-on the same backend, and use the issuer and origin above. The Vercel project's
-production publishable key is safe in the frontend; a manual build must wait
-until the API and production identity flow are ready.
+## Two supported deployment entrypoints
 
-Rollout requires a separately identified backend host/instance, persistent
-upload storage, and an explicit routing choice for the cloud API. For a new
-empty cloud database, prefer a separate Express process and upstream hostname
-rather than reusing the existing legacy API and its shared cookies. Keep the
-existing backend URL in the staged rewrite only as a provisional upstream;
-do not deploy it against a different data store until cookie isolation and an
-end-to-end routing check are in place. Never reset either database as part of
-this rollout.
+### Standalone server (unchanged)
+
+Use the existing `deploy.sh`, or the existing server Docker image and persistent
+services. This edition retains its existing database, storage, long-lived workers,
+LISTEN/NOTIFY, scheduler, Python execution and legacy authentication defaults.
+Clerk is opt-in when the operator supplies that installation's matching instance
+keys. Do not apply the cloud bootstrap to a populated standalone database.
+
+### Vercel + Supabase + Clerk
+
+Use the repository root as the Vercel project root. The root `vercel.json` installs
+both packages, builds the Express application and Vite frontend, deploys
+`frontend/dist` as static assets, and rewrites `/api/*` to one Node Function in
+Singapore. The standalone entrypoint is never invoked by the Function. No
+background daemons or migrations run on cold starts; a bounded database pool is
+reused while a Function instance lives. Chat SSE uses persisted turn events and
+polling. The cloud build uses the supported TypeScript WASM fallback when the
+Rust artifact is missing.
+
+In Vercel's **Production** environment only, set these secrets:
+- `DATABASE_URL`: obtain the exact session pooler connection string (port 5432)
+  from Supabase's Connect panel. Use TLS certificate verification and the supplied
+  CA if required. Direct IPv6 connections need IPv6-capable runtime networking.
+  Do not copy a transaction-pooler URL or use frontend/VITE_ database credentials.
+  The cloud project is already initialized; do not run the bootstrap again.
+- `CLERK_SECRET_KEY`: production key from the Socrates Clerk dashboard.
+- `SESSION_SECRET`: persistent cryptographically random encryption key.
+
+Other settings: `SOCRATES_RUNTIME=vercel`, `VITE_SOCRATES_RUNTIME=vercel`,
+`APP_URL=https://socrates.topodrive.top`, and the previously described Clerk
+issuer/origins/production publishable key. Never set these cloud flags in the
+legacy server configuration.
+
+**Initial cloud compatibility profile:** auth, database-backed user settings,
+chat and history use the shared API; persistent uploads, detached research,
+scheduled jobs and local code/agent tools are explicitly unavailable until an
+object-storage and durable worker adapter is implemented. The API refuses those
+requests rather than writing unrecoverable data to the ephemeral filesystem.
+They remain available on the standalone deployment. Vercel Functions cap
+execution duration and request size; never assume an indefinite stream.
+
+Run a manual Vercel deployment only after secret configuration, CI, and merge
+review. Verify `/api/v2/health` reports a connected database, `/api/v2/auth/csrf-token`
+sets a secure host-only cloud cookie, unsigned `/api/v2/auth/me` returns 401, and
+a real Clerk sign-in, user creation, conversation and SSE round-trip work.

@@ -1,3 +1,4 @@
+import { sessionCookieName } from '../lib/cookieEnv.js';
 import type { Request, Response, NextFunction } from 'express';
 import { createHash } from 'node:crypto';
 import { usesDurableIdempotency } from '../lib/durableIdempotencyRoutes.js';
@@ -62,7 +63,7 @@ function prune(now: number, additionalBytes: number): void {
 function credentialScope(req: Request): string {
   if (req.userId) return `uid:${req.userId}`;
   const auth = req.headers.authorization;
-  const sid = (req.cookies as Record<string, string> | undefined)?.sid;
+  const sid = (req.cookies as Record<string, string> | undefined)?.[sessionCookieName()];
   if (typeof auth === 'string' && auth.length > 0) {
     return `cred:${createHash('sha256').update(auth).digest('hex').slice(0, 32)}`;
   }

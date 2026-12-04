@@ -1,3 +1,4 @@
+import { isCloudRuntime } from '../../lib/cookieEnv.js';
 import { READ_TOOL_RESULT_TOOL, toolResultBudgetEnabled } from './toolResultBudget.js';
 import { CITE_SOURCES_TOOL, PATCH_INTELLIGENT_UI_TOOL } from '../turnRuntimeTools.js';
 import { INTELLIGENT_UI_TOOL } from '../intelligentUi.js';
@@ -286,13 +287,25 @@ export function createToolRegistry({
       sessionSerial: false,
     })),
   ];
+  const available = isCloudRuntime()
+    ? entries.filter(
+        (entry) =>
+          ![
+            'code_interpreter',
+            'read_attachment',
+            'create_document',
+            'create_site',
+            'schedule_task',
+          ].includes(entry.name),
+      )
+    : entries;
   return {
-    entries,
-    definitions: entries
+    entries: available,
+    definitions: available
       .filter((entry) => entry.enabled && entry.modelDefinition)
       .map((entry) => entry.modelDefinition),
     get(name: string) {
-      return entries.find((entry) => entry.name === name) || null;
+      return available.find((entry) => entry.name === name) || null;
     },
   };
 }

@@ -1,7 +1,12 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction, CookieOptions } from 'express';
 import { Forbidden } from '../lib/errors.js';
-import { shouldUseSharedDomain, SHARED_COOKIE_DOMAIN } from '../lib/cookieEnv.js';
+import {
+  shouldUseSharedDomain,
+  SHARED_COOKIE_DOMAIN,
+  csrfCookieName,
+  isCloudRuntime,
+} from '../lib/cookieEnv.js';
 import { isMobileAccessToken } from '../services/core/auth.js';
 
 /* These routes authenticate with an explicit body credential and never read
@@ -81,7 +86,7 @@ function getCsrfCookieOptions(req: Request): CookieOptions {
   const isProd = shouldUseSharedDomain(req);
   const base: CookieOptions = {
     httpOnly: false, // Must be readable by front-end JS
-    secure: isProd,
+    secure: isProd || isCloudRuntime(),
     sameSite: isProd ? 'none' : 'lax', // 'none' allows cross-subdomain in production
     path: '/',
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days — match session cookie lifetime
@@ -98,9 +103,9 @@ function getCsrfCookieOptions(req: Request): CookieOptions {
  * during logout.
  */
 export function clearCsrfCookie(res: Response, req: Request) {
-  res.clearCookie('csrf', { path: '/' });
+  res.clearCookie(csrfCookieName(), { path: '/', secure: isCloudRuntime() });
   if (shouldUseSharedDomain(req)) {
-    res.clearCookie('csrf', { path: '/', domain: SHARED_COOKIE_DOMAIN });
+    res.clearCookie(csrfCookieName(), { path: '/', domain: SHARED_COOKIE_DOMAIN });
   }
 }
 
@@ -113,7 +118,7 @@ export function clearCsrfCookie(res: Response, req: Request) {
 export function setCsrfCookie(res: Response, req: Request) {
   clearCsrfCookie(res, req);
   const token = crypto.randomBytes(32).toString('hex');
-  res.cookie('csrf', token, getCsrfCookieOptions(req));
+  res.cookie(csrfCookieName(), token, getCsrfCookieOptions(req));
 }
 
 /**
@@ -125,7 +130,7 @@ export function setCsrfCookie(res: Response, req: Request) {
 export function rotateCsrfToken(res: Response, req: Request): string {
   const token = crypto.randomBytes(32).toString('hex');
   clearCsrfCookie(res, req);
-  res.cookie('csrf', token, getCsrfCookieOptions(req));
+  res.cookie(csrfCookieName(), token, getCsrfCookieOptions(req));
   return token;
 }
 
@@ -243,7 +248,7 @@ export function csrfProtection(req: Request, res: Response, next: NextFunction) 
   }
 
   const headerToken = req.headers['x-csrf-token'];
-  const cookieToken = req.cookies?.csrf;
+  const cookieToken = req.cookies?.[csrfCookieName()];
 
   // Path (a) — both present, must match.
   if (headerToken && cookieToken) {

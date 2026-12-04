@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { isCloudRuntime } from '../lib/cookieEnv.js';
 import * as schema from './schema/index.js';
 import { assertTestDatabaseUrl } from '../lib/testDatabaseSafety.js';
 
@@ -29,10 +30,12 @@ export function initDb(databaseUrl: string): Database {
   const poolMax = Number.isFinite(configuredMax) ? Math.max(4, Math.min(64, configuredMax)) : 16;
   const separator = databaseUrl.includes('?') ? '&' : '?';
   pool = new Pool({
-    connectionString: `${databaseUrl}${separator}options=--statement_timeout%3D30000`,
-    max: poolMax,
-    min: 1,
-    idleTimeoutMillis: 30000,
+    connectionString: isCloudRuntime()
+      ? databaseUrl
+      : `${databaseUrl}${separator}options=--statement_timeout%3D30000`,
+    max: isCloudRuntime() ? 4 : poolMax,
+    min: isCloudRuntime() ? 0 : 1,
+    idleTimeoutMillis: isCloudRuntime() ? 10000 : 30000,
     connectionTimeoutMillis: 5000,
   });
 

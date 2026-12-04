@@ -1,3 +1,4 @@
+import { csrfCookieName } from '../../lib/cookieEnv.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -497,7 +498,7 @@ router.post('/authorize', requireAuth, async (req, res, next) => {
     // form cannot send the X-CSRF-Token header, so the global csrf middleware
     // is bypassed (OAUTH_TOKEN_PATHS) and the hidden field is compared here.
     const submitted = firstStr(req.body?.csrf_token);
-    const cookieToken = req.cookies?.csrf;
+    const cookieToken = req.cookies?.[csrfCookieName()];
     if (typeof cookieToken !== 'string' || !submitted || !timingSafeHex(submitted, cookieToken)) {
       return renderErrorPage(
         res,
