@@ -50,7 +50,7 @@ export function mountDomainRoutes(app: Express): void {
   app.use('/api/admin-auth', adminAuthRouter);
   app.use('/api/users', userRouter);
   app.use('/api/account', accountRouter);
-  app.use('/api/api-key', apiKeyRouter);
+  app.use(['/api/api-key', '/api/api-keys'], apiKeyRouter);
 
   // Sessions & Messages
   app.use('/api/sessions', sessionRouter);
@@ -86,7 +86,7 @@ export function mountDomainRoutes(app: Express): void {
   app.use('/api/files', fileExtractRouter);
   app.use('/api/files', fileRouter);
   app.use('/api', tagRouter);
-  app.use('/api/migrate', migrateRouter);
+  app.use(['/api/migrate', '/api/users/me/migrate'], migrateRouter);
   app.use('/api/artifacts', artifactRouter);
   app.use('/api/creations', creationsRouter);
   app.use('/api/import', importRouter);

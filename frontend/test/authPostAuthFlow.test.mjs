@@ -18,7 +18,7 @@ test('migration payload includes saved sessions and the active provider only', (
         {
           id: 'active',
           label: 'Active',
-          url: 'https://api.example.test',
+          url: 'https://api.openai.com/v1',
           model: 'model-a',
           key: 'active-key',
         },
@@ -30,11 +30,32 @@ test('migration payload includes saved sessions and the active provider only', (
     localSessions: [{ id: 'session-1' }],
     localApi: {
       label: 'Active',
-      url: 'https://api.example.test',
+      url: 'https://api.openai.com/v1',
       model: 'model-a',
       key: 'active-key',
     },
   });
+});
+
+test('unsupported legacy provider is neither uploaded nor erased when sessions migrate', async () => {
+  const original = JSON.stringify({
+    providers: [{ id: 'old', url: 'https://legacy.example.test/v1', key: 'old-key' }],
+  });
+  const data = new Map([
+    ['socrates-api', original],
+    ['socrates-sessions-v2', JSON.stringify([{ id: 'keep-session' }])],
+  ]);
+  const requests = [];
+  assert.equal(await migrateLegacyStorage({
+    storage: {
+      getItem: (key) => data.get(key),
+      removeItem: (key) => data.delete(key),
+    },
+    post: async (_path, options) => { requests.push(options.body); },
+  }), true);
+  assert.deepEqual(requests, [{ localSessions: [{ id: 'keep-session' }] }]);
+  assert.equal(data.get('socrates-api'), original);
+  assert.equal(data.has('socrates-sessions-v2'), false);
 });
 
 test('invalid migration entries are reported and do not block valid entries', () => {

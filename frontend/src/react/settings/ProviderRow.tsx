@@ -7,6 +7,9 @@ import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderTextField } from './ProviderTextField';
 import { PreferenceSelect } from './PreferenceSelect';
+import { getProviderPreset } from '@socrates/contracts';
+import { ProviderMark } from '../providers/ProviderMark';
+import { isProviderSelectable } from '../../config/providerConfig.service';
 import { INSTANT_ENCODING_OPTIONS } from '../../config/providerConfig.types.ts';
 import type { ProviderListProps, SettingsProviderErrors, SettingsProviderSnapshot } from './types';
 
@@ -46,18 +49,27 @@ export function ProviderRow({
   onLabelRef,
   onRemove,
 }: ProviderRowProps) {
+  const preset = getProviderPreset(provider.providerId);
   return (
     <div
       className={`provider-row flex flex-col gap-4 rounded-xl border border-border bg-transparent p-4${provider.isActive ? ' active' : ''}`}
       data-id={provider.id}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-3">
-        <div className="min-w-0 break-words text-sm font-medium text-foreground">
-          {provider.label || i18n('provider.label', 'Display name')}
+        <div className="flex min-w-0 items-center gap-3 text-sm font-medium">
+          <ProviderMark providerId={provider.providerId} size={22} />
+          <div className="min-w-0 break-words">
+            {provider.label || preset?.label || i18n('provider.label', 'Display name')}
+            {preset && provider.label && provider.label !== preset.label ? (
+              <div className="text-xs font-normal text-muted-foreground">{preset.label}</div>
+            ) : null}
+          </div>
         </div>
-        <ProviderActiveButton active={provider.isActive} id={provider.id} />
+        {isProviderSelectable(provider) ? (
+          <ProviderActiveButton active={provider.isActive} id={provider.id} />
+        ) : null}
       </div>
-      <div>
+      {preset ? (
         <FieldGroup className="provider-fields">
           <ProviderTextField
             id={provider.id}
@@ -68,15 +80,6 @@ export function ProviderRow({
             error={errors.label}
             inputRef={(element) => onLabelRef(provider.id, element)}
             onChange={(value) => onFieldChange(provider.id, 'label', value)}
-          />
-          <ProviderTextField
-            id={provider.id}
-            field="url"
-            label={i18n('provider.url', 'Base URL')}
-            placeholder={i18n('provider.placeholderUrl', 'Base URL')}
-            value={provider.url}
-            error={errors.url}
-            onChange={(value) => onFieldChange(provider.id, 'url', value)}
           />
           <form style={{ display: 'contents' }} onSubmit={(event) => event.preventDefault()}>
             <ShadcnInput type="text" name="username" autoComplete="username" hidden />
@@ -99,6 +102,7 @@ export function ProviderRow({
             label={i18n('provider.model', 'Model ID')}
             placeholder={i18n('provider.placeholderModel', 'Model ID')}
             value={provider.model}
+            error={errors.model}
             onChange={(value) => onFieldChange(provider.id, 'model', value)}
           />
           <Field
@@ -133,7 +137,14 @@ export function ProviderRow({
             }
           />
         </FieldGroup>
-      </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {i18n(
+            'provider.legacyUnavailable',
+            'This endpoint is no longer supported. Add a preset provider with a new key, or remove this old connection.',
+          )}
+        </p>
+      )}
       <div className="flex items-center justify-end border-t border-border/60 pt-3">
         <Button
           variant="destructive"

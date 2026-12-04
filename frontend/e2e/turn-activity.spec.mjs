@@ -425,7 +425,7 @@ test('the browser states the effort intent and leaves MiniMax specifics to the s
           id: 'minimax-m3',
           label: 'MiniMax',
           model: 'MiniMax-M3',
-          url: 'https://provider.example/v1',
+          url: 'https://api.openai.com/v1',
           hasKey: true,
           isActive: true,
         },

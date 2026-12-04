@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExamFooter, ExamNavigation, ExamPanel, type ExamCommand } from '@socrates/ui/exam';
 import type { ExamDraftPatch } from '@socrates/core';
 import { dispatchExam, useExamStore, useUiStore } from '../../store/index.ts';
-import { getProviderConfigSnapshot } from '../../config/providerConfig.service.ts';
+import { getProviderConfigSnapshot, isProviderSelectable } from '../../config/providerConfig.service.ts';
 import { examNavCurrentIdx, examNavJump, examNavStep } from '../../exam/navigation.ts';
 import { cancelExamGeneration, runExamGeneration, selectExamOpt } from '../../exam/generation.ts';
 import { closeExamView, renderExamForm } from '../../exam/index.ts';
@@ -36,7 +36,7 @@ function getExamProviders(): { id: string; label: string }[] {
   const snapshot = getProviderConfigSnapshot();
   return Array.isArray(snapshot.providers)
     ? snapshot.providers
-        .filter((provider) => provider?.id)
+        .filter(isProviderSelectable)
         .map((provider) => ({
           id: provider.id,
           label: provider.label || provider.model || provider.id,

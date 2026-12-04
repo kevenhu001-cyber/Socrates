@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { createImmutableBridge, useBridge } from '../../store/index.ts';
-import { getProviderConfigSnapshot } from '../../config/providerConfig.store.ts';
+import { getProviderConfigSnapshot, isProviderSelectable } from '../../config/providerConfig.service.ts';
 import { getStoredReasoningEffort, getStoredResponseSpeed } from '../../config/chatPreferences.ts';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
@@ -78,8 +78,9 @@ export function openChatConfiguration(
   /* The trigger is still mid-press when its click opens the popover. */
   const rect = trigger ? restingRect(trigger) : null;
   const providerConfig = getProviderConfigSnapshot();
-  const providers: ChatProviderOption[] = providerConfig.providers.map((provider) => ({
+  const providers: ChatProviderOption[] = providerConfig.providers.filter(isProviderSelectable).map((provider) => ({
     id: provider.id,
+    providerId: provider.providerId,
     label: provider.label,
     model: provider.model,
     url: provider.url,

@@ -1,4 +1,6 @@
 import { eq, and, isNotNull, sql } from 'drizzle-orm';
+import { findProviderPresetByUrl } from '@socrates/contracts/provider-presets';
+import { resolveUserProviderPreset } from '../../lib/userProviderPolicy.js';
 import { getDb, type Database } from '../../db/index.js';
 import { apiKeys } from '../../db/schema/index.js';
 import { encrypt, decrypt, encryptionKey } from '../../lib/crypto.js';
@@ -134,7 +136,7 @@ export async function getActiveApiKey(userId: string | null) {
     // First try user's active key (must have a ciphertext — a row without
     // one can't produce a usable provider and would otherwise short-circuit
     // the built-in fallback, causing a 503 KEY_DECRYPT_FAILED).
-    let [key] = await db
+    const keys = await db
       .select()
       .from(apiKeys)
       .where(
@@ -144,13 +146,15 @@ export async function getActiveApiKey(userId: string | null) {
           isNotNull(apiKeys.keyCiphertext),
         ),
       )
-      .limit(1);
+      .orderBy(apiKeys.createdAt);
+    const key = keys.find((row) => findProviderPresetByUrl(row.url));
+    if (key) result = decryptProvider(key);
 
-    if (!key) {
+    if (!result) {
       // Fall back to built-in (must also have a ciphertext).
       // Order by createdAt so the original seeded row is always preferred
       // over any duplicates that may have been created by previous seed runs.
-      [key] = await db
+      const [builtInKey] = await db
         .select()
         .from(apiKeys)
         .where(
@@ -162,15 +166,18 @@ export async function getActiveApiKey(userId: string | null) {
         )
         .orderBy(apiKeys.createdAt)
         .limit(1);
+      if (builtInKey) result = decryptProvider(builtInKey);
     }
-
-    if (key) result = decryptProvider(key);
   }
   cacheSet(userId, result, now);
   return result;
 }
 
 function decryptProvider(key: ApiKeyRow) {
+  // Check legacy BYOK rows before decrypting; an unsupported URL must never
+  // receive a request or old credentials. Operator-managed Beagle is separate.
+  const url = key.isBuiltIn ? key.url : findProviderPresetByUrl(key.url)?.baseUrl;
+  if (!url) return null;
   let keyPlaintext = null;
   if (key.keyCiphertext) {
     try {
@@ -180,7 +187,7 @@ function decryptProvider(key: ApiKeyRow) {
     }
   }
   return {
-    url: key.url,
+    url,
     model: key.model,
     keyPlaintext,
     keyHint: key.keyHint,
@@ -197,6 +204,14 @@ function decryptProvider(key: ApiKeyRow) {
      * capability registry's answer". */
     instantEncoding: key.instantEncoding ?? null,
   };
+}
+
+export async function countSupportedApiKeys(userId: string, db = getDb()): Promise<number> {
+  const rows = await db
+    .select({ url: apiKeys.url })
+    .from(apiKeys)
+    .where(and(eq(apiKeys.userId, userId), eq(apiKeys.isBuiltIn, false)));
+  return rows.filter((row) => findProviderPresetByUrl(row.url) !== undefined).length;
 }
 
 /** Serialize first-time bootstrap and admin writes, including when no row exists. */
@@ -317,18 +332,21 @@ export async function createApiKey(
   userId: string,
   {
     label,
+    providerId,
     url,
     model,
     key,
     isMultimodal,
   }: {
     label?: string;
+    providerId?: string;
     url?: string;
     model?: string;
     key?: string;
     isMultimodal?: boolean;
   },
 ) {
+  const preset = resolveUserProviderPreset({ providerId, url });
   const keyCiphertext = key ? encrypt(key, encryptionKey()) : null;
   const keyHint = key ? keyHintFor(key) : null;
 
@@ -337,8 +355,8 @@ export async function createApiKey(
     .insert(apiKeys)
     .values({
       userId,
-      label: label || 'Default',
-      url: url || 'https://api.openai.com/v1',
+      label: label || preset.label,
+      url: preset.baseUrl,
       model: model || 'gpt-4o',
       keyCiphertext,
       keyHint,

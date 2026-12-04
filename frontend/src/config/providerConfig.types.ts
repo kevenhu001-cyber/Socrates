@@ -1,6 +1,6 @@
-import type { ProviderCapabilities } from '@socrates/contracts';
+import type { ProviderCapabilities, ProviderPresetId } from '@socrates/contracts';
 
-export type ProviderField = 'label' | 'url' | 'model' | 'vision' | 'key' | 'instantEncoding';
+export type ProviderField = 'label' | 'model' | 'vision' | 'key' | 'instantEncoding';
 export type ProviderErrorField = Exclude<ProviderField, 'vision' | 'instantEncoding'>;
 
 /** The encodings the server accepts as a per-provider "no thinking" override. */
@@ -17,6 +17,8 @@ export type InstantEncoding = (typeof INSTANT_ENCODING_OPTIONS)[number];
 export interface ProviderConfig {
   id: string;
   label: string;
+  /** Null is a retired endpoint (or the system-owned Beagle row). */
+  providerId: ProviderPresetId | null;
   url: string;
   model: string;
   vision: boolean;

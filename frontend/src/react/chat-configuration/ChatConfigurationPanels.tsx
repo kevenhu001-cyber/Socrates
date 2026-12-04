@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ProviderMark } from '../providers/ProviderMark';
 import { Icon } from '../icons/Icon';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
@@ -156,7 +156,7 @@ export function ModelPickerPanel({
               onClick={() => onPickModel(provider.id)}
             >
               <span className="chat-config-model-mark" aria-hidden="true">
-                <Sparkles size={16} />
+                <ProviderMark providerId={provider.providerId} size={16} />
               </span>
               <span className="chat-config-model-copy">
                 <strong>{name}</strong>

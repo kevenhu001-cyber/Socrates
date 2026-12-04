@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { eq, and, ne, count, isNotNull, sql } from 'drizzle-orm';
+import {
+  PROVIDER_PRESETS,
+  findProviderPresetByUrl,
+} from '@socrates/contracts/provider-presets';
+import { resolveUserProviderPreset, validateUserProviderPatch } from '../../lib/userProviderPolicy.js';
+import { eq, and, ne, isNotNull, sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { apiKeys } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -8,7 +13,7 @@ import { audit } from '../../middleware/audit.js';
 import { encrypt, encryptionKey } from '../../lib/crypto.js';
 import { getApiKeyLimit } from '../../lib/tiers.js';
 import { isUuid } from '../../lib/validate.js';
-import { invalidateApiKeyCache } from '../../services/core/apiKey.js';
+import { countSupportedApiKeys, invalidateApiKeyCache } from '../../services/core/apiKey.js';
 import {
   summarizeModelCapabilities,
   isInstantEncoding,
@@ -21,10 +26,17 @@ import {
  * user-configured model is an arbitrary string. The registry decides, so the
  * summary travels with the provider row instead of the client guessing from
  * a model name. */
-function withCapabilities<T extends { model?: string | null }>(
+function withProviderMetadata<T extends { url: string; isActive: boolean; model?: string | null }>(
   row: T,
-): T & { capabilities: ProviderCapabilitySummary } {
-  return { ...row, capabilities: summarizeModelCapabilities(row.model || '') };
+) {
+  const preset = findProviderPresetByUrl(row.url);
+  return {
+    ...row,
+    url: preset?.baseUrl ?? '',
+    providerId: preset?.id ?? null,
+    isActive: Boolean(preset && row.isActive),
+    capabilities: summarizeModelCapabilities(row.model || ''),
+  };
 }
 
 /* The built-in provider is a system row (no userId), so it is not part of
@@ -66,15 +78,6 @@ const SAFE_PROJECTION = {
    * expression and uses its own projection instead. */
   hasKey: sql`TRUE`,
 };
-
-/* H4 audit fix. Provider URLs are forwarded verbatim
- * to the upstream LLM call. Reject any URL that resolves to an
- * internal/private/link-local destination so the user's API key
- * cannot be redirected at the internal network (e.g. to exfiltrate
- * AWS metadata at 169.254.169.254, or to call internal admin services).
- *
- * Allowed: https only, public IPv4 / IPv6, no localhost-equivalent names. */
-import { isAllowedProviderUrl } from '../../lib/providerUrl.js';
 
 const router = Router();
 
@@ -130,7 +133,7 @@ router.get('/', async (req, res, next) => {
       .where(eq(apiKeys.userId, req.userId!));
     /* Drizzle returns the boolean expression as a JS boolean already, but
        normalise to be defensive against future driver changes. */
-    const keys = rows.map((r) => withCapabilities({ ...r, hasKey: r.hasKey === true }));
+    const keys = rows.map((r) => withProviderMetadata({ ...r, hasKey: r.hasKey === true }));
     /* The built-in provider row carries no userId, so it never appears in
        the caller's list — but the SPA still offers it as a model choice and
        needs the same capability summary for it. */
@@ -141,6 +144,7 @@ router.get('/', async (req, res, next) => {
       .limit(1);
     return res.json({
       providers: keys,
+      presets: PROVIDER_PRESETS,
       builtInCapabilities: builtInRow ? summarizeBuiltInCapabilities(builtInRow.model) : null,
     });
   } catch (err) {
@@ -153,26 +157,23 @@ router.post(
   '/',
   audit('create_api_key', (req) => ({
     label: req.body?.label,
-    url: req.body?.url,
+    providerId: req.body?.providerId,
     model: req.body?.model,
   })),
   async (req, res, next) => {
     try {
-      const { label, url, model, key } = req.body;
-      if (!url || !model || !key) throw new BadRequest('url, model, and key are required');
-      if (!isAllowedProviderUrl(url)) {
-        throw new BadRequest('Invalid provider URL. Must be https with a public hostname.');
+      const { label, model, key } = req.body;
+      const preset = resolveUserProviderPreset(req.body);
+      if (typeof model !== 'string' || !model.trim() || typeof key !== 'string' || !key.trim()) {
+        throw new BadRequest('Model and API key are required.');
       }
+      const instantEncoding = readInstantEncoding(req.body.instantEncoding);
 
       /* Enforce tier-based API key limit. */
       const tier = req.user?.tier || 'diophantus';
       const maxKeys = getApiKeyLimit(tier);
       const db = getDb();
-      const [keyCount] = await db
-        .select({ value: count() })
-        .from(apiKeys)
-        .where(eq(apiKeys.userId, req.userId!));
-      if ((keyCount?.value || 0) >= maxKeys) {
+      if ((await countSupportedApiKeys(req.userId!, db)) >= maxKeys) {
         throw new Forbidden(
           'FORBIDDEN',
           `API key limit reached for ${tier} plan (${maxKeys} keys). Upgrade your plan to add more.`,
@@ -197,14 +198,13 @@ router.post(
        * encoding. Only the four encodings the registry knows how to send
        * are accepted; anything else is a 400 rather than a value that would
        * silently produce a malformed request body. */
-      const instantEncoding = readInstantEncoding(req.body.instantEncoding);
       const [result] = await db
         .insert(apiKeys)
         .values({
           userId: req.userId!,
-          label: label || 'Default',
-          url,
-          model,
+          label: typeof label === 'string' && label.trim() ? label.trim() : preset.label,
+          url: preset.baseUrl,
+          model: model.trim(),
           keyCiphertext,
           keyHint: key.slice(0, 8),
           isActive: true,
@@ -219,7 +219,7 @@ router.post(
        to the new key instead of serving the old one. */
       invalidateApiKeyCache(req.userId);
 
-      return res.status(201).json(withCapabilities(result));
+      return res.status(201).json(withProviderMetadata(result));
     } catch (err) {
       next(err);
     }
@@ -237,15 +237,10 @@ router.patch('/:id', async (req, res, next) => {
       .where(and(eq(apiKeys.id, req.params.id), eq(apiKeys.userId, req.userId!)))
       .limit(1);
     if (!existing) throw new NotFound('API key not found');
+    validateUserProviderPatch(existing.url, req.body);
 
     const patch: Record<string, unknown> = {};
     if (req.body.label !== undefined) patch.label = req.body.label;
-    if (req.body.url !== undefined) {
-      if (!isAllowedProviderUrl(req.body.url)) {
-        throw new BadRequest('Invalid provider URL. Must be https with a public hostname.');
-      }
-      patch.url = req.body.url;
-    }
     if (req.body.model !== undefined) patch.model = req.body.model;
     if (req.body.key !== undefined) {
       patch.keyCiphertext = encrypt(req.body.key, encryptionKey());
@@ -283,7 +278,9 @@ router.patch('/:id', async (req, res, next) => {
       }
     }
 
-    await db.update(apiKeys).set(patch).where(eq(apiKeys.id, req.params.id));
+    if (Object.keys(patch).length) {
+      await db.update(apiKeys).set(patch).where(eq(apiKeys.id, req.params.id));
+    }
     const [updated] = await db
       .select(SAFE_PROJECTION)
       .from(apiKeys)
@@ -294,7 +291,7 @@ router.patch('/:id', async (req, res, next) => {
        All three change the answer getActiveApiKey() should give, so
        drop the cached entry. */
     invalidateApiKeyCache(req.userId);
-    return res.json(withCapabilities(updated));
+    return res.json(withProviderMetadata(updated));
   } catch (err) {
     next(err);
   }

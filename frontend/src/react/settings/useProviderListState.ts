@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import type { ProviderPresetId } from '@socrates/contracts';
 
 import {
   addProvider as addProviderConfig,
@@ -15,7 +16,7 @@ interface ProviderListState {
   onLabelRef: (id: string, element: HTMLInputElement | null) => void;
   onSetActive: (id: string) => void;
   onRemove: (id: string) => void;
-  addProvider: () => Promise<void>;
+  addProvider: (providerId: ProviderPresetId) => boolean;
   saveProviders: () => Promise<void>;
 }
 
@@ -36,9 +37,11 @@ export function useProviderListState(): ProviderListState {
   const onRemove = async (id: string) => {
     await removeProviderConfig(id);
   };
-  const addProvider = async () => {
-    const id = addProviderConfig();
-    if (id) requestAnimationFrame(() => labelRefs.current[id]?.focus());
+  const addProvider = (providerId: ProviderPresetId) => {
+    const id = addProviderConfig(providerId);
+    if (!id) return false;
+    requestAnimationFrame(() => labelRefs.current[id]?.focus());
+    return true;
   };
   const saveProviders = async () => {
     const result = await saveProviderConfig();
