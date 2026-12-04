@@ -11,19 +11,18 @@ on:
     paths:
       - 'server/src/services/tools/**'
       - 'server/src/routes/chat/**'
-      - 'server/src/routes/workspace/agentRuns.ts'
       - 'server/test/**'
       - 'server/package*.json'
       - 'prompts/**'
       - 'frontend/src/chat/**'
       - 'frontend/src/react/tool-run/**'
-      - 'frontend/src/legacy/agentSteps.ts'
-      - 'frontend/src/legacy/turnActivityModel.ts'
-      - 'frontend/src/legacy/toolPresentationModel.ts'
-      - 'frontend/src/legacy/icons/**'
       - 'frontend/src/react/intelligent-ui/**'
       - 'frontend/test/**'
-      - 'frontend/e2e/agent-steps.spec.mjs'
+      - 'frontend/e2e/unified-turn-ui.spec.mjs'
+      - 'frontend/e2e/turn-activity.spec.mjs'
+      - 'frontend/e2e/thinking-panel.spec.mjs'
+      - 'frontend/e2e/tool-card-lifecycle.spec.mjs'
+      - 'frontend/e2e/_turn-ui.mjs'
       - 'frontend/package*.json'
       - 'packages/contracts/**'
       - 'packages/core/**'
@@ -36,19 +35,18 @@ on:
     paths:
       - 'server/src/services/tools/**'
       - 'server/src/routes/chat/**'
-      - 'server/src/routes/workspace/agentRuns.ts'
       - 'server/test/**'
       - 'server/package*.json'
       - 'prompts/**'
       - 'frontend/src/chat/**'
       - 'frontend/src/react/tool-run/**'
-      - 'frontend/src/legacy/agentSteps.ts'
-      - 'frontend/src/legacy/turnActivityModel.ts'
-      - 'frontend/src/legacy/toolPresentationModel.ts'
-      - 'frontend/src/legacy/icons/**'
       - 'frontend/src/react/intelligent-ui/**'
       - 'frontend/test/**'
-      - 'frontend/e2e/agent-steps.spec.mjs'
+      - 'frontend/e2e/unified-turn-ui.spec.mjs'
+      - 'frontend/e2e/turn-activity.spec.mjs'
+      - 'frontend/e2e/thinking-panel.spec.mjs'
+      - 'frontend/e2e/tool-card-lifecycle.spec.mjs'
+      - 'frontend/e2e/_turn-ui.mjs'
       - 'frontend/package*.json'
       - 'packages/contracts/**'
       - 'packages/core/**'
@@ -178,15 +176,15 @@ jobs:
         if: github.event_name != 'pull_request'
         run: npx playwright install --with-deps chromium
 
-      - name: Agent step e2e
+      - name: In-turn activity and tool lifecycle e2e
         if: github.event_name != 'pull_request'
-        run: npx playwright test e2e/agent-steps.spec.mjs
+        run: npx playwright test --project=regression 'e2e/(unified-turn-ui|tool-card-lifecycle)\.spec\.mjs$'
 
       - name: Upload Playwright report
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: agent-steps-playwright-report
+          name: agent-turn-playwright-report
           path: frontend/playwright-report
           if-no-files-found: ignore
           retention-days: 14

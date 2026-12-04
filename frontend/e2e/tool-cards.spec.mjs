@@ -233,7 +233,7 @@ test('live chat shows a running search row while the model is searching', async 
   expect(await label.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
   await expect(row).toHaveAttribute('data-state', 'running');
   await expect(row.locator(TURN.spinner)).toHaveCount(1);
-  await expect(bubble.locator(TURN.spinner)).toHaveCount(0);
+  await expect(bubble.locator(TURN.spinner)).toHaveCount(1);
 
   await page.evaluate(() => window.__finishSearchStream());
   await expect(row).toHaveAttribute('data-state', 'done');

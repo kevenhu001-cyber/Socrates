@@ -52,8 +52,10 @@ test('desktop sidebar commits layout once and animates the main surface with tra
     animation.keyframes.join(' ').includes('translateX'),
   );
   expect(spatial).toBeTruthy();
-  expect(result.spatialToken).toBe('200ms');
-  expect(spatial.duration).toBe(200);
+  // Generated CSS may serialize the same duration as .2s or 200ms.
+  const tokenMs = parseFloat(result.spatialToken) * (result.spatialToken.endsWith('ms') ? 1 : 1000);
+  expect(tokenMs).toBe(200);
+  expect(spatial.duration).toBe(tokenMs);
   expect(spatial.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
 });
 
@@ -100,21 +102,28 @@ test('overlay motion uses only opacity and transform with a crisp ease-out', asy
   const result = await page.evaluate(() => {
     const menu = document.createElement('div');
     menu.className = 'anchored-menu';
+    menu.setAttribute('data-anchored-menu', '');
+    menu.setAttribute('data-starting-style', '');
     menu.textContent = 'Motion fixture';
     document.getElementById('appShell').append(menu);
     const style = getComputedStyle(menu);
-    const frames = menu.getAnimations().flatMap((animation) => animation.effect.getKeyframes());
     const result = {
-      duration: style.animationDuration,
-      easing: style.animationTimingFunction,
-      hasFilter: frames.some((frame) => 'filter' in frame),
+      duration: style.transitionDuration.split(',').map((value) => value.trim()),
+      easing: style.transitionTimingFunction,
+      properties: style.transitionProperty.split(',').map((value) => value.trim()),
+      animation: style.animationName,
+      enteringOpacity: style.opacity,
+      enteringTransform: style.transform,
     };
     menu.remove();
     return result;
   });
-  expect(result.duration).toBe('0.2s');
-  expect(result.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
-  expect(result.hasFilter).toBe(false);
+  expect(result.properties).toEqual(['opacity', 'transform']);
+  expect(result.duration).toEqual(['0.18s', '0.18s']);
+  expect(result.easing).toBe('cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.16, 1, 0.3, 1)');
+  expect(result.animation).toBe('none');
+  expect(result.enteringOpacity).toBe('0');
+  expect(result.enteringTransform).not.toBe('none');
 });
 
 test('button hover colors keep their transition through press and release', async ({ page }) => {
@@ -185,9 +194,8 @@ test('composer menu opens crisply without a competing entrance animation', async
   expect(motion.name).toBe('none');
   expect(motion.duration).toBe('0s');
   expect(motion.easing).toBe('ease');
-  /* 2026-11-27 menu round: the 300px tools card uses the 20px xl rung so it
-     matches the model picker; the shared popover rung is 16px. */
-  expect(motion.radius).toBe('20px');
+  // The composer tools card uses its own shared 12 px design token.
+  expect(motion.radius).toBe('12px');
   expect(motion.hasFilter).toBe(false);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(menu).toHaveCSS('animation-name', 'none');

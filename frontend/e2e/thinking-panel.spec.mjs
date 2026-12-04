@@ -537,19 +537,20 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-test('the live caption shimmers and shows rotating spark while respecting reduced motion', async ({
+test('the live caption stays still and the spark respects reduced motion', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const bubble = await startTurn(page);
   const label = bubble.locator(TURN.label);
-  await expect(label).toHaveCSS('animation-name', 'socrates-caption-shimmer');
-  await expect(label).toHaveCSS('animation-duration', '3s');
+  await expect(label).toBeVisible();
+  await expect(label).toHaveCSS('animation-name', 'none');
   await expect(bubble.locator(TURN.indicator)).toHaveCount(1);
   await expect(bubble.locator(TURN.spark)).toHaveAttribute('data-motion', 'running');
-  await page.screenshot({ path: 'test-results/thinking-text-shimmer.png' });
+  await page.screenshot({ path: 'test-results/thinking-indicator.png' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(label).not.toHaveCSS('animation-name', 'socrates-caption-shimmer');
+  await expect(label).toBeVisible();
+  await expect(label).toHaveCSS('animation-name', 'none');
   await expect(bubble.locator(TURN.spark)).toHaveAttribute('data-motion', 'static');
   await page.evaluate(() => window.__finishPlain());
 });
