@@ -83,6 +83,13 @@ export function wireCodeBlockHeaders(body: Element | null): void {
     const code = pre.querySelector<HTMLElement>('code');
     if (!code) continue;
     highlightCodeElement(code);
+    // Completed code can be scrolled by keyboard. Do not add a transient
+    // streaming tail to the tab order while its markup is being replaced.
+    if (!pre.closest('.tool-run-prose.is-live.is-tail')) {
+      pre.setAttribute('tabindex', '0');
+      pre.setAttribute('role', 'region');
+      pre.setAttribute('aria-label', displayLanguage(inferCodeLanguage(code)));
+    }
     if (pre.previousElementSibling?.matches('.code-block-header')) continue;
     const lang = inferCodeLanguage(code);
     const header = createCodeBlockHeader(lang);

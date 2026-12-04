@@ -28,7 +28,14 @@ function SettledTextProse({ html }: { html: { __html: string } }) {
   useLayoutEffect(() => {
     if (host.current) wireProseWidgets(host.current);
   }, [html]);
-  return <div ref={host} className="tool-run-prose" dangerouslySetInnerHTML={html} />;
+  return (
+    <div
+      ref={host}
+      className="tool-run-prose is-settled"
+      data-prose-last="true"
+      dangerouslySetInnerHTML={html}
+    />
+  );
 }
 
 /** Once streamed, keep the same block tree even when the turn settles. */

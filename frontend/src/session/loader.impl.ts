@@ -33,7 +33,7 @@ import {
   type AppMode,
 } from '../config/providers.ts';
 import { pushChatIdToURL, pushExamIdToURL } from './store.ts';
-import { resetTranscriptHost } from '../ui/transcriptHost.ts';
+import { resetTranscriptHost, transcriptHost } from '../ui/transcriptHost.ts';
 import { buildTeachingPlanFromKB, syncCurrentNodeFromTeachingPlan } from '../chat/teachingPlan.ts';
 import { stateView } from '../tutor/diagnosticFlow.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
@@ -56,14 +56,21 @@ import { normalizeDetailPage, olderRowCount, sessionDetailPath } from './history
 import { flushDeferredSessionSave, seedSyncedMessages } from './persistence.ts';
 import { toggleShareBtn } from '../share/share.ts';
 import { activateMainView } from '../sidebar/mainViewController.ts';
-import { clearComposer } from '../composer/controller.ts';
+import { setActiveDestination } from '../sidebar/navigation.store';
+import {
+  clearComposer,
+  getComposerExtensionToken,
+  getComposerMarkdown,
+} from '../composer/controller.ts';
+import { attachments } from '../attachments/index.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type { ExamQuestion } from '../exam/types.ts';
 import { clearActiveTemplate } from '../chat/templateSlash.ts';
 import { renderRecents } from './recentsView';
 import { t } from '../i18n/index.ts';
-import { showSessionLoadFeedback } from './sessionLoadFeedback';
+import { preloadMessageItem } from '../react/message-list/messageItemLoader';
+import { hasPendingSessionLoadIntent } from './loadIntent';
 
 export { reattachPendingTurn };
 
@@ -174,10 +181,15 @@ function restoreExamState(session: LoadedSession, questions: ExamQuestion[]): vo
   }
 }
 
-export async function loadExamSession(session: LoadedSession): Promise<void> {
+export async function loadExamSession(
+  session: LoadedSession,
+  beforeCommit: () => boolean = () => true,
+): Promise<void> {
   const { mountExamView } = await import('../react/exam/mount.tsx');
+  if (!beforeCommit()) return;
   mountExamView();
   activateMainView('examView', document);
+  setActiveDestination(null);
   const questions = restoredExamQuestions(session);
   restoreExamState(session, questions);
   toggleShareBtn();
@@ -263,6 +275,7 @@ function revalidateCachedSession(
 ): void {
   if (!cachedDetail || session.kind === 'exam' || detailCache.isFresh(cachedDetail)) return;
   const paintedSignature = cachedDetail.sig;
+  const paintedRevision = sessionStore.getState().revision;
   Promise.resolve()
     .then(function () {
       return apiFetch<LoadedSession>(sessionDetailPath(id), { signal: abortController.signal });
@@ -270,11 +283,39 @@ function revalidateCachedSession(
     .then(function (fresh) {
       if (!fresh || abortController.signal.aborted || saveState.loadSessionId !== id) return;
       normalizeDetailPage(fresh);
-      if (sessionStore.getState().currentSessionId !== id) return;
+      const current = sessionStore.getState();
+      // Local writes invalidate the cache; never repopulate it with an older
+      // response racing a send, save, edit, or newly selected conversation.
+      if (
+        current.currentSessionId !== id ||
+        current.revision !== paintedRevision ||
+        hasPendingSessionLoadIntent() ||
+        turnState.turnUi.inProgress ||
+        turnState.activeChatCtl ||
+        saveState.saveDirty ||
+        saveState.saveInFlight
+      )
+        return;
       detailCache.store(id, fresh);
-      if (detailCache.signature(fresh) !== paintedSignature) {
+      if (detailCache.lookup(id)?.response !== fresh) {
+        // Oversized snapshots cannot be cached. Evict the stale entry
+        // instead of recursively reopening it to revalidate again.
         detailCache.invalidate(id);
-        loadSession(id);
+        return;
+      }
+      const list = transcriptHost();
+      const readingEarlier = list && list.scrollHeight - list.clientHeight - list.scrollTop > 8;
+      if (
+        detailCache.signature(fresh) !== paintedSignature &&
+        document.documentElement.dataset.mainView === 'chatView' &&
+        !readingEarlier &&
+        !getComposerMarkdown('chat') &&
+        !getComposerExtensionToken('chat') &&
+        attachments.length === 0
+      ) {
+        // The fresh response is already cached. A second network request
+        // would prolong the transition and could reset a newly entered draft.
+        void loadSession(id);
       }
     })
     .catch(function () {
@@ -500,6 +541,7 @@ function restoreLoadedChat(
   recovery: SessionLoadRecovery,
 ): void {
   activateMainView('chatView', document);
+  setActiveDestination(null);
   recovery.previousMessages = sessionStore.getState().messages.slice();
   recovery.historyRebuildStarted = true;
   resetTranscriptHost();
@@ -552,25 +594,33 @@ export async function loadSession(id: string): Promise<void> {
 
   const controller = beginSessionLoad(id);
   const cachedDetail = detailCache.lookup(id);
-  const finishFeedback =
-    !cachedDetail && sessionStore.getState().currentSessionId !== id
-      ? showSessionLoadFeedback(controller.signal)
-      : undefined;
   const recovery: SessionLoadRecovery = { previousMessages: null, historyRebuildStarted: false };
   try {
     const session = await fetchSessionSnapshot(id, controller, cachedDetail);
     if (!session) return;
     ensureSessionShape(session);
     session.messages = Array.isArray(session.messages) ? session.messages : [];
-    if (saveState.loadSessionId !== id) return;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      saveState.loadAbortCtl === controller &&
+      saveState.loadSessionId === id;
+    if (!isCurrent()) return;
 
-    hydrateSessionFields(session);
     if (session.kind === 'exam' && session.examData) {
-      endHistoryPaging();
-      await loadExamSession(session);
+      await loadExamSession(session, () => {
+        if (!isCurrent()) return false;
+        hydrateSessionFields(session);
+        endHistoryPaging();
+        return true;
+      });
       return;
     }
 
+    // Restore the whole conversation only once both data and its renderer
+    // are ready. A newer click can supersede this await as well as the fetch.
+    await preloadMessageItem();
+    if (!isCurrent()) return;
+    hydrateSessionFields(session);
     restoreLoadedChat(session, controller, recovery);
     revalidateCachedSession(id, session, cachedDetail, controller);
   } catch (error) {
@@ -582,7 +632,6 @@ export async function loadSession(id: string): Promise<void> {
       recovery.previousMessages,
     );
   } finally {
-    finishFeedback?.();
     if (saveState.loadAbortCtl === controller) saveState.loadingSession = false;
   }
 }

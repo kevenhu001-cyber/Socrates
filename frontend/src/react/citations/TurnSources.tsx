@@ -49,7 +49,7 @@ export function TurnSources({
         <span className="turn-sources-marks" aria-hidden="true">
           {[...sites.values()].map((item) => (
             <SourceAvatar
-              key={item.url}
+              key={item.host}
               url={item.url}
               host={item.host}
               className="turn-sources-mark"

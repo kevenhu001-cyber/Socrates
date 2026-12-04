@@ -221,8 +221,12 @@
 }
 
 /* The activity is a disclosure inside the answer, not a card or overlay. */
-.rn-turn-activity .activity-inline-body {
-  padding-block-end: var(--ui-space-xs);
+/* The outer collapse track must reach zero: spacing travels with its content. */
+.rn-turn-activity .activity-inline-body .activity-inline-timeline {
+  padding-block: var(--ui-space-xxs) var(--ui-space-sm);
+}
+.rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
+  animation-play-state: paused;
 }
 .rn-turn-activity .thinking-step-summary {
   margin: 0;
@@ -455,7 +459,7 @@
   align-self: start;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.activity-inline-timeline > .rn-tool-row > .tool-run-detail-body {
+.activity-inline-timeline > .rn-tool-row > .tool-run-disclosure .tool-run-detail-body {
   margin-inline-start: calc(var(--activity-glyph-size) + var(--ui-space-sm));
 }
 @media (max-width: 768px) {

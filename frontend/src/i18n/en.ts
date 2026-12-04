@@ -1887,6 +1887,7 @@ export const en = {
   'viz.state.rowsShown': 'Showing the first {shown} of {total} rows',
   'viz.state.autoRetried': 'Retried automatically',
   'viz.reason.dataFormat': 'Some values are not in a format the chart can read.',
+  'viz.chartExplore': 'Use arrow keys to explore data points. Press Escape to clear the selection.',
   'viz.reason.dataMissing': 'The chart has no data to draw.',
   'viz.reason.mismatch': 'The number of labels and values do not match.',
   'viz.reason.truncated': 'The visual was cut off while it was being generated (too much data).',
