@@ -417,6 +417,11 @@ export function _stashInlineCode(source: string): { text: string; restore: (s: s
 const _mathHtmlCache = new Map<string, string>();
 const MATH_HTML_CACHE_MAX = 200;
 
+/** The display element is the scroll container; keep MathML inside intact. */
+export function focusableDisplayMath(html: string): string {
+  return html.replace(/^(<span class="katex-display")(?=>)/, '$1 tabindex="0"');
+}
+
 /* Render math for a possibly-unfinished stream frame. Returns the KaTeX
    HTML, or null when KaTeX is not available yet (the caller keeps the
    raw source so the one-shot re-render can fix it up later). */
@@ -435,7 +440,7 @@ export function renderStreamMath(
   // An unfinished formula has no stable copy source yet; expose it only once closed.
   const html = unclosed
     ? rendered
-    : `${rendered}<code class="${sourceClass}">${esc(math.trim())}</code>`;
+    : `${displayMode ? focusableDisplayMath(rendered) : rendered}<code class="${sourceClass}">${esc(math.trim())}</code>`;
   if (_mathHtmlCache.size >= MATH_HTML_CACHE_MAX) {
     const oldest = _mathHtmlCache.keys().next();
     if (!oldest.done) _mathHtmlCache.delete(oldest.value);

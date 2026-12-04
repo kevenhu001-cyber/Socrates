@@ -1,4 +1,5 @@
 import { PageStatus } from '../ui/page/PageStatus';
+import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { isImportLoadError, retryImport } from '../../util/retryImport.ts';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
@@ -47,6 +48,11 @@ function failedModuleUrl(error: unknown): URL | null {
   }
 }
 
+function SettingsLoadingStatus({ label }: { label: SettingsLabel }) {
+  const visible = useLoadingFeedbackDelay();
+  return visible ? <PageStatus state="loading" message={label('加载中…', 'Loading…')} /> : null;
+}
+
 function SettingsPaneLoader({ section, ...props }: PaneProps & { section: SettingsSection }) {
   const [Component, setComponent] = useState<ComponentType<PaneProps> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -81,12 +87,15 @@ function SettingsPaneLoader({ section, ...props }: PaneProps & { section: Settin
       {failed ? (
         <PageStatus
           state="error"
-          message={props.label('无法加载此分类，请重试。', 'Could not load this category. Please try again.')}
+          message={props.label(
+            '无法加载此分类，请重试。',
+            'Could not load this category. Please try again.',
+          )}
           retryLabel={props.label('重试', 'Try again')}
           onRetry={() => setAttempt((value) => value + 1)}
         />
       ) : (
-        <PageStatus state="loading" message={props.label('加载中…', 'Loading…')} />
+        <SettingsLoadingStatus key={attempt} label={props.label} />
       )}
     </section>
   );

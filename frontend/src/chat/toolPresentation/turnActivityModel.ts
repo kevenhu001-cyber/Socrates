@@ -276,7 +276,9 @@ export function deriveTurnPresentationState(
     publicSummary: summaries.publicSummary,
     reasoningDurationSec: summaries.reasoningDurationSec,
     showToolbar: !live,
-    showCursor: live && !status && !options.hasRunningRow,
+    // The cursor belongs to public answer text, not an idle turn or a
+    // deferred tool. In those phases the activity header owns feedback.
+    showCursor: live && activityStatus?.phase === 'answering' && !status && !options.hasRunningRow,
     isSettled: !live,
   };
 }

@@ -13,5 +13,5 @@ export type CheckboxProps = Omit<AppsSdkCheckboxProps, 'checked'> &
 
 export function Checkbox({ checked, indeterminate, ...rest }: CheckboxProps) {
   const resolvedChecked = indeterminate ? 'indeterminate' : checked;
-  return <AppsSdkCheckbox checked={resolvedChecked} {...rest} />;
+  return <AppsSdkCheckbox data-slot="checkbox" checked={resolvedChecked} {...rest} />;
 }

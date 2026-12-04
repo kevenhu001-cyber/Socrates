@@ -10,7 +10,7 @@ export function copyTextWithShadcnTextarea(value: string): Promise<void> {
   document.body.appendChild(host);
   const ref = createRef<HTMLTextAreaElement>();
   const focused = document.activeElement;
-  let root!: ReturnType<typeof mountOwnedRoot>;
+  let root: ReturnType<typeof mountOwnedRoot> | undefined;
   try {
     flushSync(() => {
       root = mountOwnedRoot(
@@ -34,7 +34,7 @@ export function copyTextWithShadcnTextarea(value: string): Promise<void> {
   } catch (error) {
     return Promise.reject(error);
   } finally {
-    root.destroy();
+    root?.destroy();
     host.remove();
     if (focused instanceof HTMLElement && focused.isConnected)
       focused.focus({ preventScroll: true });

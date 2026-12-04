@@ -1,5 +1,5 @@
 import { shellHost } from '../../ui/shellHosts.ts';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { WebUiTheme } from '../rn/WebUiTheme';
@@ -34,6 +34,42 @@ function SettingsPage() {
   const body = useRef<HTMLDivElement>(null);
   const categoryList = useRef<HTMLDivElement>(null);
   const indexScroll = useRef(0);
+  const focusFrame = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (active && body.current) body.current.scrollTop = 0;
+  }, [active, section, mobileDetail]);
+
+  useEffect(
+    () => () => {
+      if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
+    },
+    [active, mobile],
+  );
+
+  const scheduleMobileFocus = (detail: boolean, targetSection: SettingsSection) => {
+    if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = window.requestAnimationFrame(() => {
+      focusFrame.current = null;
+      const current = settings.getSnapshot();
+      if (
+        useNavigationStore.getState().activeDestination !== 'settings' ||
+        !isMobileLayout() ||
+        current.mobileDetail !== detail ||
+        current.section !== targetSection
+      )
+        return;
+      if (detail) {
+        shellHost('settingsMobileBack')?.focus({ preventScroll: true });
+        return;
+      }
+      const list = categoryList.current;
+      if (!list) return;
+      list.scrollTop = indexScroll.current;
+      const category = list.querySelector<HTMLElement>(`[data-section="${targetSection}"]`);
+      (category ?? shellHost('settingsSearchInput'))?.focus({ preventScroll: true });
+    });
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -50,23 +86,12 @@ function SettingsPage() {
       indexScroll.current = categoryList.current?.scrollTop ?? 0;
     }
     settings.publish({ section: next, mobileDetail: true });
-    if (body.current) body.current.scrollTop = 0;
-    if (mobile) {
-      window.requestAnimationFrame(() =>
-        shellHost('settingsMobileBack')?.focus({ preventScroll: true }),
-      );
-    }
+    if (mobile) scheduleMobileFocus(true, next);
   };
 
   const backToIndex = () => {
     settings.publish({ mobileDetail: false });
-    window.requestAnimationFrame(() => {
-      const list = categoryList.current;
-      if (!list) return;
-      list.scrollTop = indexScroll.current;
-      const category = list.querySelector<HTMLElement>(`[data-section="${section}"]`);
-      (category ?? shellHost('settingsSearchInput'))?.focus({ preventScroll: true });
-    });
+    scheduleMobileFocus(false, section);
   };
 
   const changeQuery = (next: string) => {

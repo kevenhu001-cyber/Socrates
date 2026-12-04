@@ -14,8 +14,8 @@
 
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { useSidebarStore } from './sidebar.store.ts';
-import { projectSidebarOpen } from './sidebar.service.ts';
-import { isMobileViewport } from './breakpoints.ts';
+import { cancelDesktopSidebarMotion, projectSidebarOpen } from './sidebar.service.ts';
+import { DESKTOP_VIEWPORT_MIN_PX, isMobileViewport } from './breakpoints.ts';
 
 const SIDEBAR_MIN_PX = 200;
 const SIDEBAR_MAX_PX = 480;
@@ -185,8 +185,7 @@ function cancelDragFrame() {
   dragging = false;
 }
 
-/* Auto-collapse on viewport shrink to mobile width, expand on grow
-   to desktop. The handler is exported so app entrypoint can register it
+/* Auto-collapse when entering the mobile drawer range. The handler is exported so app entrypoint can register it
    from its central keyboard/resize dispatcher.
 
    Track the last known width so we only act when the width actually
@@ -196,7 +195,8 @@ function cancelDragFrame() {
 let _lastResizeWidth = typeof window !== 'undefined' ? window.innerWidth : 1024;
 export function onViewportResize() {
   const w = window.innerWidth;
-  const sameWidth = w === _lastResizeWidth;
+  const previousWidth = _lastResizeWidth;
+  const sameWidth = w === previousWidth;
   _lastResizeWidth = w;
   /* If the width did not change, this is a height-only resize
      (e.g. keyboard open/close on Android). Do not touch the sidebar. */
@@ -204,6 +204,13 @@ export function onViewportResize() {
   /* The store is the open-state truth; the projection writes the class and
      the persisted preference from one place (sidebar.service.projectSidebarOpen). */
   const mobile = isMobileViewport();
+  // A resize within the current responsive range is not navigation. Do not
+  // dismiss an open phone drawer when a split view or orientation changes
+  // width without crossing the breakpoint.
+  if (mobile === previousWidth < DESKTOP_VIEWPORT_MIN_PX) {
+    if (!mobile) cancelDesktopSidebarMotion();
+    return;
+  }
   const open = useSidebarStore.getState().isOpen;
   projectSidebarOpen(!mobile && open, { persist: mobile && open });
 }

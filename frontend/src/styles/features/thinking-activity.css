@@ -221,8 +221,12 @@
 }
 
 /* The activity is a disclosure inside the answer, not a card or overlay. */
-.rn-turn-activity .activity-inline-body {
-  padding-block-end: var(--ui-space-xs);
+/* The outer collapse track must reach zero: spacing travels with its content. */
+.rn-turn-activity .activity-inline-body .activity-inline-timeline {
+  padding-block: var(--ui-space-xxs) var(--ui-space-sm);
+}
+.rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
+  animation-play-state: paused;
 }
 .rn-turn-activity .thinking-step-summary {
   margin: 0;
@@ -389,22 +393,28 @@
   flex: none;
 }
 .activity-leading-glyph,
-.rn-turn-activity .activity-chevron {
+.rn-turn-activity :is(.activity-chevron, .activity-archive-chevron) {
   color: var(--ui-text-secondary);
 }
-.rn-turn-activity .activity-chevron {
+.rn-turn-activity :is(.activity-chevron, .activity-archive-chevron) {
   flex: none;
   color: var(--ui-text-tertiary);
   transition:
     transform var(--ui-duration-normal) var(--ui-ease-out),
     color var(--ui-duration-fast) var(--ui-ease-out);
 }
-.rn-turn-activity button.rn-turn-activity-toggle:hover .activity-chevron {
+.rn-turn-activity
+  button.rn-turn-activity-toggle:hover
+  :is(.activity-chevron, .activity-archive-chevron) {
   color: var(--ui-text-primary);
 }
 .rn-turn-activity-toggle[aria-expanded='true'] .activity-chevron {
   color: var(--ui-text-primary);
   transform: rotate(180deg);
+}
+.rn-turn-activity-toggle[aria-expanded='true'] .activity-archive-chevron {
+  color: var(--ui-text-primary);
+  transform: rotate(90deg);
 }
 .activity-inline-timeline {
   --activity-step-gap: var(--ui-space-sm);
@@ -449,7 +459,7 @@
   align-self: start;
   margin-block-start: max(0px, calc((1lh - 16px) / 2));
 }
-.activity-inline-timeline > .rn-tool-row > .tool-run-detail-body {
+.activity-inline-timeline > .rn-tool-row > .tool-run-disclosure .tool-run-detail-body {
   margin-inline-start: calc(var(--activity-glyph-size) + var(--ui-space-sm));
 }
 @media (max-width: 768px) {
@@ -500,7 +510,7 @@
   overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .rn-turn-activity .activity-chevron {
+  .rn-turn-activity :is(.activity-chevron, .activity-archive-chevron) {
     transition: none;
   }
 }

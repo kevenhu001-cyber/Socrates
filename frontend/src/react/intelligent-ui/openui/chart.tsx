@@ -2,7 +2,16 @@ import { SvgMathText } from '../../rn/SvgMathText';
 import { MathText } from '../../rn/useInlineMath';
 // Adapted from thesysdev/open-intelligent-ui (MIT); see LICENSE.
 import { defineComponent, useIsStreaming } from '@openuidev/react-lang';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import { i18n } from '../../../ui/legacyI18n';
 import { z } from 'zod/v4';
 
 type Row = Record<string, unknown>;
@@ -78,6 +87,7 @@ function useWidth() {
     if (!el) return;
     const measure = () => setWidth(el.clientWidth);
     measure();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
@@ -268,6 +278,102 @@ function CartesianGrid({
   );
 }
 
+/** Clamp a measured tooltip, not an assumed 140px bubble. */
+export function chartTooltipPosition(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  tipWidth: number,
+  tipHeight: number,
+) {
+  const gap = 4;
+  return {
+    left: Math.max(0, Math.min(Math.max(gap, x - tipWidth / 2), width - tipWidth - gap)),
+    top: Math.max(0, Math.min(y, height - tipHeight - gap)),
+  };
+}
+
+function PlotTooltip({
+  x,
+  y,
+  width,
+  height,
+  children,
+}: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => {
+      const w = element.offsetWidth;
+      const h = element.offsetHeight;
+      setSize((old) => (old.width === w && old.height === h ? old : { width: w, height: h }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className="iui-chart-tooltip"
+      style={{
+        ...chartTooltipPosition(x, y, width, height, size.width, size.height),
+        visibility: size.width ? undefined : 'hidden',
+      }}
+      aria-hidden="true"
+    >
+      {children}
+    </div>
+  );
+}
+
+function nextPoint(event: KeyboardEvent<SVGSVGElement>, current: number | null, count: number) {
+  if (!count || (event.key === 'Escape' && current === null)) return undefined;
+  let next: number | null;
+  switch (event.key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      next = current === null ? 0 : Math.min(count - 1, current + 1);
+      break;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      next = current === null ? count - 1 : Math.max(0, current - 1);
+      break;
+    case 'Home':
+      next = 0;
+      break;
+    case 'End':
+      next = count - 1;
+      break;
+    case 'Escape':
+      next = null;
+      break;
+    default:
+      return undefined;
+  }
+  event.preventDefault();
+  if (event.key === 'Escape' && current !== null) event.stopPropagation();
+  return next;
+}
+
+function exploreHint() {
+  return i18n(
+    'viz.chartExplore',
+    'Use arrow keys to explore data points. Press Escape to clear the selection.',
+  );
+}
+
 function CartesianTooltip({
   tip,
   series,
@@ -276,6 +382,7 @@ function CartesianTooltip({
   xAt,
   width,
   padTop,
+  height,
   format,
 }: {
   tip: Record<string, unknown>;
@@ -285,13 +392,11 @@ function CartesianTooltip({
   xAt: (i: number) => number;
   width: number;
   padTop: number;
+  height: number;
   format: (v: number) => string;
 }) {
   return (
-    <div
-      className="iui-chart-tooltip"
-      style={{ left: Math.min(Math.max(xAt(hover), 70), width - 70), top: padTop }}
-    >
+    <PlotTooltip x={xAt(hover)} y={padTop} width={width} height={height}>
       <strong>
         <MathText text={label(tip, x)} />
       </strong>
@@ -302,13 +407,18 @@ function CartesianTooltip({
           <b>{format(num(tip[s]))}</b>
         </span>
       ))}
-    </div>
+    </PlotTooltip>
   );
 }
 
 function Cartesian({ spec, width }: { spec: Spec; width: number }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const [selected, setHover] = useState<number | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
   const { rows, series, type, height, format, x } = spec;
+  const hover = selected !== null && selected < rows.length ? selected : null;
+  useEffect(() => {
+    if (selected !== null && hover === null) setHover(null);
+  }, [hover, selected]);
   const stacked = spec.stacked && type !== 'line';
   const tops = rows.map((row) => {
     let total = 0;
@@ -335,6 +445,7 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
   const onMove = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const i = Math.floor((event.clientX - box.left - pad.left) / band);
+    setKeyboard(false);
     setHover(i >= 0 && i < rows.length ? i : null);
   };
   const tip = hover === null ? null : rows[hover];
@@ -345,8 +456,26 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
         height={height}
         role="img"
         aria-label={`${type} chart of ${series.join(', ')} by ${x}`}
-        onPointerMove={onMove}
-        onPointerLeave={() => setHover(null)}
+        tabIndex={0}
+        aria-description={exploreHint()}
+        onPointerMove={(event) => {
+          if (event.pointerType !== 'touch') onMove(event);
+        }}
+        onPointerDown={onMove}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch' && !keyboard) setHover(null);
+        }}
+        onBlur={() => {
+          if (keyboard) setHover(null);
+          setKeyboard(false);
+        }}
+        onKeyDown={(event) => {
+          const next = nextPoint(event, hover, rows.length);
+          if (next !== undefined) {
+            setKeyboard(true);
+            setHover(next);
+          }
+        }}
       >
         <CartesianGrid ticks={ticks} padLeft={pad.left} w={w} y={y} format={format} />
         {rows.map((row, i) =>
@@ -413,9 +542,15 @@ function Cartesian({ spec, width }: { spec: Spec; width: number }) {
           xAt={xAt}
           width={width}
           padTop={pad.top}
+          height={height}
           format={format}
         />
       )}
+      <span className="sr-only" role="status">
+        {keyboard && tip
+          ? [label(tip, x), ...series.map((s) => `${s}: ${format(num(tip[s]))}`)].join(', ')
+          : ''}
+      </span>
     </div>
   );
 }
@@ -435,8 +570,14 @@ function axis(values: number[], zero: boolean) {
 
 /** Points with a numeric x; each series is a color. The first text key names a point in its tooltip. */
 function Scatter({ spec, width }: { spec: Spec; width: number }) {
-  const [hover, setHover] = useState<{ i: number; si: number } | null>(null);
+  const [selected, setHover] = useState<{ i: number; si: number } | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
   const { rows, series, height, format, x } = spec;
+  const hover =
+    selected && selected.i < rows.length && selected.si < series.length ? selected : null;
+  useEffect(() => {
+    if (selected !== null && hover === null) setHover(null);
+  }, [hover, selected]);
   const name = rows[0]
     ? Object.keys(rows[0]).find((k) => k !== x && typeof rows[0][k] === 'string')
     : undefined;
@@ -463,7 +604,30 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
         height={height}
         role="img"
         aria-label={`scatter chart of ${series.join(', ')} by ${x}`}
-        onPointerLeave={() => setHover(null)}
+        tabIndex={0}
+        aria-description={exploreHint()}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch' && !keyboard) setHover(null);
+        }}
+        onBlur={() => {
+          if (keyboard) setHover(null);
+          setKeyboard(false);
+        }}
+        onKeyDown={(event) => {
+          const next = nextPoint(
+            event,
+            hover ? hover.i * series.length + hover.si : null,
+            rows.length * series.length,
+          );
+          if (next !== undefined) {
+            setKeyboard(true);
+            setHover(
+              next === null
+                ? null
+                : { i: Math.floor(next / series.length), si: next % series.length },
+            );
+          }
+        }}
       >
         {ya.ticks.map((t) => (
           <g key={`y${t}`}>
@@ -505,18 +669,24 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
               fillOpacity={0.78}
               stroke="var(--iui-canvas)"
               strokeWidth={1.5}
-              onPointerEnter={() => setHover({ i, si })}
+              onPointerEnter={() => {
+                setKeyboard(false);
+                setHover({ i, si });
+              }}
+              onPointerDown={() => {
+                setKeyboard(false);
+                setHover({ i, si });
+              }}
             />
           )),
         )}
       </svg>
       {tip && hover && (
-        <div
-          className="iui-chart-tooltip"
-          style={{
-            left: Math.min(Math.max(px(num(tip[x])), 70), width - 70),
-            top: Math.max(0, py(num(tip[series[hover.si]])) - 70),
-          }}
+        <PlotTooltip
+          x={px(num(tip[x]))}
+          y={Math.max(0, py(num(tip[series[hover.si]])) - 70)}
+          width={width}
+          height={height}
         >
           <strong>
             <MathText text={name ? String(tip[name]) : series[hover.si]} />
@@ -529,8 +699,13 @@ function Scatter({ spec, width }: { spec: Spec; width: number }) {
             <i style={{ background: seriesColor(hover.si) }} />
             <MathText text={series[hover.si]} /> <b>{format(num(tip[series[hover.si]]))}</b>
           </span>
-        </div>
+        </PlotTooltip>
       )}
+      <span className="sr-only" role="status">
+        {keyboard && tip && hover
+          ? `${name ? String(tip[name]) + ', ' : ''}${x}: ${num(tip[x])}, ${series[hover.si]}: ${format(num(tip[series[hover.si]]))}`
+          : ''}
+      </span>
     </div>
   );
 }
@@ -623,11 +798,19 @@ function toSpec(props: z.infer<typeof chartProps>): Spec | null {
       props.type === 'scatter' ? typeof first[k] === 'number' : typeof first[k] === 'string',
     ) ??
     Object.keys(first)[0];
-  const series = (
-    props.series?.length
-      ? props.series.filter((s) => typeof s === 'string')
-      : Object.keys(first).filter((k) => k !== x && typeof first[k] === 'number')
-  ).slice(0, 8);
+  const series = [
+    ...new Set(
+      props.series?.length
+        ? props.series.filter(
+            (s) =>
+              typeof s === 'string' &&
+              s !== x &&
+              rows.some((row) => Object.prototype.hasOwnProperty.call(row, s)),
+          )
+        : Object.keys(first).filter((k) => k !== x && typeof first[k] === 'number'),
+    ),
+  ].slice(0, 8);
+  if (!series.length) return null;
   const type = (['bar', 'line', 'area', 'pie', 'donut', 'scatter'] as const).includes(props.type)
     ? props.type
     : 'bar';
@@ -643,8 +826,13 @@ function toSpec(props: z.infer<typeof chartProps>): Spec | null {
 }
 
 /** The height the drawn plot will take, known before its rows are complete. */
-function reservedHeight(spec: Spec | null, height: number | undefined, width: number) {
-  if (spec?.type === 'pie' || spec?.type === 'donut')
+function reservedHeight(
+  spec: Spec | null,
+  type: string,
+  height: number | undefined,
+  width: number,
+) {
+  if (type === 'pie' || type === 'donut')
     return Math.max(80, Math.min(200, width > 0 && width < 420 ? width * 0.62 : 200));
   return spec?.height ?? Math.min(480, Math.max(140, height ?? 240));
 }
@@ -663,7 +851,7 @@ export const Chart = defineComponent({
        plot's footprint (and the legend row, once the series are known) and
        draw once the data is complete. */
     const ready = spec && width > 0 && !streaming;
-    const reserved = reservedHeight(spec, props.height, width);
+    const reserved = reservedHeight(spec, props.type, props.height, width);
     return (
       <figure className="iui-chart" ref={ref} aria-busy={streaming || undefined}>
         {ready ? (
@@ -674,6 +862,10 @@ export const Chart = defineComponent({
           ) : (
             <Cartesian spec={spec} width={width} />
           )
+        ) : !streaming && !spec ? (
+          <div className="iui-chart-empty" style={{ minHeight: reserved }} role="status">
+            {i18n('common.noData', 'No data')}
+          </div>
         ) : (
           <div className="iui-chart-pending" style={{ height: reserved }} aria-hidden="true">
             <span />

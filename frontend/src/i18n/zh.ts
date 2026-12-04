@@ -1795,6 +1795,7 @@ export const zh = {
   'viz.state.rowsShown': '显示前 {shown} 行，共 {total} 行',
   'viz.state.autoRetried': '已自动重试',
   'viz.reason.dataFormat': '部分数据不是图表能读取的格式。',
+  'viz.chartExplore': '使用方向键查看数据点，按 Escape 清除选中状态。',
   'viz.reason.dataMissing': '图表缺少可绘制的数据。',
   'viz.reason.mismatch': '类别与数值的数量对不上。',
   'viz.reason.truncated': '内容在生成时被截断（数据量过大）。',

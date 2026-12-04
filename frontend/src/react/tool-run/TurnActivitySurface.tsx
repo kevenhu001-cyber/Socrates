@@ -17,6 +17,7 @@ import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { ThinkingSpark } from './ThinkingSpark';
 import { ToolRunRow } from './ToolRunRow';
 import { ToolRunGroupRow } from './ToolRunGroupRow';
+import { ToolRunDisclosureBody } from './ToolRunDisclosure';
 import { useElapsed } from './useElapsed';
 import { runStartedAt, toolRunStateOf, toolRunView, type ToolCallRecord } from './toolRunModel';
 
@@ -35,6 +36,9 @@ export interface TurnActivitySurfaceProps {
   /** A paragraph-safe live row is not ready yet. Show only its current status. */
   statusOnly?: boolean;
   compactArchive?: boolean;
+  /** Only group a timeline that has not been inspected during playback. */
+  groupSettledTools: boolean;
+  onInspect?: () => void;
 }
 
 function SummaryStep({ step }: { step: ThinkingStep }) {
@@ -99,13 +103,17 @@ function activityLabel(
 
 /** Render short bursts as individual rows and fold only large, settled runs.
  * Failed and active entries stay independently visible. */
-function toolActivityRows(calls: ReadonlyArray<ToolCallRecord>, live: boolean): ReactElement[] {
+function toolActivityRows(
+  calls: ReadonlyArray<ToolCallRecord>,
+  live: boolean,
+  groupSettledTools: boolean,
+): ReactElement[] {
   const rows: ReactElement[] = [];
   let completedBurst: ToolCallRecord[] = [];
 
   const flushBurst = () => {
     if (!completedBurst.length) return;
-    if (completedBurst.length >= 4) {
+    if (groupSettledTools && completedBurst.length >= 4) {
       rows.push(
         <ToolRunGroupRow
           key={`tool-group-${completedBurst[0].id}`}
@@ -224,12 +232,12 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   const { activities, calls, activeTool, status } = props;
   const bodyId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const [disclosure, setDisclosure] = useState<'closed' | 'open' | 'visited'>('closed');
+  const [disclosure, setDisclosure] = useState(false);
   useLocaleRefresh();
   const { steps, timeline } = useActivityTimeline(activities, calls, props.publicSummary);
   const hasSummary = steps.length > 0;
   const expandable = !props.statusOnly && timeline.length > 0;
-  const open = expandable && disclosure === 'open';
+  const open = expandable && disclosure;
   const latestEntry = timeline[timeline.length - 1];
   const latestStep = latestEntry?.kind === 'step' ? latestEntry.step : undefined;
   const latestTool =
@@ -258,9 +266,10 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     latestStep,
     latestTool,
   );
-  const headerIcon = working || props.compactArchive ? undefined : (
-    <Icon name="thinking" size={16} className="activity-leading-glyph" />
-  );
+  const headerIcon =
+    working || props.compactArchive ? undefined : (
+      <Icon name="thinking" size={16} className="activity-leading-glyph" />
+    );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
   const durationLabel =
     working && elapsedSec
@@ -272,11 +281,11 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         {timeline.flatMap((entry) =>
           entry.kind === 'step'
             ? [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />]
-            : toolActivityRows(entry.tools, live),
+            : toolActivityRows(entry.tools, live, props.groupSettledTools),
         )}
       </>
     ),
-    [timeline, live],
+    [timeline, live, props.groupSettledTools],
   );
   const timelineContent = useMemo(
     () => (
@@ -306,7 +315,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        setDisclosure('visited');
+        setDisclosure(false);
         root.current
           ?.querySelector<HTMLButtonElement>('button[aria-controls]')
           ?.focus({ preventScroll: true });
@@ -332,7 +341,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
             quiet ? undefined : waiting ? (
               <span className="activity-waiting-dot" />
             ) : working ? (
-              <ThinkingSpark size={16} />
+              <ThinkingSpark size={16} animate={!open} />
             ) : undefined
           }
           icon={headerIcon}
@@ -340,25 +349,32 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           fullWidth={false}
           disclosureIcon={
             <Icon
-              name={props.compactArchive && !open ? 'chevronRight' : 'chevronDown'}
+              name={props.compactArchive ? 'chevronRight' : 'chevronDown'}
               size={14}
               className={props.compactArchive ? 'activity-archive-chevron' : 'activity-chevron'}
             />
           }
           expandable={expandable}
           open={open}
-          inlineBody={expandable}
-          bodyClassName="activity-inline-body"
-          bodyInert={!open}
-          onToggle={() => setDisclosure((previous) => (previous === 'open' ? 'visited' : 'open'))}
+          inlineBody={false}
+          onToggle={() => {
+            if (!open) props.onInspect?.();
+            setDisclosure(!open);
+          }}
           bodyId={bodyId}
-        >
-          {disclosure === 'closed' ? null : (
+        />
+        {expandable ? (
+          <ToolRunDisclosureBody
+            id={bodyId}
+            open={open}
+            className="activity-inline-body"
+            testId="turn-activity-body"
+          >
             <div className="activity-inline-timeline" data-testid="thinking-timeline">
               {timelineContent}
             </div>
-          )}
-        </ThinkingSurface>
+          </ToolRunDisclosureBody>
+        ) : null}
       </WebUiTheme>
     </div>
   );

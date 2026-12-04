@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
+// Shared package TSX is loaded outside the frontend tsconfig by the Node test runner.
+globalThis.React = React;
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { Button } from '../src/react/ui/Button.tsx';
+import { Input } from '../src/react/ui/v3/input.tsx';
+import { Textarea } from '../src/react/ui/v3/textarea.tsx';
+import { UiButton, UiPressableCard } from '../../packages/ui/src/primitives/index.ts';
 
 function renderButton(component, props, children) {
   const html = renderToStaticMarkup(React.createElement(component, props, children));
@@ -40,4 +45,48 @@ test('loading buttons are disabled and retain an accessible name', () => {
   assert.equal(button.disabled, true);
   assert.equal(button.getAttribute('aria-busy'), 'true');
   assert.equal(button.textContent, 'Save');
+});
+
+test('semantic button sizes map to the SDK 32/36/40/44px ladder', () => {
+  for (const [size, sdkSize] of [
+    ['sm', 'md'],
+    ['desktop', 'lg'],
+    ['md', 'xl'],
+    ['touch', '2xl'],
+  ]) {
+    const button = renderButton(Button, { variant: 'default', size }, 'Continue');
+    assert.equal(button.getAttribute('data-size'), sdkSize);
+    assert.equal(button.getAttribute('data-pill'), '');
+  }
+});
+
+test('SDK loading keeps the control disabled and the busy indicator active', () => {
+  const button = renderButton(Button, { variant: 'default', loading: true }, 'Save');
+  assert.equal(button.disabled, true);
+  assert.equal(button.getAttribute('aria-busy'), 'true');
+  assert.equal(button.getAttribute('data-loading'), '');
+});
+
+test('form error is exposed on the actual focusable field in both variants', () => {
+  for (const [Control, tag] of [
+    [Input, 'input'],
+    [Textarea, 'textarea'],
+  ]) {
+    for (const variant of ['plain', 'outline']) {
+      const html = renderToStaticMarkup(React.createElement(Control, { variant, invalid: true }));
+      const field = new JSDOM(html).window.document.querySelector(tag);
+      assert.equal(field.getAttribute('aria-invalid'), 'true');
+    }
+  }
+});
+
+test('shared cards and buttons cannot be activated when accessibility state disables them', () => {
+  for (const Control of [UiButton, UiPressableCard]) {
+    const button = renderButton(Control, {
+      ...(Control === UiButton ? { label: 'Unavailable' } : {}),
+      accessibilityState: { disabled: true },
+    });
+    assert.equal(button.disabled, true);
+    assert.equal(button.getAttribute('aria-disabled'), 'true');
+  }
 });

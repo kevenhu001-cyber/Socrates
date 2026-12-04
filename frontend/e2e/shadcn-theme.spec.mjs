@@ -97,6 +97,33 @@ for (const style of ['socrates', 'philosophy']) {
         expect(semantic).not.toBe('');
         expect(semantic).toBe(legacy);
       }
+      // OpenAI SDK variables are declared again on body[data-theme], so the
+      // body / portal scope must follow the product's actual theme as well.
+      const sdkAliases = await page.evaluate(() => {
+        const css = getComputedStyle(document.body);
+        return [
+          ['--color-text', '--ui-text-primary'],
+          ['--color-text-secondary', '--ui-text-secondary'],
+          ['--color-surface', '--ui-bg-page'],
+          ['--color-surface-elevated', '--ui-bg-overlay'],
+          ['--color-background-primary-solid', '--ui-accent-strong'],
+          ['--color-text-primary-solid', '--ui-on-accent'],
+          ['--color-ring', '--ui-focus-ring'],
+          ['--input-outline-border-color', '--ui-border-default'],
+          ['--font-text-sm-size', '--ui-font-size-sm'],
+          ['--control-size-2xl', '--ui-control-touch'],
+          ['--menu-radius', '--ui-radius-popover'],
+          ['--switch-track-color-checked', '--ui-accent-strong'],
+        ].map(([sdk, ui]) => [
+          sdk,
+          css.getPropertyValue(sdk).trim(),
+          css.getPropertyValue(ui).trim(),
+        ]);
+      });
+      for (const [name, sdkValue, uiValue] of sdkAliases) {
+        expect(sdkValue, name).not.toBe('');
+        expect(sdkValue, name).toBe(uiValue);
+      }
       await settings.locator('.settings-nav [data-section="personalization"]').click();
       const body = settings.locator('.settings-body');
       await expect(body).toBeVisible();

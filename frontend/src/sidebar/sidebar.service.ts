@@ -8,10 +8,47 @@ import {
 import { DESKTOP_VIEWPORT_MIN_PX, isMobileViewport } from './breakpoints.ts';
 import { renderRecents } from '../session/recentsView';
 import { reportSwallow as reportEmptyCatch } from '../util/reportSwallow.ts';
+import { hasOpenModal } from '../ui/modalA11y.ts';
 import { prefersMinimalSurfaceMotion } from '../ui/motion/index.ts';
 
 const RECENTS_FILTER_KEY = 'socrates-recents-filter';
 let mainShiftAnimation: Animation | null = null;
+let drawerOpener: HTMLElement | null = null;
+let drawerFocusFrame = 0;
+
+function cancelDrawerFocus() {
+  if (drawerFocusFrame) cancelAnimationFrame(drawerFocusFrame);
+  drawerFocusFrame = 0;
+  drawerOpener = null;
+}
+
+function scheduleDrawerFocus(open: boolean, target: () => HTMLElement | null) {
+  const previous = document.activeElement;
+  drawerFocusFrame = requestAnimationFrame(() => {
+    drawerFocusFrame = 0;
+    if (!isMobileViewport() || useSidebarStore.getState().isOpen !== open || hasOpenModal()) return;
+    const active = document.activeElement;
+    // Do not take focus back from an input, menu, or other control the user
+    // reached while React was committing the shell.
+    if (active !== previous && active !== document.body) return;
+    target()?.focus({ preventScroll: true });
+  });
+}
+
+function visibleDrawerOpener(preferred: HTMLElement | null): HTMLElement | null {
+  const candidates = [
+    preferred,
+    ...document.querySelectorAll<HTMLElement>('button[aria-controls="sidebar"]'),
+  ];
+  return (
+    candidates.find(
+      (element) =>
+        element?.isConnected &&
+        !element.closest('#sidebar, [hidden], [inert]') &&
+        element.getClientRects().length > 0,
+    ) ?? null
+  );
+}
 
 function storedRecentsFilter(): string | null {
   try {
@@ -21,7 +58,7 @@ function storedRecentsFilter(): string | null {
   }
 }
 
-function cancelDesktopSidebarMotion(): void {
+export function cancelDesktopSidebarMotion(): void {
   mainShiftAnimation?.cancel();
   mainShiftAnimation = null;
 }
@@ -118,6 +155,10 @@ export function refreshRecentsFilterChipData(): void {
  * desktop FLIP on top.
  */
 export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = {}): void {
+  // Programmatic state changes and breakpoint crossings cannot leave the
+  // previous desktop transform running on top of the new geometry.
+  cancelDesktopSidebarMotion();
+  cancelDrawerFocus();
   const sidebar = sidebarHost();
   const mobile = isMobileViewport();
   if (sidebar) {
@@ -140,7 +181,7 @@ export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = 
   }
 }
 
-export function toggleSidebar(): void {
+export function toggleSidebar(opener?: HTMLElement): void {
   const sidebar = sidebarHost();
   if (!sidebar) return;
   const desktop = window.innerWidth >= DESKTOP_VIEWPORT_MIN_PX;
@@ -156,17 +197,16 @@ export function toggleSidebar(): void {
 
   /* The store decides; class, backdrop and the persisted preference follow. */
   const open = !useSidebarStore.getState().isOpen;
-  const keyboardOpening =
-    !desktop && open && document.activeElement?.matches('#sidebarOpenBtn:focus-visible');
+  const active = document.activeElement;
+  const mobileOpener =
+    opener ??
+    (active instanceof HTMLElement && active.matches('[aria-controls="sidebar"]') ? active : null);
   projectSidebarOpen(open, { persist: true });
   if (desktop && main) {
     animateDesktopSidebarMotion(main, beforeInset);
-  } else if (keyboardOpening) {
-    requestAnimationFrame(() => {
-      if (isMobileViewport() && useSidebarStore.getState().isOpen) {
-        shellHost('sidebarCloseBtn')?.focus({ preventScroll: true });
-      }
-    });
+  } else if (!desktop && open) {
+    drawerOpener = mobileOpener;
+    if (mobileOpener) scheduleDrawerFocus(true, () => shellHost('sidebarCloseBtn'));
   }
 }
 
@@ -186,11 +226,8 @@ export function closeSidebarOnMobile(): boolean {
 
 /** Return focus to the opener after an explicit dismissal. */
 export function dismissSidebarOnMobile(): boolean {
+  const opener = drawerOpener;
   if (!closeSidebarOnMobile()) return false;
-  requestAnimationFrame(() => {
-    if (isMobileViewport() && !useSidebarStore.getState().isOpen) {
-      shellHost('sidebarOpenBtn')?.focus({ preventScroll: true });
-    }
-  });
+  scheduleDrawerFocus(false, () => visibleDrawerOpener(opener));
   return true;
 }

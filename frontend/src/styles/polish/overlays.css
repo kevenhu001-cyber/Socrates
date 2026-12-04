@@ -225,9 +225,7 @@
   color: var(--ui-text-secondary);
   font-size: calc(var(--ui-font-size-label) * var(--app-font-scale, 1));
   cursor: pointer;
-  transition:
-    color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.12s ease;
+  transition: color var(--ui-duration-hover) var(--ui-ease-out);
   font-family: inherit;
   white-space: nowrap;
   text-align: center;
@@ -663,16 +661,8 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   }
 }
 
-/* ── Motion: one entrance for dialogs, menus and popovers ──
-   Menus and dialogs share a short fade + scale
-   ease-out (tokens.css --ui-duration-overlay / --ui-overlay-enter-scale).
-   Before this every surface had its own entrance: dialogs slid 12px over
-   200ms (confirm 150ms), and the command palette plus the sidebar "more" /
-   display popovers had none and popped in. The sidebar More menu now shares
-   the anchored-menu primitive with the React menus (sidebar account, session
-   rows), message overflow and library row/new/filter menus. The composer
-   "+" menu keeps its anchored lift. The generation-config menu enters with
-   opacity only so model rows hold their coordinates. */
+/* Legacy overlay entrances. Stateful Base UI menus/dialogs have their own
+   reversible transition in motion.css, not an endpoint keyframe here. */
 @keyframes ui-overlay-in {
   from {
     opacity: 0;
@@ -702,22 +692,20 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   }
 }
 
-.confirm-box,
-.anchored-menu,
-.msg-action-menu {
+.confirm-box:not([data-ui-motion]) {
   animation: ui-overlay-in var(--ui-duration-overlay) var(--ui-ease-out) both;
 }
 
 /* ── Dismissal for the class-hidden panels ────────────────────────────────
-   These six panels stay in the DOM and are dismissed by adding `.hidden`, so
+   These panels stay in the DOM and are dismissed by adding `.hidden`, so
    their exit can be a real transition instead of a cut: `allow-discrete`
    keeps the box painted for the fade and flips `display` at the end, and
    `@starting-style` supplies the first frame of the next open. One surface,
    one animation — these selectors were removed from `ui-overlay-in` above.
    Browsers without discrete transitions keep the old instant toggle. */
-.cmd-k-modal,
-.usage-modal,
-.share-modal,
+.cmd-k-modal:not([data-ui-motion]),
+.usage-modal:not([data-ui-motion]),
+.share-modal:not([data-ui-motion]),
 .display-prefs-popover {
   opacity: 1;
   transform: none;
@@ -727,87 +715,100 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
     transform var(--ui-duration-fast) var(--ui-ease-out),
     display var(--ui-duration-fast) allow-discrete;
 }
-.cmd-k-modal.hidden,
-.usage-modal.hidden,
-.share-modal.hidden,
+.cmd-k-modal:not([data-ui-motion]).hidden,
+.usage-modal:not([data-ui-motion]).hidden,
+.share-modal:not([data-ui-motion]).hidden,
 .display-prefs-popover.hidden {
   opacity: 0;
   transform: scale(var(--ui-overlay-enter-scale));
 }
 @starting-style {
-  .cmd-k-modal:not(.hidden),
-  .usage-modal:not(.hidden),
-  .share-modal:not(.hidden),
+  .cmd-k-modal:not([data-ui-motion]):not(.hidden),
+  .usage-modal:not([data-ui-motion]):not(.hidden),
+  .share-modal:not([data-ui-motion]):not(.hidden),
   .display-prefs-popover:not(.hidden) {
     opacity: 0;
     transform: scale(var(--ui-overlay-enter-scale));
   }
 }
 .display-prefs-popover {
-  transform-origin: top left;
+  transform-origin: bottom right;
+}
+.display-prefs-popover.hidden {
+  pointer-events: none;
 }
 
 /* Their scrims share the clock: the dim holds while the card leaves, then
    both flip to `display: none` together. */
-.cmd-k-overlay,
-.usage-overlay,
-.share-overlay {
+.cmd-k-overlay:not([data-ui-motion]),
+.usage-overlay:not([data-ui-motion]),
+.share-overlay:not([data-ui-motion]) {
   opacity: 1;
   transition:
     opacity var(--ui-duration-fast) var(--ui-ease-out),
     display var(--ui-duration-fast) allow-discrete;
 }
-.cmd-k-overlay.hidden,
-.usage-overlay.hidden,
-.share-overlay.hidden {
+.cmd-k-overlay:not([data-ui-motion]).hidden,
+.usage-overlay:not([data-ui-motion]).hidden,
+.share-overlay:not([data-ui-motion]).hidden {
   opacity: 0;
 }
 @starting-style {
-  .cmd-k-overlay:not(.hidden),
-  .usage-overlay:not(.hidden),
-  .share-overlay:not(.hidden) {
+  .cmd-k-overlay:not([data-ui-motion]):not(.hidden),
+  .usage-overlay:not([data-ui-motion]):not(.hidden),
+  .share-overlay:not([data-ui-motion]):not(.hidden) {
     opacity: 0;
   }
 }
 
-/* Anchored surfaces grow from the edge that touches their trigger, so the
-   entrance reads as the menu unfolding from the button instead of a card
-   fading in at its centre. The menu adapter reports its placement/alignment;
-   the library menus are positioned by their own right/left anchors. */
+/* Base UI computes the real anchor origin after shifting/flipping. Keep
+   a fallback only for older engines/positioner versions. */
 .anchored-menu {
-  transform-origin: top right;
+  transform-origin: var(--transform-origin, top right);
 }
 .anchored-menu[data-placement='above'] {
-  transform-origin: bottom right;
+  transform-origin: var(--transform-origin, bottom right);
 }
 .anchored-menu[data-align='start'] {
-  transform-origin: top left;
+  transform-origin: var(--transform-origin, top left);
 }
 .anchored-menu[data-align='start'][data-placement='above'] {
-  transform-origin: bottom left;
+  transform-origin: var(--transform-origin, bottom left);
 }
 
 /* The scrim fades with its card. `.cmd-k-overlay` was the one scrim with no
    entrance at all; the rest carried their own 120–150ms fadeIn. One token
    keeps the dim and the card on the same clock. The four scrims that share
    the dismissal transition above are no longer in this list. */
-.admin-modal-overlay,
-.confirm-dialog {
+.admin-modal-overlay:not([data-ui-motion]),
+.confirm-dialog:not([data-ui-motion]) {
   animation: ui-scrim-in var(--ui-duration-overlay) var(--ui-ease-out) both;
 }
 
-.confirm-box[data-state='closing'],
-.cmd-k-modal[data-state='closing'],
-.usage-modal[data-state='closing'],
-.share-modal[data-state='closing'],
+.confirm-box:not([data-ui-motion])[data-state='closing'],
+.cmd-k-modal:not([data-ui-motion])[data-state='closing'],
+.usage-modal:not([data-ui-motion])[data-state='closing'],
+.share-modal:not([data-ui-motion])[data-state='closing'],
 .display-prefs-popover[data-state='closing'],
-.anchored-menu[data-state='closing'],
-[data-state='closing'].sidebar-account-menu,
-.confirm-dialog[data-state='closing'],
-.usage-overlay[data-state='closing'],
-.share-overlay[data-state='closing'],
-.cmd-k-overlay[data-state='closing'] {
+.confirm-dialog:not([data-ui-motion])[data-state='closing'],
+.usage-overlay:not([data-ui-motion])[data-state='closing'],
+.share-overlay:not([data-ui-motion])[data-state='closing'],
+.cmd-k-overlay:not([data-ui-motion])[data-state='closing'] {
   animation: ui-scrim-out var(--ui-duration-exit) var(--ui-ease-out) forwards;
+}
+
+/* Class-hidden overlays also obey the system motion preference. Closing
+   remains immediately non-interactive; only the paint may be retained. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .cmd-k-modal,
+  .usage-modal,
+  .share-modal,
+  .display-prefs-popover,
+  .cmd-k-overlay,
+  .usage-overlay,
+  .share-overlay {
+    transition: none;
+  }
 }
 
 /* Global search: one owner for structure, typography and interactive paint. */

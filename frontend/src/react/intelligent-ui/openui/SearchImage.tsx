@@ -1,22 +1,12 @@
 import { Button as UiButton } from '../../ui/Button';
 import { defineComponent } from '@openuidev/react-lang';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod/v4';
 import { useRemoteLabels } from './remoteLabels';
-import { localImageUrl, MEDIA_API, useRemote } from './remoteData';
+import { useRemoteImages, type SearchImageResult } from './remoteImages';
+import { useImageLoadState } from '../useImageLoadState';
+import { SourceAvatar } from '../../sources/SourceAvatar';
 import { radius, radiusSchema, webUrl } from './style';
-
-interface SearchImageResult {
-  url: string;
-  title: string;
-  sourceUrl: string;
-  author?: string;
-  license?: string;
-}
-
-interface SearchResult {
-  images: SearchImageResult[];
-}
 
 function SearchImageFrame({
   image,
@@ -40,37 +30,45 @@ function SearchImageFrame({
   loadingLabel: string;
   failedLabel: string;
   retryLabel: string;
-  onImageError(): void;
+  onImageError(src: string): void;
   onRetry(): void;
 }) {
+  const { status, imageProps } = useImageLoadState(image?.url ?? null);
+  useEffect(() => {
+    if (image && status === 'failed') onImageError(image.url);
+  }, [image, status, onImageError]);
+  const pending = loading || Boolean(image && status !== 'loaded');
   return (
     <div
       className="iui-search-image-frame"
+      aria-busy={pending || undefined}
       style={{
         aspectRatio: Math.min(4, Math.max(0.5, aspectRatio)),
         borderRadius: radius(rounding),
       }}
     >
-      {image ? (
+      {image && status !== 'failed' ? (
         <img
+          key={image.url}
           src={image.url}
           alt={image.title || term}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
           style={{ objectFit: fit === 'contain' ? 'contain' : 'cover' }}
-          onError={onImageError}
+          {...imageProps}
         />
-      ) : (
+      ) : null}
+      {pending || !image ? (
         <div className="iui-media-status" role="status">
-          {loading ? loadingLabel : failedLabel}
-          {!loading ? (
+          {pending ? loadingLabel : failedLabel}
+          {!pending ? (
             <UiButton type="button" className="iui-button iui-button-outline" onClick={onRetry}>
               {retryLabel}
             </UiButton>
           ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -90,7 +88,7 @@ function SearchImageCaption({
   onPrevious(): void;
   onNext(): void;
 }) {
-  if (!image) return null;
+  if (!image) return <figcaption className="iui-search-image-caption" aria-hidden="true" />;
   return (
     <figcaption className="iui-search-image-caption">
       <a
@@ -99,6 +97,11 @@ function SearchImageCaption({
         rel="noopener noreferrer"
         aria-label={`${labels.imageSource}: ${image.title}`}
       >
+        <SourceAvatar
+          url={image.sourceUrl}
+          host={new URL(image.sourceUrl).hostname}
+          className="iui-search-image-site"
+        />
         {image.title || labels.imageSource}
       </a>
       {image.author || image.license ? (
@@ -144,18 +147,14 @@ function SearchPhoto({
 }) {
   const labels = useRemoteLabels();
   const term = query.trim().replace(/\s+/g, ' ');
-  const path =
-    term.length >= 2 && term.length <= 200
-      ? `${MEDIA_API}/images?q=${encodeURIComponent(term)}`
-      : null;
-  const result = useRemote<SearchResult>(path);
+  const result = useRemoteImages(term);
   const [choice, setChoice] = useState({ query: term, index: 0 });
-  const [failed, setFailed] = useState<string[]>([]);
-  const images = (Array.isArray(result.data?.images) ? result.data.images : [])
-    .filter(
-      (item) => localImageUrl(item.url) && webUrl(item.sourceUrl) && !failed.includes(item.url),
-    )
-    .slice(0, 8);
+  const [failures, setFailures] = useState<{ query: string; urls: string[] }>({
+    query: term,
+    urls: [],
+  });
+  const failed = failures.query === term ? failures.urls : [];
+  const images = result.images.filter((item) => !failed.includes(item.url));
   const index = choice.query === term ? choice.index % Math.max(1, images.length) : 0;
   const image = images[index];
   const change = (offset: number) =>
@@ -172,9 +171,14 @@ function SearchPhoto({
         loadingLabel={labels.imageLoading}
         failedLabel={labels.imageFailed}
         retryLabel={labels.retry}
-        onImageError={() => setFailed((previous) => [...previous, image!.url])}
+        onImageError={(src) =>
+          setFailures((previous) => {
+            const urls = previous.query === term ? previous.urls : [];
+            return urls.includes(src) ? previous : { query: term, urls: [...urls, src] };
+          })
+        }
         onRetry={() => {
-          setFailed([]);
+          setFailures({ query: term, urls: [] });
           result.retry();
         }}
       />

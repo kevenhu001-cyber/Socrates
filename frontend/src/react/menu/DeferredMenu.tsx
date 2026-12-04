@@ -1,6 +1,7 @@
 import {
   cloneElement,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -41,10 +42,31 @@ export function DeferredMenu({
   const triggerProps = buttonTrigger.props;
   const triggerId = triggerProps.id || generatedId;
   const anchor = useRef<HTMLButtonElement>(null);
+  const triggerRef = triggerProps.ref;
+  const connectAnchor = useCallback(
+    (node: HTMLButtonElement | null) => {
+      anchor.current = node;
+      if (typeof triggerRef === 'function') {
+        const dispose = triggerRef(node);
+        if (typeof dispose === 'function')
+          return () => {
+            if (anchor.current === node) anchor.current = null;
+            dispose();
+          };
+      } else if (triggerRef) {
+        triggerRef.current = node;
+      }
+    },
+    [triggerRef],
+  );
+  const onOpenChangeRef = useRef(onOpenChange);
+  useLayoutEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  }, [onOpenChange]);
   const [runtime, setRuntime] = useState<MenuRuntime | null>(null);
   const [initialItem, setInitialItem] = useState<'first' | 'last'>('first');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || runtime) return;
     let cancelled = false;
     void loadMenuRuntime()
@@ -54,17 +76,20 @@ export function DeferredMenu({
       .catch((error) => {
         if (cancelled) return;
         reportSwallow(error, 'menu:open');
-        onOpenChange(false);
+        onOpenChangeRef.current(false);
       });
 
     // Dismiss pending opens too: a delayed chunk must not reopen the menu after
     // Escape, Tab or a click that has already moved the user somewhere else.
+    const dismiss = () => {
+      cancelled = true;
+      onOpenChangeRef.current(false);
+    };
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !anchor.current?.contains(event.target))
-        onOpenChange(false);
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) dismiss();
     };
     const dismissKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' || event.key === 'Tab') onOpenChange(false);
+      if (!event.isComposing && (event.key === 'Escape' || event.key === 'Tab')) dismiss();
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', dismissKey);
@@ -73,7 +98,7 @@ export function DeferredMenu({
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', dismissKey);
     };
-  }, [open, runtime, onOpenChange]);
+  }, [open, runtime]);
 
   if (runtime) {
     return (
@@ -91,7 +116,7 @@ export function DeferredMenu({
 
   return cloneElement(buttonTrigger, {
     id: triggerId,
-    ref: anchor,
+    ref: connectAnchor,
     'aria-haspopup': 'menu',
     'aria-expanded': open,
     'aria-controls': props.id,
@@ -112,7 +137,11 @@ export function DeferredMenu({
     },
     onKeyDown: (event) => {
       triggerProps.onKeyDown?.(event);
-      if (event.defaultPrevented || !['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key))
+      if (
+        event.defaultPrevented ||
+        event.nativeEvent.isComposing ||
+        !['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)
+      )
         return;
       event.preventDefault();
       setInitialItem(event.key === 'ArrowUp' ? 'last' : 'first');

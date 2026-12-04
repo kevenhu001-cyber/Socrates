@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { syncComposerMultiline } from '../src/react/composer-input/composerShapeGeometry.ts';
 
 import {
   clearComposer,
@@ -188,4 +190,64 @@ test('replacement editors restore drafts while surface re-registration preserves
   assert.equal(restores, writes + 1);
   releaseReplacement();
   resetComposerControllerState();
+});
+
+test('multiline composer changes the public shape only when the draft really changes shape', () => {
+  const dom = new JSDOM(
+    '<div class="composer-multiline"><div class="editor"><p>soft wrap</p></div></div>',
+  );
+  const wrap = dom.window.document.querySelector('.composer-multiline');
+  const editor = wrap.querySelector('.editor');
+  const original = globalThis.getComputedStyle;
+  let reads = 0;
+  let fitsInline = false;
+  globalThis.getComputedStyle = () => ({
+    lineHeight: '26px',
+    paddingTop: '0px',
+    paddingBottom: '0px',
+  });
+  Object.defineProperty(editor, 'scrollHeight', {
+    get() {
+      reads++;
+      return wrap.hasAttribute('data-composer-probe') && !fitsInline ? 52 : 26;
+    },
+  });
+  const observer = new dom.window.MutationObserver(() => {});
+  observer.observe(wrap, { attributes: true, attributeFilter: ['class'] });
+  try {
+    syncComposerMultiline(editor, wrap, true);
+    syncComposerMultiline(editor, wrap, true);
+    assert.equal(reads, 2);
+    assert.equal(wrap.classList.contains('composer-multiline'), true);
+    assert.equal(wrap.hasAttribute('data-composer-probe'), false);
+    assert.equal(
+      observer.takeRecords().length,
+      0,
+      'no transient class mutations for soft wrapping',
+    );
+    fitsInline = true;
+    syncComposerMultiline(editor, wrap, true);
+    assert.equal(wrap.classList.contains('composer-multiline'), false);
+    assert.equal(observer.takeRecords().length, 1);
+
+    // A hard line break is definitive, so updates need no geometry probe.
+    editor.appendChild(dom.window.document.createElement('p')).textContent = 'next line';
+    syncComposerMultiline(editor, wrap, true);
+    syncComposerMultiline(editor, wrap, true);
+    assert.equal(reads, 3);
+    assert.equal(wrap.classList.contains('composer-multiline'), true);
+    assert.equal(observer.takeRecords().length, 1);
+
+    // On a phone the editor already has the full first row: no desktop probe.
+    editor.lastElementChild.remove();
+    syncComposerMultiline(editor, wrap, false);
+    assert.equal(reads, 4);
+    assert.equal(wrap.classList.contains('composer-multiline'), false);
+    assert.equal(wrap.hasAttribute('data-composer-probe'), false);
+  } finally {
+    observer.disconnect();
+    if (original) globalThis.getComputedStyle = original;
+    else delete globalThis.getComputedStyle;
+    dom.window.close();
+  }
 });

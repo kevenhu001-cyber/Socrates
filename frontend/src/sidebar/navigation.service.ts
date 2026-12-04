@@ -5,6 +5,7 @@ import { getActiveDestination, setActiveDestination } from './navigation.store.t
 import { DESTINATIONS, isPageDestination } from './navigation.destinations';
 import { toggleSidebar } from './sidebar.service';
 import { isMobileViewport } from './breakpoints.ts';
+import { cancelSessionLoadIntent } from '../session/loadIntent';
 import type { SidebarNavKey } from '../react/sidebar/types';
 
 type AccountPage = 'profile' | 'settings';
@@ -45,6 +46,7 @@ export function openNav(name: string, options?: { fromRoute?: boolean }): void {
   const fromRoute = options?.fromRoute === true;
 
   if (isPageDestination(destination)) {
+    cancelSessionLoadIntent();
     const coreView = getVisibleCoreView(document);
     if (!shellHost(coreView)?.classList.contains('hidden')) homeReturnView = coreView;
     if (!fromRoute) pushWorkspaceRoute(destination, isAccountPage(destination));
@@ -81,6 +83,7 @@ export function closeAccountPage(): boolean {
 }
 
 export function exitPluginsView(): void {
+  cancelSessionLoadIntent();
   activateMainView(homeReturnView, document);
   pushHomeRoute();
   setActiveNav(null);
@@ -95,6 +98,7 @@ export function syncWorkspaceRoute(): void {
     // A history transition home restores the existing session; it must not
     // start a new chat or erase drafts. Query-based session loading stays
     // with the session owner.
+    cancelSessionLoadIntent();
     activateMainView(homeReturnView, document);
     setActiveNav(null);
   }
