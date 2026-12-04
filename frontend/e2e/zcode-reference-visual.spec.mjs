@@ -30,6 +30,7 @@ for (const theme of ['light', 'dark']) {
     await settings.locator('.settings-nav [data-section="models"]').click();
     await expect(settings.locator('.settings-pane:visible h2')).toHaveText('Models & voice');
     await settings.locator('#addProviderBtn').click();
+    await settings.locator('[data-preset="deepseek"]').click();
     const workbench = settings.locator('.provider-workbench');
     await expect(workbench.locator('.provider-nav-item')).not.toHaveCount(0);
     await expect(workbench.locator('.provider-editor:visible')).toHaveCount(1);

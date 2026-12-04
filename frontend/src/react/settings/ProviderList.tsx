@@ -5,6 +5,7 @@ import { Badge } from '../ui/v3/badge';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderRow } from './ProviderRow';
+import { ProviderMark } from '../providers/ProviderMark';
 import type { ProviderListProps, SettingsProviderSnapshot } from './types';
 
 function initialProviderId(providers: SettingsProviderSnapshot[]): string | null {
@@ -45,6 +46,7 @@ function ProviderWorkbenchNav({
           aria-controls={`provider-editor-${provider.id}`}
           onClick={() => onSelect(provider.id)}
         >
+          <ProviderMark providerId={provider.providerId} />
           <span className="provider-nav-name">
             {provider.label || provider.model || i18n('provider.label', 'Display name')}
           </span>
@@ -110,7 +112,7 @@ function BuiltInProviderCard({
       </div>
       {!hasCustomProviders ? (
         <div className="provider-empty">
-          {i18n('settings.noCustomProviders', 'No custom providers yet.')}
+          {i18n('settings.noCustomProviders', 'No personal providers yet.')}
         </div>
       ) : null}
     </div>

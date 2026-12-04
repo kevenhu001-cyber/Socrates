@@ -47,7 +47,7 @@ test('provider refresh honors saved selection before server active and omits cre
         {
           id: 'provider-server',
           label: 'Server',
-          url: 'https://server.example/v1',
+          url: 'https://api.deepseek.com',
           model: 'server',
           key: 'server-key',
           isActive: true,
@@ -55,7 +55,7 @@ test('provider refresh honors saved selection before server active and omits cre
         {
           id: 'provider-local',
           label: 'Local',
-          url: 'https://local.example/v1',
+          url: 'https://openrouter.ai/api/v1',
           model: 'local',
           key,
           isActive: false,
@@ -76,8 +76,8 @@ test('provider active fallback uses server, built-in, then first custom row', as
   reset();
   storage.set(LAST_ACTIVE_ID_KEY, 'provider-removed');
   let rows = [
-    { id: 'provider-first', label: 'First', model: 'first' },
-    { id: 'provider-server', label: 'Server', model: 'server', isActive: true },
+    { id: 'provider-first', providerId: 'openai', hasKey: true, label: 'First', model: 'first' },
+    { id: 'provider-server', providerId: 'deepseek', hasKey: true, label: 'Server', model: 'server', isActive: true },
   ];
   globalThis.fetch = async () => jsonResponse({ providers: rows });
 
@@ -87,14 +87,38 @@ test('provider active fallback uses server, built-in, then first custom row', as
   storage.clear();
   service.setServerBuiltInKeyAvailable(true);
   rows = [
-    { id: 'provider-first', label: 'First', model: 'first' },
-    { id: 'provider-second', label: 'Second', model: 'second' },
+    { id: 'provider-first', providerId: 'openai', hasKey: true, label: 'First', model: 'first' },
+    { id: 'provider-second', providerId: 'openrouter', hasKey: true, label: 'Second', model: 'second' },
   ];
   assert.equal((await service.refreshProviderConfig()).activeId, 'beagle-built-in');
 
   service.resetProviderConfigForUser();
   service.setServerBuiltInKeyAvailable(false);
   assert.equal((await service.refreshProviderConfig()).activeId, 'provider-first');
+});
+
+test('an unsupported saved endpoint is shown as retired and cannot be activated or resaved', async () => {
+  reset();
+  const requests = [];
+  storage.set(LAST_ACTIVE_ID_KEY, 'retired');
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url, options });
+    return jsonResponse({ providers: [
+      { id: 'retired', label: 'Old', url: 'https://legacy.example.test/v1', hasKey: true, isActive: true },
+      { id: 'known', label: 'Known', providerId: 'deepseek', model: 'deepseek-chat', hasKey: true },
+    ] });
+  };
+  const state = await service.refreshProviderConfig();
+  assert.equal(state.activeId, 'known');
+  assert.equal(state.providers[0].providerId, null);
+  assert.equal(state.providers[0].url, '');
+  await service.setActiveProvider('retired');
+  await service.saveProviderConfig();
+  assert.equal(service.getProviderConfigSnapshot().activeId, 'known');
+  assert.equal(requests.some(({ url }) => String(url).includes('/retired')), false);
+  const patch = requests.find(({ options }) => options.method === 'PATCH');
+  assert.ok(patch);
+  assert.equal('url' in JSON.parse(patch.options.body), false);
 });
 
 test('missing user and user-switch reset clear provider state and key drafts', async () => {
@@ -108,7 +132,7 @@ test('missing user and user-switch reset clear provider state and key drafts', a
           {
             id: 'provider-one',
             label: 'Provider',
-            url: 'https://provider.example/v1',
+            url: 'https://api.openai.com/v1',
             model: 'model',
             hasKey: true,
           },

@@ -19,7 +19,7 @@ for (const [label, model, viewport, lang] of [
             id: 'instant-provider',
             label: model,
             model,
-            url: 'https://provider.example/v1',
+            url: 'https://api.openai.com/v1',
             hasKey: true,
             isActive: true,
           },
@@ -38,6 +38,9 @@ for (const [label, model, viewport, lang] of [
     await waitForAppShell(page);
     const openEffort = async () => {
       const pop = page.locator('.chat-config-pop');
+      if (label !== 'desktop' && !(await page.locator('#effortTrigger').isVisible())) {
+        await page.locator('.rich-composer-editor').focus();
+      }
       await page.locator(label === 'desktop' ? '#topModelSwitcher' : '#effortTrigger').click();
       if (label === 'desktop') {
         await pop
@@ -123,7 +126,7 @@ test('Instant is not offered for a model that cannot switch thinking off', async
           id: 'instant-provider',
           label: 'Kimi',
           model: 'kimi-k3',
-          url: 'https://provider.example/v1',
+          url: 'https://api.openai.com/v1',
           hasKey: true,
           isActive: true,
           capabilities: { isReasoning: true, supportsInstant: false, supportsEffort: true },

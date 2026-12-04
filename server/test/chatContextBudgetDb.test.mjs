@@ -43,7 +43,7 @@ before(async () => {
     .values({
       userId: owner.id,
       label: 'test-only',
-      url: 'https://provider.test.invalid/v1',
+      url: 'https://api.openai.com/v1',
       model: 'MiniMax-M3',
       keyCiphertext: encrypt('not-a-real-key', encryptionKey()),
       isActive: true,

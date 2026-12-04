@@ -1,9 +1,8 @@
 /**
  * Capability probe for dictation. Kept in its own module so the composer can
- * ask before the (lazy) recognition engine is loaded.
+ * present the right unavailable state before any microphone gesture.
  *
- * getUserMedia only exists in a secure context; the recognition API is a
- * separate capability and deserves its own message.
+ * Insecure contexts and missing speech engines need different messages.
  */
 export type VoiceInputUnavailable = 'https' | 'unsupported';
 

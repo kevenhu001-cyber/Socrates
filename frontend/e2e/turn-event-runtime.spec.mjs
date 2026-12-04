@@ -163,11 +163,9 @@ test('nodes stream before tool_use, retain local state through commit, and coexi
   await ui.locator('[data-intui-id="panel"]').evaluate((element) => {
     element.__sameNode = true;
   });
-  await message.locator('[data-testid="turn-activity-toggle"]').click();
-  await expect(page.locator('#thoughtsPanel [data-testid="thinking-timeline"]')).toContainText(
-    'Checking two official sources.',
-  );
-  await page.keyboard.press('Escape');
+  await message.getByTestId('turn-activity-toggle').click();
+  await expect(message.getByTestId('turn-activity-body')).toContainText('Checking two official sources.');
+  await message.getByTestId('turn-activity-toggle').click();
   await expect(message.locator('.tool-run-prose').first()).toContainText('First finding.');
   await page.screenshot({ path: 'test-results/turn-event-progressive.png' });
 
@@ -304,10 +302,9 @@ test('completed checkpoint restores UI beyond the first event page and ignores o
   await expect(message).toHaveAttribute('data-stream-settled', 'true');
   await expect(message.locator('.intui')).toBeVisible();
   await expect(message.locator('[data-intui-id="value"]')).toContainText('1');
-  await message.locator('[data-testid="turn-activity-toggle"]').click();
-  await expect(page.locator('#thoughtsPanel [data-testid="thinking-timeline"]')).toContainText(
-    'Compared the official sources.',
-  );
+  await message.getByTestId('turn-activity-toggle').click();
+  await expect(message.getByTestId('turn-activity-body')).toContainText('Compared the official sources.');
+  await message.getByTestId('turn-activity-toggle').click();
   expect(
     await page.evaluate(() => window.__socratesTestState.session().messages.at(-1).turnRuntime.seq),
   ).toBe(800);

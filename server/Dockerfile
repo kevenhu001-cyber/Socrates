@@ -35,6 +35,7 @@ WORKDIR /repo/server
 
 COPY server/package.json server/package-lock.json ./
 COPY packages/core /repo/packages/core
+COPY packages/contracts /repo/packages/contracts
 # --include=dev: tsc lives in devDependencies and stage 2 needs it.
 # allowScripts in package.json is already narrowed to { "esbuild": true }, so
 # this does not hand install-time code execution to the whole tree.
@@ -44,10 +45,6 @@ RUN npm ci --include=dev --no-audit --no-fund
 FROM deps AS build
 WORKDIR /repo/server
 COPY server/tsconfig.json server/tsconfig.build.json ./
-# The server imports the type-only public turn-activity contract during its
-# production build. Keep the shared declaration available in the image build
-# context just as it is in the workspace typecheck.
-COPY packages/contracts /repo/packages/contracts
 COPY server/src ./src
 RUN npm run build && test -f dist/index.runtime.js
 
@@ -59,6 +56,7 @@ FROM node:22-bookworm-slim AS prod-deps
 WORKDIR /repo/server
 COPY server/package.json server/package-lock.json ./
 COPY packages/core /repo/packages/core
+COPY packages/contracts /repo/packages/contracts
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # ─── Stage 4: runtime ────────────────────────────────────────────────
@@ -90,6 +88,7 @@ WORKDIR /repo/server
 COPY --from=prod-deps --chown=node:node /repo/server/node_modules ./node_modules
 COPY --from=build     --chown=node:node /repo/server/dist ./dist
 COPY --chown=node:node packages/core /repo/packages/core
+COPY --chown=node:node packages/contracts /repo/packages/contracts
 
 # package.json is read at runtime (type: module, engines) and by `npm start`.
 COPY --chown=node:node server/package.json ./package.json

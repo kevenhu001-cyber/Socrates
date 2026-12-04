@@ -53,8 +53,8 @@ for (const theme of ['light', 'dark']) {
         },
       ],
     });
-    const tabs = page.locator('#topModeSwitch');
-    await expect(tabs).toBeVisible();
+    const dock = page.getByRole('navigation', { name: '首页导航' });
+    await expect(dock).toBeVisible();
     expect(
       await page.evaluate(() => ({
         selectAppMode: typeof window.selectAppMode,
@@ -66,20 +66,20 @@ for (const theme of ['light', 'dark']) {
       toggleChatTopBarEls: 'undefined',
       toggleMobileModeMenu: 'undefined',
     });
-    const rect = await tabs.boundingBox();
+    const rect = await dock.boundingBox();
     expect(Math.abs(rect.x + rect.width / 2 - 195)).toBeLessThanOrEqual(1);
     await expect(page.locator('#mobileMode')).toHaveCount(0);
     await expect(page.locator('#mobileNewChatBtn')).toBeHidden();
     const composer = page.locator('.rich-composer-editor');
     await composer.fill('保留我的学习问题');
-    await page.locator('#topModeTutor').click();
-    await expect(page.locator('#topModeTutor')).toHaveAttribute('aria-selected', 'true');
+    const tutor = dock.getByRole('button', { name: '辅导' });
+    const chat = dock.getByRole('button', { name: '聊天' });
+    await tutor.click();
+    await expect(tutor).toHaveAttribute('aria-pressed', 'true');
     await expect(composer).toContainText('保留我的学习问题');
-    await page.locator('#topModeChat').focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#topModeTutor')).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('#topModeChat')).toHaveAttribute('aria-selected', 'true');
+    await chat.focus();
+    await page.keyboard.press('Enter');
+    await expect(chat).toHaveAttribute('aria-pressed', 'true');
     await composer.fill('');
     await page.screenshot({
       path: `test-results/ui-alignment-${encodeURIComponent(theme)}-home.png`,

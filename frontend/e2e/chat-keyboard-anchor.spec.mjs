@@ -548,6 +548,7 @@ test('a prompt sent with the keyboard open keeps its top offset when the keyboar
 
 test('a wheel gesture during the keyboard lift owns the scroll', async ({ page }) => {
   await seedChat(page);
+  await page.locator('#msgList').hover();
   await page.evaluate(() => {
     const list = document.getElementById('msgList');
     list.scrollTop = list.scrollHeight;
@@ -557,21 +558,37 @@ test('a wheel gesture during the keyboard lift owns the scroll', async ({ page }
 
   const editor = page.locator('#composerRoot .rich-composer-editor').first();
   await editor.focus();
-  await page.evaluate(() => window.__fakeViewport.__resize({ height: 510 }));
+  await page.evaluate(() => window.__fakeViewport.__resize({ height: 784 }));
+  await expect.poll(async () => (await transcriptState(page)).inset).toBe('60px');
 
-  /* Mid-lift: the reader grabs the transcript and scrolls up. */
-  await page.waitForTimeout(40);
-  await page.evaluate(() => {
-    const list = document.getElementById('msgList');
-    list.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, bubbles: true }));
-    list.scrollTop = 400;
-  });
+  /* The keyboard follows device viewport samples directly, so one 334px
+     jump has no intermediate lift for the reader to interrupt. */
+  const pinned = await transcriptState(page);
+  expect(pinned.distanceFromBottom).toBeLessThanOrEqual(4);
+  await page.mouse.wheel(0, -400);
+  await expect
+    .poll(async () => (await transcriptState(page)).distanceFromBottom)
+    .toBeGreaterThan(200);
+  const reader = await transcriptState(page);
+  expect(reader.away).toBe(true);
+  expect(reader.anchorText).not.toBeNull();
+  expect(reader.anchorOffset).not.toBeNull();
+
+  const expectReaderUnmoved = async () => {
+    const state = await transcriptState(page);
+    expect(state.away).toBe(true);
+    expect(Math.abs(state.scrollTop - reader.scrollTop)).toBeLessThanOrEqual(1);
+    expect(state.anchorText).toBe(reader.anchorText);
+    expect(Math.abs(state.anchorOffset - reader.anchorOffset)).toBeLessThanOrEqual(1);
+    expect(state.distanceFromBottom).toBeGreaterThan(64);
+  };
+  for (const height of [724, 664, 604, 544, 510]) {
+    await page.evaluate((next) => window.__fakeViewport.__resize({ height: next }), height);
+    await expect.poll(async () => (await transcriptState(page)).inset).toBe(`${844 - height}px`);
+    await expectReaderUnmoved();
+  }
   await page.waitForTimeout(500);
-
-  const state = await transcriptState(page);
-  expect(state.away).toBe(true);
-  expect(Math.abs(state.scrollTop - 400)).toBeLessThanOrEqual(1);
-  expect(state.distanceFromBottom).toBeGreaterThan(64);
+  await expectReaderUnmoved();
 });
 
 test('visual viewport pan compensates a history reader and returns on un-pan', async ({ page }) => {

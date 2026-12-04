@@ -34,6 +34,7 @@ const RECOVERY_MESSAGES: Record<string, [string, string]> = {
      deploy left the welcome area, the Recents list, the model picker and the
      workflow layer empty with no explanation. Every host now reports. */
   'home-hero': ['boot.homeUnavailable', 'The start screen could not load.'],
+  'mobile-home-nav': ['boot.homeUnavailable', 'The start screen could not load.'],
   'session-list': ['boot.recentsUnavailable', 'Your recent chats could not load.'],
   'chat-configuration': [
     'boot.configurationUnavailable',

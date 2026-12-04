@@ -46,7 +46,7 @@ test('provider workbench preserves text editing, selects an editor and persists 
         {
           id: 'first',
           label: 'First provider',
-          url: 'https://first.example.test/v1',
+          url: 'https://api.deepseek.com',
           model: 'first',
           hasKey: true,
           isActive: true,
@@ -54,7 +54,7 @@ test('provider workbench preserves text editing, selects an editor and persists 
         {
           id: 'second',
           label: 'Second provider',
-          url: 'https://second.example.test/v1',
+          url: 'https://openrouter.ai/api/v1',
           model: 'second',
           hasKey: true,
           isActive: false,
@@ -139,15 +139,15 @@ test('provider Card fields and choices remain reachable on a narrow phone', asyn
   const settings = page.locator('#settingsPage');
   await settings.locator('[data-section="models"]').click();
   await settings.locator('#addProviderBtn').click();
+  await settings.locator('[data-preset="deepseek"]').click();
   const provider = settings.locator('.provider-row[data-id^="new-"]').first();
   const name = provider.getByRole('textbox', { name: 'Display name', exact: true });
   await name.fill('Phone provider');
   await expect(name).toBeFocused();
   await provider.getByRole('checkbox').check();
   await expect(provider.getByRole('checkbox')).toBeChecked();
-  const radio = provider.getByRole('radio');
-  await radio.click();
-  await expect(radio).toBeChecked();
+  await expect(provider.getByRole('radio')).toHaveCount(0);
+  await expect(provider.getByRole('textbox', { name: 'Model ID' })).toBeVisible();
   const overflow = await settings
     .locator('.settings-body')
     .evaluate((node) => node.scrollWidth - node.clientWidth);

@@ -373,6 +373,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               emitter.toolCallDelta(delta);
               turnEvents.toolArguments(delta, fullText.length);
             },
+            (summary: string) => {
+              watchdog.touch();
+              activity.publicSummary(summary);
+            },
           ),
       );
 
@@ -426,16 +430,6 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       }
 
       if (abortController.signal.aborted) break;
-      // Only explicitly typed summaries may appear in the public activity log.
-      const summary = iterReasoningDetails
-        ?.filter(
-          (detail) => detail.type === 'reasoning.summary' && typeof detail.summary === 'string',
-        )
-        .map((detail) => detail.summary)
-        .join('')
-        .trim()
-        .slice(0, 500);
-      if (summary) activity.publicSummary(summary);
       const reasoningForNextHop = iterReasoningDetails?.length
         ? { reasoning_details: iterReasoningDetails }
         : iterReasoning

@@ -535,7 +535,12 @@
   border-radius: var(--ui-radius-pill);
   background: var(--ui-action);
   transform-origin: center;
-  will-change: transform;
+}
+.app-shell .composer-shell .composer-voice-spectrum[data-speaking='true'] > span:nth-child(3n) {
+  transform: scaleY(2);
+}
+.app-shell .composer-shell .composer-voice-spectrum[data-speaking='true'] > span:nth-child(3n + 2) {
+  transform: scaleY(1.5);
 }
 @media (max-width: 768px) {
   .app-shell .composer-shell.voice-recording-active .rich-composer-editor {
@@ -579,5 +584,26 @@
   }
   .app-shell .composer-shell:not(.composer-multiline) .rich-composer > .tiptap {
     flex: 1 1 auto;
+  }
+}
+
+/* The idle phone home is a single capsule. Real work keeps the normal
+   two-row editor so attachments, selected tools and dictation have room. */
+@media (max-width: 768px) {
+  .app-shell .topic-setup .composer-shell [data-composer-frame][data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner)) {
+    border-radius: var(--ui-radius-pill);
+    background: var(--ui-home-surface, var(--ui-bg-panel));
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner))::before {
+    border-color: var(--ui-border-subtle);
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner)) [data-composer-slot='inline'] {
+    grid-template-areas: 'tools editor trailing';
+    align-items: center;
+    gap: var(--ui-step-50);
+  }
+  .app-shell .topic-setup .composer-shell [data-quiet-mobile-home]:not(:has(.composer-plugin-chip, .composer-queue-banner))
+    .rich-composer-editor p.is-editor-empty:first-child::before {
+    text-align: center;
   }
 }

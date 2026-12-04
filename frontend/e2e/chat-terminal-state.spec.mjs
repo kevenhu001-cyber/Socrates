@@ -60,9 +60,23 @@ for (const variant of [
     });
     const terminal = page.locator('#msgList .msg-error');
     await expect(terminal).toHaveCount(1);
-    /* A failure is a line of danger-coloured text, not a left-ruled callout:
-       the rail was the last one in the transcript and must not come back. */
-    await expect(terminal).toHaveCSS('border-left-width', '0px');
+    /* The terminal surface has a neutral outline, not a colored rail.
+       Compare all four edges so a leading callout cannot slip back in. */
+    await expect(terminal).toHaveRole('alert');
+    const border = await terminal.evaluate((node) => {
+      const ink = document.createElement('span');
+      ink.style.color = 'var(--ui-border-subtle)';
+      node.append(ink);
+      const neutral = getComputedStyle(ink).color;
+      ink.remove();
+      const style = getComputedStyle(node);
+      return {
+        neutral,
+        edges: [style.borderTop, style.borderRight, style.borderBottom, style.borderLeft],
+      };
+    });
+    expect(border.edges).toEqual(Array(4).fill(`1px solid ${border.neutral}`));
+    await expect(terminal.locator('.msg-error-text')).toBeVisible();
     const retry = terminal.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeVisible();
     const size = await retry.boundingBox();

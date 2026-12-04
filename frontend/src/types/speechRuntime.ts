@@ -11,22 +11,17 @@ export interface SpeechRecognitionRuntime {
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   onstart: (() => void) | null;
+  onspeechstart: (() => void) | null;
+  onspeechend: (() => void) | null;
   start(): void;
   stop(): void;
   abort(): void;
 }
 export interface VoiceSession {
   surface: 'chat' | 'topic';
-  stream: MediaStream | null;
-  audioContext: AudioContext | null;
-  analyser: AnalyserNode | null;
-  audioData: Uint8Array<ArrayBuffer> | null;
-  animationFrame: number;
   timerId: number;
   stopFallbackId: number;
   startedAt: number;
-  wavePhase: number;
-  lastWavePublishAt: number;
   recognition: SpeechRecognitionRuntime | null;
   finalTranscript: string;
   interimTranscript: string;

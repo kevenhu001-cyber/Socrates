@@ -53,6 +53,7 @@ export async function streamChatCompletion(
     arguments: string;
     final?: boolean;
   }) => void,
+  onPublicSummary?: (summary: string) => void,
 ) {
   const { apiBase, apiKey, signal, tools } = opts;
   const retryBudget = createUpstreamRetryBudget();
@@ -221,6 +222,12 @@ export async function streamChatCompletion(
     let bareJson = '';
     let finishReason: string | null = null;
     const reasoningDetails: Record<string, unknown>[] = [];
+    let pendingPublicSummary = '';
+    const flushPublicSummary = () => {
+      const summary = pendingPublicSummary.trim();
+      pendingPublicSummary = '';
+      if (summary) onPublicSummary?.(summary);
+    };
     /* Raw `usage` object from the upstream, if it sent one. Kept raw rather
        than normalised here so services/core/usageTracker.ts owns the per-provider
        shape handling in exactly one place. */
@@ -380,6 +387,23 @@ export async function streamChatCompletion(
           /* empty-catch: intentional — a reasoning listener must not break stream parsing */
         }
       }
+      // Buffer only typed public summaries, never reasoning.text,
+      // reasoning_content or encrypted blocks. Publish at a phase boundary
+      // so the transcript doesn't reflow for every streamed token.
+      if (onPublicSummary) {
+        for (const detail of details) {
+          if (detail.type === 'reasoning.summary' && typeof detail.summary === 'string') {
+            pendingPublicSummary += detail.summary.slice(0, 500 - pendingPublicSummary.length);
+          }
+        }
+        if (
+          (typeof delta.content === 'string' && delta.content) ||
+          (Array.isArray(delta.tool_calls) && delta.tool_calls.length) ||
+          isRecord(delta.function_call)
+        ) {
+          flushPublicSummary();
+        }
+      }
       if (Array.isArray(delta.tool_calls)) {
         for (let i = 0; i < delta.tool_calls.length; i++) {
           const call = delta.tool_calls[i];
@@ -476,6 +500,7 @@ export async function streamChatCompletion(
       }
     }
 
+    if (!signal?.aborted) flushPublicSummary();
     observePromptCacheUsage(providerUsage);
     onDone({
       finishReason,

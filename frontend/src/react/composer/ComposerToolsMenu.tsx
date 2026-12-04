@@ -25,6 +25,10 @@ import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 
+import { openChatConfiguration } from '../chat-configuration/chatConfiguration.bridge';
+import { toggleIncognito } from '../../app/lifecycle';
+import { useIncognito } from '../app-mode/useIncognito';
+
 const MENU_ID = 'composerToolsMenu';
 
 function useComposerToolsPositionEffect(
@@ -146,6 +150,7 @@ function ComposerToolsMenu() {
   const [moreRevision, setMoreRevision] = useState<number | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const phone = useMobileViewport();
+  const incognito = useIncognito();
   const more =
     moreRevision === snapshot.revision ||
     (!snapshot.isOpen && moreRevision === snapshot.revision - 1);
@@ -253,6 +258,31 @@ function ComposerToolsMenu() {
               onClick={closeAndRestore}
             >
               <Icon name="close" size={16} />
+            </Button>
+          </div>
+        ) : null}
+        {phone && snapshot.mode === 'topic' && !more ? (
+          <div className="composer-tools-group">
+            <Button type="button" variant="surface" size="surface"
+              className="composer-tools-item composer-tools-row-item" role="menuitem"
+              onClick={(event) => {
+                event.stopPropagation();
+                closeComposerTools();
+                openChatConfiguration(shellHost('composerToolsBtn'));
+              }}>
+              <Icon name="analyze" size={18} />
+              {i18n('topbar.modelSwitcher', 'Model and reasoning')}
+            </Button>
+            <Button type="button" variant="surface" size="surface"
+              className="composer-tools-item composer-tools-row-item"
+              role="menuitemcheckbox" aria-checked={incognito}
+              onClick={(event) => {
+                event.stopPropagation();
+                closeComposerTools();
+                void toggleIncognito();
+              }}>
+              <Icon name="archive" size={18} />
+              {i18n('sidebar.nav.incognito', 'Incognito chat')}
             </Button>
           </div>
         ) : null}

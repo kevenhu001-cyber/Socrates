@@ -324,7 +324,15 @@ export function useAboveViewportResizeCompensation(): void {
   useEffect(() => {
     const host = scrollHost();
     if (host && typeof MutationObserver === 'function') {
-      readingMutations = new MutationObserver(markReadingMutations);
+      readingMutations = new MutationObserver((records) => {
+        markReadingMutations(records);
+        /* A suspended message subtree can reveal its rows without
+           committing this parent again. Track those direct mutations too,
+           but do not scan all mounted rows on token updates inside a row. */
+        if (records.some((record) => record.target === host && record.type === 'childList')) {
+          trackMountedRowHeights();
+        }
+      });
       readingMutations.observe(host, {
         subtree: true,
         childList: true,
@@ -332,6 +340,7 @@ export function useAboveViewportResizeCompensation(): void {
         attributes: true,
       });
     }
+    trackMountedRowHeights();
     host?.addEventListener('scroll', onReaderScroll, { passive: true });
     return () => {
       host?.removeEventListener('scroll', onReaderScroll);

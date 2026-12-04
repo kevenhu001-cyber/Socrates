@@ -40,7 +40,7 @@ export async function migrateLegacyStorage(
     report(error, 'auth/postAuth.migrate.clearSessions', 'expected');
   }
   try {
-    storage.removeItem('socrates-api');
+    if (payload.localApi) storage.removeItem('socrates-api');
   } catch (error) {
     report(error, 'auth/postAuth.migrate.clearApi', 'expected');
   }

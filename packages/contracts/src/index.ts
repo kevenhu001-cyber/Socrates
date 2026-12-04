@@ -1,3 +1,6 @@
+import type { ProviderPresetId } from './providerPresets.js';
+export { PROVIDER_PRESETS, getProviderPreset, findProviderPresetByUrl } from './providerPresets.js';
+export type { ProviderPresetId, ProviderPreset } from './providerPresets.js';
 import type { PublicTurnActivity } from './turnActivity.js';
 import type { TurnEvent, TurnRuntime } from './turnEvent.js';
 export type {
@@ -406,6 +409,7 @@ export interface ProviderCapabilities {
  * (`hasKey` boolean + `keyHint` only); activating one deactivates the rest. */
 export interface ProviderKey {
   id: string;
+  providerId?: ProviderPresetId | null;
   label: string;
   url: string;
   model: string;

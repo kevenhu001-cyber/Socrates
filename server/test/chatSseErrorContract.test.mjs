@@ -54,7 +54,7 @@ before(async () => {
   await db.insert(apiKeys).values({
     userId,
     label: 'text-only',
-    url: 'https://provider.invalid/v1',
+    url: 'https://api.openai.com/v1',
     model: 'text-only-model',
     keyCiphertext: encrypt('test-only', encryptionKey()),
     isActive: true,

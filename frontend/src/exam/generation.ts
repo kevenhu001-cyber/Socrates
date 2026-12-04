@@ -4,6 +4,7 @@ import { reportSwallow } from '../util/reportSwallow.ts';
 import {
   getActiveProvider,
   getProviderConfigSnapshot,
+  isProviderSelectable,
   ProviderConfigSnapshot,
   setActiveProviderLocal,
 } from '../config/providerConfig.service.ts';
@@ -49,7 +50,7 @@ function selectedQuestionTypes(selection: QuestionSelection) {
 
 function activateSelectedProvider(chosenModel: string, providerConfig: ProviderConfigSnapshot) {
   const provider = providerConfig.providers.find((item) => item.id === chosenModel);
-  if (!provider) return;
+  if (!provider || !isProviderSelectable(provider)) return;
   setActiveProviderLocal(chosenModel);
 
   /* The built-in provider is client-only and has no UUID-backed row. */

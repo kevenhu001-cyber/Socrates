@@ -185,7 +185,7 @@ class NavigationLayoutUiTest {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 160.dp)) {
                     NativeProviderRow(
-                        ProviderEntry("test", "Custom", "https://example.test", "model", null, true, false, false, false),
+                        ProviderEntry("test", "Custom", "https://api.deepseek.com", "model", null, true, false, false, false, "deepseek"),
                         busy = false, onOpen = { opened++ }, onActivate = { activated++ },
                     )
                 }

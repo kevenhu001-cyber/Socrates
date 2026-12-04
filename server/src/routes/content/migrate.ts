@@ -4,7 +4,11 @@ import { getDb } from '../../db/index.js';
 import { sessions, messages, apiKeys } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { encrypt, encryptionKey } from '../../lib/crypto.js';
-import { sanitizeLogValue } from '../../lib/logRedaction.js';
+import { resolveUserProviderPreset } from '../../lib/userProviderPolicy.js';
+import { countSupportedApiKeys, invalidateApiKeyCache } from '../../services/core/apiKey.js';
+
+import { Forbidden } from '../../lib/errors.js';
+import { getApiKeyLimit } from '../../lib/tiers.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -14,6 +18,15 @@ router.post('/', async (req, res, next) => {
   try {
     const db = getDb();
     const { localSessions, localApi } = req.body;
+    // Older clients clear their local data after any success, so reject
+    // unsupported provider imports before copying any other local data.
+    const preset =
+      typeof localApi?.key === 'string' && localApi.key
+        ? resolveUserProviderPreset(localApi)
+        : null;
+    if (preset && (await countSupportedApiKeys(req.userId!, db)) >= getApiKeyLimit(req.user?.tier)) {
+      throw new Forbidden('FORBIDDEN', 'API key limit reached for your plan.');
+    }
 
     // Migrate sessions
     if (Array.isArray(localSessions)) {
@@ -56,23 +69,22 @@ router.post('/', async (req, res, next) => {
       }
     }
 
-    // Migrate API key if provided
-    if (localApi?.key && localApi?.url) {
+    if (preset) {
       await db
         .insert(apiKeys)
         .values({
           userId: req.userId!,
-          label: localApi.label || 'Migrated',
-          url: localApi.url,
+          label: localApi.label || preset.label,
+          url: preset.baseUrl,
           model: localApi.model || 'gpt-4o',
           keyCiphertext: encrypt(localApi.key, encryptionKey()),
           keyHint: localApi.key.slice(0, 8),
           isActive: true,
         })
         .onConflictDoNothing();
+      invalidateApiKeyCache(req.userId);
     }
-
-    return res.json({ ok: true });
+    return res.json({ ok: true, providerMigration: preset ? 'saved' : 'none' });
   } catch (err) {
     next(err);
   }

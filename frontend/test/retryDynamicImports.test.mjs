@@ -111,3 +111,30 @@ for (const marker of ['__VITE_PRELOAD__', '__VITE_PRELOAD__0123456789abcdef01234
     );
   });
 }
+
+test('workspace route loaders guard their lazy dependency graph without making it eager', () => {
+  const importer = { fileName: 'assets/boot.js', imports: ['assets/available.js'] };
+  const documentRoutes = [
+    'src/react/pages/workspace/WorkspacePage.tsx',
+    'src/react/pages/scheduled/ScheduledPage.tsx',
+    'src/react/settings/SettingsPage.tsx',
+    'src/react/profile/ProfilePage.tsx',
+    'src/react/adminModal/AdminPage.tsx',
+  ];
+  for (const source of documentRoutes) {
+    const result = transform("const load = () => import('./page.js');", importer, {
+      'assets/boot.js': importer,
+      'assets/available.js': { imports: [] },
+      'assets/page.js': {
+        moduleIds: ['/app/' + source],
+        imports: ['assets/common.js', 'assets/available.js'],
+      },
+      'assets/common.js': { imports: [] },
+    });
+    assert.equal(
+      result.code.split('\n', 1)[0],
+      `const load = () => __socratesImport('./page.js', ["page.js","common.js"]);`,
+      source,
+    );
+  }
+});

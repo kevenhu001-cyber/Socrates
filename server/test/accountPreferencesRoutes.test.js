@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { appRouteFixture } from './_appRouteFixture.js';
-import { notificationTokens, usageEvents } from '../src/db/schema/index.js';
+import { apiKeys, notificationTokens, usageEvents } from '../src/db/schema/index.js';
 
+import { encrypt, encryptionKey } from '../src/lib/crypto.js';
+import { getActiveApiKey, getSelectedApiKey, invalidateApiKeyCache } from '../src/services/core/apiKey.js';
 const f = appRouteFixture();
 let ownKey;
 let ownNotification;
@@ -119,7 +121,7 @@ test('API key creation and listing expose only safe metadata and isolate owners'
     method: 'POST',
     body: {
       label: 'Test provider',
-      url: 'https://api.example.test/v1',
+      providerId: 'openai',
       model: 'test-model',
       key: secret,
       isMultimodal: true,
@@ -128,6 +130,8 @@ test('API key creation and listing expose only safe metadata and isolate owners'
   assert.equal(created.status, 201);
   ownKey = created.body.id;
   assert.equal(created.body.hasKey, true);
+  assert.equal(created.body.providerId, 'openai');
+  assert.equal(created.body.url, 'https://api.openai.com/v1');
   assert.equal(created.body.keyHint, secret.slice(0, 8));
   assert.equal(created.body.isMultimodal, true);
   for (const body of [created.body, JSON.stringify(created.body)]) {
@@ -146,6 +150,10 @@ test('API key creation and listing expose only safe metadata and isolate owners'
   const listed = await f.request('/api/api-key/');
   assert.equal(listed.status, 200);
   assert.equal(listed.body.providers.length, 1);
+  const native = await f.request('/api/v2/api-keys');
+  assert.equal(native.status, 200);
+  assert.deepEqual(native.body.presets, listed.body.presets);
+  assert.ok(native.body.presets.some((entry) => entry.id === 'openrouter'));
   assert.equal(listed.body.providers[0].hasKey, true);
   assert.equal('keyCiphertext' in listed.body.providers[0], false);
   assert.deepEqual(listed.body.providers[0].capabilities, {
@@ -159,8 +167,9 @@ test('API key creation and listing expose only safe metadata and isolate owners'
   assert.equal((await f.request('/api/api-key/', { as: f.other })).body.providers.length, 0);
 });
 
-test('API key create validates public HTTPS provider URLs and required fields', async () => {
+test('API key create requires a listed service and complete credentials', async () => {
   for (const url of [
+    'https://api.example.test/v1',
     'http://api.example.test',
     'https://localhost/v1',
     'https://127.0.0.1/v1',
@@ -174,7 +183,7 @@ test('API key create validates public HTTPS provider URLs and required fields', 
   }
   const missing = await f.request('/api/api-key/', {
     method: 'POST',
-    body: { url: 'https://api.example.test/v1', model: 'm' },
+    body: { providerId: 'openai', model: 'm' },
   });
   assert.equal(missing.status, 400);
 });
@@ -334,9 +343,9 @@ test('empty preference arrays cannot erase settings, while alternate valid choic
   );
 });
 
-test('provider activation is exclusive, URL changes are validated, and plan limits are enforced', async () => {
+test('provider activation is exclusive, providers are immutable, and plan limits are enforced', async () => {
   const provider = {
-    url: 'https://api.example.test/v1',
+    url: 'https://api.deepseek.com/chat/completions',
     model: 'test-model',
     key: 'test-only-provider-secret',
   };
@@ -349,7 +358,8 @@ test('provider activation is exclusive, URL changes are validated, and plan limi
     body: { ...provider, label: 'Second', isMultimodal: true },
   });
   assert.equal(first.status, 201);
-  assert.equal(first.body.label, 'Default');
+  assert.equal(first.body.label, 'DeepSeek');
+  assert.equal(first.body.providerId, 'deepseek');
   assert.equal(first.body.isMultimodal, false);
   assert.equal(second.status, 201);
   const limited = await f.request('/api/api-key', { method: 'POST', body: provider });
@@ -364,7 +374,7 @@ test('provider activation is exclusive, URL changes are validated, and plan limi
     body: {
       isActive: true,
       isMultimodal: true,
-      url: 'https://other.example.test/v1',
+      url: 'https://api.deepseek.com/v1',
       model: 'new-model',
     },
   });
@@ -393,11 +403,61 @@ test('provider activation is exclusive, URL changes are validated, and plan limi
   );
   assert.equal(
     listed.body.providers.find((row) => row.id === first.body.id).url,
-    'https://other.example.test/v1',
+    'https://api.deepseek.com/v1',
   );
   assert.equal((await f.request('/api/api-key/malformed', { method: 'DELETE' })).status, 404);
   for (const id of [first.body.id, second.body.id])
     assert.equal((await f.request(`/api/api-key/${id}`, { method: 'DELETE' })).status, 204);
+});
+
+test('retired provider is visible but cannot activate, send, migrate or block replacement', async () => {
+  const unsupportedUrl = 'https://retired-provider.example.test/v1';
+  const [retired] = await f.db
+    .insert(apiKeys)
+    .values({
+      userId: f.owner.id,
+      label: 'retired',
+      url: unsupportedUrl,
+      model: 'old-model',
+      keyCiphertext: encrypt('test-only-obsolete-key', encryptionKey()),
+      isActive: true,
+    })
+    .returning();
+  try {
+    invalidateApiKeyCache(f.owner.id);
+    const list = await f.request('/api/api-key');
+    const legacy = list.body.providers.find((row) => row.id === retired.id);
+    assert.equal(legacy.providerId, null);
+    assert.equal(legacy.url, '');
+    assert.equal(legacy.isActive, false);
+    assert.equal(await getSelectedApiKey(f.owner.id, retired.id), null);
+    assert.notEqual((await getActiveApiKey(f.owner.id))?.id, retired.id);
+    const activation = await f.request(`/api/api-key/${retired.id}`, {
+      method: 'PATCH',
+      body: { isActive: true },
+    });
+    assert.equal(activation.status, 400);
+    const migration = await f.request('/api/migrate', {
+      method: 'POST',
+      body: { localApi: { url: unsupportedUrl, key: 'test-only-obsolete-key' } },
+    });
+    assert.equal(migration.status, 400);
+    const migrated = await f.request('/api/v2/users/me/migrate', {
+      method: 'POST',
+      body: { localApi: { providerId: 'deepseek', model: 'deepseek-chat', key: 'test-only-preset-key' } },
+    });
+    assert.equal(migrated.status, 200, migrated.text);
+    assert.equal(migrated.body.providerMigration, 'saved');
+    const replacement = await f.request('/api/api-key', {
+      method: 'POST',
+      body: { providerId: 'openrouter', model: 'openai/gpt-4o-mini', key: 'test-only-second-key' },
+    });
+    assert.equal(replacement.status, 201, replacement.text);
+    assert.equal(replacement.body.providerId, 'openrouter');
+  } finally {
+    await f.db.delete(apiKeys).where(eq(apiKeys.userId, f.owner.id));
+    invalidateApiKeyCache(f.owner.id);
+  }
 });
 
 test('daily usage excludes non-chat events even though weekly account totals include them', async () => {

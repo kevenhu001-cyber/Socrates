@@ -2,7 +2,7 @@ import { Input } from '../ui/v3/input';
 import { Field, FieldError, FieldLabel } from '../ui/v3/form';
 interface ProviderTextFieldProps {
   id: string;
-  field: 'label' | 'url' | 'key' | 'model';
+  field: 'label' | 'key' | 'model';
   label: string;
   placeholder: string;
   value?: string;

@@ -88,18 +88,14 @@ test('the disclosure body stays inert and hidden until opened', () => {
   );
 });
 
-test('a non-expandable header is not a button that pretends to open', () => {
-  let toggles = 0;
-  const { document } = mount(surface({ expandable: false, onToggle: () => (toggles += 1) }));
-  const toggle = document.querySelector('[data-testid="turn-activity-toggle"]');
-  assert.equal(toggle.getAttribute('aria-expanded'), null);
-  assert.equal(toggle.getAttribute('aria-controls'), null);
-  assert.equal(toggle.getAttribute('aria-disabled'), 'true');
-  // aria-disabled alone leaves the header activatable; the control must also be
-  // natively disabled so a click cannot reach onToggle.
-  assert.equal(toggle.disabled, true, 'the header is natively disabled');
-  toggle.click();
-  assert.equal(toggles, 0, 'a disabled header never reaches onToggle');
+test('status without details is text, not a disabled disclosure button', () => {
+  const { document } = mount(surface({ expandable: false, inlineBody: false, live: true }));
+  const status = document.querySelector('[data-testid="turn-activity-label"]');
+  assert.equal(status.getAttribute('role'), 'status');
+  assert.equal(status.textContent, 'Searching official sources');
+  assert.equal(document.querySelector('button, [role="button"]'), null);
+  assert.equal(document.querySelector('[aria-expanded], [aria-controls], [aria-haspopup]'), null);
+  assert.equal(document.querySelector('[data-testid="turn-activity-body"]'), null);
 });
 
 test('the step list is indented, never railed', () => {

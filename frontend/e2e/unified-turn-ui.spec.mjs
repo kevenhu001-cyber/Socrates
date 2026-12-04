@@ -58,7 +58,7 @@ const message = {
   },
 };
 
-test('public summaries and tool logs share one disclosure; results stay visible', async ({
+test('public summaries and tool logs share one in-turn disclosure; results stay visible', async ({
   page,
 }) => {
   await prepareChatWorkbench(page, { messages: [message] });

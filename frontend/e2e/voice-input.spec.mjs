@@ -2,9 +2,10 @@ import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle, rgbChannels } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
-async function installVoiceMocks(page) {
-  await page.addInitScript(() => {
-    window.__voiceTrackStopped = false;
+async function installVoiceMocks(page, options) {
+  await page.addInitScript((options) => {
+    window.__voiceCaptureRequests = 0;
+    window.__voicePermissionQueries = 0;
 
     class FakeRecognition {
       constructor() {
@@ -13,8 +14,18 @@ async function installVoiceMocks(page) {
       }
 
       start() {
+        window.__voiceStartedWithGesture = navigator.userActivation?.isActive;
+        if (options.throwName) throw new DOMException('Cannot start', options.throwName);
+        if (options.error) {
+          // An embedded browser may provide no end event after refusing to start.
+          setTimeout(() => this.onerror?.({ error: options.error }), 0);
+          return;
+        }
         this.active = true;
-        setTimeout(() => this.onstart?.(), 0);
+        setTimeout(() => {
+          this.onstart?.();
+          this.onspeechstart?.();
+        }, 0);
       }
 
       stop() {
@@ -38,71 +49,33 @@ async function installVoiceMocks(page) {
       }
     }
 
-    class FakeAnalyser {
-      constructor() {
-        this.fftSize = 512;
-        this.frequencyBinCount = 256;
-        this.smoothingTimeConstant = 0;
-        this.context = { sampleRate: 48000 };
-      }
-
-      getByteTimeDomainData(data) {
-        for (let index = 0; index < data.length; index += 1) {
-          data[index] = index % 2 === 0 ? 184 : 72;
-        }
-      }
-
-      getFloatFrequencyData(data) {
-        for (let index = 0; index < data.length; index += 1) {
-          data[index] = -80 + (index % 7) * 9;
-        }
-      }
-    }
-
-    class FakeAudioContext {
-      constructor() {
-        this.state = 'running';
-      }
-
-      createAnalyser() {
-        return new FakeAnalyser();
-      }
-
-      createMediaStreamSource() {
-        return { connect() {} };
-      }
-
-      close() {
-        this.state = 'closed';
-        return Promise.resolve();
-      }
-    }
-
-    const mediaDevices = navigator.mediaDevices || {};
-    mediaDevices.getUserMedia = async () => ({
-      getTracks: () => [
-        {
-          stop() {
-            window.__voiceTrackStopped = true;
-          },
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        async getUserMedia() {
+          window.__voiceCaptureRequests += 1;
+          throw new DOMException('The separate capture may not start', 'NotFoundError');
         },
-      ],
+      },
     });
-    try {
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: mediaDevices,
-      });
-    } catch (_) {}
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: {
+        async query() {
+          window.__voicePermissionQueries += 1;
+          if (options.permission === 'unsupported') throw new TypeError('Unknown permission name');
+          return { state: options.permission || 'granted' };
+        },
+      },
+    });
     window.SpeechRecognition = FakeRecognition;
-    window.AudioContext = FakeAudioContext;
-  });
+  }, options);
 }
 
-async function bootVoiceFixture(page, viewport) {
+async function bootVoiceFixture(page, viewport, options = {}) {
   await page.setViewportSize(viewport);
   await mockAuthedApp(page);
-  await installVoiceMocks(page);
+  await installVoiceMocks(page, options);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 }
@@ -120,33 +93,29 @@ async function enterChat(page) {
   await page.waitForTimeout(300);
 }
 
-test('phone home header carries the incognito toggle; new-chat stays out of it', async ({
+test('phone home header starts dictation and keeps incognito in the composer menu', async ({
   page,
 }) => {
   await bootVoiceFixture(page, { width: 390, height: 844 });
-  /* 2026-11-26 reference: the home header keeps the drawer button and the
-     mode pill, with the temporary-chat (glasses) toggle on the right.
-     New-chat is hidden here. The 更多 menu keeps its incognito item too. */
   const newChat = page.locator('#mobileNewChatBtn');
-  const incognito = page.locator('#homeIncognitoBtn');
+  const headerVoice = page.locator('.mobile-home-voice');
   await expect(newChat).toBeHidden();
-  await expect(incognito).toBeVisible();
-  await expect(incognito).toHaveAttribute('aria-label', 'Incognito chat');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'false');
-  const [pill, glasses] = await Promise.all([
-    page.locator('.top-mode-switch').boundingBox(),
-    incognito.boundingBox(),
-  ]);
-  expect(glasses.x).toBeGreaterThan(pill.x + pill.width);
-  expect(glasses.x + glasses.width).toBeLessThanOrEqual(390);
+  await expect(headerVoice).toHaveAccessibleName('Voice input');
+  await headerVoice.click();
+  await expect(page.locator('#composerInputWrap')).toHaveAttribute('data-voice-recording', 'true');
+  await headerVoice.click();
+  await expect(page.locator('#composerInputWrap')).not.toHaveAttribute('data-voice-recording');
+
+  await page.locator('#composerToolsBtn').click();
+  const incognito = page.locator('#composerToolsMenu').getByRole('menuitemcheckbox', { name: 'Incognito chat' });
+  await expect(incognito).toHaveAttribute('aria-checked', 'false');
   await incognito.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'true');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'true');
 
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('#sidebar')).toBeVisible();
   await page
-    .getByRole('navigation', { name: 'Quick navigation' })
+    .getByRole('navigation', { name: 'Primary navigation' })
     .getByRole('button', { name: 'More', exact: true })
     .click();
   const popover = page.locator('#moreNavPopover');
@@ -156,17 +125,17 @@ test('phone home header carries the incognito toggle; new-chat stays out of it',
   await expect(incognitoItem).toHaveAttribute('aria-checked', 'true');
   await incognitoItem.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'false');
-  await expect(incognito).toHaveAttribute('aria-pressed', 'false');
+
 
   await enterChat(page);
 
   /* New-chat becomes available in the active conversation header;
      the incognito toggle yields its slot to the conversation actions. */
   await expect(newChat).toBeVisible();
-  await expect(incognito).toBeHidden();
+  await expect(headerVoice).toBeHidden();
 });
 
-test('the mic records inline and the phone shows the live spectrum', async ({ page }) => {
+test('the phone starts native dictation from the click and shows detected speech', async ({ page }) => {
   const consoleErrors = [];
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text());
@@ -242,6 +211,9 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   await expect(wrap).toHaveClass(/voice-recording-active/);
   const spectrum = wrap.locator('.composer-voice-spectrum');
   await expect(spectrum).toBeVisible();
+  await expect(spectrum).toHaveAttribute('data-speaking', 'true');
+  expect(await page.evaluate(() => window.__voiceStartedWithGesture)).toBe(true);
+  expect(await page.evaluate(() => window.__voicePermissionQueries)).toBe(0);
   await expect(spectrum.locator('span')).not.toHaveCount(0);
   await expect(editor).toBeHidden();
   await expect(primary).toBeDisabled();
@@ -254,7 +226,7 @@ test('the mic records inline and the phone shows the live spectrum', async ({ pa
   await expect(mic).toHaveAttribute('aria-label', 'Cancel voice input');
   await expect(wrap).not.toHaveClass(/voice-recording-active/);
   await expect(editor).toContainText('voice test');
-  await expect.poll(async () => page.evaluate(() => window.__voiceTrackStopped)).toBe(true);
+  expect(await page.evaluate(() => window.__voiceCaptureRequests)).toBe(0);
   await expect(mic).toHaveAttribute('aria-pressed', 'false');
   await expect(primary).toHaveAttribute('aria-label', 'Send');
   expect(consoleErrors).toEqual([]);
@@ -337,10 +309,38 @@ test('canceling while transcribing discards the transcript and releases the mic'
 
   await expect(wrap).not.toHaveClass(/voice-recording-active/);
   await expect(editor).toHaveText('');
-  await expect.poll(() => page.evaluate(() => window.__voiceTrackStopped)).toBe(true);
+  expect(await page.evaluate(() => window.__voiceCaptureRequests)).toBe(0);
   /* The microphone keeps focus; the empty landing hides disabled send. */
   await expect(mic).toHaveAttribute('aria-label', 'Voice input');
   await expect(mic).toBeFocused();
   await expect(wrap.locator('#composerPrimaryBtn')).toBeHidden();
   await expect(wrap.locator('#composerPrimaryBtn')).toBeDisabled();
+});
+
+for (const { error, permission, expected } of [
+  { error: 'not-allowed', permission: 'granted', expected: 'Speech recognition is unavailable.' },
+  { error: 'not-allowed', permission: 'unsupported', expected: 'Speech recognition is unavailable.' },
+  { error: 'not-allowed', permission: 'denied', expected: 'Allow microphone access for this site' },
+  { error: 'service-not-allowed', permission: 'unsupported', expected: 'Speech recognition is unavailable.' },
+  { error: 'audio-capture', permission: 'granted', expected: 'No microphone audio is available.' },
+  { error: 'network', permission: 'granted', expected: 'Could not reach the browser’s speech service.' },
+]) {
+  test(`phone voice failure is reported accurately: ${error} / ${permission}`, async ({ page }) => {
+    await bootVoiceFixture(page, { width: 390, height: 844 }, { error, permission });
+    const mic = page.locator('#composerMicBtn');
+    await mic.click();
+    await expect(page.getByText(expected, { exact: false })).toBeVisible();
+    await expect(mic).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => window.__voiceCaptureRequests)).toBe(0);
+    expect(await page.evaluate(() => window.__voicePermissionQueries)).toBe(error === 'not-allowed' ? 1 : 0);
+  });
+}
+
+test('a missing input device is not reported as a permission refusal', async ({ page }) => {
+  await bootVoiceFixture(page, { width: 390, height: 844 }, { throwName: 'NotFoundError' });
+  const mic = page.locator('#composerMicBtn');
+  await mic.click();
+  await expect(page.getByText('No microphone audio is available.', { exact: false })).toBeVisible();
+  await expect(mic).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => window.__voicePermissionQueries)).toBe(0);
 });

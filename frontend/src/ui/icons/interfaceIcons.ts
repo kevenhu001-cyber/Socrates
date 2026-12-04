@@ -27,6 +27,8 @@ const DOCUMENT = [
 const GLYPHS = {
   // Two-line conversation menu from the supplied phone reference.
   menuCompact: [path('M4 8h16'), path('M4 16h11')],
+  audioWaves: [path('M4 10v4m5-10v16m5-13v10m5-8v6')],
+  appsGrid: [circle(7, 7, 3), circle(17, 7, 3), circle(7, 17, 3), circle(17, 17, 3)],
   // Phone drawer rail home (2026-11-29 reference): pitched roof, rounded base.
   home: [
     path(

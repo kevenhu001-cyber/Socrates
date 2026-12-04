@@ -28,23 +28,22 @@ class TaskExecutionTest {
         assertEquals(JSONObject.NULL, original.get("lastRunId"))
     }
 
-    @Test fun loadsOnlyExplicitLatestRunAndTreatsSummaryAndArtifactsAsLiteralMetadata() {
+    @Test fun retiredWorkspaceRunKeepsItsRealSessionWithoutRequestingHistoricalRunData() {
         val paths = mutableListOf<String>()
-        val run = JSONObject().put("id", "r1").put("status", "awaiting_approval").put("task", "actual prompt")
-            .put("summary", "<script>literal</script>").put("error", JSONObject.NULL)
-            .put("startedAt", "start").put("completedAt", JSONObject.NULL)
-        val response = JSONObject().put("run", run).put("events", JSONArray().put(JSONObject().put("secretPayload", "not exposed")))
-            .put("artifacts", JSONArray().put(JSONObject().put("id", "a1").put("name", "<b>name</b>").put("type", "html"))
-                .put(JSONObject().put("id", "a1")).put(JSONObject().put("id", "bad/id")))
-        val result = TaskExecutionRepository { m, p, _ ->
-            assertEquals("GET", m); paths += p
-            if (p == "scheduled-tasks") envelope(task(run = "r1", kind = "codex")) else response
+        val result = TaskExecutionRepository { method, path, body ->
+            assertEquals("GET", method)
+            assertNull(body)
+            paths += path
+            envelope(task(run = "r1", kind = "codex").put("title", "<b>literal title</b>"))
         }.read("t1")
-        assertEquals(listOf("scheduled-tasks", "agent-runs/r1"), paths)
-        assertEquals("awaiting_approval", result.run!!.status)
-        assertEquals("<script>literal</script>", result.run.summary); assertEquals("", result.run.error)
-        assertEquals("", result.run.completedAt); assertEquals(1, result.run.artifacts.size)
-        assertEquals("<b>name</b>", result.run.artifacts.single().name)
+
+        assertEquals(listOf("scheduled-tasks"), paths)
+        assertEquals("<b>literal title</b>", result.title)
+        assertEquals("codex", result.agentKind)
+        assertEquals("r1", result.runId)
+        assertEquals("s1", result.sessionId)
+        assertNull(result.run)
+        assertTrue(result.runError!!.contains("已下线"))
     }
 
     @Test fun missingAndMalformedTaskListsAndInvalidReferencesDoNotBecomeEmptyHistory() {
@@ -69,23 +68,31 @@ class TaskExecutionTest {
         catch (e: ApiException) { assertEquals(404, e.statusCode) }
     }
 
-    @Test fun run404AndBadEnvelopeRetainRealTaskSessionLinkAndExposeError() {
-        listOf<() -> JSONObject>(
-            { throw ApiException(404, "gone") }, { JSONObject() },
-            { JSONObject().put("run", JSONObject().put("id", "another")) },
-        ).forEach { response ->
-            val result = TaskExecutionRepository { _, p, _ -> if (p == "scheduled-tasks") envelope(task(run = "r1")) else response() }.read("t1")
-            assertEquals("s1", result.sessionId); assertEquals("r1", result.runId)
-            assertNull(result.run); assertNotNull(result.runError)
-        }
+    @Test fun retiredWorkspaceRunDoesNotInventAMissingSession() {
+        val paths = mutableListOf<String>()
+        val result = TaskExecutionRepository { _, path, _ ->
+            paths += path
+            envelope(task(run = "r1", session = JSONObject.NULL, kind = "codex"))
+        }.read("t1")
+
+        assertEquals(listOf("scheduled-tasks"), paths)
+        assertNull(result.sessionId)
+        assertEquals("r1", result.runId)
+        assertNull(result.run)
+        assertTrue(result.runError!!.contains("已下线"))
     }
 
-    @Test fun unauthorizedAndCancellationAreNotSwallowedAsOptionalRunErrors() {
+    @Test fun taskListUnauthorizedAndCancellationPropagateUnchanged() {
         listOf<Exception>(ApiException(401, "auth"), CancellationException("cancel")).forEach { failure ->
+            val paths = mutableListOf<String>()
             try {
-                TaskExecutionRepository { _, p, _ -> if (p == "scheduled-tasks") envelope(task(run = "r1")) else throw failure }.read("t1")
+                TaskExecutionRepository { _, path, _ ->
+                    paths += path
+                    throw failure
+                }.read("t1")
                 fail("expected failure")
             } catch (e: Exception) { assertSame(failure, e) }
+            assertEquals(listOf("scheduled-tasks"), paths)
         }
     }
 

@@ -1,93 +1,71 @@
 import { test, expect } from './_state-fixture.mjs';
-import { prepareChatWorkbench } from './_chat-workbench.mjs';
-import { publishChatRuntime, setLang } from './_lib.mjs';
+import { prepareChatWorkbench, WORKBENCH_VIEWPORTS } from './_chat-workbench.mjs';
 
-test('thinking disclosure supports keyboard control and preserves intent through completion', async ({
-  page,
-}) => {
-  await prepareChatWorkbench(page, {
-    messages: [
-      {
-        clientId: 'disclosure-fixture',
-        role: 'assistant',
-        type: 'streaming',
-        rawText: '<think>internal draft</think>',
-        reasoningDurationSec: 6,
-        turnRuntime: {
-          activities: [
-            { id: 'reasoning', kind: 'reasoning', phase: 'running', startedAt: Date.now() - 5000 },
-          ],
-          uiSurfaces: [],
+for (const [name, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
+  test(`reasoning summary and tool execution expand inside the answer (${name})`, async ({ page }) => {
+    const summaryText = 'Checked the dates against the official sources.';
+    const answerText = 'The final date is June 12.';
+    const now = Date.now();
+    await prepareChatWorkbench(page, {
+      viewport,
+      messages: [
+        { role: 'user', clientId: 'question', rawText: 'What was the final date?' },
+        {
+          clientId: 'summary-fixture',
+          role: 'assistant',
+          rawText: `<think>private scratch work</think>${answerText}`,
+          turnRuntime: {
+            activities: [
+              { id: 'private', kind: 'reasoning', phase: 'done', startedAt: now - 6000,
+                endedAt: now - 1000, text: 'private runtime data' },
+              { id: 'public', kind: 'reasoning_summary', phase: 'done', startedAt: now - 1000,
+                endedAt: now - 1000, text: summaryText },
+            ],
+            uiSurfaces: [],
+          },
+          toolCalls: [{
+            id: 'search', name: 'web_search', status: 'completed',
+            input: { query: 'official release date' },
+          }],
         },
-        _activity: {
-          type: 'public_reasoning_summary',
-          text: '**Comparison**\n\nChecking both assumptions.',
-        },
-        _streamSettled: false,
-      },
-    ],
-  });
-  const accordion = page.locator('.rn-turn-activity');
-  const toggle = accordion.getByTestId('turn-activity-toggle');
-  const thoughtsPanel = page.locator('#thoughtsPanel');
-  // The action leads; elapsed time is quiet metadata beside it.
-  await expect(accordion.getByTestId('turn-activity-label')).toHaveText('Thinking…');
-  await expect(accordion.getByTestId('turn-activity-duration')).toContainText(/\d/);
-  await expect(accordion.getByTestId('thinking-step-spinner')).toHaveCount(0);
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(thoughtsPanel).toBeHidden();
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(thoughtsPanel).toBeVisible();
-  await expect(thoughtsPanel).not.toHaveAttribute('aria-hidden', 'true');
-  await expect(thoughtsPanel.locator('.thinking-step-summary')).toHaveText(
-    'Checking both assumptions.',
-  );
-  await expect(thoughtsPanel.getByTestId('thinking-step')).not.toHaveAttribute('aria-expanded');
-  await toggle.focus();
-  await page.keyboard.press('Space');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(thoughtsPanel).toBeHidden();
+      ],
+    });
+    const message = page.locator('[data-client-id="summary-fixture"]');
+    const activity = message.getByTestId('turn-activity-toggle');
+    const body = message.getByTestId('turn-activity-body');
+    const answer = message.getByText(answerText, { exact: true });
+    await expect(answer).toBeVisible();
+    const before = await answer.boundingBox();
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(activity).not.toHaveAttribute('aria-haspopup', /.*/);
+    await expect(body).toBeHidden();
+    await expect(body.getByText(summaryText)).toHaveCount(0);
+    await expect(body.locator('[data-tcid="search"]')).toHaveCount(0);
+    expect(await activity.getAttribute('aria-controls')).toBe(await body.getAttribute('id'));
 
-  await page.evaluate(() => {
-    const messages = window.__socratesTestState.session().messages.map((message) => ({
-      ...message,
-      rawText: '<think>internal draft with additional private detail</think>',
-      _activity: { type: 'public_reasoning_summary', text: 'Checked the relevant sources.' },
-    }));
-    window.__socratesTestState.patch({ session: { messages: messages } });
+    await activity.focus();
+    await page.keyboard.press('Enter');
+    await expect(activity).toHaveAttribute('aria-expanded', 'true');
+    await expect(body.getByText(summaryText, { exact: true })).toBeVisible();
+    await expect(body.locator('[data-tcid="search"]')).toBeVisible();
+    await expect(answer).toBeVisible();
+    await expect(message).not.toContainText('private scratch work');
+    await expect(message).not.toContainText('private runtime data');
+    await expect(page.locator('#thoughtsPanel, #thoughtsBackdrop')).toHaveCount(0);
+    const opened = await answer.boundingBox();
+    expect(opened.width).toBe(before.width);
+    expect((await body.boundingBox()).y).toBeLessThan(opened.y);
+    await activity.blur();
+    await page.screenshot({
+      path: `test-results/answer-folded-activity-${encodeURIComponent(name)}.png`,
+      animations: 'disabled',
+    });
+
+    await activity.focus();
+    await page.keyboard.press('Escape');
+    await expect(activity).toBeFocused();
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(body).toBeHidden();
+    await expect(answer).toBeVisible();
   });
-  await publishChatRuntime(page, { type: 'state-synced', reason: 'disclosure-update' });
-  await expect(accordion).not.toContainText('internal draft');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.focus();
-  await page.keyboard.press('Enter');
-  await expect(thoughtsPanel).toBeVisible();
-  await expect(thoughtsPanel.getByTestId('thinking-step-title').first()).toHaveText(
-    'Checked the relevant sources.',
-  );
-  await page.evaluate(() => {
-    const messages = window.__socratesTestState
-      .session()
-      .messages.map((message) => ({ ...message, type: 'assistant', _streamSettled: true }));
-    window.__socratesTestState.patch({ session: { messages: messages } });
-  });
-  await publishChatRuntime(page, { type: 'state-synced', reason: 'disclosure-complete' });
-  await expect(accordion).not.toHaveAttribute('data-live', 'true');
-  await expect(thoughtsPanel.getByTestId('thinking-step-spinner')).toHaveCount(0);
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await setLang(page, 'zh');
-  // The settled label is neutral; neither seconds nor summary counts are
-  // presented as a measure of reasoning progress.
-  await expect(accordion.getByTestId('turn-activity-label')).toHaveText('思考了 6 秒');
-  await page.screenshot({
-    path: 'test-results/thinking-disclosure-desktop.png',
-    animations: 'disabled',
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({
-    path: 'test-results/thinking-disclosure-mobile.png',
-    animations: 'disabled',
-  });
-});
+}

@@ -122,7 +122,7 @@ test('the declarative tool row runs and settles without exposing raw output', as
 
   const activityToggle = bubble.getByTestId('turn-activity-toggle');
   await activityToggle.click();
-  const panel = page.locator('#thoughtsPanel');
+  const panel = page.locator('.activity-inline-body:not([aria-hidden="true"])');
   const row = panel.locator(`.rn-tool-row[data-tcid="${TOOL_ID}"]`);
   const rowButton = row.getByTestId(`tool-row-${TOOL_ID}`);
   await expect(row).toHaveCount(1);
