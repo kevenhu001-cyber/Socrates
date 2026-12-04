@@ -1,7 +1,6 @@
 import { Button } from '../../ui/v3/button';
 import { PageHeader } from '../../ui/page/PageHeader';
 import { i18n } from './workspaceUi';
-import { detailText } from './pluginDetailContent';
 import type { WorkspacePluginBasic } from './pluginDetail.types';
 
 interface PluginDetailHeaderProps {
