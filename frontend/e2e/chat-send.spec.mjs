@@ -8,6 +8,54 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { readHistory } from './_history-reader.mjs';
 import { completeFrame, prepareChatWorkbench, textFrame } from './_chat-workbench.mjs';
 
+test('composer model and tool menus preserve their controls and return focus', async ({ page }) => {
+  await mockAuthedApp(page, {
+    lang: 'en',
+    apiKeys: {
+      providers: [
+        {
+          id: 'composer-model-1',
+          label: 'Study model',
+          model: 'study-v1',
+          url: 'https://api.deepseek.com',
+          hasKey: true,
+          isActive: true,
+          capabilities: { isReasoning: true, supportsInstant: true },
+        },
+      ],
+    },
+  });
+  await page.goto('/');
+  await waitForAppShell(page);
+  const trigger = page.locator('#effortTrigger');
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const menu = page.locator('.chat-config-pop');
+  await expect(menu.getByRole('heading', { name: 'Models' })).toBeVisible();
+  const current = menu.getByRole('option', { name: 'Study model' });
+  await expect(current).toHaveAttribute('aria-selected', 'true');
+  await expect(current).toContainText('study-v1');
+  const speed = menu.locator('[data-chat-config-focus="speed-link"]');
+  await speed.click();
+  await expect(menu.locator('.chat-config-detail')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(speed).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await page.locator('#composerToolsBtn').click();
+  const tools = page.locator('#composerToolsMenu');
+  await expect(tools).toBeVisible();
+  const more = tools.locator('.composer-tools-more');
+  await more.click();
+  await expect(tools.locator('.composer-tools-back')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tools).toBeHidden();
+});
+
 test('mobile composer keeps the draft while adding a library file and choosing a project', async ({
   page,
 }) => {

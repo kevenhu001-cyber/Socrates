@@ -12,7 +12,7 @@ function i18n(key: string, fallback: string): string {
 
 /* The shared shell draws glyphs from the shared interface icon set. */
 const GLYPHS: Record<NavButtonSpec['key'], UiGlyphName> = {
-  new: 'plus',
+  new: 'compose',
   search: 'search',
   library: 'library',
   projects: 'folder',
@@ -86,7 +86,7 @@ export function SidebarNavButton({
   'aria-haspopup': ariaHaspopup,
 }: SidebarNavButtonProps) {
   const label = i18n(item.i18nKey, item.label);
-  // The web renderer selects the verified OpenAI geometry for these keys.
+  // The web renderer selects the lightweight Socrates chrome geometry.
   // The glyph stays 20px; the row owns the larger touch target.
   const glyph = GLYPHS[item.key] ?? 'compose';
   /* The primary action reads one weight step above the destinations, the

@@ -422,6 +422,7 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
+      .rn-turn-activity-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -449,6 +450,7 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
+      .rn-turn-activity-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -463,6 +465,7 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
+      .rn-turn-activity-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -477,6 +480,7 @@
     button:not(
       .code-block-copy,
       .tool-run-trigger,
+      .rn-turn-activity-toggle,
       .intui-surface-more,
       .intui-panel-more,
       [data-slot]
@@ -623,7 +627,7 @@
 
 @keyframes stream-append-reveal {
   from {
-    opacity: 0.75;
+    opacity: 0.88;
   }
   to {
     opacity: 1;
@@ -632,7 +636,7 @@
 
 @keyframes stream-append-age {
   from {
-    opacity: 0.75;
+    opacity: 0.88;
   }
   to {
     opacity: 1;
@@ -1176,25 +1180,10 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   }
 }
 
-/* AI streaming output — progressive gradient reveal */
+/* The per-append reveal and independent cursor are the only streaming
+   feedback; no full-tail mask that dims formulas, code or settled glyphs. */
 .app-shell .tool-run-prose.is-live.is-tail {
   position: relative;
-  --stream-tail-mask: linear-gradient(
-    180deg,
-    rgb(0 0 0) 0%,
-    rgb(0 0 0) calc(100% - 1.4em),
-    rgb(0 0 0 / 75%) 100%
-  );
-  -webkit-mask-image: var(--stream-tail-mask);
-  mask-image: var(--stream-tail-mask);
-}
-/* Playback owns prose reveal. Newly mounted tails must not fade in again as
-   paragraphs settle; only the independent cursor carries an animation. */
-@media (prefers-reduced-motion: reduce) {
-  .app-shell .tool-run-prose.is-live.is-tail {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
 }
 
 /* Scroll-to-bottom (reference): a 36px circle on the canvas with a hairline

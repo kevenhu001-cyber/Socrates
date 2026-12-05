@@ -2,8 +2,8 @@
  * settings-page.css — the settings surface.
  *
  * Grammar: grouped inset cards. The page is a rail + content column on
- * desktop, and an index → detail stack on phones. Cards are tone-only
- * (no border), rows carry inset hairlines, and the accent is a signal.
+ * desktop, and an index → detail stack on phones. Desktop groups use
+ * a quiet outline with rows on the page color; phone cards remain tone-only.
  * Geometry and type come from the --ui-* contract; this file only places it.
  */
 
@@ -72,7 +72,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-shell {
   display: grid;
-  grid-template-columns: clamp(220px, 26%, 280px) minmax(0, 1fr);
+  grid-template-columns: clamp(200px, 23%, 244px) minmax(0, 1fr);
   min-height: 0;
   flex: 1;
 }
@@ -247,8 +247,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page .settings-pane-header h2 {
   margin: 0;
   color: var(--ui-text-primary);
-  font-size: var(--ui-text-page-title);
-  font-weight: var(--ui-font-weight-semibold);
+  font-size: var(--ui-font-size-xxl);
+  font-weight: var(--ui-font-weight-medium);
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -1235,8 +1235,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 @media (min-width: 769px) {
-  /* Every preference group keeps the shared grouped surface (one card on the
-     raised rung) and the 16px row gutter; desktop never flattens it. */
+  /* Every preference group retains the shared 16px row gutter. */
   .settings-page .settings-nav-item .ui-group-row-description {
     line-height: 1.35;
   }
@@ -1298,6 +1297,42 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 @media (min-width: 769px) {
   .settings-page .account-page-title {
     order: 1;
+  }
+
+  .settings-page .settings-pane-eyebrow {
+    display: none;
+  }
+
+  .settings-page .settings-pane-header {
+    margin-block-end: 0;
+    padding-block-end: var(--ui-space-sm);
+    border-block-end: 0;
+  }
+
+  .settings-page .settings-section-body {
+    background: var(--ui-bg-page);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-md);
+  }
+
+  .settings-page .settings-danger-zone .settings-section-body {
+    background: color-mix(in srgb, var(--ui-danger) 4%, var(--ui-bg-page));
+  }
+
+  .settings-page .settings-section-body .ui-group-row + .ui-group-row::before {
+    inset-inline-end: var(--ui-group-padding);
+  }
+
+  .settings-page .settings-section-head {
+    padding-inline: var(--ui-space-xs);
+  }
+
+  .settings-page .settings-section-head .ui-group-label {
+    color: var(--ui-text-primary);
+  }
+
+  .settings-page .settings-section-body .ui-group-hint {
+    color: var(--ui-text-secondary);
   }
 
   .settings-page .account-page-header > [data-slot='button'] {

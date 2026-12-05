@@ -24,7 +24,7 @@ function FailedLine({ status, messageId, readOnly }: Readonly<TurnStatusProps>) 
   };
   return (
     <div className="turn-surface-status msg-error" data-turn-surface-part="terminal" role="alert">
-      <CircleAlertIcon className="msg-status-icon" size={20} strokeWidth={1.75} aria-hidden />
+      <CircleAlertIcon className="msg-status-icon" size={20} strokeWidth={1.5} aria-hidden />
       <div className="msg-status-copy">
         <strong className="msg-status-title">
           {i18n('chat.errorTitle', 'Could not generate a response')}
@@ -43,7 +43,7 @@ function FailedLine({ status, messageId, readOnly }: Readonly<TurnStatusProps>) 
           }}
           onClick={retry}
         >
-          <RefreshCwIcon size={16} strokeWidth={1.75} aria-hidden />
+          <RefreshCwIcon size={16} strokeWidth={1.5} aria-hidden />
           {i18n('common.retry', 'Retry')}
         </Button>
       )}
@@ -62,7 +62,7 @@ function StoppedLine({ status, messageId, readOnly }: Readonly<TurnStatusProps>)
       data-turn-surface-part="terminal"
       role="status"
     >
-      <SquareIcon className="msg-status-icon" size={18} strokeWidth={1.75} aria-hidden />
+      <SquareIcon className="msg-status-icon" size={18} strokeWidth={1.5} aria-hidden />
       <span className="msg-error-text">
         {normalizeChineseProse(status.label || i18n('chat.stopped', 'Response stopped'))}
       </span>
@@ -77,7 +77,7 @@ function StoppedLine({ status, messageId, readOnly }: Readonly<TurnStatusProps>)
             resend();
           }}
         >
-          <RefreshCwIcon size={16} strokeWidth={1.75} aria-hidden />
+          <RefreshCwIcon size={16} strokeWidth={1.5} aria-hidden />
           {i18n('chat.resend', 'Resend')}
         </Button>
       )}

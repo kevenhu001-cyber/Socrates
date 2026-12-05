@@ -69,7 +69,7 @@ export const ToolRunRow = memo(function ToolRunRow({
           data-testid="thinking-step-spinner"
         />
       ) : search && !sites.length ? (
-        <Icon name="search" size={16} className="activity-step-glyph" />
+        <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
       ) : (
         <ToolActivityIcon name={call.name} sites={sites} />
       )}

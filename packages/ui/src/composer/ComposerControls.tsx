@@ -194,11 +194,7 @@ export function ComposerControls({
             haspopup="menu"
             onPress={tools.onPress}
           >
-            <UiIcon
-              name="plus"
-              size={20}
-              color={tools.expanded ? colors.ink : colors.inkSecondary}
-            />
+            <UiIcon name="plus" size={20} color={colors.ink} />
           </RoundControl>
 
           {part === 'all' ? (
@@ -279,7 +275,7 @@ export function ComposerControls({
                 <UiIcon
                   name="chevron-down"
                   size={14}
-                  color={compact && effort.expanded ? colors.ink : colors.inkTertiary}
+                  color={effort.expanded ? colors.ink : colors.inkSecondary}
                 />
               </button>
             </div>
@@ -319,15 +315,7 @@ export function ComposerControls({
               <UiIcon
                 name="mic"
                 size={20}
-                color={
-                  micFilled
-                    ? colors.onAction
-                    : mic.disabled
-                      ? colors.inkTertiary
-                      : mic.listening
-                        ? colors.ink
-                        : colors.inkSecondary
-                }
+                color={micFilled ? colors.onAction : mic.disabled ? colors.inkTertiary : colors.ink}
               />
             </RoundControl>
           )}

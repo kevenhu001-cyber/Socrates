@@ -5,7 +5,7 @@
  *  - name     : registered icon name (see iconRegistry.ts).
  *  - size     : width / height in pixels. Defaults to 16, matching
  *                the most common button-icon footprint in the app.
- *  - strokeWidth : override the shared 1.75px stroke.
+ *  - strokeWidth : override the shared 1.5px stroke.
  *  - className : extra utility classes (margin, alignment, color
  *                  helpers from the design-token CSS).
  *  - ...rest   : arbitrary svg attributes (`role`, `aria-*`,
