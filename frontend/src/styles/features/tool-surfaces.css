@@ -562,6 +562,18 @@
   flex: none;
 }
 
+/* Inline history stays on the secondary text rung. A disclosure is sized
+   to its label and metadata rather than putting the chevron at the far edge. */
+.rn-turn-activity .activity-inline-timeline .tool-run-trigger {
+  width: fit-content;
+  max-width: 100%;
+  font-size: var(--ui-font-size-sm);
+  color: var(--ui-text-secondary);
+}
+.rn-turn-activity .activity-inline-timeline .tool-run-label {
+  flex: 0 1 auto;
+}
+
 /* A long consecutive burst gets one quiet summary row. Its children
    retain the ordinary per-tool trigger and detail surfaces. */
 .tool-run-group > .tool-run-group-trigger {

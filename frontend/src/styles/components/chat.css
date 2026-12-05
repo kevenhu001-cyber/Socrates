@@ -287,7 +287,9 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell
     .msg-body
-    h3:not(:where(.visualization-card *, .viz-state-skeleton *, .sc-rich *, .intui *, .intui-openui *)) {
+    h3:not(
+      :where(.visualization-card *, .viz-state-skeleton *, .sc-rich *, .intui *, .intui-openui *)
+    ) {
     font-size: calc(1.0625 * var(--ui-text-body));
     line-height: 1.5;
     margin: var(--ui-space-lg) 0 var(--ui-space-sm);
@@ -662,13 +664,11 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 }
 @media (min-width: 769px) {
   .app-shell .msg-list .msg-toolbar {
-    gap: 0;
-    margin: 4px 0 0 -6px;
+    gap: var(--ui-space-xxs);
+    margin: var(--ui-space-sm) 0 0 -6px;
   }
-}
-@media (min-width: 769px) {
   .app-shell .msg-list .msg.user .msg-toolbar {
-    margin: 4px -6px 0 0;
+    margin: var(--ui-space-sm) -6px 0 0;
   }
 }
 /* Keep the phone pitch while sharing the action glyph footprint across viewports. */
@@ -771,7 +771,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 .msg-toolbar-feedback {
   display: flex;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 
 .msg-action-menu {

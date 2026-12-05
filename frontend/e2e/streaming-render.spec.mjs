@@ -144,6 +144,7 @@ test('streaming keeps settled Markdown mounted and follows a pinned reader', asy
   await expect(bubble.locator('.tool-run-prose.is-live')).toContainText(
     'adaptive streaming cadence',
   );
+  await expect(bubble.locator('.tool-run-prose.is-live')).toHaveCSS('mask-image', 'none');
   expect(
     await page.evaluate(() => {
       const current = document.querySelector('.tool-run-prose.is-settled')?.firstElementChild;
@@ -186,6 +187,9 @@ test('streaming keeps settled Markdown mounted and follows a pinned reader', asy
   await waitForStreamHandoff(page);
   await expect(pendingToolbar).toHaveCSS('opacity', '1');
   await expect(pendingToolbar).not.toHaveAttribute('inert');
+  const copy = pendingToolbar.getByRole('button', { name: 'Copy', exact: true }).locator('svg');
+  await expect(copy).toHaveAttribute('stroke', 'currentColor');
+  await expect(copy).toHaveAttribute('stroke-width', '1.5');
   await expect(bubble).toContainText('Stable heading');
   await expect(bubble).toContainText('The final Markdown remains correct.');
   /* P_finish-stream-boundary — the bubble tree stays mounted across the
