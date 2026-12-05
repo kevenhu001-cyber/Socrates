@@ -1,34 +1,34 @@
 /**
  * Web renderer for `UiIcon` glyph data (packages/ui/src/primitives/UiIcon.tsx).
  * The shared package only holds geometry; here it becomes an inline svg with
- * the official Apps SDK filled outline whenever available. Local fallback
- * glyphs use a non-scaling stroke; official shapes must never be restroked.
+ * the Socrates chrome outlines or the public SDK artwork by role. Local fallback
+ * glyphs use a non-scaling stroke; filled SDK shapes must never be restroked.
  */
 import type { UiIconRendererProps } from '@socrates/ui/primitives';
 import { Icon, type IconProps } from '../icons/Icon';
 
-const OFFICIAL_WEB_GLYPHS: Partial<Record<UiIconRendererProps['name'], IconProps['name']>> = {
+const WEB_GLYPHS: Partial<Record<UiIconRendererProps['name'], IconProps['name']>> = {
   plus: 'plus',
   paperclip: 'paperclip',
   image: 'image',
   globe: 'webSearch',
-  compose: 'newChat',
-  'new-chat': 'newChat',
-  search: 'search',
-  folder: 'folder',
-  library: 'library',
-  clock: 'clock',
-  panel: 'panel',
-  sliders: 'sliders',
-  sparkle: 'personalization',
+  compose: 'chromeCompose',
+  'new-chat': 'chromeCompose',
+  search: 'chromeSearch',
+  folder: 'chromeFolder',
+  library: 'chromeLibrary',
+  clock: 'chromeClock',
+  panel: 'chromePanel',
+  sliders: 'chromeSliders',
+  sparkle: 'chromeSparkle',
   skills: 'skills',
-  puzzle: 'puzzle',
+  puzzle: 'chromeApps',
   assistant: 'assistant',
-  site: 'site',
+  site: 'chromeDisplay',
   exam: 'exam',
   more: 'more',
   'drawer-more': 'more',
-  'drawer-sites': 'site',
+  'drawer-sites': 'chromeDisplay',
   pin: 'pin',
   share: 'share',
   close: 'close',
@@ -38,16 +38,16 @@ const OFFICIAL_WEB_GLYPHS: Partial<Record<UiIconRendererProps['name'], IconProps
   'chevron-right': 'chevronRight',
   'arrow-up': 'arrowUp',
   'drawer-images': 'image',
-  'drawer-library': 'library',
-  'drawer-folder': 'folder',
+  'drawer-library': 'chromeLibrary',
+  'drawer-folder': 'chromeFolder',
 };
 
 export function WebIconRenderer({ name, shapes, size, color, strokeWidth }: UiIconRendererProps) {
-  const official = OFFICIAL_WEB_GLYPHS[name];
-  if (official) {
+  const glyph = WEB_GLYPHS[name];
+  if (glyph) {
     return (
       <Icon
-        name={official}
+        name={glyph}
         size={size}
         data-ui-icon={name}
         style={{ color, display: 'block', flexShrink: 0 }}

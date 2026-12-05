@@ -992,14 +992,6 @@
     padding: 0;
   }
 
-  .app-shell .sidebar-nav-group-label {
-    display: none;
-  }
-
-  .app-shell .sidebar-nav-group-body {
-    gap: 0;
-  }
-
   .app-shell .sidebar-nav .sidebar-nav-btn:not([data-nav='projects']) {
     display: none;
   }
@@ -1308,10 +1300,16 @@
     overscroll-behavior-y: contain;
   }
 
-  .app-shell .sidebar-nav .sidebar-nav-btn:is(
-    [data-nav='new'], [data-nav='library'], [data-nav='scheduled'],
-    [data-nav='plugins'], [data-nav='projects'], [data-nav='more']
-  ) {
+  .app-shell
+    .sidebar-nav
+    .sidebar-nav-btn:is(
+      [data-nav='new'],
+      [data-nav='library'],
+      [data-nav='scheduled'],
+      [data-nav='plugins'],
+      [data-nav='projects'],
+      [data-nav='more']
+    ) {
     display: grid;
   }
 

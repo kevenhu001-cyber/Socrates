@@ -11,14 +11,14 @@ import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './s
 import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './settingsNavigation';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
-  general: 'sliders',
-  display: 'display',
-  notifications: 'bell',
-  personalization: 'personalization',
-  models: 'model',
-  apps: 'apps',
-  data: 'dataControls',
-  account: 'user',
+  general: 'chromeSliders',
+  display: 'chromeDisplay',
+  notifications: 'chromeBell',
+  personalization: 'chromeSparkle',
+  models: 'chromeModel',
+  apps: 'chromeApps',
+  data: 'chromeData',
+  account: 'chromeUser',
 };
 
 function SettingsIdentity({

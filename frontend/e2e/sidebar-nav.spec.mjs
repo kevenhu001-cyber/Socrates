@@ -42,11 +42,8 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
     'navMore',
   ]);
 
-  await expect
-    .poll(() => page.locator('#sidebarNav .sidebar-nav-group-label').allTextContents())
-    .toEqual(['Start', 'Workspace', 'Explore']);
+  await expect(page.locator('#sidebarNav .sidebar-nav-group-label')).toHaveCount(0);
   await expect(page.locator('.recents-title')).toHaveText('Conversations');
-  await expect(page.locator('.sidebar-nav-group-label').first()).toHaveCSS('height', '28px');
   await expect(page.locator('.sidebar-footer-actions')).toHaveCSS('gap', '4px');
 
   for (const id of ['navExam', 'navImages', 'navAssistants', 'navSkills']) {
@@ -55,30 +52,17 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
   await expect(page.locator('#navMore')).toHaveCount(1);
 });
 
-test('sidebar groups fold, remember the fold, and open in the collapsed rail', async ({ page }) => {
-  const chats = page.locator('#sidebarNav .sidebar-nav-group-label[data-nav-group="chats"]');
-  await chats.click();
-  await expect(chats).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('#navNew')).toBeHidden();
-
-  await page.reload();
-  await waitForAppShell(page);
-  const restored = page.locator('#sidebarNav .sidebar-nav-group-label[data-nav-group="chats"]');
-  await expect(restored).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('#navNew')).toBeHidden();
-
-  /* The 52px rail has no shelf labels to fold against: force every icon
-     back into one strip, then restore the reader's fold on expand. */
+test('primary navigation remains available when the desktop rail folds and expands', async ({
+  page,
+}) => {
   await page.locator('#sidebarCloseBtn').click();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
   await expect(page.locator('#navNew')).toBeVisible();
+  await expect(page.locator('#navProjects')).toBeVisible();
   await page.locator('#sidebarCloseBtn').click();
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  await expect(page.locator('#navNew')).toBeHidden();
-
-  await restored.click();
-  await expect(restored).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#navNew')).toBeVisible();
+  await expect(page.locator('#navProjects')).toBeVisible();
 });
 
 test('the recent-session window reuses its row observer across rapid scrolling', async ({

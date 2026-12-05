@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
-const officialNav = [
+const outlineNav = [
   'navNew',
   'navSearch',
   'navLibrary',
@@ -10,7 +10,6 @@ const officialNav = [
   'navScheduled',
   'navPlugins',
   'navSites',
-  'navMore',
 ];
 
 async function expectNavIconAlignment(page) {
@@ -38,7 +37,7 @@ async function expectNavIconAlignment(page) {
     expect(Math.abs(x - geometry[0].x)).toBeLessThan(0.5);
     expect(Math.abs(offsetY)).toBeLessThan(0.5);
   }
-  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 20 20');
+  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 24 24');
 }
 
 async function expectCenteredIcon(icon, size) {
@@ -73,7 +72,11 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     /* RN 侧栏：每行的图标放在 data-part="nav-glyph" 槽里。 */
     const icon = page.locator(`#${id} [data-part="nav-glyph"] svg`);
     await expect(icon, id).toBeVisible();
-    if (officialNav.includes(id)) {
+    if (outlineNav.includes(id)) {
+      await expect(icon, id).toHaveAttribute('stroke', 'currentColor');
+      await expect(icon, id).toHaveAttribute('stroke-width', '1.5');
+      await expect(icon, id).toHaveAttribute('fill', 'none');
+    } else {
       await expect(icon, id).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
       await expect(icon, id).toHaveAttribute('stroke', 'none');
     }
@@ -147,9 +150,10 @@ for (const theme of ['light', 'dark']) {
     /* 浅色主题的 ink 接近黑，深色主题接近白：确认颜色确实跟着主题走。 */
     if (theme === 'light') expect(r + g + b).toBeLessThan(3 * 64);
     else expect(r + g + b).toBeGreaterThan(3 * 192);
-    for (const id of officialNav) {
+    for (const id of outlineNav) {
       const glyph = page.locator(`#${id} [data-part="nav-glyph"] svg`);
-      await expect(glyph).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+      await expect(glyph).toHaveAttribute('stroke', 'currentColor');
+      await expect(glyph).toHaveAttribute('stroke-width', '1.5');
     }
     await expectNavIconAlignment(page);
     await expectCenteredIcon(page.locator('#sidebarSearchBtn svg'), 20);

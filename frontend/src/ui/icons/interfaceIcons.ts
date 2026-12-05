@@ -1,11 +1,11 @@
 /** Shared interface glyphs for React and the remaining string renderers.
- * 24px grid, 1.75px round strokes, generous counters and quiet rounded shells.
+ * 24px grid, 1.5px round strokes, generous counters and quiet rounded shells.
  * Keep brand marks and user-created SVG content outside this collection.
  */
 import { OPENAI_GLYPHS, isOpenAIGlyph } from './openaiGlyphs';
 
 export { isOpenAIGlyph } from './openaiGlyphs';
-export const INTERFACE_ICON_STROKE = 1.75;
+export const INTERFACE_ICON_STROKE = 1.5;
 
 type ShapeTag = 'path' | 'rect' | 'circle';
 export type IconShape = readonly [ShapeTag, Readonly<Record<string, string | number>>];
@@ -25,6 +25,37 @@ const DOCUMENT = [
 ];
 
 const GLYPHS = {
+  // Socrates chrome: optical 24px grid, open counters and a consistent light
+  // stroke. Brand marks and licensed SDK artwork retain their own geometry.
+  chromeCompose: [
+    path('M13 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7'),
+    path('m11 13 1-4L18 3l3 3-6 6-4 1Z'),
+  ],
+  chromeSearch: [circle(10.5, 10.5, 6.5), path('m15.3 15.3 4.7 4.7')],
+  chromeFolder: [path('M3 7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z')],
+  chromeLibrary: [path('M4 5h4v14H4zM11 5h3v14h-3zM16 6l3-1 4 13-3 1z')],
+  chromeClock: [circle(12, 12, 8.5), path('M12 7v5l3 2')],
+  chromePanel: [rect(3.5, 4, 17, 16, 3), path('M9 4v16')],
+  chromeApps: [
+    rect(4, 4, 6, 6, 1.5),
+    rect(14, 4, 6, 6, 1.5),
+    rect(4, 14, 6, 6, 1.5),
+    path('M17 14v6m-3-3h6'),
+  ],
+  chromeDisplay: [rect(3.5, 4.5, 17, 12, 2), path('M12 16.5v3m-4 0h8')],
+  chromeSliders: [path('M4 7h4m4 0h8M4 17h8m4 0h4'), circle(10, 7, 2), circle(14, 17, 2)],
+  chromeBell: [path('M5 16h14l-2-3V9a5 5 0 0 0-10 0v4l-2 3Zm5 3a2 2 0 0 0 4 0')],
+  chromeSparkle: [
+    path('m11 3 2.3 6.7L20 12l-6.7 2.3L11 21l-2.3-6.7L2 12l6.7-2.3L11 3Zm8-1v5m-2.5-2.5h5'),
+  ],
+  chromeModel: [path('m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9')],
+  chromeData: [
+    path(
+      'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3m-8-9c0 1.7 3.6 3 8 3m8-9v5',
+    ),
+    path('M16 16h5m-2.5-2.5v5'),
+  ],
+  chromeUser: [circle(12, 8, 3.5), path('M4.5 20v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1')],
   // Two-line conversation menu from the supplied phone reference.
   menuCompact: [path('M4 8h16'), path('M4 16h11')],
   audioWaves: [path('M4 10v4m5-10v16m5-13v10m5-8v6')],
@@ -104,7 +135,10 @@ export function getInterfaceIconViewBox(name: InterfaceIconName): string {
 }
 
 export function getInterfaceIconShapes(name: InterfaceIconName): readonly IconShape[] {
-  return Object.prototype.hasOwnProperty.call(GLYPHS, name) ? GLYPHS[name] : [];
+  const shapes = Object.prototype.hasOwnProperty.call(GLYPHS, name) ? GLYPHS[name] : [];
+  return name.startsWith('chrome')
+    ? shapes.map(([tag, attrs]) => [tag, { ...attrs, vectorEffect: 'non-scaling-stroke' }])
+    : shapes;
 }
 
 /** Only the static, trusted shape attributes above are serialized. */
@@ -114,7 +148,13 @@ export function interfaceIconInnerHtml(name: InterfaceIconName): string {
       const attributes = Object.entries(attrs)
         .map(([key, value]) => {
           const attribute =
-            key === 'fillRule' ? 'fill-rule' : key === 'clipRule' ? 'clip-rule' : key;
+            key === 'fillRule'
+              ? 'fill-rule'
+              : key === 'clipRule'
+                ? 'clip-rule'
+                : key === 'vectorEffect'
+                  ? 'vector-effect'
+                  : key;
           return `${attribute}="${value}"`;
         })
         .join(' ');
