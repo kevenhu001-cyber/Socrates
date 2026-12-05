@@ -82,18 +82,25 @@ export function wireCodeBlockHeaders(body: Element | null): void {
     if (pre.closest?.('.exec-artifact,.agent-tool-card,.viz')) continue;
     const code = pre.querySelector<HTMLElement>('code');
     if (!code) continue;
-    highlightCodeElement(code);
+    const liveTail = !!pre.closest('.tool-run-prose.is-live.is-tail');
+    if (!liveTail) highlightCodeElement(code);
     // Completed code can be scrolled by keyboard. Do not add a transient
     // streaming tail to the tab order while its markup is being replaced.
-    if (!pre.closest('.tool-run-prose.is-live.is-tail')) {
+    if (!liveTail) {
       pre.setAttribute('tabindex', '0');
       pre.setAttribute('role', 'region');
       pre.setAttribute('aria-label', displayLanguage(inferCodeLanguage(code)));
     }
-    if (pre.previousElementSibling?.matches('.code-block-header')) continue;
     const lang = inferCodeLanguage(code);
+    const existing = pre.previousElementSibling;
+    if (existing?.matches('.code-block-header')) {
+      const label = existing.querySelector('.code-block-header-lang');
+      const language = displayLanguage(lang);
+      if (label && label.textContent !== language) label.textContent = language;
+      continue;
+    }
     const header = createCodeBlockHeader(lang);
-    const wrap = document.createElement('div');
+    const wrap = pre.ownerDocument.createElement('div');
     wrap.className = 'code-block-wrap';
     (pre.parentNode as ParentNode).insertBefore(wrap, pre);
     wrap.appendChild(header);

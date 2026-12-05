@@ -10,14 +10,14 @@ import type { ReactNode } from 'react';
 
 import { ArtifactOutput } from './ArtifactOutput';
 import { OutputErrorBoundary } from './OutputErrorBoundary';
-import type { ToolOutputRendererProps } from './types';
+import type { ToolOutput } from '../tool-run/toolRunModel';
 import { VisualizationOutput } from './VisualizationOutput';
 
-export function ToolOutputRenderer({ output, host }: ToolOutputRendererProps) {
+export function ToolOutputRenderer({ output }: { output: ToolOutput }) {
   let content: ReactNode;
   switch (output.kind) {
     case 'visualization':
-      content = host ? <VisualizationOutput output={output} host={host} /> : null;
+      content = <VisualizationOutput output={output} />;
       break;
     case 'artifact':
       content = <ArtifactOutput output={output} />;

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { wireProseWidgets } from '../tool-run/wireProseWidgets';
 import { LiveTextSegment } from '../tool-run/LiveTextSegment';
@@ -7,6 +7,7 @@ import type { ToolCallRecord } from '../tool-run/toolRunModel';
 import { LazyOpenUiBlock } from './LazyOpenUiBlock';
 import { LazyIntelligentUiBlock } from './LazyIntelligentUiBlock';
 import { splitIntelligentUiText } from '@socrates/core';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
 
 interface IntelligentTextSegmentProps {
   text: string;
@@ -39,27 +40,36 @@ function SettledTextProse({ html }: { html: { __html: string } }) {
 }
 
 /** Once streamed, keep the same block tree even when the turn settles. */
-function TextProse({ text, live, prose }: { text: string; live: boolean; prose: ProseRenderer }) {
+const TextProse = memo(function TextProse({
+  text,
+  live,
+  prose,
+}: {
+  text: string;
+  live: boolean;
+  prose: ProseRenderer;
+}) {
   const streamedRef = useRef(live);
   if (live) streamedRef.current = true;
   if (streamedRef.current) {
     return <LiveTextSegment text={text} live={live} settled={prose.settled} tail={prose.tail} />;
   }
   return <SettledTextProse html={prose.settled(text)} />;
-}
+});
 
 /**
  * Render one prose segment while allowing native Socrates UI fences to live
  * inline between paragraphs. Tool ordering is untouched: this component only
  * splits the text range that toolRunLayout already assigned to prose.
  */
-export function IntelligentTextSegment({
+export const IntelligentTextSegment = memo(function IntelligentTextSegment({
   text,
   live,
   prose,
   tools,
   readOnly,
 }: IntelligentTextSegmentProps) {
+  useLocaleRefresh();
   /* The split is O(text length); memoizing keeps tool/prose identity churn
      from re-scanning the whole accumulated segment on every render. */
   const segments = useMemo(() => splitIntelligentUiText(text), [text]);
@@ -102,6 +112,6 @@ export function IntelligentTextSegment({
       })}
     </>
   );
-}
+});
 
 export default IntelligentTextSegment;

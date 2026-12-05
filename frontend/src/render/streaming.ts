@@ -288,23 +288,27 @@ const LIST_ITEM_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/;
    half as its own <ul>/<p> instead of one list — not what the one-shot
    final render produces — so the boundary stays pending until the list
    truly ends. */
-function _isLooseListBoundary(text: string, blockStart: number, boundary: number): boolean {
+function listBoundary(
+  text: string,
+  blockStart: number,
+  boundary: number,
+): 'continue' | 'pending' | 'cut' {
   const before = text.slice(blockStart, boundary);
   const lastLine = before.slice(before.lastIndexOf('\n') + 1);
-  if (!LIST_ITEM_RE.test(lastLine)) return false;
+  if (!LIST_ITEM_RE.test(lastLine)) return 'cut';
   const after = text.slice(boundary + 2);
   const nl = after.indexOf('\n');
   const nextLine = nl === -1 ? after : after.slice(0, nl);
-  if (LIST_ITEM_RE.test(nextLine)) return true;
+  if (LIST_ITEM_RE.test(nextLine)) return 'continue';
   /* "  continued" indented under the item belongs to that list item. */
-  if (/^[ \t]{2,}\S/.test(nextLine) && !/^[ \t]*(`{3,}|~{3,})/.test(nextLine)) return true;
+  if (/^[ \t]{2,}\S/.test(nextLine) && !/^[ \t]*(`{3,}|~{3,})/.test(nextLine)) return 'continue';
   if (nl === -1) {
     /* The next line is still being typed and could yet grow into a list
        item ("-", "1."). Keep the boundary pending so a loose list is not
        split before its continuation is known. */
-    return /^[ \t]*(?:[-*+]|\d{1,9}[.)]?)?[ \t]*$/.test(nextLine);
+    if (/^[ \t]*(?:[-*+]|\d{1,9}[.)]?)?[ \t]*$/.test(nextLine)) return 'pending';
   }
-  return false;
+  return 'cut';
 }
 
 export interface SettledSplit {
@@ -373,11 +377,21 @@ export function createSettledSplitter(): { push: (text: string) => SettledSplit 
           /* A bare separator run — consume it without emitting a block. */
           tailStart = b + 2;
           search = tailStart;
-        } else if (isStableMarkdownPrefix(candidate) && !_isLooseListBoundary(text, tailStart, b)) {
-          blocks.push(candidate);
-          tailStart = b + 2;
-          search = tailStart;
         } else {
+          const boundary = isStableMarkdownPrefix(candidate)
+            ? listBoundary(text, tailStart, b)
+            : 'continue';
+          if (boundary === 'pending') {
+            // Revisit this boundary when the first line after it becomes clear.
+            scanPos = b;
+            break;
+          }
+          if (boundary === 'cut') {
+            blocks.push(candidate);
+            tailStart = b + 2;
+            search = tailStart;
+            continue;
+          }
           /* Inside an unclosed construct or a loose list: leave this
              boundary inside the pending region and look further. */
           search = b + 1;

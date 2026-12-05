@@ -131,3 +131,16 @@ test('repeated progressive renders reuse cached KaTeX output', () => {
     else globalThis.katex = previousKatex;
   }
 });
+
+test('a list boundary is reconsidered when the next line becomes ordinary prose', () => {
+  const splitter = createSettledSplitter();
+  assert.deepEqual(splitter.push('- a\n\n').blocks, []);
+  assert.deepEqual(splitter.push('- a\n\n  ').blocks, []);
+  const split = splitter.push('- a\n\n  Plain');
+  assert.deepEqual(split.blocks, []);
+  const other = createSettledSplitter();
+  assert.deepEqual(other.push('- a\n\n').blocks, []);
+  const done = other.push('- a\n\nPlain');
+  assert.deepEqual(done.blocks, ['- a']);
+  assert.equal(done.tail, 'Plain');
+});
