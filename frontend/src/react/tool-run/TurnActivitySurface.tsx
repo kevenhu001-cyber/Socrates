@@ -49,26 +49,33 @@ export interface TurnActivitySurfaceProps {
 }
 
 export function SummaryStep({ step, inline = false }: { step: ThinkingStep; inline?: boolean }) {
+  // Keep math delimiters in the same MathText instance even if a formula
+  // spans a blank line. Ordinary public prose gets compact paragraph rows.
+  const summary = step.summary || '';
+  const paragraphs =
+    summary.includes('$') || summary.includes('\\(') || summary.includes('\\[')
+      ? [summary]
+      : summary.split(/\n[ \t]*\n+/).filter((paragraph) => paragraph.trim());
   return (
     <div
       className={`activity-summary-step${inline ? ' inline-public-summary' : ''}`}
       data-testid="thinking-step"
     >
-      <Icon name="thinking" size={16} className="activity-step-glyph" />
+      <Icon name="chromeSparkle" size={16} className="activity-step-glyph" />
       <div className="activity-summary-copy">
         {step.title ? (
           <div data-testid="thinking-step-title" className="activity-summary-title">
             <MathText text={step.title} />
           </div>
         ) : null}
-        {step.summary ? (
-          <div className="activity-summary-detail">
+        {paragraphs.map((paragraph, index) => (
+          <div className="activity-summary-detail" key={index}>
             <span className="activity-step-bullet" aria-hidden="true" />
             <p className="thinking-step-summary">
-              <MathText text={step.summary} />
+              <MathText text={paragraph} />
             </p>
           </div>
-        ) : null}
+        ))}
       </div>
     </div>
   );
@@ -308,7 +315,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     headerTool && liveToolPhase ? (
       <ToolActivityIcon name={headerTool.name} sites={headerSites} />
     ) : working || props.compactArchive ? undefined : (
-      <Icon name="thinking" size={16} className="activity-leading-glyph" />
+      <Icon name="chromeSparkle" size={16} className="activity-leading-glyph" />
     );
   const currentActivity = activityPhaseKind(live, status, latestTool, latestStep);
   const durationLabel =

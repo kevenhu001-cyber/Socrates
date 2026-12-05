@@ -57,11 +57,18 @@ for (const touch of [false, true]) {
             offsetY: icon.y + icon.height / 2 - hit.y - hit.height / 2,
             inkOffsetY: ((ink.y + ink.height / 2 - 12) * icon.height) / 24,
             source: svg.dataset.iconSource,
+            stroke: svg.getAttribute('stroke'),
+            strokeWidth: svg.getAttribute('stroke-width'),
           };
         }),
       );
       for (const icon of geometry) {
-        expect(icon.source).toBe('openai-apps-sdk');
+        if (icon.source === 'openai-apps-sdk') {
+          expect(icon.stroke).toBe('none'); // The More glyph remains filled.
+        } else {
+          expect(icon.stroke).toBe('currentColor');
+          expect(icon.strokeWidth).toBe('1.5');
+        }
         expect(icon.width).toBeCloseTo(18, 1);
         expect(icon.height).toBeCloseTo(18, 1);
         /* Phones take the 44px touch rung; the desktop rail stays 32. */

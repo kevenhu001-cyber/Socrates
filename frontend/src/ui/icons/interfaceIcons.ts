@@ -56,6 +56,35 @@ const GLYPHS = {
     path('M16 16h5m-2.5-2.5v5'),
   ],
   chromeUser: [circle(12, 8, 3.5), path('M4.5 20v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1')],
+  // Transcript actions share the chrome family's optical weight, rather
+  // than applying strokes to filled SDK geometry.
+  chromeCopy: [
+    rect(8, 8, 12, 12, 2.5),
+    path('M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2'),
+  ],
+  chromeCopyCheck: [
+    rect(8, 8, 12, 12, 2.5),
+    path('M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2m3 0 2 2 4-5'),
+  ],
+  chromeSpeaker: [path('M4 9h4l5-4v14l-5-4H4Zm12-1a6 6 0 0 1 0 8m3-10a9 9 0 0 1 0 12')],
+  chromeThumbUp: [
+    path(
+      'M8 10h-4v10h4m0-10 4-7c2 0 3 1.5 2 5l-.5 2H19a2 2 0 0 1 2 2.5l-1.4 5.5a2.5 2.5 0 0 1-2.4 2H8Zm0 0v10',
+    ),
+  ],
+  chromeThumbDown: [
+    path(
+      'M8 14h-4V4h4m0 10 4 7c2 0 3-1.5 2-5l-.5-2H19a2 2 0 0 0 2-2.5L19.6 6a2.5 2.5 0 0 0-2.4-2H8Zm0 0V4',
+    ),
+  ],
+  chromeRegenerate: [
+    path('M20 10a8 8 0 0 0-13.6-4.1L4 8m0-5v5h5m-5 6a8 8 0 0 0 13.6 4.1L20 16m0 5v-5h-5'),
+  ],
+  chromeShare: [path('M12 15V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7')],
+  chromeEdit: [path('m5 15 11-11a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L9 19l-5 1Zm9-9 4 4')],
+  chromeTrash: [
+    path('M4 7h16M10 7V4h4v3M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12m-8 4v6m4-6v6'),
+  ],
   // Two-line conversation menu from the supplied phone reference.
   menuCompact: [path('M4 8h16'), path('M4 16h11')],
   audioWaves: [path('M4 10v4m5-10v16m5-13v10m5-8v6')],

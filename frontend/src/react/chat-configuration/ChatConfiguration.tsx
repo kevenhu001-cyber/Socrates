@@ -1,5 +1,5 @@
 import { shellHost } from '../../ui/shellHosts.ts';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import {
@@ -39,7 +39,7 @@ function popoverStyle(
   const { left: x, top: y, width: w, height: h, mobile } = viewport;
   const gap = 8;
   const edge = mobile ? 12 : gap;
-  const width = Math.max(0, Math.min(264, w - 2 * edge));
+  const width = Math.max(0, Math.min(304, w - 2 * edge));
   const anchorTop = Math.max(y, Math.min(anchor.top, y + h));
   const anchorBottom = Math.max(y, Math.min(anchor.bottom, y + h));
   const above = Math.max(0, anchorTop - y - 2 * gap);
@@ -48,7 +48,7 @@ function popoverStyle(
   const cap = Math.min(520, h * (mobile ? 0.68 : 0.72));
   // Short menus belong beneath the trigger whenever they fit; the maximum
   // scroll height must not be mistaken for the menu's actual needed space.
-  const preferredSpace = view === 'main' ? 220 : 160;
+  const preferredSpace = view === 'main' ? 256 : 160;
   const opensAbove = below < preferredSpace && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
@@ -74,6 +74,11 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const popRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [view, setView] = useState<'main' | 'effort' | 'speed'>(snapshot.initialView);
+  const returnPreference = useRef<'effort' | 'speed' | null>(null);
+  const backToModels = useCallback(() => {
+    if (view !== 'main') returnPreference.current = view;
+    setView('main');
+  }, [view]);
   useLayoutEffect(() => {
     let frame = 0;
     const update = () => {
@@ -152,7 +157,15 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       view === 'effort'
         ? menu.querySelector<HTMLElement>('[data-chat-config-focus="effort"]')
         : null;
+    const preferenceTarget =
+      view === 'main' && returnPreference.current
+        ? menu.querySelector<HTMLElement>(
+            `[data-chat-config-focus="${returnPreference.current}-link"]`,
+          )
+        : null;
+    if (view === 'main') returnPreference.current = null;
     const target =
+      preferenceTarget ??
       effortTarget ??
       menu.querySelector<HTMLElement>('[data-chat-config-focus="model"]') ??
       menu.querySelector<HTMLElement>('.chat-config-back') ??
@@ -173,7 +186,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (view !== 'main') setView('main');
+      if (view !== 'main') backToModels();
       else closeChatConfiguration();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
@@ -182,7 +195,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [view]);
+  }, [view, backToModels]);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     saveChatPreferences(nextEffort, nextSpeed);
@@ -229,7 +242,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
           effort={effort}
           speed={speed}
           supportsInstant={activeCapabilities?.supportsInstant !== false}
-          onBack={() => setView('main')}
+          onBack={backToModels}
           onEffortChange={(value) => commitPreferences(value, speed)}
           onSpeedChange={(value) => commitPreferences(storedEffort, value)}
         />

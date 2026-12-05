@@ -77,9 +77,9 @@
   background-image: none;
 }
 /* ── Inline composition: one flat capsule ────────────────────────────────
-   The desktop field is a single 52px row on the composer surface. Its edge
-   is the fill step itself — no ring, no gradient, no resting shadow; focus
-   adds one hairline inside the radius. */
+   The desktop field is a single 52px row. Light mode separates the paper
+   surface with a quiet hairline, dark mode with a fill step; focus adds one
+   strong hairline. No decorative gradient or resting shadow. */
 .app-shell .composer-shell [data-composer-frame][data-layout='inline'] {
   position: relative;
   box-sizing: border-box;
