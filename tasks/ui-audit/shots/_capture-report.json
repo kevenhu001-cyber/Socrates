@@ -1,0 +1,679 @@
+{
+  "manifest": [
+    {
+      "files": [
+        "home-light-desktop.png"
+      ],
+      "surface": "Home / landing (empty new chat)",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-empty-light-desktop.png"
+      ],
+      "surface": "Composer — empty",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-draft-light-desktop.png"
+      ],
+      "surface": "Composer — with draft text",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "sidebar-light-desktop.png"
+      ],
+      "surface": "Sidebar (desktop, expanded)",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-general-light-desktop.png"
+      ],
+      "surface": "Settings — general pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-display-light-desktop.png"
+      ],
+      "surface": "Settings — display pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-personalization-light-desktop.png"
+      ],
+      "surface": "Settings — personalization pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-notifications-light-desktop.png"
+      ],
+      "surface": "Settings — notifications pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-models-light-desktop.png"
+      ],
+      "surface": "Settings — models pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-apps-light-desktop.png"
+      ],
+      "surface": "Settings — apps pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-data-light-desktop.png"
+      ],
+      "surface": "Settings — data pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-account-light-desktop.png"
+      ],
+      "surface": "Settings — account pane",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=1044 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-account-scrolled-light-desktop.png"
+      ],
+      "surface": "Settings — account pane, scrolled to bottom (rest of overflowing content)",
+      "theme": "light",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "home-dark-desktop.png"
+      ],
+      "surface": "Home / landing (empty new chat)",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-empty-dark-desktop.png"
+      ],
+      "surface": "Composer — empty",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-draft-dark-desktop.png"
+      ],
+      "surface": "Composer — with draft text",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "sidebar-dark-desktop.png"
+      ],
+      "surface": "Sidebar (desktop, expanded)",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-general-dark-desktop.png"
+      ],
+      "surface": "Settings — general pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-display-dark-desktop.png"
+      ],
+      "surface": "Settings — display pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-personalization-dark-desktop.png"
+      ],
+      "surface": "Settings — personalization pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-notifications-dark-desktop.png"
+      ],
+      "surface": "Settings — notifications pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-models-dark-desktop.png"
+      ],
+      "surface": "Settings — models pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-apps-dark-desktop.png"
+      ],
+      "surface": "Settings — apps pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-data-dark-desktop.png"
+      ],
+      "surface": "Settings — data pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=848 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-account-dark-desktop.png"
+      ],
+      "surface": "Settings — account pane",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": "pane scrollHeight=1044 clientHeight=848 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-account-scrolled-dark-desktop.png"
+      ],
+      "surface": "Settings — account pane, scrolled to bottom (rest of overflowing content)",
+      "theme": "dark",
+      "viewport": "desktop",
+      "docSize": {
+        "sw": 1440,
+        "sh": 900,
+        "cw": 1440,
+        "ch": 900
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "home-light-mobile.png"
+      ],
+      "surface": "Home / landing (empty new chat)",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-empty-light-mobile.png"
+      ],
+      "surface": "Composer — empty",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-draft-light-mobile.png"
+      ],
+      "surface": "Composer — with draft text",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "sidebar-drawer-light-mobile.png"
+      ],
+      "surface": "Sidebar (mobile drawer, open)",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-index-light-mobile.png"
+      ],
+      "surface": "Settings — index (mobile overview)",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": "data-mobile-index=true (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-index-scrolled-light-mobile.png"
+      ],
+      "surface": "Settings — index (mobile), scrolled to bottom: Color mode control + search field",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-general-light-mobile.png"
+      ],
+      "surface": "Settings — general pane",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": "pane scrollHeight=788 clientHeight=788 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "chat-model-popover-light-mobile.png"
+      ],
+      "surface": "Chat surface, model switcher popover open (trigger #effortTrigger in composer)",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "chat-light-mobile.png"
+      ],
+      "surface": "Chat surface (transcript, popover closed)",
+      "theme": "light",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "home-dark-mobile.png"
+      ],
+      "surface": "Home / landing (empty new chat)",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-empty-dark-mobile.png"
+      ],
+      "surface": "Composer — empty",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "composer-draft-dark-mobile.png"
+      ],
+      "surface": "Composer — with draft text",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "sidebar-drawer-dark-mobile.png"
+      ],
+      "surface": "Sidebar (mobile drawer, open)",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-index-dark-mobile.png"
+      ],
+      "surface": "Settings — index (mobile overview)",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": "data-mobile-index=true (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-index-scrolled-dark-mobile.png"
+      ],
+      "surface": "Settings — index (mobile), scrolled to bottom: Color mode control + search field",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "settings-general-dark-mobile.png"
+      ],
+      "surface": "Settings — general pane",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": "pane scrollHeight=788 clientHeight=788 (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "chat-model-popover-dark-mobile.png"
+      ],
+      "surface": "Chat surface, model switcher popover open (trigger #effortTrigger in composer)",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    },
+    {
+      "files": [
+        "chat-dark-mobile.png"
+      ],
+      "surface": "Chat surface (transcript, popover closed)",
+      "theme": "dark",
+      "viewport": "mobile",
+      "docSize": {
+        "sw": 390,
+        "sh": 844,
+        "cw": 390,
+        "ch": 844
+      },
+      "notes": " (full-page identical to viewport: fixed-height shell)"
+    }
+  ],
+  "failures": [
+    {
+      "name": "chat-model-popover",
+      "theme": "light",
+      "vpLabel": "desktop",
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#topModelSwitcher')\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" role=\"button\" class=\"press-tint\" data-visible=\"false\" id=\"topModelSwitcher\" aria-expanded=\"false\" aria-haspopup=\"dialog\" data-topbar-model=\"lockup\" data-chat-config-trigger=\"\" aria-label=\"Beagle · Medium — Model and reasoning\">…</button>\u001b[22m\n"
+    },
+    {
+      "name": "chat-model-popover",
+      "theme": "dark",
+      "vpLabel": "desktop",
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#topModelSwitcher')\u001b[22m\n\u001b[2m    - locator resolved to <button type=\"button\" role=\"button\" class=\"press-tint\" data-visible=\"false\" id=\"topModelSwitcher\" aria-expanded=\"false\" aria-haspopup=\"dialog\" data-topbar-model=\"lockup\" data-chat-config-trigger=\"\" aria-label=\"Beagle · Medium — Model and reasoning\">…</button>\u001b[22m\n"
+    }
+  ],
+  "pageErrors": []
+}
