@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dispatchSession, resetDomains } from '../src/store/index.ts';
-import { writeScrollTop } from '../src/chat/turn/scrollCoordinator.ts';
+import {
+  beginScrollOwner,
+  endScrollOwner,
+  ownsScrollOwner,
+  recordScrollIntent,
+  writeScrollTop,
+} from '../src/chat/turn/scrollCoordinator.ts';
 
 function box(top = 0) {
   return { top, bottom: top + 500, height: 500 };
@@ -146,6 +152,28 @@ test('user intent permanently cancels the pending finish correction', async () =
     frames.shift()(0);
     assert.equal(scroller.scrollTop, 200);
     assert.equal(frames.length, 0);
+    assert.equal(listeners.size, 0);
+  });
+});
+
+test('a superseding finish claim stops the old correction without releasing the new owner', async () => {
+  await withViewport(({ frames, listeners, scroller }) => {
+    const token = beginScrollOwner(scroller, 'finish');
+    scroller.scrollTop = 200;
+    frames.shift()(0);
+    assert.equal(scroller.scrollTop, 200);
+    assert.equal(ownsScrollOwner(scroller, token), true);
+    assert.equal(listeners.size, 0);
+    endScrollOwner(scroller, token);
+  });
+});
+
+test('a new scroll intent revision stops finishing even without a window event', async () => {
+  await withViewport(({ frames, listeners, scroller }) => {
+    recordScrollIntent();
+    scroller.scrollTop = 200;
+    frames.shift()(0);
+    assert.equal(scroller.scrollTop, 200);
     assert.equal(listeners.size, 0);
   });
 });

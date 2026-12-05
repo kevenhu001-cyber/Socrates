@@ -34,10 +34,7 @@ interface MessageObserverHooks {
   setLastMessage(message: HTMLElement | null): void;
   readMetrics(): ContentMetrics | null;
   setContentMetrics(metrics: ContentMetrics | null): void;
-  getContentBaseline(): ContentMetrics | null;
-  getContentFrame(): number;
-  setContentFrame(frame: number): void;
-  scheduleContentFollow(baseline?: ContentMetrics | null): void;
+  scheduleContentFollow(): void;
   rememberMetrics(): void;
 }
 interface ComposerResizeHooks {
@@ -45,7 +42,6 @@ interface ComposerResizeHooks {
   keyboardTransitionActive(): boolean;
   userScrolledAway(): boolean;
   rememberMetrics(): void;
-  armComposerFollow(): void;
 }
 interface ScrollSetup {
   owner: ScrollOwner;
@@ -73,28 +69,23 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   idleSince: number;
   handle: number;
   cancelled: boolean;
+  intentRevision: number;
   lastWrittenTop: number;
   stop: () => void;
   onScroll: () => void;
 }
 import { planMotionForUser, easeOutHouse, smoothDampStep } from '../../ui/motion/index.ts';
-import { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK } from './scrollDecision.ts';
+import { isPinnedToBottom, KEYBOARD_PIN_SLACK, shouldAutoScroll } from './scrollDecision.ts';
 import {
   beginScrollOwner,
   endScrollOwner,
-  scrollOwnerOf,
+  ownsScrollOwner,
+  scrollIntentRevision,
   writeScrollTop,
 } from './scrollCoordinator.ts';
-import { uiBridge } from '../../store/index.ts';
+import { sessionBridge, uiBridge } from '../../store/index.ts';
 import { TurnAnchorList } from '@/chat/turn/anchor/ownership.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
-
-/* Re-export the pure auto-scroll decision predicates through scroll.js so
-   the DOM-wiring callers (app entrypoint) import the "where do I scroll" surface
-   and the "should I scroll" decision from one place. The predicates stay
-   pure in scrollDecision.ts (unit/property tested there); scroll.js and
-   app entrypoint only apply them to live DOM geometry. */
-export { isPinnedToBottom, shouldAutoScroll, SCROLL_SLACK };
 
 // src/legacy/scroll.ts — Phase 1.4 extraction (app entrypoint A.4)
 // scrollContainer() returns whichever element is currently the
@@ -168,22 +159,15 @@ function prefersReducedMotion() {
    run from the current position. Cancelling is essential — without
    it, two parallel scroll animations race and the visible scrollTop
    jitters between their interpolated values. */
-const activeScrollAnims = typeof WeakMap === 'function' ? new WeakMap() : null;
+const activeScrollAnims = new WeakMap<HTMLElement, ScrollAnimation>();
 
 /* Cancel any velocityScrollTo animation currently running on `list`.
    Shared by velocityScrollTo itself (a newer motion supersedes an older
    one) and by the composer-geometry pin watch, which needs to stop a
    stale content-follow motion before snapping the reader to a new
    bottom. */
-function cancelScrollAnimationFor(list: object | null | undefined) {
-  if (!list || !activeScrollAnims || !activeScrollAnims.has(list)) return;
-  try {
-    activeScrollAnims.get(list).cancel();
-  } catch (_) {
-    reportEmptyCatch(_, 'empty catch: legacy/scroll.ts');
-    /* detached node */
-  }
-  activeScrollAnims.delete(list);
+function cancelScrollAnimationFor(list: HTMLElement | null | undefined) {
+  if (list) activeScrollAnims.get(list)?.stop();
 }
 
 /* Public cancellation hook: the send path (chat/turn/anchor/) takes the
@@ -234,20 +218,23 @@ export function velocityScrollTo(
 }
 
 function activeBottomFollowAnimation(list: HTMLElement, options: ScrollOptions) {
-  const active = activeScrollAnims && activeScrollAnims.get(list);
+  const active = activeScrollAnims.get(list);
   return options.retarget === true &&
     options.smooth !== false &&
     active &&
-    active.retargetKey === 'bottom-follow' &&
-    scrollOwnerOf(list) === (options.owner || 'content') &&
+    active.followsBottom &&
+    active.owner === (options.owner || 'content') &&
+    animationIsCurrent(active) &&
     !prefersReducedMotion()
     ? active.promise
     : null;
 }
 
 function isFollowingBottom(list: HTMLElement): boolean {
-  const active = activeScrollAnims?.get(list);
-  return !!active && active.retargetKey === 'bottom-follow' && scrollOwnerOf(list) === 'content';
+  const active = activeScrollAnims.get(list);
+  return (
+    !!active && active.followsBottom && active.owner === 'content' && animationIsCurrent(active)
+  );
 }
 
 function resolveUsableScrollPlan(
@@ -282,10 +269,13 @@ function startScroll(list: HTMLElement, targetTop: number, options: ScrollOption
   const initialTarget = resolveTarget();
   const distance = initialTarget - startTop;
   if (!isFinite(distance)) return Promise.resolve();
-  if (distance === 0 && options.smooth !== false && !prefersReducedMotion())
-    return Promise.resolve();
   const ownerToken = beginScrollOwner(list, owner);
   if (ownerToken == null) return Promise.resolve();
+  if (distance === 0) {
+    cancelScrollAnimationFor(list);
+    endScrollOwner(list, ownerToken);
+    return Promise.resolve();
+  }
   const absDistance = Math.abs(distance);
   const reduced = prefersReducedMotion();
   const injectedPlan = options.plan && typeof options.plan === 'object' ? options.plan : null;
@@ -413,6 +403,7 @@ function animateScroll(list: HTMLElement, config: ScrollSetup) {
     idleSince: 0,
     handle: 0,
     cancelled: false,
+    intentRevision: scrollIntentRevision(),
     lastWrittenTop: startTop,
     stop: () => undefined,
     onScroll: () => undefined,
@@ -424,12 +415,7 @@ function animateScroll(list: HTMLElement, config: ScrollSetup) {
     cancelOnForeignScroll(animation);
   };
   list.addEventListener('scroll', animation.onScroll, { passive: true });
-  if (activeScrollAnims)
-    activeScrollAnims.set(list, {
-      cancel: animation.stop,
-      retargetKey: options.retarget === true ? 'bottom-follow' : null,
-      promise,
-    });
+  activeScrollAnims.set(list, animation);
   animation.handle = requestAnimationFrame((now) => advanceScrollAnimation(animation, now));
   return promise;
 }
@@ -456,17 +442,26 @@ function stopScrollAnimation(animation: ScrollAnimation) {
   animation.cancelled = true;
   if (animation.handle) cancelAnimationFrame(animation.handle);
   animation.list.removeEventListener('scroll', animation.onScroll);
-  if (activeScrollAnims) activeScrollAnims.delete(animation.list);
+  if (activeScrollAnims.get(animation.list) === animation) {
+    activeScrollAnims.delete(animation.list);
+    animation.settle();
+  }
   endScrollOwner(animation.list, animation.ownerToken);
-  animation.settle();
   animation.resolvePromise();
+}
+
+function animationIsCurrent(animation: ScrollAnimation): boolean {
+  return (
+    ownsScrollOwner(animation.list, animation.ownerToken) &&
+    animation.intentRevision === scrollIntentRevision()
+  );
 }
 
 function advanceScrollAnimation(animation: ScrollAnimation, now: number) {
   if (animation.cancelled) return;
   const { list } = animation;
   if (
-    scrollOwnerOf(list) !== animation.owner ||
+    !animationIsCurrent(animation) ||
     (animation.owner !== 'user' && list.dataset && list.dataset.turnViewportOwner === 'turn') ||
     (typeof window !== 'undefined' && uiBridge.getSnapshot()._userScrolledAway)
   ) {
@@ -605,30 +600,18 @@ function createMessageObservers(list: HTMLElement, hooks: MessageObserverHooks) 
       : null;
   const subtreeObserver =
     typeof MutationObserver === 'function'
-      ? new MutationObserver(function () {
-          const baseline = hooks.getContentBaseline();
-          if (hooks.getContentFrame()) return;
-          hooks.setContentFrame(
-            requestAnimationFrame(function () {
-              requestAnimationFrame(function () {
-                hooks.setContentFrame(0);
-                hooks.scheduleContentFollow(baseline);
-              });
-            }),
-          );
-        })
+      ? new MutationObserver(() => hooks.scheduleContentFollow())
       : null;
 
   function observeLastMessage() {
-    if (!list || !resizeObserver) return;
     const messages = list.querySelectorAll<HTMLElement>(':scope > .msg');
     const next = messages.length ? messages[messages.length - 1] : null;
     if (next === hooks.getLastMessage()) return;
-    resizeObserver.disconnect();
+    resizeObserver?.disconnect();
     hooks.setLastMessage(next);
     /* Appending or replacing a row is not in-message content growth. */
     hooks.setContentMetrics(hooks.readMetrics());
-    if (next) resizeObserver.observe(next);
+    if (next) resizeObserver?.observe(next);
     if (subtreeObserver) {
       subtreeObserver.disconnect();
       if (next) subtreeObserver.observe(next, { subtree: true, childList: true });
@@ -670,7 +653,7 @@ export function smoothScrollToBottom(list: HTMLElement | null, opts: ScrollOptio
   if (!list) return Promise.resolve();
   const o = opts || {};
   const retarget = o.retarget === true;
-  const target = retarget ? Math.max(0, list.scrollHeight - list.clientHeight) : list.scrollHeight;
+  const target = Math.max(0, list.scrollHeight - list.clientHeight);
   if (typeof target !== 'number' || !isFinite(target)) return Promise.resolve();
   return velocityScrollTo(
     list,
@@ -714,7 +697,6 @@ function createComposerResizeHandler(
     if (list.dataset && list.dataset.turnViewportOwner === 'turn') return;
     smoothScrollToBottom(list, { smooth: true, retarget: true });
     hooks.rememberMetrics();
-    hooks.armComposerFollow();
   };
 }
 
@@ -723,15 +705,19 @@ function observeComposerLayout(
   chatView: Element | null,
   followResize: () => void,
   keyboardTransitionActive: () => boolean,
-  armComposerFollow: () => void,
 ) {
-  const resizeObserver =
-    typeof ResizeObserver === 'function' && chatView ? new ResizeObserver(followResize) : null;
+  let disposed = false;
+  const onResize = () => {
+    if (!disposed) followResize();
+  };
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
   if (resizeObserver) {
-    try {
-      resizeObserver.observe(chatView as Element, { box: 'border-box' });
-    } catch (_) {
-      resizeObserver.observe(chatView as Element);
+    if (chatView) {
+      try {
+        resizeObserver.observe(chatView, { box: 'border-box' });
+      } catch (_) {
+        resizeObserver.observe(chatView);
+      }
     }
     try {
       resizeObserver.observe(list, { box: 'border-box' });
@@ -747,6 +733,7 @@ function observeComposerLayout(
           const root = document.documentElement;
           const inset = parseFloat(root.style.getPropertyValue('--keyboard-inset')) || 0;
           if (
+            disposed ||
             inset <= 0 ||
             root.dataset.keyboardOpen === 'true' ||
             keyboardTransitionActive() ||
@@ -755,7 +742,7 @@ function observeComposerLayout(
             return;
           keyboardStyleFollowFrame = requestAnimationFrame(function () {
             keyboardStyleFollowFrame = 0;
-            followResize();
+            onResize();
           });
         })
       : null;
@@ -765,29 +752,11 @@ function observeComposerLayout(
       attributeFilter: ['style'],
     });
 
-  function onTransition(event: Event) {
-    if (keyboardTransitionActive()) return;
-    const target = event && event.target;
-    if (
-      target &&
-      (target as Element).closest &&
-      (target as Element).closest('.composer-input-wrap')
-    )
-      armComposerFollow();
-  }
-  if (chatView) {
-    chatView.addEventListener('transitionrun', onTransition);
-    chatView.addEventListener('transitionstart', onTransition);
-  }
-
   function disconnect() {
+    disposed = true;
     if (resizeObserver) resizeObserver.disconnect();
     if (keyboardStyleFollowFrame) cancelAnimationFrame(keyboardStyleFollowFrame);
     if (styleObserver) styleObserver.disconnect();
-    if (chatView) {
-      chatView.removeEventListener('transitionrun', onTransition);
-      chatView.removeEventListener('transitionstart', onTransition);
-    }
   }
   return { disconnect: disconnect };
 }
@@ -816,7 +785,7 @@ function createPinMetrics(
     return (
       !!metrics &&
       !userScrolledAway() &&
-      metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight <= pinSlack
+      isPinnedToBottom(metrics.scrollHeight - metrics.scrollTop - metrics.clientHeight, pinSlack)
     );
   }
   function rememberMetrics() {
@@ -858,83 +827,11 @@ function createPinMetrics(
   return { readMetrics, userScrolledAway, wasPinned, rememberMetrics, rememberScrollPosition };
 }
 
-/* Keep a reader who was pinned to the bottom of the transcript
-   pinned there as the latest answer renders, attachments expand, or
-   rich content (images, KaTeX, tool cards) settles in. The composer
-   itself no longer needs JS measurement — flex-shrink on `.msg-list`
-   makes room for whatever height the composer naturally takes (see
-    in styles.css). The previous function mirrored the
-   bar's height into a CSS variable; with the bar in the flex flow that
-   geometry bookkeeping is gone. Resize observation remains necessary
-   so a reader already at the bottom stays there when in-message
-   content (images, KaTeX, tool cards) grows. The previous
-   450 ms ResizeObserver RAF loop that handled *keyboard/composer*
-   layout shifts has been removed — that motion now belongs to a
-   single browser-native smoothScrollToBottom() call dispatched from
-   legacy/keyboard/index.ts, so the browser's layout update owns
-   the visual motion and the JS no longer resets scrollTop every
-   frame mid-animation. The bounded composer-follow sequence below only
-     runs while a focus/composer transition is active. */
-function createComposerFollowController(
-  list: TurnAnchorList | HTMLElement | null,
-  pinState: PinState,
-  userScrolledAway: () => boolean,
-  rememberMetrics: () => void,
-) {
-  let composerFollowFrame = 0;
-  let composerFollowUntil = 0;
-
-  function stopComposerFollow() {
-    if (composerFollowFrame) {
-      cancelAnimationFrame(composerFollowFrame);
-      composerFollowFrame = 0;
-    }
-    composerFollowUntil = 0;
-  }
-
-  function keyboardTransitionActive() {
-    const phase =
-      document.documentElement && document.documentElement.dataset
-        ? document.documentElement.dataset.keyboardPhase
-        : '';
-    return phase === 'opening' || phase === 'closing';
-  }
-
-  function runComposerFollow() {
-    composerFollowFrame = 0;
-    if (keyboardTransitionActive()) {
-      stopComposerFollow();
-      return;
-    }
-    if (
-      !list ||
-      userScrolledAway() ||
-      !pinState.lastPinned ||
-      (list.querySelector && list.querySelector('.turn-viewport-anchor'))
-    ) {
-      stopComposerFollow();
-      return;
-    }
-    smoothScrollToBottom(list, { smooth: true, retarget: true });
-    rememberMetrics();
-    if (Date.now() < composerFollowUntil) {
-      composerFollowFrame = requestAnimationFrame(runComposerFollow);
-    } else {
-      composerFollowUntil = 0;
-    }
-  }
-
-  function armComposerFollow() {
-    if (!list || userScrolledAway() || !pinState.lastPinned) return;
-    composerFollowUntil = Date.now() + 420;
-    if (!composerFollowFrame) composerFollowFrame = requestAnimationFrame(runComposerFollow);
-  }
-
-  return {
-    armComposerFollow,
-    stopComposerFollow,
-    keyboardTransitionActive,
-  };
+/* Keyboard compensation owns its own measured transition. Composer changes
+   outside that transition follow the actual transcript resize notifications. */
+function keyboardTransitionActive(): boolean {
+  const phase = document.documentElement?.dataset.keyboardPhase;
+  return phase === 'opening' || phase === 'closing';
 }
 
 export function initChatComposerReserve(options: { list?: TurnAnchorList | null } = {}) {
@@ -943,7 +840,7 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
   if (!list) return () => undefined;
 
   let contentFrame = 0;
-  const pinSlack = 96;
+  const pinSlack = KEYBOARD_PIN_SLACK;
   const pinState: PinState = { lastMetrics: null, lastPinned: false, observedViewportHeight: null };
   let lastMessage: HTMLElement | null = null;
   const pinMetrics = createPinMetrics(
@@ -966,16 +863,8 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
      Carries the reader's pin membership across a held window. */
   let followOwnedElsewhere = false;
 
-  const { armComposerFollow, stopComposerFollow, keyboardTransitionActive } =
-    createComposerFollowController(list, pinState, userScrolledAway, rememberMetrics);
-
-  /* Composer geometry is now owned by flex layout and legacy/keyboard.
-     Observe the resulting chat-column resize once per layout notification;
-     this keeps a reader who was already at the bottom at the new bottom on
-     desktop focus expansion, while never moving a reader who scrolled away.
-     There is intentionally no interval or CSS-variable height measurement;
-     the short transition-bound follow sequence only writes scrollTop while
-     the composer is visibly changing size. */
+  /* Follow the actual flex-layout changes, not a second animation loop.
+     The bottom follower already retargets as the viewport changes. */
   const chatView =
     typeof document !== 'undefined' ? document.querySelector('#chatView, .chat-view') : null;
   const followComposerResize = createComposerResizeHandler(
@@ -986,7 +875,6 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
       keyboardTransitionActive: keyboardTransitionActive,
       userScrolledAway: userScrolledAway,
       rememberMetrics: rememberMetrics,
-      armComposerFollow: armComposerFollow,
     },
     pinSlack,
   );
@@ -995,7 +883,6 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
     chatView,
     followComposerResize,
     keyboardTransitionActive,
-    armComposerFollow,
   );
 
   /* Rich content can keep changing size after the stream has finished:
@@ -1004,16 +891,19 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
      reader was already pinned before that size change. A reader who
      deliberately moved upward keeps the exact same scrollTop. Steady
      stream updates and late rich-content reflows share a single glide. */
-  function scheduleContentFollow(baselineOverride?: ContentMetrics | null) {
-    if (contentFrame || !list) return;
-    /* The mutation fallback passes the baseline captured BEFORE the DOM
-       change; neither path uses a baseline advanced by scroll events. */
-    const previous = baselineOverride || contentMetrics || pinState.lastMetrics;
+  let disposed = false;
+  function scheduleContentFollow() {
+    if (disposed || contentFrame || !list) return;
+    /* Both observers share the pre-growth baseline and one pending frame. */
+    const previous = contentMetrics || pinState.lastMetrics;
+    const intent = scrollIntentRevision();
     contentFrame = requestAnimationFrame(function () {
       contentFrame = 0;
+      if (disposed) return;
       /* Read at execution, not notification: more growth may be coalesced into
          this frame, including the final resize of a streamed answer. */
       const current = readMetrics();
+      if (previous?.msg !== current?.msg) return;
       /* The list-level baseline can hold a transient mid-commit height that
          settled with no observer replay (batched React commits, the
          scrollbar-gutter reflow shortening every message, a font swap). A
@@ -1041,7 +931,7 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
         (pinState.lastPinned && (followOwnedElsewhere || isFollowingBottom(list)));
       followOwnedElsewhere = false;
       const shouldFollow = growth.grew && pinned;
-      if (shouldFollow && !userScrolledAway()) {
+      if (shouldFollow && intent === scrollIntentRevision() && !userScrolledAway()) {
         // The final render and late images must not replace an in-flight
         // follow with a snap; they simply move its destination.
         smoothScrollToBottom(list, { smooth: true, retarget: true });
@@ -1062,15 +952,6 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
     setContentMetrics: function (metrics: ContentMetrics | null) {
       contentMetrics = metrics;
     },
-    getContentBaseline: function () {
-      return contentMetrics || pinState.lastMetrics;
-    },
-    getContentFrame: function () {
-      return contentFrame;
-    },
-    setContentFrame: function (frame: number) {
-      contentFrame = frame;
-    },
     scheduleContentFollow: scheduleContentFollow,
     rememberMetrics: rememberMetrics,
   });
@@ -1081,8 +962,8 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
   messageObservers.observe();
 
   return function () {
+    disposed = true;
     if (contentFrame) cancelAnimationFrame(contentFrame);
-    stopComposerFollow();
     cancelScrollAnimationFor(list);
     messageObservers.disconnect();
     composerLayout.disconnect();
@@ -1090,72 +971,41 @@ export function initChatComposerReserve(options: { list?: TurnAnchorList | null 
   };
 }
 
-/* If the chat scroller is currently pinned near the bottom, snap it
-   back to the new bottom after the next layout pass. Used after the
-   user changes font-size / content-width — otherwise the same
-   content recomputes to a larger/smaller height and the user's
-   visible window ends up somewhere in the middle of the list. */
+/* Capture before changing display settings, restore after layout. Multiple
+   preference changes in one frame share the original reading position. */
+let pendingDisplayScroll: { host: HTMLElement; session: string | null; intent: number } | null =
+  null;
+
 export function scrollToBottomIfPinned() {
-  const sc = scrollContainer();
-  if (!sc) return;
-  const slack = 80; /* pixels from bottom considered "pinned" */
-  const wasPinned = isPinnedToBottom(sc.scrollHeight - sc.scrollTop - sc.clientHeight, slack);
-  /* Do the scroll on the next frame so the new font-size / width has
-     been applied to the layout. */
-  requestAnimationFrame(function () {
-    const sc2 = scrollContainer();
-    if (!sc2) return;
-    if (wasPinned) {
-      writeScrollTop(sc2, sc2.scrollHeight, 'content');
-    } else {
-      /* Even if not pinned, keep the relative position stable. */
-      const ratio = sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight);
-      writeScrollTop(sc2, Math.round(ratio * (sc2.scrollHeight - sc2.clientHeight)), 'history');
-    }
-  });
-}
-
-/* Scroll the main transcript to the bottom (send / keyboard-open path).
-   Moved from app entry so all scroll ownership lives in this module.
-   A forced scroll bypasses the pin check; otherwise the scroll only
-   happens when the reader is pinned and has not scrolled away. */
-export function scrollMainToBottom(opts: { force?: boolean; smooth?: boolean } = {}) {
-  opts = opts || {};
-  if (!opts.force && uiBridge.getSnapshot()._userScrolledAway) return;
-  const sc = scrollContainer();
-  if (!sc) return;
-  /* A send glide (chat/turn/anchor/) owns the transcript while it runs.
-     Thinking pills and tool cards call this on every
-     update; starting a bottom glide here would cancel the send glide
-     mid-flight and yank the viewport. */
-  if (!opts.force && sc.dataset && sc.dataset.turnAnchorSettling === 'true') return;
-  /* Centralise the pin decision behind the pure shouldAutoScroll predicate
-     (slack = SCROLL_SLACK = 64) so the "auto-scroll only when pinned and the
-     reader has not scrolled away" rule is defined once and unit-tested in
-     scrollDecision.ts. */
-  const distanceFromBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
+  const host = scrollContainer();
+  if (!host) return;
+  const session = sessionBridge.getSnapshot().currentSessionId;
+  const intent = scrollIntentRevision();
   if (
-    opts.force ||
-    shouldAutoScroll(distanceFromBottom, uiBridge.getSnapshot()._userScrolledAway)
-  ) {
-    /* Share one bottom-follow owner across ordinary pinned-reader updates;
-       the send-time turn anchor is guarded above. */
-    smoothScrollToBottom(sc, {
-      smooth: opts.smooth !== false,
-      retarget: !opts.force && opts.smooth !== false,
-    });
-  }
-}
-
-/* Wait two animation frames so a freshly added message bubble has
-   been measured before asking for scrollHeight. A single rAF is too
-   early: the DOM write has not yet completed layout and scrollHeight
-   reflects the pre-bubble height, so the smooth scroll targets a stale
-   bottom. */
-export function scheduleScrollMainToBottom(opts: { force?: boolean; smooth?: boolean } = {}) {
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      scrollMainToBottom(opts);
-    });
+    pendingDisplayScroll?.host === host &&
+    pendingDisplayScroll.session === session &&
+    pendingDisplayScroll.intent === intent
+  )
+    return;
+  const capture = { host, session, intent };
+  pendingDisplayScroll = capture;
+  const max = Math.max(0, host.scrollHeight - host.clientHeight);
+  const pinned = shouldAutoScroll(max - host.scrollTop, !!uiBridge.getSnapshot()._userScrolledAway);
+  const ratio = host.scrollTop / Math.max(1, max);
+  requestAnimationFrame(() => {
+    if (pendingDisplayScroll !== capture) return;
+    pendingDisplayScroll = null;
+    if (
+      scrollContainer() !== host ||
+      sessionBridge.getSnapshot().currentSessionId !== session ||
+      scrollIntentRevision() !== intent
+    )
+      return;
+    const bottom = Math.max(0, host.scrollHeight - host.clientHeight);
+    writeScrollTop(
+      host,
+      pinned ? bottom : Math.round(ratio * bottom),
+      pinned ? 'content' : 'history',
+    );
   });
 }

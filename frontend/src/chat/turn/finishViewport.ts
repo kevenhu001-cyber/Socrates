@@ -12,6 +12,8 @@ import {
   beginScrollOwner,
   endScrollOwner,
   scrollOwnerOf,
+  ownsScrollOwner,
+  scrollIntentRevision,
   writeScrollTop,
 } from './scrollCoordinator.ts';
 import { readTurnMessage } from './runtimeState.ts';
@@ -24,6 +26,7 @@ interface FinishViewportCapture {
   sessionId: string | null;
   latestMessageId: string | null;
   scrolledAway: boolean;
+  intentRevision: number;
   pinnedToBottom: boolean;
   scrollTop: number;
   streamRowId: string | null;
@@ -147,6 +150,7 @@ function captureFinishViewport(state: TurnRuntimeState): FinishViewportCapture {
     latestMessageId: latestMessageId(),
     /* Freeze reader intent before handoff scroll events can change the live flag. */
     scrolledAway,
+    intentRevision: scrollIntentRevision(),
     pinnedToBottom:
       !scrolledAway &&
       list.scrollTop > 2 &&
@@ -332,8 +336,11 @@ function applyFinishCorrection(state: TurnRuntimeState, viewport: FinishViewport
  */
 export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
   let finishViewport: FinishViewportCapture | null = null;
+  let stopSettling: (() => void) | null = null;
 
   function capture(): void {
+    stopSettling?.();
+    finishViewport = null;
     if (!state.list) return;
     try {
       finishViewport = captureFinishViewport(state);
@@ -349,16 +356,20 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
      immediately. */
   function settle(): void {
     const viewport = finishViewport;
-    if (!viewport || !viewport.scroller) return;
+    finishViewport = null;
+    if (!viewport || !viewport.scroller || viewport.intentRevision !== scrollIntentRevision())
+      return;
     // Finish corrections and the live bottom follower both move the same
     // viewport. Transfer ownership before the settled message can repaint.
     if (scrollOwnerOf(viewport.scroller) === 'content') {
       cancelScrollAnimation(viewport.scroller);
     }
     const ownerToken = beginScrollOwner(viewport.scroller, 'finish');
+    if (ownerToken === null) return;
     let intent: FinishIntentGuard | null = null;
     let frames = 0;
     let stopped = false;
+    let frame = 0;
     let observer: ResizeObserver | null = null;
     let mutations: MutationObserver | null = null;
     let observeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -366,6 +377,9 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
     const stop = (): void => {
       if (stopped) return;
       stopped = true;
+      if (stopSettling === stop) stopSettling = null;
+      if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      frame = 0;
       endScrollOwner(viewport.scroller, ownerToken);
       intent?.detach();
       observer?.disconnect();
@@ -377,12 +391,18 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
         observeTimer = null;
       }
     };
+    stopSettling = stop;
     const guard = installFinishIntentGuard(stop);
     intent = guard;
 
     const apply = (): boolean => {
       if (stopped) return false;
-      if (guard.hasUserIntent() || !isCurrentFinish(viewport)) {
+      if (
+        guard.hasUserIntent() ||
+        viewport.intentRevision !== scrollIntentRevision() ||
+        !ownsScrollOwner(viewport.scroller, ownerToken) ||
+        !isCurrentFinish(viewport)
+      ) {
         stop();
         return false;
       }
@@ -396,10 +416,11 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
     };
 
     const settleFrame = (): void => {
+      frame = 0;
       if (!apply()) return;
       frames += 1;
-      if (frames < SETTLE_FRAME_BUDGET) requestAnimationFrame(settleFrame);
-      else if (!observer) stop();
+      if (frames < SETTLE_FRAME_BUDGET) frame = requestAnimationFrame(settleFrame);
+      else if (!observer && !mutations) stop();
     };
 
     /* The scroller's box does not change when the answer grows; observe the
@@ -429,6 +450,7 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
       try {
         for (const element of observed) observer.observe(element);
       } catch {
+        observer.disconnect();
         observer = null;
       }
     }
@@ -448,6 +470,7 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
           for (const element of contentElements)
             mutations.observe(element, { childList: true, subtree: true });
         } catch {
+          mutations.disconnect();
           mutations = null;
         }
       }
@@ -459,7 +482,7 @@ export function createFinishViewport(state: TurnRuntimeState): FinishViewport {
        this task). Correcting here only forced a layout of the pre-commit DOM
        and wrote a no-op scrollTop; the first useful correction is in the
        next frame, after the commit and before that frame paints. */
-    requestAnimationFrame(settleFrame);
+    frame = requestAnimationFrame(settleFrame);
   }
 
   return { capture, settle };

@@ -13,23 +13,7 @@ import { recordScrollIntent } from './scrollCoordinator.ts';
 import { planSendGlide } from '../../ui/motion/index.ts';
 import { dispatchUi, uiStore } from '../../store/index.ts';
 
-const SCROLL_SLACK = 64; /* pixels from bottom considered "pinned" */
-
-/* Timestamp of the most recent user scroll gesture (wheel, touch drag,
-   keyboard scroll key, or a pill click). legacy/keyboard/index.ts snapshots
-   this when a keyboard transition begins and abandons its transcript
-   compensation as soon as a newer gesture lands — a live gesture always
-   owns the scroll. */
-let lastUserScrollIntentAt = 0;
-
-export function getLastScrollIntentAt() {
-  return lastUserScrollIntentAt;
-}
-
-function markUserScrollIntent() {
-  lastUserScrollIntentAt = Date.now();
-  recordScrollIntent();
-}
+import { isPinnedToBottom } from './scrollDecision.ts';
 
 /* A layout compensation (chat/turn/anchor/ retiring a spent answer
    reserve) writes scrollTop upward while the visible content does not
@@ -63,9 +47,11 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
         !scroller.contains(ev.target)
       )
         return;
-      markUserScrollIntent();
       if (ev.deltaY < 0) releasePin();
-      else if (ev.deltaY > 0) clearUpIntent();
+      else if (ev.deltaY > 0) {
+        recordScrollIntent();
+        clearUpIntent();
+      }
     },
     { passive: true, capture: true },
   );
@@ -98,10 +84,11 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
     function (ev) {
       if (touchY == null || !ev.touches || !ev.touches.length) return;
       const y = ev.touches[0].clientY;
-      if (y !== touchY) recordScrollIntent();
-      if (Math.abs(y - touchY) > 4) lastUserScrollIntentAt = Date.now();
       if (y - touchY > 4) releasePin(); /* finger down = scrolling up */
-      else if (touchY - y > 4) clearUpIntent();
+      else if (y !== touchY) {
+        recordScrollIntent();
+        if (touchY - y > 4) clearUpIntent();
+      }
       touchY = y;
     },
     { passive: true, capture: true },
@@ -118,7 +105,7 @@ function bindScrollGestureListeners(releasePin: () => void, clearUpIntent: () =>
       if (ev.key === 'ArrowUp' || ev.key === 'PageUp' || ev.key === 'Home') {
         releasePin();
       } else if (ev.key === 'End') {
-        markUserScrollIntent();
+        recordScrollIntent();
         clearUpIntent();
       } else if (ev.key === 'ArrowDown' || ev.key === 'PageDown' || ev.key === ' ') {
         recordScrollIntent();
@@ -161,7 +148,7 @@ export function wireScrollPill() {
 
   function releasePin() {
     upIntentAt = Date.now();
-    markUserScrollIntent();
+    recordScrollIntent();
     const list = scrollContainer();
     if (list) cancelScrollAnimation(list);
     if (!uiStore.getState()._userScrolledAway) {
@@ -248,7 +235,7 @@ export function wireScrollPill() {
       const previousTop = sc === lastScroller ? lastScrollTop : null;
       lastScroller = sc;
       lastScrollTop = sc.scrollTop;
-      const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight <= SCROLL_SLACK;
+      const atBottom = isPinnedToBottom(sc.scrollHeight - sc.scrollTop - sc.clientHeight);
       if (atBottom) {
         /* Ignore "back at bottom" while an upward intent is fresh — it is
          the streaming snap fighting the user, not the user returning. */
@@ -289,7 +276,7 @@ export function wireScrollPill() {
   function activateNewReplyPill(): void {
     const sc = scrollContainer();
     upIntentAt = 0;
-    markUserScrollIntent();
+    recordScrollIntent();
     dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: false });
     if (sc) {
       const bottom = () => Math.max(0, sc.scrollHeight - sc.clientHeight);

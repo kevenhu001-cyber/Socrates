@@ -261,6 +261,7 @@ export function loadDisplayPrefs() {
 }
 
 export function applyDisplayPrefs() {
+  scrollToBottomIfPinned();
   document.documentElement.style.setProperty('--app-font-scale', String(displayPrefs.font));
   document.documentElement.style.setProperty('--app-width-scale', String(displayPrefs.width));
   const mode: ThemeMode =
@@ -273,8 +274,6 @@ export function applyDisplayPrefs() {
   }
   document.documentElement.dataset.showGrid = displayPrefs.showGrid === false ? 'false' : 'true';
   document.documentElement.dataset.mathPresentation = displayPrefs.showMath ? 'typeset' : 'source';
-  /* After font/width change, layout shifts — keep pinned users at bottom */
-  scrollToBottomIfPinned();
   syncThemeUI();
 }
 

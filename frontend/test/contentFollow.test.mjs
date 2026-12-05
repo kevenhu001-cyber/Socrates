@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dispatchUi, uiStore } from '../src/store/index.ts';
 
-function makeHarness({ away = false, turnHold = false, turnSettling = false, retry = false } = {}) {
+function makeHarness({
+  away = false,
+  turnHold = false,
+  turnSettling = false,
+  retry = false,
+  resizeAvailable = true,
+} = {}) {
   const previousAway = uiStore.getState()._userScrolledAway;
   dispatchUi({ type: 'ui/set', key: '_userScrolledAway', value: away });
   const frames = [];
@@ -11,6 +17,7 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   const epoch = previousNow();
   Date.now = () => epoch + frameClock;
   const observers = [];
+  const mutations = [];
   const scrollListeners = new Set();
   const previous = {
     ResizeObserver: globalThis.ResizeObserver,
@@ -37,11 +44,15 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   class FakeMutationObserver {
     constructor(callback) {
       this.callback = callback;
+      this.targets = [];
+      mutations.push(this);
     }
-    observe() {}
+    observe(target) {
+      this.targets.push(target);
+    }
     disconnect() {}
   }
-  globalThis.ResizeObserver = FakeResizeObserver;
+  globalThis.ResizeObserver = resizeAvailable ? FakeResizeObserver : undefined;
   globalThis.MutationObserver = FakeMutationObserver;
   globalThis.requestAnimationFrame = (callback) => {
     frames.push(callback);
@@ -131,7 +142,24 @@ function makeHarness({ away = false, turnHold = false, turnSettling = false, ret
   function fireComposerResize() {
     observers.find((observer) => observer.targets.includes(list)).deliver([{ target: list }]);
   }
-  return { list, restore, fireGrowth, flushFrames, frames, fireScroll, fireComposerResize };
+  function fireMutation({ amount = 20, flush = true } = {}) {
+    const observer = mutations.find((candidate) => candidate.targets.includes(message));
+    assert.ok(observer, 'mutation fallback watches the newest message');
+    message.offsetHeight += amount;
+    list.scrollHeight += amount;
+    observer.callback();
+    if (flush) flushFrames();
+  }
+  return {
+    list,
+    restore,
+    fireGrowth,
+    flushFrames,
+    frames,
+    fireScroll,
+    fireComposerResize,
+    fireMutation,
+  };
 }
 
 test('ResizeObserver follows a pinned reader when the newest message grows without a mutation', async () => {
@@ -387,6 +415,44 @@ test('a downward scroll that was not pinned before viewport shrink keeps its rea
     } finally {
       dispose();
     }
+  } finally {
+    h.restore();
+  }
+});
+
+test('mutation fallback follows content without ResizeObserver and uses one pending frame', async () => {
+  const h = makeHarness({ resizeAvailable: false });
+  try {
+    const { initChatComposerReserve } = await import('../src/chat/turn/scroll.ts');
+    const dispose = initChatComposerReserve({ list: h.list });
+    try {
+      h.fireMutation({ flush: false });
+      h.fireMutation({ flush: false });
+      assert.equal(h.frames.length, 1);
+      h.flushFrames();
+      assert.equal(h.list.scrollTop, 440);
+    } finally {
+      dispose();
+    }
+  } finally {
+    h.restore();
+  }
+});
+
+test('resize and mutation notifications coalesce and cannot move a disposed transcript', async () => {
+  const h = makeHarness();
+  try {
+    const { initChatComposerReserve } = await import('../src/chat/turn/scroll.ts');
+    const dispose = initChatComposerReserve({ list: h.list });
+    h.fireMutation({ flush: false });
+    h.fireGrowth({ flush: false });
+    assert.equal(h.frames.length, 1);
+    dispose();
+    h.flushFrames();
+    h.fireMutation();
+    h.fireComposerResize();
+    h.flushFrames();
+    assert.equal(h.list.scrollTop, 400);
   } finally {
     h.restore();
   }
