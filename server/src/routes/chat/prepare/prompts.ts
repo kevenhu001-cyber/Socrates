@@ -190,7 +190,7 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
     'Invoke a tool only through the provider\'s native function-calling channel. Each call argument must be one JSON object matching that function\'s supplied `parameters` schema exactly and any per-kind shape rules in the tool-routing hints above. Never emit a legacy text marker, Markdown tool block, `{"tool":...}` object, or an extra `input`/`arguments` wrapper. If no native tool is supplied, do not invent or imitate one.',
-    'Prefer the shortest correct path. Answer directly for general knowledge, definitions, short calculations, explanations of supplied text, and ordinary conversation. Do not call a tool merely to confirm or restate what you already know. When one lookup or calculation settles the question, stop after that result and answer; do not chain extra tools or render a visual unless the user asked for one.',
+    'Prefer the shortest correct path. Answer directly for general knowledge, definitions, short calculations, explanations of supplied text, and ordinary conversation. Do not call a tool merely to confirm or restate what you already know. When one lookup or calculation settles the whole task, answer. For multi-step tasks, batch independent reads and perform dependent calls in later rounds. Reassess outstanding deliverables after every result; avoid repeating successful work. Use a visual when requested or materially helpful.',
     'Treat tool errors as internal feedback. Correct retryable arguments and retry within the turn budget when needed; do not narrate errors or ask the user to retry. Never repeat an uncertain side-effecting action automatically. If recovery is exhausted, answer with verified results and briefly state only a material limitation.',
   ];
 
@@ -212,8 +212,19 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     if (limits.maxIterations) {
       budget.push(`This turn allows up to ${limits.maxIterations} tool rounds.`);
     }
+    if (limits.maxIterations != null && limits.iterationsUsed != null) {
+      budget.push(
+        `Tool rounds remaining including this round: ${Math.max(0, limits.maxIterations - limits.iterationsUsed + 1)}.`,
+      );
+    }
     if (limits.maxCallsPerIteration)
       budget.push(`Emit at most ${limits.maxCallsPerIteration} tool calls per round.`);
+    if (limits.maxTotalCalls != null && limits.callsUsed != null) {
+      const remaining = Math.max(0, limits.maxTotalCalls - limits.callsUsed);
+      budget.push(
+        `Total tool calls remaining: ${remaining}. Prioritize calls needed to complete the task.`,
+      );
+    }
     if (limits.perToolFailureLimit) {
       budget.push(
         `A tool that fails ${limits.perToolFailureLimit} times in a row becomes unavailable for the rest of this turn, so make each corrected call materially different.`,
@@ -270,13 +281,13 @@ const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
 When a user message contains \`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers, those files are stored on the server. Call \`read_attachment\` with the pointer's fileId to read a file on demand: documents return extracted text page by page (page forward with \`offset\` until hasMore is false), image attachments return a visual description (optionally focused by \`question\`), and media/binary files return metadata. Always read an attachment before answering questions about its contents; never guess from the filename. If the message also contains native image content, prefer it; use \`read_attachment\` for a second look or for files with no inline preview.`;
 
 const WEB_SEARCH_ROUTING_HINT = `## Web search
-When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs; do not search for stable definitions or arithmetic. One concise query is usually enough, and a successful result does not need a confirming second search. The required parameter is \`query\` (a concise search string, 1-6 words). Do not use \`q\` or \`keyword\`. An optional \`count\` (1-12, default 6) may be provided.`;
+When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs; do not search for stable definitions or arithmetic. Use one concise query for a simple lookup. For complex research, search distinct unresolved questions or seek independent evidence when needed; do not repeat a successful query merely for confirmation. The required parameter is \`query\` (a concise search string, 1-6 words). Do not use \`q\` or \`keyword\`. An optional \`count\` (1-12, default 6) may be provided.`;
 
 const IMAGE_SEARCH_ROUTING_HINT = `## Image search
 When \`image_search\` is supplied, use it for requested real photos or illustrative public web images. It renders actual results directly in the answer with source links. When possible, finish a short introductory paragraph or the relevant section before calling it. Do not duplicate results with Markdown, raw URLs or \`render_intelligent_ui\`. If search fails, continue with prose and never invent an image.`;
 
 const WEB_FETCH_ROUTING_HINT = `## Web fetch
-When \`web_fetch\` is supplied, call it to read the content of specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers the question; one source is enough for one lookup unless the user asks for broader coverage. Pass \`url\` (a single http/https URL string) or \`urls\` (an array of up to 4 URLs). Start with small pages; continue with the returned next_offset when needed.`;
+When \`web_fetch\` is supplied, call it to read the content of specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers the question; read additional sources only when needed to resolve uncertainty or satisfy the requested coverage. Pass \`url\` (a single http/https URL string) or \`urls\` (an array of up to 4 URLs). Start with small pages; continue with the returned next_offset when needed.`;
 
 const CONNECTOR_DISCOVERY_ROUTING_HINT = `## Connected app connectors
 When a request needs connected apps or a native capability not currently listed (computation, visuals, images, documents, sites, papers), call \`search_connectors\` with a short English query. Then call \`get_connector_spec\` with the exact tool name to read its arguments; that tool becomes callable on the next step. Never guess a connector tool name or call a deferred tool before reading its spec. If no match appears, use the connected services list in the result to refine the query.`;

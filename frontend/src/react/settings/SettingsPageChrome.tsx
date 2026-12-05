@@ -34,11 +34,7 @@ function SettingsIdentity({
   const user = useUserInfo();
   const free = user.tier === 'diophantus' || user.tier === 'free';
   const secondary =
-    user.email && user.displayName
-      ? user.email
-      : free
-        ? label('免费版', 'Free')
-        : user.tierLabel;
+    user.email && user.displayName ? user.email : free ? label('免费版', 'Free') : user.tierLabel;
   return (
     <GroupRow
       className="settings-index-identity"
@@ -167,7 +163,7 @@ export function SettingsNavigation({
     items[next]?.click();
   };
 
-  const renderCategory = ({ key, name }: SettingsCategory) => {
+  const renderCategory = ({ key, name, description }: SettingsCategory) => {
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
@@ -183,6 +179,7 @@ export function SettingsNavigation({
           </span>
         }
         title={<span className="settings-category-name">{name}</span>}
+        description={query.trim() ? description : undefined}
         trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
       />
     );
@@ -239,9 +236,7 @@ export function SettingsNavigation({
             </p>
           ) : null}
         </div>
-        {showOverview ? (
-          <MobileAppearance label={label} savePreference={savePreference} />
-        ) : null}
+        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
       </div>
     </nav>
   );

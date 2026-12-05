@@ -50,9 +50,10 @@ export function openChatConfiguration(
   initialView: ChatConfigurationView = 'main',
 ): void {
   const bridge = installChatConfigurationBridge();
-  /* The pill toggles: a second tap on the same control dismisses instead of
-     re-publishing an already-open popover. */
-  if (bridge.getSnapshot().open) {
+  /* The same trigger toggles; a different trigger moves the popover to its
+     new anchor and becomes the focus-return destination. */
+  const current = bridge.getSnapshot();
+  if (current.open && current.triggerId === (trigger?.id || null)) {
     closeChatConfiguration();
     return;
   }
@@ -108,7 +109,9 @@ export function closeChatConfiguration(restoreFocus = true): void {
   if (restoreFocus && returnFocus && !hasMobileComposerFocus()) {
     const target = returnFocus;
     window.setTimeout(() => {
-      if (!hasMobileComposerFocus() && target.isConnected) target.focus({ preventScroll: true });
+      if (!bridge.getSnapshot().open && !hasMobileComposerFocus() && target.isConnected) {
+        target.focus({ preventScroll: true });
+      }
     }, 0);
   }
   returnFocus = null;

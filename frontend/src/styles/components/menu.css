@@ -214,7 +214,7 @@ body .composer-tools-menu {
   overflow: hidden;
   box-sizing: border-box;
   padding: var(--ui-space-sm);
-  border: 0;
+  border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-panel);
   background: var(--ui-bg-overlay);
   box-shadow: var(--ui-shadow-panel);
@@ -229,7 +229,7 @@ body .composer-tools-menu {
   flex-direction: column;
   gap: var(--ui-space-lg);
   min-block-size: 0;
-  padding: var(--ui-space-xs);
+  padding: var(--ui-space-xxs);
   overflow: hidden auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -244,8 +244,27 @@ body .composer-tools-menu {
   gap: var(--ui-space-sm);
 }
 
+.chat-config-model-card,
+.chat-config-preferences-card,
+.chat-config-manage-card {
+  background: transparent;
+}
+
 .chat-config-model-card {
   min-height: 0;
+}
+
+.chat-config-model-list .ui-group-row + .ui-group-row::before {
+  display: none;
+}
+
+.chat-config-model-row {
+  border-radius: var(--ui-radius-row);
+}
+
+.chat-config-preferences {
+  padding-block-start: var(--ui-space-md);
+  border-block-start: 1px solid var(--ui-border-subtle);
 }
 
 .chat-config-search-row {
@@ -270,12 +289,12 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-row {
-  min-height: 52px;
+  min-height: var(--ui-group-row-height);
 }
 
 .chat-config-model-row .ui-group-row-leading {
   border-radius: var(--ui-radius-row);
-  background: var(--ui-bg-control);
+  background: transparent;
   color: var(--ui-text-primary);
 }
 
@@ -344,10 +363,13 @@ body .composer-tools-menu {
 
 .chat-config-manage-card {
   flex: none;
+  border-block-start: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
 }
 
 .chat-config-manage-card .ui-group-row {
-  min-height: 48px;
+  min-height: var(--ui-control-touch);
+  border-radius: var(--ui-radius-row);
 }
 
 .chat-config-manage-card .ui-group-row-title {

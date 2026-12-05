@@ -209,7 +209,9 @@ test('tool iteration counters do not invalidate the system prefix', () => {
   const prefix = (m) => m[0].content.split(marker)[0];
   assert.equal(prefix(first), prefix(second));
   assert.match(prefix(first), /Unified visual tool/);
-  assert.equal(first[0].content, second[0].content);
+  assert.notEqual(first[0].content, second[0].content);
+  assert.match(first[0].content, /Tool rounds remaining including this round: 8/);
+  assert.match(second[0].content, /Tool rounds remaining including this round: 7/);
   assert.equal(base[0].content.includes(marker), false);
 });
 

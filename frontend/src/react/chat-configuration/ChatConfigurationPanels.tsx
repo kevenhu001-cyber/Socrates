@@ -62,13 +62,19 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
+  // Pin the current model on open. This is a derived view only; provider
+  // configuration order and persisted IDs remain unchanged.
+  const ordered = [
+    ...providers.filter((provider) => provider.id === activeId),
+    ...providers.filter((provider) => provider.id !== activeId),
+  ];
   const matches = search
-    ? providers.filter((provider) =>
-        [providerName(provider), provider.model].some((value) =>
+    ? ordered.filter((provider) =>
+        [providerName(provider), provider.model, provider.providerId].some((value) =>
           value?.toLocaleLowerCase().includes(search),
         ),
       )
-    : providers;
+    : ordered;
   const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
   const tabStop =
     matches.find((provider) => provider.id === focusedId)?.id ??
@@ -103,13 +109,31 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
     <section className="chat-config-models">
       <GroupLabel as="h2">{title}</GroupLabel>
       <GroupCard className="chat-config-model-card">
-        {providers.length > 6 ? (
-          <div className="chat-config-search-row">
+        {providers.length > 3 ? (
+          <div
+            className="chat-config-search-row"
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' && matches.length === 1) {
+                event.preventDefault();
+                onPickModel(matches[0].id);
+              }
+              if (event.key === 'ArrowDown' && matches.length) {
+                event.preventDefault();
+                const option =
+                  event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="option"]');
+                option?.focus();
+              }
+            }}
+          >
             <PageSearchField
               className="chat-config-search"
               label={searchLabel}
               query={query}
-              onQuery={setQuery}
+              onQuery={(value) => {
+                setQuery(value);
+                setFocusedId(null);
+              }}
             />
           </div>
         ) : null}
@@ -192,8 +216,10 @@ export function ResponsePreferences({
 
   return (
     <section className="chat-config-preferences">
-      <GroupLabel as="h2">{i18n('chatconfig.responsePreferences', 'Response preferences')}</GroupLabel>
-      <GroupCard>
+      <GroupLabel as="h2">
+        {i18n('chatconfig.responsePreferences', 'Response preferences')}
+      </GroupLabel>
+      <GroupCard className="chat-config-preferences-card">
         {supportsEffort ? (
           <GroupRow
             className="chat-config-preference"
@@ -229,7 +255,9 @@ export function ResponsePreferences({
         />
       </GroupCard>
       <GroupHint>
-        {supportsEffort ? effortHint(effort) : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
+        {supportsEffort
+          ? effortHint(effort)
+          : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
       </GroupHint>
     </section>
   );

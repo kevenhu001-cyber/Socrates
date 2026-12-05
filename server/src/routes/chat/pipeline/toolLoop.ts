@@ -251,8 +251,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       if (toolsAllowed && activeToolNames.includes('code_interpreter')) {
         requestMessages = await prependCodeInterpreterPrompt(requestMessages);
       }
+      const budget = toolPolicy.snapshot();
+      const roundCallLimit = Math.max(
+        0,
+        Math.min(budget.maxCallsPerIteration, budget.maxTotalCalls - budget.callsUsed),
+      );
       requestMessages = appendNativeToolContract(requestMessages, activeToolNames, {
-        limits: toolsAllowed ? toolPolicy.snapshot() : null,
+        limits: toolsAllowed ? { ...budget, maxCallsPerIteration: roundCallLimit } : null,
         disabledTools: toolPolicy.disabledTools(),
         examples: toolExamples,
         droppedCalls: lastDroppedCalls,
@@ -438,7 +443,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       const boundedToolCalls = normalizeToolCalls(toolCallsThisTurn, {
         iteration: iter,
-        maxCalls: toolPolicy.maxCallsPerIteration,
+        maxCalls: roundCallLimit,
       }) as ToolCall[];
 
       // No tool call → done — unless the answer was truncated by the output
@@ -485,7 +490,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           '[chat/stream] dropped tool calls over per-iteration cap',
           JSON.stringify({
             dropped: droppedCalls,
-            cap: toolPolicy.maxCallsPerIteration,
+            cap: roundCallLimit,
           }),
         );
       }
