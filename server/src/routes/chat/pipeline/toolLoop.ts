@@ -19,18 +19,11 @@ import { annotateSpan, withSpan } from '../../../lib/telemetry.js';
 import type { ChatTiming } from '../../../lib/chatTiming.js';
 import type { createTurnWatchdog } from '../../../lib/turnWatchdog.js';
 import {
-  MAX_TOOL_ARGUMENT_CHARS,
   normalizeToolCalls,
-  repairToolArguments,
-  resolveToolName,
   sanitizeToolCallForProtocol,
-  looksTruncatedToolArguments,
-  TOOL_ARGUMENT_ERRORS,
-  truncatedArgumentsHint,
-  validateToolArguments,
 } from '../../../services/tools/toolCallSafety.js';
-import { toolArgumentPolicy } from '../../../services/tools/toolArgumentPolicy.js';
-import { hashToolArguments } from '../../../services/tools/toolTurnPolicy.js';
+import { prepareToolBatch } from './prepareToolBatch.js';
+import { planToolHop } from './toolHopPlan.js';
 import { dispatchToolCalls } from '../../../services/tools/toolScheduler.js';
 import {
   appendNativeToolContract,
@@ -44,7 +37,6 @@ import type { createTurnEventController } from '../../../services/turnEvents.js'
 import type { createTurnActivityController } from '../../../services/turnActivity.js';
 import type {
   ChatStreamPipelineContext,
-  PreparedCall,
   StreamMessage,
   ToolCall,
   ToolCallDelta,
@@ -151,18 +143,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const {
       toolPolicy,
       toolRegistry,
-      toolDefs,
-      toolNames,
-      initialToolNames,
       schemaForTool,
       toolExamples,
-      FUZZY_SAFE,
       connectorConnectionsByProvider,
       projectConnectorConnectionsByProvider,
       connectorCatalog,
       connectorActivation,
     } = toolCtx;
-    const MAX_TOOL_ITERATIONS = toolCtx.MAX_TOOL_ITERATIONS;
     const executionResults = new Map<string, import('./types.js').ToolResult>();
     const displayOutputs = new Map<string, string>();
     const runToolCall = createToolRunner({
@@ -207,36 +194,18 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         : 2;
     let lengthContinues = 0;
 
-    for (let iter = 0; iter <= MAX_TOOL_ITERATIONS && !abortController.signal.aborted; iter++) {
-      const toolsAllowed = toolPolicy.toolsAllowed(iter);
-      toolPolicy.noteIteration();
-      /* Withdrawn tools are removed from both the request and the prompt,
-       * so the model is never invited to call something the loop will
-       * reject. Everything else stays available. */
-      /* Connected connector tools are not offered until get_connector_spec
-         activates them. The activation set is per-turn and grows only after
-         the model has read that tool's exact schema. */
-      const activeToolNames = toolsAllowed
-        ? toolPolicy
-            .enabledToolNames([...initialToolNames, ...connectorActivation.active()])
-            .slice()
-            .sort()
-        : [];
-      const activeToolDefs = toolsAllowed
-        ? toolDefs
-            .filter((tool) =>
-              activeToolNames.includes(
-                (tool as { function?: { name?: string } }).function?.name || '',
-              ),
-            )
-            .sort((a, b) =>
-              String(a.function?.name || '').localeCompare(String(b.function?.name || ''), 'en'),
-            )
-        : [];
-      /* The model-facing contract must describe the same capability set as
-       * this request. In the final, tools-disabled hop the upstream gets no
-       * `tools` field, so do not leave the initial registry list in the
-       * system message and invite an unavailable call. */
+    for (
+      let iter = 0;
+      iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES && !abortController.signal.aborted;
+      iter++
+    ) {
+      const {
+        toolsAllowed,
+        definitions: activeToolDefs,
+        names: activeToolNames,
+        roundCallLimit,
+        limits,
+      } = planToolHop(toolCtx, iter, lengthContinues > 0);
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
       let requestMessages = appendToolRoutingHints(
@@ -251,13 +220,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       if (toolsAllowed && activeToolNames.includes('code_interpreter')) {
         requestMessages = await prependCodeInterpreterPrompt(requestMessages);
       }
-      const budget = toolPolicy.snapshot();
-      const roundCallLimit = Math.max(
-        0,
-        Math.min(budget.maxCallsPerIteration, budget.maxTotalCalls - budget.callsUsed),
-      );
       requestMessages = appendNativeToolContract(requestMessages, activeToolNames, {
-        limits: toolsAllowed ? { ...budget, maxCallsPerIteration: roundCallLimit } : null,
+        limits,
         disabledTools: toolPolicy.disabledTools(),
         examples: toolExamples,
         droppedCalls: lastDroppedCalls,
@@ -495,151 +459,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         );
       }
 
-      const prepared: PreparedCall[] = boundedToolCalls.map((call) => {
-        const requestedName = call.function?.name || '';
-        /* Fuzzy matching is always attempted, then gated on the RESOLVED
-         * target: a near-miss name that lands on a side-effecting tool
-         * (code_interpreter) must fail closed as unknown_tool, not
-         * execute on a guess. The old code gated on the requested
-         * name, which let `code_interprete` slide straight into the
-         * sandbox. */
-        const resolved = resolveToolName(requestedName, toolNames, { allowFuzzy: true });
-        if (resolved.name && resolved.match === 'fuzzy' && !FUZZY_SAFE(resolved.name)) {
-          resolved.name = null;
-          resolved.match = 'none';
-        }
-        const toolName = resolved.name || requestedName;
-        /* Executors and the protocol echo both read call.function.name;
-           rewrite it to the canonical name so an aliased or fuzzy call
-           (`search` → `web_search`) reaches the right executor instead of
-           being routed by the raw model-supplied string. */
-        if (resolved.name && call.function) call.function.name = resolved.name;
-        if (resolved.name && resolved.match !== 'exact') {
-          console.info(
-            '[tool-resolve]',
-            JSON.stringify({
-              requested: requestedName,
-              resolved: resolved.name,
-              match: resolved.match,
-            }),
-          );
-        }
-        const registryEntry = resolved.name ? toolRegistry.get(resolved.name) : null;
-        const schema = resolved.name ? schemaForTool(resolved.name) : null;
-        /* The policy declares, per tool, whether unknown keys survive repair
-           and which validator owns the pre-execution check. Tools with a
-           tolerant normalizer keep every key they were sent; tools with a
-           tool-specific validator run it here instead of the generic schema
-           pass. */
-        const argumentPolicy = toolArgumentPolicy(resolved.name);
-        const repaired = repairToolArguments(call.function?.arguments, schema || undefined, {
-          dropUnknown: argumentPolicy.dropUnknown,
-          toolName: resolved.name || undefined,
-        });
-        if (repaired.ok && repaired.repairs.length > 0) {
-          /* Log the repair kinds only — never the argument values. */
-          console.info(
-            '[tool-repair]',
-            JSON.stringify({
-              name: toolName,
-              repairs: repaired.repairs.slice(0, 12),
-            }),
-          );
-        }
-        const args = (repaired.ok ? repaired.value : {}) as Record<string, unknown>;
-        /* Persist the repaired arguments back onto the call so the
-           assistant-message echo below replays the same canonical JSON the
-           executor consumed rather than the raw (possibly malformed)
-           provider text. */
-        if (repaired.ok && call.function) call.function.arguments = JSON.stringify(args);
-
-        let rejection: PreparedCall['rejection'] = null;
-        let registeredArgumentsHash: string | null = null;
-        if (!resolved.name) {
-          rejection = { code: 'unknown_tool', retryable: false };
-        } else if (!registryEntry || !registryEntry.enabled) {
-          rejection = { code: 'tool_not_available', retryable: false };
-        } else if (toolPolicy.disabledReason(resolved.name)) {
-          rejection = {
-            code: 'tool_not_available',
-            retryable: false,
-            hint: `\`${resolved.name}\` was withdrawn for the rest of this turn (${toolPolicy.disabledReason(resolved.name)}).`,
-          };
-        } else if (
-          connectorCatalog.byTool.has(resolved.name) &&
-          !connectorActivation.has(resolved.name)
-        ) {
-          /* A guessed connector name is not enough: the model must read the
-             exact spec first, which also activates the tool for the next hop. */
-          rejection = {
-            code: 'tool_not_available',
-            retryable: true,
-            hint: `Deferred tools are discovered first. Call search_connectors, then get_connector_spec for \`${resolved.name}\`, before calling it.`,
-          };
-        } else if (!activeToolNames.includes(resolved.name)) {
-          rejection = { code: 'tool_not_available', retryable: false };
-        } else if (!repaired.ok) {
-          /* Distinct codes: an oversized payload needs a smaller call, a
-             parse failure needs the arguments re-emitted as one JSON
-             object. One shared code left the model guessing. */
-          rejection = {
-            code: repaired.error,
-            retryable: toolPolicy.remainingRetries(resolved.name) > 1,
-            ...(repaired.error === TOOL_ARGUMENT_ERRORS.tooLarge
-              ? {
-                  hint: `The arguments hit the ${Math.floor(MAX_TOOL_ARGUMENT_CHARS / 1024)} KB transport limit and were cut off, so they could not be parsed. Send a smaller payload — split the work across several calls.`,
-                }
-              : looksTruncatedToolArguments(call.function?.arguments)
-                ? {
-                    hint: truncatedArgumentsHint(resolved.name),
-                  }
-                : {}),
-          };
-        } else {
-          /* Repair coerced the shape; now enforce the declared contract
-           * (required fields, bounds, enums) so a malformed call gets the
-           * correction package instead of a wasted execution. The policy
-           * decides whether the generic schema validator or a tool-specific
-           * validator owns this check; `none` means the executor validates. */
-          const validation: {
-            ok: boolean;
-            fieldErrors: string[];
-            errorCode?: string;
-            userMessage?: string;
-          } =
-            argumentPolicy.validation === 'schema'
-              ? validateToolArguments(args, schema)
-              : argumentPolicy.validation === 'tool' && argumentPolicy.validate
-                ? argumentPolicy.validate(args)
-                : { ok: true, fieldErrors: [] };
-          if (!validation.ok) {
-            const retryable = toolPolicy.remainingRetries(resolved.name) > 1;
-            rejection = {
-              code: validation.errorCode || TOOL_ARGUMENT_ERRORS.schema,
-              retryable,
-              fieldErrors: validation.fieldErrors.join('; '),
-              /* The tool-specific card copy describes a correction attempt, so
-                 only use it while another attempt is actually allowed. */
-              ...(retryable && validation.userMessage
-                ? { userMessage: validation.userMessage }
-                : {}),
-            };
-          } else {
-            const argumentsHash = hashToolArguments(args);
-            const denied = toolPolicy.registerCall(resolved.name, argumentsHash);
-            if (denied) {
-              rejection = {
-                code: denied.code,
-                retryable: denied.code === 'duplicate_tool_call',
-                hint: denied.message,
-              };
-            } else {
-              registeredArgumentsHash = argumentsHash;
-            }
-          }
-        }
-        return { call, toolName, registryEntry, args, rejection, registeredArgumentsHash };
-      });
+      const prepared = prepareToolBatch(boundedToolCalls, toolCtx, activeToolNames);
 
       // Emit tool_use event for the client to render cards.
       for (const entry of prepared) activity.tool(entry.call.id, entry.toolName);

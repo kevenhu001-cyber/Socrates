@@ -99,7 +99,10 @@ function lazyPortalSpecs(): MountSpec[] {
       hostId: 'chatConfigurationReactRoot',
       label: 'chat-configuration',
       ensureHost: (doc) => ensureBodyChild(doc, 'chatConfigurationReactRoot'),
-      mount: () => import('../../chat-configuration').then((m) => m.mountChatConfiguration()),
+      mount: () =>
+        import('../../chat-configuration/ChatConfiguration').then((m) =>
+          m.mountChatConfiguration(),
+        ),
     },
   ];
 }

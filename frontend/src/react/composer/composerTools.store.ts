@@ -6,7 +6,7 @@ import {
   publishComposerToolsState,
   useComposerToolsState,
 } from './composerTools.state';
-import { openChatConfiguration } from '../chat-configuration/chatConfiguration.bridge';
+import { openChatConfiguration } from '../chat-configuration/chatConfiguration.store';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import { t as legacyT } from '../../ui/legacyI18n.ts';
 import { loadPluginCatalog, normalisePluginId } from '../../composer/pluginCatalog.ts';

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { ProviderList } from './ProviderList';
 import { ProviderCatalogue, PROVIDER_CATALOGUE_ID } from './ProviderCatalogue';
@@ -11,8 +11,6 @@ import { SettingsSection } from './SettingsSection';
 const PROVIDER_LIST_ID = 'providerList';
 
 export function ModelsProviderSection({
-  externalApiOn,
-  connection,
   language,
   providers,
   providerErrors,
@@ -21,8 +19,6 @@ export function ModelsProviderSection({
   saving,
   onSave,
 }: {
-  externalApiOn: boolean;
-  connection: ReactNode;
   language: 'zh' | 'en';
   providers: Parameters<typeof ProviderList>[0]['providers'];
   providerErrors: Parameters<typeof ProviderList>[0]['providerErrors'];
@@ -45,7 +41,7 @@ export function ModelsProviderSection({
           ref={trigger}
           aria-expanded={catalogueOpen}
           aria-controls={catalogueOpen ? PROVIDER_CATALOGUE_ID : undefined}
-          disabled={!externalApiOn || saving}
+          disabled={saving}
           onClick={() => setCatalogueOpen((open) => !open)}
         >
           <PlusIcon data-icon="inline-start" aria-hidden />
@@ -53,8 +49,7 @@ export function ModelsProviderSection({
         </Button>
       }
     >
-      {connection}
-      {catalogueOpen && externalApiOn ? (
+      {catalogueOpen ? (
         <ProviderCatalogue
           label={label}
           onPick={(id) => {
@@ -70,7 +65,6 @@ export function ModelsProviderSection({
         id={PROVIDER_LIST_ID}
         providers={providers}
         providerErrors={providerErrors}
-        externalApiOn={externalApiOn}
         language={language}
         onFieldChange={providerState.onFieldChange}
         onKeyRef={providerState.onKeyRef}
@@ -78,7 +72,7 @@ export function ModelsProviderSection({
         onSetActive={providerState.onSetActive}
         onRemove={providerState.onRemove}
       />
-      {externalApiOn && providers.some((provider) => !provider.isBuiltIn && provider.providerId) ? (
+      {providers.some((provider) => !provider.isBuiltIn && provider.providerId) ? (
         <SettingsModelActions label={label} saving={saving} onSave={onSave} />
       ) : null}
     </SettingsSection>

@@ -41,7 +41,6 @@ interface RuntimeToolDefinition {
 
 export interface StreamToolContext {
   toolPolicy: ReturnType<typeof createToolTurnPolicy>;
-  MAX_TOOL_ITERATIONS: number;
   toolRegistry: ReturnType<typeof createToolRegistry>;
   toolDefs: RuntimeToolDefinition[];
   toolNames: string[];
@@ -51,7 +50,6 @@ export interface StreamToolContext {
   initialToolDefs: RuntimeToolDefinition[];
   schemaForTool: (name: string) => JsonSchemaNode | null;
   toolExamples: Record<string, string>;
-  FUZZY_SAFE: (name: string) => boolean;
   connectorConnectionsByProvider: Record<string, PersonalConnectorSnapshot>;
   projectConnectorConnectionsByProvider: Record<string, ProjectConnectorSnapshot>;
   connectorCatalog: ConnectorCatalog;
@@ -249,10 +247,13 @@ export async function createStreamToolContext(
   const toolNames = toolDefs.map((tool) => tool.function?.name || '');
 
   /** The `parameters` schema for a tool, used for repair and feedback. */
-  const schemaForTool = (name: string): JsonSchemaNode | null => {
-    const definition = validationDefs.find((tool) => tool.function?.name === name);
-    return definition?.function?.parameters || null;
-  };
+  const schemas = new Map(
+    validationDefs.map((definition) => [
+      definition.function?.name,
+      definition.function?.parameters,
+    ]),
+  );
+  const schemaForTool = (name: string): JsonSchemaNode | null => schemas.get(name) ?? null;
 
   /* Keep examples only for nontrivial structured calls. Simple calls have
    * their native schemas, and generated placeholder examples for connector
@@ -271,21 +272,12 @@ export async function createStreamToolContext(
     if (example) toolExamples[name] = example;
   }
 
-  /* Side-effecting tools never accept a fuzzy name match: acting on a
-   * guess is worse than returning a correction to the model. The caller
-   * applies this to the RESOLVED name — gating on the requested string
-   * would let a near-miss spelling (`code_interprete`) slide into the
-   * sandbox anyway. `pure` is the registry's side-effect flag and it
-   * fails closed: unknown or unmarked names are not fuzzy-safe. */
-  const FUZZY_SAFE = (name: string) => toolRegistry.get(name)?.pure === true;
-
   const initialToolNames = splitInitialToolNames(toolNames, connectorCatalog).sort();
   const initialToolDefs = toolDefs.filter((tool) =>
     initialToolNames.includes(tool.function?.name || ''),
   );
   return {
     toolPolicy,
-    MAX_TOOL_ITERATIONS: toolPolicy.maxIterations,
     toolRegistry,
     toolDefs,
     toolNames,
@@ -293,7 +285,6 @@ export async function createStreamToolContext(
     initialToolDefs,
     schemaForTool,
     toolExamples,
-    FUZZY_SAFE,
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
     connectorCatalog,

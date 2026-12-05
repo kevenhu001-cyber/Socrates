@@ -109,7 +109,7 @@ export interface SettingsCategory {
   description: string;
 }
 
-const SETTINGS_GROUPS: ReadonlyArray<{
+export const SETTINGS_GROUPS: ReadonlyArray<{
   key: 'preferences' | 'models' | 'data';
   sections: readonly SettingsSection[];
 }> = [

@@ -8,7 +8,7 @@ import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
-import type { SettingsCategory } from './settingsNavigation';
+import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './settingsNavigation';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
   general: 'sliders',
@@ -20,12 +20,6 @@ const categoryIcons: Record<SettingsSection, IconProps['name']> = {
   data: 'dataControls',
   account: 'user',
 };
-
-const settingsGroups = [
-  ['general', 'display', 'personalization', 'notifications'],
-  ['models', 'apps'],
-  ['data', 'account'],
-] as const;
 
 function SettingsIdentity({
   label,
@@ -186,16 +180,11 @@ export function SettingsNavigation({
   };
 
   const showOverview = mobile && !query.trim();
-  const groups = settingsGroups.map((keys) =>
-    keys.flatMap((key) =>
+  const groups = SETTINGS_GROUPS.map(({ sections }) =>
+    sections.flatMap((key) =>
       categories.filter((category) => category.key === key && (!showOverview || key !== 'account')),
     ),
   );
-  const groupLabels = [
-    label('偏好设置', 'Preferences'),
-    label('模型与服务', 'Models & services'),
-    label('数据与账户', 'Data & account'),
-  ];
   const search = (
     <div className="settings-search">
       <PageSearchField
@@ -222,9 +211,11 @@ export function SettingsNavigation({
         >
           {groups.map((group, index) =>
             group.length ? (
-              <div className="settings-index-section" key={settingsGroups[index][0]}>
+              <div className="settings-index-section" key={SETTINGS_GROUPS[index].key}>
                 {!query.trim() ? (
-                  <p className="settings-index-group-label">{groupLabels[index]}</p>
+                  <p className="settings-index-group-label">
+                    {settingsGroupLabel(SETTINGS_GROUPS[index].sections[0], label)}
+                  </p>
                 ) : null}
                 <GroupCard className="settings-index-group">{group.map(renderCategory)}</GroupCard>
               </div>

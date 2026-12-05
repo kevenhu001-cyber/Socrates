@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { installAdminBridge } from '../src/react/adminModal/admin.bridge.ts';
-import { installChatConfigurationBridge } from '../src/react/chat-configuration/chatConfiguration.bridge.ts';
+import { chatConfigurationStore } from '../src/react/chat-configuration/chatConfiguration.store.ts';
 import { installCheatsheetBridge } from '../src/react/cheatsheet/cheatsheet.bridge.ts';
 import { installFindInSessionBridge } from '../src/react/find-in-session/find.bridge.ts';
-import { installSettingsBridge } from '../src/react/settings/settings.bridge.ts';
+import {
+  getSettingsNavigationState,
+  updateSettingsNavigation,
+  useSettingsNavigationStore,
+} from '../src/react/settings/settingsNavigation.store.ts';
 import { installStorageBridge } from '../src/react/storageModal/storageModal.bridge.ts';
 
 test('module-owned UI stores share updates without publishing window globals', async () => {
@@ -12,10 +16,8 @@ test('module-owned UI stores share updates without publishing window globals', a
   globalThis.window = {};
   const stores = [
     ['__socratesAdminBridge', installAdminBridge, 'open'],
-    ['__socratesChatConfigurationBridge', installChatConfigurationBridge, 'open'],
     ['__socratesCheatsheetBridge', installCheatsheetBridge, 'open'],
     ['__socratesFindInSession', installFindInSessionBridge, 'isOpen'],
-    ['__socratesSettingsBridge', installSettingsBridge, 'open'],
     ['__socratesStorageBridge', installStorageBridge, 'open'],
   ];
   try {
@@ -38,4 +40,27 @@ test('module-owned UI stores share updates without publishing window globals', a
   } finally {
     globalThis.window = previousWindow;
   }
+});
+
+test('settings and model popover contain presentation state only', async () => {
+  const initial = getSettingsNavigationState();
+  let updates = 0;
+  const unsubscribe = useSettingsNavigationStore.subscribe(() => updates++);
+  updateSettingsNavigation({ section: 'models', mobileDetail: true });
+  assert.equal(getSettingsNavigationState().section, 'models');
+  assert.equal(updates, 1);
+  assert.deepEqual(Object.keys(getSettingsNavigationState()).sort(), [
+    'mobileDetail',
+    'query',
+    'section',
+  ]);
+  unsubscribe();
+  updateSettingsNavigation(initial);
+  const { revision, ...popover } = chatConfigurationStore.getState();
+  chatConfigurationStore.setState({ ...popover, revision: revision + 1, open: true });
+  assert.equal(chatConfigurationStore.getState().open, true);
+  for (const key of ['providers', 'activeId', 'effort', 'speed']) {
+    assert.equal(key in chatConfigurationStore.getState(), false, key);
+  }
+  chatConfigurationStore.setState({ ...popover, revision }, true);
 });

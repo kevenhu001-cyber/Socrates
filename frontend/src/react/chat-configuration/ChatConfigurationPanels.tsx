@@ -7,7 +7,8 @@ import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
-import type { ChatProviderOption } from './types';
+import type { ProviderConfig } from '../../config/providerConfig.types';
+import { activeModelLabel } from './useChatConfigurationLabels';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
@@ -29,16 +30,10 @@ function effortHint(value: ReasoningEffort): string {
   }
 }
 
-function providerName(provider: ChatProviderOption): string {
-  return provider.label && provider.label !== 'Default'
-    ? provider.label
-    : provider.model || provider.label || i18n('chatconfig.model', 'Model');
-}
-
 /* A short, capability-derived line under the model name — the picker should
    describe what the model does, not print the provider's technical model id.
    Absent capabilities mean "nothing is known", so the row stays single-line. */
-function providerHint(provider: ChatProviderOption): string {
+function providerHint(provider: ProviderConfig): string {
   const capabilities = provider.capabilities;
   if (!capabilities) return '';
   if (capabilities.isReasoning) {
@@ -53,7 +48,7 @@ function providerHint(provider: ChatProviderOption): string {
 }
 
 interface ModelPickerPanelProps {
-  providers: ReadonlyArray<ChatProviderOption>;
+  providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   onPickModel: (id: string) => void;
 }
@@ -70,9 +65,11 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
   ];
   const matches = search
     ? ordered.filter((provider) =>
-        [providerName(provider), provider.model, provider.providerId].some((value) =>
-          value?.toLocaleLowerCase().includes(search),
-        ),
+        [
+          activeModelLabel(provider) || i18n('chatconfig.model', 'Model'),
+          provider.model,
+          provider.providerId,
+        ].some((value) => value?.toLocaleLowerCase().includes(search)),
       )
     : ordered;
   const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
@@ -144,7 +141,7 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
           onKeyDown={navigateModels}
         >
           {matches.map((provider) => {
-            const name = providerName(provider);
+            const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
             const hint = providerHint(provider);
             const selected = activeId === provider.id;
             return (

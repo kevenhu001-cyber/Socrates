@@ -13,11 +13,6 @@
   justify-content: flex-end;
 }
 
-.settings-page {
-  --settings-group-fill: var(--ui-group-bg);
-  --settings-group-line: var(--ui-border-subtle);
-}
-
 /* ── Route ownership ─────────────────────────────────────────────────── */
 
 html[data-main-view='settingsPage'] .app-shell .sidebar-backdrop {
@@ -621,10 +616,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
 }
 
-.settings-page .provider-workbench-nav:empty {
-  padding: 0;
-}
-
 .settings-page .provider-workbench-nav[hidden],
 .settings-page .provider-workbench-detail[hidden],
 .settings-page .provider-editor[hidden] {
@@ -650,8 +641,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-group-bg-hover);
 }
 
-.settings-page .provider-nav-copy,
-.settings-page .settings-model-summary-copy {
+.settings-page .provider-nav-copy {
   display: grid;
   flex: 1;
   min-width: 0;
@@ -990,25 +980,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     border-radius: var(--ui-radius-pill);
     background: var(--ui-bg-raised);
     color: var(--ui-text-primary);
-  }
-
-  .settings-page .settings-identity-copy {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    gap: var(--ui-space-xxs);
-  }
-
-  .settings-page .settings-identity-copy > span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .settings-page .settings-identity-copy > span + span {
-    color: var(--ui-text-secondary);
-    font-size: var(--ui-font-size-xs);
-    font-weight: var(--ui-font-weight-regular);
   }
 
   .settings-page .settings-nav-item {

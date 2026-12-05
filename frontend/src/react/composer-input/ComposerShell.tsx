@@ -35,7 +35,7 @@ import { ProviderMark } from '../providers/ProviderMark';
 import {
   openChatConfiguration,
   useChatConfigurationSnapshot,
-} from '../chat-configuration/chatConfiguration.bridge';
+} from '../chat-configuration/chatConfiguration.store';
 import { useVoiceInputStore } from '../../composer/voiceInput.store.ts';
 import { voiceInputUnavailableReason } from '../../composer/voiceInputAvailability.ts';
 import { attachComposerAttachments } from '../../attachments/render.ts';
@@ -257,7 +257,9 @@ function useComposerEffortControl(phone: boolean) {
         visible: true,
         caption,
         value: model,
-        mark: <ProviderMark providerId={active?.providerId} size={14} isBuiltIn={active?.isBuiltIn} />,
+        mark: (
+          <ProviderMark providerId={active?.providerId} size={14} isBuiltIn={active?.isBuiltIn} />
+        ),
         level: effort,
         accessibilityLabel: status ? `${model} · ${caption}: ${status}` : model,
         expanded: configuration.open && configuration.triggerId === 'effortTrigger',

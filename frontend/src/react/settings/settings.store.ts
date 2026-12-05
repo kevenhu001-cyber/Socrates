@@ -15,7 +15,6 @@ import {
   setGrid,
   setShowMath,
 } from '../../displayPrefs.ts';
-import { getCurrentLanguage, type AppLanguage } from '../../i18n/languageState.ts';
 
 /**
  * settings/store.ts — one read model for the settings surface.
@@ -72,65 +71,20 @@ export function installSettingsPreferencesSync(): void {
   } catch {
     /* empty-catch: intentional — non-DOM hosts have no event target. */
   }
-  if (typeof MutationObserver === 'function') {
-    try {
-      new MutationObserver(sync).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-theme', 'data-theme-preference'],
-      });
-    } catch {
-      /* empty-catch: intentional — a detached document cannot be observed. */
-    }
-  }
 }
 
 /** Write-through actions: local paint is immediate, persistence is the module's. */
 export const settingsPreferenceActions = {
-  setTheme(theme: string): void {
-    setThemePreference(theme);
-    sync();
-  },
-  setThemeStyle(style: string): void {
-    setThemeStyle(style);
-    sync();
-  },
-  setFont(step: number): void {
-    setDisplayFont(step);
-    sync();
-  },
-  setWidth(step: number): void {
-    setDisplayWidth(step);
-    sync();
-  },
-  setGrid(show: boolean): void {
-    setGrid(show);
-    sync();
-  },
-  setShowMath(show: boolean): void {
-    setShowMath(show);
-    sync();
-  },
-  setDarkBackground(hex: string): void {
-    setBackgroundDark(hex);
-    sync();
-  },
-  setLightBackground(hex: string): void {
-    setBackgroundLight(hex);
-    sync();
-  },
-  resetDarkBackground(): void {
-    resetBackgroundDark();
-    sync();
-  },
-  resetLightBackground(): void {
-    resetBackgroundLight();
-    sync();
-  },
+  setTheme: setThemePreference,
+  setThemeStyle,
+  setFont: setDisplayFont,
+  setWidth: setDisplayWidth,
+  setGrid,
+  setShowMath,
+  setDarkBackground: setBackgroundDark,
+  setLightBackground: setBackgroundLight,
+  resetDarkBackground: resetBackgroundDark,
+  resetLightBackground: resetBackgroundLight,
 };
-
-/** Language is owned by the i18n layer; this is only its current value. */
-export function currentSettingsLanguage(): AppLanguage {
-  return getCurrentLanguage();
-}
 
 installSettingsPreferencesSync();

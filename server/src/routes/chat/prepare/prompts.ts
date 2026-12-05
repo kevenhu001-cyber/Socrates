@@ -185,7 +185,17 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
       toolNames.filter((name): name is string => typeof name === 'string' && name.length > 0),
     ),
   ];
-  const availability = names.length > 0 ? names.map((name) => `\`${name}\``).join(', ') : 'none';
+  if (names.length === 0) {
+    const discarded = options.droppedCalls
+      ? ` ${options.droppedCalls} calls exceeded the prior round's limit and were never executed.`
+      : '';
+    return appendAppendix(
+      messages,
+      NATIVE_TOOL_CONTRACT_MARKER,
+      `${NATIVE_TOOL_CONTRACT_MARKER}\nThe native tools available for this turn are exactly: none. Complete the answer using verified results already available; do not invent tool calls or claim unverified actions succeeded. State any material remaining limitation.${discarded}`,
+    );
+  }
+  const availability = names.map((name) => `\`${name}\``).join(', ');
   const sections = [
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
@@ -195,7 +205,7 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   ];
 
   const examples = options.examples || null;
-  if (names.length > 0 && examples) {
+  if (examples) {
     const lines = names
       .map((name) => (examples[name] ? `- ${name}: ${examples[name]}` : ''))
       .filter(Boolean);

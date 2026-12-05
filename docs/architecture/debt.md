@@ -2,7 +2,7 @@
 
 > 这是**唯一**的债务台账。任何"清理完成 / 收敛完成 / 债务清零"的汇报，都必须引用这里的数字和复核命令；没有数字的"完成"不算结论。
 >
-> 数字以脚本输出为准。下表是 2026-12-02 的快照，刷新方式见每一节。
+> 数字以脚本输出为准。下表是 2026-12-05 的快照，刷新方式见每一节。
 
 ## 为什么需要这个文件
 
@@ -63,6 +63,7 @@ content.innerHTML = html;
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-05 | **设置与聊天配置归属收敛**：删除两套 UI bridge、仅转发的 barrel 与设置组包装层；移除只控制展开而不改变实际模型的外部 API 开关；浮层直接读取 provider、推理与速度偏好所有者；工具批次校验与逐轮能力计划从流式循环独立 | 五项双栈债务仍为 0；orphan/state-ownership 仍为 0/0；93 个 data attribute 选择器均有生产者 |
 | 2026-12-01 | **DOM 查找清零**：135 处 `getElementById` 统一改为 `ui/shellHosts.ts` 的 `shellHost()`（支持传入 Document / AuthRoot，按宿主缓存并复用已连接节点）；守卫新增 `dom-lookup: host-owner` 边界，唯一解析行标记后不计入基线 | `domLookups` 136 → 0（1 处 host-owner 边界） |
 | 2026-12-01 | **CSS 债务清零**：`themes.css` 作为调色板与 shadcn 桥接所有者从 hex / shadcnVarReads 指标排除；其余 276 处 shadcn 读取迁移到 `--ui-*`（新增 `--ui-bg-muted`）；9 处字面字号改字阶 token；守卫修正叠加 ID 误报（逗号选择器独立判断、忽略属性选择器值里的 `#`） | `hexColor` 31 → 0，`shadcnVarReads` 346 → 0，`stackedId` 2 → 0，`literalFontSize` 9 → 0，`idSelector` 74 → 59 |
 | 2026-12-01 | **删除 `src/legacy/`**：最后 21 个模块按领域归位——静态壳层宿主收进 `ui/shellHosts.ts`（单点 `getElementById`，替换 appShell/sidebar 的 9 处分散查找），转录宿主统一走 `ui/transcriptHost.ts`（新增 `transcriptShell` 供 React 认领前使用）；`greeting`、`keyboardLift`、`keyboardGeometry`、`scroll`、`scrollPill`、`sidebarChrome`、`sidebarResize`、`mainViewController`、`keyboardShortcuts`、`layoutStateMirror`、`modalA11y`、`detailSurface`、`artifactPreview`、`docPreview`、`cmdK`、`promptTemplates`、`share` 各自落到 `app/`、`composer/`、`chat/turn/`、`sidebar/`、`ui/`、`react/`、`cmdk/`、`prompts/`、`share/`；删除无引用的 `tokens.ts` 与只服务已不存在的 legacy 行的 KaTeX 重绘 | `legacyFiles` 21 → 0，`legacyImporters` 47 → 0，`legacyImports` 70 → 0，`domLookups` 144 → 136，`domHtmlWrites` 1 → 0 |
@@ -99,8 +100,8 @@ cat frontend/scripts/css-debt.baseline.json
 | 字面 hex 色 | 0 | 归零；`themes.css` 是调色板所有者，不计入 |
 | 字面 `border-radius` | 0 | 已归零 |
 | 叠加 ID 选择器 | 0 | 归零；守卫改为按逗号选择器独立判断，并忽略属性选择器值里的 `#` |
-| ID 选择器总数 | 59 | ratchet 保留：静态壳层宿主仍以 id 定位；迁移到 class / data 属性是后续设计工作 |
-| `@keyframes` 块 | 45 | 实时动效特性，不是可删除债务；未使用的仍直接失败 |
+| ID 选择器总数 | 58 | ratchet 保留：静态壳层宿主仍以 id 定位；迁移到 class / data 属性是后续设计工作 |
+| `@keyframes` 块 | 42 | 实时动效特性，不是可删除债务；未使用的仍直接失败 |
 | 字面 `font-size` | 0 | 归零：10/15/20/22px 与 `14px × scale` 全部走字号 token |
 | `shadcnVarReads` | 0 | 归零；`themes.css` 是 shadcn↔`--ui-*` 的桥接所有者，其余 270 处读取已迁移到 `--ui-*` |
 
