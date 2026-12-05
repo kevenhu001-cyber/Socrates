@@ -70,7 +70,10 @@ function MobileToolsMenu({
   more: boolean;
   onMore: () => void;
 }>) {
-  const mobileMediaRow = (action: 'photos' | 'upload' | 'camera' | 'wechatFiles') => {
+  const mobileMediaRow = (
+    action: 'photos' | 'upload' | 'camera' | 'wechatFiles',
+    tile = false,
+  ) => {
     const item = MOBILE_MEDIA_BY_ACTION.get(action);
     if (!item) return null;
     return (
@@ -79,20 +82,24 @@ function MobileToolsMenu({
         action={item.action}
         iconName={item.iconName}
         title={i18n(item.labelKey, item.label)}
+        tile={tile}
         onPick={onPick}
       />
     );
   };
   if (!more) {
     return (
-      <div className="composer-tools-mobile-items">
+      <div className="composer-tools-mobile-items composer-tools-main-items">
         <div
           className="composer-tools-group"
           role="group"
           aria-label={i18n('composer.tools.group.context', 'Add context')}
         >
-          {mobileMediaRow('photos')}
-          {mobileMediaRow('upload')}
+          <div className="composer-tools-media-grid">
+            {mobileMediaRow('camera', true)}
+            {mobileMediaRow('photos', true)}
+            {mobileMediaRow('upload', true)}
+          </div>
           <MobileToolRow
             action="libraryAttachment"
             iconName="document"
@@ -102,8 +109,9 @@ function MobileToolsMenu({
           />
         </div>
         <div className="composer-tools-group">
-          {mobileTool('createImage')}
           {mobileTool('webSearch')}
+          {mobileTool('createImage')}
+          {mobileTool('deepResearch')}
           <MobileToolRow
             action="projectChat"
             iconName="folder"
@@ -114,8 +122,6 @@ function MobileToolsMenu({
             )}
             onPick={onPick}
           />
-          {mobileTool('deepResearch')}
-          {mobileMediaRow('camera')}
           <MoreTools phone onMore={onMore} />
         </div>
       </div>

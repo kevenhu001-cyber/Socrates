@@ -55,11 +55,11 @@ test('theme selector follows the operating system and persists explicit modes', 
       retiredLobe: styles.getPropertyValue('--lobe-color-bg-layout').trim(),
     };
   });
-  // The supplied November reference uses near-black, with a neutral surface ramp.
-  expect(hex6(darkPalette.page)).toBe('#0e0e0e');
-  expect(hex6(darkPalette.sidebar)).toBe('#1a1a1a');
-  expect(hex6(darkPalette.raised)).toBe('#1f1f1f');
-  expect(hex6(darkPalette.surface)).toBe('#292929');
+  // The Socrates reading theme uses a soft neutral surface ramp.
+  expect(hex6(darkPalette.page)).toBe('#161616');
+  expect(hex6(darkPalette.sidebar)).toBe('#1c1c1c');
+  expect(hex6(darkPalette.raised)).toBe('#232323');
+  expect(hex6(darkPalette.surface)).toBe('#2d2d2d');
   // Retired compatibility families no longer publish a value.
   expect(darkPalette.retiredHslPage).toBe('');
   expect(darkPalette.retiredCg).toBe('');

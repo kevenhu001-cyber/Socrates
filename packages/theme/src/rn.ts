@@ -50,13 +50,13 @@ const darkHex: ThemePaletteHex = {
   },
   bg: {
     /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: L1 #0e0e0e → L2 #1a1a1a → L3 #1f1f1f → L4 #292929.
+     * surface ramp: L1 #161616 → L2 #1c1c1c → L3 #232323 → L4 #2d2d2d.
      * The canvas is a near-black, never pure #000. */
-    page: '#0e0e0e',
-    raised: '#1f1f1f',
-    overlay: '#292929',
+    page: '#161616',
+    raised: '#232323',
+    overlay: '#2d2d2d',
     hover: '#363636',
-    sunken: '#0e0e0e',
+    sunken: '#161616',
   },
   text: {
     primary: '#ededed',
@@ -141,24 +141,24 @@ export interface UiSurfaceHex {
 }
 
 const darkSurfaces: UiSurfaceHex = {
-  sidebar: '#1a1a1a',
-  bubble: '#183e76',
+  sidebar: '#1c1c1c',
+  bubble: '#262626',
   bubbleStrong: '#454545',
-  composer: '#292929',
+  composer: '#2d2d2d',
   composerBorder: '#2e2e2e',
   composerBorderCompact: '#2e2e2e',
-  control: '#2e2e2e',
-  controlCompact: '#2e2e2e',
-  surface: '#292929',
+  control: '#303030',
+  controlCompact: '#303030',
+  surface: '#2d2d2d',
   hoverGhost: 'rgba(255, 255, 255, 0.06)',
   chip: 'rgba(255, 255, 255, 0.06)',
-  avatar: '#2e2e2e',
+  avatar: '#303030',
   placeholder: '#999999',
 };
 
 const lightSurfaces: UiSurfaceHex = {
   sidebar: '#fafafa',
-  bubble: '#e3edff',
+  bubble: '#f2f2f2',
   bubbleStrong: '#e6e6e6',
   composer: '#ffffff',
   composerBorder: '#c9c9c9',
@@ -210,9 +210,9 @@ export function buildMappedPalette(mode: ThemeMode): MappedPalette {
     black: '#000000',
     scrollbar: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
     overlay: 'rgba(0,0,0,0.44)',
-    reasoningBg: isDark ? '#1a1a1a' : '#f2f2f2',
+    reasoningBg: isDark ? '#1c1c1c' : '#f2f2f2',
     reasoningFg: isDark ? '#a1a1a1' : '#4d4d4d',
-    codeBg: isDark ? '#1f1f1f' : '#ffffff',
+    codeBg: isDark ? '#232323' : '#ffffff',
     codeFg: isDark ? '#ededed' : '#171717',
     codeBorder: isDark ? '#2e2e2e' : '#eaeaea',
     toolCardBg: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)',

@@ -172,13 +172,19 @@ const GEIST_SURFACES = {
   ],
 };
 
-/* The November reference changes only the dark canvas of the neutral ramp.
- * Preserve the same consecutive-step and exact-palette checks. */
+/* Socrates' softer neutral surfaces preserve the consecutive-step contract. */
 const REFERENCE_SURFACES = {
   light: GEIST_SURFACES.light,
-  dark: GEIST_SURFACES.dark.map((entry) =>
-    entry.step === 'background-200' ? { ...entry, value: '#0e0e0e' } : entry,
-  ),
+  dark: GEIST_SURFACES.dark.map((entry) => {
+    const readingRamp = {
+      'background-200': '#161616',
+      'gray-100': '#1c1c1c',
+      'gray-200': '#232323',
+      'gray-300': '#2d2d2d',
+      'gray-400': '#303030',
+    };
+    return { ...entry, value: readingRamp[entry.step] ?? entry.value };
+  }),
 };
 
 /* Roles in the shared package that carry a ladder rung. The mapping is

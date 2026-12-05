@@ -170,7 +170,7 @@ test('primary, secondary, and readable muted text meet WCAG AA for normal text',
   }
 });
 
-test('the background ladder follows the white-paper and November reference canvas policies', () => {
+test('the background ladder follows the white-paper and Socrates charcoal canvas policies', () => {
   for (const mode of ['dark', 'light']) {
     const rungs = RUNGS[mode].map((rung) => sharedRungHex(mode, rung));
 
@@ -187,8 +187,8 @@ test('the background ladder follows the white-paper and November reference canva
     }
     const banded = mode === 'light' ? rungs.slice(1) : rungs;
     assert.equal(new Set(banded).size, mode === 'light' ? 3 : 4, `${mode} unique surface count`);
-    // The measured November near-black canvas retains the neutral ladder.
-    if (mode === 'dark') assert.equal(rungs[0], '#0e0e0e', 'dark canvas matches the reference');
+    // The softer charcoal canvas retains the neutral ladder.
+    if (mode === 'dark') assert.equal(rungs[0], '#161616', 'dark canvas matches the reading palette');
     assert.ok(
       !rungs.slice(mode === 'dark' ? 1 : 0).includes('#000000'),
       `${mode} raised rungs must not use pure black`,

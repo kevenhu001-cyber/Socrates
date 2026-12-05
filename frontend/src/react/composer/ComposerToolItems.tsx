@@ -50,6 +50,7 @@ export function MobileToolRow({
   subtitle,
   active,
   isToggle,
+  tile = false,
   onPick,
 }: {
   action: ComposerToolsAction;
@@ -58,6 +59,7 @@ export function MobileToolRow({
   subtitle?: string;
   active?: boolean;
   isToggle?: boolean;
+  tile?: boolean;
   onPick: (action: ComposerToolsAction) => void;
 }) {
   return (
@@ -65,7 +67,7 @@ export function MobileToolRow({
       type="button"
       variant="surface"
       size="surface"
-      className={`composer-tools-item composer-tools-row-item${active ? ' is-active' : ''}`}
+      className={`composer-tools-item composer-tools-row-item${tile ? ' composer-tools-media-tile' : ''}${active ? ' is-active' : ''}`}
       role={isToggle ? 'menuitemcheckbox' : 'menuitem'}
       data-composer-action={action}
       aria-label={title}

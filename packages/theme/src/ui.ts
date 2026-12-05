@@ -79,8 +79,8 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     hairlineFocus: 'rgba(0, 0, 0, 0.28)',
   },
   dark: {
-    canvas: '#0e0e0e',
-    card: '#1f1f1f',
+    canvas: '#161616',
+    card: '#232323',
     fill: 'rgba(255, 255, 255, 0.06)',
     fillHover: 'rgba(255, 255, 255, 0.10)',
     fillPressed: 'rgba(255, 255, 255, 0.14)',
@@ -95,7 +95,7 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     onAction: '#ffffff',
     copy: '#d6d6d6',
     subtle: '#141414',
-    surface: '#1a1a1a',
+    surface: '#1c1c1c',
     hairlineFocus: 'rgba(255, 255, 255, 0.32)',
   },
 };

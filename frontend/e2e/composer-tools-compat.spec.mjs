@@ -33,14 +33,16 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await expect(mobileActions).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(desktopActions).toHaveCount(0);
-  await expect(mobileActions).toHaveCount(6);
+  await expect(mobileActions).toHaveCount(8);
   expect(await actionKeys(mobileActions)).toEqual([
+    'camera',
     'photos',
     'upload',
-    'camera',
+    'libraryAttachment',
     'webSearch',
     'createImage',
     'deepResearch',
+    'projectChat',
   ]);
   const trigger = page.locator('#composerToolsBtn');
   await trigger.click();
@@ -277,9 +279,21 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   expect(Math.abs(sheetBox.x - frame.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(sheetBox.width - frame.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(frame.y - sheetBox.y - sheetBox.height - 4)).toBeLessThanOrEqual(1);
-  await expect(menu.locator('.composer-tools-tiles, .composer-tools-sheet-handle')).toHaveCount(0);
+  const media = menu.locator('.composer-tools-media-grid');
+  await expect(media.locator('.composer-tools-media-tile')).toHaveCount(3);
+  const mediaBoxes = await media.locator('.composer-tools-media-tile').evaluateAll((items) =>
+    items.map((item) => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+  expect(mediaBoxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(true);
+  expect(mediaBoxes[0].y).toBeCloseTo(mediaBoxes[2].y, 0);
+  expect(Math.abs(mediaBoxes[0].width - mediaBoxes[2].width)).toBeLessThanOrEqual(1);
+  expect(mediaBoxes[0].x).toBeLessThan(mediaBoxes[1].x);
+  expect(mediaBoxes[1].x).toBeLessThan(mediaBoxes[2].x);
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
-  await expect(photos).toHaveCSS('min-height', '40px');
+  await expect(photos).toHaveAccessibleName(/photos/i);
   expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.53 + 1);
   await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeVisible();
   await expect(page.locator('.composer-tools-backdrop')).toHaveCSS(
