@@ -6,7 +6,8 @@ import type { SessionListDto } from '@socrates/contracts';
  */
 import { resetDomains, sessionStore } from '../store/index.ts';
 import { serverCache } from './serverCache.ts';
-import { saveState, rememberDeletedSession, forgetDeletedSession } from './saveState.ts';
+import { rememberDeletedSession, forgetDeletedSession } from './saveState.ts';
+import { drainSessionSaves } from './persistence.ts';
 import {
   getVisibleSessions,
   getArchivedSessionsFrom,
@@ -53,7 +54,6 @@ function forgetSessionMistakes(id: string): void {
 interface RecentsWindow extends Window {
   renderRecents?: () => void;
   renderArchivedList?: () => void;
-  saveCurrentSession?: () => unknown;
 }
 
 /** The status a rejected request carries, or undefined for a thrown value. */
@@ -98,15 +98,6 @@ function _renderArchivedList(): void {
   } catch (e) {
     reportSwallow(e, 'session/recents._renderArchivedList');
   }
-}
-function _saveCurrentSession(): unknown {
-  try {
-    const win = window as RecentsWindow;
-    if (typeof win.saveCurrentSession === 'function') return win.saveCurrentSession();
-  } catch (e) {
-    reportSwallow(e, 'session/recents.saveCurrentSession');
-  }
-  return null;
 }
 function _currentUser(): { id?: string; tier?: string } | null {
   return (getCurrentUser() as { id?: string; tier?: string } | null) || null;
@@ -412,18 +403,16 @@ export async function actuallyDeleteSession(id: string, ev?: Event | null): Prom
   if (ev && ev.stopPropagation) ev.stopPropagation();
   if (ev && ev.preventDefault) ev.preventDefault();
   /* await any in-flight save before sending
-     the DELETE. Without this, a concurrent _saveCurrentSession()
+     the DELETE. Without this, a concurrent saveCurrentSession()
      POST could land on the server AFTER the DELETE has committed,
      and the upsert would silently re-insert the deleted row —
      the session "comes back to life". Drain the pipeline first
-     (including the saveState.saveDirty cascade), then register the tombstone
+     (including all queued conversations), then register the tombstone
      so no subsequent save can race with the delete. */
-  if (saveState.saveInFlight) {
-    try {
-      await saveState.saveInFlight;
-    } catch (e) {
-      reportSwallow(e, 'session/recents.deleteSession.drainInFlight');
-    }
+  try {
+    await drainSessionSaves();
+  } catch (e) {
+    reportSwallow(e, 'session/recents.deleteSession.drainInFlight');
   }
   exitSessionIfCurrent(id, 'session-deleted');
   /* Drop the session from the local cache immediately so the UI
@@ -437,7 +426,7 @@ export async function actuallyDeleteSession(id: string, ev?: Event | null): Prom
   /* P2 SWR — a deleted/archived session must not survive in the detail cache. */
   detailCache.invalidate(id);
   _renderRecents();
-  /* register this id with the doSave() tombstone
+  /* register this id with the save queue tombstone
      set BEFORE the network round-trip. Any POST that arrives during the
      request, or a later save cascade, sees the tombstone and cannot
      re-insert the deleted session. */
@@ -454,7 +443,7 @@ export async function actuallyDeleteSession(id: string, ev?: Event | null): Prom
          row is gone. From this point on, a streaming-callback
          POST that happens to carry this same id is no longer
          a "resurrection" risk (the row is genuinely deleted),
-         and the very next _saveCurrentSession() that creates a
+         and the very next saveCurrentSession() that creates a
          NEW session with a coincidentally-equivalent id would
          be falsely blocked. Lift the tombstone. */
         forgetDeletedSession(id);
@@ -528,12 +517,10 @@ export async function archiveSession(id: string, ev?: Event | null): Promise<voi
   if (!_currentUser()) return;
   if (ev && ev.stopPropagation) ev.stopPropagation();
   if (ev && ev.preventDefault) ev.preventDefault();
-  if (saveState.saveInFlight) {
-    try {
-      await saveState.saveInFlight;
-    } catch (e) {
-      reportSwallow(e, 'session/recents.archiveSession.drainInFlight');
-    }
+  try {
+    await drainSessionSaves();
+  } catch (e) {
+    reportSwallow(e, 'session/recents.archiveSession.drainInFlight');
   }
   exitSessionIfCurrent(id, 'archived-session');
   const stamp = Date.now();

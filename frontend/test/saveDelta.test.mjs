@@ -2,7 +2,7 @@
  *
  * Pure logic, no DOM globals: session/saveDelta.js was extracted from
  * persistence.js precisely so this is testable (same pattern as
- * session/beacon.js). The properties pinned here are the ones that
+ * session/sessionMessagePayload.ts). The properties pinned here are the ones that
  * would silently corrupt a conversation if they broke:
  *   - an unchanged message is never re-sent
  *   - an edited message IS re-sent even at identical length

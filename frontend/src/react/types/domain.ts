@@ -104,6 +104,8 @@ export interface ChatMessage extends Omit<
 > {
   clientId?: string;
   id?: string;
+  /** Database UUID retained independently of the transcript client identity. */
+  serverId?: string | null;
   role?: 'user' | 'assistant' | 'system' | string;
   rawText?: string;
   html?: string | null;
@@ -179,6 +181,7 @@ export interface ChatMessage extends Omit<
     variants: ReadonlyArray<{
       clientId?: string;
       id?: string;
+      serverId?: string | null;
       role?: string;
       rawText?: string;
       html?: string | null;
@@ -187,6 +190,9 @@ export interface ChatMessage extends Omit<
       toolCalls?: ReadonlyArray<unknown>;
       turnRuntime?: unknown;
       reasoningContent?: string | null;
+      reasoningDurationSec?: ChatMessage['reasoningDurationSec'];
+      modelInfo?: ChatMessage['modelInfo'];
+      summary?: ChatMessage['summary'];
       followingMessages?: ReadonlyArray<ChatMessage>;
     }>;
   } | null;

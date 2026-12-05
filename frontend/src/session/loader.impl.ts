@@ -57,20 +57,16 @@ import { flushDeferredSessionSave, seedSyncedMessages } from './persistence.ts';
 import { toggleShareBtn } from '../share/share.ts';
 import { activateMainView } from '../sidebar/mainViewController.ts';
 import { setActiveDestination } from '../sidebar/navigation.store';
-import {
-  clearComposer,
-  getComposerExtensionToken,
-  getComposerMarkdown,
-} from '../composer/controller.ts';
+import { getComposerExtensionToken, getComposerMarkdown } from '../composer/controller.ts';
 import { attachments } from '../attachments/index.ts';
 import { closeSidebarOnMobile } from '../sidebar/sidebar.service.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import type { ExamQuestion } from '../exam/types.ts';
-import { clearActiveTemplate } from '../chat/templateSlash.ts';
 import { renderRecents } from './recentsView';
 import { t } from '../i18n/index.ts';
 import { preloadMessageItem } from '../react/message-list/messageItemLoader';
 import { hasPendingSessionLoadIntent } from './loadIntent';
+import { resetSessionTransients, loadSession as requestSessionLoad } from './loader.ts';
 
 export { reattachPendingTurn };
 
@@ -137,14 +133,6 @@ function _renderRecents(): void {
     reportSwallow(e, 'session/loader._renderRecents');
   }
 }
-function _clearActiveTemplate(): void {
-  try {
-    clearActiveTemplate();
-  } catch (e) {
-    reportSwallow(e, 'session/loader._clearActiveTemplate');
-  }
-}
-
 function restoredExamQuestions(session: LoadedSession): ExamQuestion[] {
   const questions =
     session.examData && Array.isArray(session.examData.questions) ? session.examData.questions : [];
@@ -171,7 +159,6 @@ function buildRestoredExamState(session: LoadedSession, questions: ExamQuestion[
 }
 
 function restoreExamState(session: LoadedSession, questions: ExamQuestion[]): void {
-  dispatchSession({ type: 'session/set', key: 'currentSessionId', value: session.id });
   dispatchUi({ type: 'ui/set', key: '_examInView', value: true });
   dispatchExam({ type: 'exam/patch', patch: buildRestoredExamState(session, questions) });
   try {
@@ -181,10 +168,7 @@ function restoreExamState(session: LoadedSession, questions: ExamQuestion[]): vo
   }
 }
 
-export async function loadExamSession(
-  session: LoadedSession,
-  beforeCommit: () => boolean = () => true,
-): Promise<void> {
+async function loadExamSession(session: LoadedSession, beforeCommit: () => boolean): Promise<void> {
   const { mountExamView } = await import('../react/exam/mount.tsx');
   if (!beforeCommit()) return;
   mountExamView();
@@ -197,57 +181,6 @@ export async function loadExamSession(
   const scroller = shellHost('scrollContainer') || shellHost('msgScroll');
   if (scroller) scroller.scrollTop = 0;
 }
-/* F2c — clear every cross-round transient so a previous session's
-   web-search cache, call metadata, composer draft, plan fields, or
-   pending-chat payload cannot leak into the next one. Called from
-   loadSession() (server-driven switch) and startSession() (user
-   clicks Begin with a new topic). */
-export function resetSessionTransients(): void {
-  dispatchPatches({
-    search: {
-      searchContext: null,
-      searchResults: [],
-      searchContextAt: 0,
-      searchContextCount: 0,
-      searchContextQuery: null,
-      searchContextError: null,
-    },
-    call: { lastCallSource: null, lastCallError: null },
-    session: { sessionTitle: null },
-  });
-  try {
-    clearComposer('chat');
-  } catch (e) {
-    reportSwallow(e, 'session/loader.resetSessionTransients');
-  }
-  try {
-    if (turnState.pendingChatContent !== undefined) turnState.pendingChatContent = null;
-  } catch (e) {
-    reportSwallow(e, 'session/loader.resetSessionTransients~3');
-  }
-  try {
-    if (turnState.pendingAttachments !== undefined) turnState.pendingAttachments = null;
-  } catch (e) {
-    reportSwallow(e, 'session/loader.resetSessionTransients~4');
-  }
-  /* F2a-ext — clear the active template so a slash-command template
-     (/quiz, /summarize, etc.) from the previous session doesn't
-     inject its systemPrompt into the new session's LLM call via
-     injectTemplateSystemPrompt (app entrypoint:3910). The template is a
-     user-level tool, not a session-scoped state; resetting it on
-     session switch prevents the #1 cross-session context leak. */
-  try {
-    _clearActiveTemplate();
-  } catch (e) {
-    reportSwallow(e, 'session/loader.resetSessionTransients~5');
-  }
-}
-
-export function setCurrentSessionId(id: string | null, silent?: boolean): void {
-  dispatchSession({ type: 'session/set', key: 'currentSessionId', value: id });
-  if (!silent) publishReactChatRuntime({ type: 'state-synced', reason: 'session-id-changed' });
-}
-
 function syncRestoredTutorPlan(): void {
   const nodes = kbStore.getState().kbNodes;
   if (_appMode() === 'chat' || !nodes || !nodes.length) return;
@@ -292,7 +225,7 @@ function revalidateCachedSession(
         hasPendingSessionLoadIntent() ||
         turnState.turnUi.inProgress ||
         turnState.activeChatCtl ||
-        saveState.saveDirty ||
+        saveState.pendingSnapshots.size > 0 ||
         saveState.saveInFlight
       )
         return;
@@ -315,7 +248,7 @@ function revalidateCachedSession(
       ) {
         // The fresh response is already cached. A second network request
         // would prolong the transition and could reset a newly entered draft.
-        void loadSession(id);
+        void requestSessionLoad(id);
       }
     })
     .catch(function () {
@@ -340,8 +273,7 @@ function evictMissingSession(id: string): void {
 function shouldResetMissingSessionView(id: string): boolean {
   const currentId = sessionStore.getState().currentSessionId;
   const isUrlMatch =
-    typeof location !== 'undefined' &&
-    location.search.indexOf('chat=' + encodeURIComponent(id)) >= 0;
+    typeof location !== 'undefined' && new URLSearchParams(location.search).get('chat') === id;
   return currentId === id || !currentId || isUrlMatch;
 }
 
@@ -365,10 +297,9 @@ function resetMissingSessionView(): void {
     endHistoryPaging();
     resetTranscriptHost();
     dispatchPatches({
-      session: { currentSessionId: null, topic: '', phase: 'topic' },
+      session: { currentSessionId: null, topic: '', phase: 'topic', messages: [] },
       kb: { kbNodes: [] },
     });
-    dispatchSession({ type: 'session/replace-messages', payload: [] });
     publishReactChatRuntime({ type: 'state-synced', reason: 'session-not-found' });
     activateMainView('topicSetup', document);
   } catch (error) {
@@ -388,19 +319,8 @@ function handleSessionLoadFailure(
   id: string,
   error: unknown,
   abortController: AbortController,
-  historyRebuildStarted: boolean,
-  previousMessages: SessionSnapshot['messages'] | null,
 ): void {
   if (abortController.signal.aborted || saveState.loadSessionId !== id) return;
-  if (historyRebuildStarted && previousMessages) {
-    try {
-      dispatchSession({ type: 'session/replace-messages', payload: previousMessages });
-      publishReactChatRuntime({ type: 'state-synced', reason: 'session-load-failed' });
-    } catch (e) {
-      reportSwallow(e, 'session/loader.handleSessionLoadFailure.restore');
-    }
-  }
-
   const status =
     error && typeof (error as { status?: unknown }).status === 'number'
       ? (error as { status: number }).status
@@ -423,17 +343,11 @@ function handleSessionLoadFailure(
   );
 }
 
-interface SessionLoadRecovery {
-  previousMessages: SessionSnapshot['messages'] | null;
-  historyRebuildStarted: boolean;
-}
-
 function beginSessionLoad(id: string): AbortController {
   /* A just-finished turn may have parked its save for the next paint; post
      it while its session is still current, before the load drops queued saves. */
   flushDeferredSessionSave();
   saveState.loadingSession = true;
-  saveState.saveDirty = false;
   /* A save for the session being left may still be in flight. Keep its
      captured payload so drainSaveQueue can post it after this load starts. */
 
@@ -512,11 +426,11 @@ function refreshLoadedSessionProject(session: LoadedSession): void {
   }
 }
 
-function hydrateSessionFields(session: LoadedSession): void {
+function hydrateSessionFields(session: LoadedSession, messages: SessionSnapshot['messages']): void {
   /* Clear previous-session transients before restoring this session's title. */
   resetSessionTransients();
   dispatchPatches({
-    session: buildSessionFields(session),
+    session: { ...buildSessionFields(session), currentSessionId: session.id, messages },
     kb: {
       kbNodes: session.kbNodes || [],
       currentNode: session.currentNode || 0,
@@ -538,22 +452,15 @@ function hydrateSessionFields(session: LoadedSession): void {
 function restoreLoadedChat(
   session: LoadedSession,
   controller: AbortController,
-  recovery: SessionLoadRecovery,
+  restoredMessages: SessionSnapshot['messages'],
 ): void {
   activateMainView('chatView', document);
   setActiveDestination(null);
-  recovery.previousMessages = sessionStore.getState().messages.slice();
-  recovery.historyRebuildStarted = true;
-  resetTranscriptHost();
-
-  const restoredMessages = (session.messages || []).map(restoreSessionMessage);
-  /* R7 phase 2 — open the paging walk before the rows publish, so the list's
-     first render already knows whether older pages exist. */
-  beginHistoryPaging(session.id, session);
-  dispatchSession({ type: 'session/replace-messages', payload: restoredMessages });
   seedSyncedMessages(session.id, restoredMessages);
   restoreLocalAssistantFallback(session, olderRowCount(session));
   const restorePartialFallback = (): void => {
+    if (controller.signal.aborted || sessionStore.getState().currentSessionId !== session.id)
+      return;
     try {
       restoreInterruptedResponse(session);
     } catch (error) {
@@ -561,13 +468,14 @@ function restoreLoadedChat(
     }
   };
 
-  /* Set the id only after replacing messages so saves cannot pair a new id
-     with the previous transcript during the session switch. */
-  setCurrentSessionId(session.id, true);
   pushChatIdToURL(session.id);
   toggleShareBtn();
   try {
-    void reattachPendingTurn(session.id, restorePartialFallback);
+    void reattachPendingTurn(session.id, restorePartialFallback).catch((error) => {
+      if (controller.signal.aborted) return;
+      reportSwallow(error, 'session/loader.reattachPendingTurn');
+      restorePartialFallback();
+    });
   } catch (error) {
     reportSwallow(error, 'session/loader.loadSession~6');
   }
@@ -594,7 +502,6 @@ export async function loadSession(id: string): Promise<void> {
 
   const controller = beginSessionLoad(id);
   const cachedDetail = detailCache.lookup(id);
-  const recovery: SessionLoadRecovery = { previousMessages: null, historyRebuildStarted: false };
   try {
     const session = await fetchSessionSnapshot(id, controller, cachedDetail);
     if (!session) return;
@@ -609,7 +516,7 @@ export async function loadSession(id: string): Promise<void> {
     if (session.kind === 'exam' && session.examData) {
       await loadExamSession(session, () => {
         if (!isCurrent()) return false;
-        hydrateSessionFields(session);
+        hydrateSessionFields(session, []);
         endHistoryPaging();
         return true;
       });
@@ -620,17 +527,14 @@ export async function loadSession(id: string): Promise<void> {
     // are ready. A newer click can supersede this await as well as the fetch.
     await preloadMessageItem();
     if (!isCurrent()) return;
-    hydrateSessionFields(session);
-    restoreLoadedChat(session, controller, recovery);
+    const restoredMessages = (session.messages || []).map(restoreSessionMessage);
+    resetTranscriptHost();
+    beginHistoryPaging(session.id, session);
+    hydrateSessionFields(session, restoredMessages);
+    restoreLoadedChat(session, controller, restoredMessages);
     revalidateCachedSession(id, session, cachedDetail, controller);
   } catch (error) {
-    handleSessionLoadFailure(
-      id,
-      error,
-      controller,
-      recovery.historyRebuildStarted,
-      recovery.previousMessages,
-    );
+    handleSessionLoadFailure(id, error, controller);
   } finally {
     if (saveState.loadAbortCtl === controller) saveState.loadingSession = false;
   }

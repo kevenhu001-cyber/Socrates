@@ -110,3 +110,46 @@ test('switchMessageBranch switches between versions and restores corresponding s
   assert.equal(msgsV2[0].branchInfo.currentIndex, 1);
   assert.equal(msgsV2[1].clientId, 'a1-v2');
 });
+
+test('variant switching keeps its own answer metadata and database identity', () => {
+  dispatchSession({
+    type: 'session/replace-messages',
+    payload: [
+      {
+        clientId: 'a-new',
+        serverId: 'db-new',
+        role: 'assistant',
+        rawText: 'new answer',
+        modelInfo: { model: 'new-model' },
+        reasoningDurationSec: 42,
+        summary: 'new summary',
+        branchInfo: {
+          currentIndex: 1,
+          variants: [
+            {
+              clientId: 'a-old',
+              serverId: 'db-old',
+              role: 'assistant',
+              rawText: 'old answer',
+              modelInfo: { model: 'old-model' },
+              reasoningDurationSec: 5,
+              summary: 'old summary',
+            },
+            { clientId: 'a-new', role: 'assistant', rawText: 'new answer' },
+          ],
+        },
+      },
+    ],
+  });
+  assert.equal(switchMessageBranch('a-new', 0), true);
+  let current = sessionStore.getState().messages[0];
+  assert.equal(current.serverId, 'db-old');
+  assert.equal(current.modelInfo.model, 'old-model');
+  assert.equal(current.reasoningDurationSec, 5);
+  assert.equal(current.summary, 'old summary');
+  assert.equal(switchMessageBranch('a-old', 1), true);
+  current = sessionStore.getState().messages[0];
+  assert.equal(current.serverId, 'db-new');
+  assert.equal(current.modelInfo.model, 'new-model');
+  assert.equal(current.reasoningDurationSec, 42);
+});

@@ -7,9 +7,9 @@ import { readCsrfCookie } from '../util/api/csrfCookie.ts';
  * patches its own row and asks for a throttled reconcile. See
  * session/recentsReconcile.ts.
  */
-import type { TurnRuntime } from '@socrates/contracts';
 import { dispatchSession, kbStore, sessionStore } from '../store/index.ts';
 import { isIncognitoOn } from '../app/lifecycle/incognitoState.ts';
+import { buildSessionPostMessages, type SessionPostMessage } from './sessionMessagePayload.ts';
 import { saveState, deletedSessionGuard } from './saveState.ts';
 import { generateId } from '../util/ids.ts';
 import { pushChatIdToURL } from './store.ts';
@@ -35,21 +35,6 @@ import { appMode } from '../config/providers.ts';
 import { t } from '../i18n/index.ts';
 import { renderRecents } from './recentsView';
 import { reportSwallow } from '../util/reportSwallow.ts';
-
-/** A message row in the save payload (html/rawText both travel). */
-export interface SessionPostMessage extends MessageLike {
-  clientId: string | null;
-  role: string;
-  html: string | null | undefined;
-  rawText: string | null;
-  type: string | null;
-  reasoningContent: string | null;
-  reasoningDurationSec: number | null;
-  summary: unknown;
-  turnRuntime?: TurnRuntime | null;
-  attachments: unknown[];
-  toolCalls: unknown[];
-}
 
 /** The full POST /api/sessions body captured from the store. */
 export interface SessionPostPayload {
@@ -168,14 +153,12 @@ function commitAcknowledgedSave(
     detailCache.foldSave(capturedSessionId, response, sentMessages as MessageLike[]);
   }
 
-  /* If the user deleted this draft while POST was in flight, only rewrite a
-     pending snapshot; the tombstone still prevents state adoption below. */
-  if (
-    response?.id &&
-    response.id !== originalSessionId &&
-    saveState.pendingSnapshot?.id === originalSessionId
-  ) {
-    saveState.pendingSnapshot.id = response.id;
+  if (response?.id && response.id !== originalSessionId) {
+    const pending = saveState.pendingSnapshots.get(originalSessionId);
+    if (pending) {
+      saveState.pendingSnapshots.delete(originalSessionId);
+      saveState.pendingSnapshots.set(response.id, { ...pending, id: response.id });
+    }
   }
 }
 
@@ -232,6 +215,7 @@ function _appMode(): string {
    reset (saveSessionBeforeReset), and page teardown (the unload beacon). */
 interface DeferredFinishSave {
   sessionId: string;
+  ownerRevision: number;
   cancel: () => void;
 }
 
@@ -246,7 +230,11 @@ export function flushDeferredSessionSave(): void {
   if (!pending) return;
   _deferredFinishSave = null;
   pending.cancel();
-  saveCurrentSession();
+  if (
+    pending.sessionId === sessionStore.getState().currentSessionId &&
+    pending.ownerRevision === saveState.ownerRevision
+  )
+    saveCurrentSession();
 }
 
 /** Save the current session once the next frame has painted. */
@@ -276,6 +264,7 @@ export function saveCurrentSessionAfterPaint(): void {
   });
   _deferredFinishSave = {
     sessionId,
+    ownerRevision: saveState.ownerRevision,
     cancel: () => {
       if (frame) window.cancelAnimationFrame(frame);
       if (timer !== null) clearTimeout(timer);
@@ -284,165 +273,60 @@ export function saveCurrentSessionAfterPaint(): void {
   };
 }
 
-export function saveCurrentSession(): Promise<unknown> | null {
-  /* incognito ("无痕对话") sessions are never
-     persisted. Entering incognito first saves any prior real session
-     (toggleIncognito calls resetApp before flipping this flag), so
-     bailing here only blocks the temporary conversation itself. */
-  if (isIncognitoOn()) return null;
-  if (!sessionStore.getState().topic) return null;
-  if (!getCurrentUser()) return null; /* not signed in; do nothing */
-  /* discard saves during session loading. The
-     loadSession function is in the middle of rebuilding state and
-     any intercepted save would capture mismatched sessionId vs
-     messages, causing "会话串台" (context cross-contamination). */
-  if (saveState.loadingSession) return null;
-  /* If a save is already running, mark dirty and let it coalesce.
-     capture the changed state NOW, while the session that
-     changed is still current, and let the queue post that payload verbatim.
-     The old cascade ended in doSave(), which re-captured from live state; that
-     only worked because loadSession() had to fully drain the pipeline before
-     replacing the messages. With the drain gone (a session switch must not
-     wait on the network) a drain-time re-capture would read the NEW session
-     and post it under the OLD id.
-     Every dirty call re-captures so no intermediate change is dropped; the
-     slot keeps the newest complete capture, which subsumes the older ones. */
-  if (saveState.saveInFlight) {
-    try {
-      saveState.pendingSnapshot = captureSessionPayload();
-    } catch {
-      saveState.pendingSnapshot = null;
-    }
-    saveState.saveDirty = true;
-    return saveState.saveInFlight; /* return the existing in-flight promise */
+/** Capture exactly once, while the session still owns its messages. */
+function captureForSave(): SessionPostPayload | null {
+  const session = sessionStore.getState();
+  if (isIncognitoOn() || !session.topic || !getCurrentUser() || saveState.loadingSession)
+    return null;
+  if (deletedSessionGuard.has(session.currentSessionId)) return null;
+  const payload = captureSessionPayload();
+  // Mint the ID before another capture can occur, even with a different
+  // conversation's POST in flight.
+  if (!session.currentSessionId) {
+    dispatchSession({ type: 'session/set', key: 'currentSessionId', value: payload.id });
+    toggleShareBtn();
   }
-  saveState.saveDirty = false;
-  saveState.pendingSnapshot = null;
-  doSave();
-  /* doSave() sets saveState.saveInFlight to the fetch+then promise, or leaves
-     it as-is if early-exit guards (deleted session guard, empty topic)
-     fired. Return it for callers that want to await completion. */
-  return saveState.saveInFlight;
+  generateSessionTitle();
+  payload.title = sessionStore.getState().sessionTitle || payload.title;
+  archiveMistakesFor(payload);
+  markCmdKIndexDirty();
+  return payload;
 }
 
-/* New-session path: persist the current conversation without blocking the
-   UI on an in-flight save. When a POST is already running, the state is
-   snapshotted now (before the caller resets it) and sent right after the
-   running request settles, so the reset never waits on the network.
+function enqueueCurrentSave(): boolean {
+  const payload = captureForSave();
+  if (!payload) return false;
+  saveState.pendingSnapshots.set(payload.id, payload);
+  return true;
+}
 
-   when nothing is in flight this used to call
-   saveCurrentSession() inline, which ran captureSessionPayload +
-   payloadSignature + the 1 MB JSON.stringify + fetch() all inside the
-   new-chat click handler. On a long session that put ~70 ms of work and
-   a large allocation burst into the very frame the user is waiting on
-   (INP ≈ 120 ms, one 106 ms long task).
+export function saveCurrentSession(): Promise<unknown> | null {
+  if (!enqueueCurrentSave()) return null;
+  return startNextSave();
+}
 
-   The payload must still be CAPTURED synchronously: the caller resets
-   state on the next line, and a deferred capture would find an empty
-   conversation. So capture now, and defer only the post — the stringify,
-   the signature and the network call move to the next macrotask, after
-   the reset has been painted. */
+/** Capture before resetting the transcript; defer only the network work.
+ * Store the capture immediately so an older timer cannot overwrite a
+ * newer save and pagehide can see all pending conversations. */
 export function saveSessionBeforeReset(): Promise<unknown> | null {
-  /* A finished turn's save may still be parked for the next paint. */
   flushDeferredSessionSave();
-  if (isIncognitoOn()) return null;
-  if (!sessionStore.getState().topic) return null;
-  if (!getCurrentUser()) return null;
-  if (saveState.loadingSession) return null;
-  const sid = sessionStore.getState().currentSessionId as string | null;
-  if (deletedSessionGuard.has(sid)) return null;
-  if (saveState.saveInFlight) {
-    saveState.pendingSnapshot = captureSessionPayload();
-    saveState.saveDirty = false;
-    return saveState.saveInFlight;
-  }
-  if (!saveState.saveDirty && _lastPosted.id === sid) {
-    const curMsgs = (sessionStore.getState().messages as unknown[]) || [];
-    const synced = _syncedFor(sid);
-    if (synced?.size === curMsgs.length) {
-      return null;
-    }
-  }
-  const snapshot = captureSessionPayload();
-  /* park the snapshot for one tick. The pagehide beacon in
-     installUnloadSave flushes it if the tab is torn down inside that window,
-     so deferring cannot cost the user a conversation. */
-  saveState.deferredSnapshot = snapshot;
-  return new Promise(function (resolve) {
-    setTimeout(function () {
-      if (saveState.deferredSnapshot === snapshot) saveState.deferredSnapshot = null;
-      /* Re-check under the deferred tick: the user may have switched
-         sessions or deleted this one in the frame we yielded for. */
-      if (deletedSessionGuard.has(snapshot.id)) {
-        resolve(null);
-        return;
-      }
-      if (saveState.saveInFlight) {
-        /* Something started a save while we yielded — hand the snapshot
-           to the coalescing queue instead of racing it. */
-        saveState.pendingSnapshot = snapshot;
-        saveState.saveDirty = false;
-        resolve(saveState.saveInFlight);
-        return;
-      }
-      resolve(postSession(snapshot));
+  if (!enqueueCurrentSave()) return null;
+  if (saveState.saveInFlight) return saveState.saveInFlight;
+  const ownerRevision = saveState.ownerRevision;
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(ownerRevision === saveState.ownerRevision ? startNextSave() : null);
     }, 0);
   });
 }
 
-function doSave(): void {
-  /* Guard against saving after state has been reset — the
-     saveState.saveDirty cascade in saveCurrentSession bypasses the
-     topic check after the first in-flight save finishes.
-     Without this guard, deleting a session while a save is
-     in-flight causes the queued doSave() to POST empty state
-     to the server, creating a ghost session. */
-  /* refuse to POST a session the user has
-     already deleted on this page. The check fires BEFORE the
-     topic guard (which is the original guard) because a
-     session whose topic was retained after delete (e.g. the
-     "give it back so the user can re-create it" UX I'd half-
-     designed at one point) would otherwise bypass the topic
-     check and silently re-insert the deleted row. */
-  const sid = sessionStore.getState().currentSessionId as string | null;
-  if (deletedSessionGuard.has(sid)) {
-    saveState.saveInFlight = null;
-    saveState.saveDirty = false;
-    return;
+/** Destructive session operations and sign-out must wait for every
+ * queued POST, not just the promise that happened to be in flight. */
+export async function drainSessionSaves(): Promise<void> {
+  flushDeferredSessionSave();
+  for (let pending = startNextSave(); pending; pending = startNextSave()) {
+    await pending;
   }
-  if (saveState.loadingSession) {
-    saveState.saveDirty = false;
-    return;
-  }
-  if (!sessionStore.getState().topic) return;
-  const payload = captureSessionPayload();
-  const sessionId = payload.id;
-  /* sync the namespace mirror too. Without this,
-     a second saveCurrentSession in the same tick reads
-     current session ID (still null because line 1228
-     only fires after the server responds), regenerates a new id,
-     and the server creates a SECOND session record — the user
-     sees the same chat appear twice in Recents. The two fields
-     have to stay in lock-step synchronously, not just on the
-     async POST response. */
-  dispatchSession({ type: 'session/set', key: 'currentSessionId', value: sessionId });
-  toggleShareBtn();
-  /* Kick off AI title generation based on the user's first input. */
-  generateSessionTitle();
-  payload.title = (sessionStore.getState().sessionTitle as string) || payload.title;
-  /* RN-14: mirror this session's mistakes for the cross-session book. */
-  archiveMistakesFor(payload);
-  /* Mark Cmd-K search index dirty instead of rebuilding during interaction. */
-  markCmdKIndexDirty();
-  /* Fire-and-forget write to server. The local SERVER_SESSIONS cache is
-     refreshed on next renderRecents; we don't block the UI on the roundtrip.
-     P0.0 — adopt the server's canonical session id when it differs
-     from what we sent. Pre-UUID fix the client generated identifiers
-     like "mq61wc16-ayb8j6" and the server swapped in a fresh UUID
-     before inserting. Without this adoption step, every subsequent
-     save kept sending the original (rejected) id, breaking the upsert
-     and producing duplicate rows. */
-  postSession(payload);
 }
 
 function archiveMistakesFor(payload: SessionPostPayload): void {
@@ -475,35 +359,7 @@ function captureSessionPayload(): SessionPostPayload {
      reply, and it churns needless writes. Filtering streaming
      placeholders here is the root fix; they are only persisted after
      finish() flips type to "assistant". */
-  const messages: SessionPostMessage[] = (sessionStore.getState().messages as SessionPostMessage[])
-    .filter(function (m) {
-      return m.type !== 'streaming';
-    })
-    .map(function (m) {
-      return {
-        clientId: m.clientId || null,
-        role: m.role,
-        html: m.html,
-        rawText: m.rawText || null,
-        type: m.type || null,
-        reasoningContent: m.reasoningContent || null,
-        reasoningDurationSec: m.reasoningDurationSec || null,
-        summary: m.summary || null,
-        // Transcript ingress validates this snapshot. The save endpoint
-        // validates it again before writing to storage.
-        turnRuntime: m.turnRuntime ?? null,
-        /* round-trip the inlined image dataUrl /
-         * parsed text body so reloads restore thumbnails without a
-         * re-upload. The server caps to 20 in sessions.js; we
-         * trim here too to keep payloads small. */
-        attachments: Array.isArray(m.attachments) ? m.attachments.slice(0, 20) : [],
-        /* persist tool-call cards (including artifact
-         * image IDs) so session reload re-renders the cards and their
-         * images. Without this, toolCalls are silently dropped at save
-         * time and never restored on reload. */
-        toolCalls: Array.isArray(m.toolCalls) ? m.toolCalls.slice(0, 20) : [],
-      };
-    });
+  const messages = buildSessionPostMessages(sessionStore.getState().messages);
   const sessionId = (sessionStore.getState().currentSessionId as string) || generateId();
   const payload: SessionPostPayload = {
     id: sessionId,
@@ -536,17 +392,13 @@ function captureSessionPayload(): SessionPostPayload {
   return payload;
 }
 
-/* the 2026-09-27 profile caught two content-identical
- * POST /api/sessions firing at the end of a single streamed turn: several
- * saveCurrentSession() call sites run in the same tick, and the
- * saveState.saveDirty cascade re-runs doSave() after the first POST settles,
- * capturing byte-identical state. Each POST is the WHOLE session (O(N) in
- * message count, ~1 MB for a long chat) plus a PATCH + a 200-row list
- * refresh, so the duplicate doubles the write load for nothing. Remember the
- * signature of the last body we actually sent and skip a re-save that would
- * post the same bytes. Any real change (new message, edited html, retitled
- * session) moves the signature and posts normally. */
-const _lastPosted: { id: string | null; sig: string | null } = { id: null, sig: null };
+/** The last submitted signature suppresses content-identical saves.
+ * Failures clear it, and the account revision scopes it to its owner. */
+const _lastPosted: { id: string | null; sig: string | null; ownerRevision: number } = {
+  id: null,
+  sig: null,
+  ownerRevision: -1,
+};
 interface SessionSaveAttempt {
   sessionId: string;
   failure?: { error: unknown };
@@ -565,10 +417,15 @@ const saveAttempts = new WeakMap<Promise<unknown>, SessionSaveAttempt>();
  * path (commitSynced), so a failed save re-sends the same rows next time
  * instead of dropping them. */
 const _syncedBySession = new Map<string, Map<string, string>>();
+let syncedOwner = -1;
 const _SYNCED_SESSION_CAP = 8;
 const _fingerprints = createFingerprintCache();
 
 function _syncedFor(sessionId: string | null | undefined): Map<string, string> {
+  if (syncedOwner !== saveState.ownerRevision) {
+    _syncedBySession.clear();
+    syncedOwner = saveState.ownerRevision;
+  }
   const key = sessionId ?? '';
   let got = _syncedBySession.get(key);
   if (!got) {
@@ -626,65 +483,34 @@ function payloadSignature(payload: SessionPostPayload): string {
      * uses, so an unchanged message still costs one pointer compare. */
     parts += _fingerprints.of(msg || {}) + ';';
   }
-  /* the signature drives the "skip an identical
-     re-save" short-circuit, so ANY field whose change must reach the
-     server has to appear here. It previously covered only
-     title/phase/topic/message-shape/kbNodes.length/mistakes.length, which
-     meant the tutor state machine (teachingStage, currentNode, totalQ,
-     teachingPlan, boundariesHistory — all mutated every turn by
-     chat/sendPipeline.js) could change and the save would be silently
-     dropped. FNV-1a over the serialised state keeps this O(size of the
-     tutor state) rather than O(whole transcript). */
-  const tutorFingerprint = stateFingerprint;
-  return [
-    payload.title || '',
-    payload.phase || '',
-    payload.topic || '',
-    msgs.length,
-    parts,
-    Array.isArray(payload.kbNodes) ? payload.kbNodes.length : 0,
-    Array.isArray(payload.mistakes) ? payload.mistakes.length : 0,
-    payload.teachingStage || '',
-    payload.currentNode || '',
-    payload.totalQ || 0,
-    tutorFingerprint(payload.teachingPlan),
-    tutorFingerprint(payload.boundariesHistory),
-  ].join('#');
+  // All fields except the volatile timestamp and separately fingerprinted
+  // message rows must participate, including metadata-only tutor edits.
+  return parts + stateFingerprint({ ...payload, messages: undefined, updatedAt: undefined });
 }
 
-/* finish the queue once the in-flight save settles.
-   Posts the captured payload verbatim instead of re-capturing live state, so
-   this is safe to run while the user is already in a different session. The
-   doSave() fallback only runs when nothing was captured, and never during a
-   load: a live re-capture there would read the incoming conversation and post
-   it under the outgoing session's id. */
-function drainSaveQueue(): void {
-  saveState.saveInFlight = null;
-  const queued = saveState.pendingSnapshot;
-  saveState.pendingSnapshot = null;
-  if (queued && !deletedSessionGuard.has(queued.id as string)) {
-    /* The slot holds the newest complete capture of the changed session, so
-       posting it also discharges the dirty flag. */
-    saveState.saveDirty = false;
-    postSession(queued as SessionPostPayload);
-    return;
+/** A single writer, coalescing only within one conversation. */
+function startNextSave(): Promise<unknown> | null {
+  if (saveState.saveInFlight) return saveState.saveInFlight;
+  for (const [id, snapshot] of saveState.pendingSnapshots) {
+    saveState.pendingSnapshots.delete(id);
+    if (deletedSessionGuard.has(id)) continue;
+    const sig = payloadSignature(snapshot);
+    if (
+      _lastPosted.ownerRevision === saveState.ownerRevision &&
+      _lastPosted.id === id &&
+      _lastPosted.sig === sig
+    )
+      continue;
+    return postSession(snapshot, sig);
   }
-  if (saveState.saveDirty) {
-    saveState.saveDirty = false;
-    if (saveState.loadingSession) return;
-    doSave();
-  }
+  return null;
 }
 
-function postSession(payload: SessionPostPayload): Promise<unknown> {
+function postSession(payload: SessionPostPayload, sig: string): Promise<unknown> {
   const sessionId = payload.id;
-  /* skip a byte-identical re-save; still advance the queue so a
-     pending snapshot / dirty flag is not stranded. */
-  const sig = payloadSignature(payload);
-  if (sessionId === _lastPosted.id && sig === _lastPosted.sig) {
-    drainSaveQueue();
-    return Promise.resolve();
-  }
+  const ownerRevision = saveState.ownerRevision;
+  const stillOwned = () => ownerRevision === saveState.ownerRevision;
+  _lastPosted.ownerRevision = ownerRevision;
   _lastPosted.id = sessionId;
   _lastPosted.sig = sig;
   /* this used to be `detailCache.invalidate(sessionId)`.
@@ -710,10 +536,12 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
   const attempt: SessionSaveAttempt = { sessionId };
   const pendingSave = apiFetch<SaveResponse>('/api/sessions', { method: 'POST', body: body })
     .then(function (response) {
+      if (!stillOwned()) return;
       commitAcknowledgedSave(response, capturedSessionId, sessionId, sentMessages);
       publishAcknowledgedSave(response, payload, capturedSessionId, sessionId);
     })
     .catch(function (e) {
+      if (!stillOwned()) return;
       if (_lastPosted.id === sessionId && _lastPosted.sig === sig) {
         _lastPosted.id = null;
         _lastPosted.sig = null;
@@ -734,10 +562,10 @@ function postSession(payload: SessionPostPayload): Promise<unknown> {
       );
     })
     .then(function () {
-      /* Clear the in-flight flag BEFORE re-checking dirty so a queued save
-       picks up the latest state (and the just-adopted server id, if any)
-       instead of re-sending a stale id. */
-      drainSaveQueue();
+      if (stillOwned() && saveState.saveInFlight === pendingSave) {
+        saveState.saveInFlight = null;
+        startNextSave();
+      }
     });
   saveAttempts.set(pendingSave, attempt);
   saveState.saveInFlight = pendingSave;
@@ -754,22 +582,39 @@ export async function ensureSessionSavedBeforeStream(
 ): Promise<{ ok: boolean; error?: unknown }> {
   if (isIncognitoOn() || !getCurrentUser()) return { ok: true };
   if (!sessionId || !sessionStore.getState().topic) return { ok: true };
+  const ownerRevision = saveState.ownerRevision;
   const stillCurrent = () =>
+    ownerRevision === saveState.ownerRevision &&
     !isCancelled() &&
     !saveState.loadingSession &&
     sessionStore.getState().currentSessionId === sessionId &&
     !deletedSessionGuard.has(sessionId);
   let retried = false;
+  if (stillCurrent()) saveCurrentSession();
   while (stillCurrent()) {
     const activeSave = saveState.saveInFlight || saveCurrentSession();
-    if (!activeSave) return { ok: stillCurrent() && _lastPosted.id === sessionId };
+    if (!activeSave)
+      return {
+        ok:
+          stillCurrent() &&
+          _lastPosted.ownerRevision === saveState.ownerRevision &&
+          _lastPosted.id === sessionId,
+      };
     const attempt = saveAttempts.get(activeSave);
     await activeSave;
     if (!stillCurrent()) break;
     // The single writer can be finishing a different conversation. Its
     // acknowledgement says nothing about the session that will be streamed.
     if (attempt?.sessionId !== sessionId) continue;
-    if (!attempt.failure) return { ok: true };
+    if (!attempt.failure) {
+      if (
+        saveState.pendingSnapshots.has(sessionId) ||
+        (saveState.saveInFlight &&
+          saveAttempts.get(saveState.saveInFlight)?.sessionId === sessionId)
+      )
+        continue;
+      return { ok: true };
+    }
     if (retried) return { ok: false, error: attempt.failure.error };
     retried = true;
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -799,29 +644,33 @@ export function installUnloadSave(): void {
     /* a finished turn parked for the next paint is
        saved now; its POST then counts as in flight for the beacon below. */
     flushDeferredSessionSave();
-    /* a snapshot parked by saveSessionBeforeReset is the
-       authority here: the caller has already reset the live state, so the
-       store-based branch below would find an empty conversation. Flush the
-       parked snapshot first, then fall back to the live-state path. */
-    const deferred = saveState.deferredSnapshot;
-    if (deferred) {
-      _beaconPost(deferred as SessionPostPayload);
-      return;
+    if (!getCurrentUser() || isIncognitoOn()) return;
+    // Do not discard a queued conversation just because another one is
+    // currently visible. Delta it against that conversation's watermark.
+    const pending = [...saveState.pendingSnapshots.values()];
+    for (const snapshot of pending) {
+      if (deletedSessionGuard.has(snapshot.id)) continue;
+      _beaconPost(
+        buildDeltaPayload(snapshot, _syncedFor(snapshot.id), _fingerprints) as SessionPostPayload,
+      );
     }
-    /* Only fire if we have data worth saving and a save is pending. */
-    if (!saveState.saveInFlight || !sessionStore.getState().currentSessionId || !getCurrentUser())
+    // Same-session in-flight POST has already been handed to the network.
+    // If the visible session has a more recent edit, capture it only when
+    // it owns the store and no replacement load is underway.
+    const currentId = sessionStore.getState().currentSessionId;
+    if (
+      !saveState.saveInFlight ||
+      !currentId ||
+      saveState.loadingSession ||
+      deletedSessionGuard.has(currentId) ||
+      pending.some((snapshot) => snapshot.id === currentId)
+    )
       return;
-    /* pagehide must send the complete session fields and changed message rows.
-       A message-only beacon is parsed as a full save by the API and would
-       reset tutor progress, pinned state, and other session fields. */
     const snapshot = captureSessionPayload();
-    if (!snapshot.id || !snapshot.messages.length) return;
-    const payload = buildDeltaPayload(
-      snapshot,
-      _syncedFor(snapshot.id),
-      _fingerprints,
-    ) as SessionPostPayload;
-    _beaconPost(payload);
+    if (!snapshot.messages.length) return;
+    _beaconPost(
+      buildDeltaPayload(snapshot, _syncedFor(snapshot.id), _fingerprints) as SessionPostPayload,
+    );
   }
   /* Raw keepalive fetch — apiFetch uses AbortController + JSON parsing which
      is incompatible with keepalive during pagehide. */
@@ -847,7 +696,7 @@ export function installUnloadSave(): void {
   /* beforeunload — show confirmation if a save is in-flight. */
   window.addEventListener('beforeunload', function (e) {
     flushDeferredSessionSave();
-    if (saveState.saveInFlight) {
+    if (saveState.saveInFlight || saveState.pendingSnapshots.size) {
       e.preventDefault();
       e.returnValue = '';
     }

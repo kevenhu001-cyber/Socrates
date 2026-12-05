@@ -128,6 +128,7 @@ export function rollbackMessagesAfter(userMessageId: string): MessageEntry[] {
 export function deleteUserMessage(messageId: string): void {
   const idx = findMessageIndex(messageId);
   if (idx < 0) return;
+  const ownerSessionId = sessionStore.getState().currentSessionId;
   dispatchSession({ type: 'session/remove-message-at', index: idx, clientId: messageId });
   publishReactChatRuntime({ type: 'state-synced', reason: 'message-deleted' });
   apiFetch(messageApiPath(messageId), {
@@ -137,11 +138,7 @@ export function deleteUserMessage(messageId: string): void {
       /* P0.1 A4 — the row is gone locally but still on the server, and
          the whole-session save only upserts, so a reload would bring the
          deleted message straight back. Queue it for replay instead. */
-      queueMessageOp(
-        sessionStore.getState().currentSessionId as string | null,
-        messageId,
-        'delete',
-      );
+      queueMessageOp(ownerSessionId, messageId, 'delete');
       console.log('[msg-delete] not synced — queued for replay');
     }
   });

@@ -1,5 +1,6 @@
 import { clearSharedProseCache } from '../../render/proseCache.ts';
-import { saveState } from '../../session/saveState.ts';
+import { clearSessionSaveQueue } from '../../session/saveState.ts';
+import { cancelSessionLoadIntent } from '../../session/loadIntent.ts';
 import { detailCache } from '../../session/detailCache.ts';
 import { turnState } from '../../chat/turn/state.ts';
 import { serverCache } from '../../session/serverCache.ts';
@@ -41,7 +42,8 @@ function renderUserLists() {
 
 /** Clear user-owned caches before a new user can see the application shell. */
 export function clearPerUserClientState() {
-  attemptCleanup('app/lifecycle.clearPerUser.sessionLoad', () => saveState.loadAbortCtl?.abort());
+  attemptCleanup('app/lifecycle.clearPerUser.sessionLoad', () => cancelSessionLoadIntent(true));
+  attemptCleanup('app/lifecycle.clearPerUser.saveQueue', clearSessionSaveQueue);
   attemptCleanup('app/lifecycle.clearPerUser.renderCache', clearSharedProseCache);
   attemptCleanup('app/lifecycle.clearPerUser.detailCache', () => detailCache.clear());
   attemptCleanup('app/lifecycle.clearPerUser.serverCache', () => {

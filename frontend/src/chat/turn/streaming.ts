@@ -3,6 +3,7 @@ import type { TurnRuntimeState } from './runtimeState.ts';
 import type { MessageOwnership } from './messageOwnership.ts';
 import type { ToolRuntime } from '../toolRuntime/index.ts';
 interface StreamingOptions {
+  branchInfo?: import('../branchManager.ts').MessageBranchInfo;
   clientId?: string;
   onRetry?: (() => unknown) | null;
 }
@@ -106,7 +107,10 @@ function _smoothStreamEnabled() {
 
 function prepareStreamingShell(opts: StreamingOptions) {
   const list = shellHost('msgList')!;
-  const clientId = opts.clientId ? opts.clientId : 'msg-' + generateId();
+  const clientId =
+    opts.clientId ||
+    opts.branchInfo?.variants[opts.branchInfo.currentIndex]?.clientId ||
+    'msg-' + generateId();
   dispatchBatch({
     ui: { type: 'ui/set', key: '_userScrolledAway', value: false },
     session: {
@@ -118,14 +122,13 @@ function prepareStreamingShell(opts: StreamingOptions) {
         html: null,
         type: 'streaming',
         actions: null,
-        branchInfo: turnState.pendingAssistantBranchInfo || null,
+        branchInfo: opts.branchInfo || null,
         _turnAnchorMinHeight: undefined,
         _turnAnchorMode: undefined,
         _turnViewportTarget: undefined,
       },
     },
   });
-  turnState.pendingAssistantBranchInfo = null;
   const msgIdx = sessionBridge.getSnapshot().messages.length - 1;
   publishReactChatRuntime({ type: 'stream-started', messageId: clientId });
   if (list && typeof turnAnchorReserve === 'function') {

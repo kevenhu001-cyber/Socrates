@@ -1,7 +1,7 @@
 /* session/saveDelta.ts — incremental session-save payload builder.
  *
  * Extracted from session/persistence.js for the same reason
- * session/beacon.ts was: the logic is pure data-in / data-out, and
+ * the session message serializer is: the logic is pure data-in / data-out, and
  * keeping it out of persistence.js (which installs window listeners at
  * import time) makes it unit-testable without DOM globals.
  *
@@ -126,7 +126,8 @@ export function messageFingerprint(m: MessageLike | null | undefined): string {
     calls.length +
     ':' +
     toolCallsFingerprint(calls) +
-    ':' + stateFingerprint(metadata)
+    ':' +
+    stateFingerprint(metadata)
   );
 }
 

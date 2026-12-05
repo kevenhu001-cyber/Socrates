@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reduceTurnEvent, normalizeTurnRuntime, settleTurnRuntime } from '@socrates/core';
 import { deriveTurnPresentationState } from '../src/chat/toolPresentation/turnActivityModel.ts';
-import { buildBeaconMessages } from '../src/session/beacon.ts';
+import { buildSessionPostMessages } from '../src/session/sessionMessagePayload.ts';
 const event = (seq, payload) => ({ version: 1, turnId: 'turn-1', seq, at: 100, ...payload });
 const panel = { id: 'panel', type: 'panel', state: { count: 1 } };
 const activity = {
@@ -26,7 +26,9 @@ test('activity survives prose and running tools and round-trips through persiste
   assert.equal(view.activities[0].phase, 'running');
   assert.equal(view.publicSummary, activity.text);
   runtime = settleTurnRuntime(runtime, 'done', 180);
-  const stored = buildBeaconMessages([{ ...message, type: 'assistant', turnRuntime: runtime }])[0];
+  const stored = buildSessionPostMessages([
+    { ...message, type: 'assistant', turnRuntime: runtime },
+  ])[0];
   assert.equal(stored.turnRuntime, runtime, 'the beacon reuses the validated transcript snapshot');
   assert.deepEqual(normalizeTurnRuntime(JSON.parse(JSON.stringify(stored.turnRuntime))), runtime);
   assert.equal(deriveTurnPresentationState(stored).activities[0].phase, 'done');
