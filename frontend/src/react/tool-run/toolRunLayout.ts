@@ -395,11 +395,6 @@ function foldConsecutiveRuns(segments: TurnSegment[]): TurnSegment[] {
   return out;
 }
 
-/** Legacy aggregate threshold; the React transcript shows each action. */
-export function groupShowsHeader(segment: Extract<TurnSegment, { kind: 'group' }>): boolean {
-  return segment.members.length >= 2;
-}
-
 /**
  * Every call in a group whose non-text outputs (charts, saved files) must stay
  * visible independently of per-call details. Row order and output order come

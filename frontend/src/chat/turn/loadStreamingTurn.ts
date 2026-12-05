@@ -1,4 +1,6 @@
 import { reportSwallow } from '../../util/reportSwallow.ts';
+import { captureSessionLoadIntent } from '../../session/loadIntent';
+import { sessionStore } from '../../store/index.ts';
 import { retryImport } from '../../util/retryImport.ts';
 
 type StreamingTurnModule = typeof import('./streaming.ts');
@@ -32,5 +34,11 @@ export function addStreamingMessage(
   ...args: Parameters<CreateStreamingMessage>
 ): ReturnType<CreateStreamingMessage> | Promise<ReturnType<CreateStreamingMessage>> {
   if (streamingModule) return streamingModule.addStreamingMessage(...args);
-  return loadStreamingTurn().then((module) => module.addStreamingMessage(...args));
+  const owner = sessionStore.getState().currentSessionId;
+  const intentCurrent = captureSessionLoadIntent();
+  return loadStreamingTurn().then((module) => {
+    if (!intentCurrent() || sessionStore.getState().currentSessionId !== owner)
+      throw new DOMException('Session changed', 'AbortError');
+    return module.addStreamingMessage(...args);
+  });
 }

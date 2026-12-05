@@ -1672,6 +1672,7 @@ export const zh = {
   'tool.actionWrite': '正在更新文件',
   'tool.actionDefault': '正在使用工具',
   /*  (zh) — see en block for context. */
+  'tool.sourceSitesShown': '显示 {total} 个网站中的 {n} 个',
   'tool.inlineSearchedSites': '已搜索 {n} 个网站',
   'tool.inlineSearchingSites': '正在搜索 {n} 个网站',
   'tool.searchDone': '已找到 {n} 条搜索结果',

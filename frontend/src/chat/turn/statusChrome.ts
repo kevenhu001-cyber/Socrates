@@ -20,8 +20,6 @@ import type { LiveStatus, TurnMessage, TurnRuntimeState } from './runtimeState.t
 export interface StatusChrome {
   liveMessage(): TurnMessage | null;
   setLiveStatus(status: LiveStatus | null): void;
-  statusIsBusy(): boolean;
-  clearLiveStatus(): void;
   stampWaiting(sec: number): void;
   stampThinking(sec?: number): void;
   isThinkingPhase(): boolean;
@@ -31,6 +29,7 @@ export function createStatusChrome(state: TurnRuntimeState): StatusChrome {
   const _waitingLabel = state.t('think.waitingForResponse', 'Waiting for the response.');
 
   function liveMessage(): TurnMessage | null {
+    if (!state.ownsMessageSlot() || state.finished || state._disposed) return null;
     const message = readTurnMessage(state.msgIdx);
     return message && message.clientId === state.clientId ? message : null;
   }
@@ -53,10 +52,6 @@ export function createStatusChrome(state: TurnRuntimeState): StatusChrome {
       prev &&
       (prev.phase === 'error' || prev.phase === 'retrying' || prev.phase === 'tool-running')
     );
-  }
-
-  function clearLiveStatus(): void {
-    if (!statusIsBusy()) setLiveStatus(null);
   }
 
   function stampWaiting(sec: number): void {
@@ -85,7 +80,9 @@ export function createStatusChrome(state: TurnRuntimeState): StatusChrome {
     const _prev = _owner && _owner._liveStatus;
     if (
       _prev &&
-      (_prev.phase === 'error' || _prev.phase === 'retrying' || _prev.phase === 'tool-running')
+      (_prev.phase === 'error' ||
+        _prev.phase === 'retrying' ||
+        (_prev.phase === 'tool-running' && state.toolRuntime.hasActiveTools()))
     )
       return;
     const curSec =
@@ -107,8 +104,6 @@ export function createStatusChrome(state: TurnRuntimeState): StatusChrome {
   return {
     liveMessage,
     setLiveStatus,
-    statusIsBusy,
-    clearLiveStatus,
     stampWaiting,
     stampThinking,
     isThinkingPhase,

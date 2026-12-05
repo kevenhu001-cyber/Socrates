@@ -5,6 +5,8 @@
  * across alternative branches using the < 1 / 2 > branch switcher in the message toolbar.
  */
 
+import { findMessageIndex } from './turn/messageActions.ts';
+import { cancelActiveTurn } from './turn/cancelActiveTurn.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import type { ChatMessageShape } from '../state/session.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
@@ -15,6 +17,7 @@ import type { ChatMessage } from '../react/types/domain.ts';
 export interface MessageBranchVariant {
   clientId: string;
   id?: string;
+  serverId?: string | null;
   role?: string;
   rawText?: string;
   html?: string | null;
@@ -23,6 +26,9 @@ export interface MessageBranchVariant {
   toolCalls?: unknown[];
   turnRuntime?: unknown;
   reasoningContent?: string | null;
+  reasoningDurationSec?: ChatMessage['reasoningDurationSec'];
+  modelInfo?: ChatMessage['modelInfo'];
+  summary?: ChatMessage['summary'];
   followingMessages?: ChatMessage[];
 }
 
@@ -50,7 +56,15 @@ function getBranchSwitchContext(
   if (!currentMessage.branchInfo || !Array.isArray(currentMessage.branchInfo.variants)) return null;
 
   const { variants, currentIndex } = currentMessage.branchInfo;
-  if (targetIndex < 0 || targetIndex >= variants.length || targetIndex === currentIndex)
+  if (
+    !Number.isInteger(targetIndex) ||
+    !Number.isInteger(currentIndex) ||
+    !variants[currentIndex] ||
+    targetIndex < 0 ||
+    targetIndex >= variants.length ||
+    !variants[targetIndex] ||
+    targetIndex === currentIndex
+  )
     return null;
   return { index, messages, currentMessage, variants, currentIndex };
 }
@@ -64,12 +78,21 @@ function stashActiveBranchVariant(
 ): void {
   variants[currentIndex] = {
     ...variants[currentIndex],
+    clientId:
+      variants[currentIndex]?.clientId || currentMessage.clientId || currentMessage.id || '',
+    id: variants[currentIndex]?.id || currentMessage.id,
+    serverId: typeof currentMessage.serverId === 'string' ? currentMessage.serverId : null,
+    role: currentMessage.role,
+    type: currentMessage.type,
     rawText: currentMessage.rawText,
     html: currentMessage.html,
     attachments: currentMessage.attachments ? currentMessage.attachments.slice() : [],
     toolCalls: currentMessage.toolCalls ? (currentMessage.toolCalls as unknown[]).slice() : [],
     turnRuntime: currentMessage.turnRuntime,
     reasoningContent: currentMessage.reasoningContent,
+    reasoningDurationSec: currentMessage.reasoningDurationSec,
+    modelInfo: currentMessage.modelInfo,
+    summary: currentMessage.summary,
     followingMessages: messages.slice(index + 1),
   };
 }
@@ -82,14 +105,20 @@ function createSwitchedMessage(
   return {
     ...currentMessage,
     clientId: target.clientId || currentMessage.clientId,
-    id: target.id || currentMessage.id,
+    id: target.id,
+    // Database identity from a different variant must never survive a switch.
+    serverId: target.serverId ?? null,
     role: target.role || currentMessage.role,
+    type: target.type || currentMessage.type,
     rawText: target.rawText || '',
     html: target.html || null,
     attachments: (target.attachments as ChatMessage['attachments']) || [],
     toolCalls: (target.toolCalls as ChatMessage['toolCalls']) || [],
     turnRuntime: target.turnRuntime as ChatMessage['turnRuntime'],
     reasoningContent: target.reasoningContent || null,
+    reasoningDurationSec: target.reasoningDurationSec ?? null,
+    modelInfo: target.modelInfo ?? null,
+    summary: target.summary ?? null,
     branchInfo,
   };
 }
@@ -105,10 +134,26 @@ function replaceBranchSubtree(
   return [...prefix, switchedMessage, ...suffix];
 }
 
-export function findMessageIndex(messageId: string): number {
-  const messages = sessionStore.getState().messages;
-  if (!Array.isArray(messages)) return -1;
-  return messages.findIndex((m) => m.clientId === messageId || m.id === messageId);
+function snapshotBranchVariants(
+  entry: ChatMessage,
+  messages: ChatMessage[],
+  index: number,
+): MessageBranchVariant[] {
+  const existing = entry.branchInfo;
+  const variants = Array.isArray(existing?.variants)
+    ? existing.variants.map((variant) => ({ ...variant }))
+    : [];
+  const activeIndex =
+    Number.isInteger(existing?.currentIndex) &&
+    existing!.currentIndex >= 0 &&
+    existing!.currentIndex < variants.length
+      ? existing!.currentIndex
+      : 0;
+  if (!variants[activeIndex]) {
+    variants[activeIndex] = { clientId: entry.clientId || entry.id || `msg-${Date.now()}-0` };
+  }
+  stashActiveBranchVariant(variants, activeIndex, entry, messages, index);
+  return variants;
 }
 
 /** Prepare branch info when starting a new user edit branch */
@@ -120,32 +165,9 @@ export function prepareUserEditBranch(
   if (idx < 0) return null;
   const messages = sessionStore.getState().messages as ChatMessage[];
   const entry = messages[idx];
-  const following = messages.slice(idx + 1);
+  if (entry.role !== 'user') return null;
 
-  let variants: MessageBranchVariant[] = [];
-  if (entry.branchInfo && Array.isArray(entry.branchInfo.variants)) {
-    variants = entry.branchInfo.variants.map((v) => ({ ...v }));
-    const currIdx = entry.branchInfo.currentIndex;
-    if (variants[currIdx]) {
-      variants[currIdx] = {
-        ...variants[currIdx],
-        rawText: entry.rawText,
-        html: entry.html,
-        attachments: entry.attachments ? entry.attachments.slice() : [],
-        followingMessages: following,
-      };
-    }
-  } else {
-    variants.push({
-      clientId: entry.clientId || entry.id || `msg-${Date.now()}-0`,
-      id: entry.id,
-      role: entry.role || 'user',
-      rawText: entry.rawText,
-      html: entry.html,
-      attachments: entry.attachments ? entry.attachments.slice() : [],
-      followingMessages: following,
-    });
-  }
+  const variants = snapshotBranchVariants(entry, messages, idx);
 
   const newVariant: MessageBranchVariant = {
     clientId: `msg-edit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -173,45 +195,14 @@ export function prepareAssistantRegenerateBranch(
   if (assistantIdx < 0) return null;
   const messages = sessionStore.getState().messages as ChatMessage[];
   const currentAssistant = messages[assistantIdx];
+  if (currentAssistant.role !== 'assistant') return null;
 
   let userIdx = assistantIdx - 1;
   while (userIdx >= 0 && messages[userIdx].role !== 'user') userIdx--;
   if (userIdx < 0) return null;
   const userEntry = messages[userIdx];
-  const following = messages.slice(assistantIdx + 1);
 
-  let variants: MessageBranchVariant[] = [];
-  if (currentAssistant.branchInfo && Array.isArray(currentAssistant.branchInfo.variants)) {
-    variants = currentAssistant.branchInfo.variants.map((v) => ({ ...v }));
-    const currIdx = currentAssistant.branchInfo.currentIndex;
-    if (variants[currIdx]) {
-      variants[currIdx] = {
-        ...variants[currIdx],
-        rawText: currentAssistant.rawText,
-        html: currentAssistant.html,
-        toolCalls: currentAssistant.toolCalls
-          ? (currentAssistant.toolCalls as unknown[]).slice()
-          : [],
-        turnRuntime: currentAssistant.turnRuntime,
-        reasoningContent: currentAssistant.reasoningContent,
-        followingMessages: following,
-      };
-    }
-  } else {
-    variants.push({
-      clientId: currentAssistant.clientId || currentAssistant.id || `msg-${Date.now()}-0`,
-      id: currentAssistant.id,
-      role: 'assistant',
-      rawText: currentAssistant.rawText,
-      html: currentAssistant.html,
-      toolCalls: currentAssistant.toolCalls
-        ? (currentAssistant.toolCalls as unknown[]).slice()
-        : [],
-      turnRuntime: currentAssistant.turnRuntime,
-      reasoningContent: currentAssistant.reasoningContent,
-      followingMessages: following,
-    });
-  }
+  const variants = snapshotBranchVariants(currentAssistant, messages, assistantIdx);
 
   const nextIndex = variants.length;
   const newVariant: MessageBranchVariant = {
@@ -232,6 +223,8 @@ export function prepareAssistantRegenerateBranch(
 
 /** Switch active branch version of a message */
 export function switchMessageBranch(messageId: string, targetIndex: number): boolean {
+  if (!getBranchSwitchContext(messageId, targetIndex)) return false;
+  cancelActiveTurn('superseded');
   const context = getBranchSwitchContext(messageId, targetIndex);
   if (!context) return false;
 

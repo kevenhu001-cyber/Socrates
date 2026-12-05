@@ -7,7 +7,8 @@ import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
-import type { ChatProviderOption } from './types';
+import type { ProviderConfig } from '../../config/providerConfig.types';
+import { activeModelLabel } from './useChatConfigurationLabels';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
@@ -29,16 +30,10 @@ function effortHint(value: ReasoningEffort): string {
   }
 }
 
-function providerName(provider: ChatProviderOption): string {
-  return provider.label && provider.label !== 'Default'
-    ? provider.label
-    : provider.model || provider.label || i18n('chatconfig.model', 'Model');
-}
-
 /* A short, capability-derived line under the model name — the picker should
    describe what the model does, not print the provider's technical model id.
    Absent capabilities mean "nothing is known", so the row stays single-line. */
-function providerHint(provider: ChatProviderOption): string {
+function providerHint(provider: ProviderConfig): string {
   const capabilities = provider.capabilities;
   if (!capabilities) return '';
   if (capabilities.isReasoning) {
@@ -53,7 +48,7 @@ function providerHint(provider: ChatProviderOption): string {
 }
 
 interface ModelPickerPanelProps {
-  providers: ReadonlyArray<ChatProviderOption>;
+  providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   onPickModel: (id: string) => void;
 }
@@ -62,13 +57,21 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
+  // Pin the current model on open. This is a derived view only; provider
+  // configuration order and persisted IDs remain unchanged.
+  const ordered = [
+    ...providers.filter((provider) => provider.id === activeId),
+    ...providers.filter((provider) => provider.id !== activeId),
+  ];
   const matches = search
-    ? providers.filter((provider) =>
-        [providerName(provider), provider.model].some((value) =>
-          value?.toLocaleLowerCase().includes(search),
-        ),
+    ? ordered.filter((provider) =>
+        [
+          activeModelLabel(provider) || i18n('chatconfig.model', 'Model'),
+          provider.model,
+          provider.providerId,
+        ].some((value) => value?.toLocaleLowerCase().includes(search)),
       )
-    : providers;
+    : ordered;
   const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
   const tabStop =
     matches.find((provider) => provider.id === focusedId)?.id ??
@@ -103,13 +106,31 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
     <section className="chat-config-models">
       <GroupLabel as="h2">{title}</GroupLabel>
       <GroupCard className="chat-config-model-card">
-        {providers.length > 6 ? (
-          <div className="chat-config-search-row">
+        {providers.length > 3 ? (
+          <div
+            className="chat-config-search-row"
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' && matches.length === 1) {
+                event.preventDefault();
+                onPickModel(matches[0].id);
+              }
+              if (event.key === 'ArrowDown' && matches.length) {
+                event.preventDefault();
+                const option =
+                  event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="option"]');
+                option?.focus();
+              }
+            }}
+          >
             <PageSearchField
               className="chat-config-search"
               label={searchLabel}
               query={query}
-              onQuery={setQuery}
+              onQuery={(value) => {
+                setQuery(value);
+                setFocusedId(null);
+              }}
             />
           </div>
         ) : null}
@@ -120,7 +141,7 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
           onKeyDown={navigateModels}
         >
           {matches.map((provider) => {
-            const name = providerName(provider);
+            const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
             const hint = providerHint(provider);
             const selected = activeId === provider.id;
             return (
@@ -192,8 +213,10 @@ export function ResponsePreferences({
 
   return (
     <section className="chat-config-preferences">
-      <GroupLabel as="h2">{i18n('chatconfig.responsePreferences', 'Response preferences')}</GroupLabel>
-      <GroupCard>
+      <GroupLabel as="h2">
+        {i18n('chatconfig.responsePreferences', 'Response preferences')}
+      </GroupLabel>
+      <GroupCard className="chat-config-preferences-card">
         {supportsEffort ? (
           <GroupRow
             className="chat-config-preference"
@@ -229,7 +252,9 @@ export function ResponsePreferences({
         />
       </GroupCard>
       <GroupHint>
-        {supportsEffort ? effortHint(effort) : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
+        {supportsEffort
+          ? effortHint(effort)
+          : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
       </GroupHint>
     </section>
   );

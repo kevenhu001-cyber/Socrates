@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
-import { getStoredReasoningEffort, type ReasoningEffort } from '../../config/chatPreferences';
+import {
+  getStoredReasoningEffort,
+  getStoredResponseSpeed,
+  subscribeChatPreferences,
+  type ReasoningEffort,
+  type ResponseSpeed,
+} from '../../config/chatPreferences';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
-
-function isReasoningEffort(value: unknown): value is ReasoningEffort {
-  return value === 'high' || value === 'medium' || value === 'low' || value === 'instant';
-}
 
 export function effortLabel(value: ReasoningEffort): string {
   return i18n(`effort.${value}`, value);
@@ -25,18 +27,11 @@ export function activeModelLabel(active: ReturnType<typeof useActiveModel>): str
     : active.model || active.label || '';
 }
 
-/** The legacy preference event remains the domain notification for saves. */
+/** All model controls share the same persisted preference source. */
 export function useStoredReasoningEffort(): ReasoningEffort {
-  const [effort, setEffort] = useState<ReasoningEffort>(() => getStoredReasoningEffort());
+  return useSyncExternalStore(subscribeChatPreferences, getStoredReasoningEffort);
+}
 
-  useEffect(() => {
-    const sync = (event: Event) => {
-      const detail = (event as CustomEvent<{ effort?: unknown }>).detail;
-      setEffort(isReasoningEffort(detail?.effort) ? detail.effort : getStoredReasoningEffort());
-    };
-    window.addEventListener('socrates:chat-preferences', sync);
-    return () => window.removeEventListener('socrates:chat-preferences', sync);
-  }, []);
-
-  return effort;
+export function useStoredResponseSpeed(): ResponseSpeed {
+  return useSyncExternalStore(subscribeChatPreferences, getStoredResponseSpeed);
 }

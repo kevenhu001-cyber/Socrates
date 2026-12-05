@@ -148,7 +148,7 @@
       "zod": "^4.6.7"
     },
     "lodash": ">4.17.23 <5",
-    "cross-spawn": "^7.1.0",
+    "cross-spawn": "^7.1.2",
     "javascript-obfuscator": {
       "minimatch": "^11.0.10"
     }

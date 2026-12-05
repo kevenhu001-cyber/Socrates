@@ -8,14 +8,14 @@
  * per-output lifecycle and error isolation.
  *
  * The wrapper is the shared anchor for history recovery. Artifact outputs are
- * rendered as React children immediately; only imperative visualization
- * adapters wait for its DOM node.
+ * rendered as React children; each imperative chart owns a dedicated host.
  */
 import { normalizeIntelligentUiArgs, validateIntelligentUi } from '@socrates/core';
 import { LazyIntelligentUiBlock } from '../intelligent-ui/LazyIntelligentUiBlock';
 import { NormalizedVisualizationsContext } from '../intelligent-ui/openui/normalizedVisualizations';
-import { useState } from 'react';
+import { memo } from 'react';
 import type { ReactElement } from 'react';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
 
 import { InlineWebImages } from './InlineWebImages';
 import { ToolOutputRenderer } from '../tool-output/ToolOutputRenderer';
@@ -93,16 +93,13 @@ function intelligentUiDocumentOf(call: ToolCallRecord): IntelligentUiDocument | 
 function resolveIntelligentUiSource(
   call: ToolCallRecord,
   surface: ToolCallRecord['uiSurface'],
-): { source: string | null; hasVisualization: boolean } {
+): string | null {
   const committedSurface = surface && surface.phase !== 'aborted' ? surface : undefined;
   const document = committedSurface
     ? { version: 1, nodes: committedSurface.nodes }
     : intelligentUiDocumentOf(call);
 
-  if (!document) {
-    const hasVisualization = toolOutputsOf(call).some((output) => output.kind === 'visualization');
-    return { source: null, hasVisualization };
-  }
+  if (!document) return null;
   /* A legacy argument may only point at a chart whose data lives in outputs[].
      Normalization supplies a template, but the saved output still owns its data. */
   if (!committedSurface && document.nodes.length === 1) {
@@ -112,11 +109,10 @@ function resolveIntelligentUiSource(
       node.payload === undefined &&
       toolOutputsOf(call).some((output) => output.kind === 'visualization')
     ) {
-      return { source: null, hasVisualization: true };
+      return null;
     }
   }
-  const source = document.nodes.map((node) => JSON.stringify(node)).join('\n') || null;
-  return { source, hasVisualization: false };
+  return document.nodes.map((node) => JSON.stringify(node)).join('\n') || null;
 }
 
 function renderIntelligentUiAttachment(
@@ -132,7 +128,7 @@ function renderIntelligentUiAttachment(
   if (state === 'error' || state === 'stopped' || surface?.phase === 'aborted') return false;
   if (surface ? surface.phase !== 'committed' : state !== 'done') return false;
 
-  const { source } = resolveIntelligentUiSource(call, surface);
+  const source = resolveIntelligentUiSource(call, surface);
   if (!source) return null;
   const serverSpecs = Array.isArray(call.visualizations)
     ? call.visualizations.filter(
@@ -155,16 +151,13 @@ function renderIntelligentUiAttachment(
   );
 }
 
-export function ToolRunAttachments({
+export const ToolRunAttachments = memo(function ToolRunAttachments({
   call,
   tools = [call],
   readOnly,
   answerText = '',
 }: ToolRunAttachmentsProps) {
-  const outputs = attachmentOutputsOf(call);
-  /* A callback ref also observes a host that first appears when a running
-     call settles. An effect keyed only by call.id misses that transition. */
-  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  useLocaleRefresh();
 
   if (call.name === 'image_search') {
     return toolRunStateOf(call) === 'done' ? (
@@ -176,15 +169,16 @@ export function ToolRunAttachments({
     if (intelligentUiAttachment === false) return null;
     if (intelligentUiAttachment) return intelligentUiAttachment;
   }
+  const outputs = attachmentOutputsOf(call);
   if (!outputs.length) return null;
 
   return (
-    <div className="tool-inline-attachments" data-tool-anchor={call.id} ref={setHost}>
+    <div className="tool-inline-attachments" data-tool-anchor={call.id}>
       {outputs.map((output) => (
-        <ToolOutputRenderer key={output.id} output={output} host={host ?? undefined} />
+        <ToolOutputRenderer key={output.id} output={output} />
       ))}
     </div>
   );
-}
+});
 
 export default ToolRunAttachments;

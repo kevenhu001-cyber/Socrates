@@ -189,3 +189,8 @@ OpenAI 官方 [Apps SDK UI](https://github.com/openai/apps-sdk-ui) 与 [公开 U
 #### 苹方 Web 字体部署
 
 仅在具备 Web 分发授权时，在前端构建前向 `frontend/public/assets/fonts/pingfang-sc/` 提供 `regular.woff2`、`medium.woff2` 和 `semibold.woff2`。三份文件必须齐全；Vite 自动把同源样式加入入口，并将字体作为静态资源发布。该目录不纳入 Git。没有这些文件时不会请求缺失字体，使用系统苹方或本地 Noto Sans SC。部署者应确认其授权覆盖客户端 Web 字体下载，不能直接从 macOS 提取字体再公开分发。
+
+### Settings and model selection
+
+- 桌面设置采用单一页面底色、清晰的分类列表与居中阅读列。常规选项使用平铺行和细分隔线，表单、编辑器及危险操作仍保留独立表面；手机保持分类索引与详情结构，并保留详情说明。
+- 设置搜索命中时显示分类描述；模型选择器在打开时优先展示当前模型，不改变配置顺序。模型搜索可按名称、模型 ID 或提供商筛选，单一结果支持 Enter 选择，方向键可进入结果列表。模型、推理偏好及管理动作各自有明确的视觉分区，保持原有锚定、焦点恢复和移动输入法行为。

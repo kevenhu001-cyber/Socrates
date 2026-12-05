@@ -124,7 +124,6 @@ test('the requested reasoning effort reaches the turn tool budget', async () => 
   };
   const low = await createStreamToolContext(request, 'chat', 'low');
   assert.equal(low.toolPolicy.maxIterations, 4);
-  assert.equal(low.MAX_TOOL_ITERATIONS, 4);
 
   const medium = await createStreamToolContext(request, 'chat', 'medium');
   assert.equal(medium.toolPolicy.maxIterations, 8);

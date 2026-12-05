@@ -9,7 +9,12 @@ import {
 import type { TurnActivityEntry } from '@socrates/contracts';
 import type { TurnActivityStatus } from '../../chat/toolPresentation/turnActivityModel';
 import { i18n } from '../../ui/legacyI18n.ts';
-import { clip, liveToolParts, tf } from '../../chat/toolPresentation/toolPresentationModel';
+import {
+  clip,
+  liveToolParts,
+  tf,
+  toolRunLabel,
+} from '../../chat/toolPresentation/toolPresentationModel';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
@@ -21,7 +26,7 @@ import { publicToolDetailOf } from './publicToolDetail';
 import { ToolRunGroupRow } from './ToolRunGroupRow';
 import { ToolRunDisclosureBody } from './ToolRunDisclosure';
 import { useElapsed } from './useElapsed';
-import { runStartedAt, toolRunStateOf, toolRunView, type ToolCallRecord } from './toolRunModel';
+import { runStartedAt, toolRunStateOf, type ToolCallRecord } from './toolRunModel';
 
 export interface TurnActivitySurfaceProps {
   /** Only provider-approved public summaries, never raw reasoning. */
@@ -99,7 +104,7 @@ function activityLabel(
   if (props.answerStarted && latestTool && toolRunStateOf(latestTool) === 'error') {
     return i18n('think.viewActivity', 'View activity');
   }
-  if (latestTool) return toolRunView(latestTool).label;
+  if (latestTool) return toolRunLabel(latestTool, toolRunStateOf(latestTool)).text;
   if (hasSummary) {
     return i18n('think.reasoningSummary', 'Thinking summary');
   }
@@ -119,6 +124,7 @@ function toolActivityRows(
   calls: ReadonlyArray<ToolCallRecord>,
   live: boolean,
   groupSettledTools: boolean,
+  activeToolId?: string,
 ): ReactElement[] {
   const rows: ReactElement[] = [];
   let completedBurst: ToolCallRecord[] = [];
@@ -135,7 +141,14 @@ function toolActivityRows(
       );
     } else {
       for (const call of completedBurst) {
-        rows.push(<ToolRunRow key={`tool-${call.id}`} call={call} live={live} />);
+        rows.push(
+          <ToolRunRow
+            key={`tool-${call.id}`}
+            call={call}
+            live={live}
+            active={call.id === activeToolId}
+          />,
+        );
       }
     }
     completedBurst = [];
@@ -148,7 +161,14 @@ function toolActivityRows(
       continue;
     }
     flushBurst();
-    rows.push(<ToolRunRow key={`tool-${call.id}`} call={call} live={live} />);
+    rows.push(
+      <ToolRunRow
+        key={`tool-${call.id}`}
+        call={call}
+        live={live}
+        active={call.id === activeToolId}
+      />,
+    );
   }
   flushBurst();
   return rows;
@@ -204,10 +224,9 @@ function buildSurfaceCaption(
   latestStep?: ThinkingStep,
   latestTool?: ToolCallRecord,
 ) {
-  const view = headerTool ? toolRunView(headerTool) : undefined;
   const searchLabel =
-    headerTool && view && working
-      ? publicSearchLabel(headerTool, view.state, publicToolDetailOf(view, headerTool))
+    headerTool && working
+      ? publicSearchLabel(headerTool, toolRunStateOf(headerTool), publicToolDetailOf(headerTool))
       : '';
   if (searchLabel) return { label: searchLabel, labelContent: undefined };
   const liveParts = working ? liveToolParts(headerTool) : null;
@@ -302,11 +321,11 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         {timeline.flatMap((entry) =>
           entry.kind === 'step'
             ? [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />]
-            : toolActivityRows(entry.tools, live, props.groupSettledTools),
+            : toolActivityRows(entry.tools, live, props.groupSettledTools, activeTool?.id),
         )}
       </>
     ),
-    [timeline, live, props.groupSettledTools],
+    [timeline, live, props.groupSettledTools, activeTool?.id],
   );
   const timelineContent = useMemo(
     () => (

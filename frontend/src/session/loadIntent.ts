@@ -5,21 +5,27 @@ let revision = 0;
 let pendingIntent: AbortController | null = null;
 
 /** A page choice or fresh chat supersedes a pending restore, even while its
- * lazy runtime is still importing. Do not cancel completed session maintenance. */
-export function cancelSessionLoadIntent(): void {
+ * lazy runtime is still importing. Account changes also cancel maintenance. */
+export function cancelSessionLoadIntent(cancelMaintenance = false): void {
   ++revision;
   pendingIntent?.abort();
   pendingIntent = null;
-  if (!saveState.loadingSession) return;
+  if (!saveState.loadingSession && !cancelMaintenance) return;
   saveState.loadAbortCtl?.abort();
+  saveState.loadAbortCtl = null;
   saveState.loadingSession = false;
   saveState.loadSessionId = null;
 }
 
-export function beginSessionLoadIntent(): () => boolean {
-  cancelSessionLoadIntent();
+/** Capture ownership for work crossing an asynchronous boundary. */
+export function captureSessionLoadIntent(): () => boolean {
   const current = revision;
   return () => current === revision;
+}
+
+export function beginSessionLoadIntent(): () => boolean {
+  cancelSessionLoadIntent();
+  return captureSessionLoadIntent();
 }
 
 /** Own the visible feedback from the click, including a cold runtime import,

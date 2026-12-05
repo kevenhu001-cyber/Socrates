@@ -96,16 +96,19 @@ function turnWasCancelled(ownerSessionId: unknown, controller: StreamingTurnCont
 async function createTurnController(
   retryTurn: () => Promise<void>,
   precreated: StreamingTurnController | null,
+  branchInfo?: import('../branchManager.ts').MessageBranchInfo,
 ): Promise<StreamingTurnController | null> {
   if (precreated) return precreated;
   try {
     return await addStreamingMessage({
+      branchInfo,
       onRetry() {
         /* Replay the captured content so attachments cannot come from a newer draft. */
         quietTurn(retryTurn());
       },
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return null;
     if (!isImportLoadError(error)) throw error;
     showToast(
       i18n(
@@ -227,6 +230,7 @@ export async function askChatTurn(
   userText: string,
   pendingOverride?: unknown,
   precreatedController?: StreamingTurnController | null,
+  branchInfo?: import('../branchManager.ts').MessageBranchInfo,
 ): Promise<void> {
   const ownerSessionId = sessionStore.getState().currentSessionId;
   const precreated = precreatedController ?? null;
@@ -249,7 +253,7 @@ export async function askChatTurn(
   const topic = topicValue ? String(topicValue) : '';
   const userMessage = userText || `Let's talk about ${String(topicValue)}.`;
   const userContent = pendingContent ?? userMessage;
-  const controller = await createTurnController(retryTurn, precreated);
+  const controller = await createTurnController(retryTurn, precreated, branchInfo);
   if (!controller) return;
   const isCancelled = () => turnWasCancelled(ownerSessionId, controller);
   if (isCancelled()) return;

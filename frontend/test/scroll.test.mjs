@@ -90,7 +90,7 @@ test('smoothScrollToBottom sets and clears data-auto-scrolling on the snap path'
        and the test does not leak async activity. */
     const ret = mod.smoothScrollToBottom(stub.list, { smooth: false });
     await ret;
-    assert.equal(stub.list.scrollTop, 60);
+    assert.equal(stub.list.scrollTop, 0);
     assert.equal(stub.list.dataset.autoScrolling, undefined);
   } finally {
     stub.restore();
@@ -200,7 +200,7 @@ test('velocityScrollTo handles null list gracefully', async () => {
   }
 });
 
-test('velocityScrollTo starts with scrollHeight target via smoothScrollToBottom (same contract)', async () => {
+test('smoothScrollToBottom targets the reachable bottom', async () => {
   const stub = makeStub();
   stub.list.scrollTop = 0;
   stub.list.scrollHeight = 2000;
@@ -209,7 +209,7 @@ test('velocityScrollTo starts with scrollHeight target via smoothScrollToBottom 
     /* smooth:false → snap → no async activity to leak past the test. */
     const ret = mod.smoothScrollToBottom(stub.list, { smooth: false });
     await ret;
-    assert.equal(stub.list.scrollTop, 2000);
+    assert.equal(stub.list.scrollTop, 1400);
     assert.equal(stub.list.dataset.autoScrolling, undefined);
   } finally {
     stub.restore();
@@ -473,6 +473,59 @@ test('explicit return to latest supersedes auto-follow and lands on the live bot
     await Promise.all([follow, jump]);
     assert.ok(tops.every((top, i) => top >= (i ? tops[i - 1] : at)));
     assert.equal(stub.list.scrollTop, target());
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a same-owner replacement invalidates an old animation token', async () => {
+  const stub = makeFrameStub();
+  try {
+    const { velocityScrollTo } = await import('../src/chat/turn/scroll.ts');
+    const { beginScrollOwner, endScrollOwner, ownsScrollOwner } =
+      await import('../src/chat/turn/scrollCoordinator.ts');
+    const animated = velocityScrollTo(stub.list, 1000, { owner: 'turn' });
+    stub.frame();
+    const replacement = beginScrollOwner(stub.list, 'turn');
+    stub.list.scrollTop = 200;
+    stub.frame();
+    await animated;
+    assert.equal(stub.list.scrollTop, 200);
+    assert.equal(ownsScrollOwner(stub.list, replacement), true);
+    endScrollOwner(stub.list, replacement);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a newer reader gesture cancels a bottom animation before it writes', async () => {
+  const stub = makeFrameStub();
+  try {
+    const { smoothScrollToBottom } = await import('../src/chat/turn/scroll.ts');
+    const { recordScrollIntent } = await import('../src/chat/turn/scrollCoordinator.ts');
+    const animated = smoothScrollToBottom(stub.list, { retarget: true });
+    stub.frame();
+    const top = stub.list.scrollTop;
+    recordScrollIntent();
+    stub.frame();
+    await animated;
+    assert.equal(stub.list.scrollTop, top);
+    assert.equal(stub.list.dataset.autoScrolling, undefined);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('an explicit current-position glide supersedes a moving animation', async () => {
+  const stub = makeFrameStub();
+  try {
+    const { velocityScrollTo } = await import('../src/chat/turn/scroll.ts');
+    const animated = velocityScrollTo(stub.list, 1000);
+    const top = stub.list.scrollTop;
+    await velocityScrollTo(stub.list, top);
+    stub.frame();
+    await animated;
+    assert.equal(stub.list.scrollTop, top);
   } finally {
     stub.restore();
   }

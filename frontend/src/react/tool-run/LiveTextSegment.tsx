@@ -23,16 +23,22 @@ const SettledBlock = memo(function SettledBlock({
 }: SettledBlockProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const paintedMarkupRef = useRef<string | null>(null);
+  const wiredModeRef = useRef<string | null>(null);
   const revealRef = useRef<ReturnType<typeof createStreamReveal> | null>(null);
   const revealedMarkupRef = useRef<string | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    if (paintedMarkupRef.current !== html.__html) {
+    const changed = paintedMarkupRef.current !== html.__html;
+    if (changed) {
       updateProseDom(element, html.__html);
       paintedMarkupRef.current = html.__html;
     }
-    wireProseWidgets(element);
+    const mode = live && tail ? 'live' : 'settled';
+    if (changed || wiredModeRef.current !== mode) {
+      wireProseWidgets(element);
+      wiredModeRef.current = mode;
+    }
     if (live && tail && revealedMarkupRef.current !== html.__html) {
       if (!revealRef.current) revealRef.current = createStreamReveal();
       revealRef.current(element, source);
@@ -41,7 +47,7 @@ const SettledBlock = memo(function SettledBlock({
       revealRef.current = null;
       revealedMarkupRef.current = null;
     }
-  }, [html, live, tail, source]);
+  }, [html.__html, live, tail, source]);
   return (
     <div
       ref={ref}

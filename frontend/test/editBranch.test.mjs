@@ -186,3 +186,86 @@ test('edit creates the answer before PATCH resolves and cancels stale replay aft
     testDom.window.close();
   }
 });
+
+test('regeneration never replays after navigation and queues failed cleanup against the origin', async () => {
+  const { regenerateAssistantMessage } = await import('../src/chat/editBranch.impl.ts');
+  const { readQueueForTest } = await import('../src/session/mutationOutbox.ts');
+  const testDom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
+  globalThis.window = testDom.window;
+  globalThis.document = testDom.window.document;
+  globalThis.localStorage = testDom.window.localStorage;
+  const origin = '11111111-1111-4111-8111-111111111111';
+  dispatchSession({
+    type: 'session/patch',
+    patch: {
+      currentSessionId: origin,
+      messages: [
+        { clientId: 'regen-user', role: 'user', rawText: 'question', attachments: [] },
+        { clientId: 'regen-answer', role: 'assistant', rawText: 'old answer' },
+      ],
+    },
+  });
+  let resolvePatch;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      resolvePatch = resolve;
+    });
+  let replayed = 0;
+  window.askChatTurn = () => {
+    replayed++;
+  };
+  try {
+    regenerateAssistantMessage('regen-answer');
+    dispatchSession({
+      type: 'session/patch',
+      patch: {
+        currentSessionId: 'other-session',
+        messages: [{ clientId: 'other-user', role: 'user', rawText: 'other question' }],
+      },
+    });
+    resolvePatch(Response.json({ message: 'offline' }, { status: 503 }));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(replayed, 0);
+    assert.deepEqual(
+      readQueueForTest().map((op) => [op.sessionId, op.id, op.type]),
+      [[origin, 'regen-answer', 'delete']],
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    testDom.window.close();
+  }
+});
+
+test('regeneration passes its branch variant and captured content to the replacement turn', async () => {
+  const { regenerateAssistantMessage } = await import('../src/chat/editBranch.impl.ts');
+  const testDom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
+  globalThis.window = testDom.window;
+  globalThis.document = testDom.window.document;
+  globalThis.localStorage = testDom.window.localStorage;
+  dispatchSession({
+    type: 'session/patch',
+    patch: {
+      currentSessionId: 'regen-live',
+      messages: [
+        { clientId: 'regen-u', role: 'user', rawText: 'question' },
+        { clientId: 'regen-a', role: 'assistant', rawText: 'earlier answer' },
+      ],
+    },
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({});
+  const replayed = [];
+  window.askChatTurn = (...args) => replayed.push(args);
+  try {
+    regenerateAssistantMessage('regen-a');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(replayed.length, 1);
+    assert.equal(replayed[0][0], 'question');
+    assert.equal(replayed[0][3].variants[0].rawText, 'earlier answer');
+    assert.equal(replayed[0][3].currentIndex, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    testDom.window.close();
+  }
+});

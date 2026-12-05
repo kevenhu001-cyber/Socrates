@@ -39,10 +39,6 @@ export function useToolRunDisclosure(id: string) {
   };
 }
 
-export function useExpandedToolIds() {
-  return useContext(ToolRunDisclosure)?.expanded;
-}
-
 /** Keep the region ID stable and retain its content only through a closing
  * transition. A rapid reopen cancels disposal; closed details are inert
  * immediately, even while their visual height is still animating. */

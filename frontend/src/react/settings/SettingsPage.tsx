@@ -3,7 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { WebUiTheme } from '../rn/WebUiTheme';
-import { useSettingsSnapshot, installSettingsBridge } from './settings.bridge';
+import {
+  getSettingsNavigationState,
+  updateSettingsNavigation,
+  useSettingsNavigationStore,
+} from './settingsNavigation.store';
 import { closeSettings } from './settings.service';
 import { SettingsMobileBack, SettingsNavigation } from './SettingsPageChrome';
 import { AccountPageHeader } from './AccountPageHeader';
@@ -13,7 +17,6 @@ import type { SettingsSection } from './settings.types';
 import { useSettingsPreferences } from './useSettingsPreferences';
 
 const MOBILE_SETTINGS_QUERY = '(max-width: 768px)';
-const settings = installSettingsBridge();
 
 function subscribeMobileLayout(onChange: () => void) {
   const media = window.matchMedia(MOBILE_SETTINGS_QUERY);
@@ -27,7 +30,7 @@ function isMobileLayout() {
 
 function SettingsPage() {
   const active = useNavigationStore((state) => state.activeDestination === 'settings');
-  const { section, query, mobileDetail, externalApiOn } = useSettingsSnapshot();
+  const { section, query, mobileDetail } = useSettingsNavigationStore();
   const mobile = useSyncExternalStore(subscribeMobileLayout, isMobileLayout);
   const preferences = useSettingsPreferences();
   const navigation = getSettingsNavigation(preferences.label, section, query);
@@ -51,7 +54,7 @@ function SettingsPage() {
     if (focusFrame.current !== null) window.cancelAnimationFrame(focusFrame.current);
     focusFrame.current = window.requestAnimationFrame(() => {
       focusFrame.current = null;
-      const current = settings.getSnapshot();
+      const current = getSettingsNavigationState();
       if (
         useNavigationStore.getState().activeDestination !== 'settings' ||
         !isMobileLayout() ||
@@ -85,18 +88,18 @@ function SettingsPage() {
     if (mobile) {
       indexScroll.current = categoryList.current?.scrollTop ?? 0;
     }
-    settings.publish({ section: next, mobileDetail: true });
+    updateSettingsNavigation({ section: next, mobileDetail: true });
     if (mobile) scheduleMobileFocus(true, next);
   };
 
   const backToIndex = () => {
-    settings.publish({ mobileDetail: false });
+    updateSettingsNavigation({ mobileDetail: false });
     scheduleMobileFocus(false, section);
   };
 
   const changeQuery = (next: string) => {
     if (mobile && categoryList.current) categoryList.current.scrollTop = 0;
-    settings.publish({
+    updateSettingsNavigation({
       query: next,
       section: mobile && !mobileDetail ? section : navigation.sectionForQuery(next),
     });
@@ -158,7 +161,6 @@ function SettingsPage() {
               section={section}
               hideAll={navigation.hasNoSearchResults}
               language={preferences.language}
-              externalApiOn={externalApiOn}
               label={preferences.label}
               savePreference={preferences.savePreference}
               reportSaveError={preferences.reportSaveError}

@@ -319,38 +319,6 @@
   }
 }
 
-/* Inline sources are a flat list, not a stack of individually framed cards. */
-.tool-source-results {
-  display: grid;
-  gap: var(--ui-space-xxs);
-  min-width: 0;
-}
-.tool-source-result {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: var(--ui-space-sm);
-  align-items: start;
-  min-width: 0;
-  min-height: var(--ui-control-touch);
-  padding: var(--ui-space-xs) 0;
-  text-align: start;
-  font: inherit;
-  color: var(--ui-text-primary);
-  border: 0;
-  border-radius: var(--ui-radius-row);
-  background: transparent;
-  cursor: pointer;
-}
-.tool-source-result:disabled {
-  cursor: default;
-}
-.tool-source-result:not(:disabled):hover {
-  background: var(--ui-bg-hover);
-}
-.tool-source-result:focus-visible {
-  outline: none;
-  box-shadow: var(--ui-focus-shadow);
-}
 .tool-source-avatar {
   display: grid;
   place-items: center;
@@ -365,16 +333,6 @@
   width: 16px;
   height: 16px;
   object-fit: contain;
-}
-.tool-source-content {
-  display: grid;
-  gap: var(--ui-space-xxs);
-  min-width: 0;
-}
-.tool-source-name {
-  font-size: var(--ui-font-size-sm);
-  line-height: 1.45;
-  overflow-wrap: anywhere;
 }
 .tool-source-domain {
   font-size: var(--ui-font-size-xs);
@@ -400,7 +358,7 @@
   padding: 0 var(--ui-space-sm);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-control);
+  background: transparent;
   color: var(--ui-text-primary);
   font: inherit;
   font-size: var(--ui-font-size-xs);
@@ -414,10 +372,6 @@
 .msg-body a.tool-source-chip:hover {
   color: var(--ui-text-primary);
   text-decoration: none;
-}
-.tool-source-chip[aria-disabled='true'] {
-  cursor: default;
-  opacity: 0.72;
 }
 a.tool-source-chip:hover,
 a.tool-source-chip:focus-visible {
@@ -448,6 +402,11 @@ a.tool-source-chip:focus-visible {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tool-source-more {
+  font-size: var(--ui-font-size-xs);
+  color: var(--ui-text-secondary);
 }
 
 /* Archived search-result links retain the current source-link treatment. */

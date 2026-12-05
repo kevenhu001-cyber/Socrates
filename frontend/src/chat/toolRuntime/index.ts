@@ -58,9 +58,7 @@ interface ToolCallEntry {
   errorCode?: string | null;
   detail?: unknown;
   retryable?: boolean;
-  /** Character offset into the message's rawText where the row belongs.
-      Persisted with the message so history replay can rebuild the inline
-      layout. Chosen by the stream controller's onInlineTool. */
+  /** Persisted character offset for inline placement and history replay. */
   textOffset?: number;
   /** Cumulative streamed `arguments` JSON while the call is in flight.
       The declarative row shows this as a live code/command preview. */
@@ -68,7 +66,6 @@ interface ToolCallEntry {
   /** Client-only runtime metadata — not persisted. */
   _run?: ToolRun;
   _pendingDeltas?: ToolCallDelta[];
-  _pendingProgress?: ToolProgress[];
   _toolResultApplied?: boolean;
   _progressPhase?: string;
   /** Bounded live-output buffer for the running stream (client-only). */
@@ -124,27 +121,8 @@ interface ToolRuntimeOptions {
   onToolActivity?: (toolName?: string) => void;
   requestAnimationFrame?: (callback: () => void) => number;
   cancelAnimationFrame?: (id: number) => void;
-  EventSource?: typeof EventSource | null;
-  /**
-   * Opt in to the separate /api/executions/:id/stream channel. Live chat
-   * already receives execution_start, tool_progress, and tool_result on the
-   * main SSE connection, so opening a second channel by default duplicates
-   * progress/results and introduces a race between two terminal events.
-   */
-  useExecutionEventSource?: boolean;
-  /**
-   * Split-point chooser supplied by the stream controller. Called with a
-   * null row: the return value is the character offset into the message's
-   * rawText where the row belongs, persisted on the entry as `textOffset`
-   * — the one piece of layout information React cannot derive.
-   */
-  onInlineTool?: (entry: { id: string; name: string }, row: null) => number | null;
-}
-
-interface ExecutionConnection {
-  key: string;
-  source: EventSource;
-  timer: ReturnType<typeof setTimeout>;
+  /** Character offset in the raw answer when the tool is first observed. */
+  getTextOffset?: () => number;
 }
 
 export interface ToolRuntime {
@@ -154,13 +132,11 @@ export interface ToolRuntime {
     name?: string;
     input?: unknown;
     executionId?: string;
-  }) => null;
+  }) => void;
   recordToolProgress: (progress: ToolProgress) => void;
   recordToolCallDelta: (delta: ToolCallDelta) => void;
   recordExecutionStart: (event: ExecutionEvent) => void;
   recordToolResult: (result: ToolResult) => void;
-  /** Accepted for compatibility; grouping is derived by React, so a no-op. */
-  noteTextDelta: () => void;
   cancel: () => void;
   dispose: () => void;
 }
@@ -273,7 +249,7 @@ function createToolRuntimePublisher(
   }
 
   function commitToolRunSnapshot(message: ToolMessage | null): void {
-    if (!message) return;
+    if (!message || !stillOwnsSlot()) return;
     const current = readMessage();
     if (!current || getMessage() !== message) return;
     message._toolRunRev = (current._toolRunRev || 0) + 1;
@@ -346,13 +322,9 @@ const ORPHAN_KEY_CAP = 50;
 const ORPHAN_LIST_CAP = 50;
 const PENDING_LIST_CAP = 200;
 
-function pushPending(
-  entry: ToolCallEntry,
-  key: '_pendingDeltas' | '_pendingProgress',
-  value: never,
-): void {
-  const list = (entry[key] || (entry[key] = [] as never)) as unknown as never[];
-  list.push(value);
+function pushPendingDelta(entry: ToolCallEntry, delta: ToolCallDelta): void {
+  const list = entry._pendingDeltas || (entry._pendingDeltas = []);
+  list.push(delta);
   if (list.length > PENDING_LIST_CAP) list.splice(0, list.length - PENDING_LIST_CAP);
 }
 
@@ -401,7 +373,7 @@ function flushToolCallDeltas(context: ToolDeltaFlushContext): void {
   latest.forEach((delta) => {
     if (!delta || !delta.id || typeof delta.arguments !== 'string') return;
     const entry = findEntry(message, delta.id);
-    if (!entry || entry.argumentsText === delta.arguments) return;
+    if (!entry || entry._toolResultApplied || entry.argumentsText === delta.arguments) return;
     entry.argumentsText = delta.arguments;
     argumentsChanged = true;
   });
@@ -410,150 +382,20 @@ function flushToolCallDeltas(context: ToolDeltaFlushContext): void {
   latest.forEach((delta) => {
     if (!delta || !delta.id) return;
     const entry = findEntry(message, delta.id);
-    if (entry) {
-      pushPending(entry, '_pendingDeltas', delta as never);
-      return;
-    }
+    if (entry) return;
     pushOrphan(message, '_orphanDeltas', delta.id, delta as never);
   });
-}
-
-function closeExecutionConnection(
-  connections: Map<string, ExecutionConnection>,
-  connection: ExecutionConnection,
-): void {
-  if (!connection) return;
-  clearTimeout(connection.timer);
-  try {
-    connection.source.close();
-  } catch (_) {
-    reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts');
-    /* A closed source is already settled. */
-  }
-  connections.delete(connection.key);
-}
-
-interface ExecutionConnectorContext {
-  enabled: boolean;
-  EventSourceImpl: typeof EventSource | null;
-  isDisposed: () => boolean;
-  connections: Map<string, ExecutionConnection>;
-  closeConnection: (connection: ExecutionConnection) => void;
-  recordToolResult: (result: ToolResult) => void;
-  renderProgress: (progress: ToolProgress) => void;
-}
-
-function createExecutionConnector(
-  context: ExecutionConnectorContext,
-): (executionId: string, toolCallId: string) => void {
-  return function connectExecution(executionId: string, toolCallId: string): void {
-    if (
-      !context.enabled ||
-      !executionId ||
-      !toolCallId ||
-      context.isDisposed() ||
-      !context.EventSourceImpl
-    )
-      return;
-    const connectionKey = toolCallId + ':' + executionId;
-    if (context.connections.has(connectionKey)) return;
-    try {
-      const source = new context.EventSourceImpl(
-        '/api/executions/' + encodeURIComponent(executionId) + '/stream',
-      );
-      const connection: ExecutionConnection = {
-        key: connectionKey,
-        source,
-        timer: null as unknown as ReturnType<typeof setTimeout>,
-      };
-      context.connections.set(connectionKey, connection);
-      connection.timer = setTimeout(() => {
-        if (!context.isDisposed()) {
-          context.recordToolResult({
-            id: toolCallId,
-            ok: false,
-            status: 'failed',
-            output: '',
-            stderr: '',
-            error: 'execution_sse_timeout: backend did not respond within 150s',
-            artifacts: [],
-            durationMs: 150000,
-            executionId,
-            name: 'code_interpreter',
-          });
-        }
-        context.closeConnection(connection);
-      }, 150000);
-      source.addEventListener('progress', (event: MessageEvent) => {
-        try {
-          const data = JSON.parse(event.data) as ToolProgress;
-          data.id = toolCallId;
-          context.renderProgress(data);
-        } catch (_) {
-          reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts', 'expected');
-          /* Ignore malformed execution progress. */
-        }
-      });
-      source.addEventListener('result', (event: MessageEvent) => {
-        try {
-          const data = JSON.parse(event.data) as ToolResult;
-          context.recordToolResult({
-            id: toolCallId,
-            ok: data.status === 'completed',
-            status: data.status,
-            output: data.output || '(no output)',
-            stderr: data.stderr || '',
-            error: data.status !== 'completed' ? data.error || data.status : undefined,
-            errorCode: data.errorCode || null,
-            artifacts: (data as unknown as { artifactFileIds?: unknown[] }).artifactFileIds || [],
-            durationMs: data.durationMs || 0,
-            executionId,
-            name: 'code_interpreter',
-          });
-        } catch (_) {
-          reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts', 'expected');
-          /* Ignore malformed execution results. */
-        }
-        context.closeConnection(connection);
-      });
-      source.addEventListener('error', (event: MessageEvent) => {
-        try {
-          const data = event.data ? (JSON.parse(event.data) as { error?: string }) : null;
-          if (data && data.error) {
-            context.recordToolResult({
-              id: toolCallId,
-              ok: false,
-              status: 'failed',
-              output: '',
-              error: data.error,
-              artifacts: [],
-            });
-          }
-        } catch (_) {
-          reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts', 'expected');
-          /* Ignore malformed execution errors. */
-        }
-        context.closeConnection(connection);
-      });
-    } catch (_) {
-      console.log('[execution-sse] failed');
-    }
-  };
 }
 
 interface ToolRuntimeHandlers {
   renderProgress: ReturnType<typeof createProgressRuntime>['renderProgress'];
   resultRuntime: ReturnType<typeof createToolResultRuntime>;
   toolUseRuntime: ReturnType<typeof createToolUseRuntime>;
-  closeConnection: (connection: ExecutionConnection) => void;
-  connectExecution: (executionId: string, toolCallId: string) => void;
 }
 
 function createToolRuntimeHandlers(context: {
   options: ToolRuntimeOptions;
-  lifecycle: ToolRuntimeLifecycle;
   activeMessage: () => ToolMessage | null;
-  executionConnections: Map<string, ExecutionConnection>;
   pendingDeltas: ToolCallDelta[];
   recordRowOffset: (entry: ToolCallEntry) => number | null;
   notifyToolRun: (message: ToolMessage | null, defer?: boolean) => void;
@@ -563,8 +405,6 @@ function createToolRuntimeHandlers(context: {
     (() => {
       /* no-op */
     });
-  const EventSourceImpl =
-    context.options.EventSource || (typeof EventSource !== 'undefined' ? EventSource : null);
   const progressRuntime = createProgressRuntime({
     activeMessage: context.activeMessage,
     findEntry,
@@ -574,23 +414,8 @@ function createToolRuntimeHandlers(context: {
     notifyToolRun: context.notifyToolRun,
   });
   const renderProgress = progressRuntime.renderProgress;
-  const closeConnection = (connection: ExecutionConnection): void => {
-    closeExecutionConnection(context.executionConnections, connection);
-  };
-  let writeToolResult: (result: ToolResult) => void = () => undefined;
-  const connectExecution = createExecutionConnector({
-    enabled: context.options.useExecutionEventSource === true,
-    EventSourceImpl,
-    isDisposed: () => context.lifecycle.disposed,
-    connections: context.executionConnections,
-    closeConnection,
-    recordToolResult: (result) => writeToolResult(result),
-    renderProgress,
-  });
   const resultRuntime = createToolResultRuntime({
     activeMessage: context.activeMessage,
-    executionConnections: context.executionConnections,
-    closeConnection,
     findEntry,
     setPreparing: (entry) => {
       setRun(entry, TOOL_RUN_PHASES.preparing);
@@ -602,36 +427,29 @@ function createToolRuntimeHandlers(context: {
     setRun: (entry, phase, patch) => setRun(entry, phase, patch),
     notifyToolRun: context.notifyToolRun,
   });
-  writeToolResult = resultRuntime.recordToolResult;
   const toolUseRuntime = createToolUseRuntime({
     activeMessage: context.activeMessage,
     findEntry,
     onToolActivity,
     copyToolData,
-    getRun,
-    isTerminalToolPhase,
     setPreparing: (entry) => {
       setRun(entry, TOOL_RUN_PHASES.preparing);
     },
     pendingDeltas: context.pendingDeltas,
-    pushPending: (entry, key, value) => pushPending(entry, key, value as never),
+    pushPending: pushPendingDelta,
     recordRowOffset: context.recordRowOffset,
     renderProgress,
-    connectExecution,
     notifyToolRun: context.notifyToolRun,
   });
   return {
     renderProgress,
     resultRuntime,
     toolUseRuntime,
-    closeConnection,
-    connectExecution,
   };
 }
 
 function createExecutionStartHandler(
   activeMessage: () => ToolMessage | null,
-  connectExecution: (executionId: string, toolCallId: string) => void,
   notifyToolRun: (message: ToolMessage | null) => void,
 ): (event: ExecutionEvent) => void {
   return function recordExecutionStart(event: ExecutionEvent): void {
@@ -639,12 +457,11 @@ function createExecutionStartHandler(
     if (!message || !event || !event.executionId || !event.id) return;
     const entry = findEntry(message, event.id);
     if (entry) {
-      entry.executionId = event.executionId;
       if (getRun(entry) && isTerminalToolPhase(getRun(entry)!.phase)) return;
+      entry.executionId = event.executionId;
       setRun(entry, TOOL_RUN_PHASES.running);
       notifyToolRun(message);
     }
-    connectExecution(event.executionId, event.id);
   };
 }
 
@@ -656,8 +473,6 @@ interface ToolDisposerDeps {
   getDeltaFrame: () => number | null;
   setDeltaFrame: (frame: number | null) => void;
   cancelFrame: (frame: number) => void;
-  executionConnections: Map<string, ExecutionConnection>;
-  closeConnection: (connection: ExecutionConnection) => void;
   stillOwnsSlot: () => boolean;
   notifyToolRun: (message: ToolMessage | null) => void;
 }
@@ -675,8 +490,6 @@ function createToolRuntimeDisposer(deps: ToolDisposerDeps) {
       deps.cancelFrame(deltaFrame);
       deps.setDeltaFrame(null);
     }
-    Array.from(deps.executionConnections.values()).forEach(deps.closeConnection);
-    deps.executionConnections.clear();
   }
 
   function cancel(): void {
@@ -713,36 +526,23 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     flushPendingToolPublish,
     notifyToolRun,
   } = publisher;
-  /* Split-point chooser. A null row means "record the offset only", which
-     is the only mode this runtime operates in. */
-  const onInlineTool =
-    options.onInlineTool ||
-    function (): number | null {
-      return null;
-    };
-
   const pendingDeltas: ToolCallDelta[] = [];
   let deltaFrame: number | null = null;
-  const executionConnections = new Map<string, ExecutionConnection>();
 
-  /**
-   * Choose the split point and put it on the entry. Waiting for finish()'s
-   * write-back loop meant a turn that never reached finish() (abort,
-   * navigation, a dropped SSE) persisted calls with no offset, and any
-   * renderer working from toolCalls[] mid-stream would not know where the
-   * row belongs.
-   */
+  // Stamp the offset once, before the entry is published. The renderer derives
+  // groups from adjacent offsets; finish and recovery need no second ledger.
   function recordRowOffset(entry: ToolCallEntry): number | null {
-    let offset: number | null = null;
+    if (typeof entry.textOffset === 'number') return entry.textOffset;
     try {
-      offset = onInlineTool({ id: entry.id, name: entry.name }, null);
-    } catch (_) {
-      reportEmptyCatch(_, 'empty catch: chat/toolRuntime/index.ts');
-      /* no host */
+      const offset = options.getTextOffset?.();
+      if (typeof offset === 'number' && Number.isFinite(offset)) {
+        entry.textOffset = offset;
+        return offset;
+      }
+    } catch (error) {
+      reportEmptyCatch(error, 'chat/toolRuntime.getTextOffset');
     }
-    if (typeof offset === 'number') entry.textOffset = offset;
-    notifyToolRun(getMessage());
-    return offset;
+    return null;
   }
 
   function hasActiveTools(): boolean {
@@ -756,15 +556,12 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   }
   const handlers = createToolRuntimeHandlers({
     options,
-    lifecycle,
     activeMessage,
-    executionConnections,
     pendingDeltas,
     recordRowOffset,
     notifyToolRun,
   });
-  const { renderProgress, resultRuntime, toolUseRuntime, closeConnection, connectExecution } =
-    handlers;
+  const { renderProgress, resultRuntime, toolUseRuntime } = handlers;
 
   function flushDeltas(): void {
     flushToolCallDeltas({
@@ -785,14 +582,17 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
   function recordToolCallDelta(delta: ToolCallDelta): void {
     if (!activeMessage() || !delta) return;
     pendingDeltas.push(delta);
-    if (deltaFrame == null) deltaFrame = requestFrame(flushDeltas);
+    if (deltaFrame == null) {
+      let fired = false;
+      const frame = requestFrame(() => {
+        fired = true;
+        flushDeltas();
+      });
+      if (!fired) deltaFrame = frame;
+    }
   }
 
-  const recordExecutionStart = createExecutionStartHandler(
-    activeMessage,
-    connectExecution,
-    notifyToolRun,
-  );
+  const recordExecutionStart = createExecutionStartHandler(activeMessage, notifyToolRun);
 
   const { dispose, cancel } = createToolRuntimeDisposer({
     lifecycle,
@@ -804,18 +604,9 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
       deltaFrame = frame;
     },
     cancelFrame,
-    executionConnections,
-    closeConnection,
     stillOwnsSlot,
     notifyToolRun,
   });
-
-  /* Text streaming after a tool row used to break live grouping. Grouping is
-     derived by the declarative renderer from adjacency in rawText, so this
-     is a no-op kept for the public interface. */
-  function noteTextDelta(): void {
-    /* no-op */
-  }
 
   return {
     hasActiveTools,
@@ -824,7 +615,6 @@ export function createToolRuntime(options: ToolRuntimeOptions): ToolRuntime {
     recordToolCallDelta,
     recordExecutionStart,
     recordToolResult: resultRuntime.recordToolResult,
-    noteTextDelta,
     cancel,
     dispose,
   };

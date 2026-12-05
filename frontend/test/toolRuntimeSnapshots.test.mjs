@@ -25,7 +25,6 @@ function harness() {
       return 1;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
   });
   return {
     runtime,
@@ -136,9 +135,7 @@ test('a late runtime commit preserves toolCalls another owner wrote', () => {
   const started = h.read();
   assert.equal(started.toolCalls[0].textOffset, undefined);
 
-  /* finishRender is the real second writer: it stamps `textOffset` from
-     inlineToolRows through `patchOwnedMessage`, which does NOT bump
-     `_toolRunRev`. The runtime must not publish its own projection over it. */
+  /* A restored server snapshot can supply offsets absent from a local draft. */
   dispatchSession({
     type: 'session/update-message',
     index: 0,
@@ -210,7 +207,6 @@ test('committing a streaming call reuses the other calls by identity', () => {
       return 1;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
   });
   for (const id of ['a', 'b', 'c'])
     runtime.recordToolUse({ id, name: 'code_interpreter', input: { code: id } });

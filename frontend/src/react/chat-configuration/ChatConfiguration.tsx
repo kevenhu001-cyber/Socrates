@@ -8,16 +8,15 @@ import {
   type ResponseSpeed,
 } from '../../config/chatPreferences';
 import { resolveEffectiveEffort } from '../../config/effectiveEffort';
-import { setActiveProvider } from '../../config/providerConfig.service.ts';
+import { isProviderSelectable, setActiveProvider } from '../../config/providerConfig.service.ts';
+import { useProviderConfigStore } from '../../config/providerConfig.store';
+import { useStoredReasoningEffort, useStoredResponseSpeed } from './useChatConfigurationLabels';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
 import { openSettings } from '../settings/settings.service.ts';
-import {
-  closeChatConfiguration,
-  installChatConfigurationBridge,
-  useChatConfigurationSnapshot,
-} from './chatConfiguration.bridge';
+import { closeChatConfiguration, useChatConfigurationSnapshot } from './chatConfiguration.store';
 import {
   ManageModelsButton,
   ModelPickerPanel,
@@ -117,12 +116,13 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
   }, [snapshot.triggerId, snapshot.anchorRect]);
-  const activeCapabilities = snapshot.providers.find(
-    (provider) => provider.id === snapshot.activeId,
-  )?.capabilities;
-  const [storedEffort, setEffort] = useState<ReasoningEffort>(snapshot.effort);
+  useLocaleRefresh();
+  const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
+  const activeId = useProviderConfigStore((state) => state.activeId) ?? '';
+  const activeCapabilities = providers.find((provider) => provider.id === activeId)?.capabilities;
+  const storedEffort = useStoredReasoningEffort();
   const effort = resolveEffectiveEffort(storedEffort, activeCapabilities);
-  const [speed, setSpeed] = useState<ResponseSpeed>(snapshot.speed);
+  const speed = useStoredResponseSpeed();
 
   const positioned = position !== null;
   useLayoutEffect(() => {
@@ -165,13 +165,11 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   }, []);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
-    setEffort(nextEffort);
-    setSpeed(nextSpeed);
     saveChatPreferences(nextEffort, nextSpeed);
   };
 
   const pickModel = (id: string) => {
-    if (id && id !== snapshot.activeId) void setActiveProvider(id);
+    if (id && id !== activeId) void setActiveProvider(id);
     closeChatConfiguration();
   };
 
@@ -192,11 +190,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       style={position}
     >
       <div className="chat-config-content">
-        <ModelPickerPanel
-          providers={snapshot.providers}
-          activeId={snapshot.activeId}
-          onPickModel={pickModel}
-        />
+        <ModelPickerPanel providers={providers} activeId={activeId} onPickModel={pickModel} />
         <ResponsePreferences
           effort={effort}
           speed={speed}
@@ -213,5 +207,5 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
 
 export function mountChatConfiguration(): void {
   const host = ensureBodyContainer('chatConfigurationReactRoot');
-  mountOwnedRoot(host, 'chat-configuration', <ChatConfiguration />, installChatConfigurationBridge);
+  mountOwnedRoot(host, 'chat-configuration', <ChatConfiguration />);
 }

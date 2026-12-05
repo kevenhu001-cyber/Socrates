@@ -37,20 +37,20 @@ function plainProseTailHtml(text: string): string | null {
   if (!trimmed) return null;
   return '<p>' + escHTML(trimmed).replace(/\n/g, '<br>') + '</p>\n';
 }
-function renderEnvKey(mathRevision: number): string {
-  if (typeof window === 'undefined') return '0';
+function renderEnvKey(mathRevision: number, locale: string): string {
+  if (typeof window === 'undefined') return mathRevision + '|' + locale + '|0|';
   const runtime = window as unknown as {
     hljs?: unknown;
   };
-  return String(mathRevision) + '|' + getCurrentLang() + '|' + (runtime.hljs ? 1 : 0) + '|';
+  return String(mathRevision) + '|' + locale + '|' + (runtime.hljs ? 1 : 0) + '|';
 }
 
 function sharedFinalProse(
   text: string,
   paint: () => string,
-  mathRevision: number,
+  environmentKey: string,
 ): { __html: string } {
-  const key = renderEnvKey(mathRevision) + text;
+  const key = environmentKey + text;
   const hit = sharedFinalProseCache.get(key);
   if (hit !== undefined) return hit;
   const box = { __html: paint() };
@@ -80,6 +80,7 @@ export function useProseRenderer(live: boolean): ProseRenderer {
     getMathRenderRevision,
     getMathRenderRevision,
   );
+  const environmentKey = renderEnvKey(mathRevision, getCurrentLang());
   return useMemo(() => {
     const renderer = getLegacyActions().render;
     const final = renderer.renderAssistantHTML;
@@ -106,7 +107,7 @@ export function useProseRenderer(live: boolean): ProseRenderer {
       if (hit !== undefined) return hit;
       const box = live
         ? { __html: paint(key, true) }
-        : sharedFinalProse(text, () => paint(key, true), mathRevision);
+        : sharedFinalProse(text, () => paint(key, true), environmentKey);
       cache.set(key, box);
       return box;
     };
@@ -122,7 +123,7 @@ export function useProseRenderer(live: boolean): ProseRenderer {
       return lastTailBox;
     };
     return { settled, tail };
-  }, [live, mathRevision]);
+  }, [live, environmentKey]);
 }
 
 /**

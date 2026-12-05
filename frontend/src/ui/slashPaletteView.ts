@@ -4,8 +4,7 @@
  *
  * `src/chat/**` may not import `src/react/**` (scripts/check-chat-layering), so
  * the two sides meet here: chat publishes a snapshot, React installs the
- * renderer at boot. Same shape as `legacy/assistantTurnRenderer` — an
- * imperative owner with a React surface and no import edge between them. */
+ * renderer at boot, keeping the imperative owner and React surface separate. */
 
 /** What a row needs to draw. Template bodies and system prompts stay in chat. */
 export interface SlashPaletteRow {

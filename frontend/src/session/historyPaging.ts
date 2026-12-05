@@ -98,13 +98,13 @@ function freshRows(
   current: ReadonlyArray<ChatMessageShape>,
 ): PersistedMessage[] {
   const ids = knownIds(current);
-  return rows.filter(
-    (row) =>
-      !(
-        (typeof row.id === 'string' && ids.has(row.id)) ||
-        (typeof row.clientId === 'string' && ids.has(row.clientId))
-      ),
-  );
+  return rows.filter((row) => {
+    if (!row || (row.id && ids.has(row.id)) || (row.clientId && ids.has(row.clientId)))
+      return false;
+    if (row.id) ids.add(row.id);
+    if (row.clientId) ids.add(row.clientId);
+    return true;
+  });
 }
 
 function applyOlderRows(
@@ -151,7 +151,12 @@ function loadOlderPage(request: OlderHistoryRequest): Promise<number> {
     .then((page) => {
       if (!stillCurrent()) return 0;
       const rows = page && Array.isArray(page.messages) ? page.messages : [];
-      const more = Boolean(page && page.hasMore === true && validCursor(page.cursor));
+      const more = Boolean(
+        page &&
+        page.hasMore === true &&
+        validCursor(page.cursor) &&
+        (page.cursor.id !== from.id || page.cursor.createdAt !== from.createdAt),
+      );
       cursor = more ? page.cursor : null;
       /* Publish the paging state and the rows in one runtime notification so
        the list renders the prepended rows and the final status together. */

@@ -6,7 +6,6 @@
 import { shellHost } from '../../ui/shellHosts.ts';
 import { resetDomains } from '../../store/index.ts';
 import { turnState } from '../../chat/turn/state.ts';
-import { saveState } from '../../session/saveState.ts';
 import { apiFetch } from '../../util/api/index.ts';
 import { requestClerkSignOut } from '../../auth/clerkSession.ts';
 import { showGate, showAuthSignin } from '../../auth/index.ts';
@@ -14,7 +13,7 @@ import { showToast } from '../../ui/toast.js';
 import { startNewComposerSession } from '../../react/composer-input/lifecycle.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { resetShareToken } from '../../share/share.ts';
-import { saveCurrentSession } from '../../session/persistence.ts';
+import { drainSessionSaves, saveCurrentSession } from '../../session/persistence.ts';
 import { publishSidebarChrome } from '../../state/profile.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { isIncognitoOn, setIncognitoOn } from './incognitoState.ts';
@@ -253,27 +252,23 @@ export async function signOut() {
   }
   /* drain any in-flight save first, so the
      subsequent saveCurrentSession doesn't cascade into a stale
-     saveState.saveDirty chain. */
-  if (saveState.saveInFlight) {
-    try {
-      await saveState.saveInFlight;
-    } catch (e) {
-      reportSwallow(e, 'app/lifecycle.signOut.drainInFlight1');
-    }
+     queued snapshots. */
+  try {
+    await drainSessionSaves();
+  } catch (e) {
+    reportSwallow(e, 'app/lifecycle.signOut.drainInFlight1');
   }
   /* save the current session BEFORE clearing
      any caches or state. Previously (Bug 1&2), clearPerUserClientState
      + CURRENT_USER=null + resetState ran before resetApp's internal
-     saveCurrentSession(), causing doSave() to bail because CURRENT_USER
+     saveCurrentSession(), causing the save to bail because CURRENT_USER
      was null and sessionBridge.getSnapshot().topic was empty — the active session was
      silently lost on every sign-out. */
   saveCurrentSession();
-  if (saveState.saveInFlight) {
-    try {
-      await saveState.saveInFlight;
-    } catch (e) {
-      reportSwallow(e, 'app/lifecycle.signOut.drainInFlight2');
-    }
+  try {
+    await drainSessionSaves();
+  } catch (e) {
+    reportSwallow(e, 'app/lifecycle.signOut.drainInFlight2');
   }
   /* wipe every per-user cache so the next user on
       this browser starts from a clean slate. Clears cached user memories /

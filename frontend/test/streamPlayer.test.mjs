@@ -154,20 +154,21 @@ test('hidden tabs catch up without animation frames and remove their listener at
   hidden = false;
   visibilityChanged();
   player.push('返回前台');
-  player.flushNow();
-  h.run(20);
+  h.run(100);
+  player.dispose();
   assert.equal(frames.at(-1), '开头' + '长正文'.repeat(1000) + '后台继续收到的内容返回前台');
   assert.equal(removed, 1);
   player.dispose();
   assert.equal(removed, 1);
 });
 
-test('a player resumed after a tool handoff restores its visibility subscription', () => {
+test('tool handoffs keep a single live player and visibility subscription', () => {
   const h = harness();
   let hidden = false;
   let visibilityChanged;
   let subscribed = 0;
   let removed = 0;
+  const frames = [];
   const player = createStreamPlayer({
     now: h.now,
     raf: h.raf,
@@ -180,18 +181,19 @@ test('a player resumed after a tool handoff restores its visibility subscription
         removed++;
       };
     },
-    onFrame() {},
+    onFrame: (text) => frames.push(text),
   });
   player.push('第一段');
   h.run(1);
-  player.dispose();
+  h.run(100); // tool latency: the empty player parks
   player.push('工具返回后继续'.repeat(100));
-  assert.equal(subscribed, 2);
+  assert.equal(subscribed, 1);
   hidden = true;
   visibilityChanged();
   assert.equal(player.playedLen(), player.totalLen());
-  player.flushNow();
-  assert.equal(removed, 2);
+  assert.equal(frames.at(-1), '第一段' + '工具返回后继续'.repeat(100));
+  player.dispose();
+  assert.equal(removed, 1);
 });
 
 test('upstream stall drives a starved state change once buffer drains', () => {
@@ -232,79 +234,27 @@ test('a new push after a stall revives the loop', () => {
   assert.equal(lastText, 'AAAABBBB');
 });
 
-test('beginDrain flushes the remaining buffer then fires onDone once', () => {
+test('disabling decorative pacing reveals each arrived batch on the next frame and parks', () => {
   const h = harness();
-  let doneCount = 0;
-  let lastText = '';
-  const player = createStreamPlayer({
-    onFrame: (text) => {
-      lastText = text;
-    },
-    onDone: () => {
-      doneCount += 1;
-    },
-    now: h.now,
-    raf: h.raf,
-    delay: h.delay,
-  });
-  player.push('The quick brown fox');
-  h.run(2); // partial playback
-  player.beginDrain();
-  h.run(1000);
-  assert.equal(lastText, 'The quick brown fox');
-  assert.equal(doneCount, 1);
-  // Further frames do not re-fire done.
-  h.run(100);
-  assert.equal(doneCount, 1);
-});
-
-test('flushNow makes everything visible immediately and fires onDone', () => {
-  const h = harness();
-  let doneCount = 0;
-  let lastText = '';
-  const player = createStreamPlayer({
-    onFrame: (text) => {
-      lastText = text;
-    },
-    onDone: () => {
-      doneCount += 1;
-    },
-    now: h.now,
-    raf: h.raf,
-    delay: h.delay,
-  });
-  player.push('immediate content here');
-  player.flushNow();
-  assert.equal(lastText, 'immediate content here');
-  assert.equal(doneCount, 1);
-  assert.equal(player.playedLen(), player.totalLen());
-  assert.equal(player.getState(), 'done');
-  h.run(100);
-  assert.equal(doneCount, 1);
-});
-
-test('DONE flushes a large pending answer once and invalidates its queued frame', () => {
-  const h = harness();
-  const text = '正文🙂'.repeat(5000);
   const frames = [];
-  let done = 0;
+  const states = [];
   const player = createStreamPlayer({
+    smooth: false,
     now: h.now,
     raf: h.raf,
     delay: h.delay,
-    onFrame: (visible) => frames.push(visible),
-    onDone: () => {
-      done++;
-    },
+    onFrame: (text) => frames.push(text),
+    onStateChange: (state) => states.push(state),
   });
-  player.push(text);
+  player.push('first');
   h.run(1);
-  player.flushNow();
+  player.push('x'.repeat(5000));
+  h.run(1);
+  assert.equal(frames.at(-1), 'first' + 'x'.repeat(5000));
   h.run(100);
-  player.flushNow();
-  assert.equal(frames.at(-1), text);
-  assert.equal(frames.filter((visible) => visible === text).length, 1);
-  assert.equal(done, 1);
+  assert.equal(states.at(-1), 'starved');
+  assert.equal(h.hasQueued, false);
+  player.dispose();
 });
 
 test('dispose drops stale queued frames (no paint into a torn-down turn)', () => {
@@ -494,7 +444,7 @@ test('dispose cancels the delayed idle wake', () => {
   assert.equal(h.hasQueued, false);
 });
 
-test('default visibility subscription is removed on disposal and reinstalled for a resumed player', (context) => {
+test('default visibility subscription is removed on permanent disposal', (context) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
   context.after(() => {
     if (previous) Object.defineProperty(globalThis, 'document', previous);
@@ -527,10 +477,9 @@ test('default visibility subscription is removed on disposal and reinstalled for
   player.dispose();
   assert.equal(listeners.size, 0);
   player.push(' resumed');
-  assert.equal(listeners.size, 1);
-  assert.equal(subscriptions, 2);
-  player.beginDrain();
+  assert.equal(listeners.size, 0);
+  assert.equal(subscriptions, 1);
   h.run(100);
-  assert.equal(frames.at(-1), 'First resumed');
+  assert.equal(frames.length, 0);
   assert.equal(listeners.size, 0);
 });

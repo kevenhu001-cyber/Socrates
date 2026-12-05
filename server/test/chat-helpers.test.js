@@ -948,6 +948,8 @@ describe('appendNativeToolContract', () => {
           maxIterations: 12,
           iterationsUsed: 3,
           maxCallsPerIteration: 8,
+          maxTotalCalls: 24,
+          callsUsed: 11,
           perToolFailureLimit: 3,
         },
         examples: {
@@ -960,6 +962,8 @@ describe('appendNativeToolContract', () => {
     assert.match(out[0].content, /- web_search: \{"query":"Python 3\.13 release date","count":5\}/);
     assert.match(out[0].content, /up to 12 tool rounds/);
     assert.match(out[0].content, /at most 8 tool calls per round/);
+    assert.match(out[0].content, /Total tool calls remaining: 13/);
+    assert.match(out[0].content, /Tool rounds remaining including this round: 10/);
     assert.match(out[0].content, /fails 3 times in a row becomes unavailable/);
     assert.match(out[0].content, /- render_intelligent_ui \(invalid_tool_arguments\)/);
     assert.ok(
@@ -1055,10 +1059,10 @@ describe('appendToolRoutingHints', () => {
   });
 
   test('never advertises the retired workspace agent', () => {
-    const out = appendToolRoutingHints([{ role: 'system', content: 'base' }], [
-      'workspace_agent',
-      'initialize_workspace',
-    ]);
+    const out = appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      ['workspace_agent', 'initialize_workspace'],
+    );
     assert.equal(out[0].content, 'base');
   });
 
@@ -1072,7 +1076,8 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['web_search', 'web_fetch'],
     );
-    assert.match(out[0].content, /One concise query is usually enough/);
+    assert.match(out[0].content, /one concise query for a simple lookup/);
+    assert.match(out[0].content, /search distinct unresolved questions/);
     assert.match(out[0].content, /Do not fetch a page when the search result already answers/);
   });
 

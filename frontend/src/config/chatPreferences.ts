@@ -9,6 +9,11 @@ const SPEED_KEY = 'socrates-response-speed';
 const EFFORTS = new Set<ReasoningEffort>(['high', 'medium', 'low', 'instant']);
 const SPEEDS = new Set<ResponseSpeed>(['standard', 'fast']);
 
+export function subscribeChatPreferences(listener: () => void): () => void {
+  window.addEventListener('socrates:chat-preferences', listener);
+  return () => window.removeEventListener('socrates:chat-preferences', listener);
+}
+
 export function getStoredReasoningEffort(): ReasoningEffort {
   try {
     const value = localStorage.getItem(EFFORT_KEY) as ReasoningEffort | null;

@@ -8,7 +8,7 @@ import { saveCurrentSessionAfterPaint } from '../../session/persistence.ts';
 import { appendLocalMemory } from '../../storage/localMemory.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
 import { dequeuePrompt } from '../promptQueue.ts';
-import { readTurnMessage } from './runtimeState.ts';
+import { readTurnMessage, stopTurnPlayback } from './runtimeState.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
 import type { FinishRender, FinishRenderResult } from './finishRender.ts';
 import type { FinishViewport } from './finishViewport.ts';
@@ -30,11 +30,28 @@ function updateActiveBranchVariant(state: TurnRuntimeState, visibleFinal: string
   if (!current || !branch || !Array.isArray(branch.variants)) return;
   const active = branch.variants[branch.currentIndex];
   if (!active) return;
-  active.rawText = state.full;
-  active.html = visibleFinal;
-  active.reasoningContent = state.fullReasoning || null;
-  active.toolCalls = current.toolCalls;
-  active.turnRuntime = current.turnRuntime;
+  // Session snapshots are deeply frozen. Replace the active variant rather
+  // than mutating it and throwing before the finished turn is released.
+  state.patchOwnedMessage(
+    {
+      branchInfo: {
+        ...branch,
+        variants: branch.variants.map((variant, index) =>
+          index === branch.currentIndex
+            ? {
+                ...variant,
+                rawText: state.full,
+                html: visibleFinal,
+                reasoningContent: state.fullReasoning || null,
+                toolCalls: current.toolCalls,
+                turnRuntime: current.turnRuntime,
+              }
+            : variant,
+        ),
+      },
+    },
+    true,
+  );
 }
 
 function releaseFinishedTurn(state: TurnRuntimeState): void {
@@ -113,10 +130,7 @@ export function createFinishLifecycle(
       sessionBridge.getSnapshot().currentSessionId !== ownerSessionId ||
       !state.ownsMessageSlot()
     ) {
-      state.finished = true;
-      state._disposed = true;
-      if (state._elapsedTick) clearInterval(state._elapsedTick);
-      state.cancelScheduledRender();
+      stopTurnPlayback(state);
       state.toolRuntime.dispose();
       publishReactChatRuntime({
         type: 'stream-aborted',
@@ -128,10 +142,8 @@ export function createFinishLifecycle(
     }
     if (state.finished) return;
 
-    const player = state._streamPlayer;
-    // Upstream has finished: commit the full answer before releasing the turn.
-    // Decorative playback must not delay persistence or the next queued prompt.
-    if (player) player.flushNow();
+    // The terminal snapshot commits the entire arrived answer in one write.
+    // Do not publish a redundant final streaming frame before capturing the viewport.
     finishBody();
   }
 
@@ -139,11 +151,8 @@ export function createFinishLifecycle(
     if (state.finished) return;
     // Measure the painted turn before completion changes status or tool rows.
     finishViewport.capture();
-    state.finished = true;
-    state._disposed = true;
+    stopTurnPlayback(state);
     state.toolRuntime.dispose();
-    if (state._elapsedTick) clearInterval(state._elapsedTick);
-    state.cancelScheduledRender();
 
     let renderResult: FinishRenderResult | undefined;
     try {
@@ -159,6 +168,8 @@ export function createFinishLifecycle(
         reasoningContent: state.fullReasoning || null,
         _liveStatus: null,
         _streamSettled: true,
+        _playbackState: 'done',
+        reasoningDurationSec: state.reasoningDurationSec,
         _toolRunRev: toolRunRev + 1,
       });
     }

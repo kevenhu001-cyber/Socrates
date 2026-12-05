@@ -74,10 +74,15 @@ export function scrollOwnerOf(list: HTMLElement | null): ScrollOwner | null {
   return claims.get(list)?.owner ?? null;
 }
 
+/** A newer claim of the same owner also invalidates a pending motion. */
+export function ownsScrollOwner(list: HTMLElement | null, token: number | null): boolean {
+  return list !== null && token !== null && claims.get(list)?.token === token;
+}
+
 /** Release only the claim created by this particular motion. */
 export function endScrollOwner(list: HTMLElement | null, token: number | null): void {
   if (!list || token == null) return;
-  if (claims.get(list)?.token === token) claims.delete(list);
+  if (ownsScrollOwner(list, token)) claims.delete(list);
 }
 
 /**

@@ -15,7 +15,6 @@ import { turnState } from '../chat/turn/state.ts';
 import { clearComposer } from '../composer/controller.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import type { LoadedSession } from './loader.impl.ts';
 import { runSessionLoadIntent } from './loadIntent';
 import { showToast } from '../ui/toast';
 import { t } from '../i18n/index';
@@ -68,21 +67,9 @@ export function resetSessionTransients(): void {
   } catch (error) {
     reportSwallow(error, 'session/loader.resetSessionTransients');
   }
-  try {
-    if (turnState.pendingChatContent !== undefined) turnState.pendingChatContent = null;
-  } catch (error) {
-    reportSwallow(error, 'session/loader.resetSessionTransients~3');
-  }
-  try {
-    if (turnState.pendingAttachments !== undefined) turnState.pendingAttachments = null;
-  } catch (error) {
-    reportSwallow(error, 'session/loader.resetSessionTransients~4');
-  }
-  try {
-    clearActiveTemplate();
-  } catch (error) {
-    reportSwallow(error, 'session/loader.resetSessionTransients~5');
-  }
+  turnState.pendingChatContent = null;
+  turnState.pendingAttachments = null;
+  clearActiveTemplate();
 }
 
 /* F2d — synchronous session-id update used while creating a fresh session.
@@ -113,14 +100,6 @@ export function loadSession(id: string): Promise<void> {
         );
       }
     }
-  });
-}
-
-/** Exam-session restore shares the same deferred restore runtime. */
-export function loadExamSession(session: LoadedSession): Promise<void> {
-  return runSessionLoadIntent(async (isCurrent) => {
-    const module = await loadLoaderImpl();
-    if (isCurrent()) await module.loadExamSession(session, isCurrent);
   });
 }
 

@@ -23,8 +23,7 @@ test('ensureSessionSavedBeforeStream resets failed post signature and recovers o
     name: 'User',
   };
   saveState.saveInFlight = null;
-  saveState.saveDirty = false;
-  saveState.pendingSnapshot = null;
+  saveState.pendingSnapshots.clear();
   dispatchSession({ type: 'session/set', key: 'currentSessionId', value: 'sess-retry-1' });
   dispatchSession({ type: 'session/set', key: 'topic', value: 'Quantum tunneling' });
 
@@ -180,5 +179,163 @@ test('runStreamAttempt forwards sessionId to createChatTurn when recovering befo
     assert.equal(outcome.result.text, 'Recovered text');
   } finally {
     globalThis.fetch = origFetch;
+  }
+});
+
+test('save queue keeps every conversation and coalesces only the same conversation', async () => {
+  const { drainSessionSaves, saveSessionBeforeReset } =
+    await import('../src/session/persistence.ts');
+  globalThis.window.CURRENT_USER = { id: 'user-1' };
+  const select = (id, text) => {
+    dispatchSession({
+      type: 'session/patch',
+      patch: {
+        currentSessionId: id,
+        topic: id,
+        sessionTitle: id,
+        messages: [{ clientId: id + '-message', role: 'user', rawText: text }],
+      },
+    });
+  };
+  const posted = [];
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/v2/sessions') && init?.method === 'POST') {
+      const payload = JSON.parse(init.body);
+      posted.push(payload);
+      if (payload.id === 'queue-a') await gate;
+      return Response.json({ id: payload.id });
+    }
+    return Response.json({});
+  };
+  try {
+    select('queue-a', 'first');
+    saveCurrentSession();
+    select('queue-b', 'older B');
+    saveSessionBeforeReset();
+    select('queue-c', 'only C');
+    saveCurrentSession();
+    select('queue-b', 'latest B');
+    saveCurrentSession();
+    assert.equal(saveState.pendingSnapshots.size, 2);
+    release();
+    await drainSessionSaves();
+    assert.deepEqual(
+      posted.map((p) => [p.id, p.messages[0].rawText]),
+      [
+        ['queue-a', 'first'],
+        ['queue-b', 'latest B'],
+        ['queue-c', 'only C'],
+      ],
+    );
+    assert.equal(saveState.pendingSnapshots.size, 0);
+    assert.equal(saveState.saveInFlight, null);
+  } finally {
+    release();
+    globalThis.fetch = originalFetch;
+    delete globalThis.window.CURRENT_USER;
+  }
+});
+
+test('metadata-only save and new-chat deferred capture are not lost by equal row counts', async () => {
+  const { drainSessionSaves, saveSessionBeforeReset } =
+    await import('../src/session/persistence.ts');
+  globalThis.window.CURRENT_USER = { id: 'user-1' };
+  dispatchSession({
+    type: 'session/patch',
+    patch: {
+      currentSessionId: 'metadata-session',
+      topic: 'Tutor',
+      sessionTitle: 'Tutor',
+      practiceAttempts: 0,
+      messages: [{ clientId: 'metadata-msg', role: 'user', rawText: 'hi' }],
+    },
+  });
+  const posted = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/v2/sessions') && init?.method === 'POST') {
+      const payload = JSON.parse(init.body);
+      posted.push(payload);
+      return Response.json({ id: payload.id });
+    }
+    return Response.json({});
+  };
+  try {
+    await saveCurrentSession();
+    dispatchSession({ type: 'session/set', key: 'practiceAttempts', value: 1 });
+    const pending = saveSessionBeforeReset();
+    dispatchSession({ type: 'session/reset' });
+    await pending;
+    await drainSessionSaves();
+    assert.deepEqual(
+      posted.map((p) => [p.id, p.practiceAttempts]),
+      [
+        ['metadata-session', 0],
+        ['metadata-session', 1],
+      ],
+    );
+    assert.equal(posted[1].messages.length, 0, 'metadata update only, no redundant row rewrite');
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete globalThis.window.CURRENT_USER;
+  }
+});
+
+test('account reset discards old queued snapshots and ignores late save acknowledgement', async () => {
+  const { clearSessionSaveQueue } = await import('../src/session/saveState.ts');
+  const { drainSessionSaves } = await import('../src/session/persistence.ts');
+  const { sessionStore } = await import('../src/store/index.ts');
+  globalThis.window.CURRENT_USER = { id: 'old-user' };
+  const posted = [];
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('/api/v2/sessions') && init?.method === 'POST') {
+      const payload = JSON.parse(init.body);
+      posted.push(payload.id);
+      if (payload.id === 'old-inflight') {
+        await gate;
+        return Response.json({ id: 'old-canonical' });
+      }
+      return Response.json({ id: payload.id });
+    }
+    return Response.json({});
+  };
+  const select = (id) =>
+    dispatchSession({
+      type: 'session/patch',
+      patch: {
+        currentSessionId: id,
+        topic: id,
+        sessionTitle: id,
+        messages: [],
+      },
+    });
+  try {
+    select('old-inflight');
+    const old = saveCurrentSession();
+    select('old-queued');
+    saveCurrentSession();
+    clearSessionSaveQueue();
+    globalThis.window.CURRENT_USER = { id: 'new-user' };
+    select('new-owned');
+    saveCurrentSession();
+    release();
+    await old;
+    await drainSessionSaves();
+    assert.deepEqual(posted, ['old-inflight', 'new-owned']);
+    assert.equal(sessionStore.getState().currentSessionId, 'new-owned');
+  } finally {
+    release();
+    globalThis.fetch = originalFetch;
+    delete globalThis.window.CURRENT_USER;
   }
 });

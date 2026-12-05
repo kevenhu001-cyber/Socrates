@@ -25,7 +25,7 @@ import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 
-import { openChatConfiguration } from '../chat-configuration/chatConfiguration.bridge';
+import { openChatConfiguration } from '../chat-configuration/chatConfiguration.store';
 import { toggleIncognito } from '../../app/lifecycle';
 import { useIncognito } from '../app-mode/useIncognito';
 
@@ -58,7 +58,8 @@ function useComposerToolsPositionEffect(
       typeof ResizeObserver === 'function' ? new ResizeObserver(schedulePosition) : null;
     observer?.observe(menu);
     observer?.observe(trigger);
-    const composerFrame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
+    const composerFrame =
+      trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
     if (composerFrame) observer?.observe(composerFrame);
     window.addEventListener('resize', schedulePosition);
     document.addEventListener('scroll', schedulePosition, true);
@@ -263,24 +264,34 @@ function ComposerToolsMenu() {
         ) : null}
         {phone && snapshot.mode === 'topic' && !more ? (
           <div className="composer-tools-group">
-            <Button type="button" variant="surface" size="surface"
-              className="composer-tools-item composer-tools-row-item" role="menuitem"
+            <Button
+              type="button"
+              variant="surface"
+              size="surface"
+              className="composer-tools-item composer-tools-row-item"
+              role="menuitem"
               onClick={(event) => {
                 event.stopPropagation();
                 closeComposerTools();
                 openChatConfiguration(shellHost('composerToolsBtn'));
-              }}>
+              }}
+            >
               <Icon name="analyze" size={18} />
               {i18n('topbar.modelSwitcher', 'Model and reasoning')}
             </Button>
-            <Button type="button" variant="surface" size="surface"
+            <Button
+              type="button"
+              variant="surface"
+              size="surface"
               className="composer-tools-item composer-tools-row-item"
-              role="menuitemcheckbox" aria-checked={incognito}
+              role="menuitemcheckbox"
+              aria-checked={incognito}
               onClick={(event) => {
                 event.stopPropagation();
                 closeComposerTools();
                 void toggleIncognito();
-              }}>
+              }}
+            >
               <Icon name="archive" size={18} />
               {i18n('sidebar.nav.incognito', 'Incognito chat')}
             </Button>

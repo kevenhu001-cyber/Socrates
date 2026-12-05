@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getCurrentUser, getLegacyActions } from '../legacy/gateway.ts';
 import { apiFetch } from '../../util/api/index.ts';
-import { getCurrentLang } from '../../ui/legacyI18n.ts';
+import { getLocaleSnapshot, subscribeLocale } from '../../i18n/localeRevision';
 import { setThemePreference } from '../../displayPrefs.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import type {
   SaveSettingsPreference,
   SettingsLabel,
-  SettingsLanguage,
   SettingsPreferencePatch,
 } from './settings.types';
 
@@ -36,15 +35,8 @@ function hasExplicitLanguageChoice(): boolean {
   }
 }
 
-function readInitialLanguage(): SettingsLanguage {
-  const saved = readAccountPreferences().language;
-  return !hasExplicitLanguageChoice() && (saved === 'zh' || saved === 'en')
-    ? saved
-    : getCurrentLang();
-}
-
 export function useSettingsPreferences() {
-  const [language, setLanguage] = useState<SettingsLanguage>(readInitialLanguage);
+  const { lang: language } = useSyncExternalStore(subscribeLocale, getLocaleSnapshot);
   const [saveError, setSaveError] = useState('');
   const label = useCallback<SettingsLabel>((zh, en) => (language === 'zh' ? zh : en), [language]);
 
@@ -101,7 +93,7 @@ export function useSettingsPreferences() {
 
   const changeLanguage = useCallback(
     (nextLanguage: string) => {
-      setLanguage(nextLanguage as SettingsLanguage);
+      if (nextLanguage !== 'zh' && nextLanguage !== 'en') return;
       try {
         localStorage.setItem('socrates-lang-user-choice', '1');
       } catch (error) {

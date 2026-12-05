@@ -100,6 +100,7 @@ const IDLE: HistoryPagingSnapshot = Object.freeze({
 });
 
 let snapshot: HistoryPagingSnapshot = IDLE;
+let walkRevision = 0;
 let loader: OlderHistoryLoader | null = null;
 const listeners = new Set<Listener>();
 
@@ -130,6 +131,7 @@ export function patchHistoryPaging(patch: Partial<HistoryPagingSnapshot>): void 
 
 /** Start a fresh walk for `sessionId` (or clear it with null). */
 export function resetHistoryPaging(sessionId: string | null, hasMore: boolean): void {
+  ++walkRevision;
   snapshot = Object.freeze({ ...IDLE, sessionId, hasMore });
   listeners.forEach((listener) => listener());
 }
@@ -171,14 +173,16 @@ export function requestOlderHistory(request: OlderHistoryRequest = {}): Promise<
  */
 export async function requestAllOlderHistory(): Promise<number> {
   const sessionId = snapshot.sessionId;
+  const walk = walkRevision;
   let added = 0;
   for (
     let guard = 0;
-    guard < 1000 && loader && snapshot.hasMore && snapshot.sessionId === sessionId;
+    guard < 1000 && loader && snapshot.hasMore && walkRevision === walk;
     guard++
   ) {
     const before = snapshot;
     const rows = await loader({ limit: 200 });
+    if (walkRevision !== walk) break;
     if (rows <= 0 && (snapshot === before || snapshot.failed || snapshot.sessionId !== sessionId))
       break;
     added += rows;

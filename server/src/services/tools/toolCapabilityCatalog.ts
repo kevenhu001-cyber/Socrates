@@ -120,7 +120,7 @@ export function createToolRegistry({
       modelDefinition: SAVE_MEMORY_TOOL,
       enabled: true,
       pure: false,
-      sessionSerial: false,
+      sessionSerial: 'durable-writes',
     },
     /* Planning artifacts — pure structuring tools (no side effects) that
        validate a strict envelope and echo it back as a plan/spec card. */
@@ -166,14 +166,14 @@ export function createToolRegistry({
       modelDefinition: CREATE_SITE_TOOL,
       enabled: true,
       pure: false,
-      sessionSerial: false,
+      sessionSerial: 'durable-writes',
     },
     {
       name: 'schedule_task',
       modelDefinition: SCHEDULE_TASK_TOOL,
       enabled: true,
       pure: false,
-      sessionSerial: 'scheduled-tasks',
+      sessionSerial: 'durable-writes',
     },
 
     /* Connected-app discovery. The model sees these two small tools instead

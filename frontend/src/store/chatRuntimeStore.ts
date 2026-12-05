@@ -117,11 +117,12 @@ function readChatState(): {
   phase: string;
   messages: ChatMessage[];
 } {
-  const messagesCandidate = sessionBridge.getSnapshot().messages;
+  const session = sessionBridge.getSnapshot();
+  const messagesCandidate = session.messages;
 
   return {
-    currentSessionId: asString(sessionBridge.getSnapshot().currentSessionId),
-    phase: asString(sessionBridge.getSnapshot().phase) ?? 'topic',
+    currentSessionId: asString(session.currentSessionId),
+    phase: asString(session.phase) ?? 'topic',
     messages: Array.isArray(messagesCandidate) ? (messagesCandidate as ChatMessage[]) : [],
   };
 }
@@ -162,12 +163,19 @@ function streamFromEvent(event: ChatRuntimeEvent, messages: ChatMessage[]): Chat
 
   switch (event.type) {
     case 'stream-started':
+      lastDeltaCommitAt = 0;
       return Object.freeze({
         messageId: event.messageId,
         status: 'streaming',
         textLength: 0,
       });
     case 'stream-delta':
+      // A stale callback must not resurrect a completed or superseded stream.
+      if (
+        snapshot.stream.messageId &&
+        (snapshot.stream.messageId !== event.messageId || snapshot.stream.status !== 'streaming')
+      )
+        return snapshot.stream;
       return Object.freeze({
         messageId: event.messageId,
         status: 'streaming',
@@ -180,6 +188,7 @@ function streamFromEvent(event: ChatRuntimeEvent, messages: ChatMessage[]): Chat
         textLength: event.textLength,
       });
     case 'stream-aborted':
+      if (event.reason === 'session-replaced') return streamFromMessages(messages);
       return Object.freeze({
         messageId: event.messageId,
         status: 'aborted',
@@ -192,6 +201,8 @@ function streamFromEvent(event: ChatRuntimeEvent, messages: ChatMessage[]): Chat
         textLength: event.textLength,
       });
     case 'stream-retry-replaced':
+      if (snapshot.stream.status === 'streaming' && snapshot.stream.messageId !== event.messageId)
+        return snapshot.stream;
       /* The failed row was removed from session state immediately before this
          event. Clear its terminal stream record until the replacement stream
          publishes its own stream-started event. */
@@ -286,10 +297,6 @@ function flushPendingDelta(): void {
   const event = pendingDelta;
   pendingDelta = null;
   clearDeltaTimer();
-  if (pendingDeltaFrame) {
-    cancelFrame(pendingDeltaFrame);
-    pendingDeltaFrame = 0;
-  }
   lastDeltaCommitAt = nowMs();
   commit(event);
 }
@@ -298,8 +305,8 @@ function scheduleFrame(): void {
   if (pendingDeltaFrame) return;
   pendingDeltaFrame = requestFrame(() => {
     pendingDeltaFrame = 0;
-    /* A tool-run commit must not smuggle an early delta paint past the
-       cadence gate — the delta stays pending until its own deadline. */
+    // Lifecycle and tool events precede the text clock, including fast starts.
+    flushQueuedCommits();
     if (deltaDue()) {
       flushPendingDelta();
     } else if (pendingDelta) {
@@ -309,7 +316,6 @@ function scheduleFrame(): void {
          event happens to arrive. */
       scheduleDeltaFlush(pendingDelta);
     }
-    flushQueuedCommits();
   });
 }
 
@@ -395,6 +401,15 @@ function flushPendingToolRuns(): void {
 
 function publish(event: ChatRuntimeEvent): void {
   if (event.type === 'stream-delta') {
+    const queuedStart = pendingLifecycle.find((queued) => queued.type === 'stream-started');
+    const activeId = queuedStart?.messageId || snapshot.stream.messageId;
+    if (activeId && activeId !== event.messageId) return;
+    if (
+      !queuedStart &&
+      snapshot.stream.messageId === event.messageId &&
+      snapshot.stream.status !== 'streaming'
+    )
+      return;
     pendingDelta = event;
     scheduleDeltaFlush(event);
     return;
@@ -412,6 +427,10 @@ function publish(event: ChatRuntimeEvent): void {
      instead of a snapshot walk per event; the events themselves are kept in
      publication order so no lifecycle notification is lost. */
   if (event.type === 'message-added' || event.type === 'stream-started') {
+    if (event.type === 'stream-started' && pendingDelta?.messageId !== event.messageId) {
+      pendingDelta = null;
+      clearDeltaTimer();
+    }
     const seq = ++eventSeq;
     if (pendingLifecycle.length === 0) pendingLifecycleSeq = seq;
     queueLifecycleEvent(event);
@@ -421,9 +440,8 @@ function publish(event: ChatRuntimeEvent): void {
 
   // Preserve lifecycle ordering when a terminal or replacement event lands
   // before the animation frame scheduled for the final delta/tool update.
+  flushQueuedCommits();
   flushPendingDelta();
-  flushPendingToolRuns();
-  flushPendingLifecycle();
   commit(event);
 }
 
@@ -444,8 +462,8 @@ export const chatRuntimeStore = {
   publish,
   subscribe,
   flush: () => {
+    flushQueuedCommits();
     flushPendingDelta();
-    flushPendingToolRuns();
   },
   __resetForTests: () => {
     snapshot = Object.freeze({

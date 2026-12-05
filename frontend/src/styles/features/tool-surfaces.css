@@ -471,7 +471,8 @@
 
 /* Tool triggers use the prose column and its type scale. */
 .rn-turn-activity,
-.rn-tool-row {
+.rn-tool-row,
+.tool-run-group {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -483,7 +484,7 @@
 .rn-tool-row + .tool-run-prose {
   margin-block-start: var(--ui-space-xs);
 }
-.rn-tool-row .tool-run-trigger {
+:is(.rn-tool-row, .tool-run-group) > .tool-run-trigger {
   display: flex;
   width: 100%;
   align-items: center;
@@ -503,12 +504,12 @@
   font-weight: var(--ui-font-weight-regular);
   text-align: start;
 }
-.rn-tool-row button.tool-run-trigger:hover,
-.rn-tool-row button.tool-run-trigger:focus-visible {
+:is(.rn-tool-row, .tool-run-group) > button.tool-run-trigger:hover,
+:is(.rn-tool-row, .tool-run-group) > button.tool-run-trigger:focus-visible {
   background: var(--ui-bg-hover);
   color: var(--ui-text-primary);
 }
-.rn-tool-row button.tool-run-trigger:focus-visible {
+:is(.rn-tool-row, .tool-run-group) > button.tool-run-trigger:focus-visible {
   outline: none;
   box-shadow: var(--ui-focus-shadow);
 }
@@ -543,9 +544,9 @@
   color: var(--ui-text-secondary);
 }
 .tool-run-trigger .tool-inline-tool-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   color: inherit;
 }
 .rn-turn-activity .tool-inline-tool-icon svg,
@@ -563,73 +564,8 @@
 
 /* A long consecutive burst gets one quiet summary row. Its children
    retain the ordinary per-tool trigger and detail surfaces. */
-.tool-run-group {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-  min-width: 0;
-}
-.tool-run-group-trigger {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: var(--ui-space-sm);
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--ui-control-sm);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ui-radius-sm);
-  background: transparent;
+.tool-run-group > .tool-run-group-trigger {
   color: var(--ui-text-secondary);
-  font: inherit;
-  font-size: var(--ui-font-size-xs);
-  line-height: 20px;
-  text-align: start;
-  cursor: pointer;
-  transition: color var(--ui-duration-fast) var(--ui-ease-out);
-}
-.tool-run-group-trigger:hover {
-  color: var(--ui-text-primary);
-}
-.tool-run-group-trigger:focus-visible {
-  outline: none;
-  box-shadow: var(--ui-focus-shadow);
-}
-.tool-run-group-trigger > svg {
-  flex: none;
-}
-.tool-run-group-icon {
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  color: inherit;
-}
-.tool-run-group-icon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.tool-run-group-trigger :is(.tool-site-marks, .is-connector-brand) {
-  flex: none;
-}
-.tool-run-group-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.tool-run-group-meta {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-inline-size: 40%;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xxs);
-  line-height: 18px;
-  text-align: end;
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 .tool-run-group-body {
   display: flex;
@@ -639,7 +575,7 @@
   gap: var(--ui-space-xs);
   min-width: 0;
   margin-block-start: var(--ui-space-xs);
-  padding-inline-start: calc(18px + var(--ui-space-sm));
+  padding-inline-start: calc(16px + var(--ui-space-sm));
 }
 
 /* Failures stay legible without turning a tool row into an alert card. */
@@ -649,24 +585,6 @@
   color: var(--ui-danger);
 }
 
-.tool-file-list {
-  display: grid;
-  gap: var(--ui-space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tool-file-list li {
-  display: grid;
-  min-width: 0;
-  gap: var(--ui-space-xxs);
-  color: var(--ui-text-primary);
-  overflow-wrap: anywhere;
-}
-.tool-file-list small {
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-xs);
-}
 /* Use the shared content-sized collapse track rather than snapping the
    transcript height and replaying an entry animation on every disclosure. */
 .tool-run-disclosure {
@@ -677,7 +595,7 @@
   color: var(--ui-text-secondary);
   transition: transform var(--ui-duration-normal) var(--ui-ease-out);
 }
-:is(.tool-run-trigger, .tool-run-group-trigger)[aria-expanded='true'] .tool-run-chevron {
+.tool-run-trigger[aria-expanded='true'] .tool-run-chevron {
   transform: rotate(180deg);
 }
 .tool-run-trigger[aria-expanded='true'] .inline-tool-chevron {
@@ -691,14 +609,11 @@
 
 /* Quiet history controls: preserve full status labels and disclosure affordances
    without expanding the transcript to the width of a long command. */
-.rn-tool-row .tool-run-trigger > svg {
+.tool-run-trigger > svg {
   flex-shrink: 0;
 }
 @media (max-width: 768px) {
-  .tool-run-group-trigger {
-    min-height: var(--ui-control-touch);
-  }
-  .rn-tool-row .tool-run-trigger {
+  :is(.rn-tool-row, .tool-run-group) > .tool-run-trigger {
     min-height: var(--ui-control-touch);
   }
   .rn-tool-row[data-state='awaiting'] .tool-run-trigger {

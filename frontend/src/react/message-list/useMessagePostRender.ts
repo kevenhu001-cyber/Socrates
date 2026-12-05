@@ -1,18 +1,8 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
-import { getLegacyActions } from '../legacy/gateway.ts';
+import { wireProseWidgets } from '../tool-run/wireProseWidgets';
 import type { ChatMessage } from '../types/domain';
-import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { isOffscreenMount, runWhenNearViewport } from './nearViewport';
-
-function runOptionalPostRender(action: (() => void) | undefined): void {
-  try {
-    action?.();
-  } catch (_) {
-    reportEmptyCatch(_, 'empty catch: react/message-list/useMessagePostRender.ts', 'expected');
-    /* optional legacy renderer unavailable */
-  }
-}
 
 export function useMessagePostRender(
   message: ChatMessage,
@@ -37,25 +27,11 @@ export function useMessagePostRender(
     if (deferrable) {
       const row = root.closest('.msg') ?? root;
       return runWhenNearViewport(row, () => {
-        if (root.isConnected) wirePostRender(root);
+        if (root.isConnected) wireProseWidgets(root);
       });
     }
-    wirePostRender(root);
+    wireProseWidgets(root);
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [html, clientId, isLive, message.restoredFromHistory]);
-}
-
-function wirePostRender(root: HTMLElement): void {
-  const postRender = getLegacyActions().postRender;
-  /* Reclaim rendered viz/mermaid cards BEFORE the pending queues drain:
-     a placeholder adopted here must not also get a fresh handshake. */
-  runOptionalPostRender(() => postRender.reclaimVizCards?.(root));
-  runOptionalPostRender(() => {
-    if (postRender.schedulePendingMermaid) postRender.schedulePendingMermaid();
-    else postRender.processPendingMermaid?.();
-  });
-  runOptionalPostRender(() => postRender.processPendingViz?.(root));
-  runOptionalPostRender(() => postRender.processPendingVizActions?.(root));
-  runOptionalPostRender(() => postRender.wireCodeBlockHeaders?.(root));
 }

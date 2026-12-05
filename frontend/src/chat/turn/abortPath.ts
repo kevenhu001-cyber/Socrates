@@ -16,7 +16,6 @@ import { settleTurnRuntime } from '@socrates/core/turnRuntime';
 import { esc } from '../../render/text.ts';
 import { buildAssistantHtml } from '../../render/assistantHtml.ts';
 import { formatMsgProgressive } from '../../render/markdown.ts';
-import { setReactLiveStatus } from './messageSnapshot';
 import { setChatStopState, markTurnEnded } from './ui.ts';
 import { resendLastUserMessage } from './resend.ts';
 import { claimLiveRetry } from '../liveTurn.ts';
@@ -25,7 +24,7 @@ import { removeSupersededStub } from './anchor/stub.ts';
 import { saveCurrentSession } from '../../session/persistence.ts';
 import { stripChatArtifacts } from '../../util/stripChatArtifacts.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
-import { readTurnMessage } from './runtimeState.ts';
+import { readTurnMessage, stopTurnPlayback } from './runtimeState.ts';
 import type { TurnMessage, TurnRuntimeState } from './runtimeState.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
@@ -34,6 +33,7 @@ export interface AbortPath {
 }
 
 function readAbortedMessage(state: TurnRuntimeState): TurnMessage | null {
+  if (!state.ownsMessageSlot()) return null;
   const message = readTurnMessage(state.msgIdx);
   return message && message.clientId === state.clientId ? message : null;
 }
@@ -53,6 +53,8 @@ function preserveEmptyAbortStub(state: TurnRuntimeState, message: TurnMessage | 
     html: '<span data-turn-stub="1"></span>',
     type: 'assistant',
     _supersededStub: true,
+    _streamSettled: true,
+    _playbackState: 'done',
   });
   setTimeout(function () {
     try {
@@ -111,22 +113,18 @@ function finalizeStoppedMessage(
     esc(state.t('chat.stopped') || 'Response stopped') +
     '</span>' +
     '</div>';
-  const finalized =
-    state.patchOwnedMessage({
-      rawText: stoppedRaw,
-      html: stoppedHtml + resendHtml,
-      type: 'assistant',
-      state: 'stopped',
-      ...(state.fullReasoning
-        ? {
-            reasoningContent: state.fullReasoning,
-            reasoningDurationSec: state.reasoningDurationSec,
-          }
-        : {}),
-    }) || message;
-  setReactLiveStatus(finalized, {
-    phase: 'stopped',
-    label: state.t('chat.stopped') || 'Response stopped',
+  state.patchOwnedMessage({
+    rawText: stoppedRaw,
+    html: stoppedHtml + resendHtml,
+    type: 'assistant',
+    state: 'stopped',
+    _streamSettled: true,
+    _playbackState: 'done',
+    _toolRunRev: (message._toolRunRev || 0) + 1,
+    _liveStatus: { phase: 'stopped', label: state.t('chat.stopped') || 'Response stopped' },
+    ...(state.fullReasoning
+      ? { reasoningContent: state.fullReasoning, reasoningDurationSec: state.reasoningDurationSec }
+      : {}),
   });
   bindStoppedResend(state);
 }
@@ -172,10 +170,7 @@ export function createAbortPath(state: TurnRuntimeState): AbortPath {
        own _disposed checks and never touch stateStore.read("messages"). */
     if (state._disposed) return;
     if (state.finished) return;
-    state.finished = true;
-    state._disposed = true;
-    if (state._elapsedTick) clearInterval(state._elapsedTick);
-    state.cancelScheduledRender();
+    stopTurnPlayback(state);
     /* Restore the send button — but only if no new stream has
      * already taken over (the new wrapper cancels the OLD
      * controller when the user sends a follow-up, and the new
@@ -184,6 +179,7 @@ export function createAbortPath(state: TurnRuntimeState): AbortPath {
     /* Stop the independent execution stream and any queued delta
        frame before this message can lose ownership of its slot. */
     state.toolRuntime.cancel();
+    if (!state.ownsMessageSlot()) return;
     state.patchOwnedMessage({
       turnRuntime: settleTurnRuntime(readTurnMessage(state.msgIdx)?.turnRuntime, 'stopped'),
     });

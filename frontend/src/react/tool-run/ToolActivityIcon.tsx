@@ -5,7 +5,8 @@ import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { toolIcon } from '../../ui/icons/toolIcons.ts';
 import { connectorActivityOf, connectorToolIdOf } from '../../chat/toolPresentation/toolActivity';
 import { hostOf, urlOf } from '../../chat/toolPresentation/toolPresentationModel';
-import { normalizeSources, type ToolCallRecord } from './toolRunModel';
+import { publicSourceSites } from './toolRunDetails';
+import type { SourceItem, ToolCallRecord } from './toolRunModel';
 
 // Reuse local vendor marks, loaded only for connector activity.
 const marks = new Map<string, string>();
@@ -15,34 +16,21 @@ function isConnector(name: string): boolean {
   return name.startsWith('oc_') || Boolean(connectorActivityOf(name, undefined));
 }
 
-export function toolActivitySites(call?: ToolCallRecord, limit = 2): string[] {
+export function toolActivitySites(
+  call?: ToolCallRecord,
+  limit = 2,
+  sources?: readonly SourceItem[],
+): string[] {
   if (!call) return [];
   if (toolCategory(call.name) === 'fetch') {
     const url = urlOf(call.input);
     return faviconUrlOf(url) ? [url] : [];
   }
   if (!isInlineSearchTool(call.name)) return [];
-  const urls = new Map<string, string>();
-  for (const source of normalizeSources(call.results)) {
-    if (source.host && !urls.has(source.host) && faviconUrlOf(source.url)) {
-      urls.set(source.host, source.url);
-      if (urls.size === limit) break;
-    }
-  }
-  return [...urls.values()];
-}
-
-/** Deduplicate actual returned origins across the turn, not guessed websites. */
-export function turnActivitySites(calls: ReadonlyArray<ToolCallRecord>): string[] {
-  const urls = new Map<string, string>();
-  for (const call of calls) {
-    for (const url of toolActivitySites(call, 3)) {
-      const key = faviconUrlOf(url);
-      if (key && !urls.has(key)) urls.set(key, url);
-      if (urls.size === 3) return [...urls.values()];
-    }
-  }
-  return [...urls.values()];
+  return (sources ?? publicSourceSites(call.results))
+    .filter((source) => faviconUrlOf(source.url))
+    .slice(0, limit)
+    .map((source) => source.url);
 }
 
 export function ToolSiteMarks({ sites }: { sites: readonly string[] }) {

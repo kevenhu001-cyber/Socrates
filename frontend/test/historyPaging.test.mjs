@@ -148,3 +148,21 @@ test('folding a save into a cached tail page keeps its paging metadata', () => {
   assert.equal(olderRowCount(cached), 38);
   _reset();
 });
+
+test('bulk loading cannot continue into a reopened paging walk for the same session', async () => {
+  resetHistoryPaging('same-conversation', true);
+  let release;
+  let requests = 0;
+  registerOlderHistoryLoader(() => {
+    requests++;
+    return new Promise((resolve) => {
+      release = resolve;
+    });
+  });
+  const bulk = requestAllOlderHistory();
+  resetHistoryPaging('same-conversation', true);
+  release(0);
+  assert.equal(await bulk, 0);
+  assert.equal(requests, 1);
+  resetHistoryPaging(null, false);
+});

@@ -1751,6 +1751,7 @@ export const en = {
   'tool.actionDefault': 'Using a tool',
   /* inline completion labels shown in the thinking
        pill after a search tool_result lands (ChatGPT-style feedback). */
+  'tool.sourceSitesShown': 'Showing {n} of {total} sites',
   'tool.inlineSearchedSites': 'Searched {n} sites',
   'tool.inlineSearchingSites': 'Searching {n} sites…',
   'tool.searchDone': 'Found {n} web results',

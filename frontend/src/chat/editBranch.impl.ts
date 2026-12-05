@@ -29,8 +29,10 @@ import { queueMessageOp } from '../session/mutationOutbox.ts';
 import {
   prepareUserEditBranch,
   prepareAssistantRegenerateBranch,
-  switchMessageBranch,
+  switchMessageBranch as applyMessageBranch,
+  type MessageBranchInfo,
 } from './branchManager.ts';
+import { captureSessionLoadIntent } from '../session/loadIntent';
 import { saveCurrentSession } from '../session/persistence.ts';
 import { t } from '../i18n/index.ts';
 import { resetApp } from '../app/lifecycle/index.ts';
@@ -55,11 +57,11 @@ function _t(key: string) {
    the server's "delete everything after" rule, which would eat exactly
    the turns the user made while the network was down. */
 function queueEditReplay(
+  sid: string | null,
   anchorId: string | undefined,
   dropped: MessageEntry[],
   newText: string | null | undefined,
 ) {
-  const sid = sessionStore.getState().currentSessionId;
   (dropped || []).forEach(function (m: MessageEntry) {
     if (m && m.clientId) queueMessageOp(sid, m.clientId, 'delete');
   });
@@ -85,6 +87,7 @@ function replayEditedTurnAfterPatch(
   editedText: string,
   userId: string,
   content: unknown,
+  branchInfo?: MessageBranchInfo,
 ): void {
   const runner =
     (typeof window !== 'undefined' &&
@@ -92,10 +95,12 @@ function replayEditedTurnAfterPatch(
     askChatTurn;
   const sessionId = sessionStore.getState().currentSessionId;
   const sequence = ++editReplaySequence;
+  const intentCurrent = captureSessionLoadIntent();
   const bridge = (
     window as unknown as {
       addStreamingMessage?: (options: {
         onRetry: () => void;
+        branchInfo?: MessageBranchInfo;
       }) => StreamingTurnController | Promise<StreamingTurnController>;
     }
   ).addStreamingMessage;
@@ -105,7 +110,7 @@ function replayEditedTurnAfterPatch(
   if (bridge) {
     try {
       pending = Promise.resolve(
-        bridge({ onRetry: () => quietTurn(runner(editedText, content)) }),
+        bridge({ onRetry: () => quietTurn(runner(editedText, content)), branchInfo }),
       ).catch((error) => {
         reportSwallow(error, 'editBranch.precreate');
         return null;
@@ -120,14 +125,15 @@ function replayEditedTurnAfterPatch(
     const latestUser = users[users.length - 1];
     if (
       sequence !== editReplaySequence ||
+      !intentCurrent() ||
       sessionStore.getState().currentSessionId !== sessionId ||
-      latestUser?.clientId !== userId ||
+      (latestUser?.clientId || latestUser?.id) !== userId ||
       latestUser.rawText !== editedText ||
       controller?.isFinished?.()
     )
       return;
     try {
-      quietTurn(runner(editedText, content, controller));
+      quietTurn(runner(editedText, content, controller, branchInfo));
     } catch (error) {
       reportSwallow(error, 'editBranch.commit.replay');
     }
@@ -148,6 +154,7 @@ export function commitUserMessageEdit(messageId: string, text: string) {
      follow the same conversation, so state remains the only transcript writer. */
   cancelActiveTurn('msg-edit');
   const editedText = next;
+  const ownerSessionId = sessionStore.getState().currentSessionId;
   const branchRes = prepareUserEditBranch(messageId, editedText);
   const branchInfo = branchRes ? branchRes.branchInfo : null;
   const updatedEntry = updateSessionMessage(idx, entry.clientId, {
@@ -164,7 +171,7 @@ export function commitUserMessageEdit(messageId: string, text: string) {
   }).catch(function (error) {
     /* A just-created local message may not have reached the session upsert yet. */
     if (error && error.status === 404) return;
-    queueEditReplay(messageId, dropped, editedText);
+    queueEditReplay(ownerSessionId, messageId, dropped, editedText);
     console.log('[msg-edit] PATCH failed — queued for replay');
     showToast(_t('toast.savedOffline'));
   });
@@ -181,76 +188,29 @@ export function commitUserMessageEdit(messageId: string, text: string) {
    Used by commitUserMessageEdit so the conversation "rewinds" to the
    edited turn before the new answer is generated. */
 export function regenerateAssistantMessage(messageId: string) {
-  /* Hook into the existing streaming pipeline. Locate the user turn
-     that produced this assistant reply, rewind the conversation to it
-     (locally + server-side), then re-ask. */
-  const regenRes = prepareAssistantRegenerateBranch(messageId);
-  if (!regenRes) return;
-  const userEntry = regenRes.userEntry;
-  const userText = userEntry && userEntry.rawText;
-  if (!userText) return;
-  const userMessageId = userEntry.clientId || userEntry.id;
-  /* Prepare branch variants for assistant regeneration (< 1 / 2 >). */
-  turnState.pendingAssistantBranchInfo = regenRes.branchInfo;
-  /* P0.1 BUG-P01-04 — rewind to the user turn instead of splicing only
-     the single assistant bubble. Regenerating a reply invalidates every
-     message that followed it, so drop them all from state + DOM (matches
-     edit semantics). For the common case (the last assistant
-     reply) this removes exactly that bubble; for a mid-conversation
-     regenerate it prevents the new reply from being appended out of
-     order after stale later turns. */
-  const dropped = rollbackMessagesAfter(userMessageId!);
-  /* P0.1 BUG-P01-02 — delete the replaced assistant rows server-side so
-     a hard reload doesn't resurrect the stale reply. saveCurrentSession
-     only upserts (never deletes rows absent from the payload), so the
-     old assistant would otherwise persist as an orphan. Reuse the proven
-     edit cleanup (PATCH …&discardFollowing) but with regenerate:false —
-     the client re-asks locally via askChatTurn, so the server must NOT
-     also generate a reply. Requires the user message to have a server
-     UUID; a client-only id 400s and is caught (same limitation as edit,
-     where the local rewind still holds until the next successful sync). */
-  let patchPromise: Promise<unknown> = Promise.resolve();
-  if (userMessageId) {
-    patchPromise = apiFetch(messageApiPath(userMessageId), {
-      method: 'PATCH',
-      body: { content: userText, regenerate: false, discardFollowing: true },
-    }).catch(function (e) {
-      if (!e || e.status === 404) return;
-      /* P0.1 A4 — same gap as the edit path: a regenerate that can't
-         reach the server leaves the replaced assistant rows orphaned,
-         and the upsert-only save can never remove them. The user text
-         itself is unchanged here, so only the dropped rows need
-         replaying. */
-      queueEditReplay(userMessageId, dropped, null);
-      console.log('[msg-regen] server cleanup failed — queued for replay');
-    });
-  }
-  /* P0.1 BUG-P01-03 (regenerate parity) — carry the original turn's
-     attachments so a regenerate of a message that had an image / PDF /
-     text doesn't degrade to text-only. Null for text-only turns. */
-  try {
-    turnState.pendingChatContent = buildUserContentParts(userText, userEntry.attachments);
-  } catch (_) {
-    turnState.pendingChatContent = null;
-  }
-  /* Abort any in-flight stream so the regenerated turn isn't racing
-     a previous reply that's still arriving. */
+  const regen = prepareAssistantRegenerateBranch(messageId);
+  if (!regen) return;
+  const userText = regen.userEntry.rawText;
+  const userId = regen.userEntry.clientId || regen.userEntry.id;
+  if (!userText || !userId) return;
+  const ownerSessionId = sessionStore.getState().currentSessionId;
   cancelActiveTurn('msg-regen');
-  /* P0.1 NOTE-P01-06 — re-ask only AFTER the server discardFollowing
-     settles, so the delete (assistant rows createdAt >= user turn)
-     can't land after the fresh reply is saved and wipe it. Mirrors
-     message edit. patchPromise resolves even on failure (.catch). */
-  const runner =
-    (typeof window !== 'undefined' &&
-      (window as unknown as { askChatTurn?: typeof askChatTurn }).askChatTurn) ||
-    askChatTurn;
-  patchPromise.then(function () {
-    try {
-      quietTurn(runner(userText));
-    } catch (e) {
-      reportSwallow(e, 'editBranch.regenerateAssistantMessage.replay'); /* regen failed */
-    }
+  const dropped = rollbackMessagesAfter(userId);
+  const patchPromise = apiFetch(messageApiPath(userId), {
+    method: 'PATCH',
+    body: { content: userText, regenerate: false, discardFollowing: true },
+  }).catch((error) => {
+    if (error?.status !== 404) queueEditReplay(ownerSessionId, userId, dropped, null);
   });
+  // Use the same session/anchor/sequence guard as editing, and carry the
+  // original multimodal payload explicitly instead of a shared pending slot.
+  replayEditedTurnAfterPatch(
+    patchPromise,
+    userText,
+    userId,
+    buildUserContentParts(userText, regen.userEntry.attachments),
+    regen.branchInfo,
+  );
 }
 /* Branch from a message — fork the conversation at this point.
    Saves the current session first, then creates a new session
@@ -313,12 +273,12 @@ export function branchFromMessage(messageId: string, opts: { reExplain?: boolean
        that case. Do NOT continue the branch (push messages / fire a turn)
        against the user's explicit choice. */
     if (resetProceeded === false) {
-      turnState.pendingBranchContext = null;
+      if (turnState.pendingBranchContext === _branchContext) turnState.pendingBranchContext = null;
       return;
     }
     /* After resetApp completes, restore the branch context. */
-    if (turnState.pendingBranchContext) {
-      const ctx = turnState.pendingBranchContext;
+    if (turnState.pendingBranchContext === _branchContext) {
+      const ctx = _branchContext;
       turnState.pendingBranchContext = null;
       dispatchSession({ type: 'session/replace-messages', payload: ctx.messages });
       dispatchPatches({
@@ -365,7 +325,15 @@ export function branchFromMessage(messageId: string, opts: { reExplain?: boolean
           (typeof window !== 'undefined' &&
             (window as unknown as { askChatTurn?: typeof askChatTurn }).askChatTurn) ||
           askChatTurn;
+        const anchor = sessionStore.getState().messages.slice(-1)[0];
+        const intentCurrent = captureSessionLoadIntent();
         setTimeout(function () {
+          if (
+            !intentCurrent() ||
+            !anchor ||
+            sessionStore.getState().messages.slice(-1)[0] !== anchor
+          )
+            return;
           try {
             quietTurn(runner(reExplainMsg));
           } catch (e) {
@@ -381,4 +349,8 @@ export function branchFromMessage(messageId: string, opts: { reExplain?: boolean
   });
 }
 
-export { switchMessageBranch };
+export function switchMessageBranch(messageId: string, targetIndex: number): boolean {
+  if (!applyMessageBranch(messageId, targetIndex)) return false;
+  ++editReplaySequence;
+  return true;
+}

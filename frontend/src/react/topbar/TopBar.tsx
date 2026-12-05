@@ -13,7 +13,7 @@ import { useExamStore, useSessionStore, useUiStore } from '../../store/index.ts'
 import {
   openChatConfiguration,
   useChatConfigurationSnapshot,
-} from '../chat-configuration/chatConfiguration.bridge';
+} from '../chat-configuration/chatConfiguration.store';
 import {
   activeModelLabel,
   effortLabel,

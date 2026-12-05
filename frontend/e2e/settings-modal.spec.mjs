@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   const apiKeys =
     catalogueMarks ||
     testInfo.title.includes('provider activation failure') ||
+    testInfo.title.includes('explicit built-in model selection') ||
     testInfo.title.includes('retired provider') ||
     testInfo.title.includes('provider update patches existing') ||
     testInfo.title.includes('clear API settings')
@@ -163,7 +164,7 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   expect(await page.evaluate(() => typeof window.SERVER_HAS_BEAGLE_KEY)).toBe('undefined');
 
   // React-owned settings controls and provider list.
-  await expect(overlay.locator('#stgToggleTrack')).toBeVisible();
+  await expect(overlay.getByRole('switch', { name: 'Use External API' })).toHaveCount(0);
   await expect(overlay.locator('#addProviderBtn')).toBeVisible();
   await expect(overlay.locator('#clearSettingsBtn')).toHaveCount(0);
   await expect(overlay.locator('#settingsCloseBtn')).toBeVisible();
@@ -824,19 +825,15 @@ test('settings keeps the focus where the user moved it and hands it back to the 
   await expect(trigger).toBeFocused();
 });
 
-test('settings switch toggles by its label and persists', async ({ page }) => {
+test('explicit built-in model selection replaces the misleading external API toggle', async ({
+  page,
+}) => {
   const overlay = await openModelsPane(page);
-  const track = overlay.getByRole('switch', { name: 'Use External API' });
-
-  const initialOn = (await track.getAttribute('aria-checked')) === 'true';
-  const expectedState = initialOn ? 'false' : 'true';
-  await overlay.locator('#stgToggle').click();
-  await expect(track).toHaveAttribute('aria-checked', expectedState);
-
-  // Persisted value survives a reopen.
-  await overlay.locator('#settingsCloseBtn').click();
-  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  await expect(track).toHaveAttribute('aria-checked', expectedState);
+  await expect(overlay.getByRole('switch', { name: 'Use External API' })).toHaveCount(0);
+  await expect(overlay.locator('#providerList')).toBeVisible();
+  await overlay.getByRole('button', { name: 'Switch to built-in model' }).click();
+  await expect(overlay.locator('.settings-model-summary')).toContainText('Beagle');
+  await expect(overlay.locator('#providerList')).toBeVisible();
 });
 
 test('clear API settings confirms before clearing provider configuration', async ({ page }) => {
@@ -1326,8 +1323,7 @@ test('settings preference controls use capsule selects and reachable switches', 
   await page.keyboard.press('Space');
   await expect(page.getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Escape');
-  await overlay.locator('.settings-nav [data-section="models"]').click();
-  const toggle = overlay.locator('#stgToggleTrack');
+  const toggle = overlay.locator('#settings-show-math');
   await expect(toggle).toBeVisible();
   expect(await toggle.evaluate(isCapsule)).toBe(true);
   const thumb = toggle.locator('span').first();

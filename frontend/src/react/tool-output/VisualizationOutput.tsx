@@ -13,7 +13,7 @@
  * dependency would dispose + remount a byte-identical chart right as the
  * answer finishes.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { getLegacyActions } from '../legacy/gateway.ts';
 import {
@@ -24,14 +24,16 @@ import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
 export interface VisualizationOutputProps {
   output: VisualizationOutputData;
-  host: HTMLElement;
 }
 
-export function VisualizationOutput({ output, host }: VisualizationOutputProps) {
+export function VisualizationOutput({ output }: VisualizationOutputProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
   const spec = output.spec;
   const specKey = visualizationSpecKey(spec);
 
   useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
     const pr = getLegacyActions().postRender;
     const controller = new AbortController();
     let cancelled = false;
@@ -100,9 +102,9 @@ export function VisualizationOutput({ output, host }: VisualizationOutputProps) 
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [output.id, output.toolCallId, specKey, host]);
+  }, [output.id, output.toolCallId, specKey]);
 
-  return null;
+  return <div ref={hostRef} className="tool-output-visualization" />;
 }
 
 export default VisualizationOutput;

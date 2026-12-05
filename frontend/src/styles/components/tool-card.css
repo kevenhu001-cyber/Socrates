@@ -57,6 +57,10 @@
   gap: var(--ui-space-sm);
   margin: var(--ui-space-sm) 0 var(--ui-space-xxs);
 }
+.tool-output-visualization {
+  flex: 1 1 100%;
+  min-width: 0;
+}
 .tool-inline-attachments:empty {
   display: none;
 }

@@ -3,24 +3,19 @@
  *
  * These cover the behavior the three old HTML-splicing implementations got
  * subtly different from each other, which is the point of consolidating:
- * offset filtering, run folding, label derivation, and the result-vs-technical
- * split of the detail panel.
+ * offset filtering, run folding, label derivation, and the public source projection and stable output placement.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
   buildTurnLayout,
-  detailText,
-  extractCodePreview,
   findThinkRanges,
   groupOutputCalls,
-  groupViewOf,
   normalizeSources,
   sortableToolCalls,
   stripLegacyToolHtml,
   toolRunStateOf,
-  toolRunView,
   visualizationSpecKey,
 } from '../src/react/tool-run/toolRunModel.ts';
 import {
@@ -314,70 +309,47 @@ test('derives one state from either the live run phase or the persisted flags', 
 /* ── labels ──────────────────────────────────────────────────────────── */
 
 test('labels carry the object so two calls never render identically', () => {
-  const readA = toolRunView({
-    id: '1',
-    name: 'Read',
-    input: { file_path: 'src/attention/moe.py' },
-    output: 'x',
-    durationMs: 40,
-  });
-  const readB = toolRunView({
-    id: '2',
-    name: 'Read',
-    input: { file_path: 'src/attention/routing.py' },
-    output: 'x',
-    durationMs: 40,
-  });
-  assert.equal(readA.label, 'Read moe.py');
-  assert.equal(readB.label, 'Read routing.py');
-  const fetch = toolRunView({
-    id: '3',
-    name: 'web_fetch',
-    input: { url: 'https://arxiv.org/abs/2501.00001' },
-    output: 'x',
-    durationMs: 1,
-  });
-  assert.equal(fetch.label, 'Read arxiv.org');
+  const read = (file_path) => toolRunLabel({ name: 'Read', input: { file_path } }, 'done').text;
+  assert.equal(read('src/attention/moe.py'), 'Read moe.py');
+  assert.equal(read('src/attention/routing.py'), 'Read routing.py');
+  assert.equal(
+    toolRunLabel({ name: 'web_fetch', input: { url: 'https://arxiv.org/abs/2501.00001' } }, 'done')
+      .text,
+    'Read arxiv.org',
+  );
 });
-
-test('bash rows render a semantic action with the outcome appended', () => {
-  const view = toolRunView({
-    id: 'b',
-    name: 'Bash',
-    input: { command: 'pytest tests/test_moe.py -q' },
-    output: '8 passed in 4.02s',
-    durationMs: 4100,
-  });
-  assert.equal(view.mono, false);
-  assert.equal(view.label, 'Ran a command');
-  assert.deepEqual(view.meta, ['8 passed', '4.1s']);
+test('bash rows use semantic action and result summary, not the command', () => {
+  const label = toolRunLabel(
+    {
+      name: 'Bash',
+      input: { command: 'pytest tests/test_moe.py -q' },
+      output: '8 passed in 4.02s',
+    },
+    'done',
+  );
+  assert.equal(label.text, 'Ran a command');
+  assert.deepEqual(label.meta, ['8 passed']);
 });
-
-test('search rows name the query and put the source count in meta', () => {
-  const view = toolRunView({
-    id: 's',
-    name: 'web_search',
-    input: { query: 'transformer architecture improvements 2025' },
-    results: [
-      { title: 'A', url: 'https://arxiv.org/abs/1' },
-      { title: 'B', url: 'https://arxiv.org/abs/2' },
-    ],
-    output: '2 results',
-    durationMs: 1840,
-  });
-  assert.equal(view.label, 'Searched for “transformer architecture improvements 2025”');
-  assert.deepEqual(view.meta, ['2 sources', '1.8s']);
+test('search labels name the query and carry source count', () => {
+  const label = toolRunLabel(
+    {
+      name: 'web_search',
+      input: { query: 'transformer architecture improvements 2025' },
+      results: [
+        { title: 'A', url: 'https://arxiv.org/abs/1' },
+        { title: 'B', url: 'https://arxiv.org/abs/2' },
+      ],
+    },
+    'done',
+  );
+  assert.equal(label.text, 'Searched for “transformer architecture improvements 2025”');
+  assert.deepEqual(label.meta, ['2 sources']);
 });
-
-test('running rows use the same object as the settled label', () => {
-  const view = toolRunView({
-    id: 'r',
-    name: 'Read',
-    input: { file_path: 'src/attention/moe.py' },
-    _run: { phase: 'running' },
-  });
-  assert.equal(view.state, 'running');
-  assert.equal(view.label, 'Reading moe.py…');
+test('running rows name the same object as settled rows', () => {
+  assert.equal(
+    toolRunLabel({ name: 'Read', input: { file_path: 'src/attention/moe.py' } }, 'running').text,
+    'Reading moe.py…',
+  );
 });
 
 test('a long query keeps its action object for natural wrapping', () => {
@@ -386,40 +358,15 @@ test('a long query keeps its action object for natural wrapping', () => {
   assert.equal(label.text, 'Searched for “' + query + '”');
 });
 
-test('failed rows name what failed and expose a retry only for search', () => {
-  const search = toolRunView({
-    id: 's',
-    name: 'web_search',
-    input: { query: 'kitten' },
-    isError: true,
-    error: 'boom',
-    errorCode: 'search_timeout',
-    retryable: true,
-  });
-  assert.equal(search.state, 'error');
-  assert.deepEqual(search.retry, {
-    toolId: 's',
-    tool: 'web_search',
-    query: 'kitten',
-    errorCode: 'search_timeout',
-  });
-  const fetch = toolRunView({
-    id: 'f',
+test('failed rows name what failed without exposing raw errors', () => {
+  const failed = {
     name: 'web_fetch',
     input: { url: 'https://x.dev' },
     isError: true,
-    error: 'boom',
-  });
-  assert.equal(fetch.retry, undefined);
-  assert.equal(fetch.label, 'Failed: x.dev');
-  const noRetry = toolRunView({
-    id: 's2',
-    name: 'web_search',
-    input: { query: 'q' },
-    isError: true,
-    retryable: false,
-  });
-  assert.equal(noRetry.retry, undefined);
+    error: 'private diagnostic',
+  };
+  assert.equal(toolRunStateOf(failed), 'error');
+  assert.equal(toolRunLabel(failed, 'error').text, 'Failed: x.dev');
 });
 
 test('group label names the files touched and reports the action count', () => {
@@ -483,72 +430,7 @@ test('a single-bucket run is left to the homogeneous branches, not summarised as
   assert.equal(label.text, 'Explored');
 });
 
-/* ── detail panel: results first, arguments behind the toggle ────────── */
-
-test('arguments and error codes land in tech, never in the default sections', () => {
-  const ok = toolRunView({
-    id: '1',
-    name: 'web_search',
-    input: { query: 'q' },
-    results: [{ title: 'T', url: 'https://a.dev' }],
-    output: 'body text',
-    durationMs: 5,
-  });
-  assert.deepEqual(
-    ok.sections.map((s) => s.kind),
-    ['sources', 'output'],
-  );
-  assert.deepEqual(
-    ok.tech.map((s) => s.kind),
-    ['args'],
-  );
-
-  const failed = toolRunView({
-    id: '2',
-    name: 'web_search',
-    input: { query: 'q' },
-    isError: true,
-    error: 'boom',
-    errorCode: 'search_timeout',
-    retryable: true,
-  });
-  assert.deepEqual(
-    failed.sections.map((s) => s.kind),
-    ['error'],
-  );
-  // Diagnostic facts first, the argument dump last, in both branches.
-  assert.deepEqual(
-    failed.tech.map((t) => t.title),
-    ['Error code', 'Retryable', 'Arguments'],
-  );
-  assert.equal(failed.tech.find((t) => t.retryable)?.retryable, '1');
-});
-
-test('result echoes that repeat the row label are dropped', () => {
-  const results = [1, 2, 3].map((i) => ({ title: 'T' + i, url: 'https://a.dev/' + i }));
-  const withCount = toolRunView({
-    id: '1',
-    name: 'web_search',
-    input: { query: 'q' },
-    results,
-    output: '3 results',
-    durationMs: 5,
-  });
-  assert.deepEqual(
-    withCount.sections.map((s) => s.kind),
-    ['sources'],
-  );
-  for (const echo of ['ok', 'Done', 'success', 'OK', '1 hit.']) {
-    const view = toolRunView({
-      id: '1',
-      name: 'Read',
-      input: { file_path: 'a.py' },
-      output: echo,
-      durationMs: 5,
-    });
-    assert.deepEqual(view.sections, [], `expected "${echo}" to be dropped`);
-  }
-});
+/* ── structured source projection ───────────────────────────────────── */
 
 test('source lists are capped, deduped by url, and keep https links only', () => {
   const results = [];
@@ -578,129 +460,6 @@ test('source cards preserve available publication dates and search engines', () 
   });
   assert.equal(sources[1].date, undefined);
   assert.equal(sources[1].source, undefined);
-});
-
-test('group sources dedupe across members and cap higher than a single row', () => {
-  const group = groupViewOf({
-    kind: 'group',
-    category: 'search',
-    members: [0, 1].map((g) => ({
-      id: 'g' + g,
-      name: 'web_search',
-      input: { query: 'q' + g },
-      results: Array.from({ length: 9 }, (_, i) => ({
-        title: 'T' + i,
-        url: `https://s${g}.dev/${i}`,
-      })),
-      output: 'ok',
-      durationMs: 5,
-    })),
-    running: [],
-    state: 'done',
-  });
-  const sources = group.sections.find((s) => s.kind === 'sources');
-  assert.ok(sources.items.length <= 12);
-  assert.equal(new Set(sources.items.map((s) => s.url)).size, sources.items.length);
-});
-
-test('the aggregate lists merged sources only when more than one member contributed', () => {
-  /* One search that returned everything the run found has no "merge" to show:
-     repeating its list above the row is the stacked-duplication the two-tier
-     detail was meant to remove. */
-  const groupWithContributors = (contributors) =>
-    groupViewOf({
-      kind: 'group',
-      category: 'search',
-      members: [0, 1].map((g) => ({
-        id: 'g' + g,
-        name: 'web_search',
-        input: { query: 'q' + g },
-        results: g < contributors ? [{ title: 'T' + g, url: `https://s${g}.dev/` }] : [],
-        output: g < contributors ? '1 results' : 'No web results found',
-        durationMs: 5,
-      })),
-      running: [],
-      state: 'done',
-    });
-  assert.equal(
-    groupWithContributors(1).sections.some((s) => s.kind === 'sources'),
-    false,
-    'a single contributing member keeps its sources in its own row',
-  );
-  const merged = groupWithContributors(2).sections.find((s) => s.kind === 'sources');
-  assert.equal(merged.items.length, 2);
-});
-
-test('oversized output is truncated head+tail with an omitted-line marker', () => {
-  const lines = Array.from({ length: 200 }, (_, i) => `line ${i} ${'x'.repeat(80)}`);
-  const text = detailText(lines.join('\n'));
-  const kept = text.split('\n');
-  assert.equal(kept.length, 11, 'five head lines, five tail lines, one marker');
-  assert.equal(kept[0], lines[0]);
-  assert.equal(kept[kept.length - 2], lines[199]);
-  assert.equal(kept[kept.length - 1], '… +190 lines');
-  assert.ok(!text.includes(lines[100]), 'middle lines dropped');
-});
-
-test('running rows expose a live command/code preview instead of a hidden details body', () => {
-  const bash = toolRunView({
-    id: 'b',
-    name: 'Bash',
-    input: { command: 'ls -la' },
-    _run: { phase: 'running' },
-  });
-  assert.equal(bash.state, 'running');
-  assert.equal(bash.livePreview, 'ls -la');
-  const code = toolRunView({
-    id: 'c',
-    name: 'code_interpreter',
-    input: {},
-    argumentsText: '{"code": "import statistics\\nprint(st.mean(x))',
-    _run: { phase: 'running' },
-  });
-  assert.match(code.livePreview, /import statistics/);
-  const read = toolRunView({
-    id: 'r',
-    name: 'Read',
-    input: { file_path: 'a.py' },
-    _run: { phase: 'running' },
-  });
-  assert.equal(read.livePreview, undefined, 'a read row has nothing to preview');
-});
-
-test('extractCodePreview survives partial JSON and falls back to nothing when unusable', () => {
-  assert.equal(extractCodePreview('{"code":"print(1)"}'), 'print(1)');
-  assert.match(extractCodePreview('{"code": "import os\\npri'), /import os/);
-  assert.equal(extractCodePreview('{'), '');
-});
-
-test('file summary only appears for a genuine multi-file write run', () => {
-  const single = toolRunView({
-    id: '1',
-    name: 'Edit',
-    input: { file_path: 'a/moe.py' },
-    output: 'ok',
-    durationMs: 2,
-  });
-  assert.equal(single.fileSummary, undefined);
-  const group = groupViewOf({
-    kind: 'group',
-    category: 'write',
-    members: [
-      { id: '1', name: 'Edit', input: { file_path: 'a/moe.py' }, output: 'ok', durationMs: 2 },
-      {
-        id: '2',
-        name: 'Write',
-        input: { file_path: 'a/router_v2.py' },
-        output: 'ok',
-        durationMs: 2,
-      },
-    ],
-    running: [],
-    state: 'done',
-  });
-  assert.equal(group.fileSummary.count, 2);
-  assert.deepEqual(group.fileSummary.paths, ['moe.py', 'router_v2.py']);
 });
 
 /* ── group aggregation ───────────────────────────────────────────────── */
@@ -735,7 +494,6 @@ test('a running call is reported separately from the settled members', () => {
   assert.equal(group.members.length, 2);
   assert.equal(group.running.length, 1);
   assert.equal(group.state, 'running');
-  assert.equal(groupViewOf(group).showsHeader, true);
 });
 
 test('a group hands every call to the output renderer, settled or in flight', () => {
@@ -770,7 +528,7 @@ test('visualization specs compare by content, so a settle does not remount the c
   assert.equal(visualizationSpecKey(undefined), '');
 });
 
-test('a single settled call renders as a bare row, not a collapsed header', () => {
+test('layout keeps a single settled call as one member', () => {
   const group = buildTurnLayout('work\n\n', [
     call({
       id: '1',
@@ -781,35 +539,19 @@ test('a single settled call renders as a bare row, not a collapsed header', () =
       durationMs: 3,
     }),
   ]).find((s) => s.kind === 'group');
-  const view = groupViewOf(group);
-  assert.equal(view.showsHeader, false);
-  assert.equal(view.members.length, 1);
+  assert.equal(group.members.length, 1);
+  assert.equal(group.state, 'done');
 });
-
-test('a group surfaces a member failure in its own sections and meta', () => {
-  const group = groupViewOf({
-    kind: 'group',
-    category: 'search',
-    members: [
-      { id: '1', name: 'web_search', input: { query: 'a' }, output: 'ok', durationMs: 5 },
-      {
-        id: '2',
-        name: 'web_search',
-        input: { query: 'b' },
-        isError: true,
-        error: 'engine down',
-        durationMs: 5,
-      },
+test('aggregate label accounts for failures without exposing diagnostic output', () => {
+  const label = toolRunGroupLabel(
+    [
+      { name: 'web_search', input: { query: 'a' }, output: 'ok' },
+      { name: 'web_search', input: { query: 'b' }, isError: true, error: 'engine down' },
     ],
-    running: [],
-    state: 'error',
-  });
-  assert.equal(group.state, 'error');
-  assert.deepEqual(group.meta, ['1 failed', '2 actions', '10ms']);
-  const errors = group.sections.filter((s) => s.kind === 'error');
-  assert.equal(errors.length, 1);
-  assert.match(errors[0].title, /^web_search:/);
-  assert.equal(errors[0].text, 'engine down');
+    'error',
+  );
+  assert.deepEqual(label.meta, ['1 failed', '2 actions']);
+  assert.ok(!label.text.includes('engine down'));
 });
 
 test('only calls with usable offsets enter the live layout', () => {

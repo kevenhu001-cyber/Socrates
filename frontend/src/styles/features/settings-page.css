@@ -13,11 +13,6 @@
   justify-content: flex-end;
 }
 
-.settings-page {
-  --settings-group-fill: var(--ui-group-bg);
-  --settings-group-line: var(--ui-border-subtle);
-}
-
 /* ── Route ownership ─────────────────────────────────────────────────── */
 
 html[data-main-view='settingsPage'] .app-shell .sidebar-backdrop {
@@ -77,7 +72,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-shell {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: clamp(200px, 24%, 232px) minmax(0, 1fr);
   min-height: 0;
   flex: 1;
 }
@@ -91,7 +86,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   padding: var(--ui-space-lg) var(--ui-space-md);
   overflow: hidden;
   border-inline-end: 1px solid var(--ui-border-subtle);
-  background: var(--ui-bg-rail);
+  background: var(--ui-bg-page);
   scrollbar-width: thin;
 }
 
@@ -185,14 +180,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-group-selected);
 }
 
-.settings-page .settings-nav-item[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block: 9px;
-  inline-size: 2px;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-accent-action);
+.settings-page .settings-nav-item[aria-current='page'] .ui-group-row-title {
+  font-weight: var(--ui-font-weight-medium);
 }
 
 .settings-page .settings-nav-empty {
@@ -225,7 +214,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
   gap: var(--ui-space-xl);
   width: 100%;
-  max-width: 720px;
+  max-width: 680px;
   margin-inline: auto;
   padding-block-end: var(--ui-space-xl);
 }
@@ -238,6 +227,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   justify-content: space-between;
   gap: var(--ui-space-md);
   margin-block-end: var(--ui-space-sm);
+  padding-block-end: var(--ui-space-md);
+  border-block-end: 1px solid var(--ui-border-subtle);
 }
 
 .settings-page .settings-pane-heading {
@@ -248,7 +239,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .settings-pane-eyebrow {
-  display: none;
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-text-micro-label);
 }
 
 .settings-page .settings-pane-header h2 {
@@ -271,7 +264,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-pane-actions {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ui-space-sm);
 }
@@ -622,10 +616,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
 }
 
-.settings-page .provider-workbench-nav:empty {
-  padding: 0;
-}
-
 .settings-page .provider-workbench-nav[hidden],
 .settings-page .provider-workbench-detail[hidden],
 .settings-page .provider-editor[hidden] {
@@ -651,8 +641,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-group-bg-hover);
 }
 
-.settings-page .provider-nav-copy,
-.settings-page .settings-model-summary-copy {
+.settings-page .provider-nav-copy {
   display: grid;
   flex: 1;
   min-width: 0;
@@ -993,25 +982,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     color: var(--ui-text-primary);
   }
 
-  .settings-page .settings-identity-copy {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    gap: var(--ui-space-xxs);
-  }
-
-  .settings-page .settings-identity-copy > span {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .settings-page .settings-identity-copy > span + span {
-    color: var(--ui-text-secondary);
-    font-size: var(--ui-font-size-xs);
-    font-weight: var(--ui-font-weight-regular);
-  }
-
   .settings-page .settings-nav-item {
     min-height: var(--ui-group-row-height-mobile);
     padding: var(--ui-space-md);
@@ -1138,12 +1108,20 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     padding-block-end: 0;
   }
 
-  .settings-page .settings-pane-header:not(:has(.settings-pane-actions)) {
+  .settings-page .settings-pane-header:not(:has(.settings-pane-actions)) h2,
+  .settings-page .settings-pane-eyebrow {
+    display: none;
+  }
+
+  .settings-page
+    .settings-pane-header:not(:has(.settings-pane-actions)):not(:has(.settings-pane-description)) {
     display: none;
   }
 
   .settings-page .settings-pane-header {
-    margin-block: var(--ui-space-xs) var(--ui-space-md);
+    margin-block: 0;
+    padding-block-end: var(--ui-space-sm);
+    border-block-end: 0;
   }
 
   .settings-page .settings-pane-header h2 {
@@ -1245,6 +1223,25 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 @media (min-width: 769px) {
+  /* Quiet document-like layout: reserve inset surfaces for forms, not every row. */
+  .settings-page
+    .settings-section:not(.settings-danger-zone)
+    .settings-section-body:has(> .ui-group-row) {
+    background: transparent;
+  }
+
+  .settings-page .settings-section-body > .ui-group-row {
+    padding-inline: var(--ui-space-xs);
+  }
+
+  .settings-page .settings-section-body > .ui-group-row + .ui-group-row::before {
+    inset-inline: var(--ui-space-xs);
+  }
+
+  .settings-page .settings-nav-item .ui-group-row-description {
+    line-height: 1.35;
+  }
+
   /* The rail is a list of rows, not a stack of cards. */
   .settings-page .settings-index-group {
     overflow: visible;
@@ -1268,9 +1265,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 /* Non-row section content (textareas, tone cards, memory lists) gets the
    same 16px gutter the rows use; row-only cards stay flush. */
-.settings-page .settings-section-body:not(:has(> .ui-group-row)):not(
-    :has(> .provider-workbench)
-  ):not(:has(> .provider-list)):not(:has(> .settings-model-summary)) {
+.settings-page
+  .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
+    :has(> .provider-list)
+  ):not(:has(> .settings-model-summary)) {
   padding: var(--ui-space-md);
 }
 
@@ -1280,9 +1278,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 @media (max-width: 768px) {
-  .settings-page .settings-section-body:not(:has(> .ui-group-row)):not(
-      :has(> .provider-workbench)
-    ):not(:has(> .provider-list)):not(:has(> .settings-model-summary)) {
+  .settings-page
+    .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
+      :has(> .provider-list)
+    ):not(:has(> .settings-model-summary)) {
     padding: var(--ui-space-md);
   }
 

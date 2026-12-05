@@ -71,7 +71,6 @@ export interface TurnState {
   liveRetryOwner: LiveRetryOwner | null;
   liveSearchRetry: ((query: string, detail?: unknown) => void) | null;
   toolRetryWired: boolean;
-  pendingAssistantBranchInfo: unknown | null;
 }
 
 /* Active-chat controller + pending-turn payloads. Previously module-local
@@ -89,7 +88,6 @@ export const turnState: TurnState = {
   liveRetryOwner: null,
   liveSearchRetry: null,
   toolRetryWired: false,
-  pendingAssistantBranchInfo: null,
 };
 
 export function getTurnState(): TurnState {
@@ -115,7 +113,6 @@ export function resetTurnState(): void {
   turnState.chatStreaming = false;
   turnState.turnUi = { inProgress: false };
   turnState.liveRetryOwner = null;
-  turnState.pendingAssistantBranchInfo = null;
   turnState.liveSearchRetry = null;
 }
 

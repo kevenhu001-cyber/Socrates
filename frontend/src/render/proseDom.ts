@@ -1,6 +1,54 @@
 /** Update renderer-owned prose in place while retaining unchanged blocks,
  * inline nodes, text selections, table scroll/focus and rich widgets. */
 const TABLE_ROOT = '.ds-table-wrap, .ds-table';
+const canonicalCode = new WeakMap<Element, Element>();
+const canonicalViz = new WeakMap<HTMLElement, Map<string, Element>>();
+
+interface ReconcileContext {
+  previousViz: ReadonlyMap<string, Element>;
+}
+
+/** Code chrome is an owned wrapper around the parser's PRE, not a new
+ * Markdown block. Match by the logical parser node while retaining the
+ * wrapper, action root and focus in the live DOM. */
+function logicalNode(node: Node): Node {
+  const element = asElement(node);
+  if (element?.classList.contains('code-block-wrap')) {
+    const pre = element.querySelector(':scope > .code-block-header + pre');
+    if (pre) return pre;
+  }
+  return node;
+}
+
+function codeNodes(node: Node): Element[] {
+  const element = asElement(node);
+  if (!element) return [];
+  return element.matches('pre') ? [element] : Array.from(element.querySelectorAll('pre'));
+}
+
+function cloneTracked(node: Node): Node {
+  const clone = node.cloneNode(true);
+  const originals = codeNodes(node);
+  codeNodes(clone).forEach((code, index) => {
+    canonicalCode.set(code, originals[index].cloneNode(true) as Element);
+  });
+  return clone;
+}
+
+function collectViz(
+  root: HTMLElement,
+  previous: ReadonlyMap<string, Element>,
+): Map<string, Element> {
+  const entries = new Map<string, Element>();
+  for (const widget of root.querySelectorAll('.viz[id]')) {
+    const prior = previous.get(widget.id);
+    entries.set(
+      widget.id,
+      prior?.isEqualNode(widget) ? prior : (widget.cloneNode(true) as Element),
+    );
+  }
+  return entries;
+}
 
 function asElement(node: Node): Element | null {
   return node.nodeType === 1 ? (node as Element) : null;
@@ -22,7 +70,7 @@ function syncAttributes(current: Element, next: Element): void {
 
 function replaceWithClone(current: Node, next: Node): void {
   // The root is a clone of the same host; replacement only handles its children.
-  if (current.parentNode) current.parentNode.replaceChild(next.cloneNode(true), current);
+  if (current.parentNode) current.parentNode.replaceChild(cloneTracked(next), current);
 }
 
 /* Update only the changed middle of a text node. Keeping the node itself
@@ -55,7 +103,13 @@ function syncTextData(current: Node, next: Node): void {
 }
 
 function compatibleNode(current: Node, next: Node): boolean {
-  return current.nodeType === next.nodeType && current.nodeName === next.nodeName;
+  const logical = logicalNode(current);
+  const currentViz = asElement(logical)?.matches('.viz[id]');
+  const nextViz = asElement(next)?.matches('.viz[id]');
+  if (currentViz || nextViz) {
+    return !!currentViz && !!nextViz && asElement(logical)?.id === asElement(next)?.id;
+  }
+  return logical.nodeType === next.nodeType && logical.nodeName === next.nodeName;
 }
 
 function reconcileNonTableChildren(
@@ -63,11 +117,12 @@ function reconcileNonTableChildren(
   existingChildren: Node[],
   children: Node[],
   inTable: boolean,
+  context: ReconcileContext,
 ): void {
   let prefix = 0;
   const maxPrefix = Math.min(existingChildren.length, children.length);
   while (prefix < maxPrefix && compatibleNode(existingChildren[prefix], children[prefix])) {
-    reconcile(existingChildren[prefix], children[prefix], inTable);
+    reconcile(existingChildren[prefix], children[prefix], context, inTable);
     prefix += 1;
   }
   let currentEnd = existingChildren.length - 1;
@@ -77,7 +132,7 @@ function reconcileNonTableChildren(
     nextEnd >= prefix &&
     compatibleNode(existingChildren[currentEnd], children[nextEnd])
   ) {
-    reconcile(existingChildren[currentEnd], children[nextEnd], inTable);
+    reconcile(existingChildren[currentEnd], children[nextEnd], context, inTable);
     currentEnd -= 1;
     nextEnd -= 1;
   }
@@ -87,7 +142,7 @@ function reconcileNonTableChildren(
   for (let index = prefix; index <= currentEnd; index++)
     current.removeChild(existingChildren[index]);
   for (let index = prefix; index <= nextEnd; index++) {
-    current.insertBefore(children[index].cloneNode(true), reference);
+    current.insertBefore(cloneTracked(children[index]), reference);
   }
 }
 
@@ -96,23 +151,52 @@ function reconcileTableChildren(
   existingChildren: Node[],
   children: Node[],
   withinTable: boolean,
+  context: ReconcileContext,
 ): void {
   children.forEach((child, index) => {
     const existing = existingChildren[index];
-    if (existing) reconcile(existing, child, withinTable);
-    else current.appendChild(child.cloneNode(true));
+    if (existing) reconcile(existing, child, context, withinTable);
+    else current.appendChild(cloneTracked(child));
   });
   while (current.childNodes.length > children.length) current.removeChild(current.lastChild!);
 }
 
-function reconcile(current: Node, next: Node, inTable = false, root = false): void {
-  if (current.isEqualNode(next)) return;
-  const currentElement = asElement(current);
-  const nextElement = asElement(next);
-  if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
+/** Widget internals are runtime-owned; compare parser snapshots instead.
+ * A changed PRE still reconciles its children so the wrapper stays mounted. */
+function reconcileOwnedElement(
+  current: Element,
+  next: Element,
+  context: ReconcileContext,
+): boolean {
+  if (next.matches('.viz[id]')) {
+    const prior = context.previousViz.get(next.id);
+    if (!prior?.isEqualNode(next) && !current.isEqualNode(next)) replaceWithClone(current, next);
+    return true;
+  }
+  if (!next.matches('pre')) return false;
+  const prior = canonicalCode.get(current);
+  if (prior?.isEqualNode(next)) return true;
+  canonicalCode.set(current, next.cloneNode(true) as Element);
+  return false;
+}
+
+function reconcile(
+  current: Node,
+  next: Node,
+  context: ReconcileContext,
+  inTable = false,
+  root = false,
+): void {
+  if (!compatibleNode(current, next)) {
     replaceWithClone(current, next);
     return;
   }
+  current = logicalNode(current);
+  const currentElement = asElement(current);
+  const nextElement = asElement(next);
+  if (currentElement && nextElement && reconcileOwnedElement(currentElement, nextElement, context))
+    return;
+  if (current.isEqualNode(next)) return;
   if (current.nodeType === 3 || current.nodeType === 8) {
     syncTextData(current, next);
     return;
@@ -129,9 +213,9 @@ function reconcile(current: Node, next: Node, inTable = false, root = false): vo
   const withinTable = inTable || !!nextElement.matches(TABLE_ROOT);
 
   if (!tablePath || root) {
-    reconcileNonTableChildren(current, existingChildren, children, inTable);
+    reconcileNonTableChildren(current, existingChildren, children, inTable, context);
   } else {
-    reconcileTableChildren(current, existingChildren, children, withinTable);
+    reconcileTableChildren(current, existingChildren, children, withinTable, context);
   }
 }
 
@@ -141,5 +225,7 @@ export function updateProseDom(host: HTMLElement, html: string): void {
   template.innerHTML = html;
   const next = host.cloneNode(false) as HTMLElement;
   next.append(template.content);
-  reconcile(host, next, false, true);
+  const previousViz = canonicalViz.get(host) ?? new Map();
+  reconcile(host, next, { previousViz }, false, true);
+  canonicalViz.set(host, collectViz(next, previousViz));
 }

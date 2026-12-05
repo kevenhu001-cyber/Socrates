@@ -8,7 +8,6 @@ interface SettingsPanesProps {
   section: SettingsSection;
   hideAll?: boolean;
   language: 'zh' | 'en';
-  externalApiOn: boolean;
   label: SettingsLabel;
   savePreference: SaveSettingsPreference;
   reportSaveError: (message: string) => void;

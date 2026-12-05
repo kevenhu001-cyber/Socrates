@@ -8,9 +8,10 @@ import {
   queryOf,
   tf,
   translate,
+  toolRunLabel,
   urlOf,
 } from '../../chat/toolPresentation/toolPresentationModel';
-import { Button } from '../ui/v3/button';
+import { ToolRunTrigger } from './ToolRunTrigger';
 import { Icon } from '../icons/Icon';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
@@ -18,31 +19,46 @@ import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
 import { ToolRunDetail } from './ToolRunDetail';
 import { publicToolDetailOf, type PublicToolDetail } from './publicToolDetail';
 import { ToolRunDisclosureBody, useToolRunDisclosure } from './ToolRunDisclosure';
-import { toolRunView, type ToolCallRecord, type ToolRunView } from './toolRunModel';
+import { toolRunStateOf, type ToolCallRecord, type ToolRunState } from './toolRunModel';
 
 interface ToolRunRowProps {
   call: ToolCallRecord;
   live: boolean;
   /** Mobile live transcript: announce and animate only the newest active call. */
   inlineActive?: boolean;
+  /** The most recent active call owns animation; other running calls stay readable. */
+  active?: boolean;
 }
 
 /** The same sentence-safe position owns the trigger, its detail and its actions. */
-export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }: ToolRunRowProps) {
+export const ToolRunRow = memo(function ToolRunRow({
+  call,
+  live,
+  inlineActive,
+  active,
+}: ToolRunRowProps) {
   useLocaleRefresh();
-  const view = toolRunView(call);
-  const disclosure = useToolRunDisclosure(view.id);
+  const state = toolRunStateOf(call);
+  const disclosure = useToolRunDisclosure(call.id);
   const detailId = useId();
-  const running = live && view.state === 'running' && inlineActive !== false;
+  const running = live && state === 'running' && (active ?? inlineActive ?? true);
   const inline = inlineActive !== undefined;
-  const stateLabel = executionStateLabel(view.state, live);
-  const detail = publicToolDetailOf(view, call);
-  const searchLabel = publicSearchLabel(call, view.state, detail);
-  const label = searchLabel || (stateLabel ? toolActionLabel(call) : view.label);
+  const stateLabel =
+    executionStateLabel(state, live) ||
+    (live && state === 'running' && !running
+      ? translate('tool.status.running', 'Running')
+      : undefined);
+  const detail = publicToolDetailOf(call);
+  const searchLabel = publicSearchLabel(call, state, detail);
+  const label =
+    searchLabel ||
+    (stateLabel && (!live || state !== 'running')
+      ? toolActionLabel(call)
+      : toolRunLabel(call, state).text);
   const { expandable } = detail;
-  const testId = `tool-row-${view.id}`;
+  const testId = `tool-row-${call.id}`;
   const search = isInlineSearchTool(call.name);
-  const sites = toolActivitySites(call);
+  const sites = toolActivitySites(call, 2, detail.sources);
   const rowContent = (
     <>
       {running && search && !sites.length ? (
@@ -55,7 +71,7 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
       ) : search && !sites.length ? (
         <Icon name="search" size={16} className="activity-step-glyph" />
       ) : (
-        <ToolActivityIcon name={view.name} sites={sites} />
+        <ToolActivityIcon name={call.name} sites={sites} />
       )}
       <span
         className="tool-run-label"
@@ -77,44 +93,29 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
           data-testid="thinking-step-spinner"
         />
       ) : null}
-      {expandable ? (
-        <Icon
-          name={inline ? 'chevronRight' : 'chevronDown'}
-          size={inline ? 14 : 16}
-          className={`tool-run-chevron${inline ? ' inline-tool-chevron' : ''}`}
-        />
-      ) : null}
     </>
   );
 
   return (
     <div
       className={`rn-tool-row${running ? ' is-live' : ''}${inline ? ' inline-live-tool' : ''}`}
-      data-tcid={view.id}
-      data-tool={view.name}
-      data-state={view.state}
+      data-tcid={call.id}
+      data-tool={call.name}
+      data-state={state}
       data-react-owned="1"
-      data-error={view.state === 'error' ? '1' : undefined}
+      data-error={state === 'error' ? '1' : undefined}
     >
       <WebUiTheme>
-        {expandable ? (
-          <Button
-            variant="surface"
-            type="button"
-            className="tool-run-trigger"
-            data-testid={testId}
-            title={label}
-            aria-expanded={disclosure.open}
-            aria-controls={detailId}
-            onClick={() => disclosure.setOpen(!disclosure.open)}
-          >
-            {rowContent}
-          </Button>
-        ) : (
-          <div className="tool-run-trigger" data-testid={testId} title={label}>
-            {rowContent}
-          </div>
-        )}
+        <ToolRunTrigger
+          testId={testId}
+          label={label}
+          bodyId={detailId}
+          open={disclosure.open}
+          onToggle={expandable ? () => disclosure.setOpen(!disclosure.open) : undefined}
+          inline={inline}
+        >
+          {rowContent}
+        </ToolRunTrigger>
         {expandable ? (
           <ToolRunDisclosureBody id={detailId} open={disclosure.open}>
             <div className="tool-run-detail-body" data-testid="tool-detail">
@@ -129,25 +130,19 @@ export const ToolRunRow = memo(function ToolRunRow({ call, live, inlineActive }:
 
 export function publicSearchLabel(
   call: ToolCallRecord,
-  state: ToolRunView['state'],
+  state: ToolRunState,
   detail: PublicToolDetail,
 ): string {
   if (call.name === 'image_search' || !isInlineSearchTool(call.name)) return '';
   if (state !== 'done' && state !== 'running') return '';
-  const sites = new Set(
-    detail.sections.flatMap((section) =>
-      section.kind === 'sources'
-        ? section.items.map((source) => hostOf(source.url)).filter(Boolean)
-        : [],
-    ),
-  );
-  if (!sites.size) return '';
+  const count = detail.siteCount;
+  if (!count) return '';
   return state === 'done'
-    ? tf('tool.inlineSearchedSites', 'Searched {n} sites', { n: sites.size })
-    : tf('tool.inlineSearchingSites', 'Searching {n} sites…', { n: sites.size });
+    ? tf('tool.inlineSearchedSites', 'Searched {n} sites', { n: count })
+    : tf('tool.inlineSearchingSites', 'Searching {n} sites…', { n: count });
 }
 
-function executionStateLabel(state: ToolRunView['state'], live: boolean): string | undefined {
+function executionStateLabel(state: ToolRunState, live: boolean): string | undefined {
   if (state === 'awaiting') return translate('tool.awaitingApproval', 'Waiting for your decision');
   if (state === 'stopped') return translate('tool.statusStopped', 'Stopped');
   if (state === 'running' && !live) return translate('tool.status.unknown', 'Status unknown');

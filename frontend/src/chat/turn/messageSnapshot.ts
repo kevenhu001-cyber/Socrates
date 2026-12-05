@@ -29,6 +29,7 @@ const LIVE_STATUS_FIELDS: ReadonlyArray<keyof LiveStatusSnapshot> = [
   'elapsedSec',
   'toolName',
   'retryMode',
+  'retryable',
 ];
 
 /** Update one message in the authoritative session store by identity. */

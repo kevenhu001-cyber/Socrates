@@ -289,3 +289,38 @@ test('the module store is a singleton shared by publishers and React adapters', 
   assert.equal(again, chatRuntimeStore);
   assert.equal(getChatRuntimeSnapshot(), again.getSnapshot());
 });
+
+test('fast start and first text in a single frame preserve visible length and order', () => {
+  const bridge = freshBridge();
+  dispatchSession({ type: 'session/replace-messages', payload: [message('fast', 'first')] });
+  const seen = [];
+  const stop = bridge.subscribe(() => seen.push(bridge.getSnapshot().lastEvent));
+  bridge.publish({ type: 'stream-started', messageId: 'fast' });
+  bridge.publish({ type: 'stream-delta', messageId: 'fast', textLength: 5 });
+  runFrames();
+  stop();
+  assert.deepEqual(seen, ['stream-started', 'stream-delta']);
+  assert.equal(bridge.getSnapshot().stream.textLength, 5);
+});
+
+test('an older queued or late delta cannot replace the new stream or revive a completed turn', () => {
+  const bridge = freshBridge();
+  dispatchSession({
+    type: 'session/replace-messages',
+    payload: [message('old', 'old'), message('new', 'new')],
+  });
+  bridge.publish({ type: 'stream-started', messageId: 'old' });
+  runFrames();
+  bridge.publish({ type: 'stream-delta', messageId: 'old', textLength: 3 });
+  bridge.publish({ type: 'stream-started', messageId: 'new' });
+  bridge.publish({ type: 'stream-delta', messageId: 'new', textLength: 3 });
+  bridge.publish({ type: 'stream-delta', messageId: 'old', textLength: 99 });
+  runFrames();
+  assert.equal(bridge.getSnapshot().stream.messageId, 'new');
+  assert.equal(bridge.getSnapshot().stream.textLength, 3);
+  bridge.publish({ type: 'stream-finished', messageId: 'new', textLength: 3 });
+  bridge.publish({ type: 'stream-delta', messageId: 'new', textLength: 99 });
+  runFrames();
+  assert.equal(bridge.getSnapshot().stream.status, 'completed');
+  assert.equal(bridge.getSnapshot().stream.textLength, 3);
+});

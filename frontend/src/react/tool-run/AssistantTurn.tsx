@@ -59,14 +59,13 @@ function segmentKey(segment: Exclude<TurnSegment, { kind: 'tool' | 'group' }>): 
 }
 
 function callsForMessage(
-  message: ChatMessage,
+  stored: ChatMessage['toolCalls'],
+  surfaces: NonNullable<ChatMessage['turnRuntime']>['uiSurfaces'] | undefined,
   rawTextLength: number,
   live: boolean,
 ): ToolCallRecord[] {
-  const storedCalls = Array.isArray(message.toolCalls)
-    ? (message.toolCalls as ToolCallRecord[])
-    : [];
-  const surfaces = message.turnRuntime?.uiSurfaces || [];
+  const storedCalls = Array.isArray(stored) ? (stored as ToolCallRecord[]) : [];
+  if (!surfaces?.length) return storedCalls;
   const calls = storedCalls.map((call) => {
     const uiSurface = surfaces.find((surface) => surface.toolCallId === call.id);
     return uiSurface
@@ -91,6 +90,28 @@ function callsForMessage(
     });
   }
   return calls;
+}
+
+function useTurnCalls(
+  message: ChatMessage,
+  rawTextLength: number,
+  isLive: boolean,
+): ToolCallRecord[] {
+  const storedCalls = message.toolCalls;
+  const surfaces = message.turnRuntime?.uiSurfaces;
+  // Only surface offsets depend on playback; normal completed tool records
+  // should not be recreated every time the assistant types another word.
+  const surfaceOffset =
+    isLive && surfaces?.length
+      ? Math.min(
+          rawTextLength,
+          surfaces.reduce((max, surface) => Math.max(max, surface.textOffset), 0),
+        )
+      : 0;
+  return useMemo(
+    () => callsForMessage(storedCalls, surfaces, surfaceOffset, isLive),
+    [storedCalls, surfaces, surfaceOffset, isLive],
+  );
 }
 
 function storedProseFor(rawText: string, html: string, segments: TurnSegment[]): string {
@@ -160,8 +181,8 @@ function TurnSegmentsView({
             <ToolRunAttachments
               key={`output-${call.id}`}
               call={call}
-              tools={calls}
-              answerText={message.rawText}
+              tools={call.name === 'render_intelligent_ui' ? calls : undefined}
+              answerText={call.name === 'image_search' ? message.rawText : undefined}
               readOnly={readOnly}
             />,
           ]);
@@ -241,14 +262,7 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
   const phone = useMobileViewport();
   const rawText = typeof message.rawText === 'string' ? message.rawText : '';
   const isLive = Boolean(live);
-  /* callsForMessage derives purely from the message snapshot: reconcile keeps
-     unchanged rows at a stable identity and snapshots changed rows into fresh
-     frozen objects, so memoizing on the row gives "rebuild only when the row
-     actually changed" instead of on every parent re-render. */
-  const calls = useMemo(
-    () => callsForMessage(message, rawText.length, isLive),
-    [message, rawText.length, isLive],
-  );
+  const calls = useTurnCalls(message, rawText.length, isLive);
   const preparingRichOutput =
     isLive &&
     !readOnly &&

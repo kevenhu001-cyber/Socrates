@@ -172,3 +172,61 @@ test('image artifacts stay out of automatic attachments for both output protocol
     ['pdf'],
   );
 });
+
+test('disposing a visualization output cannot clear a sibling output host', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { act, createElement } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { VisualizationOutput } = await import('../src/react/tool-output/VisualizationOutput.tsx');
+  const { setLegacyActions, resetBridgeCache } = await import('../src/react/legacy/gateway.ts');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+  const previous = [globalThis.window, globalThis.document, globalThis.IS_REACT_ACT_ENVIRONMENT];
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const mounted = [];
+  setLegacyActions({
+    postRender: {
+      mountVisualization(_spec, host, options) {
+        const card = document.createElement('div');
+        card.id = options.toolCallId;
+        host.append(card);
+        mounted.push(card);
+        return Promise.resolve(card);
+      },
+      disposeVisualization(card) {
+        card.remove();
+      },
+      disposeVisualizations(host) {
+        host.replaceChildren();
+      },
+    },
+  });
+  const root = createRoot(document.getElementById('root'));
+  const render = (ids) =>
+    act(() =>
+      root.render(
+        ids.map((id) =>
+          createElement(VisualizationOutput, {
+            key: id,
+            output: { id, toolCallId: id, kind: 'visualization', spec: VIZ },
+          }),
+        ),
+      ),
+    );
+  try {
+    await render(['first', 'second']);
+    assert.equal(mounted.length, 2);
+    const second = document.getElementById('second');
+    assert.notEqual(mounted[0].parentElement, second.parentElement);
+    await render(['second']);
+    assert.equal(document.getElementById('first'), null);
+    assert.equal(document.getElementById('second'), second);
+    assert.equal(mounted.length, 2);
+  } finally {
+    await act(() => root.unmount());
+    resetBridgeCache();
+    dom.window.close();
+    [globalThis.window, globalThis.document, globalThis.IS_REACT_ACT_ENVIRONMENT] = previous;
+  }
+});

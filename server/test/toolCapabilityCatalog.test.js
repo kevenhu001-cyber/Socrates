@@ -100,4 +100,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
      must stay non-pure (fuzzy recovery cannot reach it). */
   assert.equal(chat.get('save_memory').enabled, true);
   assert.equal(chat.get('save_memory').pure, false);
+  assert.equal(chat.get('save_memory').sessionSerial, 'durable-writes');
+  assert.equal(chat.get('create_site').sessionSerial, 'durable-writes');
+  assert.equal(chat.get('schedule_task').sessionSerial, 'durable-writes');
 });

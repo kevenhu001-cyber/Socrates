@@ -11,7 +11,6 @@ export function ProviderList({
   id,
   providers,
   providerErrors,
-  externalApiOn,
   language,
   onFieldChange,
   onKeyRef,
@@ -62,96 +61,88 @@ export function ProviderList({
   };
 
   return (
-    <div className={`provider-list ui-collapse${externalApiOn ? '' : ' collapsed'}`} id={id}>
-      <div className="ui-collapse-inner" inert={!externalApiOn}>
-        <div className="provider-workbench">
-          <nav
-            ref={list}
-            className="provider-workbench-nav"
-            aria-label={language === 'zh' ? '模型服务商' : 'Model providers'}
-            hidden={editing}
+    <div className="provider-list provider-workbench" id={id}>
+      <nav
+        ref={list}
+        className="provider-workbench-nav"
+        aria-label={language === 'zh' ? '模型服务商' : 'Model providers'}
+        hidden={editing}
+      >
+        {customProviders.map((provider) => (
+          <Button
+            key={provider.id}
+            type="button"
+            variant="ghost"
+            size="surface"
+            className="ui-choice-row provider-nav-item press-tint"
+            data-provider-id={provider.id}
+            aria-controls={detailId}
+            onClick={(event) => selectProvider(provider.id, event.currentTarget)}
           >
-            {customProviders.map((provider) => (
-              <Button
-                key={provider.id}
-                type="button"
-                variant="ghost"
-                size="surface"
-                className="ui-choice-row provider-nav-item press-tint"
-                data-provider-id={provider.id}
-                aria-controls={detailId}
-                onClick={(event) => selectProvider(provider.id, event.currentTarget)}
-              >
-                <span className="settings-model-mark">
-                  <ProviderMark providerId={provider.providerId} />
-                </span>
-                <span className="provider-nav-copy">
-                  <span>
-                    {provider.label || provider.model || i18n('provider.label', 'Display name')}
-                  </span>
-                  {provider.model && provider.label !== provider.model ? (
-                    <small>{provider.model}</small>
-                  ) : null}
-                </span>
-                {Object.keys(providerErrors[provider.id] || {}).length > 0 ? (
-                  <span className="provider-nav-error">
-                    {language === 'zh' ? '需要修正' : 'Needs attention'}
-                  </span>
-                ) : provider.id === activeId ? (
-                  <span className="provider-nav-active">
-                    {i18n('settings.activeModel', 'Active model')}
-                  </span>
-                ) : null}
-                <Icon name="chevronRight" size={16} />
-              </Button>
-            ))}
-          </nav>
-          {!customProviders.length ? (
-            <p className="provider-empty">
-              {i18n('settings.noCustomProviders', 'No personal providers yet.')}
-            </p>
-          ) : null}
-          <div id={detailId} className="provider-workbench-detail" hidden={!editing}>
-            <Button
-              ref={backButton}
-              variant="ghost"
-              className="provider-editor-back"
-              onClick={() => {
-                restoringList.current = true;
-                setSelectedId(null);
-              }}
-            >
-              <Icon name="chevronLeft" size={16} />
-              {language === 'zh' ? '返回服务商列表' : 'Back to providers'}
-            </Button>
-            <RadioGroup
-              direction="col"
-              aria-label={i18n('settings.models', 'Models')}
-              value={activeId}
-              onChange={(next) => {
-                if (typeof next === 'string') onSetActive(next);
-              }}
-            >
-              {customProviders.map((provider) => (
-                <div
-                  key={provider.id}
-                  className="provider-editor"
-                  hidden={selectedId !== provider.id}
-                >
-                  <ProviderRow
-                    provider={provider}
-                    errors={providerErrors[provider.id] || {}}
-                    language={language}
-                    onFieldChange={onFieldChange}
-                    onKeyRef={onKeyRef}
-                    onLabelRef={onLabelRef}
-                    onRemove={onRemove}
-                  />
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-        </div>
+            <span className="settings-model-mark">
+              <ProviderMark providerId={provider.providerId} />
+            </span>
+            <span className="provider-nav-copy">
+              <span>
+                {provider.label || provider.model || i18n('provider.label', 'Display name')}
+              </span>
+              {provider.model && provider.label !== provider.model ? (
+                <small>{provider.model}</small>
+              ) : null}
+            </span>
+            {Object.keys(providerErrors[provider.id] || {}).length > 0 ? (
+              <span className="provider-nav-error">
+                {language === 'zh' ? '需要修正' : 'Needs attention'}
+              </span>
+            ) : provider.id === activeId ? (
+              <span className="provider-nav-active">
+                {i18n('settings.activeModel', 'Active model')}
+              </span>
+            ) : null}
+            <Icon name="chevronRight" size={16} />
+          </Button>
+        ))}
+      </nav>
+      {!customProviders.length ? (
+        <p className="provider-empty">
+          {i18n('settings.noCustomProviders', 'No personal providers yet.')}
+        </p>
+      ) : null}
+      <div id={detailId} className="provider-workbench-detail" hidden={!editing}>
+        <Button
+          ref={backButton}
+          variant="ghost"
+          className="provider-editor-back"
+          onClick={() => {
+            restoringList.current = true;
+            setSelectedId(null);
+          }}
+        >
+          <Icon name="chevronLeft" size={16} />
+          {language === 'zh' ? '返回服务商列表' : 'Back to providers'}
+        </Button>
+        <RadioGroup
+          direction="col"
+          aria-label={i18n('settings.models', 'Models')}
+          value={activeId}
+          onChange={(next) => {
+            if (typeof next === 'string') onSetActive(next);
+          }}
+        >
+          {customProviders.map((provider) => (
+            <div key={provider.id} className="provider-editor" hidden={selectedId !== provider.id}>
+              <ProviderRow
+                provider={provider}
+                errors={providerErrors[provider.id] || {}}
+                language={language}
+                onFieldChange={onFieldChange}
+                onKeyRef={onKeyRef}
+                onLabelRef={onLabelRef}
+                onRemove={onRemove}
+              />
+            </div>
+          ))}
+        </RadioGroup>
       </div>
     </div>
   );
