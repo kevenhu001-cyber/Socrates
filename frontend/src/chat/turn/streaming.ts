@@ -9,10 +9,6 @@ interface StreamingOptions {
 interface StreamingState extends TurnRuntimeState {
   firstDelta: boolean;
   thinkStarted: number;
-  visibleLen: number;
-  playbackState: string;
-  pendingRender?: number | null;
-  pendingThinkingRender: number | null;
 }
 interface StreamingContext {
   state: StreamingState;
@@ -21,7 +17,7 @@ interface StreamingContext {
   stillOwnsSlot: () => boolean;
   patchOwnedMessage: MessageOwnership['patchOwnedMessage'];
   statusChrome: StatusChrome;
-  ensureThinkCtl: ReturnType<typeof createStreamingThinkController>['ensure'];
+  rendering: ReturnType<typeof createStreamingRenderController>;
   setLiveStatus: StatusChrome['setLiveStatus'];
   toolRuntime: ToolRuntime;
   finishLifecycle: ReturnType<typeof createFinishLifecycle>;
@@ -54,7 +50,7 @@ import { claimLiveSearchRetry } from '../liveTurn.ts';
 import { generateId } from '../../util/ids.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
 import { updateMessageSnapshot } from './messageSnapshot';
-import { createStreamPlayer } from '../../render/streamPlayer.js';
+import { createStreamingRenderController } from './streamRender.ts';
 import { scheduleActiveTurnToTop } from './anchor/schedule.ts';
 import {
   turnAnchorReserve,
@@ -199,7 +195,7 @@ function createTurnRecordingApi(context: StreamingContext) {
           (message.turnRuntime.turnId !== runtime.turnId || message.turnRuntime.seq >= runtime.seq))
       )
         return;
-      context.patchOwnedMessage({ turnRuntime: runtime }, false);
+      context.patchOwnedMessage({ turnRuntime: runtime }, true);
       publishReactChatRuntime({ type: 'tool-run-updated', messageId: context.clientId });
     },
     recordTurnEvent: function (payload: unknown) {
@@ -207,14 +203,14 @@ function createTurnRecordingApi(context: StreamingContext) {
       const message = sessionBridge.getSnapshot().messages[context.msgIdx];
       const runtime = reduceTurnEvent(message.turnRuntime, payload);
       if (!runtime || runtime === message.turnRuntime) return;
-      context.patchOwnedMessage({ turnRuntime: runtime }, false);
+      context.patchOwnedMessage({ turnRuntime: runtime }, true);
       publishReactChatRuntime({ type: 'tool-run-updated', messageId: context.clientId });
     },
     recordTurnActivity: function (payload: unknown) {
       if (!context.stillOwnsSlot()) return;
       const activity = normalizePublicTurnActivity(payload);
       if (!activity) return;
-      context.patchOwnedMessage({ _activity: activity }, false);
+      context.patchOwnedMessage({ _activity: activity }, true);
       publishReactChatRuntime({ type: 'tool-run-updated', messageId: context.clientId });
     },
     recordTurnSummary: function (text: unknown, phase?: string) {
@@ -223,7 +219,7 @@ function createTurnRecordingApi(context: StreamingContext) {
       if (!value) return;
       context.patchOwnedMessage(
         phase === 'initial' ? { _taskSummary: value } : { summary: value },
-        false,
+        true,
       );
       publishReactChatRuntime({ type: 'tool-run-updated', messageId: context.clientId });
     },
@@ -232,103 +228,49 @@ function createTurnRecordingApi(context: StreamingContext) {
 
 function createThinkingStreamApi(context: StreamingContext) {
   const state = context.state;
-  let reasoningContent = '';
-  let reasoningDurationSec = 0;
-
-  function publishThinking() {
-    state.pendingThinkingRender = null;
-    if (!context.stillOwnsSlot()) return;
-    context.patchOwnedMessage({ reasoningContent, reasoningDurationSec }, true);
-    publishReactChatRuntime({
-      type: 'stream-delta',
-      messageId: context.clientId,
-      textLength: state.full.length,
-    });
-  }
-
   return {
-    appendThinking: function (delta: string) {
-      if (!context.stillOwnsSlot()) return;
-      if (typeof delta !== 'string' || !delta.length) return;
+    appendThinking(delta: string) {
+      if (!context.stillOwnsSlot() || typeof delta !== 'string' || !delta.length) return;
       if (!state.fullReasoning) state.thinkStarted = Date.now();
       state.fullReasoning += delta;
       const seconds = Math.max(0, Math.floor((Date.now() - state.thinkStarted) / 1000));
       state.reasoningDurationSec = seconds;
-      if (
-        state.toolRuntime &&
-        typeof state.toolRuntime.hasActiveTools === 'function' &&
-        state.toolRuntime.hasActiveTools()
-      )
-        return;
-      const starting = !state.thinkCtl;
-      try {
-        context.ensureThinkCtl(seconds);
-      } catch (error) {
-        reportSwallow(error, 'streamingTurn._preRev1.appendDelta');
-      }
-      if (!context.stillOwnsSlot()) return;
-      reasoningContent = state.fullReasoning;
-      reasoningDurationSec = seconds;
-      // Show the first thinking update promptly, then share one snapshot per frame.
-      if (state.pendingThinkingRender === null) {
-        if (starting) publishThinking();
-        else state.pendingThinkingRender = requestAnimationFrame(publishThinking);
-      }
-    },
-    finalizeThinking: function () {
-      if (state.thinkCtl && typeof state.thinkCtl.finalize === 'function') {
-        try {
-          state.thinkCtl.finalize();
-        } catch (error) {
-          reportSwallow(error, 'streamingTurn._preRev1.finalizeThinking');
-        }
-      }
+      if (state.toolRuntime.hasActiveTools()) return;
+      const starting = !context.statusChrome.isThinkingPhase();
+      context.statusChrome.stampThinking(seconds);
+      context.rendering.scheduleThinking(starting && context.statusChrome.isThinkingPhase());
     },
   };
 }
 
 function createStreamingTurnApi(
   context: StreamingContext,
-): import('./state.ts').StreamingTurnController & { finalizeThinking(): void } {
+): import('./state.ts').StreamingTurnController {
   const state = context.state;
   const recordingApi = createTurnRecordingApi(context);
   const thinkingApi = createThinkingStreamApi(context);
 
-  function finalizeStreamThinking(reason: string) {
-    if (!state.thinkCtl || typeof state.thinkCtl.finalize !== 'function') return;
-    try {
-      state.thinkCtl.finalize();
-    } catch (error) {
-      reportSwallow(error, reason);
-    }
-  }
-  function handleFirstStreamDelta() {
-    const message = context.statusChrome.liveMessage();
-    const status = message && message._liveStatus;
-    const clears =
-      status &&
-      (status.phase === 'waiting' ||
-        status.phase === 'retrying' ||
-        status.phase === 'thinking' ||
-        status.phase === 'tool-running');
-    if (clears) {
-      const current = sessionBridge.getSnapshot().messages[context.msgIdx];
-      const revision = (current && current._toolRunRev) || 0;
-      context.patchOwnedMessage({ _liveStatus: null, _toolRunRev: revision + 1 }, true);
-    }
-    finalizeStreamThinking('streamingTurn._preRev1.finalizeOnFirstDelta');
-  }
   function appendStreamDelta(delta: string) {
-    if (!context.stillOwnsSlot()) return;
-    const wasFirst = state.firstDelta;
-    if (wasFirst) {
+    if (!context.stillOwnsSlot() || typeof delta !== 'string' || !delta.length) return;
+    if (state.firstDelta) {
       state.firstDelta = false;
       if (state._elapsedTick) clearInterval(state._elapsedTick);
+      state._elapsedTick = null;
     }
     state.full += delta;
-    if (wasFirst) handleFirstStreamDelta();
-    state._streamPlayer!.push(delta);
-    finalizeStreamThinking('streamingTurn._preRev1.finalizeLongForm');
+    const status = context.statusChrome.liveMessage()?._liveStatus;
+    // Tool activity no longer consumes the first *text* delta. This also
+    // clears a thinking phase resumed between answer segments.
+    if (
+      status &&
+      (status.phase === 'waiting' ||
+        status.phase === 'thinking' ||
+        status.phase === 'retrying' ||
+        (status.phase === 'tool-running' && !context.toolRuntime.hasActiveTools()))
+    ) {
+      context.setLiveStatus(null);
+    }
+    context.rendering.push(delta);
   }
 
   return {
@@ -356,94 +298,6 @@ function createStreamingTurnApi(
     abort: context.abortPath.abort,
     replaceWithError: context.errorPath.replaceWithError,
   };
-}
-
-function installStreamRenderCancellation(state: StreamingState) {
-  state.pendingRender = null;
-  state.cancelScheduledRender = function () {
-    if (state.pendingRender) {
-      cancelAnimationFrame(state.pendingRender);
-      state.pendingRender = null;
-    }
-    // First tool activity also resets answer playback while the turn stays live.
-    if (state.finished && state.pendingThinkingRender !== null) {
-      cancelAnimationFrame(state.pendingThinkingRender);
-      state.pendingThinkingRender = null;
-    }
-    if (state._streamPlayer) state._streamPlayer.dispose();
-  };
-}
-
-function createStreamingRenderController(
-  context: Pick<StreamingContext, 'state' | 'clientId' | 'stillOwnsSlot' | 'patchOwnedMessage'>,
-) {
-  const state = context.state;
-  function doRender() {
-    state.pendingRender = null;
-    if (state.finished || state._disposed || !context.stillOwnsSlot()) return;
-    const visible = state._smooth ? state.full.slice(0, state.visibleLen) : state.full;
-    context.patchOwnedMessage({ rawText: visible, _playbackState: state.playbackState }, true);
-    publishReactChatRuntime({
-      type: 'stream-delta',
-      messageId: context.clientId,
-      textLength: visible.length,
-    });
-  }
-  state._streamPlayer = createStreamPlayer({
-    onFrame: function (visibleText, frame) {
-      state.visibleLen = visibleText.length;
-      state.playbackState = frame.state;
-      doRender();
-    },
-    onStateChange: function (playbackState) {
-      state.playbackState = playbackState;
-      if (state.finished || state._disposed || !context.stillOwnsSlot()) return;
-      context.patchOwnedMessage({ _playbackState: playbackState }, true);
-      publishReactChatRuntime({
-        type: 'stream-delta',
-        messageId: context.clientId,
-        textLength: state.visibleLen,
-      });
-    },
-    now: function () {
-      return performance.now();
-    },
-    raf: function (callback) {
-      state.pendingRender = requestAnimationFrame(callback);
-    },
-  });
-  return {
-    schedule: function () {
-      state.pendingRender = requestAnimationFrame(doRender);
-    },
-  };
-}
-
-function createStreamingThinkController(state: StreamingState, statusChrome: StatusChrome) {
-  const setLiveStatus = statusChrome.setLiveStatus;
-  const controller = {
-    finalize: statusChrome.clearLiveStatus,
-    remove: statusChrome.clearLiveStatus,
-    setLabel: function (text: string, phase?: string) {
-      if (!statusChrome.statusIsBusy())
-        setLiveStatus({ phase: 'thinking', label: String(text || ''), state: phase || '' });
-    },
-  };
-  function hide() {
-    if (state.thinkCtl && typeof state.thinkCtl.remove === 'function') {
-      try {
-        state.thinkCtl.remove();
-      } catch (error) {
-        reportSwallow(error, 'streamingTurn.hideThinkCtl.remove');
-      }
-    }
-    state.thinkCtl = null;
-  }
-  function ensure(seconds: number) {
-    state.thinkCtl = controller;
-    statusChrome.stampThinking(seconds);
-  }
-  return { ensure: ensure, hide: hide, setLiveStatus: setLiveStatus };
 }
 
 function startStreamingTurn(
@@ -495,10 +349,7 @@ function createSearchRetryHandler() {
 }
 
 function createStreamingToolRuntime(
-  context: Pick<StreamingContext, 'state' | 'stillOwnsSlot' | 'statusChrome' | 'setLiveStatus'> & {
-    hideThinkCtl: () => void;
-    scheduleRender: () => void;
-  },
+  context: Pick<StreamingContext, 'state' | 'stillOwnsSlot' | 'statusChrome' | 'setLiveStatus'>,
 ) {
   const state = context.state;
   const onSearchRetry = createSearchRetryHandler();
@@ -510,7 +361,7 @@ function createStreamingToolRuntime(
         : null;
     },
     updateMessage: function (patch) {
-      state.patchOwnedMessage(patch);
+      state.patchOwnedMessage(patch, true);
     },
     publishRuntimeEvent: publishReactChatRuntime,
     getTextOffset: () => state.full.length,
@@ -520,13 +371,6 @@ function createStreamingToolRuntime(
         const activeTool = toolName || current?.toolName || undefined;
         const label = toolRunLabel({ name: activeTool }, 'running').text;
         context.setLiveStatus({ phase: 'tool-running', label: label, toolName: activeTool });
-      }
-      context.hideThinkCtl();
-      if (state.firstDelta && !state.finished) {
-        state.firstDelta = false;
-        if (state._elapsedTick) clearInterval(state._elapsedTick);
-        state.cancelScheduledRender();
-        context.scheduleRender();
       }
     },
   });
@@ -547,16 +391,10 @@ function createInitialStreamingState(
     fullReasoning: '',
     firstDelta: true,
     thinkStarted: 0,
-    visibleLen: 0,
-    playbackState: 'idle',
-    pendingThinkingRender: null,
     finished: false,
     _disposed: false,
     _elapsedTick: null,
-    thinkCtl: null,
-    _streamPlayer: null,
     toolRuntime: null!,
-    _smooth: false,
     cancelScheduledRender: function () {
       return undefined;
     },
@@ -611,27 +449,11 @@ export function addStreamingMessage(opts: StreamingOptions = {}) {
   /* Shared turn state — passed to every helper factory below so the
      extracted modules can read/mutate the same closure-bound values
      the original in-function locals held. Anything the streaming hot
-     path mutates (full, finished, _disposed, thinkCtl,
+     path mutates (full, finished, _disposed,
      _elapsedTick) lives on this object; functions close over it. */
   const state: StreamingState = createInitialStreamingState(shell);
-  /* `full` is the ARRIVED text (persistence and tool textOffsets index into it). `visibleLen`
-     is how much of it the playback clock has revealed; the live bubble paints
-     `full.slice(0,visibleLen)`. With smooth streaming off, the two are kept
-     equal so the reader sees the whole arrived text as before. `playbackState`
-     drives the cursor animation (playing/starved/draining/done). */
-  const smooth = _smoothStreamEnabled();
-  state.visibleLen = 0;
-  state.playbackState = 'idle';
-  /* accumulate reasoning_content deltas so they can
-     be included in the session-save payload and restored with the turn. */
-
-  /* Thinking pill (for chat-mode reasoning_content). Data-only: the status
-     line is written to `message._liveStatus` and drawn by TurnStatus. */
-
-  /* Build the status chrome BEFORE the chrome helpers are called below.
-      / sticky flag and
-     session-slot guards are owned by the helpers above; status chrome
-     only mirrors state, it does not own it. */
+  // Arrived text is authoritative for persistence and tool offsets.
+  // The playback controller independently reveals a visible prefix.
   const statusChrome = createStatusChrome(state);
 
   /* when resetApp() or loadSession() aborts
@@ -673,35 +495,23 @@ export function addStreamingMessage(opts: StreamingOptions = {}) {
   const patchOwnedMessage = messageOwnership.patchOwnedMessage;
   state.ownsMessageSlot = ownsMessageSlot;
   state.patchOwnedMessage = patchOwnedMessage;
-  installStreamRenderCancellation(state);
-  const thinking = createStreamingThinkController(state, statusChrome);
-  const ensureThinkCtl = thinking.ensure;
-  const hideThinkCtl = thinking.hide;
-  const setLiveStatus = thinking.setLiveStatus;
-  /* The waiting line is data drawn by TurnStatus. stampWaiting(0) paints
-     the first frame immediately so a fast first delta still had a visible
-     predecessor state in the status history. There is deliberately no
-     first-delta watchdog: a reasoning model may think for as long as it
-     needs, so the waiting line stays up until real content arrives or the
-     user stops the turn. */
-  startStreamingTurn(state, statusChrome, list, msgIdx, retryViewport);
-
-  state._smooth = smooth;
-  const rendering = createStreamingRenderController({
-    state: state,
-    clientId: clientId,
-    stillOwnsSlot: stillOwnsSlot,
-    patchOwnedMessage: patchOwnedMessage,
-  });
-  const scheduleRender = rendering.schedule;
+  const rendering = createStreamingRenderController(
+    {
+      state,
+      clientId,
+      stillOwnsSlot,
+      patchOwnedMessage,
+    },
+    _smoothStreamEnabled(),
+  );
+  const setLiveStatus = statusChrome.setLiveStatus;
   const toolRuntime = createStreamingToolRuntime({
-    state: state,
-    stillOwnsSlot: stillOwnsSlot,
-    statusChrome: statusChrome,
-    setLiveStatus: setLiveStatus,
-    hideThinkCtl: hideThinkCtl,
-    scheduleRender: scheduleRender,
+    state,
+    stillOwnsSlot,
+    statusChrome,
+    setLiveStatus,
   });
+  startStreamingTurn(state, statusChrome, list, msgIdx, retryViewport);
 
   /* Build the extracted paths now that state.toolRuntime and friends are
      populated. Each factory returns { methodName } bound to the same
@@ -724,7 +534,7 @@ export function addStreamingMessage(opts: StreamingOptions = {}) {
     stillOwnsSlot: stillOwnsSlot,
     patchOwnedMessage: patchOwnedMessage,
     statusChrome: statusChrome,
-    ensureThinkCtl: ensureThinkCtl,
+    rendering,
     setLiveStatus: setLiveStatus,
     toolRuntime: toolRuntime,
     finishLifecycle: finishLifecycle,
@@ -740,14 +550,3 @@ export function addStreamingMessage(opts: StreamingOptions = {}) {
   turnState.activeChatCtl = ret;
   return ret;
 }
-
-/* Take the raw text the assistant produced and convert it into the
-   final message-body HTML, including stripping <quiz>, <example>, and
-   <practice> blocks from the prose and injecting interactive/static
-   widgets in their place.
-
-   IMPORTANT: we embed the empty slot divs directly into the markdown
-   source (not as __PLACEHOLDER__ text) because GitHub-Flavored Markdown
-   interprets __...__ as <strong>...</strong>, which would silently
-   destroy our placeholders. Empty <div> blocks are passed through by
-   marked unchanged. */

@@ -13,7 +13,6 @@
 import { sessionBridge } from '../../store/index.ts';
 import type { ActiveChatController } from '../turn/state.ts';
 import type { ToolRuntime } from '../toolRuntime/index.ts';
-import type { StreamPlayer } from '../../render/streamPlayer.ts';
 import type { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
 
 /** The turn-runtime subpath exports the normaliser but not the runtime type. */
@@ -54,13 +53,6 @@ export interface TurnMessage {
   [key: string]: unknown;
 }
 
-/** The reasoning pill the turn installs on `state.thinkCtl`. */
-export interface ThinkCtl {
-  finalize?: () => void;
-  remove?: () => void;
-  setLabel?: (text: string, state?: string) => void;
-}
-
 export interface TurnRuntimeState {
   /* identity / scroll host, set once */
   list: HTMLElement;
@@ -75,15 +67,12 @@ export interface TurnRuntimeState {
   finished: boolean;
   _disposed: boolean;
   _elapsedTick: ReturnType<typeof setInterval> | null;
-  thinkCtl: ThinkCtl | null;
-  _streamPlayer: StreamPlayer | null;
-  _smooth: boolean;
 
   /* runtime singletons */
   toolRuntime: ToolRuntime;
   cancelScheduledRender(): void;
   ownsMessageSlot(): boolean;
-  patchOwnedMessage(patch: Record<string, unknown>): TurnMessage | null;
+  patchOwnedMessage(patch: Record<string, unknown>, deferNotify?: boolean): TurnMessage | null;
 
   /* the controller this turn installed in turnState */
   ret: ActiveChatController | null;
@@ -91,6 +80,15 @@ export interface TurnRuntimeState {
   /* utilities */
   t(key: string, fallback?: string): string;
   appMode(): string;
+}
+
+/** Shut down all visual producers before applying any terminal snapshot. */
+export function stopTurnPlayback(state: TurnRuntimeState): void {
+  state.finished = true;
+  state._disposed = true;
+  if (state._elapsedTick !== null) clearInterval(state._elapsedTick);
+  state._elapsedTick = null;
+  state.cancelScheduledRender();
 }
 
 /**

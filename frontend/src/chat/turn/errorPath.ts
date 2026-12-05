@@ -12,12 +12,11 @@
 import { settleTurnRuntime } from '@socrates/core/turnRuntime';
 import { esc } from '../../render/text.ts';
 import { buildAssistantHtml } from '../../render/assistantHtml.ts';
-import { setReactLiveStatus } from './messageSnapshot';
 import { setChatStopState, markTurnEnded } from '../turn/ui.ts';
 import { claimLiveRetry } from '../liveTurn.ts';
 import { turnState, streamRetryViewport } from '../turn/state.ts';
 import { publishReactChatRuntime } from '../../ui/chatRuntimePublisher';
-import { readTurnMessage } from './runtimeState.ts';
+import { readTurnMessage, stopTurnPlayback } from './runtimeState.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
@@ -70,15 +69,20 @@ function renderErrorMessage(
     '</span>' +
     '</div>';
   if (state.ownsMessageSlot()) {
-    const message = state.patchOwnedMessage({ html: errorHtml, type: 'assistant' });
-    if (message) {
-      setReactLiveStatus(message, {
+    state.patchOwnedMessage({
+      rawText: state.full,
+      html: errorHtml,
+      type: 'assistant',
+      _streamSettled: true,
+      _playbackState: 'done',
+      _toolRunRev: (readTurnMessage(state.msgIdx)?._toolRunRev || 0) + 1,
+      _liveStatus: {
         phase: 'error',
         label: errorText,
         error: errorText,
         retryable: typeof onRetry === 'function',
-      });
-    }
+      },
+    });
   }
   bindRetryAffordance(state, onRetry);
 }
@@ -122,8 +126,9 @@ export function createErrorPath(state: TurnRuntimeState): ErrorPath {
     if (state.finished) return;
     /* Mark this turn finished first so a
        late natural finish callback finds _disposed/finished flipped. */
-    state.finished = true;
+    stopTurnPlayback(state);
     state.toolRuntime.cancel();
+    if (!state.ownsMessageSlot()) return;
     state.patchOwnedMessage({
       turnRuntime: settleTurnRuntime(readTurnMessage(state.msgIdx)?.turnRuntime, 'failed'),
       ...(state.fullReasoning
@@ -133,14 +138,21 @@ export function createErrorPath(state: TurnRuntimeState): ErrorPath {
           }
         : {}),
     });
-    if (state._elapsedTick) clearInterval(state._elapsedTick);
-    state.cancelScheduledRender();
     try {
       renderErrorMessage(state, errMsg, onRetry);
     } catch {
       state.patchOwnedMessage({
         html: '<p>' + esc(errMsg || 'Generation failed') + '</p>',
         type: 'assistant',
+        rawText: state.full,
+        _streamSettled: true,
+        _playbackState: 'done',
+        _liveStatus: {
+          phase: 'error',
+          label: errMsg,
+          error: errMsg,
+          retryable: typeof onRetry === 'function',
+        },
       });
     }
     /* Restore the send button — even error paths end the stream.

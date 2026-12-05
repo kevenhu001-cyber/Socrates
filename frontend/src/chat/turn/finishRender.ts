@@ -6,7 +6,6 @@ import { buildAssistantHtml } from '../../render/assistantHtml.ts';
 import { stripChatArtifacts } from '../../util/stripChatArtifacts.ts';
 import { readTurnMessage } from './runtimeState.ts';
 import type { TurnRuntimeState } from './runtimeState.ts';
-import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { getActiveTemplate, type ActiveTemplate } from '../templateSystemPrompt.ts';
 
 export interface FinishRenderResult {
@@ -24,16 +23,6 @@ function seedCanvasPendingId(template: ActiveTemplate | null): void {
     key: '_canvasPendingId',
     value: 'canvas-' + Math.random().toString(36).slice(2, 10),
   });
-}
-
-function finalizeThinkingStatus(state: TurnRuntimeState): void {
-  if (!state.thinkCtl || typeof state.thinkCtl.finalize !== 'function') return;
-  try {
-    state.thinkCtl.finalize();
-  } catch (error) {
-    reportEmptyCatch(error, 'empty catch: chat/turn/finishRender.ts');
-    /* status already finalized */
-  }
 }
 
 function finalizeOwnedMessage(
@@ -55,6 +44,7 @@ function finalizeOwnedMessage(
     outputMode,
     _liveStatus: null,
     _streamSettled: true,
+    _playbackState: 'done',
     turnRuntime: settleTurnRuntime(current?.turnRuntime),
     _toolRunRev: previousToolRunRevision + 1,
   };
@@ -87,9 +77,6 @@ export function createFinishRender(state: TurnRuntimeState): FinishRender {
       .replace(/<think>[\s\S]*$/gi, '');
     const canvasMode = template?.outputMode === 'canvas';
     const finalHtml = canvasMode ? buildAssistantHtml(visibleFinal) : null;
-    /* Finalize the thinking status BEFORE saving it so the spinner
-       stops once the response is complete. */
-    finalizeThinkingStatus(state);
     finalizeOwnedMessage(state, template, finalHtml);
     /* Return the render result so the caller can run the post-render
        wiring (memory / a11y / save / stats / stop-button restore) with

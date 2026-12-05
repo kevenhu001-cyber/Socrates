@@ -37,10 +37,6 @@ export interface StreamPlayerFrame {
 export interface StreamPlayer {
   /** Coalesce a network delta into the buffer (advances totalLen only). */
   push(delta: string): void;
-  /** finish(): flush the remaining buffer, then fire onDone once caught up. */
-  beginDrain(): void;
-  /** Force the full arrived text visible immediately and paint it now. */
-  flushNow(): void;
   /** Current playback state without advancing. */
   getState(): PlaybackState;
   /** Visible prefix length. */
@@ -53,13 +49,13 @@ export interface StreamPlayer {
 export interface StreamPlayerOptions {
   /** Paint the visible prefix. Called only on frames that revealed text. */
   onFrame: (visibleText: string, frame: StreamPlayerFrame) => void;
-  /** Fired once, after beginDrain(), when playback has fully caught up. */
-  onDone?: () => void;
+  /** False reveals each arrived batch without decorative pacing. */
+  smooth?: boolean;
   /** Fired when the playback state changes (e.g. playing → starved). */
   onStateChange?: (state: PlaybackState) => void;
   config?: Partial<PlaybackConfig>;
   now?: () => number;
-  raf?: (cb: () => void) => void;
+  raf?: (cb: () => void) => void | (() => void);
   /** Schedule a one-shot idle wake; returns a cancellation callback. */
   delay?: (cb: () => void, ms: number) => () => void;
   isHidden?: () => boolean;
@@ -93,41 +89,13 @@ function publishStateChange(
   return next;
 }
 
-function handleVisibilityChange(
-  clearIdle: () => void,
-  isHidden: () => boolean,
-  paintHidden: () => void,
-  isDone: () => boolean,
-  schedule: () => void,
-): void {
-  clearIdle();
-  if (isHidden()) paintHidden();
-  else if (!isDone()) schedule();
-}
-
-function flushVisibleText(
-  clock: PlaybackClock,
-  full: string,
-  onFrame: StreamPlayerOptions['onFrame'],
-): void {
-  const played = clock.playedLen();
-  const total = clock.totalLen();
-  clock.flushNow();
-  if (total > played) {
-    onFrame(full.slice(0, total), {
-      state: 'done',
-      revealed: total - played,
-      totalLen: total,
-    });
-  }
-}
-
 function resolvePlayerDependencies(options: StreamPlayerOptions) {
   const now = options.now || (() => performance.now());
   const raf =
     options.raf ||
     ((cb: () => void) => {
-      requestAnimationFrame(cb);
+      const handle = requestAnimationFrame(cb);
+      return () => cancelAnimationFrame(handle);
     });
   const isHidden =
     options.isHidden ||
@@ -146,101 +114,80 @@ function resolvePlayerDependencies(options: StreamPlayerOptions) {
   return { now, raf, isHidden, delay, starveAfterMs, subscribeVisibility };
 }
 
-function notifyPlayerDone(onDone: StreamPlayerOptions['onDone'], doneFired: boolean): boolean {
-  if (doneFired) return true;
-  try {
-    onDone?.();
-  } catch (_) {
-    reportEmptyCatch(_, 'empty catch: render/streamPlayer.ts'); /* listener threw */
-  }
-  return true;
-}
-
-function flushTerminalPlayer(
-  clock: PlaybackClock,
-  full: string,
-  onFrame: StreamPlayerOptions['onFrame'],
-  onStateChange: StreamPlayerOptions['onStateChange'],
-  onDone: StreamPlayerOptions['onDone'],
-  lastState: PlaybackState,
-  doneFired: boolean,
-): { nextState: PlaybackState; doneFired: boolean } {
-  flushVisibleText(clock, full, onFrame);
-  const nextState = publishStateChange(lastState, 'done', onStateChange);
-  const nextDoneFired = notifyPlayerDone(onDone, doneFired);
-  return { nextState, doneFired: nextDoneFired };
-}
-
 export function createStreamPlayer(options: StreamPlayerOptions): StreamPlayer {
-  const { onFrame, onDone, onStateChange } = options;
+  const { onFrame, onStateChange } = options;
   const { now, raf, isHidden, delay, starveAfterMs, subscribeVisibility } =
     resolvePlayerDependencies(options);
-  let cancelIdle: (() => void) | null = null;
-  let full = '';
   const clock: PlaybackClock = createPlaybackClock(options.config, now());
+  let full = '';
+  let cancelIdle: (() => void) | null = null;
+  let cancelFrame: (() => void) | null = null;
   let scheduled = false;
   let generation = 0;
-  let doneFired = false;
+  let disposed = false;
   let lastState: PlaybackState = 'idle';
   let firstPaint = true;
-  const handleVisibility = () =>
-    handleVisibilityChange(
-      () => {
-        cancelIdle = disposeCallback(cancelIdle);
-      },
-      isHidden,
-      paintHidden,
-      () => clock.isDone(),
-      schedule,
-    );
-  let unsubscribeVisibility: (() => void) | null = subscribeVisibility(handleVisibility) ?? null;
-  function paintHidden(): void {
+
+  function invalidateFrame() {
     generation += 1;
     scheduled = false;
-    tick(generation)();
+    cancelFrame = disposeCallback(cancelFrame);
   }
 
   function tick(captured: number) {
-    return () => {
-      if (captured !== generation) return;
-      scheduled = false;
-      const r = firstPaint || isHidden() ? clock.revealNow(now()) : clock.tick(now());
-      if (r.revealed > 0) firstPaint = false;
-      if (r.revealed > 0) {
-        onFrame(full.slice(0, r.playedLen), {
-          state: r.state,
-          revealed: r.revealed,
-          totalLen: clock.totalLen(),
-        });
-      }
-      lastState = publishStateChange(lastState, r.state, onStateChange);
-      if (clock.isDone()) {
-        unsubscribeVisibility = disposeCallback(unsubscribeVisibility);
-        doneFired = notifyPlayerDone(onDone, doneFired);
-        return; // clock is terminal; stop the loop
-      }
-      if (clock.playedLen() < clock.totalLen()) {
-        schedule();
-      } else if (r.state === 'playing') {
-        cancelIdle = delay(() => {
-          cancelIdle = null;
-          if (captured === generation) schedule();
-        }, starveAfterMs);
-      }
-    };
+    if (disposed || captured !== generation) return;
+    scheduled = false;
+    cancelFrame = null;
+    const r =
+      clock.playedLen() < clock.totalLen() && (firstPaint || options.smooth === false || isHidden())
+        ? clock.revealNow(now())
+        : clock.tick(now());
+    if (r.revealed > 0) {
+      firstPaint = false;
+      onFrame(full.slice(0, r.playedLen), {
+        state: r.state,
+        revealed: r.revealed,
+        totalLen: clock.totalLen(),
+      });
+    }
+    if (disposed || captured !== generation) return;
+    lastState = publishStateChange(lastState, r.state, onStateChange);
+    if (disposed || captured !== generation) return;
+    if (clock.playedLen() < clock.totalLen()) {
+      schedule();
+    } else if (r.state === 'playing') {
+      cancelIdle = delay(() => {
+        cancelIdle = null;
+        if (!disposed && captured === generation) {
+          if (isHidden()) paintHidden();
+          else schedule();
+        }
+      }, starveAfterMs);
+    }
   }
 
-  function schedule(): void {
-    if (scheduled) return;
+  function schedule() {
+    if (disposed || scheduled) return;
     scheduled = true;
-    raf(tick(generation));
+    const captured = generation;
+    cancelFrame = raf(() => tick(captured)) || null;
   }
+
+  function paintHidden() {
+    invalidateFrame();
+    tick(generation);
+  }
+
+  const unsubscribeVisibility = subscribeVisibility(() => {
+    if (disposed) return;
+    cancelIdle = disposeCallback(cancelIdle);
+    if (isHidden()) paintHidden();
+    else schedule();
+  });
 
   return {
     push(delta: string): void {
-      if (!delta) return;
-      if (!unsubscribeVisibility)
-        unsubscribeVisibility = subscribeVisibility(handleVisibility) ?? null;
+      if (disposed || !delta) return;
       cancelIdle = disposeCallback(cancelIdle);
       if (clock.playedLen() === clock.totalLen()) clock.tick(now());
       full += delta;
@@ -248,43 +195,15 @@ export function createStreamPlayer(options: StreamPlayerOptions): StreamPlayer {
       if (isHidden()) paintHidden();
       else schedule();
     },
-    beginDrain(): void {
-      cancelIdle = disposeCallback(cancelIdle);
-      clock.beginDrain();
-      if (isHidden()) paintHidden();
-      else schedule();
-    },
-    flushNow(): void {
-      cancelIdle = disposeCallback(cancelIdle);
-      unsubscribeVisibility = disposeCallback(unsubscribeVisibility);
-      const res = flushTerminalPlayer(
-        clock,
-        full,
-        onFrame,
-        onStateChange,
-        onDone,
-        lastState,
-        doneFired,
-      );
-      lastState = res.nextState;
-      doneFired = res.doneFired;
-      generation += 1;
-      scheduled = false;
-    },
-    getState(): PlaybackState {
-      return clock.state();
-    },
-    playedLen(): number {
-      return clock.playedLen();
-    },
-    totalLen(): number {
-      return clock.totalLen();
-    },
+    getState: () => clock.state(),
+    playedLen: () => clock.playedLen(),
+    totalLen: () => clock.totalLen(),
     dispose(): void {
+      if (disposed) return;
+      disposed = true;
       cancelIdle = disposeCallback(cancelIdle);
-      unsubscribeVisibility = disposeCallback(unsubscribeVisibility);
-      generation += 1;
-      scheduled = false;
+      invalidateFrame();
+      unsubscribeVisibility?.();
     },
   };
 }
