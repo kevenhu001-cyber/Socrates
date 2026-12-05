@@ -116,7 +116,7 @@ body .composer-tools-menu {
   display: grid;
   place-items: center;
   flex: 0 0 var(--ui-space-lg);
-  color: var(--ui-text-secondary);
+  color: var(--ui-text-primary);
 }
 
 .composer-tools-menu .composer-tools-title {
@@ -159,10 +159,21 @@ body .composer-tools-menu {
   margin-inline-start: auto;
 }
 .composer-tools-menu .composer-tools-more {
-  color: var(--ui-text-secondary);
+  color: var(--ui-text-primary);
 }
 .composer-tools-menu .composer-tools-more > svg {
   flex-shrink: 0;
+  color: var(--ui-text-secondary);
+}
+
+.composer-tools-menu .composer-tools-item.is-active {
+  background: var(--ui-bg-hover);
+}
+
+@media (min-width: 769px) {
+  .composer-tools-menu :is(.composer-tools-item, .composer-tools-plugin-item) {
+    min-height: var(--ui-control-desktop);
+  }
 }
 
 .composer-tools-menu .composer-tools-section-label {
@@ -172,52 +183,20 @@ body .composer-tools-menu {
   font-weight: var(--ui-font-weight-medium);
 }
 
-/* Model choices and settings navigation share the same interactive row. */
-.ui-choice-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-menu-item-gap);
-  width: 100%;
-  min-height: var(--ui-control-desktop);
-  padding: var(--ui-space-xs) var(--ui-space-sm);
-  border-radius: var(--ui-radius-row);
-  border: 0;
-  background: transparent;
-  color: var(--ui-text-primary);
-  font: inherit;
-  font-size: var(--ui-font-size-sm);
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
-}
-
-.ui-choice-row:where(:enabled):is(:hover, :focus-visible) {
-  background: var(--ui-bg-hover);
-}
-
-.ui-choice-row:is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
-  background: var(--ui-bg-selected);
-  font-weight: var(--ui-font-weight-medium);
-}
-
-.ui-choice-row:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
+/* One composer configuration surface: models, preferences and management
+   share a row grid. The footer remains outside the internally scrolling list. */
 .chat-config-pop {
   position: fixed;
   z-index: var(--ui-z-popover);
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-sm);
   overflow: hidden;
   box-sizing: border-box;
-  padding: var(--ui-space-sm);
-  border: 1px solid var(--ui-border-subtle);
+  padding: var(--ui-space-xs);
+  border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-popover);
   background: var(--ui-bg-overlay);
-  box-shadow: var(--ui-shadow-panel);
+  box-shadow: var(--ui-shadow-menu);
   color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-size: var(--ui-text-ui);
@@ -227,9 +206,7 @@ body .composer-tools-menu {
 .chat-config-content {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-md);
   min-block-size: 0;
-  padding: var(--ui-space-xxs);
   overflow: hidden auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -237,35 +214,26 @@ body .composer-tools-menu {
 }
 
 .chat-config-models {
-  display: grid;
   flex: none;
   min-width: 0;
-  gap: var(--ui-space-sm);
 }
 
-.chat-config-model-card,
-.chat-config-manage-card {
+.chat-config-heading {
+  margin: 0;
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.chat-config-pop :is(.chat-config-model-card, .chat-config-actions, .chat-config-manage-card) {
   background: transparent;
+  border-radius: 0;
 }
 
-.chat-config-model-card {
-  min-height: 0;
-}
-
-.chat-config-model-list .ui-group-row + .ui-group-row::before {
-  display: none;
-}
-
-.chat-config-model-row {
-  border-radius: var(--ui-radius-row);
-}
-
-/* The popover already carries the panel gutter; the search field spans the
-   card width so it lines up with the model rows' edges. */
 .chat-config-search-row {
-  padding: var(--ui-space-sm) 0 var(--ui-space-xs);
+  padding: 0 0 var(--ui-space-xs);
 }
-
 .chat-config-pop .ui-page-search.chat-config-search {
   width: 100%;
   min-height: var(--ui-control-desktop);
@@ -275,7 +243,6 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-list {
-  --ui-group-icon-size: var(--ui-control-sm);
   max-block-size: min(12rem, 30dvh);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -286,19 +253,36 @@ body .composer-tools-menu {
   display: none;
 }
 
-.chat-config-model-row {
-  min-height: var(--ui-group-row-height);
-}
-
-.chat-config-model-row .ui-group-row-leading {
+.chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {
+  min-height: var(--ui-control-desktop);
+  gap: var(--ui-space-sm);
+  padding-inline: var(--ui-space-sm);
   border-radius: var(--ui-radius-row);
-  background: transparent;
-  color: var(--ui-text-primary);
 }
 
-.chat-config-model-row .ui-group-row-leading svg {
+.chat-config-pop :is(.ui-group-row-title, .ui-group-row-value) {
+  font-size: var(--ui-text-row-desc);
+}
+
+.chat-config-pop .chat-config-model-row .ui-group-row-title {
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.chat-config-model-row .ui-group-row-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-config-pop .chat-config-action-row .ui-group-row-leading {
+  display: grid;
+  place-items: center;
+  flex: none;
   inline-size: var(--ui-icon-nav);
   block-size: var(--ui-icon-nav);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
 }
 
 .chat-config-selection-mark {
@@ -309,8 +293,13 @@ body .composer-tools-menu {
   block-size: var(--ui-icon-action);
 }
 
-.chat-config-model-row .ui-group-row-title {
-  font-weight: var(--ui-font-weight-regular);
+.chat-config-pop .chat-config-selection-mark .ui-group-row-check {
+  color: var(--ui-text-primary);
+}
+
+.chat-config-pop .chat-config-model-row[aria-selected='true'],
+.chat-config-pop :is(.chat-config-model-row, .chat-config-action-row):is(:hover, :focus-visible) {
+  background: var(--ui-bg-hover);
 }
 
 .chat-config-empty {
@@ -319,82 +308,15 @@ body .composer-tools-menu {
   font-size: var(--ui-text-row-desc);
 }
 
-.chat-config-manage-card {
+.chat-config-pop :is(.chat-config-actions, .chat-config-manage-card) {
   flex: none;
+  margin-block-start: var(--ui-space-xs);
+  padding-block-start: var(--ui-space-xs);
   border-block-start: 1px solid var(--ui-border-subtle);
-  border-radius: 0;
 }
 
-.chat-config-manage-card .ui-group-row {
-  min-height: var(--ui-control-touch);
-  border-radius: var(--ui-radius-row);
-}
-
-.chat-config-manage-card .ui-group-row-title {
-  font-weight: var(--ui-font-weight-regular);
-}
-
-/* A single menu surface: model rows and preference links sit directly on the
-   popover. There are no nested cards or section headers — selection is one
-   fill step plus a check on the trailing edge, the way the reference model
-   list reads. */
-.chat-config-pop {
-  gap: 0;
-  padding: var(--ui-space-xs);
-}
-
-.chat-config-pop .chat-config-content {
-  gap: 0;
-  padding: 0;
-}
-
-.chat-config-pop .chat-config-model-card,
-.chat-config-pop .chat-config-manage-card {
-  background: transparent;
-  border-radius: 0;
-}
-
-.chat-config-pop .chat-config-model-row,
-.chat-config-pop .chat-config-actions .ui-group-row,
-.chat-config-pop .chat-config-manage-card .ui-group-row {
-  min-height: var(--ui-control-desktop);
-  gap: var(--ui-space-sm);
-  padding-inline: var(--ui-space-sm);
-  border-radius: var(--ui-radius-row);
-}
-
-/* Menus read one step below body copy so the panel stays compact. */
-.chat-config-pop :is(.ui-group-row-title, .ui-group-row-value) {
-  font-size: var(--ui-text-row-desc);
-}
-
-.chat-config-pop .chat-config-model-row[aria-selected='true'],
-.chat-config-pop .chat-config-model-row:is(:hover, :focus-visible),
-.chat-config-pop .chat-config-actions .ui-group-row:is(:hover, :focus-visible),
-.chat-config-pop .chat-config-manage-card .ui-group-row:is(:hover, :focus-visible) {
-  background: var(--ui-bg-hover);
-}
-
-.chat-config-pop .chat-config-selection-mark .ui-group-row-check {
-  color: var(--ui-text-primary);
-}
-
-/* No rules between groups: a small breath keeps the single-surface list
-   calm, and the value text plus chevron already separate the rows. */
-.chat-config-pop .chat-config-actions {
-  margin-block-start: var(--ui-space-xs);
-  border-radius: 0;
-  background: transparent;
-}
-
-.chat-config-pop .chat-config-actions .ui-group-row + .ui-group-row::before,
-.chat-config-pop .chat-config-model-row + .chat-config-model-row::before {
+.chat-config-pop .ui-group-row + .ui-group-row::before {
   display: none;
-}
-
-.chat-config-pop .chat-config-manage-card {
-  margin-block-start: var(--ui-space-xs);
-  border-block-start: 0;
 }
 
 .chat-config-detail {
@@ -517,9 +439,8 @@ body .composer-tools-menu {
     padding: var(--ui-space-sm);
   }
 
-  .chat-config-content {
-    gap: var(--ui-space-lg);
-    padding: 0;
+  .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {
+    min-height: var(--ui-control-touch);
   }
 
   .chat-config-model-list {
@@ -620,7 +541,8 @@ body .composer-tools-menu {
     min-width: 0;
     padding: var(--ui-space-md) var(--ui-space-xs);
     gap: var(--ui-space-xs);
-    background: var(--ui-bg-panel);
+    background: transparent;
+    border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-md);
     text-align: center;
   }

@@ -86,7 +86,8 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
   };
 
   return (
-    <section className="chat-config-models">
+    <section className="chat-config-models" aria-label={title}>
+      <h2 className="chat-config-heading">{title}</h2>
       <GroupCard className="chat-config-model-card">
         {providers.length > 3 ? (
           <div
@@ -125,12 +126,15 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
           {matches.map((provider) => {
             const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
             const selected = activeId === provider.id;
+            // Show the configured model identifier only when it adds information.
+            const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
             return (
               <GroupRow
                 key={provider.id}
                 role="option"
                 aria-selected={selected}
                 aria-label={name}
+                aria-description={modelId || undefined}
                 tabIndex={provider.id === tabStop ? 0 : -1}
                 data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
                 onFocus={() => setFocusedId(provider.id)}
@@ -138,6 +142,7 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
                 className="chat-config-model-row"
                 selected={selected}
                 title={name}
+                description={modelId || undefined}
                 trailing={
                   <span className="chat-config-selection-mark" aria-hidden="true">
                     {selected ? (
@@ -181,6 +186,8 @@ export function PreferenceLinks({
       {supportsEffort ? (
         <GroupRow
           className="chat-config-action-row"
+          data-chat-config-focus="effort-link"
+          leading={<Icon name="chromeSparkle" size={18} />}
           title={i18n('chatconfig.effort', 'Reasoning effort')}
           value={effortLabel(effort)}
           onClick={onEffort}
@@ -188,6 +195,8 @@ export function PreferenceLinks({
       ) : null}
       <GroupRow
         className="chat-config-action-row"
+        data-chat-config-focus="speed-link"
+        leading={<Icon name="chromeClock" size={18} />}
         title={i18n('chatconfig.speed', 'Speed')}
         value={speedLabel(speed)}
         onClick={onSpeed}
@@ -278,6 +287,7 @@ export function ManageModelsButton({ onClick }: { onClick: () => void }) {
       <GroupRow
         className="chat-config-action-row"
         data-chat-config-focus="manage"
+        leading={<Icon name="chromeSliders" size={18} />}
         title={i18n('chatconfig.manageModels', 'Manage models')}
         onClick={onClick}
       />

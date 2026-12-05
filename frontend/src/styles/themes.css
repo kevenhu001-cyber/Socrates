@@ -409,16 +409,13 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
 
   /* Socrates product roles projected from the foundation.
    *
-   * The light composer is the paper (L1) sitting on the canvas (L2): the
-   * lightness gap does the separating and the border only finishes the edge.
-   * The dark composer sits on L4 for the same reason — there the paper is
-   * the darkest tone and the elevated rung is the lighter one. */
+   * The light composer uses the paper surface and a hairline edge.
+   * In dark mode the lighter field tone still establishes the boundary. */
   --ui-brand-accent: rgb(15 127 107);
 
   --ui-avatar-bg: var(--ui-brand-accent);
   --ui-bg-composer: var(--ui-bg-elevated);
-  /* One flat field tone in both modes: #f4f4f4 on paper, #212121 on near-black. */
-  --ui-bg-ask: rgb(244 244 244);
+  --ui-bg-ask: var(--ui-bg-surface);
   --ui-bg-chip: var(--ui-bg-hover);
   --ui-bg-chip-hover: var(--geist-gray-alpha-200);
   --ui-bg-segment-active: var(--ui-bg-surface);
