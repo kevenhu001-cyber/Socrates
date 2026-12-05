@@ -1,8 +1,8 @@
-import { useState, type KeyboardEvent } from 'react';
-import { ProviderMark } from '../providers/ProviderMark';
+import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
 import { PageSearchField } from '../ui/page/PageSearchField';
-import { GroupCard, GroupHint, GroupLabel } from '../ui/page/GroupCard';
+import { GroupCard } from '../ui/page/GroupCard';
+import { Button } from '../ui/v3/button';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { effortLabel } from './useChatConfigurationLabels';
@@ -28,23 +28,6 @@ function effortHint(value: ReasoningEffort): string {
     default:
       return i18n('chatconfig.effortHint.medium', 'A balance of speed and reasoning depth');
   }
-}
-
-/* A short, capability-derived line under the model name — the picker should
-   describe what the model does, not print the provider's technical model id.
-   Absent capabilities mean "nothing is known", so the row stays single-line. */
-function providerHint(provider: ProviderConfig): string {
-  const capabilities = provider.capabilities;
-  if (!capabilities) return '';
-  if (capabilities.isReasoning) {
-    return capabilities.supportsInstant
-      ? i18n('chatconfig.modelHint.reasoningInstant', 'Reasons, or answers instantly')
-      : i18n('chatconfig.modelHint.reasoning', 'Thinks before answering');
-  }
-  if (capabilities.supportsEffort) {
-    return i18n('chatconfig.modelHint.effort', 'Adjustable reasoning effort');
-  }
-  return i18n('chatconfig.modelHint.standard', 'Answers directly');
 }
 
 interface ModelPickerPanelProps {
@@ -104,7 +87,6 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
 
   return (
     <section className="chat-config-models">
-      <GroupLabel as="h2">{title}</GroupLabel>
       <GroupCard className="chat-config-model-card">
         {providers.length > 3 ? (
           <div
@@ -142,29 +124,20 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
         >
           {matches.map((provider) => {
             const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
-            const hint = providerHint(provider);
             const selected = activeId === provider.id;
             return (
               <GroupRow
                 key={provider.id}
                 role="option"
                 aria-selected={selected}
-                aria-label={hint ? `${name}. ${hint}` : name}
+                aria-label={name}
                 tabIndex={provider.id === tabStop ? 0 : -1}
                 data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
                 onFocus={() => setFocusedId(provider.id)}
                 onClick={() => onPickModel(provider.id)}
                 className="chat-config-model-row"
                 selected={selected}
-                leading={
-                  <ProviderMark
-                    providerId={provider.providerId}
-                    size={20}
-                    isBuiltIn={provider.isBuiltIn}
-                  />
-                }
                 title={name}
-                description={hint || undefined}
                 trailing={
                   <span className="chat-config-selection-mark" aria-hidden="true">
                     {selected ? (
@@ -190,72 +163,111 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
 
 const SPEED_OPTIONS: ResponseSpeed[] = ['standard', 'fast'];
 
-export function ResponsePreferences({
+export function PreferenceLinks({
   effort,
   speed,
   supportsEffort,
-  supportsInstant,
-  onEffortChange,
-  onSpeedChange,
+  onEffort,
+  onSpeed,
 }: {
   effort: ReasoningEffort;
   speed: ResponseSpeed;
   supportsEffort: boolean;
+  onEffort: () => void;
+  onSpeed: () => void;
+}) {
+  return (
+    <GroupCard className="chat-config-actions">
+      {supportsEffort ? (
+        <GroupRow
+          className="chat-config-action-row"
+          title={i18n('chatconfig.effort', 'Reasoning effort')}
+          value={effortLabel(effort)}
+          onClick={onEffort}
+        />
+      ) : null}
+      <GroupRow
+        className="chat-config-action-row"
+        title={i18n('chatconfig.speed', 'Speed')}
+        value={speedLabel(speed)}
+        onClick={onSpeed}
+      />
+    </GroupCard>
+  );
+}
+
+export function PreferencePanel({
+  view,
+  effort,
+  speed,
+  supportsInstant,
+  onBack,
+  onEffortChange,
+  onSpeedChange,
+}: {
+  view: 'effort' | 'speed';
+  effort: ReasoningEffort;
+  speed: ResponseSpeed;
   supportsInstant: boolean;
+  onBack: () => void;
   onEffortChange: (effort: ReasoningEffort) => void;
   onSpeedChange: (speed: ResponseSpeed) => void;
 }) {
-  const effortTitle = i18n('chatconfig.effort', 'Reasoning effort');
-  const speedTitle = i18n('chatconfig.speed', 'Speed');
-  const effortOptions = supportsInstant
+  const options = supportsInstant
     ? EFFORT_STOPS
     : EFFORT_STOPS.filter((value) => value !== 'instant');
-
+  const index = Math.max(0, options.indexOf(effort));
+  const title =
+    view === 'effort'
+      ? i18n('chatconfig.effort', 'Reasoning effort')
+      : i18n('chatconfig.speed', 'Speed');
   return (
-    <section className="chat-config-preferences">
-      <GroupLabel as="h2">
-        {i18n('chatconfig.responsePreferences', 'Response preferences')}
-      </GroupLabel>
-      <GroupCard className="chat-config-preferences-card">
-        {supportsEffort ? (
-          <GroupRow
-            className="chat-config-preference"
-            title={effortTitle}
-            control={
-              <span data-chat-config-focus="effort" className="chat-config-preference-control">
-                <QuietSegmented
-                  ariaLabel={effortTitle}
-                  value={effort}
-                  items={effortOptions.map((value) => ({
-                    value,
-                    label: effortLabel(value),
-                  }))}
-                  onChange={onEffortChange}
-                />
-              </span>
+    <section className="chat-config-detail" aria-label={title}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="chat-config-back"
+        aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
+        onClick={onBack}
+      >
+        <Icon name="chevronRight" size={18} />
+      </Button>
+      <div className="chat-config-detail-heading">
+        <span>{title}</span>
+        <strong>{view === 'effort' ? effortLabel(effort) : speedLabel(speed)}</strong>
+      </div>
+      {view === 'effort' ? (
+        <div className="chat-config-slider-wrap">
+          <input
+            className="chat-config-slider"
+            data-chat-config-focus="effort"
+            type="range"
+            min={0}
+            max={options.length - 1}
+            step={1}
+            value={index}
+            style={
+              {
+                '--chat-config-slider-progress': `${(index / (options.length - 1)) * 100}%`,
+              } as CSSProperties
             }
+            aria-label={title}
+            aria-valuetext={effortLabel(effort)}
+            onChange={(event) => {
+              const next = options[Number(event.currentTarget.value)];
+              if (next) onEffortChange(next);
+            }}
           />
-        ) : null}
-        <GroupRow
-          className="chat-config-preference"
-          title={speedTitle}
-          control={
-            <span className="chat-config-preference-control">
-              <QuietSegmented
-                ariaLabel={speedTitle}
-                value={speed}
-                items={SPEED_OPTIONS.map((value) => ({ value, label: speedLabel(value) }))}
-                onChange={onSpeedChange}
-              />
-            </span>
-          }
+          <p className="chat-config-detail-hint">{effortHint(effort)}</p>
+        </div>
+      ) : (
+        <QuietSegmented
+          ariaLabel={title}
+          value={speed}
+          items={SPEED_OPTIONS.map((value) => ({ value, label: speedLabel(value) }))}
+          onChange={onSpeedChange}
         />
-      </GroupCard>
-      <GroupHint>
-        {supportsEffort
-          ? effortHint(effort)
-          : i18n('chatconfig.speedHint', 'Fast keeps the answer short')}
-      </GroupHint>
+      )}
     </section>
   );
 }
@@ -266,7 +278,6 @@ export function ManageModelsButton({ onClick }: { onClick: () => void }) {
       <GroupRow
         className="chat-config-action-row"
         data-chat-config-focus="manage"
-        leading={<Icon name="gear" size={18} />}
         title={i18n('chatconfig.manageModels', 'Manage models')}
         onClick={onClick}
       />

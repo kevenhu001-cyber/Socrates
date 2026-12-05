@@ -96,7 +96,7 @@ test('light conversation surface keeps readable brand and action colours', async
      through React; a raw fill followed by an immediate read sees the
      disabled `fill` role instead. */
   await expect(page.locator('#composerPrimaryBtn')).toHaveAttribute('data-ready', 'true');
-  /* The enabled primary uses the neutral ink contrast pair. */
+  /* The enabled primary uses the action accent with its on-action glyph. */
   await expect
     .poll(async () =>
       parseRgb(
@@ -105,7 +105,7 @@ test('light conversation surface keeps readable brand and action colours', async
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([0, 0, 0]);
+    .toEqual([61, 102, 192]);
 
   const palette = await snapshotPalette(page);
   expect(palette.bubble).not.toBeNull();
@@ -139,7 +139,7 @@ test('light conversation surface keeps readable brand and action colours', async
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([0, 0, 0]);
+  expect(sendBg).toEqual([61, 102, 192]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 
   await page.locator('#composerToolsBtn').click();
@@ -174,7 +174,7 @@ test('dark conversation surface retains the action send control', async ({ page 
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([255, 255, 255]);
+    .toEqual([59, 111, 214]);
 
   const palette = await snapshotPalette(page);
   const bubbleBg = parseRgb(palette.bubble.background);
@@ -182,11 +182,11 @@ test('dark conversation surface retains the action send control', async ({ page 
   expect(luminance(bubbleBg)).toBeLessThan(0.2);
   expect(contrast(bubbleFg, bubbleBg)).toBeGreaterThanOrEqual(4.5);
 
-  /* The primary action inverts with the surrounding theme. */
+  /* The primary action keeps the action accent on the dark canvas. */
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([255, 255, 255]);
+  expect(sendBg).toEqual([59, 111, 214]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 });
 

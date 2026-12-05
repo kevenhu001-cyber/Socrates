@@ -236,19 +236,21 @@ export function ComposerControls({
                   margin: 0,
                   paddingTop: 0,
                   paddingBottom: 0,
-                  paddingLeft: compact ? uiStep[100] - 2 : uiStep[100],
-                  paddingRight: uiStep[100] - 2,
+                  paddingLeft: compact ? uiStep[50] : uiStep[75],
+                  paddingRight: uiStep[50],
                   borderRadius: uiRadius.pill,
                   borderWidth: 0,
                   borderStyle: 'solid',
                   borderColor: 'transparent',
+                  /* The model name reads as a plain text control: no capsule
+                     at rest, a quiet wash only while hovered or open. */
                   backgroundColor: effortPress.pressed
                     ? colors.fillPressed
                     : effort.expanded
                       ? colors.fillPressed
                       : effortPress.hovered
                         ? colors.fillHover
-                        : colors.fill,
+                        : 'transparent',
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -257,7 +259,7 @@ export function ComposerControls({
                 }}
               >
                 {effort.mark}
-                {compact ? null : (
+                {compact || !effort.caption ? null : (
                   <UiText variant="labelSm" tone="secondary" numberOfLines={1}>
                     {effort.caption}
                   </UiText>
@@ -357,10 +359,10 @@ export function ComposerControls({
               borderRadius: uiRadius.pill,
               alignItems: 'center',
               justifyContent: 'center',
-              /* A monochrome contrast pair gives the primary action hierarchy
-                 without competing with selected tool accents. The disabled
-                 disc retains a quiet but readable fill. */
-              backgroundColor: primaryDisabled ? colors.fill : colors.ink,
+              /* The action accent carries the primary affordance, matching the
+                 reference's blue send/voice disc. The disabled state keeps a
+                 quiet but readable fill instead of the accent. */
+              backgroundColor: primaryDisabled ? colors.fill : colors.action,
               color: 'inherit',
               cursor: enabled ? 'pointer' : 'default',
               opacity: primaryDisabled
@@ -378,7 +380,7 @@ export function ComposerControls({
               <UiIcon
                 name={stop ? 'stop' : voiceDisc ? 'waveform' : 'arrow-up'}
                 size={voiceDisc ? 20 : 18}
-                color={primaryDisabled ? colors.inkTertiary : colors.onInk}
+                color={primaryDisabled ? colors.inkTertiary : colors.onAction}
               />
             </div>
           </button>

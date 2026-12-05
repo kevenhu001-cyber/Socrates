@@ -12,7 +12,7 @@ function i18n(key: string, fallback: string): string {
 
 /* The shared shell draws glyphs from the shared interface icon set. */
 const GLYPHS: Record<NavButtonSpec['key'], UiGlyphName> = {
-  new: 'compose',
+  new: 'plus',
   search: 'search',
   library: 'library',
   projects: 'folder',
@@ -89,6 +89,12 @@ export function SidebarNavButton({
   // The web renderer selects the verified OpenAI geometry for these keys.
   // The glyph stays 20px; the row owns the larger touch target.
   const glyph = GLYPHS[item.key] ?? 'compose';
+  /* The primary action reads one weight step above the destinations, the
+     way the reference's filled "New chat" does. */
+  const labelStyle =
+    item.key === 'new' && !active
+      ? { ...LABEL_STYLE, fontWeight: 'var(--ui-font-weight-medium)' }
+      : LABEL_STYLE;
   return (
     <SidebarNavRow
       id={id ?? navButtonId(item.key)}
@@ -127,7 +133,7 @@ export function SidebarNavButton({
       }}
       backgroundVar="--sidebar-row-bg"
       hostStyle={webClass('sidebar-nav-btn', active && 'active')}
-      labelStyle={LABEL_STYLE}
+      labelStyle={labelStyle}
       onPress={onClick}
     />
   );

@@ -72,7 +72,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-shell {
   display: grid;
-  grid-template-columns: clamp(200px, 24%, 232px) minmax(0, 1fr);
+  grid-template-columns: clamp(220px, 26%, 280px) minmax(0, 1fr);
   min-height: 0;
   flex: 1;
 }
@@ -214,7 +214,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
   gap: var(--ui-space-xl);
   width: 100%;
-  max-width: 680px;
+  max-width: 760px;
   margin-inline: auto;
   padding-block-end: var(--ui-space-xl);
 }
@@ -288,7 +288,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   justify-content: space-between;
   gap: var(--ui-space-md);
   min-height: var(--ui-control-xs);
-  padding-inline: var(--ui-space-xs);
+  /* The group label starts on the same gutter as the first row's text. */
+  padding-inline: var(--ui-group-padding);
 }
 
 .settings-page .settings-section-head .ui-group-label {
@@ -822,8 +823,19 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 /* ── General pane disclosure ─────────────────────────────────────────── */
 
 .settings-page .settings-general-more {
-  border-top: 1px solid var(--ui-group-divider);
+  position: relative;
   color: var(--ui-text-secondary);
+}
+
+/* Same inset hairline the rows above it draw. */
+.settings-page .settings-general-more::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--ui-group-padding) 0;
+  top: 0;
+  height: 1px;
+  background: var(--ui-group-divider);
+  pointer-events: none;
 }
 
 .settings-page .settings-general-more summary {
@@ -1223,21 +1235,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 @media (min-width: 769px) {
-  /* Quiet document-like layout: reserve inset surfaces for forms, not every row. */
-  .settings-page
-    .settings-section:not(.settings-danger-zone)
-    .settings-section-body:has(> .ui-group-row) {
-    background: transparent;
-  }
-
-  .settings-page .settings-section-body > .ui-group-row {
-    padding-inline: var(--ui-space-xs);
-  }
-
-  .settings-page .settings-section-body > .ui-group-row + .ui-group-row::before {
-    inset-inline: var(--ui-space-xs);
-  }
-
+  /* Every preference group keeps the shared grouped surface (one card on the
+     raised rung) and the 16px row gutter; desktop never flattens it. */
   .settings-page .settings-nav-item .ui-group-row-description {
     line-height: 1.35;
   }

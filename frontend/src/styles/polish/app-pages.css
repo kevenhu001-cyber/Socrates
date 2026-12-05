@@ -1466,28 +1466,32 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   font-size: var(--ui-font-size-base-medium);
 }
 
-/* Desktop carries the phone structure in a centered 720px column: search,
-   bare range pills, grid/list toggle with the type filter at the far end,
-   then flat hairline rows or the tile grid. */
+/* Desktop gives the library a wide working canvas, with filters and view
+   controls sharing a row above the flat list or tile grid. */
 @media (min-width: 769px) {
   html body.workspace-active .app-shell .main-page .ui-page-frame.library-directory {
-    max-width: 752px;
-    padding-inline: var(--ui-space-lg);
+    max-width: 1280px;
+    padding-inline: var(--ui-page-gutter);
   }
   body.workspace-active .app-shell .library-directory [data-page-shell-body] {
-    gap: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 var(--ui-space-lg);
   }
   body.workspace-active .app-shell .library-directory [data-page-shell-body] > .library-toolbar {
     display: contents;
   }
   body.workspace-active .app-shell .library-directory .ui-page-header {
-    order: 0;
-    margin-bottom: var(--ui-space-lg);
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: var(--ui-space-xl);
   }
   body.workspace-active .app-shell .library-directory .library-search-pill {
-    order: 1;
-    flex: 0 0 auto;
-    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    width: min(100%, 480px);
     max-width: none;
     height: var(--ui-control-search);
     border: 1px solid var(--ui-border-strong);
@@ -1495,7 +1499,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     background: transparent;
   }
   body.workspace-active .app-shell .library-directory .library-category-tabs.ui-page-tabs {
-    order: 2;
+    grid-column: 1;
+    grid-row: 3;
     gap: var(--ui-space-xs);
     width: auto;
     margin-top: var(--ui-space-md);
@@ -1515,11 +1520,12 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     font-size: var(--ui-font-size-base-medium);
   }
   body.workspace-active .app-shell .library-directory .library-toolbar-controls {
-    order: 3;
+    grid-column: 2;
+    grid-row: 3;
     display: flex;
     align-items: center;
-    width: 100%;
-    margin: var(--ui-space-xl) 0 0;
+    width: auto;
+    margin: var(--ui-space-md) 0 0;
   }
   body.workspace-active .app-shell .library-directory .library-tool-btn {
     margin-inline-start: auto;
@@ -1531,7 +1537,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     .library-directory
     [data-page-shell-body]
     > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
-    order: 4;
+    grid-column: 1 / -1;
   }
   body.workspace-active .app-shell .library-directory .library-list.ui-collection,
   body.workspace-active .app-shell .library-directory .library-empty {
@@ -1671,19 +1677,33 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     left: var(--ui-space-sm);
   }
 
-  body.workspace-active .app-shell .library-directory .library-empty-label {
-    margin: 0 0 var(--ui-space-md);
+  body.workspace-active .app-shell .library-directory .library-empty {
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-xxl);
   }
-  body.workspace-active .app-shell .library-directory .library-empty-card {
-    height: 280px;
+  body.workspace-active .app-shell .library-directory .library-empty-label,
+  body.workspace-active .app-shell .library-directory .library-empty-glyph,
+  body.workspace-active .app-shell .library-directory .library-empty-doc {
+    display: none;
   }
+  body.workspace-active .app-shell .library-directory .library-empty-card,
   body.workspace-active .app-shell .library-directory .library-empty-sheet {
-    width: 46%;
+    display: contents;
   }
   body.workspace-active .app-shell .library-directory .library-empty-title {
-    margin: var(--ui-space-lg) 0 0;
+    order: 0;
+    margin: 0;
+    font-weight: var(--ui-font-weight-medium);
   }
   body.workspace-active .app-shell .library-directory .library-empty-desc {
-    margin: var(--ui-space-xs) 0 0;
+    order: 1;
+    margin: 0;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-upload {
+    order: 2;
+    margin-top: var(--ui-space-md);
   }
 }

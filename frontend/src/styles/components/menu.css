@@ -215,7 +215,7 @@ body .composer-tools-menu {
   box-sizing: border-box;
   padding: var(--ui-space-sm);
   border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-panel);
+  border-radius: var(--ui-radius-popover);
   background: var(--ui-bg-overlay);
   box-shadow: var(--ui-shadow-panel);
   color: var(--ui-text-primary);
@@ -227,7 +227,7 @@ body .composer-tools-menu {
 .chat-config-content {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-lg);
+  gap: var(--ui-space-md);
   min-block-size: 0;
   padding: var(--ui-space-xxs);
   overflow: hidden auto;
@@ -236,8 +236,7 @@ body .composer-tools-menu {
   scroll-padding-block: var(--ui-space-xs);
 }
 
-.chat-config-models,
-.chat-config-preferences {
+.chat-config-models {
   display: grid;
   flex: none;
   min-width: 0;
@@ -245,7 +244,6 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-card,
-.chat-config-preferences-card,
 .chat-config-manage-card {
   background: transparent;
 }
@@ -262,23 +260,23 @@ body .composer-tools-menu {
   border-radius: var(--ui-radius-row);
 }
 
-.chat-config-preferences {
-  padding-block-start: var(--ui-space-md);
-  border-block-start: 1px solid var(--ui-border-subtle);
-}
-
+/* The popover already carries the panel gutter; the search field spans the
+   card width so it lines up with the model rows' edges. */
 .chat-config-search-row {
-  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xs);
+  padding: var(--ui-space-sm) 0 var(--ui-space-xs);
 }
 
 .chat-config-pop .ui-page-search.chat-config-search {
   width: 100%;
+  min-height: var(--ui-control-desktop);
+  height: var(--ui-control-desktop);
   margin: 0;
+  font-size: var(--ui-text-row-desc);
 }
 
 .chat-config-model-list {
   --ui-group-icon-size: var(--ui-control-sm);
-  max-block-size: min(14rem, 32dvh);
+  max-block-size: min(12rem, 30dvh);
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -312,53 +310,13 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-row .ui-group-row-title {
-  font-weight: var(--ui-font-weight-medium);
-}
-
-.chat-config-model-row[aria-selected='true'] {
-  background: var(--ui-group-selected);
-}
-
-.chat-config-model-row[aria-selected='true']:hover {
-  background: var(--ui-group-selected);
+  font-weight: var(--ui-font-weight-regular);
 }
 
 .chat-config-empty {
   padding: var(--ui-space-md);
   color: var(--ui-text-secondary);
   font-size: var(--ui-text-row-desc);
-}
-
-.chat-config-preference.ui-group-row {
-  gap: var(--ui-space-md);
-}
-
-.chat-config-preference .ui-group-row-copy {
-  flex: 0 0 auto;
-  max-width: 40%;
-}
-
-.chat-config-preference .ui-group-row-title {
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-text-row-desc);
-  white-space: nowrap;
-}
-
-.chat-config-preference .ui-group-row-control {
-  flex: 1 1 auto;
-  max-width: none;
-}
-
-.chat-config-preference-control {
-  display: flex;
-  flex: 1 1 auto;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.chat-config-preference-control .ui-quiet-segmented {
-  width: 100%;
-  max-width: 100%;
 }
 
 .chat-config-manage-card {
@@ -373,7 +331,177 @@ body .composer-tools-menu {
 }
 
 .chat-config-manage-card .ui-group-row-title {
+  font-weight: var(--ui-font-weight-regular);
+}
+
+/* A single menu surface: model rows and preference links sit directly on the
+   popover. There are no nested cards or section headers — selection is one
+   fill step plus a check on the trailing edge, the way the reference model
+   list reads. */
+.chat-config-pop {
+  gap: 0;
+  padding: var(--ui-space-xs);
+}
+
+.chat-config-pop .chat-config-content {
+  gap: 0;
+  padding: 0;
+}
+
+.chat-config-pop .chat-config-model-card,
+.chat-config-pop .chat-config-manage-card {
+  background: transparent;
+  border-radius: 0;
+}
+
+.chat-config-pop .chat-config-model-row,
+.chat-config-pop .chat-config-actions .ui-group-row,
+.chat-config-pop .chat-config-manage-card .ui-group-row {
+  min-height: var(--ui-control-desktop);
+  gap: var(--ui-space-sm);
+  padding-inline: var(--ui-space-sm);
+  border-radius: var(--ui-radius-row);
+}
+
+/* Menus read one step below body copy so the panel stays compact. */
+.chat-config-pop :is(.ui-group-row-title, .ui-group-row-value) {
+  font-size: var(--ui-text-row-desc);
+}
+
+.chat-config-pop .chat-config-model-row[aria-selected='true'],
+.chat-config-pop .chat-config-model-row:is(:hover, :focus-visible),
+.chat-config-pop .chat-config-actions .ui-group-row:is(:hover, :focus-visible),
+.chat-config-pop .chat-config-manage-card .ui-group-row:is(:hover, :focus-visible) {
+  background: var(--ui-bg-hover);
+}
+
+.chat-config-pop .chat-config-selection-mark .ui-group-row-check {
+  color: var(--ui-text-primary);
+}
+
+/* No rules between groups: a small breath keeps the single-surface list
+   calm, and the value text plus chevron already separate the rows. */
+.chat-config-pop .chat-config-actions {
+  margin-block-start: var(--ui-space-xs);
+  border-radius: 0;
+  background: transparent;
+}
+
+.chat-config-pop .chat-config-actions .ui-group-row + .ui-group-row::before,
+.chat-config-pop .chat-config-model-row + .chat-config-model-row::before {
+  display: none;
+}
+
+.chat-config-pop .chat-config-manage-card {
+  margin-block-start: var(--ui-space-xs);
+  border-block-start: 0;
+}
+
+.chat-config-detail {
+  display: grid;
+  grid-template-columns: var(--ui-control-sm) minmax(0, 1fr) var(--ui-control-sm);
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+  padding: var(--ui-space-xs);
+}
+
+.chat-config-detail .chat-config-back {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--ui-text-secondary);
+}
+
+.chat-config-back svg {
+  transform: rotate(180deg);
+}
+
+.chat-config-detail-heading {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: var(--ui-space-xxs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.chat-config-detail-heading strong {
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-medium);
+}
+
+.chat-config-slider-wrap,
+.chat-config-detail > .ui-quiet-segmented {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.chat-config-slider {
+  display: block;
+  width: 100%;
+  height: var(--ui-control-touch);
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.chat-config-slider::-webkit-slider-runnable-track {
+  height: var(--ui-space-md);
+  border-radius: var(--ui-radius-pill);
+  background: linear-gradient(
+    to right,
+    var(--ui-accent-action) var(--chat-config-slider-progress),
+    var(--ui-bg-control) var(--chat-config-slider-progress)
+  );
+}
+
+.chat-config-slider::-moz-range-track {
+  height: var(--ui-space-md);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-control);
+}
+
+.chat-config-slider::-moz-range-progress {
+  height: var(--ui-space-md);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-accent-action);
+}
+
+.chat-config-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--ui-space-xl);
+  height: var(--ui-space-xl);
+  margin-top: calc((var(--ui-space-md) - var(--ui-space-xl)) / 2);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-primary);
+}
+
+.chat-config-slider::-moz-range-thumb {
+  width: var(--ui-space-xl);
+  height: var(--ui-space-xl);
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-primary);
+}
+
+.chat-config-slider:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+  border-radius: var(--ui-radius-control);
+}
+
+.chat-config-detail-hint {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  text-align: center;
 }
 
 @media (forced-colors: active) {
@@ -385,8 +513,8 @@ body .composer-tools-menu {
 
 @media (max-width: 768px) {
   .chat-config-pop {
-    border-radius: var(--ui-radius-sheet);
-    padding: var(--ui-space-md);
+    border-radius: var(--ui-radius-panel);
+    padding: var(--ui-space-sm);
   }
 
   .chat-config-content {
@@ -423,11 +551,14 @@ body .composer-tools-menu {
 
 @media (prefers-reduced-motion: no-preference) {
   .chat-config-pop {
-    transition: opacity var(--ui-duration-panel) var(--ui-ease-out);
+    transition:
+      opacity var(--ui-duration-panel) var(--ui-ease-out),
+      transform var(--ui-duration-panel) var(--ui-ease-out);
   }
   @starting-style {
     .chat-config-pop {
       opacity: 0;
+      transform: translateY(-4px);
     }
   }
 }

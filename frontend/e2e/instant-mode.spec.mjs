@@ -41,17 +41,26 @@ for (const [label, model, viewport, lang] of [
       if (label !== 'desktop' && !(await page.locator('#effortTrigger').isVisible())) {
         await page.locator('.rich-composer-editor').focus();
       }
-      await page.locator(label === 'desktop' ? '#topModelSwitcher' : '#effortTrigger').click();
+      await page.locator('#effortTrigger').click();
+      await expect(pop).toBeVisible();
+      const triggerBox = await page.locator('#effortTrigger').boundingBox();
+      const menuBox = await pop.boundingBox();
+      expect(triggerBox).not.toBeNull();
+      expect(menuBox).not.toBeNull();
+      expect(Math.abs(menuBox.x + menuBox.width - triggerBox.x - triggerBox.width)).toBeLessThan(2);
+      expect(menuBox.width).toBeLessThanOrEqual(264);
+      await pop
+        .getByRole('button', { name: lang === 'zh' ? /思考强度/ : /Reasoning effort/ })
+        .click();
       return pop;
     };
     const pop = await openEffort();
-    const choices = pop.getByRole('radiogroup', {
+    const slider = pop.getByRole('slider', {
       name: lang === 'zh' ? '思考强度' : 'Reasoning effort',
     });
-    const instant = choices.getByRole('radio', { name: lang === 'zh' ? '立即' : 'Instant' });
-    await instant.click();
-    await expect(instant).toBeChecked();
-    await expect(choices.getByRole('radio')).toHaveCount(4);
+    await expect(slider).toHaveAttribute('max', '3');
+    await slider.fill('0');
+    await expect(slider).toHaveAttribute('aria-valuetext', lang === 'zh' ? '立即' : 'Instant');
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
       .toBe('instant');
@@ -80,7 +89,7 @@ for (const [label, model, viewport, lang] of [
     );
     await expect(page.locator('#msgList .msg.assistant').last()).toContainText('Direct answer.');
     await openEffort();
-    await choices.getByRole('radio', { name: lang === 'zh' ? '高' : 'High', exact: true }).click();
+    await slider.fill('3');
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
       .toBe('high');
@@ -126,12 +135,12 @@ test('Instant is not offered for a model that cannot switch thinking off', async
   });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#topModelSwitcher').click();
+  await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
-  const choices = pop.getByRole('radiogroup', { name: 'Reasoning effort' });
-  await expect(choices.getByRole('radio', { name: 'Instant' })).toHaveCount(0);
-  await expect(choices.getByRole('radio')).toHaveCount(3);
-  await expect(choices.getByRole('radio', { name: 'Low' })).toBeChecked();
+  await pop.getByRole('button', { name: /Reasoning effort/ }).click();
+  const slider = pop.getByRole('slider', { name: 'Reasoning effort' });
+  await expect(slider).toHaveAttribute('max', '2');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Low');
 
   /* A stored Instant never reaches the wire for a model that cannot honour
      it — the closest level the app has is sent instead. */

@@ -1539,10 +1539,15 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
-  /* New chat is an action, not a destination: the same unpainted row as
-     search and the destinations, with a small breath before search. */
+  /* New chat is the rail's primary action: one quiet fill step above the
+     destination rows, no border, no shadow. Hover follows the same wash
+     ladder as every other row so it never reads as a card. */
   .app-shell .sidebar .sidebar-nav-btn[data-nav='new'] {
-    margin-bottom: var(--ui-space-xs);
+    --sidebar-row-bg: var(--ui-fill);
+    margin-bottom: var(--ui-space-sm);
+  }
+  .app-shell .sidebar .sidebar-nav-btn[data-nav='new']:is(:hover, :focus-visible) {
+    --sidebar-row-bg: var(--ui-fill-hover);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn:active {
     --sidebar-row-bg: var(--ui-fill-pressed);
@@ -1938,7 +1943,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 /* Groups are three scans of the rail, so their shelves need a little air
    between them; the row rhythm inside a group stays tight. */
 .app-shell .sidebar-nav-group + .sidebar-nav-group {
-  margin-top: var(--ui-space-xs);
+  margin-top: var(--ui-space-md);
 }
 .app-shell .sidebar-nav-group-label:focus-visible {
   outline: none;
