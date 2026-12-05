@@ -173,7 +173,6 @@ export function WorkspaceLoadingView({ page }: Readonly<WorkspaceLoadingViewProp
       titleId={titleId}
       title={title}
       description={description}
-      eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
       className={`workspace-surface workspace-loading-surface workspace-loading-${page}`}
       ariaBusy
       actions={<SkeletonBlock className="workspace-skeleton-action workspace-skeleton-create" />}

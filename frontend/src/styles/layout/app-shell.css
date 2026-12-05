@@ -174,62 +174,6 @@ html[data-show-grid='true'] .app-shell .main-bg {
   display: contents;
 }
 
-@media (min-width: 769px) {
-  .app-shell #topicSetup .topic-title.greeting {
-    display: block;
-    animation: none;
-    padding: 0;
-    color: var(--ui-text-primary);
-    /* No font-family here on purpose. One face is declared once in
-     themes.css (--font-sans); a second family here only made the shell look
-     like it had two typefaces. */
-    font-weight: var(--ui-font-weight-regular);
-    letter-spacing: 0;
-    text-align: center;
-  }
-}
-
-.app-shell #topicSetup .topic-sub,
-.app-shell #topicSetup .mobile-starter-prompts,
-.app-shell #topicSetup .cg-history {
-  display: none;
-}
-
-/* The landing disclaimer (#topicDisclaimer) and the three landing entries
-   under the composer (chat shortcuts, learning-mode capsule, tutor
-   starters) were removed on 2026-11-16; their geometry owners went with
-   them. */
-
-@media (min-width: 769px) {
-  .app-shell #topicSetup .topic-title.greeting {
-    position: static;
-    margin: 0 auto 36px;
-    /* The reference landing headline is a regular-weight 24px line, not a
-       display heading: the greeting is an invitation, not a title card, and
-       the old 30px/medium setting read as a banner above the composer.
-       --ui-text-hero carries the normalized type scale, so the line still
-       tracks the user's font-size preference. */
-    font-size: var(--ui-text-hero);
-    line-height: 1.3;
-    /* Tracking is 0, not negative: the reference sets the greeting in the
-       interface face with the face's own metrics. */
-    letter-spacing: -0.015em;
-    font-weight: var(--ui-font-weight-medium);
-  }
-}
-
-@media (max-width: 768px) {
-  /* The landing column owns its 12px inset itself — the legacy
-     .main-inner adds another 8px at ≤480px which would double the
-     composer's side margin versus the in-session bar. */
-  .app-shell #topicSetup {
-    overflow: hidden;
-  }
-  .app-shell #topicSetup .topic-title.greeting {
-    white-space: normal;
-  }
-}
-
 :where(:root[data-topic-setup-open]) .main:not(#_n):not(._n) .main-bg {
   opacity: 0.1;
 }

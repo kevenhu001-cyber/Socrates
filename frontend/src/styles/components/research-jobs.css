@@ -31,6 +31,34 @@
   gap: 8px;
   min-width: 0;
 }
+/* A recoverable status message sits on one quiet surface instead of
+   floating as bare text above the composer. The retry action is a text
+   button so it does not read as a second primary action. */
+.research-job-notice {
+  padding: 6px 6px 6px var(--ui-space-sm);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-text-meta);
+  line-height: 1.4;
+}
+.research-job-notice > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.research-jobs .research-job-notice button {
+  flex: 0 0 auto;
+  min-height: var(--ui-control-sm);
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font-weight: var(--ui-font-weight-medium);
+}
+.research-jobs .research-job-notice button:hover {
+  background: var(--ui-bg-hover);
+}
 .research-job-query {
   flex: 1;
   min-width: 0;

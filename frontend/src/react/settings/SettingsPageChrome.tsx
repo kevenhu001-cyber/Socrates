@@ -203,6 +203,10 @@ export function SettingsNavigation({
         {showOverview ? (
           <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
         ) : null}
+        {/* The theme control is the one preference worth reaching without a
+            subpage. It sits above the navigation groups so it is visible on
+            first paint instead of being clipped at the fold. */}
+        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
         <div
           className="settings-nav-categories"
           role="group"
@@ -227,7 +231,6 @@ export function SettingsNavigation({
             </p>
           ) : null}
         </div>
-        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
       </div>
     </nav>
   );

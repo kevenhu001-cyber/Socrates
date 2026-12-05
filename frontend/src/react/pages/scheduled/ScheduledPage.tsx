@@ -20,7 +20,7 @@ import { scheduledText } from './scheduled.copy';
 import { WorkspaceLoadingView } from '../workspace/WorkspaceLoadingView';
 import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
-import { PhoneSidebarToggle } from '../../ui/page/PageHeader';
+import { PageHeader, PhoneSidebarToggle } from '../../ui/page/PageHeader';
 import { PageFrame } from '../../ui/page/PageFrame';
 import { PageShell } from '../../layout/PageShell';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
@@ -70,18 +70,23 @@ function ScheduledDiscoveryView({
           {create}
         </div>
       ) : null}
-      <div className="scheduled-hero">
-        <CalendarCheck className="scheduled-hero-icon" size={40} strokeWidth={1.75} aria-hidden />
-        {phone ? null : (
-          <p className="ui-page-eyebrow">{scheduledText('sidebar.group.workspace', 'Workspace')}</p>
-        )}
-        <h1 id="scheduled-directory-title" data-page-title="">
-          {title}
-        </h1>
-        <p className="scheduled-hero-subtitle">{description}</p>
-        {phone ? null : create}
-      </div>
-      <ScheduledRecommendations showHeading={false} onSelect={onSelectTemplate} />
+      {phone ? (
+        <div className="scheduled-hero">
+          <CalendarCheck className="scheduled-hero-icon" size={40} aria-hidden />
+          <h1 id="scheduled-directory-title" data-page-title="">
+            {title}
+          </h1>
+          <p className="scheduled-hero-subtitle">{description}</p>
+        </div>
+      ) : (
+        <PageHeader
+          titleId="scheduled-directory-title"
+          title={title}
+          description={description}
+          actions={create}
+        />
+      )}
+      <ScheduledRecommendations showHeading={!phone} onSelect={onSelectTemplate} />
     </PageFrame>
   );
 }
@@ -116,7 +121,6 @@ export function ScheduledPage() {
         titleId="scheduled-directory-title"
         title={title}
         description={description}
-        eyebrow={scheduledText('sidebar.group.workspace', 'Workspace')}
         className="scheduled-directory"
       >
         <PageErrorState
@@ -148,7 +152,6 @@ export function ScheduledPage() {
       titleId="scheduled-directory-title"
       title={title}
       description={description}
-      eyebrow={scheduledText('sidebar.group.workspace', 'Workspace')}
       className="scheduled-directory"
       actions={
         <Button
@@ -191,8 +194,6 @@ export function ScheduledPage() {
           onRetry={() => void loadScheduledTasks()}
         />
       ) : null}
-      {!searching && scope === 'all' ? <ScheduledRecommendations onSelect={createTask} /> : null}
-
       {visibleTasks.length === 0 ? (
         <ScheduledEmptyState searching={searching} scope={scope} onCreate={() => createTask()} />
       ) : (
@@ -210,6 +211,7 @@ export function ScheduledPage() {
           }}
         />
       )}
+      {!searching && scope === 'all' ? <ScheduledRecommendations onSelect={createTask} /> : null}
     </PageShell>
   );
 }

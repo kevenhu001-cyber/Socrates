@@ -173,14 +173,28 @@ test('settings exposes appearance, language and model configuration', async ({ p
 
 test('new pages and settings fit a phone viewport in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  let hasSite = false;
+  const site = { id: 'site-1', title: 'Study notes', source: '<p>Study notes</p>' };
+  await page.route(/\/api\/(?:v2\/)?creations\/items\/sites(?:\?|$)/, (route) =>
+    route.fulfill({ json: { items: hasSite ? [site] : [] } }),
+  );
   for (const theme of ['dark', 'light']) {
-    await page.evaluate(
-      (value) => document.querySelector(`[data-theme-option="${value}"]`)?.click(),
-      theme,
-    );
-    await page.evaluate(() => window.__socratesLegacy.navigation.openNav('sites'));
+    hasSite = false;
+    await page.evaluate((value) => localStorage.setItem('socrates-theme', value), theme);
+    await gotoAndSettle(page, '/sites');
+    await expect(page.locator('html')).toHaveAttribute('data-mode', theme);
     await expect(page.locator('#sitesPanel')).toBeInViewport();
     const viewToggle = page.locator('#sitesPanel .ui-page-view-toggle');
+    await expect(page.getByText('No sites yet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Build in chat', exact: true })).toHaveCount(1);
+    await expect(viewToggle).toHaveCount(0);
+    await page.screenshot({
+      path: `test-results/socrates-reference-mobile-sites-empty-${encodeURIComponent(theme)}-390x844.png`,
+    });
+
+    hasSite = true;
+    await gotoAndSettle(page, '/sites');
+    await expect(page.locator('.creation-row').getByText(site.title)).toBeVisible();
     const viewOptions = viewToggle.locator('[data-slot="toggle-group-item"]');
     await expect(viewOptions).toHaveCount(2);
     for (const option of await viewOptions.all()) {
@@ -188,12 +202,15 @@ test('new pages and settings fit a phone viewport in both themes', async ({ page
       await expect(option).toHaveCSS('border-radius', '999px');
     }
     await viewOptions.nth(0).click();
-    await expect(viewOptions.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewOptions.nth(0)).toHaveAttribute('aria-checked', 'true');
     await viewOptions.nth(1).click();
-    await expect(viewOptions.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await expect(viewToggle.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(viewOptions.nth(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(viewToggle.getByRole('radio', { checked: true })).toHaveCount(1);
+    await page.getByRole('searchbox', { name: 'Search sites' }).fill('unmatched term');
+    await expect(page.getByText('No matching results', { exact: true })).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Search sites' }).clear();
     await page.screenshot({
-      path: `test-results/socrates-reference-mobile-sites-empty-${encodeURIComponent(theme)}-390x844.png`,
+      path: `test-results/socrates-reference-mobile-sites-list-${encodeURIComponent(theme)}-390x844.png`,
     });
     const sizes = await page.evaluate(() => ({
       panel: document.getElementById('sitesPanel').getBoundingClientRect().width,

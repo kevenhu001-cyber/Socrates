@@ -65,7 +65,10 @@
 [data-mode='light'] .app-shell .composer-shell [data-composer-frame]::before {
   border-color: var(--ui-composer-border);
 }
-[data-mode='light'] .app-shell .composer-shell [data-composer-frame]:hover::before {
+[data-mode='light']
+  .app-shell
+  .composer-shell
+  [data-composer-frame]:hover:not([data-focused='true'])::before {
   border-color: var(--ui-border-default);
 }
 .app-shell .composer-shell [data-composer-frame][data-focused='true']::before {

@@ -536,8 +536,8 @@ body.sidebar-resizing {
   justify-content: center;
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--sidebar-font-scale));
   font-weight: var(--ui-font-weight-semibold);
-  background: var(--ui-text-secondary);
-  color: var(--ui-bg-sidebar);
+  background: var(--ui-avatar-bg);
+  color: var(--ui-on-accent);
 }
 .user-plan {
   font-size: calc(var(--ui-font-size-caption) * var(--sidebar-font-scale));
@@ -1422,9 +1422,9 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     --sidebar-row-bg: transparent;
   }
   .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] {
-    flex: 0 0 var(--sidebar-glyph-size, 20px);
-    width: var(--sidebar-glyph-size, 20px);
-    height: var(--sidebar-glyph-size, 20px);
+    flex: 0 0 var(--sidebar-glyph-size, var(--ui-icon-nav));
+    width: var(--sidebar-glyph-size, var(--ui-icon-nav));
+    height: var(--sidebar-glyph-size, var(--ui-icon-nav));
   }
   .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-label'] {
     min-width: 0;
@@ -1432,9 +1432,23 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-glyph'] svg {
     display: block;
-    width: var(--sidebar-glyph-size, 20px);
-    height: var(--sidebar-glyph-size, 20px);
+    width: var(--sidebar-glyph-size, var(--ui-icon-nav));
+    height: var(--sidebar-glyph-size, var(--ui-icon-nav));
     flex: none;
+    stroke: var(--ui-text-secondary);
+  }
+  .app-shell
+    .sidebar-nav
+    .sidebar-nav-btn:is(
+      [data-nav='new'],
+      [aria-current='page'],
+      :hover,
+      :focus-visible,
+      [aria-expanded='true']
+    )
+    > [data-part='nav-glyph']
+    svg {
+    stroke: var(--ui-text-primary);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible, [aria-expanded='true']) {
     --sidebar-row-bg: var(--ui-fill);
@@ -1621,7 +1635,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     /* 8px from the panel edge + 4px of its own = 12px from the rail edge,
        which is where the reference draws the group header — a shade left of
        the row icons it introduces. */
-    padding: 14px 0 2px var(--ui-space-sm);
+    padding: var(--ui-space-sm) 0 var(--ui-space-xxs) var(--ui-space-sm);
   }
   .app-shell .sidebar .recents-title {
     color: var(--ui-text-muted);

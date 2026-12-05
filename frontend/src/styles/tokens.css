@@ -40,6 +40,10 @@
   --ui-space-xl: var(--ui-foundation-space-lg);
   --ui-space-xxl: var(--ui-foundation-space-xl);
 
+  --ui-heading-leading: 1.25;
+  --ui-heading-tracking: -0.025em;
+  --ui-home-heading-gap: calc(var(--ui-space-xl) + var(--ui-space-xs));
+
   /* Page columns follow the same gutter scale across the app shell. */
   --ui-page-width: 1040px;
   --ui-page-form-width: 860px;
@@ -277,7 +281,7 @@
   --ui-text-page: var(--ui-font-size-xxl);
   /* R1 restyle: the landing headline is a 28px medium line (marketing-site
      heading rhythm, scaled down for the app). */
-  --ui-text-hero: calc(28px * var(--app-type-scale));
+  --ui-text-hero: calc(var(--ui-type-greeting-size) * var(--app-type-scale));
   --app-type-scale: calc(var(--app-font-scale, 1.125) / 1.125);
 
   /* Layering */
@@ -343,4 +347,8 @@
     --ui-group-chevron-size: 18px;
     --ui-group-padding: var(--ui-space-md);
   }
+}
+
+:root:lang(zh) {
+  --ui-heading-tracking: normal;
 }

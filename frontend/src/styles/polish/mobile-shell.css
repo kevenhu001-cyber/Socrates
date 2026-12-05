@@ -136,7 +136,9 @@
     width: 100%;
     gap: 0;
     padding: 0 max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px))
-      calc(max(var(--ui-mobile-bottom), env(safe-area-inset-bottom, 0px)) + var(--keyboard-inset, 0px))
+      calc(
+        max(var(--ui-mobile-bottom), env(safe-area-inset-bottom, 0px)) + var(--keyboard-inset, 0px)
+      )
       max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px));
     overflow: hidden;
   }
@@ -146,6 +148,7 @@
     flex-direction: column;
     justify-content: center;
     min-height: 0;
+    padding-block-end: min(var(--ui-control-touch), 6dvh);
     overflow: clip;
     container: compact-greeting / size;
   }
@@ -243,6 +246,7 @@
     #topicSetup
     .home-hero {
     margin-block-end: 0;
+    padding-block-end: 0;
   }
 }
 

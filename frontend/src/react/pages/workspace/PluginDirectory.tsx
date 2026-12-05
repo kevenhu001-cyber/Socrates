@@ -1,6 +1,5 @@
 import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
-import { cn } from 'cn';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { useMemo, useRef, useState } from 'react';
 import { openSettings } from '../../settings/settings.service.ts';
@@ -107,7 +106,6 @@ export function PluginDirectory({
       <PageHeader
         titleId={titleId}
         title={i18n('sidebar.plugins.title', 'Plugins')}
-        eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
         description={i18n(
           'plugins.directoryDesc',
           'Connect apps so Socrates can use them in chat.',
@@ -128,12 +126,9 @@ export function PluginDirectory({
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon-lg"
-              className={cn(
-                'plugin-directory-add-btn rounded-full',
-                phone && 'ui-page-primary-action',
-              )}
+              className="plugin-directory-add-btn rounded-full"
               aria-label={detailText('Find plugins', '查找插件')}
               onClick={() => {
                 setScope('public');
@@ -141,7 +136,7 @@ export function PluginDirectory({
                 searchRef.current?.focus();
               }}
             >
-              <Icon name={phone ? 'plus' : 'search'} size={18} />
+              <Icon name="search" size={18} />
             </Button>
           </>
         }

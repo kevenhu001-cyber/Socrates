@@ -53,20 +53,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   max-width: 480px;
 }
 
-@media (min-width: 769px) {
-  .app-shell .projects-directory {
-    min-height: 100%;
-  }
-  /* Center only the empty state; a populated directory starts right under
-     the toolbar instead of floating in the middle of the page. */
-  .app-shell .projects-directory [data-page-shell-body] {
-    flex: 1 1 auto;
-  }
-  .app-shell .projects-directory [data-page-shell-body]:has(.ui-page-empty) {
-    justify-content: center;
-  }
-}
-
 /* ── Library ────────────────────────────────────────────────────────── */
 
 .app-shell .ui-collection.workspace-table {
@@ -600,12 +586,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 
 /* ── Scheduled ──────────────────────────────────────────────────────── */
 
-.app-shell .scheduled-discovery {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-lg);
-}
-
 .app-shell .scheduled-hero {
   display: flex;
   flex-direction: column;
@@ -638,86 +618,72 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 
 .app-shell .scheduled-discovery-create {
   margin-top: var(--ui-space-sm);
-  min-height: var(--ui-control-touch);
+  min-height: var(--ui-control-desktop);
   border-radius: var(--ui-radius-pill);
 }
-.app-shell .scheduled-section-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--ui-space-xs);
-  margin-bottom: var(--ui-space-sm);
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-}
-
 .app-shell .scheduled-recommendations {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-md);
+  display: grid;
+  gap: var(--ui-space-sm);
   margin: 0 0 var(--ui-space-xl);
 }
 
 .app-shell .scheduled-recommendation {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--ui-space-md);
   width: 100%;
   min-width: 0;
-  min-height: 84px;
-  padding: var(--ui-space-lg) var(--ui-space-xl);
-  border: 1px dashed var(--ui-border-default);
-  border-radius: var(--ui-radius-bubble);
+  min-height: var(--ui-control-touch);
+  padding: var(--ui-space-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-row);
   background: transparent;
   box-shadow: none;
   color: var(--ui-text-primary);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
 .app-shell .scheduled-recommendation:hover {
-  border-color: var(--ui-border-strong);
   background: var(--ui-bg-hover);
 }
 
-.app-shell .scheduled-recommendation-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ui-radius-md);
-  background: transparent;
-  color: var(--ui-text-primary);
+.app-shell
+  .scheduled-recommendation
+  :is(.scheduled-recommendation-icon, .scheduled-recommendation-arrow) {
+  flex: none;
+  width: var(--ui-icon-action);
+  height: var(--ui-icon-action);
+  stroke-width: var(--ui-icon-stroke);
+  color: var(--ui-text-secondary);
 }
-.app-shell .scheduled-recommendation-icon[data-tone='amber'] {
-  color: var(--ui-thinking-accent);
+
+.app-shell .scheduled-recommendation .scheduled-recommendation-arrow {
+  width: var(--ui-icon-affordance);
+  height: var(--ui-icon-affordance);
 }
-.app-shell .scheduled-recommendation-icon[data-tone='rose'] {
-  color: var(--ui-danger);
+
+@media (min-width: 769px) {
+  .app-shell .scheduled-recommendations {
+    gap: 0;
+    border-block: 1px solid var(--ui-border-subtle);
+  }
+
+  .app-shell .scheduled-recommendation {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app-shell .scheduled-recommendation + .scheduled-recommendation {
+    border-block-start: 1px solid var(--ui-border-subtle);
+  }
 }
-.app-shell .scheduled-recommendation-icon[data-tone='violet'] {
-  color: var(--ui-info);
-}
-.app-shell .scheduled-recommendation-icon[data-tone='emerald'] {
-  color: var(--ui-brand-accent);
-}
-.app-shell .scheduled-recommendation-icon[data-tone='sky'] {
-  color: var(--ui-info);
-}
-.app-shell .scheduled-recommendation-icon svg {
-  width: 22px;
-  height: 22px;
-}
+
 .app-shell .scheduled-recommendation-copy {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   min-width: 0;
 }
 .app-shell .scheduled-recommendation-copy strong {
@@ -923,9 +889,9 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   }
 
   .app-shell .ui-page-search {
-    height: var(--ui-control-touch);
-    background: var(--ui-bg-field);
-    border-color: transparent;
+    --page-search-height: var(--ui-control-touch);
+    --page-search-bg: var(--ui-bg-field);
+    --page-search-border: transparent;
   }
 
   .app-shell .ui-page-search:focus-within {
@@ -1221,12 +1187,11 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 
   .app-shell .ui-page-search {
     flex: 1 1 100%;
-    height: var(--ui-control-desktop);
-    min-height: var(--ui-control-desktop);
-    padding: 0 var(--ui-space-md);
-    border: 1px solid var(--ui-border-strong);
-    background: transparent;
-    box-shadow: none;
+    --page-search-height: var(--ui-control-desktop);
+    --page-search-border: var(--ui-border-strong);
+    --page-search-bg: transparent;
+    --page-search-shadow: none;
+    min-height: var(--page-search-height);
   }
   .app-shell .ui-page-search > svg {
     width: var(--ui-icon-nav);
@@ -1265,8 +1230,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     color: var(--ui-text-primary);
   }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] {
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
+    width: var(--page-view-toggle-size, var(--ui-control-desktop));
+    height: var(--page-view-toggle-size, var(--ui-control-desktop));
     padding: 0;
   }
   .app-shell .ui-page-view-toggle [data-slot='toggle-group-item'] svg {

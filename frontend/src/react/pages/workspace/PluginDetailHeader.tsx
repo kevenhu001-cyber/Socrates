@@ -46,7 +46,6 @@ export function PluginDetailHeader({
       className="plugin-detail-page-header"
       titleId="plugin-detail-title"
       title={plugin.name}
-      eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
       titleTabIndex={-1}
       leading={
         <div className={'plugin-detail-logo-tile connector-icon connector-' + plugin.id}>

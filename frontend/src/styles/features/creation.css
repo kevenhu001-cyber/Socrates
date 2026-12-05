@@ -11,49 +11,6 @@
 .app-shell .sites-panel {
   margin: 0 auto;
 }
-.app-shell .creation-site-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 96px;
-  box-sizing: border-box;
-  padding: 20px;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-  color: var(--ui-text-primary);
-}
-.app-shell .creation-site-banner-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-bg-surface);
-  font-size: var(--ui-font-size-xl);
-}
-.app-shell .creation-site-banner strong,
-.app-shell .creation-site-banner small {
-  display: block;
-}
-.app-shell .creation-site-banner strong {
-  font-size: var(--ui-font-size-md);
-  font-weight: var(--ui-font-weight-semibold);
-}
-.app-shell .creation-site-banner small {
-  margin-top: 3px;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-}
-.app-shell .creation-site-banner button {
-  margin-left: auto;
-  min-height: var(--ui-control-desktop);
-  border-radius: var(--ui-radius-pill);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-medium);
-}
 .app-shell .creation-sites-table {
   margin-top: 24px;
   border: 0;
@@ -184,14 +141,26 @@
   background: var(--ui-bg-hover);
 }
 .app-shell .creation-image-form {
+  /* Auto inline margins on a flex-column child shrink the form to its
+     max-content width; state the width so the prompt field keeps the
+     page's composer column instead of collapsing to a small widget. */
+  width: 100%;
   max-width: 680px;
-  margin: 48px auto 72px;
+  margin: 48px auto 32px;
   padding: var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-composer-desktop);
   background: var(--ui-bg-composer);
   box-shadow: var(--ui-shadow-control);
   color: var(--ui-text-primary);
+}
+.app-shell .creation-image-hint {
+  margin: 0;
+  padding: 0 var(--ui-space-lg);
+  color: var(--ui-text-tertiary);
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.5;
+  text-align: center;
 }
 .app-shell .creation-image-form textarea {
   display: block;
@@ -367,12 +336,6 @@
     width: 100%;
     padding: 20px 16px 48px;
   }
-  .app-shell .creation-site-banner {
-    flex-wrap: wrap;
-  }
-  .app-shell .creation-site-banner button {
-    margin-left: 0;
-  }
   .app-shell .creation-sites-table .creation-table-head,
   .app-shell .creation-sites-table .creation-row {
     grid-template-columns: minmax(0, 1fr) 92px;
@@ -409,10 +372,6 @@
   min-width: 72px;
 }
 /* Sites search is provided by the shared PageSearchField. */
-.app-shell .sites-panel .creation-site-banner-icon svg {
-  width: 23px;
-  height: 23px;
-}
 .app-shell .sites-panel .creation-site-thumb {
   pointer-events: none;
   background: var(--ui-bg-surface);
@@ -430,18 +389,8 @@
   .app-shell .sites-panel {
     padding: 18px 16px 48px;
   }
-  .app-shell .sites-panel .creation-site-banner {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 12px;
-    min-height: 130px;
-    padding: 16px;
-  }
-  .app-shell .sites-panel .creation-site-banner button {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-height: var(--ui-control-desktop);
-    margin: 0;
+  .app-shell .creation-sites-view {
+    --page-view-toggle-size: var(--ui-control-touch);
   }
   .app-shell .sites-panel .creation-sites-table {
     margin-top: 24px;

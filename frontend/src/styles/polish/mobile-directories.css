@@ -34,6 +34,12 @@
     justify-self: start;
     margin-bottom: 26px;
   }
+  /* A no-match result is the page's only content: give it the same phone
+     block as the other directory empty states instead of letting it hug the
+     search row. */
+  .app-shell .plugin-directory-results > .ui-page-empty:only-child {
+    min-height: clamp(220px, 34vh, 320px);
+  }
   .app-shell .plugin-directory .plugin-directory-section {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -137,7 +143,6 @@
      panel's 8px margin) is not replaced by the 16px page gutter. */
   .app-shell .scheduled-panel.main-page .ui-page-frame.scheduled-discovery {
     width: 100%;
-    gap: 0;
     padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);
   }
   .app-shell .scheduled-discovery-toolbar {
@@ -149,6 +154,7 @@
   }
   .app-shell .scheduled-discovery-toolbar .scheduled-discovery-create {
     margin-top: 0;
+    min-height: var(--ui-control-touch);
   }
   .app-shell .scheduled-discovery .scheduled-hero {
     gap: var(--ui-space-xs);
@@ -170,7 +176,7 @@
   .app-shell .scheduled-discovery .scheduled-recommendation {
     min-height: 108px;
     padding: var(--ui-space-lg);
-    border-radius: var(--ui-radius-composer-phone);
+    border-radius: var(--ui-radius-panel);
   }
   .app-shell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
     white-space: normal;

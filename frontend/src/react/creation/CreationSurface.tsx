@@ -1,5 +1,5 @@
 import { useState, type Ref, type SyntheticEvent } from 'react';
-import { PanelsTopLeft, Trash2, X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { Icon } from '../icons/Icon';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { Badge } from '../ui/v3/badge';
@@ -10,6 +10,7 @@ import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { NativeSelect, NativeSelectOption } from '../ui/v3/native-select';
 import { Textarea } from '../ui/v3/textarea';
 import { PageViewToggle } from '../ui/page/PageTabs';
+import { PageErrorState } from '../ui/page/PageErrorState';
 import { PageEmptyState } from '../ui/page/PageEmptyState';
 import { PageShell } from '../layout/PageShell';
 import { PageHeader } from '../ui/page/PageHeader';
@@ -33,6 +34,7 @@ export type { CreationName } from './creationModel.ts';
 
 function CreationHeader({
   name,
+  hasItems,
   query,
   siteView,
   onQueryChange,
@@ -40,6 +42,7 @@ function CreationHeader({
   onSiteViewChange,
 }: Readonly<{
   name: CreationName;
+  hasItems: boolean;
   query: string;
   siteView: 'grid' | 'list';
   onQueryChange: (value: string) => void;
@@ -55,37 +58,30 @@ function CreationHeader({
           title={text.sites}
           description={text.sitesDesc}
           actions={
-            <Button className="creation-sites-new" onClick={onNew}>
-              {text.createSite}
+            <Button className="creation-sites-new ui-page-primary-action" onClick={onNew}>
+              <Icon name="plus" size={18} />
+              <span>{text.createSite}</span>
             </Button>
           }
         />
-        <PageToolbar>
-          <PageSearchField
-            className="creation-sites-search"
-            label={text.searchSites}
-            query={query}
-            onQuery={onQueryChange}
-          />
-          <PageViewToggle
-            className="creation-sites-view ml-auto"
-            value={siteView}
-            onChange={onSiteViewChange}
-            ariaLabel={text.listView}
-            gridLabel={text.gridView}
-            listLabel={text.listView}
-          />
-        </PageToolbar>
-        <div className="creation-site-banner">
-          <span className="creation-site-banner-icon" aria-hidden="true">
-            <PanelsTopLeft />
-          </span>
-          <div>
-            <strong>{text.siteBanner}</strong>
-            <small>{text.siteBannerBody}</small>
-          </div>
-          <Button onClick={onNew}>{text.createSite}</Button>
-        </div>
+        {hasItems ? (
+          <PageToolbar>
+            <PageSearchField
+              className="creation-sites-search"
+              label={text.searchSites}
+              query={query}
+              onQuery={onQueryChange}
+            />
+            <PageViewToggle
+              className="creation-sites-view ml-auto"
+              value={siteView}
+              onChange={onSiteViewChange}
+              ariaLabel={text.listView}
+              gridLabel={text.gridView}
+              listLabel={text.listView}
+            />
+          </PageToolbar>
+        ) : null}
       </>
     );
   }
@@ -97,16 +93,23 @@ function CreationHeader({
         titleId={`creation-${name}-title`}
         title={text[name]}
         description={name === 'images' ? text.imagesDesc : text.assistantsDesc}
-        actions={<Button onClick={onNew}>{createLabel}</Button>}
+        actions={
+          <Button className="ui-page-primary-action" onClick={onNew}>
+            <Icon name="plus" size={18} />
+            <span>{createLabel}</span>
+          </Button>
+        }
       />
-      <PageToolbar>
-        <PageSearchField
-          className="creation-header-search"
-          label={text.search}
-          query={query}
-          onQuery={onQueryChange}
-        />
-      </PageToolbar>
+      {hasItems ? (
+        <PageToolbar>
+          <PageSearchField
+            className="creation-header-search"
+            label={text.search}
+            query={query}
+            onQuery={onQueryChange}
+          />
+        </PageToolbar>
+      ) : null}
     </>
   );
 }
@@ -117,10 +120,20 @@ const EMPTY_MESSAGE_KEY: Record<CreationName, 'emptyImages' | 'emptyAssistants' 
   sites: 'emptySites',
 };
 
-function CreationEmpty({ name }: Readonly<{ name: CreationName }>) {
+function CreationEmpty({ name, searching }: Readonly<{ name: CreationName; searching: boolean }>) {
   const text = currentCopy();
-  const message = text[EMPTY_MESSAGE_KEY[name]];
-  return <PageEmptyState className="creation-empty" title={message} />;
+  const message = searching ? text.noMatches : text[EMPTY_MESSAGE_KEY[name]];
+  /* The image page already has a composer above the list; its empty line is
+     a helper under that composer, not a page-level empty heading. */
+  if (name === 'images') {
+    return (
+      <p className="creation-image-hint" role="status">
+        {message}
+      </p>
+    );
+  }
+  const description = name === 'sites' && !searching ? text.siteBannerBody : undefined;
+  return <PageEmptyState className="creation-empty" title={message} description={description} />;
 }
 
 function assistantDescription(item: CreationItem) {
@@ -335,21 +348,16 @@ function CreationList({
 }>) {
   const text = currentCopy();
   if (loading) return <output className="creation-empty">{text.loading}</output>;
-  if (error)
-    return (
-      <div className="creation-empty" role="alert">
-        {text.error}{' '}
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          {text.retry}
-        </Button>
-      </div>
-    );
+  if (error) {
+    return <PageErrorState title={text.error} retryLabel={text.retry} onRetry={onRetry} />;
+  }
 
-  const normalizedQuery = query.toLocaleLowerCase();
+  const normalizedQuery = query.trim().toLocaleLowerCase();
   const visibleItems = items.filter((item) =>
     (item.title || item.name || '').toLocaleLowerCase().includes(normalizedQuery),
   );
-  if (!visibleItems.length) return <CreationEmpty name={name} />;
+  if (!visibleItems.length)
+    return <CreationEmpty name={name} searching={Boolean(normalizedQuery)} />;
 
   if (name === 'images') {
     return <CreationImageGallery items={visibleItems} onAction={onAction} text={text} />;
@@ -665,6 +673,7 @@ function CreationSurfaceContent({
     >
       <CreationHeader
         name={name}
+        hasItems={controller.items.length > 0}
         query={controller.query}
         siteView={controller.siteView}
         onQueryChange={controller.setQuery}
@@ -686,7 +695,7 @@ function CreationSurfaceContent({
           onClose={controller.closeEditor}
         />
       )}
-      <div data-creation-list>
+      <div data-creation-list={name}>
         <CreationList
           name={name}
           items={controller.items}

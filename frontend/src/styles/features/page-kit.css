@@ -52,8 +52,8 @@
   color: var(--ui-text-primary);
   font-size: var(--ui-text-page);
   font-weight: var(--ui-font-weight-semibold);
-  line-height: 1.25;
-  letter-spacing: -0.025em;
+  line-height: var(--ui-heading-leading);
+  letter-spacing: var(--ui-heading-tracking);
   overflow-wrap: anywhere;
 }
 
@@ -131,16 +131,16 @@
   box-sizing: border-box;
   width: 100%;
   max-width: none;
-  height: var(--ui-control-search);
+  height: var(--page-search-height, var(--ui-control-search));
   padding: 0 var(--ui-space-md);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-field);
+  border: 1px solid var(--page-search-border, var(--ui-border-default));
+  border-radius: var(--page-search-radius, var(--ui-radius-pill));
+  background: var(--page-search-bg, var(--ui-bg-field));
   color: var(--ui-text-primary);
-  box-shadow: var(--ui-shadow-control);
+  box-shadow: var(--page-search-shadow, var(--ui-shadow-control));
   transition:
-    border-color var(--ui-duration-hover) ease,
-    box-shadow var(--ui-duration-hover) ease;
+    border-color var(--ui-duration-hover) var(--ui-ease-out),
+    box-shadow var(--ui-duration-hover) var(--ui-ease-out);
 }
 
 .ui-page-search > svg {
@@ -294,8 +294,16 @@
   box-shadow: var(--ui-elevation-raised);
 }
 :where(.ui-page-tabs)
-  [data-slot='toggle-group-item']:is([aria-checked='true'], [data-state='on'], .active):focus-visible,
-.ui-page-tab[data-slot='tabs-trigger']:is([aria-selected='true'], [data-state='on'], .active):focus-visible {
+  [data-slot='toggle-group-item']:is(
+    [aria-checked='true'],
+    [data-state='on'],
+    .active
+  ):focus-visible,
+.ui-page-tab[data-slot='tabs-trigger']:is(
+    [aria-selected='true'],
+    [data-state='on'],
+    .active
+  ):focus-visible {
   box-shadow: var(--ui-focus-shadow);
 }
 
@@ -340,19 +348,36 @@
 
 /* ── Empty state ─────────────────────────────────────────────────────── */
 
-.app-shell .ui-page-empty[data-slot='empty'] {
+.app-shell .ui-page-empty {
   box-sizing: border-box;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: var(--ui-space-md);
-  min-height: 220px;
   min-width: 0;
   text-align: center;
   padding: var(--ui-space-xxl) var(--ui-space-lg);
   border: 0;
   background: transparent;
+}
+
+/* A page whose content ends in the empty state uses the remaining viewport
+   instead of hugging the toolbar. The title, explanation and single action
+   then sit on the same optical centre as a populated directory. Directory
+   pages can place a toolbar or tabs before the empty state, so the rule keys
+   on it being the last content rather than the only child. */
+.app-shell [data-page-shell-body] > .ui-page-empty:last-child,
+.app-shell .plugin-directory-results > .ui-page-empty:only-child,
+.app-shell [data-creation-list]:not([data-creation-list='images']) > .creation-empty:only-child {
+  min-height: clamp(260px, 44vh, 420px);
+}
+
+@media (max-width: 768px) {
+  .app-shell [data-page-shell-body] > .ui-page-empty:last-child,
+  .app-shell [data-creation-list]:not([data-creation-list='images']) > .creation-empty:only-child {
+    min-height: clamp(220px, 34vh, 320px);
+  }
 }
 
 .app-shell .ui-page-empty [data-slot='empty-title'] {

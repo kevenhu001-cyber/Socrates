@@ -21,7 +21,6 @@ html[data-mode] {
   --ui-account-field: var(--ui-bg-sunken);
   --ui-account-border: var(--ui-border-default);
   --ui-account-selection: var(--ui-bg-selected);
-  --ui-toggle-confirmed: rgb(38 145 87);
 }
 
 html[data-theme='socrates'][data-mode],

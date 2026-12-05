@@ -95,12 +95,11 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .settings-search .ui-page-search {
-  min-height: var(--ui-control-desktop);
-  height: var(--ui-control-desktop);
-  border: 0;
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
-  box-shadow: none;
+  --page-search-height: var(--ui-control-desktop);
+  --page-search-border: transparent;
+  --page-search-radius: var(--ui-radius-control);
+  --page-search-bg: var(--ui-bg-control);
+  --page-search-shadow: none;
 }
 
 .settings-page .settings-category-list {
@@ -249,8 +248,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-xxl);
   font-weight: var(--ui-font-weight-medium);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: var(--ui-heading-leading);
+  letter-spacing: var(--ui-heading-tracking);
 }
 
 .settings-page .settings-pane-description {
@@ -509,14 +508,28 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .tone-preset-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--ui-space-sm);
   margin-top: 0;
 }
 
+/* Cards grow to fill their row, so the final row of a five-preset set does
+   not leave an empty grid cell. */
+.settings-page .tone-preset-btn {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
 .settings-page .tone-preset-label {
   font-weight: var(--ui-font-weight-semibold);
+}
+
+/* The SDK wraps button children in a positioned inner span. Let the selected
+   check anchor to the card itself so its 12px inset is measured from the
+   visible edge, not from the text box inside the padding. */
+.settings-page .tone-preset-btn > span:first-child {
+  position: static;
 }
 
 .settings-page .tone-preset-desc {
@@ -594,8 +607,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   padding: var(--ui-space-md) var(--ui-space-xs);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
-  font-style: italic;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 /* ── Providers ───────────────────────────────────────────────────────── */
@@ -922,11 +934,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     scrollbar-gutter: auto;
   }
 
-  /* The index scrolls behind a floating search pill, as the reference does. */
+  /* The search pill is a pinned sibling below the scroll area, so the list
+     only needs normal end padding — extra space here would read as a dead
+     gap after the last card. */
   .settings-page .settings-category-list {
     order: 1;
     gap: var(--ui-space-lg);
-    padding: var(--ui-space-xs) var(--ui-space-md) 108px;
+    padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-lg);
     overflow-y: auto;
     overscroll-behavior-y: contain;
   }
@@ -940,13 +954,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-search .ui-page-search {
-    height: 52px;
-    min-height: 52px;
-    padding-inline: var(--ui-space-md);
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-group-bg);
-    box-shadow: none;
+    --page-search-height: var(--ui-desktop-header);
+    --page-search-radius: var(--ui-radius-pill);
+    --page-search-bg: var(--ui-group-bg);
   }
 
   .settings-page .settings-nav-categories {
@@ -990,8 +1000,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     inline-size: 40px;
     block-size: 40px;
     border-radius: var(--ui-radius-pill);
-    background: var(--ui-bg-raised);
-    color: var(--ui-text-primary);
+    background: var(--ui-avatar-bg);
+    color: var(--ui-on-accent);
   }
 
   .settings-page .settings-nav-item {
@@ -1341,8 +1351,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 }
 
-/* Switches keep the SDK track paint; the math switch keeps its confirmed
-   green independently of the blue action accent. */
+/* Every switch shares one checked track. The math switch keeps only its
+   compact height; a component-local success green would break the palette
+   in both themes. */
 .settings-page .settings-choice--switch:not(:has(.settings-math-switch)) [role='switch'] {
   background-color: var(--switch-track-color, var(--ui-bg-control));
 }
@@ -1350,7 +1361,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page
   .settings-choice--switch:not(:has(.settings-math-switch))
   [role='switch'][aria-checked='true'] {
-  background-color: var(--switch-track-color-checked, var(--ui-accent-action));
+  background-color: var(--switch-track-color-checked, var(--ui-accent-strong));
 }
 
 .settings-page .settings-math-switch [role='switch'] {
@@ -1358,7 +1369,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .settings-math-switch [role='switch'][aria-checked='true'] {
-  background: var(--ui-toggle-confirmed);
+  background: var(--switch-track-color-checked, var(--ui-accent-strong));
 }
 
 /* A phone subpage slides in once; the pane itself does not replay it. */

@@ -103,7 +103,7 @@ cat frontend/scripts/css-debt.baseline.json
 | 字面 hex 色 | 0 | 归零；`themes.css` 是调色板所有者，不计入 |
 | 字面 `border-radius` | 0 | 已归零 |
 | 叠加 ID 选择器 | 0 | 归零；守卫改为按逗号选择器独立判断，并忽略属性选择器值里的 `#` |
-| ID 选择器总数 | 58 | ratchet 保留：静态壳层宿主仍以 id 定位；迁移到 class / data 属性是后续设计工作 |
+| ID 选择器总数 | 44 | 静态壳层宿主仍以 id 定位；首页问候的重复选择器已删除 |
 | `@keyframes` 块 | 42 | 实时动效特性，不是可删除债务；未使用的仍直接失败 |
 | 字面 `font-size` | 0 | 归零：10/15/20/22px 与 `14px × scale` 全部走字号 token |
 | `shadcnVarReads` | 0 | 归零；`themes.css` 是 shadcn↔`--ui-*` 的桥接所有者，其余 270 处读取已迁移到 `--ui-*` |

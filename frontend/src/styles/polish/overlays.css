@@ -1229,6 +1229,7 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 .cmd-k-quick {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--ui-space-xs);
   margin-top: var(--ui-space-sm);
 }

@@ -105,7 +105,7 @@ test('theme selector follows the operating system and persists explicit modes', 
   );
 });
 
-test('floating search uses a single outline and rounded actions on a narrow screen', async ({
+test('floating search uses a single outline and standard action corners on a narrow screen', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
@@ -126,11 +126,12 @@ test('floating search uses a single outline and rounded actions on a narrow scre
     expect(
       await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
     ).toBeLessThanOrEqual(1);
-    expect(
-      await action.evaluate(
-        (node) => parseFloat(getComputedStyle(node).borderTopLeftRadius) >= node.offsetHeight / 2,
-      ),
-    ).toBe(true);
+    const corners = await action.evaluate((node) => ({
+      radius: parseFloat(getComputedStyle(node).borderTopLeftRadius),
+      halfHeight: node.offsetHeight / 2,
+    }));
+    expect(corners.radius).toBeGreaterThan(0);
+    expect(corners.radius).toBeLessThan(corners.halfHeight);
   }
 });
 
@@ -167,7 +168,7 @@ test('quick display preferences stop accepting input immediately and restore foc
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(panel).toHaveCSS('transition-duration', '0s');
+  await expect(panel).toHaveCSS('transition-duration', /^(?:0|1e-05)s$/);
   await trigger.click();
   await expect(panel).toBeHidden();
   await expect(panel).toHaveAttribute('inert', '');
@@ -207,8 +208,8 @@ test('slow session navigation keeps the old transcript laid out beneath an indep
   });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.waitForFunction(() => typeof window.loadSession === 'function');
-  await page.evaluate((id) => window.loadSession(id), first);
+  await page.locator('#navNew').waitFor();
+  await page.evaluate((id) => window.__socratesLegacy.sessions.loadSession(id), first);
   const old = page.locator('[data-client-id="large-cccccccc-1"]');
   await expect(old).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -217,7 +218,7 @@ test('slow session navigation keeps the old transcript laid out beneath an indep
     list.evaluate((node) => ({ top: node.scrollTop, height: node.scrollHeight }));
   const before = await measure();
   await page.evaluate((id) => {
-    void window.loadSession(id);
+    void window.__socratesLegacy.sessions.loadSession(id);
   }, second);
   const status = page.locator('.session-load-indicator');
   try {

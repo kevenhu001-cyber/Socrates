@@ -87,14 +87,15 @@ function ProjectsView({
     { value: 'shared' as const, label: i18n('projects.shared', 'Shared with you') },
   ];
 
+  const hasProjects = projects.length > 0;
   let body: ReactNode;
-  if (projects.length === 0) {
+  if (!hasProjects) {
     body = (
       <PageEmptyState
-        title={i18n('projects.empty', 'Make space for ongoing work')}
+        title={i18n('projects.empty', 'No projects yet')}
         description={i18n(
-          'projects.emptyDesc',
-          'Projects keep related chats, files, and instructions together.',
+          'projects.directoryDesc',
+          'Keep related chats, files, and instructions together.',
         )}
         action={
           <Button variant="default" type="button" onClick={() => dispatch.createProject()}>
@@ -130,41 +131,45 @@ function ProjectsView({
     <PageShell
       titleId="projects-directory-title"
       title={i18n('sidebar.spaces.title', 'Projects')}
-      eyebrow={i18n('sidebar.group.workspace', 'Workspace')}
-      description={i18n(
-        'projects.directoryDesc',
-        'Keep related chats, files, and instructions together.',
-      )}
+      description={
+        hasProjects
+          ? i18n('projects.directoryDesc', 'Keep related chats, files, and instructions together.')
+          : undefined
+      }
       maxWidth="wide"
       className="projects-directory"
       actions={
-        <Button
-          variant="default"
-          type="button"
-          className="projects-create-button ui-page-primary-action"
-          aria-label={i18n('projects.new', 'New')}
-          onClick={() => dispatch.createProject()}
-        >
-          <Icon name="plus" size={18} />
-          <span>{i18n('projects.new', 'New')}</span>
-        </Button>
+        hasProjects && (
+          <Button
+            variant="default"
+            type="button"
+            className="projects-create-button ui-page-primary-action"
+            aria-label={i18n('projects.new', 'New')}
+            onClick={() => dispatch.createProject()}
+          >
+            <Icon name="plus" size={18} />
+            <span>{i18n('projects.new', 'New')}</span>
+          </Button>
+        )
       }
       toolbar={
-        <>
-          <PageSearchField
-            label={i18n('projects.search', 'Search projects')}
-            query={query}
-            onQuery={setQuery}
-          />
-          <div className="ui-page-toolbar-end">
-            <PageTabs
-              items={scopeItems}
-              value={scope}
-              onChange={setScope}
-              ariaLabel={i18n('projects.filter', 'Project filter')}
+        hasProjects && (
+          <>
+            <PageSearchField
+              label={i18n('projects.search', 'Search projects')}
+              query={query}
+              onQuery={setQuery}
             />
-          </div>
-        </>
+            <div className="ui-page-toolbar-end">
+              <PageTabs
+                items={scopeItems}
+                value={scope}
+                onChange={setScope}
+                ariaLabel={i18n('projects.filter', 'Project filter')}
+              />
+            </div>
+          </>
+        )
       }
     >
       {body}

@@ -1,112 +1,63 @@
-@media (min-width: 769px) {
-  .topic-setup {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-  }
-}
-/* .hidden variants on chat-mode siblings of .msg-list - kept out
-   of layout so they stop claiming flex space inside .main-content
-   when chat-view is active. */
-.topic-setup.hidden {
-  display: none;
-}
+/* The landing controls share the conversation column. Mobile flex placement
+   and keyboard avoidance stay with the responsive shell. */
+.topic-setup.hidden,
 .diagnostic-view.hidden {
   display: none;
 }
 
 .topic-title {
-  /* The landing line is written language above the field, not a display
-     headline: one 28px step at regular weight in the interface face, with
-     the slight negative tracking the reference uses at this size. */
-  font-family: var(--font-sans);
-  font-size: calc(var(--ui-type-greeting-size) * var(--app-font-scale, 1));
-  font-weight: var(--ui-font-weight-regular);
-  letter-spacing: -0.02em;
+  margin: 0;
   color: var(--ui-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--ui-text-hero);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-heading-leading);
+  letter-spacing: var(--ui-heading-tracking);
   text-align: center;
-  line-height: 1.3;
-}
-.topic-sub {
-  text-align: center;
-  line-height: 1.5;
-}
-/*
- * polish/home.css — landing empty-state host.
- *
- * RN-1: the hero is a React Native component from packages/ui/src/home,
- * rendered through react-native-web. It owns its own look (tokens from
- * packages/theme). This sheet only places the host node in the landing
- * column; the entrance motion lives in the component.
- *
- * The landing entries that used to sit under the composer (the chat quick
- * actions, the phone suggestion line, the learning-mode capsule and the
- * tutor starter cards) were removed on 2026-11-16. The landing is the
- * greeting plus the composer, so the hosts and their geometry are gone too.
- */
-
-/* Hero host: the welcome line sits above the composer. RN-9 widens the
-   pause to 48px: a display-size line needs more air beneath it than a label
-   did, or the composer reads as attached to the words. */
-@media (min-width: 769px) {
-  .app-shell #topicSetup .home-hero {
-    width: min(100%, var(--ui-content-chat));
-    margin: 0 auto 28px;
-  }
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
-/* The static h1 is a first-paint placeholder only; the mounted hero
-   replaces it. Keep its box but never flash the legacy typography. */
-.app-shell #homeHero [data-greeting-static] {
+.app-shell .home-hero [data-greeting-static] {
   visibility: hidden;
 }
 
-/* Reveal the mounted greeting as one unit, not the hidden first-paint
-   placeholder and its subtitle on separate clocks. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .app-shell .home-hero > :has([role='heading']) {
+  .app-shell .home-hero > .topic-title:not([data-greeting-static]) {
     --ui-surface-enter-opacity: 0.86;
     animation: ui-surface-enter var(--ui-duration-page) var(--ui-ease-out) backwards;
   }
 }
 
-/* A blank landing has no scroll region, so the conversation shell's bottom
-   reserve must not create one. The mirror attribute is written by
-   legacy/layoutStateMirror.ts. */
+/* The conversation's composer reserve is unnecessary on the landing page. */
 :where(:root[data-topic-setup-open]) .app-shell #mainInner {
   padding-bottom: 0;
 }
 
-/* Landing composition — the greeting and capsule share one centred column.
-   Migrated from the retired restore/chat-surface.css. */
 @media (min-width: 769px) {
-  .app-shell #topicSetup {
+  .app-shell .topic-setup:not(.hidden) {
     position: relative;
     isolation: isolate;
     display: flex;
+    flex: 1;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
     align-items: stretch;
-    min-height: calc(100dvh - 56px);
+    width: 100%;
+    min-height: 0;
     box-sizing: border-box;
-    gap: 0;
-    padding-top: clamp(32px, 6vh, 80px);
-    padding-inline: max(12px, env(safe-area-inset-left, 0px))
-      max(12px, env(safe-area-inset-right, 0px));
-    scroll-padding-block: 16px 24px;
+    padding-inline: max(var(--ui-space-md), env(safe-area-inset-left, 0px))
+      max(var(--ui-space-md), env(safe-area-inset-right, 0px));
+    padding-block-end: calc(clamp(88px, 26dvh, 236px) + var(--ui-safe-bottom));
+    overflow-y: auto;
     overscroll-behavior-y: contain;
-    padding-bottom: calc(clamp(96px, 14vh, 176px) + var(--ui-safe-bottom));
     background: var(--ui-bg-page);
   }
-  .app-shell #topicSetup .topic-title.greeting {
-    max-width: min(100%, 620px);
-    margin: 0 auto 10px;
-    letter-spacing: -0.025em;
-    text-align: center;
+
+  .app-shell .home-hero {
+    flex: none;
+    width: min(100%, var(--ui-content-chat));
+    margin: 0 auto var(--ui-home-heading-gap);
   }
 }
 
@@ -114,12 +65,13 @@
   .app-shell .mobile-sidebar-status {
     display: none;
   }
-}
 
-@media (max-width: 768px) {
-  .app-shell .topic-setup .mobile-home-greeting {
-    margin: 0;
-    font-size: calc(1.5rem * var(--app-font-scale, 1));
+  .app-shell .topic-setup {
+    overflow: hidden;
+  }
+
+  .app-shell .mobile-home-greeting {
+    font-size: var(--ui-mobile-font-greeting);
     font-weight: var(--ui-font-weight-regular);
     line-height: 1.35;
   }

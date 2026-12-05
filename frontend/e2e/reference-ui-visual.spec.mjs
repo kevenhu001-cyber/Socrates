@@ -158,7 +158,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
       greeting: read('#topicTitle'),
       composer: read('#composerInputWrap'),
       plus: read('#composerToolsBtn'),
-      send: read('#composerPrimaryBtn'),
+      voice: read('#composerMicBtn'),
       background: getComputedStyle(document.querySelector('.main-content')).backgroundColor,
     };
   });
@@ -173,7 +173,14 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     (mobileGeometry.composer?.y ?? 0) + (mobileGeometry.composer?.height ?? 0),
   ).toBeLessThanOrEqual(769);
   expect(mobileGeometry.plus?.width).toBe(36);
-  expect(mobileGeometry.send?.width).toBe(36);
+  expect(mobileGeometry.voice?.width).toBe(36);
+  const editor = page.locator('#composerRoot .rich-composer-editor');
+  const send = page.locator('#composerPrimaryBtn');
+  await expect(send).toBeHidden();
+  await editor.fill('Draft');
+  await expect(send).toHaveCSS('width', '36px');
+  await editor.clear();
+  await expect(send).toBeHidden();
   /* The mobile canvas shares the pure-black reference page surface with desktop. */
   expect(mobileGeometry.background).toBe('rgb(22, 22, 22)');
 
@@ -219,7 +226,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   await expect(toolsMenu).toBeHidden();
   // Skills must remain reachable through the visible phone composer menu.
   await page.locator('#composerToolsBtn').click();
-  await toolsMenu.getByRole('menuitem', { name: 'More tools' }).click();
+  await toolsMenu.getByRole('menuitem', { name: '更多工具' }).click();
   await toolsMenu.locator('.composer-tools-mobile-items [data-composer-action="skills"]').click();
   await expect(page.locator('#promptTemplatesOverlay')).toBeVisible();
   await page.locator('#promptTemplatesOverlay [data-prompt-command="close"]').click();
@@ -489,13 +496,14 @@ for (const theme of ['light', 'dark']) {
       await capture('sidebar', '#sidebar');
       if (width > 768) {
         await capture('home', '#topicSetup');
-        const model = page.locator('#topModelSwitcher');
+        const model = page.locator('#effortTrigger');
         const mode = page.locator('#topModeSwitch');
         await expect(model).toBeVisible();
         await expect(mode).toBeVisible();
         const modelBox = await model.boundingBox();
-        const modeBox = await mode.boundingBox();
-        expect(modelBox.x + modelBox.width).toBeLessThanOrEqual(modeBox.x + 1);
+        const composerBox = await page.locator('#composerInputWrap').boundingBox();
+        expect(modelBox.x).toBeGreaterThanOrEqual(composerBox.x);
+        expect(modelBox.x + modelBox.width).toBeLessThanOrEqual(composerBox.x + composerBox.width);
         await model.click();
         const picker = page.locator('.chat-config-pop');
         await expect(picker).toBeVisible();

@@ -4,53 +4,6 @@
  * Menu presentation and motion belong to components/menu.css.
  */
 
-/* One bundled brand face on the hero line and composer text; the same
-   --font-sans stack is what the localization specs assert. */
-@media (min-width: 769px) {
-  :root:not(#_composer-a):not(#_composer-b):not(#_composer-c)
-    .app-shell
-    #topicSetup
-    .topic-title.greeting {
-    font-family: var(--font-sans);
-    min-height: 0;
-    height: auto;
-    max-width: min(100%, 768px);
-    /* Brand typography has one live owner; the old restore pins are retired. */
-    margin: 0 auto 28px;
-    /* R1 restyle: the marketing site sets every heading in Geist medium with
-     slightly tightened tracking; the landing line follows it at 28px. */
-    font-weight: var(--ui-font-weight-normal, 400);
-    line-height: 1.3;
-    letter-spacing: -0.02em;
-  }
-}
-
-/* Greeting stays one line in every locale. The pool strings are short, but
-   long translations or an XL font scale must never wrap the hero line —
-   nowrap + ellipsis is the hard guarantee. No competing rule sets these
-   properties, so plain declarations are enough. */
-@media (min-width: 769px) {
-  :root:not(#_composer-a):not(#_composer-b) .app-shell #topicSetup .topic-title.greeting {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-/* Lift the landing hero off geometric center: the reference composition
-   keeps greeting + capsule in the upper-middle band, not dead center. Extra
-   bottom padding shrinks the flex content box, which moves the centered
-   block up by half the added amount — 200px here puts the pair ~60px higher
-   than the 80px recipe that stood while the landing still carried entries
-   under the composer (raised 2026-11-16, when those entries were removed
-   and the pair alone was left sitting low). */
-@media (min-width: 769px) {
-  :root:not(#_composer-a):not(#_composer-b) .app-shell #topicSetup {
-    padding-top: 0;
-    padding-bottom: calc(200px + var(--ui-safe-bottom) + 4vh);
-  }
-}
-
 /* Composer drafts: FileCard owns document contents; this stylesheet owns
    the scrolling strip, image tiles and the draft-only transition. */
 /* ── Attachment row (reference: chat-demo FileCard / DraftAttachments) ──
@@ -423,6 +376,12 @@
   height: 36px;
   padding-inline-start: var(--ui-space-xs);
 }
-.app-shell .attachment-chips .file-card-content { padding-inline-end: var(--ui-space-xs); }
-.app-shell .attachment-chips .file-card-subcaption { display: none; }
-.app-shell .attachment-chips .file-card-remove { z-index: 1; }
+.app-shell .attachment-chips .file-card-content {
+  padding-inline-end: var(--ui-space-xs);
+}
+.app-shell .attachment-chips .file-card-subcaption {
+  display: none;
+}
+.app-shell .attachment-chips .file-card-remove {
+  z-index: 1;
+}
