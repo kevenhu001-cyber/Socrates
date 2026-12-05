@@ -3,6 +3,7 @@ import { Icon } from '../icons/Icon';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
 import { Button } from '../ui/v3/button';
+import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { effortLabel } from './useChatConfigurationLabels';
@@ -247,7 +248,8 @@ export function PreferencePanel({
       </div>
       {view === 'effort' ? (
         <div className="chat-config-slider-wrap">
-          <input
+          <Input
+            variant="plain"
             className="chat-config-slider"
             data-chat-config-focus="effort"
             type="range"

@@ -230,12 +230,16 @@
 /* The activity is a disclosure inside the answer, not a card or overlay. */
 /* The outer collapse track must reach zero: spacing travels with its content. */
 .rn-turn-activity .activity-inline-body .activity-inline-timeline {
-  padding-block: var(--ui-space-xxs) var(--ui-space-sm);
+  margin-block: var(--ui-space-xs) var(--ui-space-sm);
+  margin-inline-start: var(--ui-space-xs);
+  padding-block: var(--ui-space-xxs);
+  padding-inline-start: var(--ui-space-sm);
+  border-inline-start: 1px solid var(--ui-border-subtle);
 }
 .rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
   animation-play-state: paused;
 }
-:is(.rn-turn-activity, .inline-public-summary) .thinking-step-summary {
+.app-shell .msg-body :is(.rn-turn-activity, .inline-public-summary) .thinking-step-summary {
   margin: 0;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
@@ -421,7 +425,7 @@
   transform: rotate(90deg);
 }
 .activity-inline-timeline {
-  --activity-step-gap: var(--ui-space-sm);
+  --activity-step-gap: var(--ui-space-xs);
   --activity-glyph-size: 20px;
   --activity-step-height: var(--ui-control-sm);
   display: flex;
@@ -438,7 +442,10 @@
 }
 .activity-summary-step,
 .activity-current-step,
-.activity-inline-timeline > :is(.rn-tool-row, .tool-run-group) > .tool-run-trigger {
+.rn-turn-activity
+  .activity-inline-timeline
+  > :is(.rn-tool-row, .tool-run-group)
+  > .tool-run-trigger {
   align-items: start;
   box-sizing: border-box;
   min-height: var(--activity-step-height);
@@ -482,11 +489,11 @@
 .activity-summary-copy {
   display: grid;
   min-width: 0;
-  gap: var(--ui-space-sm);
+  gap: var(--ui-space-xs);
 }
 .activity-summary-title {
   color: var(--ui-text-primary);
-  font-weight: var(--ui-font-weight-regular);
+  font-weight: var(--ui-font-weight-medium);
   overflow-wrap: anywhere;
 }
 .activity-summary-detail {
