@@ -47,19 +47,19 @@
       "dark": {
         "page": {
           "step": "background-200",
-          "value": "#0e0e0e"
+          "value": "#161616"
         },
         "rail": {
           "step": "gray-100",
-          "value": "#1a1a1a"
+          "value": "#1c1c1c"
         },
         "panel": {
           "step": "gray-200",
-          "value": "#1f1f1f"
+          "value": "#232323"
         },
         "elevated": {
           "step": "gray-300",
-          "value": "#292929"
+          "value": "#2d2d2d"
         }
       },
       "light": {

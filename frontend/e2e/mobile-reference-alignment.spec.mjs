@@ -71,7 +71,7 @@ for (const mode of ['dark', 'light']) {
     });
     /* Sampled field tone and a stable 28px corner on the two-row composer. */
     expect(rgbChannels(frameStyle.background)).toEqual(
-      mode === 'dark' ? [33, 33, 33] : [244, 244, 244],
+      mode === 'dark' ? [36, 36, 36] : [244, 244, 244],
     );
     expect(frameStyle.radius).toBe('28px');
     const composerBox = await page.locator('#composerInputWrap').boundingBox();
@@ -111,8 +111,8 @@ for (const mode of ['dark', 'light']) {
             .evaluate((el) => getComputedStyle(el).backgroundColor),
         ),
       )
-      /* 11-26 / 11-29 references: a draft lights the send disc action blue. */
-      .toEqual(mode === 'dark' ? [59, 111, 214] : [61, 102, 192]);
+      /* An actionable draft enables the neutral high-contrast send disc. */
+      .toEqual(mode === 'dark' ? [255, 255, 255] : [0, 0, 0]);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-color-action.png`,
     });

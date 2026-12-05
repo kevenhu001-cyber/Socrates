@@ -176,8 +176,8 @@
 }
 
 [data-mode="dark"] {
-  --ui-canvas: #0e0e0e;
-  --ui-card: #1f1f1f;
+  --ui-canvas: #161616;
+  --ui-card: #232323;
   --ui-fill: rgba(255, 255, 255, 0.06);
   --ui-fill-hover: rgba(255, 255, 255, 0.10);
   --ui-fill-pressed: rgba(255, 255, 255, 0.14);
@@ -192,7 +192,7 @@
   --ui-on-action: #ffffff;
   --ui-copy: #d6d6d6;
   --ui-subtle: #141414;
-  --ui-surface: #1a1a1a;
+  --ui-surface: #1c1c1c;
   --ui-hairline-focus: rgba(255, 255, 255, 0.32);
   --ui-elevation-ring: 0 0 0 1px rgb(255 255 255 / 10%);
   --ui-elevation-raised: 0 0 0 1px rgb(255 255 255 / 8%), 0 1px 2px rgb(0 0 0 / 40%);

@@ -45,7 +45,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
 
   /* shadcn semantic roles. Product and retained HTML controls share these
      values; there is no second palette in the component stylesheet.
-     The dark canvas follows the supplied November reference (#0e0e0e). */
+     The dark canvas uses the Socrates neutral reading palette (#161616). */
   --background: var(--geist-background-200);
   --foreground: var(--geist-gray-1000);
   --card: var(--geist-gray-200);
@@ -88,11 +88,11 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * a surface whose colour is not known in advance.
    * ------------------------------------------------------------------- */
   --geist-background-100: #0a0a0a;
-  --geist-background-200: #0e0e0e;
-  --geist-gray-100: #1a1a1a;
-  --geist-gray-200: #1f1f1f;
-  --geist-gray-300: #292929;
-  --geist-gray-400: #2e2e2e;
+  --geist-background-200: #161616;
+  --geist-gray-100: #1c1c1c;
+  --geist-gray-200: #232323;
+  --geist-gray-300: #2d2d2d;
+  --geist-gray-400: #333333;
   --geist-gray-500: #454545;
   --geist-gray-600: #878787;
   --geist-gray-700: #8f8f8f;
@@ -119,7 +119,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * steps is what keeps the ladder honest — a ladder whose rungs belong to
    * no scale step is four unrelated colours that happen to be close.
    *
-   * The dark canvas is the November reference near-black; rail / panel / elevated stay on the
+   * The dark canvas is a soft charcoal; rail / panel / elevated stay on the
    * gray-100 → gray-300 slice so raised surfaces still read as depth.
    *
    * Interactive tints (control, bubble, selected pill) are named scale
@@ -138,10 +138,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-surface: var(--ui-bg-elevated);
   --ui-bg-overlay: var(--popover);
   --ui-bg-composer: var(--ui-bg-elevated);
-  /* The question box is a field tone, not a ladder rung: #212121 in dark
-     sits just above the rail and below a menu, exactly as the reference
-     measures, so the field reads as an object without a shadow. */
-  --ui-bg-ask: rgb(33 33 33);
+  /* The question box sits just above the panel and below the overlay. */
+  --ui-bg-ask: rgb(36 36 36);
   --ui-bg-control: var(--secondary);
   --ui-bg-hover: var(--accent);
   --ui-bg-selected: var(--ui-bg-control);
@@ -149,8 +147,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
      deliberately not the control fill (which is a card) and never grows a
      shadow. */
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
-  /* 2026-11-30 phone reference: the user bubble is deep navy blue. */
-  --ui-bg-bubble: rgb(24 62 118);
+  /* A neutral reading surface, independent of semantic action colours. */
+  --ui-bg-bubble: rgb(38 38 38);
   --ui-bg-pill-selected: var(--geist-gray-500);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline: the rail's edge is the default border (gray-400), the
@@ -201,8 +199,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   /* The danger tone is a *text* colour, so it has to clear AA on the
      lightest dark rung as well as on the canvas. The old Lobe value
      (rgb(233 83 80)) cleared the near-black page but sat at 4.03:1 on
-     the new elevated rung (#292929); this one clears it on every rung
-     (5.29:1 on the elevated fill, synced with @socrates/theme). */
+     the elevated rung (#2d2d2d); this one clears it on every rung
+     (verified by the theme contrast tests, synced with @socrates/theme). */
   --ui-danger: rgb(248 114 114);
   --ui-success: rgb(74 222 128);
   --ui-thinking-accent: rgb(251 191 36);
@@ -350,8 +348,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-hover: var(--accent);
   --ui-bg-selected: var(--ui-bg-control);
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
-  /* Light-mode counterpart of the navy blue user bubble. */
-  --ui-bg-bubble: rgb(227 237 255);
+  /* Muted paper bubble, with the same neutral reading emphasis. */
+  --ui-bg-bubble: var(--geist-gray-100);
   --ui-bg-pill-selected: var(--geist-gray-300);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline — see the dark-mode note above. */
@@ -529,13 +527,11 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
 }
 
 html[data-theme='socrates'][data-mode='dark'] {
-  /* The selected blue message accent is independent of the neutral surface ramp. */
+  /* Quiet reading surfaces; semantic accents remain available for tools. */
   --muted-foreground: rgb(175 175 175);
-  /* Phone reference fields: the question box and the selected mode segment
-     are one tone (#1b1b1b) between the canvas and the panel rung; the mode
-     track sits a step below it (#131313). Field tones, not ladder rungs. */
-  --ui-bg-field: rgb(27 27 27);
-  --ui-bg-segment: rgb(19 19 19);
+  /* Related fields stay within the neutral ramp. */
+  --ui-bg-field: var(--ui-bg-panel);
+  --ui-bg-segment: var(--ui-bg-rail);
   --ui-text-nav: var(--ui-text-primary);
   --ui-hairline-faint: rgb(255 255 255 / 6%);
   /* Compatibility alias for actionable chrome. */
@@ -544,7 +540,6 @@ html[data-theme='socrates'][data-mode='dark'] {
 }
 
 html[data-theme='socrates'][data-mode='light'] {
-  /* Light-mode counterpart of the reference blue message accent. */
   /* Phone reference fields (light): white question box / selected segment
      on a #f4f4f4 mode track. */
   --ui-bg-field: var(--ui-bg-elevated);

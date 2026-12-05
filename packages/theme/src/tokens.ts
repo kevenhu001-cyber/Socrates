@@ -204,13 +204,13 @@ export const darkPalette: ThemePalette = {
   },
   bg: {
     /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: the reference canvas (#0e0e0e) →
+     * surface ramp: the reference canvas (#161616) →
      * gray-100 → gray-200 → gray-300. */
-    page: '0 0% 5.49%', // #0e0e0e  L1 — reference canvas
-    raised: '0 0% 12.16%', // #1f1f1f  L3 — cards on the canvas
-    overlay: '0 0% 16.08%', // #292929  L4 — floating bars, menus
+    page: '0 0% 8.63%', // #161616  L1 — reference canvas
+    raised: '0 0% 13.73%', // #232323  L3 — cards on the canvas
+    overlay: '0 0% 17.65%', // #2d2d2d  L4 — floating bars, menus
     hover: '0 0% 21.18%', // #363636  selected/hover tint (off-ladder)
-    sunken: '0 0% 5.49%', // #0e0e0e  L1 — inset wells ride the canvas
+    sunken: '0 0% 8.63%', // #161616  L1 — inset wells ride the canvas
   },
   text: {
     primary: '0 0% 92.94%',
@@ -281,5 +281,5 @@ export function getThemePalette(mode: ThemeMode): ThemePalette {
 
 /** Background color used for first paint by each theme mode. */
 export function resolveBackground(mode: ThemeMode): string {
-  return mode === 'light' ? '#ffffff' : '#0e0e0e';
+  return mode === 'light' ? '#ffffff' : '#161616';
 }

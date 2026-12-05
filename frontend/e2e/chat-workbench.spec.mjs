@@ -70,12 +70,12 @@ test('desktop chat workbench keeps shell, transcript and composer in one viewpor
   expect(contract.page).not.toBe('');
   expect(contract.surface).not.toBe('');
   expect(contract.mainBackgroundImage).toBe('none');
-  /* Card-on-canvas shell: the shell paints the surface rung (#1a1a1a) and
+  /* Card-on-canvas shell: the shell paints the surface rung (#1c1c1c) and
      the transcript card is the page rung (pure #000). The sidebar is
      transparent, so the surface shows through; separation is the card's
      8px inset, not a hairline. */
-  expect(contract.pageBackground).toBe('rgb(26, 26, 26)');
-  expect(contract.mainBackground).toBe('rgb(14, 14, 14)');
+  expect(contract.pageBackground).toBe('rgb(28, 28, 28)');
+  expect(contract.mainBackground).toBe('rgb(22, 22, 22)');
   expect(contract.sidebarBackground).toBe('rgba(0, 0, 0, 0)');
   expect(contract.sidebarBorder).toBe('0px');
   expect(contract.topbarHeight).toBe(52);
@@ -114,7 +114,7 @@ test('desktop chat workbench keeps shell, transcript and composer in one viewpor
   expect(messageLayout.userWidth).toBeLessThan(messageLayout.rowWidth);
   expect(Math.abs(messageLayout.userRightGap)).toBeLessThanOrEqual(1);
   expect(messageLayout.userRadius).toBe(20);
-  expect(messageLayout.userBackground).toBe('rgb(24, 62, 118)');
+  expect(messageLayout.userBackground).toBe('rgb(38, 38, 38)');
   expect(messageLayout.assistantBackground).toBe('rgba(0, 0, 0, 0)');
   /* chatgpt.com prose is 16px at the default display step (1.125×); other
      steps scale around it (--app-type-scale, styles/tokens.css). */

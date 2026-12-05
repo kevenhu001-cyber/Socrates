@@ -5,7 +5,7 @@
 //     dark override used to leak into light mode);
 //   - the sidebar identity avatar keeps its teal brand and legible initials;
 //   - the in-session composer keeps a visible outline;
-//   - the enabled send control is blue with a legible white arrow in both modes.
+//   - the enabled send control pairs neutral ink with its contrasting arrow.
 
 import { test, expect } from './_state-fixture.mjs';
 import { WORKBENCH_VIEWPORTS, prepareChatWorkbench } from './_chat-workbench.mjs';
@@ -96,9 +96,7 @@ test('light conversation surface keeps readable brand and action colours', async
      through React; a raw fill followed by an immediate read sees the
      disabled `fill` role instead. */
   await expect(page.locator('#composerPrimaryBtn')).toHaveAttribute('data-ready', 'true');
-  /* 2026-11-26 phone reference: the primary action is the blue action disc
-     (docs/design/chatgpt-canonical-web-2026-11-27.md), not the retired ink
-     disc from the earlier desktop alignment pass. */
+  /* The enabled primary uses the neutral ink contrast pair. */
   await expect
     .poll(async () =>
       parseRgb(
@@ -107,7 +105,7 @@ test('light conversation surface keeps readable brand and action colours', async
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([61, 102, 192]);
+    .toEqual([0, 0, 0]);
 
   const palette = await snapshotPalette(page);
   expect(palette.bubble).not.toBeNull();
@@ -141,7 +139,7 @@ test('light conversation surface keeps readable brand and action colours', async
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([61, 102, 192]);
+  expect(sendBg).toEqual([0, 0, 0]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 
   await page.locator('#composerToolsBtn').click();
@@ -176,7 +174,7 @@ test('dark conversation surface retains the action send control', async ({ page 
           .evaluate((el) => getComputedStyle(el).backgroundColor),
       ),
     )
-    .toEqual([59, 111, 214]);
+    .toEqual([255, 255, 255]);
 
   const palette = await snapshotPalette(page);
   const bubbleBg = parseRgb(palette.bubble.background);
@@ -184,12 +182,11 @@ test('dark conversation surface retains the action send control', async ({ page 
   expect(luminance(bubbleBg)).toBeLessThan(0.2);
   expect(contrast(bubbleFg, bubbleBg)).toBeGreaterThanOrEqual(4.5);
 
-  /* The primary action keeps the action blue in both modes; the mode changes
-     the surrounding surfaces, not the meaning of the send control. */
+  /* The primary action inverts with the surrounding theme. */
   const sendBg = parseRgb(palette.send.background);
   const sendFg = parseRgb(palette.send.color);
   expect(sendBg).not.toBeNull();
-  expect(sendBg).toEqual([59, 111, 214]);
+  expect(sendBg).toEqual([255, 255, 255]);
   expect(contrast(sendFg, sendBg)).toBeGreaterThanOrEqual(3);
 });
 

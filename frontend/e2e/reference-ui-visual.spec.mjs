@@ -175,7 +175,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   expect(mobileGeometry.plus?.width).toBe(36);
   expect(mobileGeometry.send?.width).toBe(36);
   /* The mobile canvas shares the pure-black reference page surface with desktop. */
-  expect(mobileGeometry.background).toBe('rgb(14, 14, 14)');
+  expect(mobileGeometry.background).toBe('rgb(22, 22, 22)');
 
   await page.locator('#composerToolsBtn').click();
   const toolsMenu = page.locator('#composerToolsMenu');

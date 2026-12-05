@@ -357,13 +357,10 @@ export function ComposerControls({
               borderRadius: uiRadius.pill,
               alignItems: 'center',
               justifyContent: 'center',
-              /* 2026-11-26 reference: the primary action is the blue action
-                 disc in both modes — send, stop and the empty-draft voice
-                 affordance share one fill, so the rail has one coloured
-                 control. With nothing to send, the disc falls back to the
-                 neutral fill and a readable ink arrow: a 45%-opacity blue
-                 disc read as an enabled action whose glyph had vanished. */
-              backgroundColor: primaryDisabled ? colors.fill : colors.action,
+              /* A monochrome contrast pair gives the primary action hierarchy
+                 without competing with selected tool accents. The disabled
+                 disc retains a quiet but readable fill. */
+              backgroundColor: primaryDisabled ? colors.fill : colors.ink,
               color: 'inherit',
               cursor: enabled ? 'pointer' : 'default',
               opacity: primaryDisabled
@@ -381,7 +378,7 @@ export function ComposerControls({
               <UiIcon
                 name={stop ? 'stop' : voiceDisc ? 'waveform' : 'arrow-up'}
                 size={voiceDisc ? 20 : 18}
-                color={primaryDisabled ? colors.inkTertiary : colors.onAction}
+                color={primaryDisabled ? colors.inkTertiary : colors.onInk}
               />
             </div>
           </button>

@@ -458,7 +458,7 @@ body .composer-tools-menu {
   }
   .composer-tools-menu .composer-tools-header {
     inset-block-start: calc(-1 * var(--ui-space-sm));
-    background: var(--ui-bg-ask);
+    background: var(--ui-bg-overlay);
   }
   .composer-tools-menu .composer-tools-row-icon {
     display: flex;
@@ -475,19 +475,41 @@ body .composer-tools-menu {
     width: 20px;
     height: 20px;
   }
-  .composer-tools-menu
-    .composer-tools-row-item:is(
-      [data-composer-action='createImage'],
-      [data-composer-action='webSearch'],
-      [data-composer-action='deepResearch']
-    )
-    .composer-tools-row-icon {
-    color: var(--ui-info);
+  /* Media is the most common context action on a phone. Present it as
+     three equal targets; keep advanced workflows as quiet list rows. */
+  .composer-tools-menu .composer-tools-media-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ui-space-xs);
+    margin-bottom: var(--ui-space-sm);
   }
-  .composer-tools-menu
-    .composer-tools-row-item:is([data-composer-action='write'], [data-composer-action='createSite'])
-    .composer-tools-row-icon {
-    color: var(--ui-brand-accent);
+  .composer-tools-menu .composer-tools-media-tile {
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    padding: var(--ui-space-md) var(--ui-space-xs);
+    gap: var(--ui-space-xs);
+    background: var(--ui-bg-panel);
+    border-radius: var(--ui-radius-md);
+    text-align: center;
+  }
+  .composer-tools-menu .composer-tools-media-tile:is(:hover, :active, :focus-visible) {
+    background: var(--ui-bg-control);
+  }
+  .composer-tools-menu .composer-tools-media-tile .composer-tools-row-icon {
+    flex: none;
+  }
+  .composer-tools-menu .composer-tools-media-tile .composer-tools-row-title {
+    max-width: 100%;
+    font-size: var(--ui-font-size-sm);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .composer-tools-menu .composer-tools-main-items .composer-tools-row-subtitle {
+    display: none;
+  }
+  .composer-tools-menu .composer-tools-main-items .composer-tools-row-title {
+    max-width: 100%;
   }
   .composer-tools-menu .composer-tools-row-title {
     /* Give the action name priority over its supplemental description. */

@@ -15,7 +15,7 @@ test('reference home keeps its bottom composer and phone configuration usable', 
   const composer = page.locator('#composerInputWrap');
   const frame = composer.locator('[data-composer-frame]');
   const composerBackground = await frame.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(rgbChannels(composerBackground)).toEqual([33, 33, 33]);
+  expect(rgbChannels(composerBackground)).toEqual([36, 36, 36]);
   const editor = composer.locator('.rich-composer-editor');
   const send = page.locator('#composerPrimaryBtn');
   await expect(send).toBeHidden();
