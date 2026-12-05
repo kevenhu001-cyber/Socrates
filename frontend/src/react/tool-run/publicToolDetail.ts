@@ -1,8 +1,13 @@
 import { toolOutputsOf } from './toolOutputs.ts';
-import type { ToolCallRecord, ToolRunView } from './toolRunModel.types.ts';
+import { publicSourceSites } from './toolRunDetails.ts';
+import type { ToolCallRecord } from './toolRunModel.types.ts';
 
-function imageOutputsOf(call: ToolCallRecord | undefined) {
-  return toolOutputsOf(call).flatMap((output) =>
+/** Public details are built directly from structured result fields. Never
+ * serialize arguments, stdout, raw errors or an unused technical view. */
+export function publicToolDetailOf(call: ToolCallRecord) {
+  const allSites = publicSourceSites(call.results);
+  const sources = allSites.slice(0, 8);
+  const images = toolOutputsOf(call).flatMap((output) =>
     output.kind === 'artifact' && /^image\//i.test(output.mimeType || '')
       ? [
           {
@@ -13,23 +18,11 @@ function imageOutputsOf(call: ToolCallRecord | undefined) {
         ]
       : [],
   );
-}
-
-/** One public projection drives both the disclosure affordance and the body.
- * Internal execution data never creates an empty disclosure. The original
- * execution record remains untouched. */
-export function publicToolDetailOf(view: ToolRunView, call?: ToolCallRecord) {
-  const sections = view.sections.filter(
-    (section) =>
-      (section.kind === 'sources' && section.items.length > 0) ||
-      (section.kind === 'files' && section.paths.length > 0),
-  );
-  const images = imageOutputsOf(call);
   return {
-    sections,
+    sources,
+    siteCount: allSites.length,
     images,
-    entryKey: call?.id || view.id,
-    expandable: Boolean(sections.length || images.length),
+    expandable: Boolean(sources.length || images.length),
   };
 }
 

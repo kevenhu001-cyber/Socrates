@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeSources } from '../src/react/tool-run/toolRunDetails.ts';
+import { publicToolDetailOf } from '../src/react/tool-run/publicToolDetail.ts';
 
 test('the source list drops duplicate entries and strips unsafe URLs', () => {
   const sources = normalizeSources([
@@ -109,21 +110,14 @@ test('source chips keep focused links when the representative page changes', asy
     const render = (url) =>
       root.render(
         React.createElement(ToolRunDetail, {
-          detail: {
-            sections: [
-              {
-                kind: 'sources',
-                title: '',
-                items: normalizeSources([
-                  { title: 'Result', url },
-                  { title: 'Unsafe', url: 'javascript:alert(1)' },
-                ]),
-              },
+          detail: publicToolDetailOf({
+            id: 'search',
+            name: 'web_search',
+            results: [
+              { title: 'Result', url },
+              { title: 'Unsafe', url: 'javascript:alert(1)' },
             ],
-            images: [],
-            expandable: true,
-            entryKey: 'search',
-          },
+          }),
         }),
       );
     await act(() => render('https://example.test/first'));
@@ -131,11 +125,45 @@ test('source chips keep focused links when the representative page changes', asy
     assert.equal(link.target, '_blank');
     assert.equal(link.rel, 'noopener noreferrer');
     assert.equal(document.querySelectorAll('a.tool-source-chip').length, 1);
-    assert.equal(document.querySelector('[aria-disabled=true].tool-source-chip').tagName, 'SPAN');
+    assert.equal(
+      document.querySelectorAll('.tool-source-chip').length,
+      1,
+      'invalid sources are not actionable chips',
+    );
     link.focus();
     await act(() => render('https://example.test/second'));
     assert.equal(document.activeElement, link);
     assert.equal(link.href, 'https://example.test/second');
+  });
+});
+
+test('shared trigger is static without details and accessible when expandable', async () => {
+  await withDom(async ({ root, document, React, act }) => {
+    const { ToolRunTrigger } = await import('../src/react/tool-run/ToolRunTrigger.tsx');
+    let clicks = 0;
+    const render = (expandable) =>
+      root.render(
+        React.createElement(
+          ToolRunTrigger,
+          {
+            testId: 'row',
+            label: 'Search',
+            bodyId: 'detail',
+            open: false,
+            onToggle: expandable ? () => clicks++ : undefined,
+          },
+          'Search',
+        ),
+      );
+    await act(() => render(false));
+    assert.equal(document.querySelector('[data-testid="row"]').tagName, 'DIV');
+    await act(() => render(true));
+    const trigger = document.querySelector('[data-testid="row"]');
+    assert.equal(trigger.tagName, 'BUTTON');
+    assert.equal(trigger.getAttribute('aria-controls'), 'detail');
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    await act(() => trigger.click());
+    assert.equal(clicks, 1);
   });
 });
 

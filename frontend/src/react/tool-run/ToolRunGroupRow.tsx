@@ -5,8 +5,9 @@ import { toolCategory } from '../../render/toolCategory.ts';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { ToolRunRow } from './ToolRunRow';
 import { ToolRunDisclosureBody, useToolRunDisclosure } from './ToolRunDisclosure';
-import { Button } from '../ui/v3/button';
-import { groupViewOf, type ToolCallRecord, type TurnSegment } from './toolRunModel';
+import { ToolRunTrigger } from './ToolRunTrigger';
+import { toolRunGroupLabel } from '../../chat/toolPresentation/toolPresentationModel';
+import type { ToolCallRecord } from './toolRunModel';
 
 interface ToolRunGroupRowProps {
   calls: ReadonlyArray<ToolCallRecord>;
@@ -31,19 +32,7 @@ export function ToolRunGroupRow({ calls, live }: ToolRunGroupRowProps) {
   const categories = new Set(calls.map((call) => toolCategory(call.name)));
   const category = categories.size === 1 ? [...categories][0] : 'mixed';
 
-  const segment: Extract<TurnSegment, { kind: 'group' }> = {
-    kind: 'group',
-    category,
-    calls: [...calls],
-    members: [...calls],
-    running: [],
-    state: 'done',
-  };
-  const view = groupViewOf(segment);
-  const label = view.label;
-  // Group duration is the sum of member durations in the view model. That is
-  // not wall-clock time for parallel calls, so expose only the action count.
-  const meta = view.meta.slice(0, 1);
+  const { text: label, meta = [] } = toolRunGroupLabel([...calls], 'done');
 
   return (
     <div
@@ -53,14 +42,13 @@ export function ToolRunGroupRow({ calls, live }: ToolRunGroupRowProps) {
       data-count={calls.length}
     >
       <WebUiTheme>
-        <Button
-          variant="surface"
-          type="button"
+        <ToolRunTrigger
           className="tool-run-group-trigger"
-          data-testid={`tool-group-${firstCall?.id || 'unknown'}`}
-          aria-expanded={disclosure.open}
-          aria-controls={bodyId}
-          onClick={() => disclosure.setOpen(!disclosure.open)}
+          testId={`tool-group-${firstCall?.id || 'unknown'}`}
+          label={label}
+          bodyId={bodyId}
+          open={disclosure.open}
+          onToggle={() => disclosure.setOpen(!disclosure.open)}
         >
           {category === 'search' ? (
             <Icon name="search" size={16} className="activity-step-glyph" />
@@ -71,10 +59,9 @@ export function ToolRunGroupRow({ calls, live }: ToolRunGroupRowProps) {
               dangerouslySetInnerHTML={{ __html: categoryIcon(category) }}
             />
           )}
-          <span className="tool-run-group-label">{label}</span>
-          {meta.length ? <span className="tool-run-group-meta">{meta.join(' · ')}</span> : null}
-          <Icon name="chevronDown" size={16} className="tool-run-chevron" />
-        </Button>
+          <span className="tool-run-label">{label}</span>
+          {meta.length ? <span className="tool-run-state">{meta.join(' · ')}</span> : null}
+        </ToolRunTrigger>
       </WebUiTheme>
       <ToolRunDisclosureBody id={bodyId} open={disclosure.open}>
         <div className="tool-run-group-body">

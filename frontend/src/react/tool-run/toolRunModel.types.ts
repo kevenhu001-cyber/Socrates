@@ -11,47 +11,6 @@ export interface SourceItem {
   snippet?: string;
 }
 
-/** A block shown when the row is expanded. `fullText` is present only
- * when `text` was truncated for display — it powers the expand/copy
- * affordance so the middle of a long output is no longer unrecoverable. */
-export type DetailSection =
-  | { kind: 'sources'; title: string; items: SourceItem[] }
-  | { kind: 'output'; title: string; text: string; fullText?: string }
-  | { kind: 'error'; title: string; text: string; fullText?: string }
-  | { kind: 'files'; title: string; paths: string[] };
-
-/** A block behind the secondary "Technical details" toggle. */
-export type TechSection =
-  | { kind: 'args'; title: string; text: string }
-  | { kind: 'fact'; title: string; text: string; retryable?: '1' | '0' };
-
-export interface ToolRunView {
-  id: string;
-  name: string;
-  category: string;
-  state: ToolRunState;
-  label: string;
-  mono: boolean;
-  /** Trailing dim facts: result counts, test summary, duration. */
-  meta: string[];
-  /** Hosts this call read, rendered as dim provenance chips. */
-  hosts?: string[];
-  sections: DetailSection[];
-  tech: TechSection[];
-  /** Present when the row is retryable — drives the Retry button. */
-  retry?: { toolId: string; tool: string; query: string; errorCode: string | null };
-  /** Streaming argument text shown inline while running (never in a <details>). */
-  livePreview?: string;
-  /**
-   * Partial stdout/stderr while the call runs. The legacy card had this
-   * (`.agent-tool-stream`) but the compact row never showed it, so a long
-   * sandbox run looked frozen.
-   */
-  liveOutput?: string;
-  /** Distinct file paths touched, for the "Edited N files" summary card. */
-  fileSummary?: { count: number; paths: string[] };
-}
-
 export type TurnSegment =
   | { kind: 'text'; start: number; end: number; text: string }
   | { kind: 'think'; start: number; end: number; text: string }
@@ -135,11 +94,4 @@ export interface ThinkRange {
   start: number;
   end: number;
   text: string;
-}
-
-export interface ToolRunGroupView extends ToolRunView {
-  headerLabel: string;
-  members: ToolRunView[];
-  running: ToolRunView[];
-  showsHeader: boolean;
 }

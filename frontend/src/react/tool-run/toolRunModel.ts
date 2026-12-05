@@ -2,7 +2,7 @@
  * Public facade for the pure tool-run view model.
  *
  * Domain logic lives in focused modules so layout, state, output normalization,
- * row details, aggregation, and legacy HTML compatibility can evolve separately.
+ * source normalization and legacy HTML compatibility can evolve separately.
  */
 export type * from './toolRunModel.types.ts';
 export { attachmentOutputsOf, toolOutputsOf } from './toolOutputs.ts';
@@ -11,21 +11,10 @@ export {
   buildTurnLayout,
   findThinkRanges,
   groupOutputCalls,
-  groupShowsHeader,
   isRowMountableAt,
   isSentenceCompleteAt,
   sortableToolCalls,
   visualizationSpecKey,
 } from './toolRunLayout.ts';
-export {
-  clippedText,
-  detailText,
-  extractCodePreview,
-  groupSources,
-  normalizeSources,
-  rawDetailText,
-  toolRunView,
-  truncateLines,
-} from './toolRunDetails.ts';
-export { groupViewOf, toolRunGroupView } from './toolRunGroupModel.ts';
+export { normalizeSources } from './toolRunDetails.ts';
 export { stripLegacyToolHtml } from './toolRunLegacyHtml.ts';

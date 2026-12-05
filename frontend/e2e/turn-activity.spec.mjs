@@ -190,7 +190,7 @@ test('streaming actions are absent and running tools own the activity surface', 
   await expect(message.getByTestId('turn-activity-label')).toContainText('React Context rendering');
 
   // A later-started parallel call becomes the sole headline; opening Thoughts
-  // shows both running calls live with their spinners and updates in place.
+  // shows both running calls with only the newest animated.
   await page.waitForTimeout(20);
   await page.evaluate(() => {
     const ctl = window.__activityController;
@@ -213,6 +213,11 @@ test('streaming actions are absent and running tools own the activity surface', 
   await expect(thoughtsPanel.locator('.rn-tool-row[data-state="running"]')).toHaveCount(2);
   await expect(
     thoughtsPanel.locator('.rn-tool-row[data-tcid="search"]').getByTestId('thinking-step-spinner'),
+  ).toHaveCount(0);
+  await expect(
+    thoughtsPanel
+      .locator('.rn-tool-row[data-tcid="latest-search"]')
+      .getByTestId('thinking-step-spinner'),
   ).toHaveCount(1);
   await expect(thoughtsPanel.locator('.rn-tool-row[data-tcid="latest-search"]')).toBeVisible();
   await expect(message.locator('.msg-toolbar button')).toHaveCount(0);
@@ -263,8 +268,18 @@ for (const [viewportName, viewport] of Object.entries(WORKBENCH_VIEWPORTS)) {
           role: 'assistant',
           rawText: 'The verified source was enough to answer.',
           toolCalls: [
-            { id: 'ok', name: 'web_search', status: 'completed', input: { query: 'verified source' } },
-            { id: 'failed', name: 'web_search', status: 'error', input: { query: 'additional source' } },
+            {
+              id: 'ok',
+              name: 'web_search',
+              status: 'completed',
+              input: { query: 'verified source' },
+            },
+            {
+              id: 'failed',
+              name: 'web_search',
+              status: 'error',
+              input: { query: 'additional source' },
+            },
           ],
         },
       ],
