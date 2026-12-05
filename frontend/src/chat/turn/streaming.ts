@@ -501,7 +501,6 @@ function createStreamingToolRuntime(
   },
 ) {
   const state = context.state;
-  let segmentBase = 0;
   const onSearchRetry = createSearchRetryHandler();
   const runtime = createToolRuntime({
     stillOwnsSlot: context.stillOwnsSlot,
@@ -514,13 +513,7 @@ function createStreamingToolRuntime(
       state.patchOwnedMessage(patch);
     },
     publishRuntimeEvent: publishReactChatRuntime,
-    onInlineTool: function (entry) {
-      let offset = state.full.length;
-      if (offset < segmentBase) offset = segmentBase;
-      segmentBase = offset;
-      state.inlineToolRows.push({ id: entry.id, name: entry.name, offset: offset });
-      return offset;
-    },
+    getTextOffset: () => state.full.length,
     onToolActivity: function (toolName) {
       const current = context.statusChrome.liveMessage()?._liveStatus;
       if (!current || (current.phase !== 'error' && current.phase !== 'retrying')) {
@@ -561,7 +554,6 @@ function createInitialStreamingState(
     _disposed: false,
     _elapsedTick: null,
     thinkCtl: null,
-    inlineToolRows: [],
     _streamPlayer: null,
     toolRuntime: null!,
     _smooth: false,
@@ -619,7 +611,7 @@ export function addStreamingMessage(opts: StreamingOptions = {}) {
   /* Shared turn state — passed to every helper factory below so the
      extracted modules can read/mutate the same closure-bound values
      the original in-function locals held. Anything the streaming hot
-     path mutates (full, finished, _disposed, thinkCtl, inlineToolRows,
+     path mutates (full, finished, _disposed, thinkCtl,
      _elapsedTick) lives on this object; functions close over it. */
   const state: StreamingState = createInitialStreamingState(shell);
   /* `full` is the ARRIVED text (persistence and tool textOffsets index into it). `visibleLen`

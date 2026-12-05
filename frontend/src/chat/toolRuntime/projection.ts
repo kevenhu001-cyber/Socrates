@@ -115,11 +115,8 @@ function projectToolEntry(entry: ProjectableToolEntry): Projection {
 /**
  * Overlay this runtime's entries onto what the store holds right now.
  *
- * `session/update-message` replaces the message object on every write, and
- * `finishRender`'s textOffset write-back is a second writer to `toolCalls`
- * that does NOT bump `_toolRunRev`. A plain `mine` list would therefore
- * publish a stale projection over it, and the split points that make the
- * inline layout survive a save/reload round-trip would silently vanish.
+ * Session restore can supply call data before or between live commits.
+ * Preserve external rows and fields while projecting only the runtime's draft.
  *
  * Overlay semantics keep this runtime the owner of the tool lifecycle while
  * preserving fields another owner stamped after our last commit. Entries the

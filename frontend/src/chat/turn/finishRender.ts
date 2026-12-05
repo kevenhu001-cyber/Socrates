@@ -1,26 +1,11 @@
-/**
- * chat/turn/finishRender.ts — finish-time metadata and persistence.
- *
- * Ordinary chat keeps its progressive render and saves raw text. Canvas
- * output still builds the HTML required by its editor. Reasoning_content
- * is persisted as `reasoningContent`, the inline-tool textOffset split
- * points are stamped onto `toolCalls[]` from `inlineToolRows`, the canvas
- * template's `outputMode` and `canvasId` are copied onto the entry, and
- * `_streamSettled` + `_toolRunRev` publish completion without replacing prose.
- *
- * Extracted from chat/turn/streaming.ts during the 2026-10 addStreamingMessage
- * split. The tool-call offset writeback, the canvas-mode branch, and the
- * fallback path all keep their original sequencing; the wrap-up that calls
- * this module's result runs in chat/turn/streaming.ts so the post-render
- * wiring (memory / a11y / save / stats / stop-button restore) stays
- * adjacent to the rest of the finish path.
- */
+/** Finalize raw text, canvas metadata and turn state. Tool offsets are
+ * already committed by the tool runtime when each call first arrives. */
 import { settleTurnRuntime } from '@socrates/core/turnRuntime';
 import { dispatchUi, uiStore } from '../../store/index.ts';
 import { buildAssistantHtml } from '../../render/assistantHtml.ts';
 import { stripChatArtifacts } from '../../util/stripChatArtifacts.ts';
 import { readTurnMessage } from './runtimeState.ts';
-import type { TurnRuntimeState, TurnToolCall } from './runtimeState.ts';
+import type { TurnRuntimeState } from './runtimeState.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { getActiveTemplate, type ActiveTemplate } from '../templateSystemPrompt.ts';
 
@@ -38,22 +23,6 @@ function seedCanvasPendingId(template: ActiveTemplate | null): void {
     type: 'ui/set',
     key: '_canvasPendingId',
     value: 'canvas-' + Math.random().toString(36).slice(2, 10),
-  });
-}
-
-function stampToolOffsets(state: TurnRuntimeState): void {
-  const message = readTurnMessage(state.msgIdx);
-  if (!message || !Array.isArray(message.toolCalls)) return;
-  const offsets = new Map<string, number>(state.inlineToolRows.map((row) => [row.id, row.offset]));
-  state.patchOwnedMessage({
-    toolCalls: message.toolCalls.map((call: TurnToolCall) => {
-      const id = call.id;
-      if (id === undefined || !offsets.has(id) || call.textOffset === offsets.get(id)) return call;
-      const updated: TurnToolCall = { ...call, textOffset: offsets.get(id) };
-      if (call._run)
-        Object.defineProperty(updated, '_run', { value: call._run, enumerable: false });
-      return updated;
-    }),
   });
 }
 
@@ -101,7 +70,7 @@ function finalizeOwnedMessage(
 /**
  * Build the finish-time render bound to one turn's state.
  *
- * Reads `state.full`, `state.fullReasoning`, `state.inlineToolRows`,
+ * Reads `state.full`, `state.fullReasoning`,
  * `state.clientId`, `state.msgIdx`, and `state.list`.
  */
 export function createFinishRender(state: TurnRuntimeState): FinishRender {
@@ -111,18 +80,6 @@ export function createFinishRender(state: TurnRuntimeState): FinishRender {
        buildAssistantHtml call so the canvas wrapper inside that
        function reuses the same id. */
     seedCanvasPendingId(template);
-    /* the finalized html carries prose only:
-       react/tool-run splices the rows in from toolCalls[].textOffset,
-       so a second copy baked into `html` would render each row twice.
-       The split points captured at tool time are stamped onto the
-       entries here — that is what makes the layout survive the
-       save/reload round-trip. */
-    try {
-      stampToolOffsets(state);
-    } catch (error) {
-      reportEmptyCatch(error, 'empty catch: chat/turn/finishRender.ts');
-      /* tool offset writeback failed; layout will fall back */
-    }
     // Ordinary chat persists raw text. Its progressive DOM is already painted;
     // building final HTML here repeats all parsing and can register widgets twice.
     const visibleFinal = stripChatArtifacts(state.full)

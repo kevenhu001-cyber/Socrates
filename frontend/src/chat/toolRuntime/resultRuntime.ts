@@ -1,3 +1,4 @@
+import { replayOrphanProgress } from './progress.ts';
 import type { ToolRun } from '../toolRunState.ts';
 import { projectToolResult } from './resultProjection.ts';
 import type { ToolResultInput } from './resultProjection.ts';
@@ -18,35 +19,33 @@ interface ResultToolEntry {
   executionId?: string;
   textOffset?: number;
   _run?: ToolRun;
-  _pendingProgress?: Array<{ id: string; phase: string; elapsedMs?: number; chunk?: string }>;
   _toolResultApplied?: boolean;
 }
 
 interface ResultMessage<TEntry extends ResultToolEntry> {
   toolCalls?: TEntry[];
-}
-
-interface ResultConnection {
-  key: string;
+  _orphanProgress?: Record<
+    string,
+    Array<{ id: string; phase: string; elapsedMs?: number; chunk?: string }>
+  >;
 }
 
 interface ToolResultRuntimeOptions<
   TEntry extends ResultToolEntry,
   TMessage extends ResultMessage<TEntry>,
-  TConnection extends ResultConnection,
 > {
   activeMessage: () => TMessage | null;
-  executionConnections: Map<string, TConnection>;
-  closeConnection: (connection: TConnection) => void;
   findEntry: (message: TMessage | null, id: string) => TEntry | null;
   setPreparing: (entry: TEntry) => void;
   recordRowOffset: (entry: TEntry) => number | null;
   getRun: (entry: TEntry | null) => ToolRun | null;
   isTerminalToolPhase: (phase: string) => boolean;
-  renderProgress: (
-    progress: { id: string; phase: string; elapsedMs?: number; chunk?: string },
-    skipQueuedDrain?: boolean,
-  ) => void;
+  renderProgress: (progress: {
+    id: string;
+    phase: string;
+    elapsedMs?: number;
+    chunk?: string;
+  }) => void;
   setRun: (entry: TEntry, phase: string, patch?: Partial<ToolRun>) => ToolRun | null;
 
   notifyToolRun: (message: TMessage | null) => void;
@@ -56,15 +55,7 @@ interface ToolResultRuntimeOptions<
 export function createToolResultRuntime<
   TEntry extends ResultToolEntry,
   TMessage extends ResultMessage<TEntry>,
-  TConnection extends ResultConnection,
->(options: ToolResultRuntimeOptions<TEntry, TMessage, TConnection>) {
-  function closeResultConnections(toolCallId: string): void {
-    for (const connection of Array.from(options.executionConnections.values())) {
-      if (connection.key.indexOf(String(toolCallId) + ':') === 0)
-        options.closeConnection(connection);
-    }
-  }
-
+>(options: ToolResultRuntimeOptions<TEntry, TMessage>) {
   function ensureEntry(message: TMessage, result: ToolResultInput): TEntry {
     const existing = options.findEntry(message, result.id);
     if (existing) return existing;
@@ -79,27 +70,20 @@ export function createToolResultRuntime<
     if (!Array.isArray(message.toolCalls)) message.toolCalls = [];
     message.toolCalls.push(entry);
     options.setPreparing(entry);
-    /* A late result can arrive after finish()'s offset write-back, so stamp
-       its split point now for history replay. */
+    // A result can precede tool_use; preserve its offset on first observation.
     options.recordRowOffset(entry);
     return entry;
-  }
-
-  function flushPendingProgress(entry: TEntry): void {
-    const queued = entry._pendingProgress?.splice(0) || [];
-    for (const progress of queued) options.renderProgress(progress, true);
   }
 
   function recordToolResult(result: ToolResultInput): void {
     const message = options.activeMessage();
     if (!message || !result || !result.id) return;
-    closeResultConnections(result.id);
     const entry = ensureEntry(message, result);
     const run = options.getRun(entry);
     if (run && options.isTerminalToolPhase(run.phase) && entry._toolResultApplied) return;
 
     if (result.executionId && !entry.executionId) entry.executionId = result.executionId;
-    flushPendingProgress(entry);
+    replayOrphanProgress(message, entry.id, options.renderProgress);
     const projection = projectToolResult(result, entry.name, entry.artifacts);
     options.setRun(entry, projection.runPhase, {
       endedAt: Date.now(),

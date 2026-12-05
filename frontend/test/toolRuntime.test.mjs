@@ -15,22 +15,10 @@ globalThis.CSS = dom.window.CSS;
 
 import { createToolRuntime as createRuntime } from '../src/chat/toolRuntime/index.ts';
 
-function makeBody() {
-  return {
-    querySelector() {
-      return null;
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
-}
-
 test('ToolRuntime coalesces orphan deltas before a tool card exists', () => {
   const message = { toolCalls: [] };
   let scheduled = null;
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
     requestAnimationFrame(callback) {
@@ -38,8 +26,6 @@ test('ToolRuntime coalesces orphan deltas before a tool card exists', () => {
       return 11;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
-    mode: 'detailed',
   });
 
   runtime.recordToolCallDelta({ id: 'early', index: 0, arguments: '{"code":"a"}' });
@@ -53,29 +39,11 @@ test('ToolRuntime coalesces orphan deltas before a tool card exists', () => {
   runtime.dispose();
 });
 
-test('ToolRuntime dispose cancels queued work and closes execution streams', () => {
+test('ToolRuntime dispose cancels queued work and ignores later frames', () => {
   const message = { toolCalls: [{ id: 'code-1', name: 'code_interpreter' }] };
   let cancelledFrame = null;
   let scheduled = null;
-  const sources = [];
-
-  class FakeEventSource {
-    constructor(url) {
-      this.url = url;
-      this.closed = false;
-      this.listeners = {};
-      sources.push(this);
-    }
-    addEventListener(name, callback) {
-      this.listeners[name] = callback;
-    }
-    close() {
-      this.closed = true;
-    }
-  }
-
   const runtime = createToolRuntime({
-    body: makeBody(),
     getMessage: () => message,
     requestAnimationFrame(callback) {
       scheduled = callback;
@@ -84,23 +52,14 @@ test('ToolRuntime dispose cancels queued work and closes execution streams', () 
     cancelAnimationFrame(id) {
       cancelledFrame = id;
     },
-    EventSource: FakeEventSource,
-    useExecutionEventSource: true,
-    mode: 'detailed',
   });
-
   runtime.recordExecutionStart({ id: 'code-1', executionId: 'exec-1' });
-  runtime.recordExecutionStart({ id: 'code-1', executionId: 'exec-1' });
-  assert.equal(sources.length, 1, 'duplicate execution_start must reuse the EventSource');
+  assert.equal(message.toolCalls[0].executionId, 'exec-1');
+  assert.equal(message.toolCalls[0]._run.phase, 'running');
   runtime.recordToolCallDelta({ id: 'code-1', index: 0, arguments: '{}' });
-  assert.equal(sources.length, 1);
-  assert.equal(sources[0].url, '/api/executions/exec-1/stream');
   assert.equal(typeof scheduled, 'function');
-
   runtime.dispose();
-  assert.equal(sources[0].closed, true);
   assert.equal(cancelledFrame, 17);
-
   scheduled = null;
   runtime.recordToolCallDelta({ id: 'late', index: 0, arguments: '{}' });
   assert.equal(scheduled, null);
@@ -110,13 +69,10 @@ test('ToolRuntime treats duplicate tool_use events as idempotent', () => {
   const message = { toolCalls: [] };
   const mounted = [];
   const runtime = createToolRuntime({
-    body: makeBody(),
     getMessage: () => message,
-    onInlineTool(entry, row) {
-      mounted.push({ entry, row });
+    getTextOffset() {
+      mounted.push(true);
     },
-    EventSource: null,
-    mode: 'compact',
   });
 
   runtime.recordToolUse({ id: 'same-call', name: 'web_search', input: { query: 'first' } });
@@ -124,7 +80,6 @@ test('ToolRuntime treats duplicate tool_use events as idempotent', () => {
 
   assert.equal(message.toolCalls.length, 1);
   assert.equal(mounted.length, 1);
-  assert.equal(mounted[0].row, null, 'no DOM row is created — only the split point is recorded');
   assert.deepEqual(message.toolCalls[0].input, { query: 'second' });
   runtime.dispose();
 });
@@ -132,11 +87,8 @@ test('ToolRuntime treats duplicate tool_use events as idempotent', () => {
 test('ToolRuntime drains progress that arrives before tool_use', () => {
   const message = { toolCalls: [] };
   const runtime = createToolRuntime({
-    body: makeBody(),
     getMessage: () => message,
-    onInlineTool() {},
-    EventSource: null,
-    mode: 'compact',
+    getTextOffset() {},
   });
 
   runtime.recordToolProgress({ id: 'late-use', phase: 'running', elapsedMs: 125 });
@@ -149,52 +101,8 @@ test('ToolRuntime drains progress that arrives before tool_use', () => {
   runtime.dispose();
 });
 
-test('ToolRuntime uses the main chat SSE as the default execution channel', () => {
-  const message = { toolCalls: [{ id: 'code-main', name: 'code_interpreter' }] };
-  const sources = [];
-  class FakeEventSource {
-    constructor(url) {
-      this.url = url;
-      sources.push(this);
-    }
-    addEventListener() {}
-    close() {}
-  }
-  const runtime = createToolRuntime({
-    body: makeBody(),
-    getMessage: () => message,
-    EventSource: FakeEventSource,
-    mode: 'detailed',
-  });
-
-  runtime.recordExecutionStart({ id: 'code-main', executionId: 'exec-main' });
-  assert.equal(sources.length, 0, 'secondary execution SSE must be opt-in');
-  runtime.dispose();
-});
-
-test('ToolRuntime does not open a progress stream after a terminal result', () => {
-  const message = { toolCalls: [] };
-  const sources = [];
-  class FakeEventSource {
-    constructor(url) {
-      this.url = url;
-      this.listeners = {};
-      sources.push(this);
-    }
-    addEventListener(name, callback) {
-      this.listeners[name] = callback;
-    }
-    close() {}
-  }
-  const runtime = createToolRuntime({
-    body: makeBody(),
-    getMessage: () => message,
-    onInlineTool() {},
-    EventSource: FakeEventSource,
-    useExecutionEventSource: true,
-    mode: 'compact',
-  });
-
+test('main chat frames cannot reopen or change a terminal result', () => {
+  const { message, runtime } = agentRuntimeHarness();
   runtime.recordToolResult({
     id: 'already-done',
     name: 'code_interpreter',
@@ -203,9 +111,52 @@ test('ToolRuntime does not open a progress stream after a terminal result', () =
     status: 'completed',
     output: 'done',
   });
-  runtime.recordExecutionStart({ id: 'already-done', executionId: 'exec-done' });
+  const settled = message.toolCalls[0];
+  runtime.recordExecutionStart({ id: 'already-done', executionId: 'late' });
+  runtime.recordToolCallDelta({ id: 'already-done', index: 0, arguments: 'late' });
+  assert.strictEqual(message.toolCalls[0], settled);
+  assert.equal(settled.executionId, 'exec-done');
+  assert.equal(settled.output, 'done');
+  runtime.dispose();
+});
 
-  assert.equal(sources.length, 0);
+test('newest cumulative arguments win across pre-use frame boundaries', () => {
+  const message = { toolCalls: [] };
+  let scheduled;
+  const runtime = createToolRuntime({
+    getMessage: () => message,
+    requestAnimationFrame(fn) {
+      scheduled = fn;
+      return 1;
+    },
+    cancelAnimationFrame() {},
+    getTextOffset: () => 42,
+  });
+  runtime.recordToolCallDelta({ id: 'tool', index: 0, arguments: 'old' });
+  scheduled();
+  runtime.recordToolCallDelta({ id: 'tool', index: 0, arguments: 'new' });
+  runtime.recordToolUse({ id: 'tool', name: 'web_search', input: { query: 'q' } });
+  assert.equal(message.toolCalls[0].argumentsText, 'new');
+  assert.deepEqual(message.toolCalls[0].input, { query: 'q' });
+  assert.equal(message.toolCalls[0].textOffset, 42);
+  runtime.dispose();
+});
+
+test('result-first delivery replays early progress without restarting activity', () => {
+  const message = { toolCalls: [] };
+  let activity = 0;
+  const runtime = createToolRuntime({
+    getMessage: () => message,
+    getTextOffset: () => 7,
+    onToolActivity: () => activity++,
+  });
+  runtime.recordToolProgress({ id: 'early', phase: 'stdout', chunk: 'prior' });
+  runtime.recordToolResult({ id: 'early', name: 'code_interpreter', ok: true, output: 'done' });
+  runtime.recordToolUse({ id: 'early', name: 'code_interpreter', input: { code: 'x' } });
+  assert.equal(message.toolCalls[0]._liveOutput, 'prior');
+  assert.equal(message.toolCalls[0].textOffset, 7);
+  assert.equal(message.toolCalls[0]._run.phase, 'succeeded');
+  assert.equal(activity, 0);
   runtime.dispose();
 });
 
@@ -227,11 +178,10 @@ test('ToolRuntime records rows on the data instead of mounting DOM', () => {
   let scheduled = null;
   const mounted = [];
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
-    onInlineTool(entry, row) {
-      mounted.push({ entry, row });
+    getTextOffset() {
+      mounted.push(true);
       return 42;
     },
     requestAnimationFrame(callback) {
@@ -239,8 +189,6 @@ test('ToolRuntime records rows on the data instead of mounting DOM', () => {
       return 19;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
-    mode: 'compact',
   });
 
   // Deltas schedule the rAF flush; recordToolUse drains the buffer into
@@ -255,15 +203,12 @@ test('ToolRuntime records rows on the data instead of mounting DOM', () => {
 
   // recordToolUse pushes the entry onto the message, drains the buffered
   // delta into the entry, and records the split point. No DOM anywhere.
-  const out = runtime.recordToolUse({ id: 'no-card', name: 'web_search', input: { query: 'q' } });
-  assert.equal(out, null);
+  runtime.recordToolUse({ id: 'no-card', name: 'web_search', input: { query: 'q' } });
   assert.equal(message.toolCalls.length, 1);
   assert.equal(message.toolCalls[0].name, 'web_search');
-  assert.equal(message.toolCalls[0].input.__raw, '{"code":"x"}');
+  assert.deepEqual(message.toolCalls[0].input, { query: 'q' });
   assert.equal(message.toolCalls[0].textOffset, 42, 'offset stamped at mount time');
   assert.equal(mounted.length, 1);
-  assert.equal(mounted[0].entry.id, 'no-card');
-  assert.equal(mounted[0].row, null, 'the host is asked for the split point only');
 
   // The buffered delta was drained by recordToolUse, so the scheduled
   // flush finds nothing and stays a no-op.
@@ -278,10 +223,8 @@ test('ToolRuntime exposes whether any tool is still active', () => {
     toolCalls: [{ id: 'running', name: 'code_interpreter', output: null, isError: false }],
   };
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
-    EventSource: null,
   });
 
   assert.equal(runtime.hasActiveTools(), true);
@@ -301,15 +244,12 @@ test('ToolRuntime ignores the retired live single-card slot and persists every c
   const offsets = [10, 20, 30];
   let next = 0;
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
     liveSingleCardSlot: {},
-    onInlineTool() {
+    getTextOffset() {
       return offsets[next++];
     },
-    EventSource: null,
-    mode: 'compact',
   });
 
   runtime.recordToolUse({ id: 'A', name: 'web_search', input: { q: 1 } });
@@ -331,14 +271,11 @@ test('ToolRuntime ignores the retired live single-card slot and persists every c
 test('ToolRuntime consecutive same-category calls are independent entries', () => {
   const message = { toolCalls: [] };
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
-    onInlineTool() {
+    getTextOffset() {
       return 0;
     },
-    EventSource: null,
-    mode: 'compact',
   });
 
   runtime.recordToolUse({ id: 'g1', name: 'web_search', input: { query: 'a' } });
@@ -351,7 +288,6 @@ test('ToolRuntime consecutive same-category calls are independent entries', () =
     undefined,
     'no merge metadata leaks onto the data',
   );
-  runtime.noteTextDelta();
   runtime.recordToolUse({ id: 'g4', name: 'web_search' });
   assert.equal(message.toolCalls.length, 4);
   runtime.dispose();
@@ -360,14 +296,11 @@ test('ToolRuntime consecutive same-category calls are independent entries', () =
 test('ToolRuntime settles each entry independently on terminal results', () => {
   const message = { toolCalls: [] };
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
-    onInlineTool() {
+    getTextOffset() {
       return 7;
     },
-    EventSource: null,
-    mode: 'compact',
   });
 
   runtime.recordToolUse({ id: 's1', name: 'web_search', input: { query: 'a' } });
@@ -393,14 +326,11 @@ test('ToolRuntime settles each entry independently on terminal results', () => {
 test('ToolRuntime cancel marks every open run cancelled on the data', () => {
   const message = { toolCalls: [] };
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
-    onInlineTool() {
+    getTextOffset() {
       return 0;
     },
-    EventSource: null,
-    mode: 'compact',
   });
 
   runtime.recordToolUse({ id: 'c1', name: 'web_search' });
@@ -417,7 +347,6 @@ test('ToolRuntime cancel marks every open run cancelled on the data', () => {
 function agentRuntimeHarness() {
   const message = { toolCalls: [] };
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
     requestAnimationFrame(callback) {
@@ -425,9 +354,7 @@ function agentRuntimeHarness() {
       return 1;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
-    mode: 'compact',
-    onInlineTool() {
+    getTextOffset() {
       return 0;
     },
   });
@@ -545,18 +472,15 @@ function publishHarness(offset) {
   };
   let scheduled = null;
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
     publishRuntimeEvent: (event) => events.push(event),
-    onInlineTool: () => offset,
+    getTextOffset: () => offset,
     requestAnimationFrame(callback) {
       scheduled = callback;
       return 3;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
-    mode: 'compact',
   });
   return { message, events, runtime, flush: () => scheduled && scheduled() };
 }

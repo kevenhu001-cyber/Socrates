@@ -16,7 +16,6 @@ interface ProgressEntry {
   _progressPhase?: string;
   _liveBuffer?: LiveOutputBufferHandle;
   _liveOutput?: string;
-  _pendingProgress?: ToolProgress[];
   _toolResultApplied?: boolean;
 }
 
@@ -44,12 +43,16 @@ function appendLiveOutput(entry: ProgressEntry, progress: ToolProgress): void {
   entry._liveOutput = renderLivePreview(buffer.preview());
 }
 
-function flushPendingProgress<TEntry extends ProgressEntry>(
-  entry: TEntry,
-  renderProgress: (progress: ToolProgress, skipQueuedDrain?: boolean) => void,
+/** Replay early progress once, whether tool_use or a result creates the call. */
+export function replayOrphanProgress(
+  message: { _orphanProgress?: Record<string, ToolProgress[]> },
+  id: string,
+  renderProgress: (progress: ToolProgress) => void,
 ): void {
-  const queued = entry._pendingProgress?.splice(0) || [];
-  for (const progress of queued) renderProgress(progress, true);
+  const queued = message._orphanProgress?.[id];
+  if (!queued) return;
+  delete message._orphanProgress![id];
+  for (const progress of queued) renderProgress(progress);
 }
 
 /** Keep per-tool progress, bounded output and pre-tool buffering in sync. */
@@ -57,7 +60,7 @@ export function createProgressRuntime<
   TEntry extends ProgressEntry,
   TMessage extends ProgressMessage<TEntry>,
 >(options: ProgressRuntimeOptions<TEntry, TMessage>) {
-  function renderProgress(progress: ToolProgress, skipQueuedDrain = false): void {
+  function renderProgress(progress: ToolProgress): void {
     const message = options.activeMessage();
     if (!message || !progress || !progress.id) return;
     const entry = options.findEntry(message, progress.id);
@@ -71,7 +74,6 @@ export function createProgressRuntime<
     options.setRun(entry, phaseFromProgress(progress), { elapsedMs: progress.elapsedMs || 0 });
     appendLiveOutput(entry, progress);
     options.notifyToolRun(message, true);
-    if (!skipQueuedDrain) flushPendingProgress(entry, renderProgress);
   }
 
   return { renderProgress };

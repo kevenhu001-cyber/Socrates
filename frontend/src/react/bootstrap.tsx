@@ -5,8 +5,6 @@ import {
   type MountRegistryOptions,
 } from './lib/boot/registry';
 import { mountRegistryList } from './lib/boot/specs';
-import { mountAssistantTurn, releaseAssistantTurns } from './tool-run/mountTurn';
-import { registerAssistantTurnRenderer } from '../ui/assistantTurnRenderer.ts';
 import { registerSlashPaletteView } from './slash/slashPaletteHost';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';
 import { mountBasicComposer } from './ui/composerRecovery';
@@ -80,7 +78,6 @@ const mountOptions: MountRegistryOptions = {
 };
 
 export function bootstrapReactCompatibilityRuntime(): void {
-  registerAssistantTurnRenderer({ mount: mountAssistantTurn, releaseAll: releaseAssistantTurns });
   /* The slash palette's shell, state and keyboard handling stay in
      `chat/templateSlash.ts`; this installs the view it publishes to. */
   registerSlashPaletteView();

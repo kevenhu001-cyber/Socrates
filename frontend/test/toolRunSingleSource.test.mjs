@@ -12,21 +12,9 @@ globalThis.CSS = dom.window.CSS;
 const { createToolRuntime: createRuntime } = await import('../src/chat/toolRuntime/index.ts');
 const { toolRunLabel } = await import('../src/chat/toolPresentation/toolPresentationModel.ts');
 
-function makeBody() {
-  return {
-    querySelector() {
-      return null;
-    },
-    querySelectorAll() {
-      return [];
-    },
-  };
-}
-
 function makeRuntime(message) {
   let scheduled = null;
   const runtime = createToolRuntime({
-    body: makeBody(),
     stillOwnsSlot: () => true,
     getMessage: () => message,
     requestAnimationFrame(callback) {
@@ -34,8 +22,6 @@ function makeRuntime(message) {
       return 1;
     },
     cancelAnimationFrame() {},
-    EventSource: null,
-    mode: 'detailed',
   });
   return {
     runtime,

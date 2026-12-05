@@ -63,6 +63,7 @@ content.innerHTML = html;
 
 | 日期 | 范围 | 指标变化 |
 |---|---|---|
+| 2026-12-05 | **聊天工具运行时单路径**：删除未启用的执行 SSE 分支、无生产调用者的独立分享 turn renderer 及其 boot 注册；工具位置由首次观察事件写入，删除 finish-time offset ledger；迟到帧不得修改终态 | 两个退役模块删除；五项双栈债务、orphan、state-ownership、chat-layering 仍为 0 |
 | 2026-12-05 | **设置与聊天配置归属收敛**：删除两套 UI bridge、仅转发的 barrel 与设置组包装层；移除只控制展开而不改变实际模型的外部 API 开关；浮层直接读取 provider、推理与速度偏好所有者；工具批次校验与逐轮能力计划从流式循环独立 | 五项双栈债务仍为 0；orphan/state-ownership 仍为 0/0；93 个 data attribute 选择器均有生产者 |
 | 2026-12-01 | **DOM 查找清零**：135 处 `getElementById` 统一改为 `ui/shellHosts.ts` 的 `shellHost()`（支持传入 Document / AuthRoot，按宿主缓存并复用已连接节点）；守卫新增 `dom-lookup: host-owner` 边界，唯一解析行标记后不计入基线 | `domLookups` 136 → 0（1 处 host-owner 边界） |
 | 2026-12-01 | **CSS 债务清零**：`themes.css` 作为调色板与 shadcn 桥接所有者从 hex / shadcnVarReads 指标排除；其余 276 处 shadcn 读取迁移到 `--ui-*`（新增 `--ui-bg-muted`）；9 处字面字号改字阶 token；守卫修正叠加 ID 误报（逗号选择器独立判断、忽略属性选择器值里的 `#`） | `hexColor` 31 → 0，`shadcnVarReads` 346 → 0，`stackedId` 2 → 0，`literalFontSize` 9 → 0，`idSelector` 74 → 59 |

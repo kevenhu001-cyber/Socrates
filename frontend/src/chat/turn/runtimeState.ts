@@ -31,7 +31,7 @@ export interface LiveStatus {
   toolName?: string;
 }
 
-/** One entry of `message.toolCalls[]`, including the finish-time split point. */
+/** One entry of `message.toolCalls[]`, including the persisted split point. */
 export interface TurnToolCall {
   id?: string;
   textOffset?: number;
@@ -61,13 +61,6 @@ export interface ThinkCtl {
   setLabel?: (text: string, state?: string) => void;
 }
 
-/** `{id,name,offset}` ledger entry stamped onto `toolCalls[].textOffset`. */
-export interface InlineToolRow {
-  id: string;
-  name?: string;
-  offset: number;
-}
-
 export interface TurnRuntimeState {
   /* identity / scroll host, set once */
   list: HTMLElement;
@@ -83,7 +76,6 @@ export interface TurnRuntimeState {
   _disposed: boolean;
   _elapsedTick: ReturnType<typeof setInterval> | null;
   thinkCtl: ThinkCtl | null;
-  inlineToolRows: InlineToolRow[];
   _streamPlayer: StreamPlayer | null;
   _smooth: boolean;
 

@@ -1,3 +1,4 @@
+import { replayOrphanProgress } from './progress.ts';
 import type { ToolRun } from '../toolRunState.ts';
 
 interface ToolUseInput {
@@ -34,7 +35,6 @@ interface ToolUseEntry {
   argumentsText?: string;
   _run?: ToolRun;
   _pendingDeltas?: ToolCallDelta[];
-  _pendingProgress?: ToolProgress[];
   _toolResultApplied?: boolean;
 }
 
@@ -52,18 +52,11 @@ interface ToolUseRuntimeOptions<
   findEntry: (message: TMessage | null, id: string) => TEntry | null;
   onToolActivity: (toolName?: string) => void;
   copyToolData: <T>(value: T) => T;
-  getRun: (entry: TEntry | null) => ToolRun | null;
-  isTerminalToolPhase: (phase: string) => boolean;
   setPreparing: (entry: TEntry) => void;
   pendingDeltas: ToolCallDelta[];
-  pushPending: (
-    entry: TEntry,
-    key: '_pendingDeltas' | '_pendingProgress',
-    value: ToolCallDelta | ToolProgress,
-  ) => void;
+  pushPending: (entry: TEntry, value: ToolCallDelta) => void;
   recordRowOffset: (entry: TEntry) => number | null;
-  renderProgress: (progress: ToolProgress, skipQueuedDrain?: boolean) => void;
-  connectExecution: (executionId: string, toolCallId: string) => void;
+  renderProgress: (progress: ToolProgress) => void;
 
   notifyToolRun: (message: TMessage | null) => void;
 }
@@ -76,13 +69,7 @@ function updateExistingEntry<TEntry extends ToolUseEntry, TMessage extends ToolU
 ): void {
   entry.name = String(call.name || entry.name);
   if (call.input != null) entry.input = options.copyToolData(call.input);
-  if (call.executionId) {
-    entry.executionId = call.executionId;
-    const run = options.getRun(entry);
-    if (!run || !options.isTerminalToolPhase(run.phase)) {
-      options.connectExecution(call.executionId, entry.id);
-    }
-  }
+  if (call.executionId && !entry.executionId) entry.executionId = call.executionId;
 
   options.notifyToolRun(message);
 }
@@ -106,18 +93,11 @@ function drainPreUseDeltas<TEntry extends ToolUseEntry>(
   if (!pendingDeltas.length) return;
   const kept: ToolCallDelta[] = [];
   for (const delta of pendingDeltas) {
-    if (delta && delta.id === entry.id) pushPending(entry, '_pendingDeltas', delta);
+    if (delta && delta.id === entry.id) pushPending(entry, delta);
     else kept.push(delta);
   }
   pendingDeltas.length = 0;
   pendingDeltas.push(...kept);
-  const queued = entry._pendingDeltas || [];
-  const latest = queued[queued.length - 1];
-  if (latest && latest.arguments) {
-    if (!entry.input || typeof entry.input !== 'object') entry.input = {};
-    const input = entry.input as Record<string, unknown>;
-    if (!input.__raw) input.__raw = latest.arguments;
-  }
 }
 
 function replayPendingDeltas<TEntry extends ToolUseEntry, TMessage extends ToolUseMessage<TEntry>>(
@@ -128,24 +108,14 @@ function replayPendingDeltas<TEntry extends ToolUseEntry, TMessage extends ToolU
   const orphaned = message._orphanDeltas?.[entry.id];
   if (orphaned) delete message._orphanDeltas![entry.id];
   if (Array.isArray(orphaned)) {
-    for (const delta of orphaned) options.pushPending(entry, '_pendingDeltas', delta);
+    for (const delta of orphaned) options.pushPending(entry, delta);
   }
+  drainPreUseDeltas(options.pendingDeltas, entry, options.pushPending);
   const queued = entry._pendingDeltas;
   if (!queued || !queued.length) return;
   for (const delta of queued.splice(0)) {
     if (delta.arguments) entry.argumentsText = delta.arguments;
   }
-  options.notifyToolRun(message);
-}
-
-function replayPendingProgress<
-  TEntry extends ToolUseEntry,
-  TMessage extends ToolUseMessage<TEntry>,
->(options: ToolUseRuntimeOptions<TEntry, TMessage>, message: TMessage, entry: TEntry): void {
-  const queued = entry._pendingProgress?.splice(0) || [];
-  const orphaned = message._orphanProgress?.[entry.id];
-  if (orphaned) delete message._orphanProgress![entry.id];
-  for (const progress of [...queued, ...(orphaned || [])]) options.renderProgress(progress, true);
 }
 
 /** Record a tool_use once and replay any data frames that arrived before it. */
@@ -153,35 +123,33 @@ export function createToolUseRuntime<
   TEntry extends ToolUseEntry,
   TMessage extends ToolUseMessage<TEntry>,
 >(options: ToolUseRuntimeOptions<TEntry, TMessage>) {
-  function recordToolUse(call: ToolUseInput): null {
-    if (!call || !call.name || !options.activeMessage()) return null;
-    /* Activity can replace the immutable message, so always re-read it. */
-    options.onToolActivity(call.name);
-    const message = options.activeMessage();
-    if (!message) return null;
+  function recordToolUse(call: ToolUseInput): void {
+    let message = options.activeMessage();
+    if (!call || !call.name || !message) return;
     const id = String(call.id || 'tc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+    if (!options.findEntry(message, id)?._toolResultApplied) {
+      options.onToolActivity(call.name);
+      message = options.activeMessage();
+      if (!message) return;
+    }
     const existing = options.findEntry(message, id);
     if (existing) {
       updateExistingEntry(options, message, existing, call);
-      return null;
+      return;
     }
 
     const entry = createEntry<TEntry>(call, id);
     if (call.input != null) entry.input = options.copyToolData(call.input);
     options.setPreparing(entry);
-    drainPreUseDeltas(options.pendingDeltas, entry, options.pushPending);
     if (!Array.isArray(message.toolCalls)) message.toolCalls = [];
     message.toolCalls.push(entry);
     options.recordRowOffset(entry);
     replayPendingDeltas(options, message, entry);
-    replayPendingProgress(options, message, entry);
-    if (call.name === 'code_interpreter' && call.executionId) {
-      entry.executionId = call.executionId;
-      options.connectExecution(call.executionId, entry.id);
-    }
+    replayOrphanProgress(message, entry.id, options.renderProgress);
+    if (call.executionId) entry.executionId = call.executionId;
 
     options.notifyToolRun(message);
-    return null;
+    return;
   }
 
   return { recordToolUse };
