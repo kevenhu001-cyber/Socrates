@@ -181,7 +181,7 @@ const REFERENCE_SURFACES = {
       'gray-100': '#1c1c1c',
       'gray-200': '#232323',
       'gray-300': '#2d2d2d',
-      'gray-400': '#333333',
+      'gray-400': '#303030',
     };
     return { ...entry, value: readingRamp[entry.step] ?? entry.value };
   }),

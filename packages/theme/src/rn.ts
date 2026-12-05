@@ -147,12 +147,12 @@ const darkSurfaces: UiSurfaceHex = {
   composer: '#2d2d2d',
   composerBorder: '#2e2e2e',
   composerBorderCompact: '#2e2e2e',
-  control: '#333333',
-  controlCompact: '#333333',
+  control: '#303030',
+  controlCompact: '#303030',
   surface: '#2d2d2d',
   hoverGhost: 'rgba(255, 255, 255, 0.06)',
   chip: 'rgba(255, 255, 255, 0.06)',
-  avatar: '#333333',
+  avatar: '#303030',
   placeholder: '#999999',
 };
 
