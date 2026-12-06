@@ -1871,3 +1871,13 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   margin-inline: 0;
   padding: 0 0 6px;
 }
+
+/* Identity is a secondary cue; the row retains its distinct selected surface
+   and aria-current. No custom palette is applied to provider or file icons. */
+@media (forced-colors: none) {
+  html[data-theme='socrates']
+    .app-shell .sidebar-nav .sidebar-nav-btn[aria-current='page']
+    > [data-part='nav-glyph'] svg {
+    stroke: var(--ui-identity-mark);
+  }
+}

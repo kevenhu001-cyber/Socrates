@@ -58,7 +58,11 @@ function CreationHeader({
           title={text.sites}
           description={text.sitesDesc}
           actions={
-            <Button className="creation-sites-new ui-page-primary-action" onClick={onNew}>
+            <Button
+              className="creation-sites-new ui-page-primary-action"
+              aria-label={text.createSite}
+              onClick={onNew}
+            >
               <Icon name="plus" size={18} />
               <span>{text.createSite}</span>
             </Button>
@@ -94,7 +98,7 @@ function CreationHeader({
         title={text[name]}
         description={name === 'images' ? text.imagesDesc : text.assistantsDesc}
         actions={
-          <Button className="ui-page-primary-action" onClick={onNew}>
+          <Button className="ui-page-primary-action" aria-label={createLabel} onClick={onNew}>
             <Icon name="plus" size={18} />
             <span>{createLabel}</span>
           </Button>
@@ -133,7 +137,14 @@ function CreationEmpty({ name, searching }: Readonly<{ name: CreationName; searc
     );
   }
   const description = name === 'sites' && !searching ? text.siteBannerBody : undefined;
-  return <PageEmptyState className="creation-empty" title={message} description={description} />;
+  return (
+    <PageEmptyState
+      className="creation-empty"
+      title={message}
+      description={description}
+      icon={searching ? undefined : name === 'assistants' ? 'chromeSparkle' : 'chromePanel'}
+    />
+  );
 }
 
 function assistantDescription(item: CreationItem) {

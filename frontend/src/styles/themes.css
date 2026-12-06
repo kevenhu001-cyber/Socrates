@@ -558,6 +558,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
 }
 
 html[data-theme='socrates'][data-mode='dark'] {
+  /* Bookmark gold, derived from Socrates' mark. Never paint body text or focus with it. */
+  --ui-identity-mark: #e1b96a;
   /* Quiet, contrast-safe keyboard focus. Action colors stay on icons and buttons. */
   --ring: var(--geist-gray-800);
   --ui-composer-tools-mobile-bg: #212121;
@@ -575,6 +577,7 @@ html[data-theme='socrates'][data-mode='dark'] {
 }
 
 html[data-theme='socrates'][data-mode='light'] {
+  --ui-identity-mark: #775719;
   --ring: var(--geist-gray-800);
   /* Phone reference fields (light): white question box / selected segment
      on a #f4f4f4 mode track. */

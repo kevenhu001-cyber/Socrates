@@ -92,6 +92,7 @@ function ProjectsView({
   if (!hasProjects) {
     body = (
       <PageEmptyState
+        icon="chromeFolder"
         title={i18n('projects.empty', 'No projects yet')}
         description={i18n(
           'projects.directoryDesc',

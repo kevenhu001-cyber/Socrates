@@ -79,7 +79,10 @@ export function ProfilePreferencesSection({
           name="profileInstResponse"
           className="profile-instructions-area"
           maxLength={4000}
-          placeholder="e.g. Reply in concise bullet points. Cite sources inline as [1], [2]. Avoid hedging language."
+          placeholder={profileText(
+            'profile.responsePlaceholder',
+            'For example: use short bullet points and cite sources in the answer.',
+          )}
           defaultValue={snapshot.instResponse}
           onInput={handleInstChange}
         />
@@ -91,7 +94,10 @@ export function ProfilePreferencesSection({
           name="profileInstAbout"
           className="profile-instructions-area"
           maxLength={4000}
-          placeholder="e.g. I'm a backend engineer working on a payments product. I'm allergic to puns."
+          placeholder={profileText(
+            'profile.aboutPlaceholder',
+            'For example: I’m a university student interested in energy systems.',
+          )}
           defaultValue={snapshot.instAbout}
           onInput={handleInstChange}
         />

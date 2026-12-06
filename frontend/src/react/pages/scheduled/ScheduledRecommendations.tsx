@@ -1,4 +1,5 @@
-import { Button as UiButton } from '../../ui/Button';
+import { GroupCard } from '../../ui/page/GroupCard';
+import { GroupRow } from '../../ui/page/GroupRow';
 import { ArrowUpRight, Bot, Inbox, Laptop, Search, Sun } from 'lucide-react';
 import { scheduledText } from './scheduled.copy';
 
@@ -62,25 +63,23 @@ export function ScheduledRecommendations({
           <h2>{scheduledText('scheduled.pickOne', 'Start with a template')}</h2>
         </div>
       ) : null}
-      <div className="scheduled-recommendations">
+      <GroupCard className="scheduled-recommendations">
         {RECOMMENDATIONS.map(
           ({ Icon, titleKey, titleFallback, descriptionKey, descriptionFallback, prompt }) => (
-            <UiButton
-              type="button"
+            <GroupRow
               className="scheduled-recommendation"
               key={titleKey}
+              leading={<Icon size={18} aria-hidden="true" />}
+              title={scheduledText(titleKey, titleFallback)}
+              description={scheduledText(descriptionKey, descriptionFallback)}
+              trailing={
+                <ArrowUpRight size={16} className="ui-group-row-chevron" aria-hidden="true" />
+              }
               onClick={() => onSelect(scheduledText(`${titleKey}Prompt`, prompt))}
-            >
-              <Icon className="scheduled-recommendation-icon" aria-hidden="true" />
-              <span className="scheduled-recommendation-copy">
-                <strong>{scheduledText(titleKey, titleFallback)}</strong>
-                <small>{scheduledText(descriptionKey, descriptionFallback)}</small>
-              </span>
-              <ArrowUpRight className="scheduled-recommendation-arrow" aria-hidden="true" />
-            </UiButton>
+            />
           ),
         )}
-      </div>
+      </GroupCard>
     </>
   );
 }
