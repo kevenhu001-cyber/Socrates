@@ -17,7 +17,6 @@ import { isUuid } from '../../lib/validate.js';
 export const CHAT_TURN_STATUSES = [
   'queued',
   'running',
-  'awaiting_approval',
   'completed',
   'failed',
   'interrupted',

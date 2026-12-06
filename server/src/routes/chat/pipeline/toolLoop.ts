@@ -619,7 +619,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           status: execution?.status,
           errorCode: execution?.errorCode,
           isError: execution
-            ? execution.status !== 'completed' && execution.status !== 'awaiting_approval'
+            ? execution.status !== 'completed'
             : !prepCall.registryEntry || prepCall.rejection != null,
         });
       }

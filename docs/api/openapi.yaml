@@ -1185,7 +1185,13 @@ paths:
     patch:
       tags: [messages]
       operationId: editMessage
-      summary: Edit the content of a user message (and optionally regenerate the assistant reply)
+      summary: Edit a user message and optionally rewind the conversation
+      description: |
+        Persists the edit only. Regenerating an answer is a chat turn and belongs
+        to `POST /api/chat/stream`, so the reply gets the tool loop, the
+        context-window budget and durable-turn recovery. Clients edit or
+        regenerate by passing `discardFollowing` and then replaying the turn
+        through that endpoint.
       requestBody:
         required: true
         content:
@@ -1195,13 +1201,25 @@ paths:
               required: [content]
               properties:
                 content: { type: string, minLength: 1, maxLength: 32000 }
-                regenerate: { type: boolean, default: false, description: If true, also delete the assistant message that followed and trigger a new stream. }
+                discardFollowing:
+                  type: boolean
+                  default: false
+                  description: Delete every message after this one, across all roles, so the replayed turn does not read a stale tail.
+                attachments:
+                  type: array
+                  maxItems: 20
+                  items: { type: object }
+                  description: Replaces the stored attachment array when present; omit to keep the existing attachments.
       responses:
         '200':
-          description: Updated message
+          description: The edit was persisted
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Message' }
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -4686,7 +4704,7 @@ components:
         id: { type: string, format: uuid }
         sessionId: { type: [string, 'null'], format: uuid }
         clientTurnId: { type: string }
-        status: { type: string, enum: [queued, running, awaiting_approval, completed, failed, interrupted] }
+        status: { type: string, enum: [queued, running, completed, failed, interrupted] }
         generation: { type: integer }
         model: { type: [string, 'null'] }
         fullText: { type: [string, 'null'] }

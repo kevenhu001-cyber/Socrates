@@ -1,21 +1,14 @@
 import { Router } from 'express';
-import type { Request, Response, NextFunction } from 'express';
-import { eq, and, asc, gte, sql } from 'drizzle-orm';
+import { eq, and, asc } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
-import { messages, feedback, sessions, usageEvents } from '../../db/schema/index.js';
+import { messages, feedback, sessions } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
-import { chatLimiter, writeLimiter } from '../../middleware/rateLimit.js';
-import { NotFound, BadRequest, TooManyRequests } from '../../lib/errors.js';
-import { getBeagleQuota } from '../../lib/tiers.js';
+import { writeLimiter } from '../../middleware/rateLimit.js';
+import { NotFound, BadRequest } from '../../lib/errors.js';
 import { isUuid } from '../../lib/validate.js';
 import { sanitizeStoredHtml, sanitizePlainText } from '../../lib/sanitize.js';
-import { buildSseErrorFrame } from '../../lib/sseErrorFrame.js';
-import { getActiveApiKey } from '../../services/core/apiKey.js';
-import { streamChatCompletion } from '../../services/core/llm/stream.js';
-import { trackSseConnection, startSseKeepalive } from '../../lib/sse.js';
 import { invalidateForMessage, ttsTextHash } from '../../services/embeddings/ttsStore.js';
-import { indexMessageChunks } from '../../services/embeddings/chunkIndex.js';
 
 /* mirrors the per-message `attachments` shape
  * defined in routes/sessions.js (SessionPayloadSchema → messages[].attachments).
@@ -52,25 +45,6 @@ const attachmentSchema = z.object({
     .max(50 * 1024 * 1024),
 });
 const attachmentsSchema = z.array(attachmentSchema).max(20);
-
-async function checkBeagleLimit(userId: string | null, tier?: string | null) {
-  if (!userId) return null;
-  const quota = getBeagleQuota(tier);
-  const db = getDb();
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const [row] = await db
-    .select({
-      used: sql<number>`COALESCE(SUM(${usageEvents.totalTokens}), 0)::int`,
-    })
-    .from(usageEvents)
-    .where(and(eq(usageEvents.userId, userId), gte(usageEvents.createdAt, monthStart)));
-  if ((row?.used || 0) >= quota) {
-    return new TooManyRequests(
-      `Monthly Beagle limit (${quota.toLocaleString()}) reached. Add your own API key.`,
-    );
-  }
-  return null;
-}
 
 /* UUID format guard — the messages.id column is a Postgres uuid type. The
  * SPA also has stable client ids such as `msg-...`; those are resolved by
@@ -116,27 +90,19 @@ async function findOwnedMessage(
   return { msg, sess };
 }
 
-/* PATCH /api/messages/:id — edit user message (optionally regenerate)
+/* PATCH /api/messages/:id — edit a user message and optionally rewind.
  *
- * When `regenerate=true` the route streams a fresh assistant reply in SSE
- * format. Otherwise it just persists the edit and returns { ok: true }.
- *
- * Rate limits:
- *   - writeLimiter is applied to the whole route (covers cheap edits).
- *   - chatLimiter is applied when regenerate=true: regenerating hits
- *     the LLM and costs tokens, so it shares the same 60/hr/user
- *     budget as new chat messages. Without this, an attacker with
- *     a valid sid could cycle "regenerate" on a long conversation
- *     and burn through the operator's LLM budget.
+ * The route only persists the edit (and drops the rows after it when
+ * `discardFollowing` is set). Regenerating an answer is a chat turn, so it
+ * goes through POST /api/chat/stream like every other turn: the model gets
+ * the tool loop, the context-window budget and durable-turn recovery. An
+ * SSE reply from this route was a second, tool-less path that replayed
+ * stored HTML and skipped both, and no client used it.
  */
-const regenerateLimiter = (req: Request, res: Response, next: NextFunction) => {
-  if (req.body?.regenerate === true) return chatLimiter(req, res, next);
-  return next();
-};
-router.patch('/:id', writeLimiter, regenerateLimiter, async (req, res, next) => {
+router.patch('/:id', writeLimiter, async (req, res, next) => {
   try {
     const db = getDb();
-    const { content, regenerate, discardFollowing, attachments } = req.body;
+    const { content, discardFollowing, attachments } = req.body;
     if (!content) throw new BadRequest('content is required');
 
     const { msg } = await findOwnedMessage(db, req.params.id, req.userId!, req.query.sessionId);
@@ -213,148 +179,7 @@ router.patch('/:id', writeLimiter, regenerateLimiter, async (req, res, next) => 
       }
     }
 
-    if (!regenerate) {
-      return res.json({ ok: true });
-    }
-
-    /* ─── Regenerate: delete the old assistant reply, then stream a new one ─── */
-    const olderReplies = await db
-      .select()
-      .from(messages)
-      .where(and(eq(messages.sessionId, msg.sessionId), eq(messages.role, 'assistant')))
-      .orderBy(asc(messages.createdAt));
-    for (const r of olderReplies) {
-      if (r.createdAt >= msg.createdAt) {
-        await db.delete(messages).where(eq(messages.id, r.id));
-      }
-    }
-
-    // Build the conversation context (up to the edited message)
-    const history = await db
-      .select()
-      .from(messages)
-      .where(eq(messages.sessionId, msg.sessionId))
-      .orderBy(asc(messages.createdAt));
-
-    const llmMessages = history
-      .filter((m) => m.role === 'user' || m.role === 'assistant')
-      .map((m) => ({ role: m.role, content: m.content || '' }));
-
-    const provider = await getActiveApiKey(req.userId);
-    if (!provider) {
-      return res
-        .status(503)
-        .json({ code: 'NO_PROVIDER', message: 'No active LLM provider configured' });
-    }
-    if (!provider.keyPlaintext) {
-      return res.status(503).json({
-        code: 'KEY_DECRYPT_FAILED',
-        message: 'API key decryption failed. Please re-enter your API key in Settings.',
-      });
-    }
-    if (provider.isBuiltIn) {
-      const limitErr = await checkBeagleLimit(req.userId, req.user?.tier);
-      if (limitErr)
-        return res.status(429).json({ code: 'MONTHLY_LIMIT', message: limitErr.message });
-    }
-
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-
-    /* bump the active-connection counter so the
-       /api/health endpoint can report how many SSE streams are open. */
-    trackSseConnection(req.app, +1);
-
-    /* SSE keepalive — the helper emits one `:keepalive` comment
-       immediately and then every 10 s so the reverse proxy doesn't
-       idle-kill the stream during long reasoning-model silences.
-       Self-cleans on res close/finish/error so we don't need a
-       manual clearInterval on disconnect. */
-    startSseKeepalive(res, { intervalMs: 10_000 });
-    const ac = new AbortController();
-    req.on('close', () => {
-      trackSseConnection(req.app, -1);
-      ac.abort();
-    });
-
-    let fullText = '';
-    await streamChatCompletion(
-      {
-        apiBase: provider.url,
-        apiKey: provider.keyPlaintext,
-        model: provider.model,
-        messages: llmMessages,
-        /* undefined → llm.js default (32 K) so a long regenerated
-           reply isn't silently truncated by a small per-model cap. */
-        maxTokens: undefined,
-        signal: ac.signal,
-      } as unknown as Parameters<typeof streamChatCompletion>[0],
-      (chunk: string) => {
-        fullText += chunk;
-        try {
-          res.write(`data: ${JSON.stringify({ delta: chunk })}\n\n`);
-        } catch {
-          /* empty-catch: intentional — client disconnected during the regenerated reply */
-        }
-      },
-      async () => {
-        try {
-          // Sanitise on write too — the LLM response can (rarely)
-          // contain raw HTML or odd control chars that would
-          // confuse downstream markdown rendering.
-          const safeContent = sanitizeStoredHtml(fullText);
-          const safeRaw = sanitizePlainText(fullText);
-          const [inserted] = await db
-            .insert(messages)
-            .values({
-              sessionId: msg.sessionId,
-              role: 'assistant',
-              content: safeContent,
-              rawText: safeRaw,
-            })
-            .returning();
-          /* re-index the freshly-stored assistant
-             message so the next BM25 search across the session finds
-             it. The same text was just sanitized for the messages
-             row, so chunking is O(N) of the same string. A chunking
-             failure is logged and swallowed; the index is not on the
-             critical path of the SSE response. */
-          try {
-            await indexMessageChunks(inserted.id, msg.sessionId, safeRaw);
-          } catch (idxErr) {
-            console.warn(
-              `[messages] chunk index failed for ${inserted.id}: ${(idxErr as Error).message}`,
-            );
-          }
-          try {
-            res.write(`data: ${JSON.stringify({ done: true, messageId: inserted.id })}\n\n`);
-            res.write('data: [DONE]\n\n');
-            res.end();
-          } catch {
-            /* empty-catch: intentional — client disconnected before the terminal frame */
-          }
-        } catch (err) {
-          try {
-            res.write(`data: ${JSON.stringify(buildSseErrorFrame(err))}\n\n`);
-            res.end();
-          } catch {
-            /* empty-catch: intentional — client disconnected while the error frame was written */
-          }
-        }
-      },
-      (err: Error) => {
-        try {
-          res.write(`data: ${JSON.stringify(buildSseErrorFrame(err))}\n\n`);
-          res.end();
-        } catch {
-          /* empty-catch: intentional — client disconnected while the error frame was written */
-        }
-      },
-    );
+    return res.json({ ok: true });
   } catch (err) {
     next(err);
   }

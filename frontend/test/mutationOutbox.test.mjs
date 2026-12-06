@@ -128,7 +128,6 @@ test('drain replays the edit as explicit ops, never as discardFollowing', async 
     const body = JSON.parse(patch.body);
     assert.equal(body.content, 'edited text');
     assert.equal(body.discardFollowing, false);
-    assert.equal(body.regenerate, false);
 
     /* Deletes are addressed one row at a time, never as a range. */
     const deletes = calls.filter((c) => c.method === 'DELETE');

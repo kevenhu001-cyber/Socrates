@@ -47,6 +47,7 @@ const PROMPT_FILES = [
   'prompts/beagle.md',
   'prompts/code-interpreter.md',
   'prompts/learning-modes.md',
+  'prompts/research.md',
   /* client-loaded prompts and the modules that compose them */
   'frontend/src/prompts/socratic.ts',
   'frontend/src/chat/socraticDirectives.ts',
@@ -69,6 +70,8 @@ const PROMPT_FILES = [
   'server/src/routes/chat/prepare/clientSystem.ts',
   'server/src/routes/chat/prepare/context.ts',
   'server/src/lib/chatPolicy.ts',
+  /* the durable research pipeline emits its own user turns to the model */
+  'server/src/services/core/researchPipeline.ts',
 ];
 
 /* Skip-line predicate: ignore block comments and single-line comments,

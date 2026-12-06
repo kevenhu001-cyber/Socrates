@@ -59,7 +59,12 @@ server
 ```
 
 The live SSE request is the primary path. Durable turns exist for reload /
-connection-loss recovery; they are not a second primary transport. There is no
+connection-loss recovery; they are not a second primary transport. Every SSE
+route opens its response through `lib/sse.ts#openSseStream` (headers, optional
+32 KB prime, connection counter, keepalive), and every answer is produced by
+this one turn — editing or regenerating a user message rewinds the rows through
+`PATCH /api/messages/:id` and replays a turn, so the tools, the context budget
+and turn recovery always apply. There is no
 workspace-agent runtime: it was retired on 2026-12-04 because nothing produced
 its runs, and `db/schema/agents.ts` keeps its tables only until a destructive
 window drops them. Research jobs are the one durable background agent; a

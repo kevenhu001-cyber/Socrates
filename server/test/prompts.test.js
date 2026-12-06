@@ -6,7 +6,9 @@ import {
   _clearPromptCacheForTests,
   getBeagleSystemPrompt,
   getCodeInterpreterPrompt,
+  getResearchPrompt,
   getTeacherModePrompt,
+  splitTitledSections,
 } from '../src/lib/prompts.js';
 
 describe('production prompt contracts', () => {
@@ -66,6 +68,24 @@ describe('production prompt contracts', () => {
     assert.match(prompt, /render_intelligent_ui/);
     assert.match(prompt, /tool description and JSON schema are the authoritative/i);
     assert.equal(prompt.includes('[code_interpreter:'), false);
+  });
+
+  test('research stages load from the prompt file, never from pipeline literals', async () => {
+    _clearPromptCacheForTests();
+    const plan = await getResearchPrompt('plan');
+    const synthesize = await getResearchPrompt('synthesize');
+    assert.ok(plan);
+    assert.ok(synthesize);
+    assert.match(plan, /JSON array/);
+    assert.match(synthesize, /untrusted evidence/);
+    assert.equal(await getResearchPrompt('unknown'), null);
+  });
+
+  test('splitTitledSections ignores the preamble and keeps one body per heading', () => {
+    assert.deepEqual(
+      splitTitledSections('<!-- editor note -->\n\n## plan\nfirst\n\n## synthesize\nsecond\n'),
+      { plan: 'first', synthesize: 'second' },
+    );
   });
 
   test('teacher prompt keeps tutor-specific pedagogy without duplicating the global prose default', async () => {

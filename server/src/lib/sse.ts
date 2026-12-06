@@ -2,7 +2,12 @@
  * sse.js — helpers for SSE (text/event-stream) responses.
  *
  * Provides:
- *   - writeSseHeaders(res): set Content-Type + cache headers + flush
+ *   - writeSseHeaders(res): set the SSE status line + headers + flush
+ *   - SSE_PRIME: 32 KB comment-padding frame that overflows intermediary
+ *     first-chunk buffers (see the comment on the constant)
+ *   - openSseStream(res, opts): the single way a route opens an SSE
+ *     response — headers, optional prime, connection accounting and the
+ *     keepalive, in one call
  *   - writeSseEvent(res, event, data): single named-event frame
  *   - writeSseData(res, data): default-event data frame
  *   - writeSseComment(res, text): SSE comment line (`: text\n\n`).
@@ -10,26 +15,30 @@
  *     TCP socket warm and to defeat reverse-proxy idle timeouts.
  *   - startSseKeepalive(res, opts): periodic `:keepalive` pings with
  *     automatic teardown on response close.
- *   - trackSseConnection(app, delta): maintenance hook to maintain an
- *     active-connection counter on `app.locals.sseCount`. Optional —
- *     callers can opt in or ignore.
+ *   - trackSseConnection(app, delta): internal counter primitive behind
+ *     `openSseStream`'s active-connection accounting.
  *
  * Why a single helper:
  *   - The chat SSE stream (reasoning models) can idle for 60-90 s
  *     between tokens. nginx (and EdgeOne / Cloudflare) commonly kill
  *     idle upstream connections after 60 s. A periodic comment frame
  *     keeps the socket warm and lets the proxy see forward progress.
- *   - Centralising the format avoids subtle per-route drift (the chat
- *     route was already writing `: keepalive` but the execution SSE
- *     endpoint and any future SSE route would have to repeat the
- *     same boilerplate).
+ *   - Every streaming route used to repeat the same writeHead block,
+ *     and three of them had already drifted apart (`no-transform` vs
+ *     `no-store, must-revalidate`, with or without `Pragma`). One opener
+ *     means a header fix lands everywhere at once.
  */
 
 import type { Response, Application } from 'express';
 
-const DEFAULT_KEEPALIVE_MS = 15_000;
+/* Every SSE route in this server wants the same cadence: one comment
+   immediately, then one every 10 s. That is comfortably below nginx's
+   60 s upstream-idle default and short enough that a wedged proxy shows
+   up within one interval rather than one minute. */
+const DEFAULT_KEEPALIVE_MS = 10_000;
 const COMMENT_PREFIX = ':';
 const activeKeepalives = new WeakSet<Response>();
+const accountedStreams = new WeakSet<Response>();
 
 /**
  * Options for {@link startSseKeepalive}. The declared fields are the
@@ -51,11 +60,84 @@ interface SseKeepaliveOpts {
 export function writeSseHeaders(res: Response) {
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
   res.flushHeaders?.();
   return !res.writableEnded && !res.destroyed;
+}
+
+/**
+ * 32 KB of comment-padding frames, written immediately after the headers.
+ *
+ * Two intermediaries buffer the START of an SSE body and release it only
+ * once enough bytes accumulate: EdgeOne CDN (~8 KB) and Safari's
+ * `fetch` ReadableStream (~1 KB). A short answer finishes inside that
+ * buffer, so the client receives the whole reply in one shot at the end
+ * — no progressive streaming, no Thinking pill. Padding past 32 KB
+ * overflows both, after which even one-byte deltas flow through
+ * immediately. Comment lines are valid per the SSE spec and ignored by
+ * every parser, ours included.
+ *
+ * Split into 33 short lines so no single line exceeds ~1 KB, staying
+ * under any intermediary line-length limit. Precomputed once at module
+ * load — zero per-request cost.
+ */
+export const SSE_PRIME =
+  ': open\n' + Array.from({ length: 32 }, () => ':' + 'o'.repeat(1022)).join('\n') + '\n\n';
+
+export interface OpenSseStreamOptions {
+  /** Response application; when present the active-stream counter is maintained. */
+  app?: Application;
+  /** Write {@link SSE_PRIME} after the headers. Default true. */
+  prime?: boolean;
+  /** The caller already committed headers (and primed). Skips both. */
+  headersAlreadyWritten?: boolean;
+  /** Keepalive cadence. Defaults to {@link DEFAULT_KEEPALIVE_MS}. */
+  keepaliveMs?: number;
+}
+
+/**
+ * Open an SSE response: commit headers, optionally prime intermediaries,
+ * account the connection and start the keepalive.
+ *
+ * This is the only place a route should open `text/event-stream`. Returns
+ * false when the response is already committed or the socket is gone, so
+ * callers can bail out before doing expensive work.
+ *
+ * When `app` is passed the counter is owned here: one increment on open and
+ * exactly one decrement on `close`, whatever ended the stream. Routes must
+ * not pair their own deltas, or a terminal path that forgets one leaks the
+ * health metric.
+ */
+export function openSseStream(res: Response, opts: OpenSseStreamOptions = {}): boolean {
+  if (!opts.headersAlreadyWritten) {
+    if (res.headersSent) return false;
+    if (!writeSseHeaders(res)) return false;
+    if (opts.prime !== false) {
+      try {
+        res.write(SSE_PRIME);
+        try {
+          (res as { flush?: () => void }).flush?.();
+        } catch {
+          /* empty-catch: intentional — res.flush is absent on some compression stacks */
+        }
+      } catch {
+        /* empty-catch: intentional — socket closed before the prime was written */
+      }
+    }
+  }
+  if (res.writableEnded || res.destroyed) return false;
+  const app = opts.app;
+  if (app && !accountedStreams.has(res)) {
+    accountedStreams.add(res);
+    trackSseConnection(app, +1);
+    res.once('close', () => trackSseConnection(app, -1));
+  }
+  startSseKeepalive(res, { intervalMs: opts.keepaliveMs ?? DEFAULT_KEEPALIVE_MS });
+  return true;
 }
 
 /**
@@ -100,7 +182,7 @@ export function writeSseComment(res: Response, text: string) {
  * Start a periodic SSE keepalive. The first comment is emitted
  * immediately so even a very fast client disconnect after the headers
  * still observes a healthy stream. Subsequent comments fire every
- * `intervalMs` (default 15 s) — comfortably below nginx's 60 s default
+ * `intervalMs` (default 10 s) — comfortably below nginx's 60 s default
  * upstream-idle timeout, and short enough that a wedged proxy is
  * detected within one interval rather than one minute.
  *
@@ -110,7 +192,7 @@ export function writeSseComment(res: Response, text: string) {
  *
  * @param {ServerResponse} res
  * @param {object} [opts]
- * @param {number} [opts.intervalMs=15000]
+ * @param {number} [opts.intervalMs=10000]
  * @param {string} [opts.text='keepalive']
  * @returns {{ stop: () => void, intervalMs: number }}
  */
@@ -172,9 +254,9 @@ export function startSseKeepalive(res: Response, opts: SseKeepaliveOpts = {}) {
  * The metrics endpoint (see app.js) reads this counter to surface
  * "active streams" in its /api/_internal/metrics payload.
  *
- * Pass +1 when an SSE route begins streaming, -1 when it closes.
- * Idempotent if you forget the closing delta — the server process
- * exiting will just leak a single number that resets next boot.
+ * `openSseStream` is the only production caller: it adds one on open and
+ * removes one on response `close`. Exported for the primitive's own tests;
+ * a route that calls it directly must pair both deltas on every exit path.
  */
 export function trackSseConnection(app: Application, delta: unknown) {
   if (!app?.locals) return;

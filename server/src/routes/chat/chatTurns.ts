@@ -15,12 +15,7 @@ import { Router, type Response } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { BadRequest } from '../../lib/errors.js';
-import {
-  startSseKeepalive,
-  trackSseConnection,
-  writeSseEvent,
-  writeSseHeaders,
-} from '../../lib/sse.js';
+import { openSseStream, writeSseEvent } from '../../lib/sse.js';
 import {
   createChatTurn,
   getChatTurn,
@@ -137,18 +132,14 @@ router.get('/:id/events', async (req, res, next) => {
     return next(new BadRequest('after must be a non-negative 32-bit integer'));
   }
   let unsubscribe: (() => void) | null = null;
-  let keepalive: { stop: () => void } | null = null;
   let poll: ReturnType<typeof setInterval> | null = null;
   let closed = false;
-  let tracked = false;
   let draining = false;
   const cleanup = () => {
     if (closed) return;
     closed = true;
     unsubscribe?.();
-    keepalive?.stop();
     if (poll) clearInterval(poll);
-    if (tracked) trackSseConnection(req.app, -1);
   };
   res.once('close', cleanup);
 
@@ -184,13 +175,10 @@ router.get('/:id/events', async (req, res, next) => {
   };
   try {
     await getChatTurn(req.userId!, turnId);
-    if (closed || !writeSseHeaders(res)) {
+    if (closed || !openSseStream(res, { app: req.app, prime: false })) {
       cleanup();
       return;
     }
-    trackSseConnection(req.app, +1);
-    tracked = true;
-    keepalive = startSseKeepalive(res, { intervalMs: 10_000 });
     unsubscribe = subscribeToChatTurn(turnId, wake);
     poll = setInterval(wake, 1000);
     poll.unref();

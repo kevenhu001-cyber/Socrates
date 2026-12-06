@@ -84,6 +84,8 @@ test(
     req.body = { messages };
     const res = new EventEmitter();
     res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
     res.flushHeaders = () => {};
     res.write = (text) => {
       frames.push(text);
@@ -225,6 +227,8 @@ test(
     req.body = { messages };
     const res = new EventEmitter();
     res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
     res.flushHeaders = () => {};
     res.write = (text) => {
       frames.push(text);
@@ -350,6 +354,8 @@ test(
     const res = new EventEmitter();
     const frames = [];
     res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
     res.flushHeaders = () => {};
     res.write = (data) => frames.push(data);
     res.end = () => {
@@ -402,6 +408,8 @@ test(
     const res = new EventEmitter();
     const frames = [];
     res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
     res.flushHeaders = () => {};
     res.write = (data) => frames.push(data);
     res.end = () => {

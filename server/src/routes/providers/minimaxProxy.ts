@@ -12,13 +12,12 @@ import {
 import { requireAuth } from '../../middleware/auth.js';
 import { chatLimiter } from '../../middleware/rateLimit.js';
 import { sanitizeExtraBody } from '../../lib/sanitize.js';
-import { trackSseConnection, startSseKeepalive } from '../../lib/sse.js';
+import { openSseStream } from '../../lib/sse.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../lib/prompts.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from '../chat/prepare/prompts.js';
 import { resolveMemoryContext } from '../chat/prepare/context.js';
 import { enforceServerSystemBoundary } from '../chat/prepare/clientSystem.js';
 import { transformMessagesForModel } from '../chat/prepare/wire.js';
-import { SSE_PRIME } from '../chat/prepare/sse.js';
 import {
   appendFinalOutputConstraints,
   injectUserContext,
@@ -183,47 +182,13 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
     const wantStream = stream === true || req.query.stream === 'true' || req.query.stream === '1';
 
     if (wantStream) {
-      // ── Streaming: SSE response ──
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        Pragma: 'no-cache',
-        Expires: '0',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
-      });
-
-      /* Prime the stream — see chat/prepare/sse.ts SSE_PRIME for the full
-         rationale. 32 KB of `:` comment lines overflows EdgeOne's
-         ~8 KB first-chunk buffer and Safari's ~1 KB fetch ReadableStream
-         buffer so deltas reach the browser as soon as the upstream
-         emits them, not in one coalesced blob. */
-      try {
-        res.flushHeaders();
-        res.write(SSE_PRIME);
-        try {
-          (res as { flush?: () => void }).flush?.();
-        } catch {
-          /* empty-catch: intentional — res.flush is absent on some compression stacks */
-        }
-      } catch {
-        /* empty-catch: intentional — socket already closed before the SSE prime was written */
-      }
-
-      /* bump the active-connection counter so the
-         /api/health endpoint can report how many SSE streams are open. */
-      trackSseConnection(req.app, +1);
+      /* Streaming: SSE response. One opener owns the headers, the 32 KB
+         prime that overflows EdgeOne's ~8 KB first-chunk buffer and Safari's
+         ~1 KB fetch buffer, the active-connection counter and the keepalive. */
+      openSseStream(res, { app: req.app });
 
       const abortController = new AbortController();
-      /* SSE keepalive — shared helper emits one comment immediately
-         and then every 10 s, and self-cleans on res close/finish/error.
-         Self-cleanup means the abortController below stays focused
-         on cancelling the upstream LLM fetch. */
-      startSseKeepalive(res, { intervalMs: 10_000 });
-      req.on('close', () => {
-        trackSseConnection(req.app, -1);
-        abortController.abort();
-      });
+      req.on('close', () => abortController.abort());
 
       /* Token accounting for the built-in MiniMax provider. */
       const promptTokens = estimateMessageTokens(messages);

@@ -5,7 +5,7 @@ import { requireAuth } from '../../middleware/auth.js';
 import { executions, files } from '../../db/schema/index.js';
 import { isUuid } from '../../lib/validate.js';
 import { NotFound } from '../../lib/errors.js';
-import { trackSseConnection, startSseKeepalive } from '../../lib/sse.js';
+import { openSseStream } from '../../lib/sse.js';
 import {
   subscribeExecution,
   subscribeExecutionResult,
@@ -43,24 +43,10 @@ router.get('/:id/stream', requireAuth, async (req, res, next) => {
       .limit(1);
     if (!exec) throw new NotFound('Execution not found');
 
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      Pragma: 'no-cache',
-      Expires: '0',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    res.flushHeaders();
-
-    trackSseConnection(req.app, +1);
-
-    /* SSE keepalive — periodic `:keepalive` comment so the reverse
-       proxy (nginx / EdgeOne) doesn't idle-kill the upstream while
-       a long-running execution emits no progress events. The helper
-       emits one comment immediately (so a slow first event doesn't
-       look like a hang) and self-cleans on res close/finish/error. */
-    startSseKeepalive(res, { intervalMs: 10_000 });
+    /* One opener owns the header block, the active-connection counter and the
+       keepalive. No prime: this stream is driven by the caller's own progress
+       events, and the client is already waiting on a known execution id. */
+    openSseStream(res, { app: req.app, prime: false });
 
     if (
       exec.status === 'completed' ||
@@ -93,7 +79,6 @@ router.get('/:id/stream', requireAuth, async (req, res, next) => {
       );
       (res as { flush?: () => void }).flush?.();
       res.end();
-      trackSseConnection(req.app, -1);
       return;
     }
 
@@ -132,7 +117,6 @@ router.get('/:id/stream', requireAuth, async (req, res, next) => {
     const unsubResult = await subscribeExecutionResult(executionId, onResult);
 
     req.on('close', () => {
-      trackSseConnection(req.app, -1);
       if (unsubProgress) {
         try {
           unsubProgress();

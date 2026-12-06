@@ -20,7 +20,6 @@ import { createTurnEventController } from '../../../services/turnEvents.js';
 import { createTurnActivityController } from '../../../services/turnActivity.js';
 import { estimateMessageTokens } from '../../../services/core/usageTracker.js';
 import { createChatTiming } from '../../../lib/chatTiming.js';
-import { trackSseConnection } from '../../../lib/sse.js';
 import { SseEmitter } from './sseEmitter.js';
 import { createStreamToolContext } from './toolContext.js';
 import {
@@ -213,7 +212,6 @@ async function executeChatStreamPipeline(
   });
 
   const onResponseClose = () => {
-    trackSseConnection(req.app, -1);
     if (res.writableEnded) return;
     if (turnId) {
       // Detached mode: keep the run alive, drop only the socket feed.
@@ -421,15 +419,13 @@ async function executeChatStreamPipeline(
     }
     if (name === 'tool_result' && data && typeof data === 'object') {
       const result = data as { id: string; ok?: boolean; status?: string };
-      if (result.status !== 'awaiting_approval') {
-        turnEvents.toolResult(
-          result.id,
-          result.ok !== false &&
-            !['failed', 'error', 'stopped', 'cancelled'].includes(result.status || ''),
-          uiInputs.get(result.id),
-          toolState.fullText.length,
-        );
-      }
+      turnEvents.toolResult(
+        result.id,
+        result.ok !== false &&
+          !['failed', 'error', 'stopped', 'cancelled'].includes(result.status || ''),
+        uiInputs.get(result.id),
+        toolState.fullText.length,
+      );
     }
   };
   activity.thinking();

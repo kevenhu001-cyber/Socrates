@@ -355,7 +355,7 @@ export const prompts = pgTable(
    to chat_turn_events, and the client (re)subscribes with ?after=.
    Mirrors the agent_runs/agent_run_events pattern without sharing
    its Codex workspace semantics.
-   status: queued | running | awaiting_approval | completed | failed | interrupted
+   status: queued | running | completed | failed | interrupted
    ────────────────────────────────────────────── */
 export const chatTurns = pgTable(
   'chat_turns',

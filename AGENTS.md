@@ -55,8 +55,10 @@ to verify a change.
   output is consumed by the frontend through `npm run build:wasm`; TypeScript fallbacks must keep
   working when no artifact is built.
 - `prompts/` owns server-injected prompt text (`teacher-mode.md`, `learning-modes.md`,
-  `code-interpreter.md`, `beagle.md`). Changing it changes model behaviour without a type error:
-  verify with the affected server tests and a focused chat run.
+  `code-interpreter.md`, `beagle.md`, `research.md`). One file per feature, loaded through
+  `server/src/lib/prompts.ts`; a prompt string inside a service or route module is a bug because it
+  bypasses `check-prompt-dashes` and the hot-reload cache. Changing one changes model behaviour
+  without a type error: verify with the affected server tests and a focused run.
 - `chat-demo/` is the vendored upstream DeepSeek web client (`deepseek-ai/chat-demo`, MIT), kept as a
   **read-only reference sample** for chat/markdown/Mermaid/KaTeX rendering. It is not a Socrates
   component, is not built by any pipeline, and owns nothing. **Do not modify its contents** — read

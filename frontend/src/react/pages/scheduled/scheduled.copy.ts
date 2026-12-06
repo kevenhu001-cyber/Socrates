@@ -31,7 +31,5 @@ export function scheduledStatusLabel(status: string, active: boolean): string {
   if (status === 'failed') return scheduledText('scheduled.failed', 'Failed');
   if (status === 'completed') return scheduledText('scheduled.completed', 'Complete');
   if (status === 'paused') return scheduledText('scheduled.paused', 'Paused');
-  if (status === 'awaiting_approval')
-    return scheduledText('scheduled.awaitingApproval', 'Needs approval');
   return active ? scheduledText('scheduled.active', 'Active') : status;
 }

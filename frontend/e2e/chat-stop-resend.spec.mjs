@@ -215,7 +215,6 @@ test('editing a frozen user message saves the new text and starts a replacement 
   expect(patches).toEqual([
     {
       content: 'Updated question after editing',
-      regenerate: false,
       discardFollowing: true,
     },
   ]);

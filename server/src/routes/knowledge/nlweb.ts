@@ -1,4 +1,5 @@
 import { Router, type Request } from 'express';
+import { openSseStream } from '../../lib/sse.js';
 
 /**
  * Microsoft NLWeb-conformant natural-language query surface.
@@ -194,10 +195,9 @@ router.get('/ask', (req, res) => {
 
 router.post('/stream', (req, res) => {
   const query = extractQuery(req);
-  res.set('Content-Type', 'text/event-stream; charset=utf-8');
-  res.set('Cache-Control', 'no-cache, no-store');
-  res.set('X-Accel-Buffering', 'no');
-  res.flushHeaders?.();
+  /* One SSE opener owns the header contract. No prime: this response is a
+     handful of small frames and ends in the same tick. */
+  openSseStream(res, { app: req.app, prime: false });
 
   const send = (event: string, data: unknown) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);

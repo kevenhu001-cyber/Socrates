@@ -167,7 +167,7 @@ export function commitUserMessageEdit(messageId: string, text: string) {
   const dropped = rollbackMessagesAfter(messageId);
   const patchPromise = apiFetch(messageApiPath(messageId), {
     method: 'PATCH',
-    body: { content: editedText, regenerate: false, discardFollowing: true },
+    body: { content: editedText, discardFollowing: true },
   }).catch(function (error) {
     /* A just-created local message may not have reached the session upsert yet. */
     if (error && error.status === 404) return;
@@ -198,7 +198,7 @@ export function regenerateAssistantMessage(messageId: string) {
   const dropped = rollbackMessagesAfter(userId);
   const patchPromise = apiFetch(messageApiPath(userId), {
     method: 'PATCH',
-    body: { content: userText, regenerate: false, discardFollowing: true },
+    body: { content: userText, discardFollowing: true },
   }).catch((error) => {
     if (error?.status !== 404) queueEditReplay(ownerSessionId, userId, dropped, null);
   });

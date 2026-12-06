@@ -1,81 +1,18 @@
 import { buildSseErrorFrame } from '../../../lib/sseErrorFrame.js';
 import type { ErrorLocale } from '../../../lib/errorMessages.js';
-import { startSseKeepalive } from '../../../lib/sse.js';
+import { openSseStream } from '../../../lib/sse.js';
 
-/* ─────────────────────────────────────────────────────────────────
-   SSE prime
-   ───────────────────────────────────────────────────────────────── */
-
-/* SSE_PRIME — 32 KB comment-padding frame written immediately after the
-   response headers to flush first-chunk buffers that sit between Node and
-   the browser:
-
-   • EdgeOne CDN applies a first-chunk buffer (typically ~8 KB, but
-     production configurations may use larger thresholds or per-chunk
-     minimum sizes). A short LLM answer fits entirely inside that buffer,
-     so the CDN holds the whole response until the stream ends and then
-     forwards it in one shot — the user sees a fully-formed bubble with
-     no progressive streaming and no Thinking pill.
-   • Safari's fetch ReadableStream coalesces the first ~1 KB of body data
-     before releasing the first chunk to reader.read(), so even on a direct
-     origin connection Safari paints nothing until enough bytes accumulate.
-
-   8 bytes (the previous `: open\n\n`) is far below both thresholds, so the
-   priming never actually flushed either buffer. 32 KB provides ~4× margin
-   over the assumed 8 KB threshold — enough to overflow EdgeOne's default
-   buffer, Safari's 1 KB threshold, and any operator-tuned larger buffer,
-   while keeping the priming overhead low enough that slow connections
-   (3G, mobile) don't add seconds of latency before the first real data
-   byte. The chat stream route and the built-in minimax proxy both reuse
-   this single constant; do not redefine it locally.
-
-   Comment lines (leading `:`) are valid per the SSE spec and ignored by
-   every parser, including ours (the frontend skips frames that contain no
-   `data:` line). Split into 33 short lines so no single line exceeds ~1 KB,
-   staying under any intermediary line-length limit. Precomputed once at
-   module load — zero per-request cost. */
-export const SSE_PRIME =
-  ': open\n' + Array.from({ length: 32 }, () => ':' + 'o'.repeat(1022)).join('\n') + '\n\n';
-
-/* write the SSE status line + headers + 32 KB
-   prime comment in one call. The route shell invokes this BEFORE
-   awaiting the session-ownership check so the browser sees a 200 /
-   text-event-stream response the instant the request lands, instead
-   of waiting for ownership + prep + turn binding to settle. Without
-   the early prime, Express buffers the headers until the first body
-   byte arrives from the LLM (a few hundred ms on a fast network),
-   and EdgeOne's ~8 KB first-chunk buffer swallows short LLM answers
-   whole — the client gets the full reply in one shot at the end and
-   never sees a Thinking pill. Callers that already opened an SSE
-   response should pass nothing here; the helper bails on the second
-   writeHead so `runChatStreamPipeline` is still safe to call from
-   tests that drive it directly. */
+/* SSE prime
+   ─────────────────────────────────────────────────────────────────
+   The route shell writes the status line, headers and 32 KB prime comment
+   BEFORE awaiting the session-ownership check, so the browser sees a 200 /
+   text-event-stream response the instant the request lands instead of
+   waiting for ownership + prep + turn binding to settle. `openSseStream`
+   owns that sequence for every SSE route; it bails on an already-committed
+   response, so `runChatStreamPipeline` stays safe to call from tests that
+   drive it directly. */
 export function writeSsePrime(res: import('express').Response): boolean {
-  if (res.headersSent) return false;
-  try {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      Pragma: 'no-cache',
-      Expires: '0',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    res.flushHeaders?.();
-    res.write(SSE_PRIME);
-    try {
-      (res as { flush?: () => void }).flush?.();
-    } catch {
-      /* empty-catch: intentional — res.flush is absent on some compression stacks */
-    }
-    /* Start keepalive immediately so long RAG/compression preludes never idle past proxy limits. */
-    startSseKeepalive(res, { intervalMs: 10_000 });
-    return true;
-  } catch {
-    /* socket already closed — the route's req.on('close') guard
-       handles cleanup; nothing more we can do. */
-    return false;
-  }
+  return openSseStream(res);
 }
 
 /* short-circuit the SSE response once the route

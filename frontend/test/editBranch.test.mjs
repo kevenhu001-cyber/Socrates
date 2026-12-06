@@ -61,7 +61,6 @@ test('committing a React-edited message replaces state and replays after the ser
     assert.equal(requests[0].options.method, 'PATCH');
     assert.deepEqual(JSON.parse(requests[0].options.body), {
       content: 'updated',
-      regenerate: false,
       discardFollowing: true,
     });
     assert.deepEqual(replayed, []);
@@ -127,7 +126,6 @@ test('committing an unchanged message also replaces state and replays after serv
     assert.equal(requests.length, 1);
     assert.deepEqual(JSON.parse(requests[0].options.body), {
       content: 'original',
-      regenerate: false,
       discardFollowing: true,
     });
     resolvePatch(

@@ -204,7 +204,7 @@ export async function drainMessageOutbox(): Promise<number> {
              eat turns created after the drain started. */
           await apiFetch(opPath(op.sessionId, op.id), {
             method: 'PATCH',
-            body: { content: op.content, regenerate: false, discardFollowing: false },
+            body: { content: op.content, discardFollowing: false },
           });
         } else {
           await apiFetch(opPath(op.sessionId, op.id), { method: 'DELETE' });

@@ -1815,7 +1815,8 @@
           "messages"
         ],
         "operationId": "editMessage",
-        "summary": "Edit the content of a user message (and optionally regenerate the assistant reply)",
+        "summary": "Edit a user message and optionally rewind the conversation",
+        "description": "Persists the edit only. Regenerating an answer is a chat turn and belongs\nto `POST /api/chat/stream`, so the reply gets the tool loop, the\ncontext-window budget and durable-turn recovery. Clients edit or\nregenerate by passing `discardFollowing` and then replaying the turn\nthrough that endpoint.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -1831,11 +1832,18 @@
                     "minLength": 1,
                     "maxLength": 32000
                   },
-                  "regenerate": {
+                  "discardFollowing": {
                     "type": "boolean",
                     "default": false,
-                    "description": "If true",
-                    "also delete the assistant message that followed and trigger a new stream.": null
+                    "description": "Delete every message after this one, across all roles, so the replayed turn does not read a stale tail."
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Replaces the stored attachment array when present; omit to keep the existing attachments."
                   }
                 }
               }
@@ -1844,11 +1852,19 @@
         },
         "responses": {
           "200": {
-            "description": "Updated message",
+            "description": "The edit was persisted",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Message"
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -9010,7 +9026,6 @@
             "enum": [
               "queued",
               "running",
-              "awaiting_approval",
               "completed",
               "failed",
               "interrupted"

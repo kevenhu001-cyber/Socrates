@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { BadRequest } from '../../lib/errors.js';
-import { writeSseHeaders, startSseKeepalive, trackSseConnection } from '../../lib/sse.js';
+import { openSseStream } from '../../lib/sse.js';
 import {
   createResearchJob,
   getResearchJob,
@@ -98,15 +98,11 @@ router.post('/:id/refine', async (req, res, next) => {
 
 router.get('/:id/events', async (req, res, next) => {
   let closed = false;
-  let counted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let keepalive: { stop: () => void } | undefined;
   const finish = () => {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
-    keepalive?.stop();
-    if (counted) trackSseConnection(req.app, -1);
   };
   // Response close reflects disconnection reliably even after the GET request
   // has finished reading. Closing this stream never cancels background work.
@@ -118,13 +114,10 @@ router.get('/:id/events', async (req, res, next) => {
     const job = await getResearchJob(req.userId!, String(req.params.id));
     if (cursor > job.eventSequence)
       throw new BadRequest('Research event cursor is ahead of the job');
-    if (closed || !writeSseHeaders(res)) {
+    if (closed || !openSseStream(res, { app: req.app, prime: false })) {
       finish();
       return;
     }
-    counted = true;
-    trackSseConnection(req.app, 1);
-    keepalive = startSseKeepalive(res);
     const pump = async () => {
       try {
         if (closed) return;

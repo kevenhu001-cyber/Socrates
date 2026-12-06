@@ -43,14 +43,7 @@ describe('chatTurns: input validation (no DB)', () => {
   });
 
   test('status vocabulary covers the full turn lifecycle', () => {
-    for (const expected of [
-      'queued',
-      'running',
-      'awaiting_approval',
-      'completed',
-      'failed',
-      'interrupted',
-    ]) {
+    for (const expected of ['queued', 'running', 'completed', 'failed', 'interrupted']) {
       assert.ok(CHAT_TURN_STATUSES.includes(expected), `missing status ${expected}`);
     }
   });

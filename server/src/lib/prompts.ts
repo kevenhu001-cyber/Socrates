@@ -38,6 +38,11 @@ const CODE_INTERPRETER_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/code-inter
  * mode gets (the next-questions contract). Hot-reloaded like the others. */
 const LEARNING_MODES_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/learning-modes.md');
 
+/* One markdown file, one `## <stage>` section per stage of the durable
+ * research pipeline. `getResearchPrompt` returns the section for the stage
+ * that is running, so prompt wording never lives inside the pipeline module. */
+const RESEARCH_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/research.md');
+
 export const LEARNING_MODE_IDS = [
   'think',
   'recall',
@@ -156,6 +161,22 @@ export async function getCodeInterpreterPrompt() {
   return loadPrompt(CODE_INTERPRETER_PROMPT_PATH);
 }
 
+/**
+ * Split a prompt file into its `## <heading>` sections. Anything before the
+ * first heading is a preamble and is ignored, so a file can carry an
+ * explanatory comment for whoever edits it without reaching the model.
+ */
+export function splitTitledSections(raw: string): Record<string, string> {
+  const sections: Record<string, string> = {};
+  for (const part of raw.split(/^## +/m).slice(1)) {
+    const newline = part.indexOf('\n');
+    const heading = (newline < 0 ? part : part.slice(0, newline)).trim();
+    const body = newline < 0 ? '' : part.slice(newline + 1).trim();
+    if (heading) sections[heading] = body;
+  }
+  return sections;
+}
+
 /** Split the learning-modes file into its `## shared` and `## mode: id` sections. */
 export function parseLearningModeSections(raw: string): {
   shared: string;
@@ -163,16 +184,29 @@ export function parseLearningModeSections(raw: string): {
 } {
   const modes: Record<string, string> = {};
   let shared = '';
-  const parts = raw.split(/^## +/m).slice(1);
-  for (const part of parts) {
-    const newline = part.indexOf('\n');
-    const heading = (newline < 0 ? part : part.slice(0, newline)).trim();
-    const body = newline < 0 ? '' : part.slice(newline + 1).trim();
-    if (heading === 'shared') shared = body;
+  for (const [heading, body] of Object.entries(splitTitledSections(raw))) {
+    if (heading === 'shared') {
+      shared = body;
+      continue;
+    }
     const match = heading.match(/^mode:\s*([a-z-]+)$/);
     if (match) modes[match[1]] = body;
   }
   return { shared, modes };
+}
+
+/** The stages of the durable research pipeline that carry server-owned wording. */
+export type ResearchPromptStage = 'plan' | 'synthesize';
+
+/**
+ * The server-owned instructions for one research stage. Null when the file is
+ * unreadable or the stage has no section, in which case the pipeline refuses
+ * the run rather than sending an unguided prompt.
+ */
+export async function getResearchPrompt(stage: ResearchPromptStage): Promise<string | null> {
+  const raw = await loadPrompt(RESEARCH_PROMPT_PATH);
+  if (!raw) return null;
+  return splitTitledSections(raw)[stage] || null;
 }
 
 /**

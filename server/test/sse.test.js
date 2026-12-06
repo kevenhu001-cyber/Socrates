@@ -19,6 +19,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 
 import {
+  SSE_PRIME,
+  openSseStream,
   writeSseHeaders,
   writeSseEvent,
   writeSseData,
@@ -109,6 +111,56 @@ describe('writeSseHeaders', () => {
     assert.match(res.getHeader('Cache-Control'), /no-cache/);
     assert.equal(res.getHeader('Connection'), 'keep-alive');
     assert.equal(res.getHeader('X-Accel-Buffering'), 'no');
+  });
+});
+
+/* ── openSseStream ────────────────────────────────────────────── */
+
+describe('openSseStream', () => {
+  test('opens headers, primes and keepalives in one call', () => {
+    const res = fakeRes();
+    assert.equal(openSseStream(res), true);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.getHeader('Content-Type'), 'text/event-stream; charset=utf-8');
+    assert.equal(res.getHeader('Pragma'), 'no-cache');
+    assert.ok(res.chunks[0] === SSE_PRIME);
+    assert.equal(res.chunks[1], ': keepalive\n\n');
+    res.end();
+  });
+
+  test('prime:false skips the 32 KB pad for short or replay streams', () => {
+    const res = fakeRes();
+    assert.equal(openSseStream(res, { prime: false }), true);
+    assert.equal(res.chunks.includes(SSE_PRIME), false);
+    res.end();
+  });
+
+  test('headersAlreadyWritten leaves committed headers alone', () => {
+    const res = fakeRes();
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.headersSent = true;
+    assert.equal(openSseStream(res, { headersAlreadyWritten: true }), true);
+    assert.equal(res.getHeader('Cache-Control'), 'no-cache, no-transform');
+    assert.equal(res.chunks.includes(SSE_PRIME), false);
+    res.end();
+  });
+
+  test('accounts exactly one active connection per response', () => {
+    const app = { locals: {} };
+    const res = fakeRes();
+    assert.equal(openSseStream(res, { app, prime: false }), true);
+    assert.equal(openSseStream(res, { app, headersAlreadyWritten: true }), true);
+    assert.equal(app.locals.sseCount, 1);
+    res.end();
+    assert.equal(app.locals.sseCount, 0);
+  });
+
+  test('does not account a socket that is already gone', () => {
+    const app = { locals: {} };
+    const res = fakeRes();
+    res.destroyed = true;
+    assert.equal(openSseStream(res, { app, prime: false }), false);
+    assert.equal(app.locals.sseCount, undefined);
   });
 });
 
