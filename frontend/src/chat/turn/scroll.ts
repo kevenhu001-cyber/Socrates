@@ -497,6 +497,11 @@ function advanceFixedGlide(animation: ScrollAnimation, now: number): boolean {
   return true;
 }
 
+// A missed frame must not spend two frames of motion all at once. Keep
+// implicit following at most one prose line per painted frame; explicit
+// return-to-latest and reduced-motion snaps keep their own behavior.
+const MAX_BOTTOM_FOLLOW_FRAME_PX = 18;
+
 function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
   const { list } = animation;
   const current = list.scrollTop;
@@ -516,7 +521,12 @@ function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
       elapsed / 1000,
     );
     const speedLimit = 0.7 + Math.min(2.5, Math.max(0, remaining - 160) / 320);
-    const step = Math.min(remaining, Math.max(1, spring.value - current), elapsed * speedLimit);
+    const step = Math.min(
+      remaining,
+      Math.max(1, spring.value - current),
+      elapsed * speedLimit,
+      MAX_BOTTOM_FOLLOW_FRAME_PX,
+    );
     animation.velocity = Math.min(spring.velocity, speedLimit * 1000);
     if (!writeScrollTop(list, current + step, animation.owner)) {
       animation.stop();
