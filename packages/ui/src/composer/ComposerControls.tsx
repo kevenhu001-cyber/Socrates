@@ -248,17 +248,12 @@ export function ComposerControls({
                   borderWidth: 0,
                   borderStyle: 'solid',
                   borderColor: 'transparent',
-                  /* The quick effort label has a quiet baseline fill.
-                     Ordinary model controls keep their plain resting style. */
-                  backgroundColor: effortPress.pressed
+                  /* The closed home shortcut reads as text, even after a touch. */
+                  backgroundColor: effort.expanded || (!effort.quick && effortPress.pressed)
                     ? colors.fillPressed
-                    : effort.expanded
-                      ? colors.fillPressed
-                      : effortPress.hovered
-                        ? colors.fillHover
-                        : effort.quick
-                          ? colors.fill
-                          : 'transparent',
+                    : !effort.quick && effortPress.hovered
+                      ? colors.fillHover
+                      : 'transparent',
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -284,12 +279,14 @@ export function ComposerControls({
                     {effort.value}
                   </UiText>
                 ) : null}
-                {glyphs?.effortChevron ?? (
-                  <UiIcon
-                    name="chevron-down"
-                    size={14}
-                    color={effort.expanded ? colors.ink : colors.inkSecondary}
-                  />
+                {effort.quick && !effort.expanded ? null : (
+                  glyphs?.effortChevron ?? (
+                    <UiIcon
+                      name="chevron-down"
+                      size={14}
+                      color={effort.expanded ? colors.ink : colors.inkSecondary}
+                    />
+                  )
                 )}
               </button>
             </div>

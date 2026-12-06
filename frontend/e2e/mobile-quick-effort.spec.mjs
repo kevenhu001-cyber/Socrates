@@ -44,6 +44,10 @@ test('phone home opens the actual slider first without resizing the composer', a
   const frame = page.locator('#topicSetup [data-composer-frame]');
   await expect(trigger).toHaveAccessibleName('Medium · Reasoning model');
   await expect(trigger).toHaveText('Medium');
+  const arrow = trigger.locator('[data-ui-icon="chevron-down"]');
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(trigger).toHaveCSS('border-top-width', '0px');
+  await expect(arrow).toHaveCount(0);
   const chip = await trigger.boundingBox();
   expect(chip.width).toBeCloseTo(112, 0);
   expect(chip.height).toBeCloseTo(36, 0);
@@ -68,6 +72,8 @@ test('phone home opens the actual slider first without resizing the composer', a
   expect(await frame.boundingBox()).toEqual(before);
   await slider.press('End');
   await expect(trigger).toHaveText('Thinking');
+  await expect(arrow).toBeVisible();
+  await expect(trigger).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(trigger).toHaveAccessibleName('Thinking: High · Reasoning model');
   expect((await trigger.boundingBox()).width).toBeCloseTo(chip.width, 0);
   await expect(pop.getByRole('button', { name: 'High · Models' })).toBeVisible();
@@ -76,6 +82,8 @@ test('phone home opens the actual slider first without resizing the composer', a
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveText('High');
+  await expect(arrow).toHaveCount(0);
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(editor).toContainText('This question is still a draft.');
 });
 
