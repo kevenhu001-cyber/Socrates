@@ -496,3 +496,46 @@ test('grid previews real images and falls back to a file glyph on failure', asyn
   await expect(image.locator('.library-file-extension')).toHaveText('PNG');
   await expect(page.locator('.library-result-count')).toHaveText('4 items');
 });
+
+test('library utility buttons share geometry, active paint, and keyboard focus', async ({
+  page,
+}) => {
+  const utility = page.locator('.library-tool-btn, .library-row-more-btn');
+  const geometry = (node) => {
+    const svg = getComputedStyle(node.querySelector('svg'));
+    return [node.offsetWidth, node.offsetHeight, parseFloat(svg.width), parseFloat(svg.height), getComputedStyle(node).borderRadius];
+  };
+  for (const [width, size] of [[1440, 36], [390, 44], [320, 44]]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const control of await utility.all())
+      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '999px']);
+  }
+
+  // Re-enter at desktop width so menu behavior is independent of drawer/viewport changes.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const filter = page.locator('.library-tool-btn');
+  await page.mouse.move(0, 0);
+  await page.locator('.library-view-switcher [aria-checked="true"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(filter).toBeFocused();
+  await expect(filter).not.toHaveCSS('box-shadow', 'none');
+  await filter.press('ArrowDown');
+  await expect(filter).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
+  await expect(filter).toHaveAttribute('data-active', 'true');
+  await expect(filter).toBeFocused();
+  await page.mouse.move(0, 0);
+  await expect.poll(() => filter.evaluate((node) =>
+    getComputedStyle(node, '::before').backgroundColor,
+  )).not.toBe('rgba(0, 0, 0, 0)');
+
+  const file = row(page, 'grid_mapping.png').locator('.library-open-item');
+  await file.click();
+  const preview = page.locator('.detail-surface');
+  await expect(preview).toBeVisible();
+  expect(await preview.locator('.detail-close').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
+  expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
+  await expect(preview.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
+  await preview.locator('.detail-close').click();
+  await expect(preview).toBeHidden();
+});

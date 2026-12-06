@@ -1,6 +1,6 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ReactElement, ReactNode } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '@openai/apps-sdk-ui/components/Icon';
 import { DocumentPreviewView } from '../../docPreview/DocumentPreviewView';
 import { previewKindFor } from '../../docPreview/kinds';
 import { formatFileSize, getFileExtension } from '../../attachments/FileCard';
@@ -225,13 +225,13 @@ export function openLibraryItem(id: string, _kind: string, collection?: string):
     preview,
     i18n('dialog.close', 'Close'),
     <a
-      className="detail-download"
+      className="btn-icon utility detail-download"
       href={downloadUrl}
       download={name}
       aria-label={downloadLabel}
       title={downloadLabel}
     >
-      <Download size={18} strokeWidth={1.7} aria-hidden="true" />
+      <Download width={20} height={20} aria-hidden="true" focusable="false" />
     </a>,
   );
 }

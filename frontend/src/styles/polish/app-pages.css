@@ -1514,8 +1514,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   }
   body.workspace-active .app-shell .library-directory .library-tool-btn {
     margin-inline-start: auto;
-    border-radius: var(--ui-radius-pill);
-    color: var(--ui-text-secondary);
   }
   body.workspace-active
     .app-shell

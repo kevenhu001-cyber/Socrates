@@ -49,16 +49,6 @@
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-medium);
   }
-  .app-shell .plugin-directory-settings-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-text-secondary);
-  }
   .app-shell .plugin-directory .plugin-directory-row {
     gap: var(--ui-space-md);
     min-height: 72px;
@@ -288,16 +278,6 @@
   body.workspace-active .app-shell .library-directory .library-view-switcher {
     gap: 0;
   }
-  body.workspace-active .app-shell .library-directory .library-tool-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    margin: 0;
-    padding: 0;
-    border-radius: var(--ui-radius-pill);
-    color: var(--ui-text-secondary);
-  }
 
   body.workspace-active .app-shell .library-directory .library-list.ui-collection {
     margin-top: var(--ui-space-sm);
@@ -400,16 +380,6 @@
     grid-column: 3;
     justify-content: flex-end;
     margin-inline-end: 0;
-  }
-  body.workspace-active .app-shell .library-directory .library-row-more-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-text-primary);
   }
 
   /* Grid view (reference 1): one full-width rounded tile per item with a

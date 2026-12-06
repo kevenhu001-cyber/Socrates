@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DeferredMenu } from '../../menu/DeferredMenu';
-import { Button } from '../../ui/v3/button';
+import { Button, SurfaceButton } from '../../ui/v3/button';
 import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
@@ -74,15 +74,14 @@ function LibraryTypeFilter({
       className="library-type-menu"
       label={filterLabel}
       trigger={
-        <Button
-          variant={typeFilter === 'all' ? 'ghost' : 'secondary'}
-          size="icon-lg"
-          className="library-tool-btn"
+        <SurfaceButton
+          className="btn-icon utility library-tool-btn"
+          data-active={typeFilter === 'all' ? undefined : 'true'}
           aria-label={triggerLabel}
           title={triggerLabel}
         >
           <FilterIcon />
-        </Button>
+        </SurfaceButton>
       }
     >
       {({ FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (

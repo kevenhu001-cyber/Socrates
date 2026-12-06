@@ -1,5 +1,5 @@
 import { Icon } from '../../icons/Icon';
-import { Button } from '../../ui/v3/button';
+import { Button, SurfaceButton } from '../../ui/v3/button';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { useMemo, useRef, useState } from 'react';
 import { openSettings } from '../../settings/settings.service.ts';
@@ -116,18 +116,15 @@ export function PluginDirectory({
           'Connect apps so Socrates can use them in chat.',
         )}
         actions={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            className="plugin-directory-settings-btn rounded-full"
+          <SurfaceButton
+            className="btn-icon utility plugin-directory-settings-btn"
             aria-label={detailText('Apps & connections', '应用与连接')}
             onClick={(event) => {
               void openSettings({ section: 'apps', returnFocus: event.currentTarget });
             }}
           >
             <Icon name="gear" size={20} />
-          </Button>
+          </SurfaceButton>
         }
       />
       <PageSearchField

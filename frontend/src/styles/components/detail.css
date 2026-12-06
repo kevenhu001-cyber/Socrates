@@ -63,7 +63,7 @@
   gap: var(--ui-space-xs);
   flex: 0 0 auto;
 }
-.detail-download {
+.detail-download:not(.utility) {
   display: inline-grid;
   place-items: center;
   width: var(--ui-control-sm);
@@ -71,14 +71,14 @@
   border-radius: var(--ui-button-radius);
   color: var(--ui-text-primary);
 }
-.detail-download:hover {
+.detail-download:not(.utility):hover {
   background: var(--ui-bg-hover);
 }
-.detail-download:focus-visible {
+.detail-download:not(.utility):focus-visible {
   outline: none;
   box-shadow: var(--ui-focus-shadow);
 }
-.detail-close svg {
+.detail-close:not(.utility) svg {
   width: 18px;
   height: 18px;
 }
@@ -212,17 +212,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.detail-surface[data-detail-file-preview] .detail-actions :is(.detail-close, .detail-download) {
-  width: var(--ui-control-desktop);
-  height: var(--ui-control-desktop);
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-text-secondary);
-}
-.detail-surface[data-detail-file-preview] .detail-actions :is(.detail-close, .detail-download):hover {
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-hover);
-}
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-detail-open='true'] .detail-surface[data-detail-file-preview] {
     --detail-enter-opacity: 0.72;
@@ -259,8 +248,7 @@
   .detail-surface[data-detail-file-preview] .detail-actions {
     gap: 0;
   }
-  .detail-surface[data-detail-file-preview] .detail-actions :is(.detail-close, .detail-download),
-  .detail-actions > :is(.detail-close, .detail-download) {
+  .detail-actions > :is(.detail-close, .detail-download):not(.utility) {
     width: var(--ui-control-touch);
     height: var(--ui-control-touch);
   }

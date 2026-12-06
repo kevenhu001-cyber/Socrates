@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../icons/Icon';
-import { Button } from '../ui/v3/button';
+import { Button, SurfaceButton } from '../ui/v3/button';
 
 export interface DetailSurfaceOptions {
   owner: string;
@@ -56,16 +56,26 @@ export function DetailSurfaceView({
           </div>
           <div className="detail-actions">
             {actions}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="detail-close artifact-preview-close"
-              aria-label={closeLabel}
-              onClick={onClose}
-            >
-              <Icon name="close" size={18} aria-hidden="true" />
-            </Button>
+            {isFilePreview ? (
+              <SurfaceButton
+                className="btn-icon utility detail-close artifact-preview-close"
+                aria-label={closeLabel}
+                onClick={onClose}
+              >
+                <Icon name="close" size={20} />
+              </SurfaceButton>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="detail-close artifact-preview-close"
+                aria-label={closeLabel}
+                onClick={onClose}
+              >
+                <Icon name="close" size={18} aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </header>
         <div className="detail-body">{content}</div>
