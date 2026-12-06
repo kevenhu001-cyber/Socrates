@@ -73,7 +73,7 @@ const PLUS_ICON = (
   </svg>
 );
 
-type PreviewPhase = 'loading' | 'ready' | 'text' | 'error' | 'password';
+type PreviewPhase = 'loading' | 'ready' | 'text' | 'fallback' | 'error' | 'unavailable' | 'password';
 
 interface TextPayload {
   text: string;
@@ -167,7 +167,7 @@ function PreviewStatus({
       ) : (
         <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
       )}
-      <span role={phase === 'error' || phase === 'password' ? 'alert' : undefined}>{message}</span>
+      <span role={phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined}>{message}</span>
       {onRetry ? (
         <Button type="button" variant="outline" onClick={onRetry}>
           {i18n('common.retry', 'Retry')}
@@ -178,15 +178,19 @@ function PreviewStatus({
 }
 
 /** Server-extracted text for the formats no engine renders (.doc/.ppt/.rtf…). */
-async function loadServerText(fileId: string): Promise<TextPayload> {
+async function loadServerText(fileId: string, signal: AbortSignal): Promise<TextPayload> {
   const result = await apiFetch<{
     ok?: boolean;
     error?: string;
     text?: string;
     truncated?: boolean;
-  }>('/api/files/' + encodeURIComponent(fileId) + '/content');
+  }>('/api/files/' + encodeURIComponent(fileId) + '/content', { signal });
   if (!result || result.ok === false) throw new Error(result?.error || 'unavailable');
   return { text: result.text ?? '', truncated: Boolean(result.truncated) };
+}
+
+function isCloudStorageUnavailable(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && 'code' in value && value.code === 'CLOUD_FEATURE_UNAVAILABLE');
 }
 
 /**
@@ -219,6 +223,43 @@ function useDocumentPreviewEngine(
       setPhase('error');
     };
 
+    const unavailable = () => {
+      if (cancelled) return;
+      handled = true;
+      setStatusText(i18n(
+        'docPreview.cloudStorageUnavailable',
+        'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
+      ));
+      setPhase('unavailable');
+    };
+
+    const showFallback = async () => {
+      if (cancelled || handled) return;
+      handled = true;
+      if (kind === 'pdf' || kind === 'docx') {
+        try {
+          const payload = await loadServerText(source.fileId, abort.signal);
+          if (cancelled) return;
+          if (payload.text.trim()) {
+            engineRef.current?.destroy();
+            engineRef.current = null;
+            setText(payload);
+            setPhase('fallback');
+            return;
+          }
+        } catch (error) {
+          if (cancelled) return;
+          if (isCloudStorageUnavailable(error)) {
+            unavailable();
+            return;
+          }
+        }
+      }
+      if (cancelled) return;
+      setStatusText(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
+      setPhase('error');
+    };
+
     const run = async () => {
       if (kind === 'unsupported') {
         fail(
@@ -235,12 +276,13 @@ function useDocumentPreviewEngine(
       }
       if (kind === 'text') {
         try {
-          const payload = await loadServerText(source.fileId);
+          const payload = await loadServerText(source.fileId, abort.signal);
           if (cancelled) return;
           setText(payload);
           setPhase('text');
-        } catch {
-          fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
+        } catch (error) {
+          if (isCloudStorageUnavailable(error)) unavailable();
+          else fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
         }
         return;
       }
@@ -250,12 +292,18 @@ function useDocumentPreviewEngine(
       try {
         const response = await fetch(inlineUrl, { signal: abort.signal });
         if (cancelled) return;
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.ok) {
+          if (response.status === 501 && isCloudStorageUnavailable(await response.json().catch(() => null))) {
+            unavailable();
+            return;
+          }
+          throw new Error('HTTP ' + response.status);
+        }
         const data = await response.arrayBuffer();
         if (cancelled) return;
         const callbacks: PreviewEngineCallbacks = {
           onReady: () => {
-            if (!cancelled) setPhase('ready');
+            if (!cancelled && !handled) setPhase('ready');
           },
           onState: (patch: PreviewEngineState) => {
             if (cancelled) return;
@@ -265,22 +313,25 @@ function useDocumentPreviewEngine(
               zoomLabel: patch.zoomLabel ?? previous.zoomLabel,
             }));
           },
-          onError: (code, message) => {
-            handled = true;
-            if (cancelled) return;
-            setStatusText(message ?? '');
-            setPhase(code === 'password' ? 'password' : 'error');
+          onError: (code) => {
+            if (cancelled || handled) return;
+            if (code === 'password') {
+              handled = true;
+              setPhase('password');
+            } else {
+              void showFallback();
+            }
           },
         };
         const { loadEngine } = await import('./engines/loader');
         const engine = await loadEngine(kind, data, container, callbacks);
-        if (cancelled) {
+        if (cancelled || handled) {
           engine.destroy();
           return;
         }
         engineRef.current = engine;
       } catch {
-        fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
+        void showFallback();
       }
     };
 
@@ -335,8 +386,13 @@ export function DocumentPreviewView({
         <PdfToolbar counter={counter} engineRef={engineRef} />
       ) : null}
       <div className="doc-preview-stage">
-        {kind === 'text' && text ? (
+        {text && (phase === 'text' || phase === 'fallback') ? (
           <div className="doc-preview-content doc-preview-content--text">
+            {phase === 'fallback' ? (
+              <p className="doc-preview-note" role="status">
+                {i18n('docPreview.textFallback', 'Page layout could not be rendered. Showing extracted text instead.')}
+              </p>
+            ) : null}
             <pre className="doc-preview-text">{text.text}</pre>
             {text.truncated ? (
               <p className="doc-preview-note">
@@ -347,7 +403,7 @@ export function DocumentPreviewView({
         ) : kind === 'text' ? null : (
           <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
         )}
-        {phase !== 'ready' && phase !== 'text' ? (
+        {phase !== 'ready' && phase !== 'text' && phase !== 'fallback' ? (
           <PreviewStatus
             phase={phase}
             statusText={statusText}

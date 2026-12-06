@@ -15,6 +15,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
    what the CSP requires (no third-party host). */
 const CMAP_BASE = '/assets/pdfjs/cmaps/';
 const STANDARD_FONTS_BASE = '/assets/pdfjs/standard_fonts/';
+const WASM_BASE = '/assets/pdfjs/wasm/';
+const ICC_BASE = '/assets/pdfjs/iccs/';
 
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 3;
@@ -225,6 +227,8 @@ export async function loadPdfEngine(
     cMapUrl: CMAP_BASE,
     cMapPacked: true,
     standardFontDataUrl: STANDARD_FONTS_BASE,
+    wasmUrl: WASM_BASE,
+    iccUrl: ICC_BASE,
   });
   const pagesEl = document.createElement('div');
   pagesEl.className = 'doc-preview-pages';

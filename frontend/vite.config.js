@@ -117,55 +117,42 @@ function createPrecompressedAssetsPlugin() {
   };
 }
 
-/* P_doc-preview-pdfjs-assets — pdf.js fetches two runtime asset sets over the
-   network when a document uses non-embedded fonts: the packed CMaps (mostly
-   CJK encodings) and the standard-font metrics. Both ship inside the pinned
-   pdfjs-dist package and must stay same-origin, so the preview engine points
-   at /assets/pdfjs/. deploy.sh copies dist/assets including nested
-   directories, so the build lands the copies there; the dev server serves the
-   same URLs straight from node_modules. Nothing is committed — these are
-   build artifacts derived from the package. */
+/* PDF.js requests fonts, CMaps, color profiles and image decoders on
+   demand. Ship the pinned package's local assets without adding them to
+   the startup graph or sending document asset requests to a third party. */
 function createPdfjsRuntimeAssetsPlugin() {
   const packageDir = join(process.cwd(), 'node_modules', 'pdfjs-dist');
-  const serve = (res, file) => {
-    try {
-      const body = readFileSync(file);
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'application/octet-stream');
-      res.setHeader('Cache-Control', 'no-store');
-      res.end(body);
-    } catch (_) {
-      res.statusCode = 404;
-      res.end();
-    }
+  const assetDirs = ['cmaps', 'standard_fonts', 'wasm', 'iccs'];
+  const contentType = (name) => {
+    if (name.endsWith('.js')) return 'application/javascript';
+    if (name.endsWith('.wasm')) return 'application/wasm';
+    return 'application/octet-stream';
   };
   return {
     name: 'pdfjs-runtime-assets',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const [pathOnly] = (req.url || '').split('?');
-        /* The capture deliberately excludes path separators beyond the flat
-           file name: both asset sets are flat directories, and `..` must
-           never reach the filesystem read. */
-        const cmap = /^\/assets\/pdfjs\/cmaps\/([\w.-]+\.bcmap)$/.exec(pathOnly);
-        if (cmap) return void serve(res, join(packageDir, 'cmaps', cmap[1]));
-        const font = /^\/assets\/pdfjs\/standard_fonts\/([\w.-]+)$/.exec(pathOnly);
-        if (font) return void serve(res, join(packageDir, 'standard_fonts', font[1]));
-        next();
+        const match = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.[\w]+)$/.exec(pathOnly);
+        if (!match) return next();
+        const [, directory, name] = match;
+        try {
+          const body = readFileSync(join(packageDir, directory, name));
+          res.statusCode = 200;
+          res.setHeader('Content-Type', contentType(name));
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(body);
+        } catch {
+          res.statusCode = 404;
+          res.end();
+        }
       });
     },
     closeBundle() {
-      try {
-        cpSync(join(packageDir, 'cmaps'), join(process.cwd(), 'dist', 'assets', 'pdfjs', 'cmaps'), {
+      for (const directory of assetDirs) {
+        cpSync(join(packageDir, directory), join(process.cwd(), 'dist', 'assets', 'pdfjs', directory), {
           recursive: true,
         });
-        cpSync(
-          join(packageDir, 'standard_fonts'),
-          join(process.cwd(), 'dist', 'assets', 'pdfjs', 'standard_fonts'),
-          { recursive: true },
-        );
-      } catch (error) {
-        if (error && error.code !== 'ENOENT') throw error;
       }
     },
   };

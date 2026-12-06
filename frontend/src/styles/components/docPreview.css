@@ -5,10 +5,6 @@
    PDF canvases) stays readable in every theme, the way the PDF canvas
    itself is already constant white. */
 
-.detail-surface:is([data-detail-owner='doc-preview'], [data-detail-owner='library']) {
-  width: min(860px, 100vw);
-}
-
 .doc-preview-body {
   /* Paper/ink constants for rendered documents — see header note. */
   --doc-preview-paper: hsl(0 0% 100%);
@@ -157,7 +153,7 @@
   margin: -8px 0 0 -8px;
 }
 
-/* DOCX — semantic HTML from mammoth on a theme-aware sheet. */
+/* DOCX — semantic HTML on constant paper, like the PDF canvas. */
 .doc-preview-content--docx {
   padding: var(--ui-space-xl) var(--ui-space-lg);
 }
@@ -170,10 +166,10 @@
 .docx-body {
   box-sizing: border-box;
   padding: var(--ui-space-xl) var(--ui-space-lg);
-  border: 1px solid var(--ui-border-default);
+  border: 1px solid color-mix(in srgb, var(--doc-preview-ink) 12%, var(--doc-preview-paper));
   border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-  color: var(--ui-text-primary);
+  background: var(--doc-preview-paper);
+  color: var(--doc-preview-ink);
   box-shadow: var(--ui-elevation-raised);
   font-size: var(--ui-font-size-md);
   line-height: 1.75;
@@ -235,14 +231,24 @@
 
 .docx-body th,
 .docx-body td {
-  border: 1px solid var(--ui-border-subtle);
+  border: 1px solid color-mix(in srgb, var(--doc-preview-ink) 16%, var(--doc-preview-paper));
   padding: var(--ui-space-xs) var(--ui-space-sm);
   text-align: left;
 }
 
 .docx-body a {
-  color: var(--ui-text-primary);
+  color: var(--doc-preview-ink);
   text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+  .doc-preview-content--docx {
+    padding: var(--ui-space-sm);
+  }
+  .docx-body {
+    padding: var(--ui-space-lg) var(--ui-space-md);
+    border-radius: var(--ui-radius-lg);
+  }
 }
 
 /* PPTX — slides at authored coordinates on constant paper. */

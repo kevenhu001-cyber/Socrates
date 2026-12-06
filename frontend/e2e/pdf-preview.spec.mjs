@@ -114,3 +114,130 @@ test('mobile Library PDF clears the placeholder and repaints at the latest zoom'
   await expect(canvas).toBeVisible();
   await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
 });
+
+// Minimal genuine OOXML package: heading, Chinese body text, and a table.
+const DOCX_FIXTURE =
+  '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';
+
+test('Library Word preview renders headings, Chinese text and table from real DOCX bytes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthedApp(page);
+  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
+    route.fulfill({ json: { files: [{
+      id: 'word-preview-fixture', name: '课堂笔记.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      kind: 'document', size: 1800, uploadedAt: '2026-12-05T08:00:00Z',
+    }], hasMore: false } }),
+  );
+  await page.route('**/api/v2/files/word-preview-fixture/raw?inline=1', (route) =>
+    route.fulfill({
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      headers: { 'Content-Disposition': 'attachment; filename="notes.docx"' },
+      body: Buffer.from(DOCX_FIXTURE, 'base64'),
+    }),
+  );
+  await page.goto('/library');
+  await waitForAppShell(page);
+  const filename = page.locator('.library-open-item').getByText('课堂笔记.docx', { exact: true });
+  await filename.click();
+  const dialog = page.locator('.detail-surface');
+  const body = dialog.locator('.docx-body');
+  await expect(body.getByRole('heading', { name: '预览测试：课堂笔记' })).toBeVisible();
+  await expect(body.getByText('正文确实来自 Word 文件，而不是文件名或加载提示。')).toBeVisible();
+  await expect(body.getByRole('cell', { name: '100 Hz' })).toBeVisible();
+  await expect(dialog.locator('.doc-preview-status')).toHaveCount(0);
+  await expect(dialog.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/word-preview-fixture/raw');
+});
+
+
+const JPX_PIXELS = '/0//UQAvAAAAAAAMAAAADAAAAAAAAAAAAAAADAAAAAwAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEAAwQEAAH/XAANQEBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAB1AAH/k9+AMAI4+lIKT8+0FAjwXAMXz7QUDfXYSF/H2gYAAai/x9oGAAj9U8D5AQABt8faDAAQMKjIxhrH2gwADy31qGs/wPkCABAw/rvH2g4AHPhIEuJ1X8faDgAcTFuG9oigwPkCABz4X7//2Q==';
+
+function imagePdfFixture() {
+  const image = Buffer.from(JPX_PIXELS, 'base64');
+  const command = 'q 100 0 0 100 20 20 cm /Im0 Do Q\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 160 160] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${command.length} >>\nstream\n${command}endstream`,
+    `<< /Type /XObject /Subtype /Image /Width 12 /Height 12 /BitsPerComponent 8 /ColorSpace /DeviceRGB /Filter /JPXDecode /Length ${image.length} >>\nstream\n${image.toString('latin1')}\nendstream`,
+  ];
+  let body = '%PDF-1.4\n';
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const start = body.length;
+  body += `xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1)
+    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}` +
+    `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}
+
+async function openSampleFromLibrary(page, name, raw, content) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthedApp(page);
+  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
+    route.fulfill({ json: { files: [{
+      id: 'sample-preview', name, kind: 'document', size: 1800,
+      uploadedAt: '2026-12-05T08:00:00Z',
+    }], hasMore: false } }),
+  );
+  await page.route('**/api/v2/files/sample-preview/raw?inline=1', raw);
+  if (content) await page.route('**/api/v2/files/sample-preview/content*', content);
+  await page.goto('/library');
+  await waitForAppShell(page);
+  await page.locator('.library-open-item').getByText(name, { exact: true }).click();
+  return page.locator('.detail-surface');
+}
+
+test('a real JPEG2000 page paints its embedded image using bundled PDF decoders', async ({ page }) => {
+  const drawer = await openSampleFromLibrary(page, 'color-scan.pdf', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: imagePdfFixture() }));
+  const canvas = drawer.locator('.doc-preview-page-canvas');
+  await expect(canvas).toBeVisible();
+  expect(await canvas.evaluate((el) => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height);
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] >= 205 && data[i + 1] < 80 && data[i + 2] < 110) return true;
+    }
+    return false;
+  })).toBe(true);
+});
+
+test('Word shows labelled extracted text when original layout cannot be rendered', async ({ page }) => {
+  const drawer = await openSampleFromLibrary(page, 'damaged-layout.docx',
+    (route) => route.fulfill({ contentType: 'application/octet-stream', body: 'Not a ZIP container' }),
+    (route) => route.fulfill({ json: { ok: true, text: 'Recovered from Word on the server.', truncated: false } }),
+  );
+  await expect(drawer.getByRole('status')).toHaveText(/Showing extracted text instead/);
+  await expect(drawer.locator('.doc-preview-text')).toHaveText('Recovered from Word on the server.');
+});
+
+test('cloud storage unavailability is not mislabeled as a renderer error', async ({ page }) => {
+  const drawer = await openSampleFromLibrary(page, 'cloud-file.pdf', (route) =>
+    route.fulfill({ status: 501, json: { code: 'CLOUD_FEATURE_UNAVAILABLE', message: 'Cloud file storage is not enabled yet.' } }));
+  await expect(drawer.getByRole('alert')).toContainText('This deployment cannot access the original file.');
+  await expect(drawer.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(drawer.locator('canvas')).toHaveCount(0);
+});

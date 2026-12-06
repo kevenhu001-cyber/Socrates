@@ -956,6 +956,8 @@ export const en = {
   'library.preview.artifactSource': 'Created item source',
   'docPreview.loading': 'Loading preview…',
   'docPreview.loadFailed': 'Could not load this file for preview.',
+  'docPreview.cloudStorageUnavailable': 'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
+  'docPreview.textFallback': 'Page layout could not be rendered. Showing extracted text instead.',
   'docPreview.unsupported':
     'This file type cannot be previewed here. Download the original instead.',
   'docPreview.pdfPassword': 'This PDF is password-protected, so it cannot be previewed here.',
