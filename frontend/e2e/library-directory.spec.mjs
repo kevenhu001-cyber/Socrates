@@ -326,7 +326,7 @@ test('phone library filters actual images and selects only visible rows', async 
 });
 
 test('library remains readable at narrow and tablet widths', async ({ page }) => {
-  for (const width of [360, 768, 1440]) {
+  for (const width of [320, 360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('.library-row')).toHaveCount(FILES.files.length);
     const overflow = await page.evaluate(
@@ -381,13 +381,9 @@ test('phone file name is bounded by its own grid track', async ({ page }) => {
   });
 });
 
-test('phone library follows the ChatGPT 「全部」 column, tabs and row grammar', async ({
+test('phone library gives the filename room without squeezing row actions', async ({
   page,
 }) => {
-  /* 2026-11-29 reference (393px screen): content column inset ≈47px each
-     side, the first range tab selected, grid/list toggle at the column's
-     left with the type filter at its right end, 40×30 thumbnails with an
-     owner chip and a hairline under each row; grid tiles are 28px cards. */
   await page.setViewportSize({ width: 393, height: 852 });
   await page.evaluate(() => {
     const sidebar = document.getElementById('sidebar');
@@ -401,11 +397,9 @@ test('phone library follows the ChatGPT 「全部」 column, tabs and row gramma
   const titleBox = await title.boundingBox();
   expect(Math.abs(titleBox.y + titleBox.height / 2 - 24)).toBeLessThan(2);
   const search = await frame.locator('.library-search-pill').boundingBox();
-  expect(Math.abs(search.x - 47)).toBeLessThan(2);
-  expect(Math.abs(393 - (search.x + search.width) - 47)).toBeLessThan(2);
+  expect(search.x).toBeCloseTo(16, 0);
   expect(search.height).toBeCloseTo(36, 0);
   const plus = await frame.locator('.library-new-pill').boundingBox();
-  expect(Math.abs(plus.x + plus.width - (search.x + search.width))).toBeLessThan(1);
 
   const tabs = frame.locator('.library-category-tabs [data-slot="toggle-group-item"]');
   await expect(tabs.first()).toHaveAttribute('aria-checked', 'true');
@@ -415,20 +409,26 @@ test('phone library follows the ChatGPT 「全部」 column, tabs and row gramma
 
   const view = await frame.locator('.library-view-switcher').boundingBox();
   const filter = await frame.locator('.library-tool-btn').boundingBox();
-  expect(Math.abs(view.x - search.x)).toBeLessThan(1);
-  expect(Math.abs(filter.x + filter.width - (search.x + search.width))).toBeLessThan(1);
+  expect(view.x).toBeGreaterThanOrEqual(search.x + search.width);
+  expect(Math.abs(search.y + search.height / 2 - (view.y + view.height / 2))).toBeLessThan(1);
+  expect(Math.abs(filter.y + filter.height / 2 - (view.y + view.height / 2))).toBeLessThan(1);
+  expect(filter.width).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(filter.x + filter.width - (plus.x + plus.width))).toBeLessThan(1);
 
   const first = frame.locator('.library-row').first();
   await expect(first).toHaveCSS('border-bottom-width', '1px');
   const thumb = await first.locator('.library-file-icon').boundingBox();
   expect([Math.round(thumb.width), Math.round(thumb.height)]).toEqual([40, 30]);
-  await expect(first.locator('.library-owner-chip')).toBeVisible();
-  await expect(first.locator('.library-item-name')).toHaveCSS('font-size', '16px');
+  await expect(first.locator('.library-owner-chip')).toHaveCount(0);
+  const filename = first.locator('.library-item-name');
+  await expect(filename).toHaveCSS('font-size', '16px');
+  expect(await filename.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await first.locator('.library-row-more-btn').boundingBox()).width).toBeGreaterThanOrEqual(44);
 
   await frame.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
   await expect(frame.locator('.library-list')).toHaveClass(/view-grid/);
   await expect(first.locator('.library-file-icon')).toHaveCSS('border-radius', '28px');
-  await expect(first.locator('.library-owner-chip')).toBeHidden();
+  await expect(first.locator('.library-owner-chip')).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

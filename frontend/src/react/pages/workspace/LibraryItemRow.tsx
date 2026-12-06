@@ -197,9 +197,6 @@ function LibraryItemRow({
           {[ext, fileSize(item), timestamp].filter(Boolean).join(' · ')}
         </span>
       </div>
-      <span className="library-owner-chip" aria-hidden="true">
-        {i18n('library.ownerYou', '你')}
-      </span>
       <span className="library-updated">{timestamp}</span>
       <span className="library-size">{fileSize(item)}</span>
       <span className="library-row-actions">

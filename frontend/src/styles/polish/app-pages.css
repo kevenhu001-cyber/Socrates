@@ -1254,10 +1254,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
    phone geometry (column inset, rows, tile stack) is owned by
    mobile-directories.css. Tiles are large 28px-radius #262626 cards holding a
    lighter preview sheet, with the caption centered underneath. */
-.app-shell .library-owner-chip {
-  display: none;
-}
-
 .app-shell .library-list.view-grid .library-row .library-file-icon {
   position: relative;
   display: grid;

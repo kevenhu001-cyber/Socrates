@@ -6,25 +6,30 @@ import type { PublicToolDetail } from './publicToolDetail';
 export function ToolRunDetail({
   detail,
   inlineSources,
+  showSourceTitles,
   onSourceFocus,
 }: {
   detail: PublicToolDetail;
   inlineSources?: boolean;
+  showSourceTitles?: boolean;
   onSourceFocus?: () => void;
 }) {
   const sourcesTitle = translate('tool.sources', 'Sources');
   const sourceContent = detail.sources.length ? (
     <>
-      <div className="tool-source-results is-domain-only" data-testid="tool-sources">
+      <div
+        className={`tool-source-results ${showSourceTitles ? 'is-result-list' : 'is-domain-only'}`}
+        data-testid="tool-sources"
+      >
         {detail.sources.map((source) => (
           <a
             key={source.host}
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="tool-source-chip"
+            className={showSourceTitles ? 'tool-source-result' : 'tool-source-chip'}
             data-testid="tool-source"
-            aria-label={source.host}
+            aria-label={showSourceTitles ? undefined : source.host}
             onFocus={onSourceFocus}
           >
             <SourceAvatar
@@ -33,9 +38,23 @@ export function ToolRunDetail({
               className="tool-source-avatar is-favicon"
               testId="tool-source-monogram"
             />
-            <span className="tool-source-domain is-compact" data-testid="tool-source-host">
-              {source.host}
-            </span>
+            {showSourceTitles ? (
+              <span className="tool-source-result-copy">
+                {source.title && source.title !== source.url && source.title !== source.host ? (
+                  <span className="tool-source-result-title">{source.title}</span>
+                ) : null}
+                <span className="tool-source-domain is-compact" data-testid="tool-source-host">
+                  {source.host}
+                </span>
+                {source.snippet ? (
+                  <span className="tool-source-result-snippet">{source.snippet}</span>
+                ) : null}
+              </span>
+            ) : (
+              <span className="tool-source-domain is-compact" data-testid="tool-source-host">
+                {source.host}
+              </span>
+            )}
           </a>
         ))}
       </div>
