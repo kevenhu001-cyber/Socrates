@@ -89,14 +89,23 @@ interface PdfCounter {
 function PdfToolbar({
   counter,
   engineRef,
+  pending,
 }: {
   counter: PdfCounter;
   engineRef: React.RefObject<PreviewEngine | null>;
+  pending: boolean;
 }) {
   const pageAria =
     i18n('docPreview.pageAriaPrefix', 'Page') + ` ${counter.page} / ${counter.pages}`;
   return (
-    <div className="doc-preview-toolbar" role="toolbar" aria-label="PDF">
+    <div
+      className="doc-preview-toolbar"
+      role="toolbar"
+      aria-label="PDF"
+      data-pending={pending || undefined}
+      aria-hidden={pending || undefined}
+      inert={pending}
+    >
       <Button
         variant="ghost"
         size="sm"
@@ -144,6 +153,18 @@ function PdfToolbar({
   );
 }
 
+function PreviewSkeleton({ kind, loading }: { kind: PreviewKind; loading: boolean }) {
+  return (
+    <div className="doc-preview-skeleton" data-kind={kind} data-loading={loading} aria-hidden="true">
+      <div className="doc-preview-skeleton-paper">
+        {Array.from({ length: 6 }, (_, index) => (
+          <span key={index} className="doc-preview-skeleton-bar skeleton-shimmer" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PreviewStatus({
   phase,
   statusText,
@@ -155,14 +176,10 @@ function PreviewStatus({
           'docPreview.pdfPassword',
           'This PDF is password-protected, so it cannot be previewed here.',
         )
-      : phase === 'loading'
-        ? i18n('docPreview.loading', 'Loading preview…')
-        : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
+      : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
-    <div className="doc-preview-status" role={phase === 'loading' ? 'status' : undefined}>
-      {phase === 'loading' ? (
-        <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
-      ) : phase === 'password' ? (
+    <div className="doc-preview-status">
+      {phase === 'password' ? (
         <LockKeyhole size={28} strokeWidth={1.5} aria-hidden="true" />
       ) : (
         <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
@@ -372,6 +389,8 @@ export function DocumentPreviewView({
     attempt,
   );
 
+  const loading = phase === 'loading';
+  const failure = phase === 'error' || phase === 'unavailable' || phase === 'password';
   return (
     <div className="doc-preview-body">
       {source.fileId && showDownload ? (
@@ -382,10 +401,11 @@ export function DocumentPreviewView({
           </a>
         </div>
       ) : null}
-      {kind === 'pdf' && phase === 'ready' && counter.pages > 0 ? (
-        <PdfToolbar counter={counter} engineRef={engineRef} />
+      {kind === 'pdf' && (loading || (phase === 'ready' && counter.pages > 0)) ? (
+        <PdfToolbar counter={counter} engineRef={engineRef} pending={loading} />
       ) : null}
-      <div className="doc-preview-stage">
+      {loading ? <span className="sr-only" role="status">{i18n('docPreview.loading', 'Loading preview…')}</span> : null}
+      <div className="doc-preview-stage" aria-busy={loading} data-preview-phase={phase}>
         {text && (phase === 'text' || phase === 'fallback') ? (
           <div className="doc-preview-content doc-preview-content--text">
             {phase === 'fallback' ? (
@@ -403,7 +423,8 @@ export function DocumentPreviewView({
         ) : kind === 'text' ? null : (
           <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
         )}
-        {phase !== 'ready' && phase !== 'text' && phase !== 'fallback' ? (
+        {!failure && <PreviewSkeleton kind={kind} loading={loading} />}
+        {failure ? (
           <PreviewStatus
             phase={phase}
             statusText={statusText}

@@ -104,6 +104,7 @@ function createLayoutController(
   let stopPageTracking: () => void = () => undefined;
   let renderFrame = 0;
   let destroyed = false;
+  let firstPaint = false;
   const renderQueue = new Set<PageSlot>();
   const slotsByElement = new Map<Element, PageSlot>(slots.map((slot) => [slot.el, slot]));
   const widest = slots.reduce((max, slot) => Math.max(max, slot.baseWidth), 1);
@@ -154,6 +155,10 @@ function createLayoutController(
       // Keep the previous page in view until the replacement is ready.
       slot.el.replaceChildren(canvas);
       slot.renderedFor = key;
+      if (!firstPaint) {
+        firstPaint = true;
+        callbacks.onReady();
+      }
     } catch (error) {
       if (destroyed || key !== scaleKey() || error instanceof pdfjs.RenderingCancelledException) return;
       callbacks.onError('load');
@@ -250,7 +255,6 @@ export async function loadPdfEngine(
   container.replaceChildren(host);
   const layout = createLayoutController(container, pagesEl, slots, callbacks);
   layout.start();
-  callbacks.onReady();
   callbacks.onState({ pages: doc.numPages, page: 1, zoomLabel: '100%' });
 
   return {

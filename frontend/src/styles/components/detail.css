@@ -227,10 +227,10 @@
   html[data-detail-open='true'] .detail-surface[data-detail-file-preview] {
     --detail-enter-opacity: 0.72;
     --detail-enter-offset: 16px;
-    animation: detail-enter var(--ui-duration-overlay) var(--ui-ease-out) both;
+    animation: detail-enter var(--ui-duration-normal) var(--ui-ease-out) both;
   }
   html[data-detail-open='true'] .detail-backdrop[data-detail-file-preview]:not([hidden]) {
-    animation: ui-scrim-in var(--ui-duration-overlay) var(--ui-ease-out) both;
+    animation: ui-scrim-in var(--ui-duration-normal) var(--ui-ease-out) both;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -277,8 +277,8 @@
 
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   html[data-detail-open='true'] .detail-surface[data-detail-file-preview] {
-    --ui-surface-enter-opacity: 0.82;
-    --ui-surface-enter-offset: 8px;
+    --ui-surface-enter-opacity: 0.58;
+    --ui-surface-enter-offset: 12px;
     animation-name: ui-surface-enter;
   }
 }

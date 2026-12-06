@@ -141,6 +141,9 @@ const DOCX_FIXTURE =
 
 test('Library Word preview renders headings, Chinese text and table from real DOCX bytes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' });
+  let releaseFile;
+  const pendingFile = new Promise((resolve) => { releaseFile = resolve; });
   await mockAuthedApp(page);
   await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
     route.fulfill({ json: { files: [{
@@ -148,22 +151,45 @@ test('Library Word preview renders headings, Chinese text and table from real DO
       kind: 'document', size: 1800, uploadedAt: '2026-12-05T08:00:00Z',
     }], hasMore: false } }),
   );
-  await page.route('**/api/v2/files/word-preview-fixture/raw?inline=1', (route) =>
-    route.fulfill({
+  await page.route('**/api/v2/files/word-preview-fixture/raw?inline=1', async (route) => {
+    await pendingFile;
+    await route.fulfill({
       contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       headers: { 'Content-Disposition': 'attachment; filename="notes.docx"' },
       body: Buffer.from(DOCX_FIXTURE, 'base64'),
-    }),
-  );
+    });
+  });
   await page.goto('/library');
   await waitForAppShell(page);
   const filename = page.locator('.library-open-item').getByText('课堂笔记.docx', { exact: true });
   await filename.click();
   const dialog = page.locator('.detail-surface');
+  const skeleton = dialog.locator('.doc-preview-skeleton');
+  const bar = skeleton.locator('.doc-preview-skeleton-bar').first();
+  let paperTop;
+  try {
+    await expect(skeleton).toBeVisible();
+    await expect(bar).toHaveCSS('animation-name', 'ui-shimmer-sweep');
+    await expect(dialog.locator('.doc-preview-stage')).toHaveAttribute('aria-busy', 'true');
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(false);
+    paperTop = (await skeleton.locator('.doc-preview-skeleton-paper').boundingBox()).y;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(bar).toHaveCSS('animation-name', 'none');
+    await expect.poll(() => skeleton.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(skeleton).toHaveCSS('transition-duration', '0s');
+    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(false);
+  } finally {
+    releaseFile();
+  }
   const body = dialog.locator('.docx-body');
   await expect(body.getByRole('heading', { name: '预览测试：课堂笔记' })).toBeVisible();
   await expect(body.getByText('正文确实来自 Word 文件，而不是文件名或加载提示。')).toBeVisible();
   await expect(body.getByRole('cell', { name: '100 Hz' })).toBeVisible();
+  await expect(dialog.locator('.doc-preview-stage')).toHaveAttribute('aria-busy', 'false');
+  await expect(skeleton).toHaveCSS('transition-property', 'opacity, visibility');
+  await expect(skeleton).toBeHidden();
+  expect((await body.boundingBox()).y).toBeCloseTo(paperTop, 0);
   await expect(dialog.locator('.doc-preview-status')).toHaveCount(0);
   await expect(dialog.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/word-preview-fixture/raw');
 });

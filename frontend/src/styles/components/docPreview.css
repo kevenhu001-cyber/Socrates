@@ -60,11 +60,116 @@
   min-width: 0;
 }
 
+/* Keep the page shape over the content until it has really painted.
+   The overlay then dissolves in place rather than pushing the paper down. */
+.doc-preview-skeleton {
+  --doc-preview-sweep-soft: color-mix(in srgb, var(--doc-preview-paper) 30%, transparent);
+  --doc-preview-sweep-peak: color-mix(in srgb, var(--doc-preview-paper) 74%, transparent);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: var(--ui-space-lg) var(--ui-space-md);
+  background: var(--ui-bg-sunken);
+  overflow: hidden;
+  pointer-events: none;
+}
+.doc-preview-skeleton[data-kind='docx'] {
+  padding: var(--ui-space-xl) var(--ui-space-lg);
+}
+.doc-preview-skeleton[data-loading='false'] {
+  opacity: 0;
+  visibility: hidden;
+}
+.doc-preview-skeleton-paper {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--ui-space-sm);
+  width: 100%;
+  min-height: 184px;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: var(--ui-space-xl) var(--ui-space-lg);
+  border: 1px solid color-mix(in srgb, var(--doc-preview-ink) 12%, var(--doc-preview-paper));
+  border-radius: var(--ui-radius-xl);
+  background-color: var(--doc-preview-paper);
+}
+.doc-preview-skeleton[data-kind='pdf'] .doc-preview-skeleton-paper {
+  aspect-ratio: 1 / 1.414;
+  max-width: 960px;
+  border-radius: var(--ui-radius-xs);
+}
+.doc-preview-skeleton[data-kind='text'] {
+  --doc-preview-sweep-soft: color-mix(in srgb, var(--ui-text-primary) 2%, transparent);
+  --doc-preview-sweep-peak: color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+.doc-preview-skeleton[data-kind='text'] .doc-preview-skeleton-paper {
+  background-color: var(--ui-bg-panel);
+  border-color: var(--ui-border-subtle);
+}
+.doc-preview-skeleton-bar {
+  display: block;
+  height: var(--ui-space-sm);
+  border-radius: var(--ui-radius-pill);
+  background-color: color-mix(in srgb, var(--doc-preview-ink) 7%, var(--doc-preview-paper));
+}
+.doc-preview-skeleton[data-kind='text'] .doc-preview-skeleton-bar {
+  background-color: var(--ui-bg-raised);
+}
+.doc-preview-skeleton-bar:first-child {
+  width: 43%;
+  height: var(--ui-space-md);
+}
+.doc-preview-skeleton-bar:nth-child(3) { width: 89%; }
+.doc-preview-skeleton-bar:nth-child(5) { width: 73%; }
+.doc-preview-skeleton-bar:last-child { width: 53%; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .doc-preview-skeleton {
+    transition:
+      opacity var(--ui-duration-fast) var(--ui-ease-out),
+      visibility 0s linear var(--ui-duration-fast);
+  }
+  .doc-preview-skeleton[data-loading='true'] {
+    transition: none;
+  }
+  .doc-preview-skeleton-bar {
+    background-image: linear-gradient(
+      90deg,
+      transparent 34%,
+      var(--doc-preview-sweep-soft) 42%,
+      var(--doc-preview-sweep-peak) 50%,
+      var(--doc-preview-sweep-soft) 58%,
+      transparent 66%
+    );
+    animation-timing-function: linear;
+  }
+  .doc-preview-skeleton[data-loading='false'] .doc-preview-skeleton-bar {
+    animation-play-state: paused;
+  }
+}
+
+@media (max-width: 768px) {
+  .doc-preview-skeleton[data-kind='docx'] {
+    padding: var(--ui-space-sm);
+  }
+  .doc-preview-skeleton-paper {
+    padding: var(--ui-space-lg) var(--ui-space-md);
+    border-radius: var(--ui-radius-lg);
+  }
+}
+
 @media (max-width: 768px) {
   .doc-preview-open-original {
     min-height: var(--ui-control-touch);
   }
-  .doc-preview-toolbar .doc-preview-toolbar-btn {
+  .doc-preview-toolbar /* Keep identical PDF toolbar height and wrapping while the first page paints. */
+.doc-preview-toolbar[data-pending] > * {
+  visibility: hidden;
+}
+
+.doc-preview-toolbar-btn {
     min-width: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
   }

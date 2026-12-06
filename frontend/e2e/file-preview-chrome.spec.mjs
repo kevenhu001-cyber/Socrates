@@ -30,6 +30,7 @@ test('mobile file preview opens with a short transition and the same accessible 
   await item.click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS('animation-name', 'ui-surface-enter');
+  await expect(dialog).toHaveCSS('animation-duration', '0.22s');
   await expect.poll(() => page.evaluate(() => window.__filePreviewEntranceCount)).toBe(1);
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
   await expect(dialog.getByRole('link', { name: 'Download original' })).toBeVisible();
