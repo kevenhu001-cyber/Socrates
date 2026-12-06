@@ -438,6 +438,22 @@ test('a delayed frame does not jump more than one line while following stream gr
   }
 });
 
+test('a bottom follower finishes a sub-line remainder without creeping', async () => {
+  const stub = makeFrameStub({ scrollHeight: 1000, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    stub.frame();
+    stub.list.scrollHeight = 800 + stub.list.scrollTop + 7;
+    stub.frame();
+    assert.equal(stub.list.scrollTop, stub.list.scrollHeight - stub.list.clientHeight);
+    stub.run();
+    await follow;
+  } finally {
+    stub.restore();
+  }
+});
+
 test('a superseding scroll preserves the auto-scrolling marker after cancelling the previous glide', async () => {
   const stub = makeFrameStub();
   try {

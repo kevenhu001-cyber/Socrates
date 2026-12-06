@@ -501,6 +501,8 @@ function advanceFixedGlide(animation: ScrollAnimation, now: number): boolean {
 // implicit following at most one prose line per painted frame; explicit
 // return-to-latest and reduced-motion snaps keep their own behavior.
 const MAX_BOTTOM_FOLLOW_FRAME_PX = 18;
+// Don't spend several painted frames creeping through the last few pixels.
+const BOTTOM_FOLLOW_SETTLE_PX = 8;
 
 function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
   const { list } = animation;
@@ -510,7 +512,7 @@ function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
     ? Math.max(1, Math.min(32, now - animation.lastFrameAt))
     : 16;
   animation.lastFrameAt = now;
-  if (remaining > 1) {
+  if (remaining > BOTTOM_FOLLOW_SETTLE_PX) {
     // Carry velocity across streamed chunks rather than starting a new ease-out
     // at every line. Large layout changes catch up faster without a hard snap.
     const spring = smoothDampStep(
