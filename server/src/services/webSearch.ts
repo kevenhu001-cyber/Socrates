@@ -1,3 +1,4 @@
+import { TOOL_NAMES } from './tools/toolNames.js';
 import { BadRequest } from '../lib/errors.js';
 import {
   detectLanguageCluster,
@@ -96,7 +97,7 @@ export const WEB_SEARCH_CITATION_GUIDANCE =
 export const WEB_SEARCH_TOOL = {
   type: 'function',
   function: {
-    name: 'web_search',
+    name: TOOL_NAMES.webSearch,
     description:
       '## What this tool does\n' +
       'Searches the web in parallel across multiple engines (mmx, firecrawl, MiniMax HTTP, Bing) with a searxng metasearch fallback. Returns up to 12 results with title, URL, snippet, and (when available) date and source engine.\n\n' +
@@ -151,7 +152,7 @@ export const WEB_SEARCH_TOOL = {
 export const IMAGE_SEARCH_TOOL = {
   type: 'function',
   function: {
-    name: 'image_search',
+    name: TOOL_NAMES.imageSearch,
     description:
       'Search the web for real-world images, photographs, diagrams, and illustrations. ' +
       'Results are rendered automatically inside the reply with attribution to the original page. ' +

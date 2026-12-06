@@ -15,6 +15,7 @@ import {
 } from './demonstrationSections.js';
 import { OPENUI_TOOL_GUIDANCE } from './openUiPrompt.generated.js';
 import { VISUALIZATION_TEMPLATES, VISUALIZATION_TEMPLATE_CONTRACTS } from './visualization.js';
+import { TOOL_NAMES } from './tools/toolNames.js';
 
 const PAGE_SIZE = 5000;
 const KINDS = [
@@ -29,7 +30,7 @@ const KINDS = [
 export const GET_UI_CONTRACT_TOOL = {
   type: 'function' as const,
   function: {
-    name: 'get_ui_contract',
+    name: TOOL_NAMES.getUiContract,
     description:
       'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
     parameters: {

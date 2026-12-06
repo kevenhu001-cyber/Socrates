@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { projects, scheduledTasks, sessions } from '../../db/schema/index.js';
 import { isUuid } from '../../lib/validate.js';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 
 const FREQUENCIES = ['once', 'hourly', 'daily', 'weekly', 'monthly'] as const;
 const scheduledTaskArguments = z.object({
@@ -16,7 +17,7 @@ const scheduledTaskArguments = z.object({
 export const SCHEDULE_TASK_TOOL = {
   type: 'function',
   function: {
-    name: 'schedule_task',
+    name: TOOL_NAMES.scheduleTask,
     description:
       'Create a real background task only when the user asks to schedule future work. Convert their request into a short title and self-contained instructions. Ask in chat if the task or schedule is unclear. The background runner can generate text and reminders using the instructions. It has no live web, inbox, connected apps or file access. If the requested task needs these, explain the limitation and ask about a supported alternative before scheduling. Return the saved first run and frequency to the user. Never claim success before this tool succeeds.',
     parameters: {

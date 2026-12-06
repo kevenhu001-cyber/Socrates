@@ -30,6 +30,7 @@ import { executeGetConnectorSpec, executeSearchConnectors } from './connectorDis
 import { CONNECTOR_TOOL_NAMES } from '../../../../services/integrations/connectorTools.js';
 import { PROJECT_CONNECTOR_TOOL_NAMES } from '../../../../services/integrations/projectConnectorTools.js';
 import { getOpenConnectorChatTool } from '../../../../services/integrations/openConnectorChatToolCatalog.js';
+import { TOOL_NAMES } from '../../../../services/tools/toolNames.js';
 
 export interface ToolExecutorRegistry {
   /** Exact-name executor map. */
@@ -38,22 +39,22 @@ export interface ToolExecutorRegistry {
 
 export function createToolExecutorRegistry(): ToolExecutorRegistry {
   const exact = new Map<string, ToolExecutor>([
-    ['code_interpreter', executeCodeInterpreter],
-    ['web_search', executeWebSearch],
-    ['image_search', executeImageSearch],
-    ['web_fetch', executeWebFetch],
-    ['read_attachment', executeReadAttachment],
-    ['read_tool_result', executeReadToolResult],
-    ['save_memory', executeSaveMemory],
-    ['render_intelligent_ui', executeIntelligentUi],
-    ['get_ui_contract', executeGetUiContract],
-    ['patch_intelligent_ui', executePatchIntelligentUi],
-    ['cite_sources', executeCiteSources],
-    ['create_document', executeDocumentTool],
-    ['create_site', executeCreateSite],
-    ['schedule_task', executeScheduleTask],
-    ['search_connectors', executeSearchConnectors],
-    ['get_connector_spec', executeGetConnectorSpec],
+    [TOOL_NAMES.codeInterpreter, executeCodeInterpreter],
+    [TOOL_NAMES.webSearch, executeWebSearch],
+    [TOOL_NAMES.imageSearch, executeImageSearch],
+    [TOOL_NAMES.webFetch, executeWebFetch],
+    [TOOL_NAMES.readAttachment, executeReadAttachment],
+    [TOOL_NAMES.readToolResult, executeReadToolResult],
+    [TOOL_NAMES.saveMemory, executeSaveMemory],
+    [TOOL_NAMES.renderIntelligentUi, executeIntelligentUi],
+    [TOOL_NAMES.getUiContract, executeGetUiContract],
+    [TOOL_NAMES.patchIntelligentUi, executePatchIntelligentUi],
+    [TOOL_NAMES.citeSources, executeCiteSources],
+    [TOOL_NAMES.createDocument, executeDocumentTool],
+    [TOOL_NAMES.createSite, executeCreateSite],
+    [TOOL_NAMES.scheduleTask, executeScheduleTask],
+    [TOOL_NAMES.searchConnectors, executeSearchConnectors],
+    [TOOL_NAMES.getConnectorSpec, executeGetConnectorSpec],
   ]);
 
   const families: Array<{ includes: (name: string) => boolean; executor: ToolExecutor }> = [

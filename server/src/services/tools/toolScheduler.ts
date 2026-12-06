@@ -30,6 +30,7 @@ export async function dispatchToolCalls<TCall, TResult>(
   getName: (call: TCall) => string,
   registry: ToolSchedulingRegistry,
   execute: (call: TCall) => Promise<TResult>,
+  onFailure?: (call: TCall, error: unknown) => TResult,
 ): Promise<TResult[]> {
   /* One FIFO lane per shared mutable resource. A separate global permit pool
      bounds otherwise-independent tools so a single model response cannot fan
@@ -70,10 +71,17 @@ export async function dispatchToolCalls<TCall, TResult>(
     }
   };
 
+  /* One rejected call used to reject the whole batch, which dropped every
+     sibling tool message while the assistant turn had already declared all
+     of their tool_call ids. The caller supplies the substitute so the batch
+     keeps one result per call, in the original order. */
+  const settle = (task: Promise<TResult>, call: TCall): Promise<TResult> =>
+    onFailure ? task.catch((error: unknown) => onFailure(call, error)) : task;
+
   const tasks = calls.map((call) => {
     const entry = registry.get(getName(call));
     if (!entry?.sessionSerial) {
-      return runBounded(call);
+      return settle(runBounded(call), call);
     }
 
     const laneKey = entry.sessionSerial === true ? getName(call) : entry.sessionSerial;
@@ -90,7 +98,7 @@ export async function dispatchToolCalls<TCall, TResult>(
         () => undefined,
       ),
     );
-    return task;
+    return settle(task, call);
   });
 
   return Promise.all(tasks);

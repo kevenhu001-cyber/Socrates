@@ -30,6 +30,7 @@ import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { files } from '../../db/schema/index.js';
 import { extractText as extractDocumentText, SUPPORTED_MIMES } from '../fileParsers/index.js';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
@@ -39,7 +40,7 @@ import { describeImageFile } from './vision.js';
 export const READ_ATTACHMENT_TOOL = {
   type: 'function',
   function: {
-    name: 'read_attachment',
+    name: TOOL_NAMES.readAttachment,
     description:
       '## What this tool does\n' +
       'Reads a file the user attached to the conversation. A user message may contain ' +

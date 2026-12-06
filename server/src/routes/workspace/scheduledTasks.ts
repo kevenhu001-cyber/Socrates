@@ -151,12 +151,10 @@ router.patch('/:id', async (req, res, next) => {
     ]) {
       if (req.body[key] !== undefined) patch[key] = req.body[key];
     }
-    if (
-      patch.agentKind !== undefined &&
-      patch.agentKind !== 'native' &&
-      patch.agentKind !== 'codex'
-    ) {
-      throw new BadRequest('agentKind must be native or codex');
+    /* Matches POST: the workspace (codex) runner was retired on 2026-12-04, so
+       a PATCH that accepted `codex` would persist a runtime nothing executes. */
+    if (patch.agentKind !== undefined && patch.agentKind !== 'native') {
+      throw new BadRequest('Agent background runs are unavailable');
     }
     if (patch.projectId) {
       const [project] = await db

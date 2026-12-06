@@ -7,12 +7,13 @@ import {
   DEFAULT_TIMEOUT_MS,
   MAX_OUTPUT_BYTES,
 } from './config.js';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 
 /* ─── Tool definition (exposed on relevant turns or through discovery) ─── */
 export const CODE_INTERPRETER_TOOL = {
   type: 'function',
   function: {
-    name: 'code_interpreter',
+    name: TOOL_NAMES.codeInterpreter,
     description:
       '## What this tool does\n' +
       'Executes Python 3.12 in a sandboxed Pyodide WASM runtime and returns stdout plus any matplotlib PNGs / CSV exports written to the current working directory.\n\n' +

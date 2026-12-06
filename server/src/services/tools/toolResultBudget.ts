@@ -2,11 +2,12 @@
  * path; a bounded, turn-local archive allows exact reads without re-execution.
  * No summarizer, provider calls, or cross-turn shared state. */
 import { estimateContextTokens } from '../core/usageTracker.js';
+import { TOOL_NAMES } from './toolNames.js';
 
 export const READ_TOOL_RESULT_TOOL = {
   type: 'function' as const,
   function: {
-    name: 'read_tool_result',
+    name: TOOL_NAMES.readToolResult,
     description:
       'Read omitted text from a previous tool result in this turn, using its exact call ID and character offset. Does not execute the original tool again.',
     parameters: {

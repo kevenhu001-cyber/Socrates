@@ -22,6 +22,7 @@ import {
 } from '../../../services/tools/toolCallSafety.js';
 import { recordToolOutcome } from '../../../lib/telemetry.js';
 import { inferIntelligentUiExample } from '../../../services/intelligentUiExamples.js';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 
 /** Every code that means "the arguments were wrong", for logging. */
 const ARGUMENT_ERROR_CODES: ReadonlySet<string> = new Set<string>([
@@ -167,8 +168,14 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
           }),
         );
       }
+      /* A retryable `tool_not_available` is the discovery gate telling the
+         model to read the connector spec first. That is a recoverable step,
+         not a failure of the tool; counting it withdrew a healthy connector
+         after three honest discovery nudges. */
+      const recoverableDiscovery = code === 'tool_not_available' && retryable;
       /* Duplicate and exhausted-budget rejections are not executor failures. */
       if (
+        !recoverableDiscovery &&
         code !== 'duplicate_tool_call' &&
         code !== 'tool_budget_exhausted' &&
         code !== 'tool_time_budget_exhausted'
@@ -340,25 +347,43 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
       releaseRegisteredCall();
     }
 
-    const rawContent = formatToolResultContent(toolName, result);
-    const toolContent = activeToolNames.includes('read_tool_result')
-      ? toolResultArchive.preview(tc.id, toolName, rawContent, {
-          correction: Boolean(result.correction),
-          failed: result.status !== 'completed',
-        })
-      : rawContent;
-    if (toolContent !== rawContent) {
-      deps.onDisplayOutput?.(tc.id, wrapUntrustedToolResult(toolName, rawContent));
-      if (process.env.CHAT_TOOL_RESULT_METRICS === '1') {
-        console.info(
-          '[tool-result-budget]',
-          JSON.stringify({
-            tool: toolName,
-            originalTokens: estimateContextTokens(rawContent),
-            previewTokens: estimateContextTokens(toolContent),
-          }),
-        );
+    let content: string;
+    try {
+      const rawContent = formatToolResultContent(toolName, result);
+      const toolContent = activeToolNames.includes(TOOL_NAMES.readToolResult)
+        ? toolResultArchive.preview(tc.id, toolName, rawContent, {
+            correction: Boolean(result.correction),
+            failed: result.status !== 'completed',
+          })
+        : rawContent;
+      if (toolContent !== rawContent) {
+        deps.onDisplayOutput?.(tc.id, wrapUntrustedToolResult(toolName, rawContent));
+        if (process.env.CHAT_TOOL_RESULT_METRICS === '1') {
+          console.info(
+            '[tool-result-budget]',
+            JSON.stringify({
+              tool: toolName,
+              originalTokens: estimateContextTokens(rawContent),
+              previewTokens: estimateContextTokens(toolContent),
+            }),
+          );
+        }
       }
+      content = wrapUntrustedToolResult(toolName, toolContent);
+    } catch (err) {
+      /* The executor already produced a result, and the assistant turn has
+         already declared this tool_call. A formatting fault must not drop the
+         tool message: the next upstream hop would then fail on a declared
+         call with no response. */
+      const detail = String((err as Error | undefined)?.message || err).slice(0, 200);
+      console.error(
+        '[chat/stream] tool result formatting failed',
+        JSON.stringify({ id: tc.id, name: toolName, detail }),
+      );
+      content = wrapUntrustedToolResult(
+        toolName,
+        `[tool_failed] The result could not be formatted (${detail}).`,
+      );
     }
     return {
       role: 'tool',
@@ -366,7 +391,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
       /* See the rejection path above: `name` is part of the OpenAI
          tool-message contract and is validated by some providers. */
       name: toolName,
-      content: wrapUntrustedToolResult(toolName, toolContent),
+      content,
     };
   };
 

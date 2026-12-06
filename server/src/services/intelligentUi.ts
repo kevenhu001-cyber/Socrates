@@ -9,6 +9,7 @@ import { validateIntelligentUi as validateEnvelope } from '@socrates/core/intell
 import { normalizeIntelligentUiArgs } from './intelligentUiNormalize.js';
 import { inspectOpenUiProgram } from './openUiProgram.js';
 import type { IntelligentUiFailure } from './intelligentUiFeedback.js';
+import { TOOL_NAMES } from './tools/toolNames.js';
 const TYPES = [
   'panel',
   'stack',
@@ -40,7 +41,7 @@ const TYPES = [
 export const INTELLIGENT_UI_TOOL = {
   type: 'function' as const,
   function: {
-    name: 'render_intelligent_ui',
+    name: TOOL_NAMES.renderIntelligentUi,
     description:
       'Render charts, diagrams, learning cards, physics simulations and interactive UI. Smallest valid call: {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server supplies version=1 and stable node IDs when omitted. Use explicit IDs for parent references or state bindings. For uncommon visualizations and advanced physics or OpenUI, query get_ui_contract. For simulations query kind demonstration with a focused section; do not retrieve the whole guide. Keep the mathematical and physical data precise; only omit redundant envelope metadata. Accepts native visualization, learning, physics, demonstration, openui, layout, controls and media nodes. Strict JSON only, no XML, JS or HTML; keep essential conclusions in prose.',
 

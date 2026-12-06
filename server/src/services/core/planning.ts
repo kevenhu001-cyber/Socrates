@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 
 /* ─── Schemas ──────────────────────────────────────────────── */
 
@@ -149,7 +150,7 @@ const SPEC_CONTENT_SCHEMA = {
 export const DOCUMENT_TOOL = {
   type: 'function',
   function: {
-    name: 'create_document',
+    name: TOOL_NAMES.createDocument,
     description:
       'Create a structured plan or specification card. Use kind:plan for ordered actions and kind:spec for requirements and acceptance criteria. Arguments are {kind, content}; content follows the selected schema. Use the user’s language and refer briefly to the resulting card without repeating it. Do not call for a single-step answer.',
     parameters: {

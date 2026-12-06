@@ -55,12 +55,15 @@ server
   routes/chat/prepare/request.ts prepareChatRequest
   routes/chat/pipeline/          SSE lifecycle, tools, finalisation
   routes/chat/chatTurns.ts            durable turn replay
-  routes/workspace/agentRuns.ts            workspace-agent runs (separate contract)
+  routes/workspace/researchJobs.ts    durable research jobs (separate contract)
 ```
 
 The live SSE request is the primary path. Durable turns exist for reload /
-connection-loss recovery; they are not a second primary transport. Agent runs
-are a separate workspace feature, not a chat transport.
+connection-loss recovery; they are not a second primary transport. There is no
+workspace-agent runtime: it was retired on 2026-12-04 because nothing produced
+its runs, and `db/schema/agents.ts` keeps its tables only until a destructive
+window drops them. Research jobs are the one durable background agent; a
+scheduled task is a prose completion with no tools.
 
 The server validates the request body before committing SSE headers and passes
 the parsed payload to request preparation. The browser handles each SSE data

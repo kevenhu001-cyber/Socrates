@@ -1,3 +1,5 @@
+import { TOOL_NAMES } from './tools/toolNames.js';
+
 /* ─── save_memory tool definition (sent to upstream on every chat turn) ───
  *
  * Closes the write side of the memory loop: the model can persist durable
@@ -9,7 +11,7 @@
 export const SAVE_MEMORY_TOOL = {
   type: 'function',
   function: {
-    name: 'save_memory',
+    name: TOOL_NAMES.saveMemory,
     description:
       '## What this tool does\n' +
       'Saves a durable fact about the user to long-term memory so it survives across sessions (for example: preferred language, learning goals, skill level, stated preferences, or project decisions they asked you to remember).\n\n' +

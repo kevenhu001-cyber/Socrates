@@ -8,6 +8,7 @@
  */
 
 import { canonicalToolExampleJson, describeToolSchema } from '../tools/toolCorrectionMessage.js';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 import type {
   ConnectorCatalog,
   ConnectorCatalogEntry,
@@ -17,7 +18,7 @@ import type {
 export const SEARCH_CONNECTORS_TOOL = {
   type: 'function' as const,
   function: {
-    name: 'search_connectors',
+    name: TOOL_NAMES.searchConnectors,
     description:
       'Search available connected apps and deferred native capabilities (charts, computation, workspace, images, documents, papers). Returns matching tool names and a short description. Use this instead of guessing an unavailable tool. After choosing a result, call get_connector_spec with the exact tool name to read its arguments; that tool becomes callable on the next step.',
     parameters: {
@@ -46,7 +47,7 @@ export const SEARCH_CONNECTORS_TOOL = {
 export const GET_CONNECTOR_SPEC_TOOL = {
   type: 'function' as const,
   function: {
-    name: 'get_connector_spec',
+    name: TOOL_NAMES.getConnectorSpec,
     description:
       'Read the exact argument schema and usage guidance for one available tool returned by search_connectors. Call this before the first call to that tool. The tool becomes callable on the next step.',
     parameters: {

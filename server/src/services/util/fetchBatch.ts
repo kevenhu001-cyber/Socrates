@@ -1,6 +1,7 @@
 import { createPinnedAgent, resolveAndPin } from '../../lib/publicHttp.js';
 import { extractArticle } from '../embeddings/contentExtractor.js';
 import * as urlCache from '../../lib/urlCache.js';
+import { TOOL_NAMES } from '../tools/toolNames.js';
 
 interface ExtractedArticle {
   title?: string;
@@ -441,7 +442,7 @@ export async function fetchBatch(urls: string[], options: { maxBytes?: number } 
 export const WEB_FETCH_TOOL = {
   type: 'function',
   function: {
-    name: 'web_fetch',
+    name: TOOL_NAMES.webFetch,
     description:
       '## What this tool does\n' +
       'Fetches web pages by URL and returns their main text content with boilerplate removed (Readability), plus the page title and, when available, its publication date. Provide a single `url`, or `urls` to read up to 4 pages in one call — batch mode is the cheapest way to triage several search results. http(s) pages returning text, HTML, or JSON are supported; PDF documents are parsed to text (page count reported). Other binaries (images, archives) are not.\n\n' +

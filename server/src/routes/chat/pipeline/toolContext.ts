@@ -24,6 +24,8 @@ import {
   type ConnectorActivation,
   type ConnectorCatalog,
 } from '../../../services/integrations/connectorCatalog.js';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
+import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTools.js';
 import type { JsonSchemaNode } from '../../../services/tools/toolCallSafety.js';
 import type { Request } from 'express';
 import { contentText, requestMessages } from './requestBody.js';
@@ -159,15 +161,15 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
     users.length > 1 && text.length < 80 ? contentText(users.at(-2)?.content).slice(0, 3000) : '';
   const intent = text + '\n' + prior;
   const deferred = new Set([
-    'code_interpreter',
-    'render_intelligent_ui',
-    'get_ui_contract',
-    'patch_intelligent_ui',
-    'image_search',
-    'create_document',
-    'create_site',
-    'schedule_task',
-    'arxiv_search',
+    TOOL_NAMES.codeInterpreter,
+    TOOL_NAMES.renderIntelligentUi,
+    TOOL_NAMES.getUiContract,
+    TOOL_NAMES.patchIntelligentUi,
+    TOOL_NAMES.imageSearch,
+    TOOL_NAMES.createDocument,
+    TOOL_NAMES.createSite,
+    TOOL_NAMES.scheduleTask,
+    CONNECTOR_TOOL_NAMES.ARXIV,
   ]);
   const enable = (...names: string[]) => names.forEach((name) => deferred.delete(name));
   /* A short follow-up inherits the prior topic for intent matching, but a
@@ -179,7 +181,7 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
   if (VISUAL_VERB.test(intent) && VISUAL_NOUN.test(intent)) {
-    enable('render_intelligent_ui', 'get_ui_contract', 'patch_intelligent_ui');
+    enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
   }
   // Mentioning Python, CSV or numerical methods is not itself an execution
   // request. Prewarm only for clear run/process/export intent; deferred tool
@@ -188,18 +190,18 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
     /(?:用\s*python.{0,24}(?:运行|执行|计算|分析|绘制|处理|仿真)|(?:运行|执行).{0,16}python(?:代码|脚本)?|(?:^|[，。；！？\n])\s*(?:请\s*|帮我\s*)?(?:运行|执行)\s*(?:这段|上述|以下|我的)?\s*(?:代码|脚本|程序)(?=\s*(?:$|[\n，。；！？,.!?：:]|并|然后|并且))|python.{0,24}(?:run|execute|calculate|analyze|plot|process|simulate)|(?:run|execute|perform|calculate|analyze|process|plot).{0,30}(?:python|numpy|pandas|scipy|matplotlib|dataset|csv|excel|spreadsheet|simulation|monte carlo)|(?:分析|处理|清洗|统计|绘制).{0,20}(?:这份|这些|给定|上传|提供的)?(?:数据|csv|excel|表格)|(?:运行|执行|进行|完成|帮我做|帮我进行|做一下|做一个|perform|do|run).{0,16}(?:数据分析|数据处理|数据清洗|数据统计|数值模拟|数值仿真|数值积分|蒙特卡洛|批量计算|data analysis|data processing|numerical simulation|numerical integration|monte carlo|batch calculation)|(?:导出|转换).{0,20}(?:csv|excel|数据|文件|表格)|\b(?:import\s+(?:numpy|pandas|scipy|matplotlib)|from\s+(?:numpy|pandas|scipy|matplotlib)\b|run (?:this )?(?:code|script|simulation)|execute (?:this )?(?:code|script|simulation)|export (?:this )?(?:data|file|table|csv)|convert (?:this )?file)\b)/i.test(
       intent,
     );
-  if (needsCodeExecution) enable('code_interpreter');
+  if (needsCodeExecution) enable(TOOL_NAMES.codeInterpreter);
   if (
     (IMAGE_VERB.test(intent) && IMAGE_NOUN.test(intent)) ||
     /(?:配图|附图|插入(?:网络|网上)?图片|网上.{0,12}(?:图片|照片)|(?:include|add|embed) (?:some |web |real )?(?:images|photos))/i.test(
       intent,
     )
   )
-    enable('image_search');
-  if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable('create_document');
-  if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable('create_site');
-  if (!definitional && SCHEDULE_INTENT.test(intent)) enable('schedule_task');
-  if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable('arxiv_search');
+    enable(TOOL_NAMES.imageSearch);
+  if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable(TOOL_NAMES.createDocument);
+  if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable(TOOL_NAMES.createSite);
+  if (!definitional && SCHEDULE_INTENT.test(intent)) enable(TOOL_NAMES.scheduleTask);
+  if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable(CONNECTOR_TOOL_NAMES.ARXIV);
   return deferred;
 }
 
@@ -234,7 +236,7 @@ export async function createStreamToolContext(
   });
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];
   const toolDefs: RuntimeToolDefinition[] = validationDefs.map((definition) =>
-    definition.function?.name === 'render_intelligent_ui'
+    definition.function?.name === TOOL_NAMES.renderIntelligentUi
       ? INTELLIGENT_UI_PROVIDER_TOOL
       : definition,
   );
@@ -259,11 +261,11 @@ export async function createStreamToolContext(
    * their native schemas, and generated placeholder examples for connector
    * arguments are not necessarily semantically valid. On-error correction
    * still has access to the canonical example for every tool. */
-  const exampleTools = new Set([
-    'code_interpreter',
-    'patch_intelligent_ui',
-    'cite_sources',
-    'create_document',
+  const exampleTools = new Set<string>([
+    TOOL_NAMES.codeInterpreter,
+    TOOL_NAMES.patchIntelligentUi,
+    TOOL_NAMES.citeSources,
+    TOOL_NAMES.createDocument,
   ]);
   const toolExamples: Record<string, string> = {};
   for (const name of toolNames) {

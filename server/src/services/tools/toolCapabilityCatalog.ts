@@ -27,6 +27,7 @@ import {
   GET_CONNECTOR_SPEC_TOOL,
   SEARCH_CONNECTORS_TOOL,
 } from '../integrations/connectorDiscovery.js';
+import { TOOL_NAMES, toolDefinitionName } from './toolNames.js';
 
 /** The model-facing capability registry. Route-specific executors retain
  * their streaming/session semantics while availability is defined once.
@@ -59,16 +60,14 @@ export function createToolRegistry({
    *   a missing flag reads as not-pure).
    * - sessionSerial: `true` serializes same-named calls; a string shares
    *   a named lane across tools mutating the same state. */
-  const entries = [
+  const declared = [
     {
-      name: 'read_tool_result',
       modelDefinition: READ_TOOL_RESULT_TOOL,
       enabled: toolResultBudgetEnabled(),
       pure: true,
       sessionSerial: false,
     },
     {
-      name: 'code_interpreter',
       modelDefinition: codeInterpreterToolDef,
       enabled: Boolean(codeInterpreterToolDef),
       pure: false,
@@ -78,14 +77,12 @@ export function createToolRegistry({
        search restraint belongs in the Tutor system policy; hiding the schema
        here made the client prompt promise a tool the model could not call. */
     {
-      name: 'web_search',
       modelDefinition: WEB_SEARCH_TOOL,
       enabled: true,
       pure: true,
       sessionSerial: false,
     },
     {
-      name: 'image_search',
       modelDefinition: IMAGE_SEARCH_TOOL,
       enabled: true,
       pure: true,
@@ -95,7 +92,6 @@ export function createToolRegistry({
        Always available: it complements web_search (find a URL) by letting
        the model read the full page text a snippet cannot cover. */
     {
-      name: 'web_fetch',
       modelDefinition: WEB_FETCH_TOOL,
       enabled: true,
       pure: true,
@@ -106,7 +102,6 @@ export function createToolRegistry({
        in every mode; the model only calls it when a message carries an
        [Attached file: …] pointer. */
     {
-      name: 'read_attachment',
       modelDefinition: READ_ATTACHMENT_TOOL,
       enabled: true,
       pure: true,
@@ -116,7 +111,6 @@ export function createToolRegistry({
        memories table (deduped server-side). Side-effecting, so `pure`
        stays false and fuzzy name recovery can never reach it. */
     {
-      name: 'save_memory',
       modelDefinition: SAVE_MEMORY_TOOL,
       enabled: true,
       pure: false,
@@ -125,35 +119,30 @@ export function createToolRegistry({
     /* Planning artifacts — pure structuring tools (no side effects) that
        validate a strict envelope and echo it back as a plan/spec card. */
     {
-      name: 'render_intelligent_ui',
       modelDefinition: INTELLIGENT_UI_TOOL,
       enabled: true,
       pure: true,
       sessionSerial: 'intelligent-ui',
     },
     {
-      name: 'get_ui_contract',
       modelDefinition: GET_UI_CONTRACT_TOOL,
       enabled: true,
       pure: true,
       sessionSerial: false,
     },
     {
-      name: 'patch_intelligent_ui',
       modelDefinition: PATCH_INTELLIGENT_UI_TOOL,
       enabled: true,
       pure: true,
       sessionSerial: 'intelligent-ui',
     },
     {
-      name: 'cite_sources',
       modelDefinition: CITE_SOURCES_TOOL,
       enabled: true,
       pure: true,
       sessionSerial: 'citations',
     },
     {
-      name: 'create_document',
       modelDefinition: DOCUMENT_TOOL,
       enabled: true,
       pure: true,
@@ -162,14 +151,12 @@ export function createToolRegistry({
     /* Sites the agent builds land in the same artifacts store the Sites
        page lists; publishing mints the /s/<token> share URL. */
     {
-      name: 'create_site',
       modelDefinition: CREATE_SITE_TOOL,
       enabled: true,
       pure: false,
       sessionSerial: 'durable-writes',
     },
     {
-      name: 'schedule_task',
       modelDefinition: SCHEDULE_TASK_TOOL,
       enabled: true,
       pure: false,
@@ -182,14 +169,12 @@ export function createToolRegistry({
        sessionSerial keeps two discovery calls from racing the activation
        set. */
     {
-      name: 'search_connectors',
       modelDefinition: SEARCH_CONNECTORS_TOOL,
       enabled: Boolean(connectorDiscoveryEnabled),
       pure: true,
       sessionSerial: 'connector-discovery',
     },
     {
-      name: 'get_connector_spec',
       modelDefinition: GET_CONNECTOR_SPEC_TOOL,
       enabled: Boolean(connectorDiscoveryEnabled),
       pure: true,
@@ -287,17 +272,30 @@ export function createToolRegistry({
       sessionSerial: false,
     })),
   ];
+  /* A capability's wire name comes from its own model-facing definition, so
+     the registry cannot advertise one name and execute another. Entries with
+     no definition (an injected tool the runtime did not provide) stay
+     unnamed and are therefore unreachable. */
+  const entries = declared.map((entry) => ({
+    ...entry,
+    name: toolDefinitionName(entry.modelDefinition),
+  }));
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!entry.name) continue;
+    if (seen.has(entry.name)) throw new Error(`Duplicate tool capability: ${entry.name}`);
+    seen.add(entry.name);
+  }
+
+  const cloudDisabled = new Set<string>([
+    TOOL_NAMES.codeInterpreter,
+    TOOL_NAMES.readAttachment,
+    TOOL_NAMES.createDocument,
+    TOOL_NAMES.createSite,
+    TOOL_NAMES.scheduleTask,
+  ]);
   const available = isCloudRuntime()
-    ? entries.filter(
-        (entry) =>
-          ![
-            'code_interpreter',
-            'read_attachment',
-            'create_document',
-            'create_site',
-            'schedule_task',
-          ].includes(entry.name),
-      )
+    ? entries.filter((entry) => !cloudDisabled.has(entry.name))
     : entries;
   return {
     entries: available,

@@ -10,11 +10,12 @@ import crypto from 'node:crypto';
 import { getDb } from '../db/index.js';
 import { artifacts } from '../db/schema/index.js';
 import { MAX_TOOL_STRING_FIELD_CHARS } from './tools/toolCallSafety.js';
+import { TOOL_NAMES } from './tools/toolNames.js';
 
 export const CREATE_SITE_TOOL = {
   type: 'function',
   function: {
-    name: 'create_site',
+    name: TOOL_NAMES.createSite,
     description:
       '## What this tool does\n' +
       "Creates a site artifact from a complete standalone HTML document. It appears in the user's Sites directory. Publish only when the user asks to share or publish.\n\n" +

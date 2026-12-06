@@ -14,6 +14,18 @@ import { sessions } from './chat.js';
 import { projects } from './content.js';
 
 /* ──────────────────────────────────────────────
+   Retired workspace-agent storage (2026-12-04)
+
+   The Codex-backed workspace agent and its run/approval/job routes were
+   removed because nothing produced them. These tables are retained only so
+   existing deployments keep their rows and the cascading deletes in
+   `routes/sessions` and `routes/workspace/projects` keep compiling; no code
+   path inserts an `agent_runs` row any more. Drop them in the next
+   destructive migration window, together with the dormant `ToolApproval`
+   types in `packages/contracts`.
+   ────────────────────────────────────────────── */
+
+/* ──────────────────────────────────────────────
    Codex workspaces
 
    The filesystem path is deliberately not exposed to clients. `workspaceKey`

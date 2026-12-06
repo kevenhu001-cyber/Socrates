@@ -21,6 +21,7 @@ import type { createTurnWatchdog } from '../../../lib/turnWatchdog.js';
 import {
   normalizeToolCalls,
   sanitizeToolCallForProtocol,
+  wrapUntrustedToolResult,
 } from '../../../services/tools/toolCallSafety.js';
 import { prepareToolBatch } from './prepareToolBatch.js';
 import { planToolHop } from './toolHopPlan.js';
@@ -193,6 +194,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         ? Math.min(5, Math.floor(rawMaxLengthContinues))
         : 2;
     let lengthContinues = 0;
+    /* A truncated answer is finished in prose, so the one hop that resumes it
+       must not advertise tools. The suppression is per hop: holding it for the
+       rest of the turn used to remove every tool after a single `length` stop. */
+    let continuingAnswer = false;
 
     for (
       let iter = 0;
@@ -205,7 +210,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         names: activeToolNames,
         roundCallLimit,
         limits,
-      } = planToolHop(toolCtx, iter, lengthContinues > 0);
+      } = planToolHop(toolCtx, iter, continuingAnswer);
+      continuingAnswer = false;
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
       let requestMessages = appendToolRoutingHints(
@@ -423,6 +429,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           !abortController.signal.aborted
         ) {
           lengthContinues += 1;
+          continuingAnswer = true;
           workingMessages = workingMessages.concat([
             { role: 'assistant', content: iterContent, ...reasoningForNextHop },
             {
@@ -521,6 +528,49 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             (entry) => entry.toolName,
             toolRegistry,
             (entry) => runToolCall(entry, activeToolNames),
+            /* Every declared tool_call must get exactly one tool message.
+               If formatting or a callback throws outside the executor's own
+               error boundary, substitute a failure here instead of rejecting
+               the batch — a missing tool message turns the next provider hop
+               into a protocol error. */
+            (entry, error) => {
+              const detail = String(
+                (error as Error | undefined)?.message || error || 'unknown',
+              ).slice(0, 200);
+              console.error(
+                '[chat/stream] tool dispatch failed',
+                JSON.stringify({ id: entry.call.id, name: entry.toolName, detail }),
+              );
+              toolPolicy.recordResult(entry.toolName, false, 'tool_dispatch_failed');
+              executionResults.set(entry.call.id, {
+                status: 'failed',
+                error: 'tool_dispatch_failed',
+                errorCode: 'tool_dispatch_failed',
+                retryable: false,
+              });
+              emitter.event('tool_result', {
+                id: entry.call.id,
+                name: entry.toolName,
+                ok: false,
+                status: 'failed',
+                output: '',
+                stderr: '',
+                artifacts: [],
+                error: 'tool_dispatch_failed',
+                errorCode: 'tool_dispatch_failed',
+                retryable: false,
+                detail,
+              });
+              return {
+                role: 'tool',
+                tool_call_id: entry.call.id,
+                name: entry.toolName,
+                content: wrapUntrustedToolResult(
+                  entry.toolName,
+                  '[tool_failed] The tool could not produce a result. Continue without it or change the call.',
+                ),
+              } satisfies StreamMessage;
+            },
           ),
       );
       workingMessages = workingMessages.concat(toolMessages);
