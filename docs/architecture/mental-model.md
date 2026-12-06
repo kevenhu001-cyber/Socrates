@@ -127,8 +127,11 @@ Rules:
 - `routes/<domain>/` owns HTTP authentication, scope, validation and status codes.
   The domains are `auth`, `chat`, `content`, `integrations`, `knowledge`,
   `learning`, `media`, `operations`, `providers`, `sessions` and `workspace`.
-  `app.ts` imports routers directly and defines the order of Express mounts
-  and shared middleware. A route's directory groups it by responsibility.
+  `routes/mountApiRoutes.ts` is the single mount table: one `app.use` per
+  domain router, grouped by the comment block above it, so adding a router is a
+  one-line change in one file. `app.ts` calls it and owns everything else —
+  middleware order, CSP, static assets, error handlers. A route's directory
+  groups it by responsibility.
 - `routes/sessions/read.ts` owns its SQL projections and pagination. Session
   read DTOs live in `packages/contracts`, and the public schemas come from
   `docs/api/openapi.yaml`. Clients pass cursors back unchanged. The Android
