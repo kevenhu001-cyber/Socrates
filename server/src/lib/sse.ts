@@ -59,12 +59,20 @@ interface SseKeepaliveOpts {
  */
 export function writeSseHeaders(res: Response) {
   res.statusCode = 200;
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
+  const headers: Record<string, string> = {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    Pragma: 'no-cache',
+    Expires: '0',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no', // disable nginx buffering
+  };
+  /* Commit the headers in one call where the response supports it. Both shapes
+     exist in this repo: a real ServerResponse and the pipeline test doubles
+     implement `writeHead`, while a headers-only stub implements `setHeader`.
+     Neither is required to implement the other. */
+  if (typeof res.writeHead === 'function') res.writeHead(200, headers);
+  else for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
   res.flushHeaders?.();
   return !res.writableEnded && !res.destroyed;
 }
