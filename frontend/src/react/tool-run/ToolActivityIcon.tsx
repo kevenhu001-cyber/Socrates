@@ -12,7 +12,7 @@ import type { SourceItem, ToolCallRecord } from './toolRunModel';
 const marks = new Map<string, string>();
 let catalog: Promise<typeof import('../../connector-icons')> | undefined;
 
-function isConnector(name: string): boolean {
+export function isConnectorActivity(name: string): boolean {
   return name.startsWith('oc_') || Boolean(connectorActivityOf(name, undefined));
 }
 
@@ -52,7 +52,7 @@ export function ToolSiteMarks({ sites }: { sites: readonly string[] }) {
 export function ToolActivityIcon({ name, sites = [] }: { name: string; sites?: string[] }) {
   const [resolved, setResolved] = useState({ name, markup: marks.get(name) || '' });
   useEffect(() => {
-    if (marks.has(name) || !isConnector(name)) return;
+    if (marks.has(name) || !isConnectorActivity(name)) return;
     let current = true;
     catalog ??= import('../../connector-icons');
     void catalog
