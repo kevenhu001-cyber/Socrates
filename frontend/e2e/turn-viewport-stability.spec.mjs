@@ -167,7 +167,14 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByTestId('turn-activity-body')).toBeVisible();
+    const body = page.getByTestId('turn-activity-body');
+    await expect(body).toBeVisible();
+    const motion = body.locator(':scope > .ui-collapse-inner');
+    await expect(motion).toHaveCSS(
+      'transition-property',
+      reducedMotion === 'reduce' ? 'all' : 'opacity',
+    );
+    await expect(motion).toHaveCSS('opacity', '1');
     await expect.poll(async () => Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
     // Deliberately wait through the height tween: a measurement immediately
     // after clicking would also pass on the old, jumping implementation.

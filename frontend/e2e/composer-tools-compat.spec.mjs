@@ -601,3 +601,51 @@ test('compact menu supports keyboard navigation and returns focus on Escape', as
   await expect(page.locator('#composerToolsMenu')).toHaveAttribute('inert', '');
   await expect(trigger).toBeFocused();
 });
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`mobile menu animates from the composer without blocking the next click (${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockAuthedApp(page);
+    await gotoAndSettle(page, '/');
+    await waitForAppShell(page);
+    const trigger = page.locator('#composerToolsBtn');
+    const menu = page.locator('#composerToolsMenu');
+    const frame = page.locator('#topicSetup [data-composer-frame]');
+    const before = await frame.boundingBox();
+    await trigger.click();
+    await expect(menu).toHaveAttribute('data-menu-side', 'sheet');
+    await expect(menu).toHaveCSS(
+      'transition-property',
+      reducedMotion === 'reduce' ? 'none' : 'opacity, transform, display',
+    );
+    await expect(menu).toHaveCSS('opacity', '1');
+    await menu.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
+    const openBox = await menu.boundingBox();
+    expect(await frame.boundingBox()).toEqual(before);
+    expect(Math.abs(before.y - openBox.y - openBox.height - 4)).toBeLessThanOrEqual(1);
+    const more = menu.getByRole('menuitem', { name: 'More tools' });
+    await more.click();
+    const pane = menu.locator('.composer-tools-view');
+    await expect(pane).toHaveAttribute('data-pane-transition', 'forward');
+    await expect(pane).toHaveCSS(
+      'transition-property',
+      reducedMotion === 'reduce' ? 'none' : 'opacity, transform',
+    );
+    await expect(menu.getByRole('menuitem', { name: 'Back to tools' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(pane).toHaveAttribute('data-pane-transition', 'back');
+    await expect(more).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveAttribute('inert', '');
+    await expect(menu).toHaveCSS('pointer-events', 'none');
+    // A quick second tap is not swallowed by the old fading panel.
+    await trigger.click();
+    await expect(menu).toHaveAttribute('aria-hidden', 'false');
+    await expect(pane).not.toHaveAttribute('data-pane-transition', /.+/);
+    await expect(menu.getByRole('menuitem', { name: 'Photos' })).toHaveCount(1);
+    expect(await frame.boundingBox()).toEqual(before);
+  });
+}

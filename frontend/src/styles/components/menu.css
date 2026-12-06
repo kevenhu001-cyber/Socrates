@@ -507,7 +507,7 @@ body .composer-tools-menu {
     min-height: var(--ui-control-md);
     padding-inline: var(--ui-space-sm);
     border-radius: var(--ui-radius-lg);
-    gap: var(--ui-space-sm);
+    gap: var(--ui-space-md);
   }
   .composer-tools-menu .composer-tools-header {
     inset-block-start: calc(-1 * var(--ui-space-sm));
@@ -563,33 +563,34 @@ body .composer-tools-menu {
   }
 }
 
-/* "+" open animation — same motion language as the rest of the overlay
-   system: a 2px anchored lift and the shared scale / duration / easing.
-   The menu lives on <body> and is shown by removing .hidden (display:none),
-   so the panel stays in the DOM and the whole open/close pair can be one
-   transition: `allow-discrete` holds the box for the fade before `display`
-   flips, and `@starting-style` supplies the first frame of the next open.
-   Browsers without support keep the instant toggle. */
+/* Keep only one movement on the floating card. The composer and scrolling
+   menu rows do not move with it; discrete display supports an inert exit. */
 body .composer-tools-menu {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
   transform-origin: top left;
   transition:
-    opacity var(--ui-duration-fast) var(--ui-ease-out),
-    transform var(--ui-duration-fast) var(--ui-ease-out),
-    display var(--ui-duration-fast) allow-discrete;
+    opacity var(--ui-duration-overlay) var(--ui-ease-out),
+    transform var(--ui-duration-overlay) var(--ui-ease-out),
+    display var(--ui-duration-overlay) allow-discrete;
 }
 body .composer-tools-menu.hidden {
   opacity: 0;
-  transform: translateY(var(--_ct-dir, -2px));
+  pointer-events: none;
+  transform: translateY(var(--_ct-shift, -2px)) scale(var(--_ct-scale, 0.99));
+  transition:
+    opacity var(--ui-duration-exit) var(--ui-ease-out),
+    transform var(--ui-duration-exit) var(--ui-ease-out),
+    display var(--ui-duration-exit) allow-discrete;
 }
 body .composer-tools-menu[data-menu-side='above'] {
-  --_ct-dir: 2px;
+  --_ct-shift: 2px;
   transform-origin: bottom left;
 }
 body .composer-tools-menu[data-menu-side='sheet'] {
-  --_ct-dir: var(--ui-space-xs);
-  transform-origin: center bottom;
+  --_ct-shift: var(--ui-space-xs);
+  --_ct-scale: 0.985;
+  transform-origin: calc(var(--ui-space-lg) + var(--ui-space-sm)) bottom;
 }
 body .composer-tools-menu:is([data-menu-side='mobile-below'], [data-menu-side='mobile-overlay']) {
   transform-origin: center top;
@@ -597,12 +598,29 @@ body .composer-tools-menu:is([data-menu-side='mobile-below'], [data-menu-side='m
 @starting-style {
   body .composer-tools-menu:not(.hidden) {
     opacity: 0;
-    transform: translateY(var(--_ct-dir, -2px));
+    transform: translateY(var(--_ct-shift, -2px)) scale(var(--_ct-scale, 0.99));
   }
 }
-@media (prefers-reduced-motion: reduce) {
+
+/* More changes only the pane content. Leave the anchored frame alone. */
+.composer-tools-view[data-pane-transition] {
+  transition:
+    opacity var(--ui-duration-fast) var(--ui-ease-out),
+    transform var(--ui-duration-fast) var(--ui-ease-out);
+}
+.composer-tools-view[data-pane-transition='back'] {
+  --_ct-pane-offset: calc(-1 * var(--ui-space-xs));
+}
+@starting-style {
+  .composer-tools-view[data-pane-transition] {
+    opacity: 0;
+    transform: translateX(var(--_ct-pane-offset, var(--ui-space-xs)));
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   body .composer-tools-menu,
-  .composer-tools-backdrop {
+  body .composer-tools-menu.hidden,
+  .composer-tools-view[data-pane-transition] {
     transition: none;
   }
 }
