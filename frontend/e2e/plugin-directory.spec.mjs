@@ -208,8 +208,8 @@ test('unverified plugin actions cannot launch chat and pending apps are not inst
   ).toHaveText('Awaiting authorization');
   await page.getByRole('radio', { name: 'My connections' }).click();
   await expect(page.locator('[data-connector-id="gmail"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Find plugins' }).click();
-  await expect(page.locator('.plugin-directory-search input')).toBeFocused();
+  await page.getByRole('searchbox', { name: 'Search plugins' }).fill('Notion');
+  await expect(page.getByRole('radio', { name: 'My connections' })).toBeChecked();
   await page.locator('[data-connector-id="notion"] .plugin-directory-card-main').click();
   await expect(page.locator('.plugin-detail-btn-primary')).toBeDisabled();
   await expect(page.locator('.plugin-detail-body')).toContainText(
@@ -756,4 +756,91 @@ test('empty connections directory offers a route back to public apps', async ({ 
   await empty.getByRole('button', { name: 'Public' }).click();
   await expect(page.locator('[data-connector-id="gmail"]')).toBeVisible();
   await expect(empty).toHaveCount(0);
+});
+
+for (const [theme, width] of [['light', 320], ['dark', 390]]) {
+  test(`mobile plugin search preserves scope and focus in ${theme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript((value) => localStorage.setItem('socrates-theme', value), theme);
+    await mockAuthedApp(page, { lang: 'en' });
+    await mockConnectedCatalog(page);
+    await gotoAndSettle(page, '/plugins');
+    await waitForAppShell(page);
+
+    const personal = page.getByRole('radio', { name: 'My connections' });
+    const search = page.getByRole('searchbox', { name: 'Search plugins' });
+    const clear = page.getByRole('button', { name: 'Clear search' });
+    await expect(page.getByRole('button', { name: 'Find plugins' })).toHaveCount(0);
+    await personal.click();
+    await expect(clear).toHaveCount(0);
+    await search.fill('notion');
+    await expect(page.locator('.plugin-directory-row')).toHaveCount(1);
+    await expect(page.locator('[data-connector-id="notion"]')).toBeVisible();
+    if (theme === 'light') await clear.click();
+    else {
+      await search.press('Tab');
+      await expect(clear).toBeFocused();
+      await expect(clear).not.toHaveCSS('box-shadow', 'none');
+      await clear.press('Enter');
+    }
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    await expect(personal).toBeChecked();
+    await expect(page.locator('.plugin-directory-row')).toHaveCount(2);
+    await expect(page.locator('[data-connector-id="gmail"]')).toHaveCount(0);
+  });
+}
+
+test('personal plugin list shows pending and expired status and uses the matching reconnect flow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await mockAuthedApp(page, { lang: 'en' });
+  const catalog = [
+    CONNECTORS[0],
+    CONNECTORS[1],
+    { ...CONNECTORS[2], connection: { status: 'expired' } },
+    { id: 'slack', name: 'Slack', authType: 'oauth', connection: { status: 'initiated' } },
+    {
+      id: 'oc_amap',
+      name: 'Amap Maps',
+      authType: 'api_key',
+      credentialInput: { fields: [{ key: 'apiKey', label: 'API Key', type: 'password', required: true }] },
+      connection: { status: 'failed' },
+    },
+    { id: 'figma', name: 'Figma', authType: 'oauth', connection: { status: 'disconnected' } },
+  ];
+  await mockConnectedCatalog(page, catalog);
+  let connectedId;
+  await page.route('**/project-connectors/*/connect', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    connectedId = new URL(route.request().url()).pathname.split('/').at(-2);
+    catalog[2].connection.status = 'connected';
+    await route.fulfill({ json: { status: 'connected' } });
+  });
+  await gotoAndSettle(page, '/plugins');
+  await waitForAppShell(page);
+  await page.getByRole('radio', { name: 'My connections' }).click();
+
+  const row = (id) => page.locator(`[data-connector-id="${id}"]`);
+  await expect(page.locator('.plugin-directory-row')).toHaveCount(4);
+  await expect(row('github').getByText('Connected', { exact: true })).toBeVisible();
+  await expect(row('slack').getByText('Awaiting authorization')).toBeVisible();
+  await expect(row('gmail')).toHaveCount(0);
+  await expect(row('figma')).toHaveCount(0);
+  await expect(row('notion').getByText('Expired', { exact: true })).toBeVisible();
+  await expect(row('oc_amap').getByText('Connection failed', { exact: true })).toBeVisible();
+  const reconnect = row('notion').getByRole('button', { name: 'Reconnect Notion' });
+  await expect(reconnect.getByText('Reconnect', { exact: true })).toBeVisible();
+  const rect = await reconnect.boundingBox();
+  expect(rect.width).toBeGreaterThanOrEqual(44);
+  expect(rect.height).toBeGreaterThanOrEqual(44);
+  expect(await row('notion').evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await reconnect.click();
+  await expect.poll(() => connectedId).toBe('notion');
+  await expect(row('notion').getByText('Connected', { exact: true })).toBeVisible();
+
+  await row('oc_amap').getByRole('button', { name: 'Reconnect Amap Maps' }).click();
+  await expect(page.locator('#projectConnectorForm')).toBeVisible();
 });

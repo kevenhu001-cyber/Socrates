@@ -201,8 +201,8 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
       window.__socratesTestState.actions.toggleSidebar();
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-  await expect(page.locator('#sidebarNav #navPlugins')).toBeVisible();
-  await page.locator('#sidebarNav #navPlugins').click();
+  await page.locator('#navMore').click();
+  await page.locator('#moreNavPopover').getByRole('menuitem', { name: 'Plugins', exact: true }).click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
@@ -385,8 +385,7 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
     'navNew',
     'navLibrary',
     'navProjects',
-    'navScheduled',
-    'navPlugins',
+    'navImages',
     'navMore',
   ]) {
     await expect(page.locator(`#${id}`)).toBeVisible();
@@ -408,6 +407,10 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   const menuBox = await moreMenu.boundingBox();
   expect(menuBox.x).toBeGreaterThanOrEqual(0);
   expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
+  await expect(page.locator('#navScheduled')).toHaveCount(0);
+  await expect(page.locator('#navPlugins')).toHaveCount(0);
+  await expect(moreMenu.getByRole('menuitem', { name: /^(Scheduled|定时任务)$/ })).toBeVisible();
+  await expect(moreMenu.getByRole('menuitem', { name: /^(Plugins|插件)$/ })).toBeVisible();
   const sites = moreMenu.getByRole('menuitem', { name: /^(Sites|站点)$/ });
   await expect(sites).toBeVisible();
   await sites.click();

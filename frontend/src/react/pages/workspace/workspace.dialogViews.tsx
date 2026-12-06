@@ -332,6 +332,51 @@ export function timeLabel(value: unknown): string {
       });
 }
 
+export function LibraryMediaPreview({
+  kind,
+  url,
+  name,
+}: Readonly<{ kind: 'image' | 'video' | 'audio'; url: string; name: string }>) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const ready = () => setStatus('ready');
+  const error = () => setStatus('error');
+  return (
+    <div
+      className={`library-media-stage ${kind === 'audio' ? 'library-file-preview-audio' : 'library-file-preview-media'}`}
+      aria-busy={status === 'loading'}
+    >
+      {status !== 'error' && (
+        <div key={attempt} className="library-media-content" data-ready={status === 'ready'}>
+          {kind === 'image' ? (
+            <img src={url} alt={name} onLoad={ready} onError={error} />
+          ) : kind === 'video' ? (
+            <video controls playsInline preload="metadata" src={url} onLoadedMetadata={ready} onError={error} />
+          ) : (
+            <audio controls preload="metadata" src={url} onLoadedMetadata={ready} onError={error} />
+          )}
+        </div>
+      )}
+      {status === 'loading' ? (
+        <div className="library-media-status" role="status">
+          <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
+          {i18n('docPreview.loading', 'Loading preview…')}
+        </div>
+      ) : status === 'error' ? (
+        <div className="library-media-status">
+          <p role="alert">{i18n('docPreview.loadFailed', 'Could not load this file for preview.')}</p>
+          <Button type="button" variant="outline" onClick={() => {
+            setAttempt((value) => value + 1);
+            setStatus('loading');
+          }}>
+            {i18n('common.retry', 'Retry')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 type FileContentState =
   | { status: 'loading' }
   | { status: 'ready'; text: string; truncated: boolean }

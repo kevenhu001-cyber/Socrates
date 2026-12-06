@@ -28,6 +28,7 @@ function publish(action: Action): void {
 export function openChatConfiguration(
   trigger?: HTMLElement | null,
   initialView: ChatConfigurationView = 'main',
+  compactModels = false,
 ): void {
   const current = chatConfigurationStore.getState();
   if (current.open && current.triggerId === (trigger?.id || null)) {
@@ -41,6 +42,7 @@ export function openChatConfiguration(
     open: true,
     triggerId: trigger?.id || null,
     initialView,
+    compactModels,
     anchorRect: rect
       ? { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom }
       : null,

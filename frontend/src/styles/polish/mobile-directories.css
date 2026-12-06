@@ -49,16 +49,6 @@
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-medium);
   }
-  .app-shell .plugin-directory-settings-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-text-secondary);
-  }
   .app-shell .plugin-directory .plugin-directory-row {
     gap: var(--ui-space-md);
     min-height: 72px;
@@ -100,8 +90,8 @@
   .app-shell .plugin-directory .plugin-directory-row .workspace-row-copy {
     gap: var(--ui-space-xxs);
   }
-  .app-shell .plugin-directory .plugin-directory-card-status,
-  .app-shell .plugin-directory .plugin-directory-action-label {
+  .app-shell .plugin-directory .plugin-directory-icon-action:not([data-connection-action='reconnect'])
+    .plugin-directory-action-label {
     display: none;
   }
   .app-shell .plugin-directory .plugin-directory-card-desc {
@@ -127,7 +117,15 @@
     width: 20px;
     height: 20px;
   }
-  .app-shell :is(.plugin-directory-icon-action, .plugin-directory-search-btn)::before {
+  .app-shell .plugin-directory .plugin-directory-icon-action[data-connection-action='reconnect'] {
+    width: auto;
+    padding-inline: var(--ui-space-sm);
+    background: var(--ui-bg-hover);
+  }
+  .app-shell .plugin-directory .plugin-directory-icon-action[data-connection-action='reconnect'] svg {
+    display: none;
+  }
+  .app-shell .plugin-directory-icon-action::before {
     box-shadow: none;
   }
 
@@ -186,13 +184,9 @@
     font-weight: var(--ui-font-weight-medium);
   }
 
-  /* 资料库 — 2026-11-29 ChatGPT 「全部」 reference (920px shots of a 393px
-     screen, docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): everything
-     under the header sits in one column inset ≈47px each side on a 393px
-     phone (12vw, 16–48px); the header row keeps the drawer toggle at the
-     screen edge while its "+" disc closes the column. */
+  /* Give the phone's file list most of the viewport, even at 320px. */
   html body.workspace-active .app-shell .main-page .ui-page-frame.library-directory {
-    --library-inset: clamp(16px, 12vw, 48px);
+    --library-inset: clamp(16px, 4vw, 24px);
     padding-top: 0;
     padding-inline: var(--library-inset);
   }
@@ -263,33 +257,30 @@
     white-space: nowrap;
   }
 
-  /* Controls row: the grid/list pair left-aligned in the column (active one
-     a filled 36px disc), the file-type filter quiet at the row's far end. */
-  body.workspace-active .app-shell .library-directory .library-toolbar-controls {
-    display: flex;
-    align-items: center;
-    gap: 0;
+  /* Search, view controls and the filter share one row. The category strip
+     remains independently scrollable without stealing tap space from them. */
+  body.workspace-active .app-shell .library-directory .library-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ui-space-xs);
+    margin: 0;
+  }
+  body.workspace-active .app-shell .library-directory .library-search-pill {
     width: 100%;
-    margin: 28px 0 0;
+    min-width: 0;
+    padding-inline: var(--ui-space-sm);
+  }
+  body.workspace-active .app-shell .library-directory .library-toolbar-controls {
+    width: auto;
+    gap: 0;
+    margin: 0;
   }
   body.workspace-active .app-shell .library-directory .library-view-switcher {
     gap: 0;
-    margin-inline-start: 0;
-  }
-  body.workspace-active .app-shell .library-directory .library-tool-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-desktop);
-    height: var(--ui-control-desktop);
-    margin-inline-start: auto;
-    padding: 0;
-    border-radius: var(--ui-radius-pill);
-    color: var(--ui-text-secondary);
   }
 
-  /* Content below the controls. */
   body.workspace-active .app-shell .library-directory .library-list.ui-collection {
-    margin-top: 28px;
+    margin-top: var(--ui-space-sm);
     overflow: visible;
     border: 0;
     border-radius: 0;
@@ -302,17 +293,16 @@
     border-top: 0;
   }
 
-  /* List view (reference 2): 40×30 thumbnail, 16px title over a gray date,
-     the owner chip, then ⋯; a hairline under every row. */
+  /* List: thumbnail, filename and metadata, then a full-size action. */
   body.workspace-active .app-shell .library-directory .library-row {
     position: relative;
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 20px var(--ui-control-touch);
+    grid-template-columns: 40px minmax(0, 1fr) var(--ui-control-touch);
     align-items: center;
     gap: var(--ui-space-md);
     min-height: 62px;
-    margin: 0 4px;
-    padding: 8px 0 8px 14px;
+    margin: 0;
+    padding: var(--ui-space-xs) 0 var(--ui-space-xs) var(--ui-space-xs);
     border: 0;
     border-bottom: 1px solid var(--ui-border-subtle);
     border-radius: 0;
@@ -381,37 +371,15 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  body.workspace-active .app-shell .library-directory .library-owner-chip {
-    display: grid;
-    grid-column: 3;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-avatar-bg);
-    color: white;
-    font-size: var(--ui-font-size-label);
-    line-height: 1;
-  }
   body.workspace-active .app-shell .library-directory .library-row .library-updated,
   body.workspace-active .app-shell .library-directory .library-row .library-size {
     display: none;
   }
   body.workspace-active .app-shell .library-directory .library-row-actions {
     display: flex;
-    grid-column: 4;
+    grid-column: 3;
     justify-content: flex-end;
     margin-inline-end: 0;
-  }
-  body.workspace-active .app-shell .library-directory .library-row-more-btn {
-    display: grid;
-    place-items: center;
-    width: var(--ui-control-touch);
-    height: var(--ui-control-touch);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ui-text-primary);
   }
 
   /* Grid view (reference 1): one full-width rounded tile per item with a
@@ -473,9 +441,6 @@
     .library-item-name {
     text-align: center;
   }
-  body.workspace-active .app-shell .library-directory .library-list.view-grid .library-owner-chip {
-    display: none;
-  }
   body.workspace-active .app-shell .library-directory .library-list.view-grid .library-row-actions {
     position: absolute;
     top: var(--ui-space-sm);
@@ -519,10 +484,6 @@
 }
 
 @media (max-width: 359px) {
-  /* Tighten only the action gaps, never the search field or touch targets. */
-  body.workspace-active .app-shell .library-toolbar-controls {
-    gap: 8px;
-  }
   body.workspace-active .app-shell .library-chip {
     padding-inline: 12px;
   }
@@ -532,32 +493,7 @@
 }
 
 @media (max-width: 768px) {
-  /* Reference order: search, range tabs, then the view controls. */
-  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .library-toolbar {
-    display: contents;
-  }
-  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .ui-page-header {
-    order: 0;
-  }
-  body.workspace-active .app-shell .library-directory .library-search-pill {
-    order: 1;
-    flex: 0 0 auto;
-    width: 100%;
-  }
-  body.workspace-active .app-shell .library-directory [data-page-shell-body] > .ui-page-tabs {
-    order: 2;
-    flex: 0 0 auto;
-    justify-content: flex-start;
-  }
-  body.workspace-active .app-shell .library-directory .library-toolbar-controls {
-    order: 3;
-    margin-inline-start: 0;
-  }
-  body.workspace-active
-    .app-shell
-    .library-directory
-    [data-page-shell-body]
-    > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
-    order: 4;
+  .library-type-menu [role='menuitemradio'] {
+    min-height: var(--ui-control-touch);
   }
 }

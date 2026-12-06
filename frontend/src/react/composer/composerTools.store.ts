@@ -70,6 +70,7 @@ const COMPOSER_ACTION_HANDLERS: Partial<Record<ComposerToolsAction, ComposerActi
   analyze: ({ composer }) => composer.analyzeAction(),
   createSite: ({ composer }) => composer.toggleExtensionByKey('createSite'),
   exam: ({ composer }) => composer.toggleExtensionByKey('exam'),
+  studyOutline: ({ composer }) => composer.toggleExtensionByKey('studyOutline'),
   skills: ({ navigation }) => navigation.openPromptTemplatesModal(),
   managePlugins: ({ navigation }) => navigation.openNav('plugins'),
 };

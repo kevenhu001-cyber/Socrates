@@ -209,7 +209,62 @@
   height: 22px;
 }
 
+/* Compact visual plate on touch, with a full-size interactive circle. */
+.btn-icon.utility {
+  position: relative;
+  isolation: isolate;
+  width: var(--ui-control-desktop);
+  height: var(--ui-control-desktop);
+  min-width: var(--ui-control-desktop);
+  min-height: var(--ui-control-desktop);
+  flex: 0 0 auto;
+  border-radius: var(--ui-radius-pill);
+}
+
+.btn-icon.utility:hover {
+  background: transparent;
+}
+
+.btn-icon.utility:focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.btn-icon.utility::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--utility-plate-inset, 0);
+  border-radius: inherit;
+  background-color: transparent;
+  pointer-events: none;
+  transition: background-color var(--ui-duration-hover) var(--ui-ease-out);
+}
+
+.btn-icon.utility:is([data-active='true'], [aria-expanded='true'])::before {
+  background-color: var(--ui-bg-selected);
+}
+
+@media (hover: hover) {
+  .btn-icon.utility:not(:disabled, [aria-disabled='true']):hover::before {
+    background-color: var(--ui-bg-hover);
+  }
+}
+
+@media (forced-colors: active) {
+  .btn-icon.utility:is([data-active='true'], [aria-expanded='true'])::before {
+    border: 1px solid Highlight;
+  }
+}
+
 @media (max-width: 768px) {
+  .btn-icon.utility {
+    --utility-plate-inset: calc((var(--ui-control-touch) - var(--ui-control-desktop)) / 2);
+    width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
+  }
+
   .btn {
     min-height: var(--ui-hit-area);
     padding: 0 14px;
@@ -223,7 +278,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .btn-icon {
+  .btn-icon,
+  .btn-icon.utility::before {
     transition: none;
   }
 }

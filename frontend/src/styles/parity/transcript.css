@@ -1396,7 +1396,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 /* The timestamp precedes the first message. Keep the conversation's auto
    top margin on the first flex item, without affecting overflowing history. */
 .app-shell .msg-list > .msg-time-divider:first-child {
-  margin-block-start: auto;
+  margin-block-start: var(--transcript-disclosure-leading-space, auto);
 }
 .app-shell
   .msg-list
@@ -1479,18 +1479,31 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .app-shell .msg-list .msg-body hr {
   border-top-color: var(--ui-border-subtle);
 }
+/* Phone answer rhythm only: widgets and tool cards maintain their own type. */
 @media (max-width: 768px) {
-  .app-shell .msg-list .msg-body h2:not(.sc-rich *) {
-    margin: 28px 0 12px;
+  .app-shell .msg-list .msg-body .tool-run-prose > h2 {
     font-size: var(--ui-font-size-xl);
-    font-weight: var(--ui-font-weight-bold);
-    line-height: 1.4;
+    line-height: 1.35;
+    margin-block: var(--ui-space-xl) var(--ui-space-sm);
   }
-  .app-shell
-    .msg-list
-    .msg-body
-    h3:not(.sc-rich *):not(:where(.visualization-card *, .viz-state-skeleton *)) {
+
+  .app-shell .msg-list .msg-body .tool-run-prose > h3 {
     font-size: var(--ui-font-size-lg);
-    font-weight: var(--ui-font-weight-bold);
+    line-height: 1.4;
+    margin-block: var(--ui-space-lg) var(--ui-space-xs);
+  }
+
+  .app-shell .msg-list .msg-body .tool-run-prose
+    > :is(h2, h3) + :is(ul, ol) {
+    margin-block-start: 0;
+  }
+
+  .app-shell .msg-list .msg-body .tool-run-prose
+    > .ds-table-wrap:not(.visualization-table-wrap, .intui-table-wrap, .iui-table-wrap)
+    > table.ds-table :is(th, td) {
+    min-width: 7ch;
+    padding-block: var(--ui-space-sm);
+    padding-inline-end: var(--ui-space-sm);
+    overflow-wrap: anywhere;
   }
 }

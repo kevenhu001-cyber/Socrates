@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Button } from '../ui/v3/button';
+import { Icon } from '../icons/Icon';
+import { Button, SurfaceButton } from '../ui/v3/button';
 
 export interface DetailSurfaceOptions {
   owner: string;
@@ -18,13 +19,16 @@ export function DetailSurfaceView({
   options: DetailSurfaceOptions | null;
   onClose: () => void;
 }) {
-  const closeLabel = options?.closeLabel ?? '';
+  const { owner, title = '', meta = '', actions, content, closeLabel = '' } = options ?? {};
+  const isFilePreview = owner === 'doc-preview' || owner === 'library';
+  const filePreviewAttribute = isFilePreview || undefined;
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         className="detail-backdrop"
+        data-detail-file-preview={filePreviewAttribute}
         tabIndex={-1}
         aria-label={closeLabel}
         onClick={onClose}
@@ -33,38 +37,48 @@ export function DetailSurfaceView({
         className="detail-surface artifact-preview-drawer"
         role="dialog"
         aria-labelledby="detailSurfaceTitle"
-        data-detail-owner={options?.owner}
+        data-detail-owner={owner}
+        data-detail-file-preview={filePreviewAttribute}
       >
         <header className="detail-header">
+          {isFilePreview ? (
+            <span className="detail-file-mark" aria-hidden="true">
+              <Icon name="document" size={18} />
+            </span>
+          ) : null}
           <div className="detail-heading">
-            <h2 id="detailSurfaceTitle">{options?.title ?? ''}</h2>
-            <p className="detail-meta" hidden={!options?.meta}>
-              {options?.meta ?? ''}
+            <h2 id="detailSurfaceTitle" title={isFilePreview ? title : undefined}>
+              {title}
+            </h2>
+            <p className="detail-meta" hidden={!meta}>
+              {meta}
             </p>
           </div>
           <div className="detail-actions">
-            {options?.actions}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="detail-close artifact-preview-close"
-              aria-label={closeLabel}
-              onClick={onClose}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
+            {actions}
+            {isFilePreview ? (
+              <SurfaceButton
+                className="btn-icon utility detail-close artifact-preview-close"
+                aria-label={closeLabel}
+                onClick={onClose}
               >
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </Button>
+                <Icon name="close" size={20} />
+              </SurfaceButton>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="detail-close artifact-preview-close"
+                aria-label={closeLabel}
+                onClick={onClose}
+              >
+                <Icon name="close" size={18} aria-hidden="true" />
+              </Button>
+            )}
           </div>
         </header>
-        <div className="detail-body">{options?.content}</div>
+        <div className="detail-body">{content}</div>
       </aside>
     </>
   );

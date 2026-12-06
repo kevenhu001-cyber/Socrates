@@ -15,7 +15,7 @@ import { ToolRunTrigger } from './ToolRunTrigger';
 import { Icon } from '../icons/Icon';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
-import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
+import { isConnectorActivity, ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
 import { ToolRunDetail } from './ToolRunDetail';
 import { publicToolDetailOf, type PublicToolDetail } from './publicToolDetail';
 import { ToolRunDisclosureBody, useToolRunDisclosure } from './ToolRunDisclosure';
@@ -28,6 +28,7 @@ interface ToolRunRowProps {
   inlineActive?: boolean;
   /** The most recent active call owns animation; other running calls stay readable. */
   active?: boolean;
+  allowSourcePreview?: boolean;
 }
 
 /** The same sentence-safe position owns the trigger, its detail and its actions. */
@@ -36,10 +37,10 @@ export const ToolRunRow = memo(function ToolRunRow({
   live,
   inlineActive,
   active,
+  allowSourcePreview,
 }: ToolRunRowProps) {
   useLocaleRefresh();
   const state = toolRunStateOf(call);
-  const disclosure = useToolRunDisclosure(call.id);
   const detailId = useId();
   const running = live && state === 'running' && (active ?? inlineActive ?? true);
   const inline = inlineActive !== undefined;
@@ -59,20 +60,28 @@ export const ToolRunRow = memo(function ToolRunRow({
   const testId = `tool-row-${call.id}`;
   const search = isInlineSearchTool(call.name);
   const sites = toolActivitySites(call, 2, detail.sources);
+  const domainPreview = inline && call.name !== 'image_search' && search && detail.sources.length > 0;
+  const autoPreview = Boolean(domainPreview && allowSourcePreview && state === 'done');
+  const disclosure = useToolRunDisclosure(call.id, autoPreview);
   const rowContent = (
     <>
-      {running && search && !sites.length ? (
-        <Icon
-          name="activitySpinner"
-          size={16}
-          className="activity-step-glyph socrates-step-spinner"
-          data-testid="thinking-step-spinner"
-        />
-      ) : search && !sites.length ? (
-        <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
-      ) : (
-        <ToolActivityIcon name={call.name} sites={sites} />
-      )}
+      <span className="tool-run-leading" aria-hidden="true">
+        {running ? (
+          <Icon
+            name="activitySpinner"
+            size={16}
+            className="activity-step-glyph socrates-step-spinner"
+            data-testid="thinking-step-spinner"
+          />
+        ) : null}
+        {sites.length || !running || isConnectorActivity(call.name) ? (
+          search && !sites.length ? (
+            <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
+          ) : (
+            <ToolActivityIcon name={call.name} sites={sites} />
+          )
+        ) : null}
+      </span>
       <span
         className="tool-run-label"
         data-testid="thinking-step-title"
@@ -84,14 +93,6 @@ export const ToolRunRow = memo(function ToolRunRow({
         <span className="tool-run-state" data-testid="thinking-step-status">
           {stateLabel}
         </span>
-      ) : null}
-      {running && (!search || sites.length > 0) ? (
-        <Icon
-          name="activitySpinner"
-          size={16}
-          className="activity-step-glyph socrates-step-spinner"
-          data-testid="thinking-step-spinner"
-        />
       ) : null}
     </>
   );
@@ -119,7 +120,11 @@ export const ToolRunRow = memo(function ToolRunRow({
         {expandable ? (
           <ToolRunDisclosureBody id={detailId} open={disclosure.open}>
             <div className="tool-run-detail-body" data-testid="tool-detail">
-              <ToolRunDetail detail={detail} />
+              <ToolRunDetail
+                detail={detail}
+                inlineSources={domainPreview}
+                onSourceFocus={autoPreview ? () => disclosure.setOpen(true) : undefined}
+              />
             </div>
           </ToolRunDisclosureBody>
         ) : null}

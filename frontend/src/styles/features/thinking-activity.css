@@ -236,6 +236,19 @@
   padding-inline-start: var(--ui-space-sm);
   border-inline-start: 1px solid var(--ui-border-subtle);
 }
+/* Height is owned by the existing collapse track. Fade only the contents
+   so the heading and its reading anchor stay still. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .rn-turn-activity :is(.activity-inline-body, .tool-run-disclosure) > .ui-collapse-inner {
+    opacity: 1;
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .rn-turn-activity :is(.activity-inline-body, .tool-run-disclosure)[aria-hidden='true']
+    > .ui-collapse-inner {
+    opacity: 0;
+    transition-duration: var(--ui-duration-micro);
+  }
+}
 .rn-turn-activity .activity-inline-body[aria-hidden='true'] .socrates-step-spinner {
   animation-play-state: paused;
 }
@@ -484,6 +497,19 @@
   .rn-turn-activity-toggle,
   .tool-run-trigger {
     min-height: var(--ui-control-touch);
+  }
+}
+/* Non-interactive summary prose is allowed a tighter rhythm; tool and
+   disclosure buttons retain their full touch target. */
+.activity-inline-timeline > :is(.activity-summary-step, .activity-current-step) {
+  min-height: var(--ui-control-sm);
+  padding-block: var(--ui-space-xs);
+}
+@media (max-width: 768px) {
+  :is(.rn-tool-row, .tool-run-group) > div.tool-run-trigger,
+  .rn-turn-activity .activity-inline-timeline > .rn-tool-row > div.tool-run-trigger {
+    min-height: var(--ui-control-sm);
+    padding-block: var(--ui-space-xs);
   }
 }
 .activity-summary-copy {

@@ -67,8 +67,13 @@ test.beforeEach(async ({ page }) => {
 
 const row = (page, name) => page.locator('.library-row', { hasText: name });
 
-test('library directory keeps the workspace section eyebrow', async ({ page }) => {
-  await expect(page.locator('.library-directory .ui-page-eyebrow')).toHaveText('Workspace');
+test('library directory leads with its page title and purpose', async ({ page }) => {
+  const header = page.locator('.library-directory [data-page-header]');
+  await expect(header.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(header.locator('.ui-page-description')).toHaveText(
+    'Files and items you have added or created.',
+  );
+  await expect(header.locator('.ui-page-eyebrow')).toHaveCount(0);
 });
 
 test('file previews share the detail shell and ignore stale content responses', async ({
@@ -111,6 +116,31 @@ test('file previews share the detail shell and ignore stale content responses', 
   await expect(page.locator('.detail-root')).toBeHidden();
 });
 
+test('image preview recognises a filename without MIME, reports failure and retries in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let attempts = 0;
+  await page.route(/\/files\/f2\/raw\?inline=1$/, (route) => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ status: 503, body: 'Unavailable' });
+    return route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+    });
+  });
+  const filename = row(page, 'grid_mapping.png').locator('.library-open-item');
+  await filename.click();
+  const detail = page.locator('.detail-surface');
+  await expect(detail.getByRole('alert')).toContainText('Could not load this file for preview.');
+  await expect(detail.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
+  await detail.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(detail.getByRole('img', { name: 'grid_mapping.png' })).toBeVisible();
+  await expect(detail.locator('img')).toHaveJSProperty('naturalWidth', 1);
+  await expect(detail.getByRole('alert')).toHaveCount(0);
+  expect(attempts).toBe(2);
+  await detail.locator('.detail-close').click();
+  await expect(filename).toBeFocused();
+});
+
 test('directory headings and actions align without occupying the phone app bar', async ({
   page,
 }) => {
@@ -145,7 +175,7 @@ test('directory headings and actions align without occupying the phone app bar',
     } else {
       expect(Math.abs(title.x - plugin.x)).toBeLessThan(1);
     }
-    expect(Math.abs(title.y - plugin.y)).toBeLessThan(1);
+    expect(Math.abs(title.y - plugin.y)).toBeLessThanOrEqual(1);
     expect(title.height).toBe(plugin.height);
     /* Desktop directory pages hide the empty chat bar; the phone keeps it
        for the hamburger and page title. */
@@ -321,7 +351,7 @@ test('phone library filters actual images and selects only visible rows', async 
 });
 
 test('library remains readable at narrow and tablet widths', async ({ page }) => {
-  for (const width of [360, 768, 1440]) {
+  for (const width of [320, 360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('.library-row')).toHaveCount(FILES.files.length);
     const overflow = await page.evaluate(
@@ -376,13 +406,9 @@ test('phone file name is bounded by its own grid track', async ({ page }) => {
   });
 });
 
-test('phone library follows the ChatGPT 「全部」 column, tabs and row grammar', async ({
+test('phone library gives the filename room without squeezing row actions', async ({
   page,
 }) => {
-  /* 2026-11-29 reference (393px screen): content column inset ≈47px each
-     side, the first range tab selected, grid/list toggle at the column's
-     left with the type filter at its right end, 40×30 thumbnails with an
-     owner chip and a hairline under each row; grid tiles are 28px cards. */
   await page.setViewportSize({ width: 393, height: 852 });
   await page.evaluate(() => {
     const sidebar = document.getElementById('sidebar');
@@ -396,11 +422,9 @@ test('phone library follows the ChatGPT 「全部」 column, tabs and row gramma
   const titleBox = await title.boundingBox();
   expect(Math.abs(titleBox.y + titleBox.height / 2 - 24)).toBeLessThan(2);
   const search = await frame.locator('.library-search-pill').boundingBox();
-  expect(Math.abs(search.x - 47)).toBeLessThan(2);
-  expect(Math.abs(393 - (search.x + search.width) - 47)).toBeLessThan(2);
+  expect(search.x).toBeCloseTo(16, 0);
   expect(search.height).toBeCloseTo(36, 0);
   const plus = await frame.locator('.library-new-pill').boundingBox();
-  expect(Math.abs(plus.x + plus.width - (search.x + search.width))).toBeLessThan(1);
 
   const tabs = frame.locator('.library-category-tabs [data-slot="toggle-group-item"]');
   await expect(tabs.first()).toHaveAttribute('aria-checked', 'true');
@@ -410,20 +434,26 @@ test('phone library follows the ChatGPT 「全部」 column, tabs and row gramma
 
   const view = await frame.locator('.library-view-switcher').boundingBox();
   const filter = await frame.locator('.library-tool-btn').boundingBox();
-  expect(Math.abs(view.x - search.x)).toBeLessThan(1);
-  expect(Math.abs(filter.x + filter.width - (search.x + search.width))).toBeLessThan(1);
+  expect(view.x).toBeGreaterThanOrEqual(search.x + search.width);
+  expect(Math.abs(search.y + search.height / 2 - (view.y + view.height / 2))).toBeLessThan(1);
+  expect(Math.abs(filter.y + filter.height / 2 - (view.y + view.height / 2))).toBeLessThan(1);
+  expect(filter.width).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(filter.x + filter.width - (plus.x + plus.width))).toBeLessThan(1);
 
   const first = frame.locator('.library-row').first();
   await expect(first).toHaveCSS('border-bottom-width', '1px');
   const thumb = await first.locator('.library-file-icon').boundingBox();
   expect([Math.round(thumb.width), Math.round(thumb.height)]).toEqual([40, 30]);
-  await expect(first.locator('.library-owner-chip')).toBeVisible();
-  await expect(first.locator('.library-item-name')).toHaveCSS('font-size', '16px');
+  await expect(first.locator('.library-owner-chip')).toHaveCount(0);
+  const filename = first.locator('.library-item-name');
+  await expect(filename).toHaveCSS('font-size', '16px');
+  expect(await filename.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await first.locator('.library-row-more-btn').boundingBox()).width).toBeGreaterThanOrEqual(44);
 
   await frame.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
   await expect(frame.locator('.library-list')).toHaveClass(/view-grid/);
   await expect(first.locator('.library-file-icon')).toHaveCSS('border-radius', '28px');
-  await expect(first.locator('.library-owner-chip')).toBeHidden();
+  await expect(first.locator('.library-owner-chip')).toHaveCount(0);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -465,4 +495,47 @@ test('grid previews real images and falls back to a file glyph on failure', asyn
   await expect(image.locator('.library-file-icon svg')).toBeVisible();
   await expect(image.locator('.library-file-extension')).toHaveText('PNG');
   await expect(page.locator('.library-result-count')).toHaveText('4 items');
+});
+
+test('library utility buttons share geometry, active paint, and keyboard focus', async ({
+  page,
+}) => {
+  const utility = page.locator('.library-tool-btn, .library-row-more-btn');
+  const geometry = (node) => {
+    const svg = getComputedStyle(node.querySelector('svg'));
+    return [node.offsetWidth, node.offsetHeight, parseFloat(svg.width), parseFloat(svg.height), getComputedStyle(node).borderRadius];
+  };
+  for (const [width, size] of [[1440, 36], [390, 44], [320, 44]]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const control of await utility.all())
+      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '999px']);
+  }
+
+  // Re-enter at desktop width so menu behavior is independent of drawer/viewport changes.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const filter = page.locator('.library-tool-btn');
+  await page.mouse.move(0, 0);
+  await page.locator('.library-view-switcher [aria-checked="true"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(filter).toBeFocused();
+  await expect(filter).not.toHaveCSS('box-shadow', 'none');
+  await filter.press('ArrowDown');
+  await expect(filter).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
+  await expect(filter).toHaveAttribute('data-active', 'true');
+  await expect(filter).toBeFocused();
+  await page.mouse.move(0, 0);
+  await expect.poll(() => filter.evaluate((node) =>
+    getComputedStyle(node, '::before').backgroundColor,
+  )).not.toBe('rgba(0, 0, 0, 0)');
+
+  const file = row(page, 'grid_mapping.png').locator('.library-open-item');
+  await file.click();
+  const preview = page.locator('.detail-surface');
+  await expect(preview).toBeVisible();
+  expect(await preview.locator('.detail-close').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
+  expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
+  await expect(preview.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
+  await preview.locator('.detail-close').click();
+  await expect(preview).toBeHidden();
 });

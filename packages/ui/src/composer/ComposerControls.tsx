@@ -24,6 +24,8 @@ export interface ComposerEffortControl {
   /** Visible model and reasoning status. */
   value: string;
   mark?: ReactNode;
+  /** Mobile home uses the full reasoning label rather than a model chip. */
+  quick?: boolean;
   /** Raw level id, mirrored to `data-effort`. */
   level: string;
   accessibilityLabel: string;
@@ -72,6 +74,12 @@ export interface ComposerControlsProps {
   effort?: ComposerEffortControl;
   mic: ComposerMicControl;
   primary: ComposerPrimaryControl;
+  /** Hosts can use their licensed icon set without changing control semantics. */
+  glyphs?: {
+    plus?: ReactNode;
+    effortChevron?: ReactNode;
+    microphone?: (color: string) => ReactNode;
+  };
   /** Phone rail: compact effort control. */
   compact?: boolean;
   /** Split the rail around the editor: `leading` draws only the tools
@@ -168,6 +176,7 @@ export function ComposerControls({
   effort,
   mic,
   primary,
+  glyphs,
   compact = false,
   part = 'all',
 }: ComposerControlsProps) {
@@ -179,6 +188,7 @@ export function ComposerControls({
   const enabled = stop || primary.ready || voiceDisc !== null;
   const primaryDisabled = !enabled;
   const micFilled = mic.phase === 'recording' || Boolean(mic.emphasized && !mic.disabled);
+  const micColor = micFilled ? colors.onAction : mic.disabled ? colors.inkTertiary : colors.ink;
   const leading = part !== 'trailing';
   const trailing = part !== 'leading';
   return (
@@ -194,7 +204,7 @@ export function ComposerControls({
             haspopup="menu"
             onPress={tools.onPress}
           >
-            <UiIcon name="plus" size={20} color={colors.ink} />
+            {glyphs?.plus ?? <UiIcon name="plus" size={20} color={colors.ink} />}
           </RoundControl>
 
           {part === 'all' ? (
@@ -222,7 +232,7 @@ export function ComposerControls({
                 aria-expanded={effort.expanded}
                 onClick={effort.onPress}
                 {...effortPress.handlers}
-                {...dataAttributes({ chatConfigTrigger: '' })}
+                {...dataAttributes({ chatConfigTrigger: '', effortChip: effort.quick ? 'quick' : undefined })}
                 style={{
                   display: 'flex',
                   flexDirection: 'row',
@@ -238,15 +248,12 @@ export function ComposerControls({
                   borderWidth: 0,
                   borderStyle: 'solid',
                   borderColor: 'transparent',
-                  /* The model name reads as a plain text control: no capsule
-                     at rest, a quiet wash only while hovered or open. */
-                  backgroundColor: effortPress.pressed
+                  /* The closed home shortcut reads as text, even after a touch. */
+                  backgroundColor: effort.expanded || (!effort.quick && effortPress.pressed)
                     ? colors.fillPressed
-                    : effort.expanded
-                      ? colors.fillPressed
-                      : effortPress.hovered
-                        ? colors.fillHover
-                        : 'transparent',
+                    : !effort.quick && effortPress.hovered
+                      ? colors.fillHover
+                      : 'transparent',
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -262,7 +269,7 @@ export function ComposerControls({
                 )}
                 {effort.value ? (
                   <UiText
-                    variant="labelSm"
+                    variant={effort.quick ? 'body' : 'labelSm'}
                     tone={compact ? (effort.expanded ? 'ink' : 'secondary') : 'ink'}
                     numberOfLines={1}
                     style={compact ? { lineHeight: '18px' } : undefined}
@@ -272,11 +279,15 @@ export function ComposerControls({
                     {effort.value}
                   </UiText>
                 ) : null}
-                <UiIcon
-                  name="chevron-down"
-                  size={14}
-                  color={effort.expanded ? colors.ink : colors.inkSecondary}
-                />
+                {effort.quick && !effort.expanded ? null : (
+                  glyphs?.effortChevron ?? (
+                    <UiIcon
+                      name="chevron-down"
+                      size={14}
+                      color={effort.expanded ? colors.ink : colors.inkSecondary}
+                    />
+                  )
+                )}
               </button>
             </div>
           ) : null}
@@ -312,11 +323,7 @@ export function ComposerControls({
               disabled={mic.disabled}
               onPress={mic.onPress}
             >
-              <UiIcon
-                name="mic"
-                size={20}
-                color={micFilled ? colors.onAction : mic.disabled ? colors.inkTertiary : colors.ink}
-              />
+              {glyphs?.microphone?.(micColor) ?? <UiIcon name="mic" size={20} color={micColor} />}
             </RoundControl>
           )}
 

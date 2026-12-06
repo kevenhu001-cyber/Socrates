@@ -4,6 +4,7 @@ import { Input as ShadcnInput } from '../../ui/v3/input';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
+import { SurfaceButton } from '../../ui/v3/button';
 import { Download } from 'lucide-react';
 import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
@@ -75,9 +76,9 @@ function LibraryRowActions({
   return (
     <Menu modal={false}>
       <Menu.Trigger>
-        <UiButton type="button" className="library-row-more-btn" aria-label={label}>
+        <SurfaceButton className="btn-icon utility library-row-more-btn" aria-label={label}>
           <MoreIcon />
-        </UiButton>
+        </SurfaceButton>
       </Menu.Trigger>
       <Menu.Content align="end" minWidth={176}>
         <Menu.Item
@@ -197,9 +198,6 @@ function LibraryItemRow({
           {[ext, fileSize(item), timestamp].filter(Boolean).join(' · ')}
         </span>
       </div>
-      <span className="library-owner-chip" aria-hidden="true">
-        {i18n('library.ownerYou', '你')}
-      </span>
       <span className="library-updated">{timestamp}</span>
       <span className="library-size">{fileSize(item)}</span>
       <span className="library-row-actions">

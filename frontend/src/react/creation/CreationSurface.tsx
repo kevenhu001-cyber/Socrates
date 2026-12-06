@@ -58,7 +58,11 @@ function CreationHeader({
           title={text.sites}
           description={text.sitesDesc}
           actions={
-            <Button className="creation-sites-new ui-page-primary-action" onClick={onNew}>
+            <Button
+              className="creation-sites-new ui-page-primary-action"
+              aria-label={text.createSite}
+              onClick={onNew}
+            >
               <Icon name="plus" size={18} />
               <span>{text.createSite}</span>
             </Button>
@@ -94,7 +98,7 @@ function CreationHeader({
         title={text[name]}
         description={name === 'images' ? text.imagesDesc : text.assistantsDesc}
         actions={
-          <Button className="ui-page-primary-action" onClick={onNew}>
+          <Button className="ui-page-primary-action" aria-label={createLabel} onClick={onNew}>
             <Icon name="plus" size={18} />
             <span>{createLabel}</span>
           </Button>

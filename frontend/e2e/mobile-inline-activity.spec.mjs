@@ -1,6 +1,55 @@
 import { test, expect } from './_state-fixture.mjs';
 import { prepareChatWorkbench, expectNoGlobalError } from './_chat-workbench.mjs';
 
+test('one archived search reveals real sources with one disclosure', async ({ page }) => {
+  await prepareChatWorkbench(page, {
+    viewport: { width: 390, height: 844 },
+    messages: [
+      {
+        clientId: 'single-search-answer', role: 'assistant', rawText: 'The answer remains in the transcript.',
+        _activity: { type: 'public_reasoning_summary', text: 'Checked the public findings.' },
+        toolCalls: [{
+          id: 'single-search', name: 'web_search', status: 'completed', textOffset: 0,
+          output: 'INTERNAL_DIAGNOSTIC_DO_NOT_RENDER',
+          results: [
+            { title: 'First finding', url: 'https://example.com/one', snippet: 'A useful summary.' },
+            { title: 'Second finding', url: 'https://example.net/two' },
+            { title: 'Duplicate domain', url: 'https://example.com/duplicate' },
+            { title: 'Invalid source', url: 'javascript:void(0)' },
+          ],
+        }],
+      },
+    ],
+  });
+  await page.route('**/api/v2/favicons?*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#176171"/></svg>',
+    }),
+  );
+  const answer = page.locator('[data-client-id="single-search-answer"]');
+  const trigger = answer.getByTestId('turn-activity-toggle');
+  const details = answer.getByTestId('turn-activity-body');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(details.getByTestId('tool-source').first()).toBeHidden();
+  await trigger.press('Enter');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(details.getByTestId('tool-row-single-search')).toHaveCount(0);
+  await expect(details.getByRole('link', { name: /First finding.*example.com/ })).toHaveAttribute('href', 'https://example.com/one');
+  await expect(details.getByRole('link', { name: /Second finding.*example.net/ })).toBeVisible();
+  await expect(details.getByTestId('tool-source')).toHaveCount(2);
+  await expect(details.getByText('A useful summary.')).toBeVisible();
+  await expect(details.getByText('Checked the public findings.')).toBeVisible();
+  await expect(details.getByTestId('tool-source').first().locator('img')).toBeVisible();
+  await expect(answer).not.toContainText('INTERNAL_DIAGNOSTIC_DO_NOT_RENDER');
+  await details.getByRole('link').first().focus();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(answer.getByText('The answer remains in the transcript.')).toBeVisible();
+  await expectNoGlobalError(page);
+});
+
 test('mobile live execution follows prose and folds into the same answer on completion', async ({
   page,
 }) => {
@@ -136,5 +185,75 @@ test('mobile live execution follows prose and folds into the same answer on comp
   await archive.press('Escape');
   await expect(archive).toBeFocused();
   await expect(answer.getByRole('heading', { name: '结论' })).toBeVisible();
+  await expectNoGlobalError(page);
+});
+
+test('latest search previews only returned sources and respects the reader’s choice', async ({
+  page,
+}) => {
+  await prepareChatWorkbench(page, { viewport: { width: 390, height: 844 } });
+  await page.route('**/api/v2/favicons?*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#176171"/></svg>',
+    }),
+  );
+  await page.evaluate(async () => {
+    window.__inlineActivity = await window.addStreamingMessage({ userPrompt: 'Check sources.' });
+    window.__inlineActivity.append('First, check a source.\n\n');
+  });
+  const answer = page.locator('.msg.assistant .msg-body').last();
+  await expect(answer.getByText('First, check a source.')).toBeVisible();
+  const start = (id) =>
+    page.evaluate((toolId) => {
+      window.__inlineActivity.recordToolUse({
+        id: toolId,
+        name: 'web_search',
+        input: { query: 'public sources' },
+      });
+    }, id);
+  const settle = (id) =>
+    page.evaluate((toolId) => {
+      window.__inlineActivity.recordToolResult({
+        id: toolId,
+        name: 'web_search',
+        ok: true,
+        status: 'completed',
+        results: [{ url: 'https://developer.apple.com/design/', title: 'Apple Design' }],
+      });
+    }, id);
+
+  await start('preview');
+  const first = answer.getByTestId('tool-row-preview');
+  await expect(first.getByRole('status')).toBeVisible();
+  await expect(answer.getByTestId('tool-sources')).toHaveCount(0);
+  await settle('preview');
+  const preview = answer.getByRole('link', { name: 'developer.apple.com' });
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await expect(preview).toBeVisible();
+  await expect(preview.locator('img')).toHaveAttribute(
+    'src',
+    '/api/v2/favicons?url=https%3A%2F%2Fdeveloper.apple.com',
+  );
+  await expect.poll(() => preview.locator('img').evaluate((img) => img.naturalWidth)).toBe(16);
+  await page.evaluate(() => window.__inlineActivity.append('Back to the answer.\n\n'));
+  await expect(answer.getByText('Back to the answer.')).toBeVisible();
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await expect(preview).toHaveCount(0);
+
+  await start('keep');
+  const second = answer.getByTestId('tool-row-keep');
+  await expect(second.getByRole('status')).toBeVisible();
+  await settle('keep');
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
+  await preview.focus();
+  await page.evaluate(() => window.__inlineActivity.append('More explanation.\n\n'));
+  await expect(answer.getByText('More explanation.')).toBeVisible();
+  await expect(preview).toBeFocused();
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
+  await second.focus();
+  await second.press('Enter');
+  await expect(preview).toHaveCount(0);
+  await expect(second).toBeFocused();
   await expectNoGlobalError(page);
 });

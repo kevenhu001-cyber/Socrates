@@ -13,5 +13,6 @@ export interface ChatConfigurationSnapshot {
   triggerId: string | null;
   /** Which control should receive focus when the panel opens. */
   initialView: ChatConfigurationView;
+  compactModels?: boolean;
   revision: number;
 }

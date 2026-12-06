@@ -1,6 +1,6 @@
 import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ReactElement, ReactNode } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '@openai/apps-sdk-ui/components/Icon';
 import { DocumentPreviewView } from '../../docPreview/DocumentPreviewView';
 import { previewKindFor } from '../../docPreview/kinds';
 import { formatFileSize, getFileExtension } from '../../attachments/FileCard';
@@ -15,6 +15,7 @@ import {
   ArxivSearchView,
   ConnectorCredentialsView,
   LibraryFilePreview,
+  LibraryMediaPreview,
   ManageConnectorView,
   ProjectFormView,
   ProjectWorkspaceView,
@@ -143,25 +144,17 @@ function libraryFilePreviewBody(
   rawUrl: string,
   fileId: string,
 ): ReactNode {
-  if (mime.startsWith('image/'))
-    return (
-      <div className="library-file-preview-media">
-        <img src={rawUrl} alt={name} />
-      </div>
-    );
-  if (mime.startsWith('video/'))
-    return (
-      <div className="library-file-preview-media">
-        <video controls preload="metadata" src={rawUrl} />
-      </div>
-    );
-  if (mime.startsWith('audio/'))
-    return (
-      <div className="library-file-preview-audio">
-        <audio controls preload="metadata" src={rawUrl} />
-      </div>
-    );
-  return <LibraryFilePreview fileId={fileId} />;
+  const type = mime.split('/')[0];
+  const genericMime = !mime || mime === 'application/octet-stream';
+  const kind =
+    type === 'image' || type === 'video' || type === 'audio'
+      ? type
+      : genericMime && /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(name)
+        ? 'image'
+        : null;
+  return kind
+    ? <LibraryMediaPreview key={fileId} kind={kind} url={rawUrl} name={name} />
+    : <LibraryFilePreview key={fileId} fileId={fileId} />;
 }
 
 function openLibraryArtifact(
@@ -232,13 +225,13 @@ export function openLibraryItem(id: string, _kind: string, collection?: string):
     preview,
     i18n('dialog.close', 'Close'),
     <a
-      className="detail-download"
+      className="btn-icon utility detail-download"
       href={downloadUrl}
       download={name}
       aria-label={downloadLabel}
       title={downloadLabel}
     >
-      <Download size={18} strokeWidth={1.7} aria-hidden="true" />
+      <Download width={20} height={20} aria-hidden="true" focusable="false" />
     </a>,
   );
 }

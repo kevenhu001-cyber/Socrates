@@ -9,32 +9,31 @@ import {
 } from 'react';
 
 type DisclosureState = {
-  expanded: ReadonlySet<string>;
+  choices: ReadonlyMap<string, boolean>;
   setExpanded: (id: string, open: boolean) => void;
 };
 const ToolRunDisclosure = createContext<DisclosureState | null>(null);
 
 /** A tool can move into a settled group without losing the reader's choice. */
 export function ToolRunDisclosureProvider({ children }: { children: ReactNode }) {
-  const [expanded, setExpandedTools] = useState<ReadonlySet<string>>(() => new Set());
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const setExpanded = useCallback((id: string, open: boolean) => {
-    setExpandedTools((current) => {
-      if (current.has(id) === open) return current;
-      const next = new Set(current);
-      if (open) next.add(id);
-      else next.delete(id);
+    setChoices((current) => {
+      if (current.get(id) === open) return current;
+      const next = new Map(current);
+      next.set(id, open);
       return next;
     });
   }, []);
-  const value = useMemo(() => ({ expanded, setExpanded }), [expanded, setExpanded]);
+  const value = useMemo(() => ({ choices, setExpanded }), [choices, setExpanded]);
   return <ToolRunDisclosure.Provider value={value}>{children}</ToolRunDisclosure.Provider>;
 }
 
-export function useToolRunDisclosure(id: string) {
+export function useToolRunDisclosure(id: string, defaultOpen = false) {
   const context = useContext(ToolRunDisclosure);
-  const [localOpen, setLocalOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState<boolean>();
   return {
-    open: context ? context.expanded.has(id) : localOpen,
+    open: (context ? context.choices.get(id) : localOpen) ?? defaultOpen,
     setOpen: (open: boolean) => (context ? context.setExpanded(id, open) : setLocalOpen(open)),
   };
 }

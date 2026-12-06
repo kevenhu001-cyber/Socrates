@@ -1,5 +1,16 @@
 import type { ReactNode } from 'react';
 import { ComposerControls, type ComposerControlsProps } from '@socrates/ui/composer';
+import { Icon } from '../icons/Icon';
+
+/* The shared interface registry already carries these MIT-licensed OpenAI
+ * Apps SDK paths. Reuse them here instead of drawing a second glyph. */
+const phoneGlyphs: NonNullable<ComposerControlsProps['glyphs']> = {
+  plus: <Icon name="plus" size={22} data-ui-icon="plus" />,
+  effortChevron: <Icon name="chevronDown" size={14} data-ui-icon="chevron-down" />,
+  microphone: (color) => (
+    <Icon name="microphone" size={22} data-ui-icon="mic" style={{ color }} />
+  ),
+};
 
 interface WebComposerFrameProps {
   focused: boolean;
@@ -37,10 +48,10 @@ export function WebComposerFrame({
         {top}
       </div>
       <div data-composer-slot="inline">
-        <ComposerControls {...controls} compact={compact} part="leading" />
+        <ComposerControls {...controls} glyphs={compact ? phoneGlyphs : undefined} compact={compact} part="leading" />
         <div data-composer-slot="body">{body}</div>
         <div data-composer-slot="trailing">
-          <ComposerControls {...controls} compact={compact} part="trailing" />
+          <ComposerControls {...controls} glyphs={compact ? phoneGlyphs : undefined} compact={compact} part="trailing" />
         </div>
       </div>
       {hidden}

@@ -122,6 +122,7 @@
 
 /* Shared page search: one 42px pill, same chrome as Library. The inner
  * input drops its own frame and lets the wrapper carry the focus ring. */
+.ui-page-search[data-clearable],
 .ui-page-search[data-slot='label'] {
   display: flex;
   flex: 1 1 320px;
@@ -165,11 +166,36 @@
   box-shadow: none;
 }
 
+/* A clearable search owns its close affordance, not the engine's blue one. */
+.ui-page-search[data-clearable] input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.ui-page-search-clear {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--ui-control-desktop);
+  height: var(--ui-control-desktop);
+  margin-inline-end: calc(-1 * var(--ui-space-md));
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.ui-page-search-clear:hover {
+  color: var(--ui-text-primary);
+}
+
 .ui-page-search input::placeholder {
   color: var(--ui-text-placeholder);
   opacity: 1;
 }
 
+.ui-page-search[data-clearable]:focus-within,
 .ui-page-search[data-slot='label']:focus-within {
   border-color: var(--ui-border-default);
   box-shadow: var(--ui-focus-shadow);
@@ -845,6 +871,7 @@
     margin-bottom: var(--ui-space-md);
   }
 
+  .ui-page-search[data-clearable],
   .ui-page-search[data-slot='label'] {
     min-height: var(--ui-control-touch);
   }

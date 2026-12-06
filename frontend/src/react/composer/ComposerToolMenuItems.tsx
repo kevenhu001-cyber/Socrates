@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ComposerPluginItems } from './ComposerPluginItems';
 import { MenuItem, MobileToolRow } from './ComposerToolItems';
 import {
+  ADDON_GROUP,
   i18n,
   menuCopy,
   MOBILE_MEDIA_ACTIONS,
@@ -17,7 +18,6 @@ import { Icon } from '../icons/Icon';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 
 const DESKTOP_PRIMARY_TOOLS = ['upload', 'webSearch', 'createImage', 'deepResearch'];
-const MOBILE_MORE_TOOLS = ['write', 'analyze', 'explore', 'createSite', 'exam', 'skills'];
 
 const MOBILE_MEDIA_BY_ACTION = new Map(MOBILE_MEDIA_ACTIONS.map((item) => [item.action, item]));
 
@@ -51,9 +51,20 @@ function MoreTools({ onMore, phone = false }: { onMore: () => void; phone?: bool
   );
 }
 
+function ToolsGroup({
+  label,
+  children,
+}: Readonly<{ label: string; children: ReactNode }>) {
+  return (
+    <div className="composer-tools-group" role="group" aria-label={label}>
+      <div className="composer-tools-section-label" aria-hidden="true">{label}</div>
+      {children}
+    </div>
+  );
+}
+
 function MobileToolsMenu({
   mobileTool,
-  secondarySpecs,
   renderMobileItem,
   onPick,
   isOpen,
@@ -62,7 +73,6 @@ function MobileToolsMenu({
   onMore,
 }: Readonly<{
   mobileTool: (key: string) => ReactNode;
-  secondarySpecs: MenuItemSpec[];
   renderMobileItem: (spec: MenuItemSpec) => ReactNode;
   onPick: (action: ComposerToolsAction) => void;
   isOpen: boolean;
@@ -70,10 +80,7 @@ function MobileToolsMenu({
   more: boolean;
   onMore: () => void;
 }>) {
-  const mobileMediaRow = (
-    action: 'photos' | 'upload' | 'camera' | 'wechatFiles',
-    tile = false,
-  ) => {
+  const mobileMediaRow = (action: 'photos' | 'upload' | 'camera') => {
     const item = MOBILE_MEDIA_BY_ACTION.get(action);
     if (!item) return null;
     return (
@@ -82,24 +89,16 @@ function MobileToolsMenu({
         action={item.action}
         iconName={item.iconName}
         title={i18n(item.labelKey, item.label)}
-        tile={tile}
         onPick={onPick}
       />
     );
   };
   if (!more) {
     return (
-      <div className="composer-tools-mobile-items composer-tools-main-items">
-        <div
-          className="composer-tools-group"
-          role="group"
-          aria-label={i18n('composer.tools.group.context', 'Add context')}
-        >
-          <div className="composer-tools-media-grid">
-            {mobileMediaRow('camera', true)}
-            {mobileMediaRow('photos', true)}
-            {mobileMediaRow('upload', true)}
-          </div>
+      <div className="composer-tools-mobile-items">
+        <div className="composer-tools-group">
+          {mobileMediaRow('photos')}
+          {mobileMediaRow('upload')}
           <MobileToolRow
             action="libraryAttachment"
             iconName="document"
@@ -107,21 +106,17 @@ function MobileToolsMenu({
             subtitle={i18n('composer.tools.library.desc', 'Search your saved files')}
             onPick={onPick}
           />
-        </div>
-        <div className="composer-tools-group">
-          {mobileTool('webSearch')}
           {mobileTool('createImage')}
-          {mobileTool('deepResearch')}
+          {mobileTool('webSearch')}
           <MobileToolRow
             action="projectChat"
             iconName="folder"
             title={i18n('composer.tools.projectChat', 'Chat in a project')}
-            subtitle={i18n(
-              'composer.tools.projectChat.desc',
-              'Choose where to start the conversation',
-            )}
+            subtitle={i18n('composer.tools.projectChat.desc', 'Choose where to start the conversation')}
             onPick={onPick}
           />
+          {mobileTool('deepResearch')}
+          {mobileMediaRow('camera')}
           <MoreTools phone onMore={onMore} />
         </div>
       </div>
@@ -129,17 +124,23 @@ function MobileToolsMenu({
   }
   return (
     <div className="composer-tools-mobile-items">
-      {mobileMediaRow('wechatFiles')}
-      {secondarySpecs.map(renderMobileItem)}
-      <MobileToolRow
-        action="managePlugins"
-        iconName="plug"
-        title={i18n('composer.tools.plugins', 'Plugins')}
-        subtitle={i18n('composer.tools.plugins.desc', 'Connect apps and databases to take action')}
-        onPick={onPick}
-      />
+      {TOOL_GROUPS.map((group) => (
+        <ToolsGroup key={group.key} label={i18n(group.labelKey, group.label)}>
+          {group.actions.map(mobileTool)}
+        </ToolsGroup>
+      ))}
       {renderMobileItem(MOBILE_THINKING_SPEC)}
-      <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+      <ToolsGroup label={i18n(ADDON_GROUP.labelKey, ADDON_GROUP.label)}>
+        {mobileTool('skills')}
+        <MobileToolRow
+          action="managePlugins"
+          iconName="plug"
+          title={i18n('composer.tools.plugins', 'Plugins')}
+          subtitle={i18n('composer.tools.plugins.desc', 'Connect apps and databases to take action')}
+          onPick={onPick}
+        />
+        <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+      </ToolsGroup>
     </div>
   );
 }
@@ -189,7 +190,6 @@ export function ComposerToolMenuItems({
           const spec = findTool(key);
           return spec ? renderMobileItem(spec) : null;
         }}
-        secondarySpecs={findTools(MOBILE_MORE_TOOLS)}
         renderMobileItem={renderMobileItem}
         onPick={onPick}
         isOpen={isOpen}
@@ -200,31 +200,25 @@ export function ComposerToolMenuItems({
     );
   }
 
-  const desktopGroups = more
-    ? TOOL_GROUPS.map((group) => ({
-        ...group,
-        tools: findTools(group.actions.filter((action) => !DESKTOP_PRIMARY_TOOLS.includes(action))),
-      })).filter((group) => group.tools.length)
-    : [];
   return (
     <div className="composer-tools-desktop-items">
-      {more
-        ? desktopGroups.map((group) => {
-            const label = i18n(group.labelKey, group.label);
-            return (
-              <div className="composer-tools-group" role="group" aria-label={label} key={group.key}>
-                <div className="composer-tools-section-label" aria-hidden="true">
-                  {label}
-                </div>
-                {group.tools.map(renderDesktopItem)}
-              </div>
-            );
-          })
-        : findTools(DESKTOP_PRIMARY_TOOLS).map(renderDesktopItem)}
       {more ? (
-        <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+        <>
+          {TOOL_GROUPS.map((group) => (
+            <ToolsGroup key={group.key} label={i18n(group.labelKey, group.label)}>
+              {findTools(group.actions).map(renderDesktopItem)}
+            </ToolsGroup>
+          ))}
+          <ToolsGroup label={i18n(ADDON_GROUP.labelKey, ADDON_GROUP.label)}>
+            {findTools(['skills']).map(renderDesktopItem)}
+            <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />
+          </ToolsGroup>
+        </>
       ) : (
-        <MoreTools onMore={onMore} />
+        <>
+          {findTools(DESKTOP_PRIMARY_TOOLS).map(renderDesktopItem)}
+          <MoreTools onMore={onMore} />
+        </>
       )}
     </div>
   );

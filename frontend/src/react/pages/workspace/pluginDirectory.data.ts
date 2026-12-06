@@ -1,6 +1,10 @@
 import { pluginDirectoryRank } from './workspaceUi';
 import type { PluginItem } from './types';
 
+export function isRecoverableConnection(status?: string): boolean {
+  return status === 'expired' || status === 'failed' || status === 'error';
+}
+
 export function dedupePlugins(plugins: ReadonlyArray<PluginItem>): PluginItem[] {
   const seen = new Set<string>();
   const deduped: PluginItem[] = [];

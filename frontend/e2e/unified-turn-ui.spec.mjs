@@ -185,6 +185,9 @@ test('a live tool names its action and spins once beside the public summary', as
   await expect(label).toContainText('official specifications');
   const spinner = row.locator(TURN.spinner);
   await expect(spinner).toHaveCount(1);
+  const markBox = await spinner.boundingBox();
+  const labelBox = await label.boundingBox();
+  expect(markBox.x + markBox.width).toBeLessThanOrEqual(labelBox.x);
   await expect(panel.getByText('Compared the official specifications.').first()).toBeVisible();
   const pose = () =>
     spinner.evaluate((node) => {
@@ -304,4 +307,40 @@ test('collapsed search header stays free of site-mark pills and shows domain chi
   await expect(sources.getByTestId('tool-source-title')).toHaveCount(0);
   await toggle.click();
   await expect(row).toBeHidden();
+});
+
+
+test('phone markdown keeps headings, lists and a wide table inside one reading column', async ({ page }) => {
+  const text = [
+    '## 波动方程的边界条件',
+    '',
+    '把位移和斜率分开看。固定端不能动，自由端不受横向力。',
+    '',
+    '### 两种情况',
+    '',
+    '1. 固定端：位移为零。',
+    '2. 自由端：斜率为零。',
+    '',
+    '> 先从物理条件判断，再写方程。',
+    '',
+    '| 参数 | 定义 | 固定端 | 自由端 | 公式 | 条件 | 说明 |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| 示例 | 振幅 | 位移 | 斜率 | 很长的参数 VeryLongUnbrokenMetricIdentifier | 小振幅 | 第一阶 |',
+  ].join('\n');
+  await prepareChatWorkbench(page, {
+    viewport: { width: 320, height: 740 },
+    messages: [{ role: 'assistant', clientId: 'phone-format', rawText: text, text }],
+  });
+  const prose = page.locator('.tool-run-prose');
+  await expect(prose.locator('h2')).toHaveText('波动方程的边界条件');
+  await expect(prose.locator('ol li')).toHaveCount(2);
+  await expect(prose.locator('blockquote')).toBeAttached();
+  const wrap = prose.locator('.ds-table-wrap');
+  await expect(wrap).toHaveCount(1);
+  const geometry = await wrap.evaluate((table) => ({
+    tableScrolls: table.scrollWidth > table.clientWidth,
+    bodyFits: document.documentElement.scrollWidth <= innerWidth,
+    scroller: getComputedStyle(table).overflowX,
+  }));
+  expect(geometry).toEqual({ tableScrolls: true, bodyFits: true, scroller: 'auto' });
 });

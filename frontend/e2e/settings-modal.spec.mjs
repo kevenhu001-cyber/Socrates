@@ -938,9 +938,11 @@ test('preset provider catalogue searches and displays real brand marks', async (
   await verifyMarks('-dark');
   await directory.getByRole('searchbox').press('Escape');
   await overlay.locator('#settingsMobileBack').click();
-  const themeOptions = overlay.locator('.settings-theme-options');
-  await themeOptions.getByRole('radio', { name: 'Light', exact: true }).click();
+  await overlay.locator('.settings-nav [data-section="general"]').click();
+  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
+  await page.getByRole('option', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+  await overlay.locator('#settingsMobileBack').click();
   await overlay.locator('.settings-nav [data-section="models"]').click();
   await overlay.locator('#addProviderBtn').click();
   await verifyMarks('');
@@ -1287,25 +1289,20 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   if (await back.isVisible()) await back.click();
   await expect(overlay.locator('.settings-nav')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
-  const themeOptions = overlay.locator('.settings-theme-options[data-slot="toggle-group"]');
-  await expect(themeOptions.locator('button')).toHaveCount(3);
-  const selectedTheme = themeOptions.locator('button[aria-checked="true"]');
-  await expect(selectedTheme).toHaveCount(1);
-  expect(
-    await selectedTheme.evaluate((element) => {
-      const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius);
-      return Math.abs(radius - 8) <= 1;
-    }),
-  ).toBe(true);
-  await selectedTheme.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(themeOptions.locator('button:focus')).toHaveCount(1);
-  await page.keyboard.press('Space');
-  await expect(themeOptions.locator('button:focus')).toHaveAttribute('aria-checked', 'true');
-  await expect(overlay.locator('.settings-theme-preview')).toHaveCount(0);
-  await overlay.locator('.settings-nav [data-section="general"]').click();
+  const general = overlay.locator('.settings-nav [data-section="general"]');
+  await expect(general).toHaveCSS('min-height', '52px');
+  await expect(overlay.getByRole('button', { name: 'Theme', exact: true })).toBeHidden();
+  await general.click();
   await expect(overlay.locator('#settingsTitle')).toHaveText('General');
   await expect(back).toBeVisible();
+  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
+  await page.getByRole('option', { name: 'Dark', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(overlay).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(overlay.locator('.settings-general .settings-section-body')).toHaveCSS(
+    'background-color',
+    'rgb(48, 48, 48)',
+  );
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

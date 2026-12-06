@@ -210,14 +210,14 @@ test('the running tool names itself on its row, and its detail opens inline', as
   await expect(detail).toBeVisible();
   await expect(detail.locator(TURN.source)).toHaveCount(2);
   await expect(detail.getByTestId('tool-input-toggle')).toHaveCount(0);
-  await page.evaluate(() => {
-    window.open = (url) => {
-      window.__openedSource = url;
-      return null;
-    };
-  });
-  await detail.locator(TURN.source).last().click();
-  expect(await page.evaluate(() => window.__openedSource)).toBe('https://broken.test/article');
+  const sourceUrl = 'https://broken.test/article';
+  await page.context().route(sourceUrl, (route) => route.fulfill({ body: 'Fallback favicon source' }));
+  const [sourceTab] = await Promise.all([
+    page.waitForEvent('popup'),
+    detail.locator(TURN.source).last().click(),
+  ]);
+  await sourceTab.waitForURL(sourceUrl);
+  await sourceTab.close();
   await trigger.focus();
   await page.keyboard.press('Enter');
   await expect(detail).toHaveCount(0);

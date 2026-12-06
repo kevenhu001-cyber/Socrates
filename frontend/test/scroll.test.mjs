@@ -260,8 +260,8 @@ function makeFrameStub({ scrollHeight = 50000, clientHeight = 800, scrollTop = 0
   globalThis.matchMedia = (q) => ({ matches: false, media: q });
   return {
     list,
-    frame() {
-      now += 16;
+    frame(elapsed = 16) {
+      now += elapsed;
       const pending = queue.splice(0);
       /* Keep ids stable for cancel: the queue is rebuilt each frame. */
       for (const cb of pending) if (cb) cb(now);
@@ -415,6 +415,58 @@ test('smoothScrollToBottom retargets one active follow without restarting its gl
     assert.equal(stub.list.scrollTop, 140);
     assert.ok(beforeRetarget > 0);
     assert.equal(stub.list.dataset.autoScrolling, undefined);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a delayed frame does not jump more than one line while following stream growth', async () => {
+  const stub = makeFrameStub({ scrollHeight: 2100, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    for (const elapsed of [16, 32, 16, 65, 16, 32]) {
+      const before = stub.list.scrollTop;
+      stub.frame(elapsed);
+      assert.ok(stub.list.scrollTop > before && stub.list.scrollTop - before <= 18);
+    }
+    stub.run();
+    await follow;
+    assert.equal(stub.list.scrollTop, 1300);
+  } finally {
+    stub.restore();
+  }
+});
+
+test('a bottom follower finishes a sub-line remainder without creeping', async () => {
+  const stub = makeFrameStub({ scrollHeight: 1000, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    stub.frame();
+    stub.list.scrollHeight = 800 + stub.list.scrollTop + 7;
+    stub.frame();
+    assert.equal(stub.list.scrollTop, stub.list.scrollHeight - stub.list.clientHeight);
+    stub.run();
+    await follow;
+  } finally {
+    stub.restore();
+  }
+});
+
+test('moderate late content growth settles promptly without a hard catch-up', async () => {
+  const stub = makeFrameStub({ scrollHeight: 1000, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    for (let i = 0; i < 18; i++) {
+      const before = stub.list.scrollTop;
+      stub.frame();
+      assert.ok(stub.list.scrollTop - before <= 18);
+    }
+    assert.ok(200 - stub.list.scrollTop <= 4, `remaining ${200 - stub.list.scrollTop}px`);
+    stub.run();
+    await follow;
   } finally {
     stub.restore();
   }

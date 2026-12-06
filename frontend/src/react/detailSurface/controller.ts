@@ -151,6 +151,7 @@ export function openDetailSurface(
 
 function activateSurface(surface: Surface, options: DetailOptions, doc: Document): void {
   const previous = surface.active;
+  const focusClose = !previous || doc.activeElement === surface.close;
   if (!previous) surface.trigger = doc.activeElement as HTMLElement | null;
   surface.active = options;
   // Ownership changes replace content in place, without a second entrance.
@@ -162,8 +163,10 @@ function activateSurface(surface: Surface, options: DetailOptions, doc: Document
     ),
   );
   doc.documentElement.dataset.detailOpen = 'true';
+  // File and generic previews can render different close controls.
+  surface.close = surface.panel.querySelector<HTMLButtonElement>('.detail-close')!;
   syncLayout(doc, surface);
-  if (!previous) surface.close.focus();
+  if (focusClose) surface.close.focus();
 }
 
 export function updateDetailSurface(owner: string, meta: string, doc: Document = document): void {

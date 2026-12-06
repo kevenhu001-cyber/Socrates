@@ -149,6 +149,7 @@ function ComposerToolsMenu() {
   const { pick } = useComposerToolsDispatch();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [moreRevision, setMoreRevision] = useState<number | null>(null);
+  const [paneMotionRevision, setPaneMotionRevision] = useState<number | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const phone = useMobileViewport();
   const incognito = useIncognito();
@@ -177,10 +178,12 @@ function ComposerToolsMenu() {
   const showMain = useCallback(() => {
     pendingFocus.current = '.composer-tools-more';
     setMoreRevision(null);
-  }, []);
+    setPaneMotionRevision(snapshot.revision);
+  }, [snapshot.revision]);
   const showMore = () => {
     pendingFocus.current = '.composer-tools-back';
     setMoreRevision(snapshot.revision);
+    setPaneMotionRevision(snapshot.revision);
   };
   const closeAndRestore = () => {
     closeComposerTools();
@@ -230,81 +233,100 @@ function ComposerToolsMenu() {
         inert={!snapshot.isOpen}
         data-mode={snapshot.mode ?? undefined}
       >
-        {!phone || more ? (
-          <div className="composer-tools-header">
-            {more ? (
+        <div
+          key={more ? 'more' : 'main'}
+          className="composer-tools-view"
+          data-pane-transition={
+            phone && paneMotionRevision === snapshot.revision
+              ? more ? 'forward' : 'back'
+              : undefined
+          }
+        >
+          {!phone || more ? (
+            <div className="composer-tools-header">
+              {more ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="composer-tools-back"
+                  role="menuitem"
+                  aria-label={i18n('composer.tools.back', 'Back to tools')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    showMain();
+                  }}
+                >
+                  <Icon name="chevronLeft" size={16} />
+                </Button>
+              ) : null}
+              <span>{heading}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="composer-tools-back"
+                className="composer-tools-close"
                 role="menuitem"
-                aria-label={i18n('composer.tools.back', 'Back to tools')}
+                aria-label={i18n('common.close', 'Close')}
+                onClick={closeAndRestore}
+              >
+                <Icon name="close" size={16} />
+              </Button>
+            </div>
+          ) : null}
+          {phone && snapshot.mode === 'topic' && more ? (
+            <div className="composer-tools-group">
+              <Button
+                type="button"
+                variant="surface"
+                size="surface"
+                className="composer-tools-item composer-tools-row-item"
+                role="menuitem"
                 onClick={(event) => {
                   event.stopPropagation();
-                  showMain();
+                  closeComposerTools();
+                  openChatConfiguration(shellHost('composerToolsBtn'));
                 }}
               >
-                <Icon name="chevronLeft" size={16} />
+                <span className="composer-tools-icon composer-tools-row-icon">
+                  <Icon name="analyze" size={18} />
+                </span>
+                <span className="composer-tools-row-title">
+                  {i18n('topbar.modelSwitcher', 'Model and reasoning')}
+                </span>
               </Button>
-            ) : null}
-            <span>{heading}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="composer-tools-close"
-              role="menuitem"
-              aria-label={i18n('common.close', 'Close')}
-              onClick={closeAndRestore}
-            >
-              <Icon name="close" size={16} />
-            </Button>
-          </div>
-        ) : null}
-        {phone && snapshot.mode === 'topic' && !more ? (
-          <div className="composer-tools-group">
-            <Button
-              type="button"
-              variant="surface"
-              size="surface"
-              className="composer-tools-item composer-tools-row-item"
-              role="menuitem"
-              onClick={(event) => {
-                event.stopPropagation();
-                closeComposerTools();
-                openChatConfiguration(shellHost('composerToolsBtn'));
-              }}
-            >
-              <Icon name="analyze" size={18} />
-              {i18n('topbar.modelSwitcher', 'Model and reasoning')}
-            </Button>
-            <Button
-              type="button"
-              variant="surface"
-              size="surface"
-              className="composer-tools-item composer-tools-row-item"
-              role="menuitemcheckbox"
-              aria-checked={incognito}
-              onClick={(event) => {
-                event.stopPropagation();
-                closeComposerTools();
-                void toggleIncognito();
-              }}
-            >
-              <Icon name="archive" size={18} />
-              {i18n('sidebar.nav.incognito', 'Incognito chat')}
-            </Button>
-          </div>
-        ) : null}
-        <ComposerToolMenuItems
-          activeKey={activeKey}
-          onPick={pick}
-          isOpen={snapshot.isOpen}
-          mode={snapshot.mode}
-          more={more}
-          onMore={showMore}
-        />
+              <Button
+                type="button"
+                variant="surface"
+                size="surface"
+                className="composer-tools-item composer-tools-row-item"
+                role="menuitemcheckbox"
+                aria-checked={incognito}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeComposerTools();
+                  void toggleIncognito();
+                }}
+              >
+                <span className="composer-tools-icon composer-tools-row-icon">
+                  <Icon name="archive" size={18} />
+                </span>
+                <span className="composer-tools-row-title">
+                  {i18n('sidebar.nav.incognito', 'Incognito chat')}
+                </span>
+                {incognito ? <Icon name="check" className="composer-tools-check" /> : null}
+              </Button>
+            </div>
+          ) : null}
+          <ComposerToolMenuItems
+            activeKey={activeKey}
+            onPick={pick}
+            isOpen={snapshot.isOpen}
+            mode={snapshot.mode}
+            more={more}
+            onMore={showMore}
+          />
+        </div>
       </div>
     </>
   );

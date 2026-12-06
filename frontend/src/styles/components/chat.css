@@ -396,7 +396,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    their spacing from `parity/transcript.css`'s `+ .msg` rules. */
 .app-shell .msg-list > :first-child,
 .app-shell .msg-list > .msg:first-child {
-  margin-top: auto;
+  margin-top: var(--transcript-disclosure-leading-space, auto);
 }
 
 /* .msg-list is a flex column, and the turn-anchor

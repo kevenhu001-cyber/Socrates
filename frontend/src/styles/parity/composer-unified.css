@@ -130,6 +130,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Reserve the reference chip's footprint even for a one-character level. */
+.composer-shell [data-effort-chip='quick'] {
+  min-inline-size: 112px;
+  justify-content: center;
+}
+
 @media (min-width: 769px) {
   /* Multiline drafts lift the editor above the controls. */
   .app-shell

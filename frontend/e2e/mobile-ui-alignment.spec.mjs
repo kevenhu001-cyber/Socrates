@@ -96,7 +96,7 @@ for (const theme of ['light', 'dark']) {
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((node) => node.id),
       );
-    expect(order).toEqual(['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']);
+    expect(order).toEqual(['navNew', 'navLibrary', 'navProjects', 'navImages', 'navMore']);
     const drawer = await page.locator('#sidebar').boundingBox();
     const panel = await page.locator('.sidebar-inner').boundingBox();
     expect(Math.round(drawer.x)).toBe(0);

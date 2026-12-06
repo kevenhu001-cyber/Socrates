@@ -80,7 +80,13 @@ for (const width of [320, 390, 430]) {
       /* Directory pages hide the chat top bar and carry the drawer toggle in
          their own header row (2026-11-29 reference). */
       await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().tap();
-      await page.locator(id).tap();
+      const secondary = { '#navPlugins': /^(Plugins|插件)$/, '#navScheduled': /^(Scheduled|定时任务)$/ }[id];
+      if (secondary) {
+        await page.locator('#navMore').tap();
+        await page.locator('#moreNavPopover').getByRole('menuitem', { name: secondary }).tap();
+      } else {
+        await page.locator(id).tap();
+      }
       const frame = page.locator(selector);
       await assertFits(frame);
       return frame;

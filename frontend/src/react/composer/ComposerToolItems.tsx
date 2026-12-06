@@ -50,7 +50,6 @@ export function MobileToolRow({
   subtitle,
   active,
   isToggle,
-  tile = false,
   onPick,
 }: {
   action: ComposerToolsAction;
@@ -59,7 +58,6 @@ export function MobileToolRow({
   subtitle?: string;
   active?: boolean;
   isToggle?: boolean;
-  tile?: boolean;
   onPick: (action: ComposerToolsAction) => void;
 }) {
   return (
@@ -67,7 +65,7 @@ export function MobileToolRow({
       type="button"
       variant="surface"
       size="surface"
-      className={`composer-tools-item composer-tools-row-item${tile ? ' composer-tools-media-tile' : ''}${active ? ' is-active' : ''}`}
+      className={`composer-tools-item composer-tools-row-item${active ? ' is-active' : ''}`}
       role={isToggle ? 'menuitemcheckbox' : 'menuitem'}
       data-composer-action={action}
       aria-label={title}
@@ -79,16 +77,14 @@ export function MobileToolRow({
       }}
     >
       <span className="composer-tools-icon composer-tools-row-icon">
-        <Icon name={iconName} size={20} />
+        <Icon name={action === 'createImage' ? 'composerImageArtwork' : iconName} size={18} />
       </span>
       <span className="composer-tools-row-title">{title}</span>
       {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}
       {active ? (
         <Icon name="check" className="composer-tools-check composer-tools-active-check" />
       ) : action === 'managePlugins' ||
-        action === 'skills' ||
-        action === 'libraryAttachment' ||
-        action === 'projectChat' ? (
+        action === 'skills' ? (
         <Icon name="chevronRight" size={16} className="composer-tools-row-arrow" />
       ) : null}
     </Button>

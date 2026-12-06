@@ -356,9 +356,9 @@
   min-width: 0;
   min-height: var(--ui-control-sm);
   padding: 0 var(--ui-space-sm);
-  border: 1px solid var(--ui-border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--ui-radius-pill);
-  background: transparent;
+  background: var(--ui-bg-control);
   color: var(--ui-text-primary);
   font: inherit;
   font-size: var(--ui-font-size-xs);
@@ -375,7 +375,6 @@
 }
 a.tool-source-chip:hover,
 a.tool-source-chip:focus-visible {
-  border-color: var(--ui-border-default);
   background: var(--ui-bg-hover);
 }
 .tool-source-chip:focus-visible {
@@ -409,6 +408,57 @@ a.tool-source-chip:focus-visible {
   color: var(--ui-text-secondary);
 }
 
+/* A settled one-search turn already has a disclosure trigger. Its source
+   links read as part of the transcript, without another card boundary. */
+.tool-source-results.is-result-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-xxs);
+  min-inline-size: 0;
+}
+.msg-body a.tool-source-result {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-xs);
+  min-inline-size: 0;
+  min-block-size: var(--ui-control-touch);
+  padding: var(--ui-space-xs);
+  border-radius: var(--ui-radius-row);
+  color: var(--ui-text-primary);
+  text-decoration: none;
+  line-height: 1.4;
+}
+.tool-source-result .tool-source-avatar {
+  margin-block-start: var(--ui-step-25);
+  line-height: 1;
+}
+.tool-source-result:is(:hover, :focus-visible) {
+  background: var(--ui-bg-hover);
+}
+.tool-source-result:focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+}
+.tool-source-result-copy {
+  display: grid;
+  min-inline-size: 0;
+}
+.tool-source-result-title,
+.tool-source-result-snippet {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.tool-source-result-title {
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+}
+.tool-source-result-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
 /* Archived search-result links retain the current source-link treatment. */
 .wsr-title {
   display: block;

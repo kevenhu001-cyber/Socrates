@@ -33,7 +33,12 @@ async function openNav(page, id) {
       await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().click();
       await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
     }
-    await page.locator(`#${id}`).click();
+    if (id === 'navPlugins') {
+      await page.locator('#navMore').click();
+      await page.locator('#moreNavPopover').getByRole('menuitem', { name: '插件', exact: true }).click();
+    } else {
+      await page.locator(`#${id}`).click();
+    }
     return;
   }
   await page.evaluate((id) => document.getElementById(id)?.click(), id);
@@ -71,7 +76,7 @@ for (const mode of ['dark', 'light']) {
     });
     /* Sampled field tone and a stable 28px corner on the two-row composer. */
     expect(rgbChannels(frameStyle.background)).toEqual(
-      mode === 'dark' ? [36, 36, 36] : [244, 244, 244],
+      mode === 'dark' ? [33, 33, 33] : [255, 255, 255],
     );
     expect(frameStyle.radius).toBe('28px');
     const composerBox = await page.locator('#composerInputWrap').boundingBox();
@@ -111,8 +116,8 @@ for (const mode of ['dark', 'light']) {
             .evaluate((el) => getComputedStyle(el).backgroundColor),
         ),
       )
-      /* An actionable draft enables the neutral high-contrast send disc. */
-      .toEqual(mode === 'dark' ? [255, 255, 255] : [0, 0, 0]);
+      /* An actionable draft uses the theme's action blue, not the voice-mode icon. */
+      .toEqual(mode === 'dark' ? [59, 111, 214] : [61, 102, 192]);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-color-action.png`,
     });
@@ -140,7 +145,7 @@ for (const mode of ['dark', 'light']) {
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows).toEqual(['navNew', 'navLibrary', 'navProjects', 'navScheduled', 'navPlugins', 'navMore']);
+    expect(panelRows).toEqual(['navNew', 'navLibrary', 'navProjects', 'navImages', 'navMore']);
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
     expect((await recent.boundingBox()).height).toBe(44);
@@ -179,26 +184,23 @@ for (const mode of ['dark', 'light']) {
     await expect(settings).toBeVisible();
     const title = await settings.locator('#settingsTitle').boundingBox();
     expect(title.x + title.width / 2).toBeCloseTo(195, 0);
-    await expect(settings.locator('.settings-index-identity')).toContainText('smoke@example.test');
+    await expect(settings.locator('.settings-index-identity')).toContainText('账户');
     await expect(settings.locator('.settings-index-group')).toHaveCount(3);
-    const appearance = settings.getByRole('radiogroup', { name: '颜色模式' });
-    await expect(appearance.getByRole('radio')).toHaveCount(3);
     await page.screenshot({
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-settings.png`,
     });
+    await settings.locator('.settings-nav [data-section=general]').click();
+    const appearance = settings.getByRole('button', { name: '主题', exact: true });
     const nextMode = mode === 'light' ? 'dark' : 'light';
-    const nextTheme = appearance.getByRole('radio', {
-      name: nextMode === 'light' ? '浅色' : '深色',
-    });
-    await nextTheme.click();
-    await expect(nextTheme).toHaveAttribute('aria-checked', 'true');
+    await appearance.click();
+    await page.getByRole('option', { name: nextMode === 'light' ? '浅色' : '深色', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', nextMode);
     await page.emulateMedia({ colorScheme: mode });
-    const systemTheme = appearance.getByRole('radio', { name: '跟随系统' });
-    await systemTheme.click();
-    await expect(systemTheme).toHaveAttribute('aria-checked', 'true');
+    await appearance.click();
+    await page.getByRole('option', { name: '系统', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system');
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+    await settings.locator('#settingsMobileBack').click();
     const settingsSearch = settings.getByRole('searchbox', { name: '搜索设置' });
     await settingsSearch.click();
     await expect(settingsSearch).toBeFocused();

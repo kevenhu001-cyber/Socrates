@@ -13,11 +13,11 @@ export function useMorePopoverDispatch(): { pick: (action: MorePopoverAction) =>
         case 'assistants':
           nav.openNav('assistants');
           return;
-        /* The desktop shell trims the sidebar nav to the five primary
-           destinations, so Plugins and Exam route through here — without them the
-           two panels had no entry point at all above 768px. */
         case 'plugins':
           nav.openNav('plugins');
+          return;
+        case 'scheduled':
+          nav.openNav('scheduled');
           return;
         case 'sites':
           nav.openNav('sites');

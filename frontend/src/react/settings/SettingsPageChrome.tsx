@@ -1,13 +1,11 @@
 import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
-import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { GroupCard } from '../ui/page/GroupCard';
 import { GroupRow } from '../ui/page/GroupRow';
 import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
-import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
-import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
+import type { SettingsLabel, SettingsSection } from './settings.types';
 import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './settingsNavigation';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
@@ -27,8 +25,7 @@ function SettingsIdentity({
 }: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
   const user = useUserInfo();
   const free = user.tier === 'diophantus' || user.tier === 'free';
-  const secondary =
-    user.email && user.displayName ? user.email : free ? label('免费版', 'Free') : user.tierLabel;
+  const identity = user.displayName || user.email || (free ? label('访客', 'Guest') : user.tierLabel);
   return (
     <GroupRow
       className="settings-index-identity"
@@ -40,47 +37,10 @@ function SettingsIdentity({
           {user.isSignedIn && user.initials ? user.initials : <Icon name="user" size={22} />}
         </span>
       }
-      title={user.displayName || user.email || label('访客', 'Guest')}
-      description={secondary}
+      title={label('账户', 'Account')}
+      value={identity}
       trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
     />
-  );
-}
-
-function MobileAppearance({
-  label,
-  savePreference,
-}: Readonly<{
-  label: SettingsLabel;
-  savePreference: SaveSettingsPreference;
-}>) {
-  const appearance = useSettingsPreferencesStore((state) => state.theme);
-  const title = label('颜色模式', 'Color mode');
-  const modes = [
-    ['light', label('浅色', 'Light')],
-    ['dark', label('深色', 'Dark')],
-    ['system', label('跟随系统', 'System')],
-  ] as const;
-  return (
-    <GroupCard className="settings-index-appearance">
-      <div className="settings-index-appearance-title">
-        <span className="settings-category-icon">
-          <Icon name="moon" size={20} />
-        </span>
-        {title}
-      </div>
-      <QuietSegmented
-        className="settings-theme-options"
-        ariaLabel={title}
-        value={appearance}
-        items={modes.map(([value, name]) => ({ value, label: name }))}
-        onChange={(mode) => {
-          if (appearance === mode) return;
-          settingsPreferenceActions.setTheme(mode);
-          void savePreference({ theme: mode });
-        }}
-      />
-    </GroupCard>
   );
 }
 
@@ -112,7 +72,6 @@ export function SettingsNavigation({
   section,
   mobile,
   categoryListRef,
-  savePreference,
   onQueryChange,
   onSectionChange,
 }: Readonly<{
@@ -122,7 +81,6 @@ export function SettingsNavigation({
   section: SettingsSection;
   mobile: boolean;
   categoryListRef: Ref<HTMLDivElement>;
-  savePreference: SaveSettingsPreference;
   onQueryChange: (query: string) => void;
   onSectionChange: (section: SettingsSection) => void;
 }>) {
@@ -203,10 +161,6 @@ export function SettingsNavigation({
         {showOverview ? (
           <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
         ) : null}
-        {/* The theme control is the one preference worth reaching without a
-            subpage. It sits above the navigation groups so it is visible on
-            first paint instead of being clipped at the fold. */}
-        {showOverview ? <MobileAppearance label={label} savePreference={savePreference} /> : null}
         <div
           className="settings-nav-categories"
           role="group"

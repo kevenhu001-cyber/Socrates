@@ -477,10 +477,34 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 }
 
 .app-shell .plugin-directory-card-status {
-  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  max-width: 100%;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
-  white-space: nowrap;
+}
+
+.app-shell .plugin-directory-card-status::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--plugin-status-dot, currentColor);
+}
+
+.app-shell .plugin-directory-card-status[data-connection-status='connected'] {
+  --plugin-status-dot: var(--ui-success);
+}
+
+.app-shell .plugin-directory-card-status[data-connection-status='initiated'],
+.app-shell .plugin-directory-card-status[data-connection-status='expired'] {
+  --plugin-status-dot: var(--ui-warning);
+}
+
+.app-shell .plugin-directory-card-status:is([data-connection-status='failed'], [data-connection-status='error']) {
+  --plugin-status-dot: var(--ui-danger);
 }
 
 .app-shell .plugin-directory-action-label {
@@ -1254,10 +1278,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
    phone geometry (column inset, rows, tile stack) is owned by
    mobile-directories.css. Tiles are large 28px-radius #262626 cards holding a
    lighter preview sheet, with the caption centered underneath. */
-.app-shell .library-owner-chip {
-  display: none;
-}
-
 .app-shell .library-list.view-grid .library-row .library-file-icon {
   position: relative;
   display: grid;
@@ -1494,8 +1514,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   }
   body.workspace-active .app-shell .library-directory .library-tool-btn {
     margin-inline-start: auto;
-    border-radius: var(--ui-radius-pill);
-    color: var(--ui-text-secondary);
   }
   body.workspace-active
     .app-shell
@@ -1671,4 +1689,33 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     order: 2;
     margin-top: var(--ui-space-md);
   }
+}
+
+/* A single quiet grouping label plus a check, following the filter's
+   current value; use the common anchored menu and focus machinery. */
+.app-shell .library-type-menu {
+  min-inline-size: min(12rem, calc(100vw - 24px));
+  max-inline-size: calc(100vw - 24px);
+  padding: var(--ui-menu-gutter);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-popover);
+  background: var(--ui-bg-overlay);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-shadow-menu);
+}
+.library-type-menu [role='menuitemradio'] {
+  width: 100%;
+}
+.library-type-menu [role='menuitemradio'][data-highlighted] {
+  background: var(--ui-bg-hover);
+}
+.library-type-menu-heading {
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+}
+.library-type-menu .library-type-menu-check {
+  position: absolute;
+  inset-inline-end: var(--ui-space-sm);
 }

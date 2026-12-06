@@ -274,13 +274,16 @@ test('header and transcript fades keep one paint recipe per surface', async () =
   await assert.rejects(access(new URL('src/styles/polish/transcript.css', root)));
   for (const [css, token] of [
     [transcript, '--transcript-edge-mask'],
-    [transcript, '--stream-tail-mask'],
     [chat, '--phone-transcript-mask'],
   ]) {
     assert.ok(css.includes(`${token}: linear-gradient(`));
     assert.ok(css.includes(`-webkit-mask-image: var(${token});`));
     assert.ok(css.includes(`mask-image: var(${token});`));
   }
+  // Stream reveals belong to appended glyphs, not a second transcript-wide mask.
+  assert.doesNotMatch(transcript + chat, /--stream-tail-mask/);
+  assert.match(transcript, /\.tool-run-prose\.is-live \.stream-append-reveal \{\s*animation: stream-append-reveal/);
+  assert.match(transcript, /@keyframes stream-append-reveal \{\s*from \{\s*opacity:/);
 });
 
 test('Page Kit owns shared section, collection and card defaults', async () => {
@@ -315,15 +318,15 @@ test('Page Kit and menu component own their shared base presentation', async () 
   ]);
   for (const selector of [
     ".ui-page-search[data-slot='label'] {",
-    ".app-shell .ui-page-empty[data-slot='empty'] {",
+    ".app-shell .ui-page-empty {",
     ".app-shell .ui-page-empty [data-slot='empty-title'] {",
   ]) {
     assert.ok(kit.includes(selector), `Missing Page Kit owner: ${selector}`);
     assert.ok(!pages.split('\n').includes(selector), `Duplicate desktop base: ${selector}`);
   }
   assert.match(menu, /\.chat-config-pop\s*\{/);
-  assert.match(menu, /\.chat-config-model-row\s*\{/);
-  assert.doesNotMatch(overlays, /\.chat-config-pop\s*\{|\.chat-config-model-row\s*\{/);
+  assert.match(menu, /\.chat-config-pop :is\(\.chat-config-model-row, \.chat-config-action-row\)\s*\{/);
+  assert.doesNotMatch(overlays, /\.chat-config-pop\s*\{|\.chat-config-model-row\b/);
 });
 
 test('formula scrolling uses canonical theme tokens and one geometry owner', async () => {

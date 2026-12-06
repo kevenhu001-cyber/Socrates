@@ -115,24 +115,28 @@ test('phones switch models from the composer and keep the mode tabs centred', as
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
-  await expect(page.locator('#effortTrigger')).toContainText('First model');
+  await expect(page.locator('#effortTrigger')).toHaveAccessibleName(/First model/);
+  await pop.getByRole('button', { name: '中 · 模型' }).click();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toBeHidden();
-  await expect(page.locator('#effortTrigger')).toContainText('Second model');
+  await expect(page.locator('#effortTrigger')).toHaveAccessibleName(/Second model/);
   await page.locator('#effortTrigger').click();
+  await pop.getByRole('button', { name: '中 · 模型' }).click();
   await expect(pop.getByRole('option', { name: /Second model/ })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await expect(pop.getByRole('radiogroup', { name: '速度' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: '管理模型' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: /速度/ })).toHaveCount(0);
 });
 
 test('answer preferences stay in the panel and sync with the phone trigger', async ({ page }) => {
   const switcher = page.locator('#topModelSwitcher');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  const effort = pop.getByRole('radiogroup', { name: '思考强度' });
-  await effort.getByRole('radio', { name: '高', exact: true }).press('Space');
+  await pop.getByRole('button', { name: /思考强度/ }).click();
+  const effort = pop.getByRole('slider', { name: '思考强度' });
+  await effort.press('End');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
     .toBe('high');
@@ -142,33 +146,38 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
 
   await page.setViewportSize({ width: 390, height: 844 });
   const trigger = page.locator('#effortTrigger');
-  await expect(trigger).toContainText('First model');
+  await expect(trigger).toHaveAccessibleName(/First model/);
+  await expect(trigger).toHaveText('思考 · 高');
   await trigger.click();
-  await expect(effort.getByRole('radio', { name: '高', exact: true })).toBeChecked();
+  await expect(effort).toHaveAttribute('aria-valuetext', '高');
+  await pop.getByRole('button', { name: '高 · 模型' }).click();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/model-picker-mobile.png', animations: 'disabled' });
 });
 
 test('phone model menu stays above the composer after a viewport resize', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#composerRoot .rich-composer-editor').focus();
+  await page.locator('#composerRoot .rich-composer-editor').fill('保留草稿');
   const trigger = page.locator('#effortTrigger');
   await trigger.click();
   const pop = page.locator('.chat-config-pop');
   const composer = page.locator('#composerInputWrap');
-  await expect(pop.getByRole('radiogroup', { name: '思考强度' })).toBeVisible();
+  await expect(pop.getByRole('slider', { name: '思考强度' })).toBeVisible();
+  await pop.getByRole('button', { name: '中 · 模型' }).click();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   for (const height of [844, 600, 500]) {
     await page.setViewportSize({ width: 390, height });
     await expect
       .poll(async () => {
-        const [a, b] = await Promise.all([composer.boundingBox(), pop.boundingBox()]);
-        if (!a || !b) return false;
+        const [a, b, anchor] = await Promise.all([
+          composer.boundingBox(), pop.boundingBox(), trigger.boundingBox(),
+        ]);
+        if (!a || !b || !anchor) return false;
+        const expectedLeft = Math.max(12, Math.min(anchor.x + anchor.width - b.width, 378 - b.width));
         return (
           b.y >= 0 &&
-          b.x >= 12 &&
-          Math.abs(b.x + b.width / 2 - 195) <= 1 &&
-          b.width <= 366 &&
+          Math.abs(b.x - expectedLeft) <= 1 &&
+          b.width <= 248 &&
           b.height <= height * 0.68 + 1 &&
           Math.abs(a.y - b.y - b.height - 8) <= 2
         );

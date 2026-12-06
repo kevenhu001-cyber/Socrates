@@ -117,3 +117,20 @@ test('edge fading is bounded in a keyboard-constrained viewport', () => {
   assert.equal(compact.style.getPropertyValue('--ui-scroll-fade-top'), '20px');
   assert.equal(compact.style.getPropertyValue('--ui-scroll-fade-bottom'), '20px');
 });
+
+test('explicit disclosure supersedes background follow but yields to a user jump', () => {
+  const list = { scrollTop: 0 };
+  const disclosure = beginScrollOwner(list, 'disclosure');
+  assert.ok(disclosure);
+  assert.equal(writeScrollTop(list, 90, 'content'), false);
+  assert.equal(writeScrollTop(list, 40, 'anchor'), false);
+  assert.equal(writeScrollTop(list, 10, 'disclosure'), true);
+  const user = beginScrollOwner(list, 'user');
+  assert.ok(user);
+  assert.equal(writeScrollTop(list, 30, 'disclosure'), false);
+  assert.equal(writeScrollTop(list, 75, 'user'), true);
+  assert.equal(list.scrollTop, 75);
+  endScrollOwner(list, disclosure);
+  assert.equal(writeScrollTop(list, 50, 'content'), false);
+  endScrollOwner(list, user);
+});

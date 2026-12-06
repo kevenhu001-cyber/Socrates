@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   ThinkingSurface,
   activityTimeline,
@@ -15,6 +15,10 @@ import {
   tf,
   toolRunLabel,
 } from '../../chat/toolPresentation/toolPresentationModel';
+import {
+  retainDisclosureLeadingSpace,
+  stabilizeDisclosure,
+} from '../message-list/disclosureScroll';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
@@ -24,6 +28,7 @@ import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
 import { publicSearchLabel, ToolRunRow } from './ToolRunRow';
 import { publicToolDetailOf } from './publicToolDetail';
 import { ToolRunGroupRow } from './ToolRunGroupRow';
+import { ToolRunDetail } from './ToolRunDetail';
 import { ToolRunDisclosureBody } from './ToolRunDisclosure';
 import { useElapsed } from './useElapsed';
 import { runStartedAt, toolRunStateOf, type ToolCallRecord } from './toolRunModel';
@@ -282,6 +287,32 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   const hasSummary = steps.length > 0;
   const expandable = !props.statusOnly && timeline.length > 0;
   const open = expandable && disclosure;
+  const releaseLeadingSpace = useRef<(() => void) | null>(null);
+  const cancelDisclosureMotion = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      cancelDisclosureMotion.current?.();
+      cancelDisclosureMotion.current = null;
+      releaseLeadingSpace.current?.();
+      releaseLeadingSpace.current = null;
+    };
+  }, [expandable]);
+
+  const toggleDisclosure = (next: boolean) => {
+    const region = root.current;
+    const trigger = region?.querySelector<HTMLButtonElement>('button[aria-controls]');
+    cancelDisclosureMotion.current?.();
+    if (region && trigger) {
+      if (next && !releaseLeadingSpace.current) {
+        releaseLeadingSpace.current = retainDisclosureLeadingSpace(trigger);
+      }
+      cancelDisclosureMotion.current = stabilizeDisclosure(region, trigger, next ? undefined : () => {
+        releaseLeadingSpace.current?.();
+        releaseLeadingSpace.current = null;
+      });
+    }
+    setDisclosure(next);
+  };
   const latestEntry = timeline[timeline.length - 1];
   const latestStep = latestEntry?.kind === 'step' ? latestEntry.step : undefined;
   const latestTool =
@@ -293,6 +324,14 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
   const liveToolPhase =
     live && (status?.phase === 'tool-running' || status?.phase === 'tool-awaiting');
   const headerTool = live ? (liveToolPhase ? activeTool : undefined) : latestTool;
+  // A single settled search doesn't need its own nested toggle. Public
+  // summary steps retain their timeline positions, as do multi-tool runs.
+  const singleSearch = calls.length === 1 ? calls[0] : undefined;
+  const singleSearchDetail = useMemo(() => {
+    if (live || !singleSearch || toolRunStateOf(singleSearch) !== 'done') return null;
+    const detail = publicToolDetailOf(singleSearch);
+    return publicSearchLabel(singleSearch, 'done', detail) ? detail : null;
+  }, [live, singleSearch]);
   const working = live && status?.phase !== 'answering' && status?.phase !== 'tool-awaiting';
   const waiting = working && status?.phase === 'waiting' && !expandable;
   const showLoadingFeedback = useLoadingFeedbackDelay(live);
@@ -323,16 +362,16 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
       ? tf('think.rn.elapsed', '{sec}s', { sec: Math.max(1, Math.round(elapsedSec)) })
       : undefined;
   const history = useMemo(
-    () => (
-      <>
-        {timeline.flatMap((entry) =>
-          entry.kind === 'step'
-            ? [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />]
-            : toolActivityRows(entry.tools, live, props.groupSettledTools, activeTool?.id),
-        )}
-      </>
-    ),
-    [timeline, live, props.groupSettledTools, activeTool?.id],
+    () => timeline.flatMap((entry) => {
+      if (entry.kind === 'step') return [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />];
+      if (singleSearchDetail) {
+        return [
+          <ToolRunDetail key={`sources-${entry.tools[0]?.id}`} detail={singleSearchDetail} inlineSources showSourceTitles />,
+        ];
+      }
+      return toolActivityRows(entry.tools, live, props.groupSettledTools, activeTool?.id);
+    }),
+    [timeline, live, props.groupSettledTools, activeTool?.id, singleSearchDetail],
   );
   const timelineContent = useMemo(
     () => (
@@ -362,7 +401,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        setDisclosure(false);
+        toggleDisclosure(false);
         root.current
           ?.querySelector<HTMLButtonElement>('button[aria-controls]')
           ?.focus({ preventScroll: true });
@@ -408,7 +447,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
           inlineBody={false}
           onToggle={() => {
             if (!open) props.onInspect?.();
-            setDisclosure(!open);
+            toggleDisclosure(!open);
           }}
           bodyId={bodyId}
         />

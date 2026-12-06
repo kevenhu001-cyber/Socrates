@@ -157,6 +157,22 @@ function TurnSegmentsView({
   activeToolId?: string;
   summaryPlacements: ReturnType<typeof publicInlineSummaryPlacements>;
 }): React.ReactElement {
+  // A single most recent execution may show its sources while the reader
+  // waits. Fresh prose or a newer call takes the space back.
+  let sourcePreviewId: string | undefined;
+  if (inlineProgress && summaryPlacements.tail.length === 0) {
+    for (let index = segments.length - 1; index >= 0; index--) {
+      const segment = segments[index];
+      if (segment.kind === 'think' || (segment.kind === 'text' && !segment.text.trim())) continue;
+      if (segment.kind === 'tool') sourcePreviewId = segment.call.id;
+      if (segment.kind === 'group') {
+        const members = groupOutputCalls(segment);
+        sourcePreviewId = members[members.length - 1]?.id;
+      }
+      break;
+    }
+    if (activeToolId && activeToolId !== sourcePreviewId) sourcePreviewId = undefined;
+  }
   return (
     <>
       {segments.flatMap((segment, index) => {
@@ -175,6 +191,7 @@ function TurnSegmentsView({
                     call={call}
                     live
                     inlineActive={call.id === activeToolId}
+                    allowSourcePreview={call.id === sourcePreviewId}
                   />,
                 ]
               : []),

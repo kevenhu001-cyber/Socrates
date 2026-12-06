@@ -539,13 +539,6 @@
   flex: 0 0 auto;
 }
 
-.app-shell .library-tool-btn {
-  display: grid;
-  place-items: center;
-  width: var(--ui-control-desktop);
-  height: var(--ui-control-desktop);
-}
-
 .app-shell .library-file-icon {
   display: grid;
   place-items: center;
@@ -959,22 +952,26 @@
   width: 100%;
 }
 
-/* All visible placeholder blocks share the one sweep defined in
-   foundations/base.css (`.skeleton-shimmer`, which the shadcn Skeleton already
-   applies). This rule only pins the workspace's own fill and highlight, so the
-   directory skeletons read the same as every other skeleton instead of running
-   a second gradient. Shape rules set only background-color to preserve it. */
+/* Workspace shapes retain their fill and the shared sweep's timing and path.
+   Layer the highlight's shoulders into one gradient, not a filter or shadow:
+   only background-position moves, and the glow exits completely at the ends. */
 .app-shell .workspace-skeleton-shimmer {
   background-color: var(--ui-bg-raised);
-  --skeleton-shimmer-highlight: color-mix(in srgb, var(--ui-text-primary) 11%, transparent);
-  animation-timing-function: linear;
 }
 
-/* Keep placeholders static and legible when reduced motion is requested. */
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .app-shell .workspace-skeleton-shimmer {
-    animation: none;
-    background-image: none;
+    background-image: linear-gradient(
+      90deg,
+      transparent 34%,
+      color-mix(in srgb, var(--ui-text-primary) 1.5%, transparent) 39%,
+      color-mix(in srgb, var(--ui-text-primary) 4%, transparent) 45%,
+      color-mix(in srgb, var(--ui-text-primary) 7%, transparent) 50%,
+      color-mix(in srgb, var(--ui-text-primary) 4%, transparent) 55%,
+      color-mix(in srgb, var(--ui-text-primary) 1.5%, transparent) 61%,
+      transparent 66%
+    );
+    animation-timing-function: linear;
   }
 }
 

@@ -146,7 +146,6 @@ function SettingsPage() {
             section={section}
             mobile={mobile}
             categoryListRef={categoryList}
-            savePreference={preferences.savePreference}
             onQueryChange={changeQuery}
             onSectionChange={selectSection}
           />

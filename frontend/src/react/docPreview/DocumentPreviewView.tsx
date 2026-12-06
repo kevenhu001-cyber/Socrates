@@ -73,7 +73,7 @@ const PLUS_ICON = (
   </svg>
 );
 
-type PreviewPhase = 'loading' | 'ready' | 'text' | 'error' | 'password';
+type PreviewPhase = 'loading' | 'ready' | 'text' | 'fallback' | 'error' | 'unavailable' | 'password';
 
 interface TextPayload {
   text: string;
@@ -89,14 +89,23 @@ interface PdfCounter {
 function PdfToolbar({
   counter,
   engineRef,
+  pending,
 }: {
   counter: PdfCounter;
   engineRef: React.RefObject<PreviewEngine | null>;
+  pending: boolean;
 }) {
   const pageAria =
     i18n('docPreview.pageAriaPrefix', 'Page') + ` ${counter.page} / ${counter.pages}`;
   return (
-    <div className="doc-preview-toolbar" role="toolbar" aria-label="PDF">
+    <div
+      className="doc-preview-toolbar"
+      role="toolbar"
+      aria-label="PDF"
+      data-pending={pending || undefined}
+      aria-hidden={pending || undefined}
+      inert={pending}
+    >
       <Button
         variant="ghost"
         size="sm"
@@ -144,40 +153,61 @@ function PdfToolbar({
   );
 }
 
-function PreviewStatus({ phase, statusText }: { phase: PreviewPhase; statusText: string }) {
+function PreviewSkeleton({ kind, loading }: { kind: PreviewKind; loading: boolean }) {
+  return (
+    <div className="doc-preview-skeleton" data-kind={kind} data-loading={loading} aria-hidden="true">
+      <div className="doc-preview-skeleton-paper">
+        {Array.from({ length: 6 }, (_, index) => (
+          <span key={index} className="doc-preview-skeleton-bar skeleton-shimmer" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PreviewStatus({
+  phase,
+  statusText,
+  onRetry,
+}: { phase: PreviewPhase; statusText: string; onRetry?: () => void }) {
   const message =
     phase === 'password'
       ? i18n(
           'docPreview.pdfPassword',
           'This PDF is password-protected, so it cannot be previewed here.',
         )
-      : phase === 'loading'
-        ? i18n('docPreview.loading', 'Loading preview…')
-        : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
+      : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
-    <div className="doc-preview-status" role={phase === 'loading' ? 'status' : undefined}>
-      {phase === 'loading' ? (
-        <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
-      ) : phase === 'password' ? (
+    <div className="doc-preview-status">
+      {phase === 'password' ? (
         <LockKeyhole size={28} strokeWidth={1.5} aria-hidden="true" />
       ) : (
         <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
       )}
-      <span>{message}</span>
+      <span role={phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined}>{message}</span>
+      {onRetry ? (
+        <Button type="button" variant="outline" onClick={onRetry}>
+          {i18n('common.retry', 'Retry')}
+        </Button>
+      ) : null}
     </div>
   );
 }
 
 /** Server-extracted text for the formats no engine renders (.doc/.ppt/.rtf…). */
-async function loadServerText(fileId: string): Promise<TextPayload> {
+async function loadServerText(fileId: string, signal: AbortSignal): Promise<TextPayload> {
   const result = await apiFetch<{
     ok?: boolean;
     error?: string;
     text?: string;
     truncated?: boolean;
-  }>('/api/files/' + encodeURIComponent(fileId) + '/content');
+  }>('/api/files/' + encodeURIComponent(fileId) + '/content', { signal });
   if (!result || result.ok === false) throw new Error(result?.error || 'unavailable');
   return { text: result.text ?? '', truncated: Boolean(result.truncated) };
+}
+
+function isCloudStorageUnavailable(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && 'code' in value && value.code === 'CLOUD_FEATURE_UNAVAILABLE');
 }
 
 /**
@@ -190,6 +220,7 @@ function useDocumentPreviewEngine(
   kind: PreviewKind,
   inlineUrl: string,
   containerRef: RefObject<HTMLDivElement | null>,
+  attempt: number,
 ) {
   const engineRef = useRef<PreviewEngine | null>(null);
   const [phase, setPhase] = useState<PreviewPhase>('loading');
@@ -198,6 +229,7 @@ function useDocumentPreviewEngine(
   const [counter, setCounter] = useState<PdfCounter>({ page: 1, pages: 0, zoomLabel: '100%' });
 
   useEffect(() => {
+    const abort = new AbortController();
     let cancelled = false;
     let handled = false;
 
@@ -205,6 +237,43 @@ function useDocumentPreviewEngine(
       if (cancelled || handled) return;
       handled = true;
       setStatusText(message);
+      setPhase('error');
+    };
+
+    const unavailable = () => {
+      if (cancelled) return;
+      handled = true;
+      setStatusText(i18n(
+        'docPreview.cloudStorageUnavailable',
+        'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
+      ));
+      setPhase('unavailable');
+    };
+
+    const showFallback = async () => {
+      if (cancelled || handled) return;
+      handled = true;
+      if (kind === 'pdf' || kind === 'docx') {
+        try {
+          const payload = await loadServerText(source.fileId, abort.signal);
+          if (cancelled) return;
+          if (payload.text.trim()) {
+            engineRef.current?.destroy();
+            engineRef.current = null;
+            setText(payload);
+            setPhase('fallback');
+            return;
+          }
+        } catch (error) {
+          if (cancelled) return;
+          if (isCloudStorageUnavailable(error)) {
+            unavailable();
+            return;
+          }
+        }
+      }
+      if (cancelled) return;
+      setStatusText(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
       setPhase('error');
     };
 
@@ -224,12 +293,13 @@ function useDocumentPreviewEngine(
       }
       if (kind === 'text') {
         try {
-          const payload = await loadServerText(source.fileId);
+          const payload = await loadServerText(source.fileId, abort.signal);
           if (cancelled) return;
           setText(payload);
           setPhase('text');
-        } catch {
-          fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
+        } catch (error) {
+          if (isCloudStorageUnavailable(error)) unavailable();
+          else fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
         }
         return;
       }
@@ -237,14 +307,20 @@ function useDocumentPreviewEngine(
       const container = containerRef.current;
       if (!container) return;
       try {
-        const response = await fetch(inlineUrl);
+        const response = await fetch(inlineUrl, { signal: abort.signal });
         if (cancelled) return;
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (!response.ok) {
+          if (response.status === 501 && isCloudStorageUnavailable(await response.json().catch(() => null))) {
+            unavailable();
+            return;
+          }
+          throw new Error('HTTP ' + response.status);
+        }
         const data = await response.arrayBuffer();
         if (cancelled) return;
         const callbacks: PreviewEngineCallbacks = {
           onReady: () => {
-            if (!cancelled) setPhase('ready');
+            if (!cancelled && !handled) setPhase('ready');
           },
           onState: (patch: PreviewEngineState) => {
             if (cancelled) return;
@@ -254,22 +330,25 @@ function useDocumentPreviewEngine(
               zoomLabel: patch.zoomLabel ?? previous.zoomLabel,
             }));
           },
-          onError: (code, message) => {
-            handled = true;
-            if (cancelled) return;
-            setStatusText(message ?? '');
-            setPhase(code === 'password' ? 'password' : 'error');
+          onError: (code) => {
+            if (cancelled || handled) return;
+            if (code === 'password') {
+              handled = true;
+              setPhase('password');
+            } else {
+              void showFallback();
+            }
           },
         };
         const { loadEngine } = await import('./engines/loader');
         const engine = await loadEngine(kind, data, container, callbacks);
-        if (cancelled) {
+        if (cancelled || handled) {
           engine.destroy();
           return;
         }
         engineRef.current = engine;
       } catch {
-        fail(i18n('docPreview.loadFailed', 'Could not load this file for preview.'));
+        void showFallback();
       }
     };
 
@@ -280,10 +359,11 @@ function useDocumentPreviewEngine(
     void run();
     return () => {
       cancelled = true;
+      abort.abort();
       engineRef.current?.destroy();
       engineRef.current = null;
     };
-  }, [source.fileId, kind, inlineUrl, containerRef]);
+  }, [source.fileId, kind, inlineUrl, containerRef, attempt]);
 
   return { engineRef, phase, statusText, text, counter };
 }
@@ -298,6 +378,7 @@ export function DocumentPreviewView({
   showDownload?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const inlineUrl = '/api/v2/files/' + encodeURIComponent(source.fileId) + '/raw?inline=1';
   const downloadUrl = '/api/v2/files/' + encodeURIComponent(source.fileId) + '/raw';
   const { engineRef, phase, statusText, text, counter } = useDocumentPreviewEngine(
@@ -305,8 +386,11 @@ export function DocumentPreviewView({
     kind,
     inlineUrl,
     containerRef,
+    attempt,
   );
 
+  const loading = phase === 'loading';
+  const failure = phase === 'error' || phase === 'unavailable' || phase === 'password';
   return (
     <div className="doc-preview-body">
       {source.fileId && showDownload ? (
@@ -317,12 +401,18 @@ export function DocumentPreviewView({
           </a>
         </div>
       ) : null}
-      {kind === 'pdf' && phase === 'ready' && counter.pages > 0 ? (
-        <PdfToolbar counter={counter} engineRef={engineRef} />
+      {kind === 'pdf' && (loading || (phase === 'ready' && counter.pages > 0)) ? (
+        <PdfToolbar counter={counter} engineRef={engineRef} pending={loading} />
       ) : null}
-      <div className="doc-preview-stage">
-        {kind === 'text' && text ? (
+      {loading ? <span className="sr-only" role="status">{i18n('docPreview.loading', 'Loading preview…')}</span> : null}
+      <div className="doc-preview-stage" aria-busy={loading} data-preview-phase={phase}>
+        {text && (phase === 'text' || phase === 'fallback') ? (
           <div className="doc-preview-content doc-preview-content--text">
+            {phase === 'fallback' ? (
+              <p className="doc-preview-note" role="status">
+                {i18n('docPreview.textFallback', 'Page layout could not be rendered. Showing extracted text instead.')}
+              </p>
+            ) : null}
             <pre className="doc-preview-text">{text.text}</pre>
             {text.truncated ? (
               <p className="doc-preview-note">
@@ -333,8 +423,13 @@ export function DocumentPreviewView({
         ) : kind === 'text' ? null : (
           <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
         )}
-        {phase !== 'ready' && phase !== 'text' ? (
-          <PreviewStatus phase={phase} statusText={statusText} />
+        {!failure && <PreviewSkeleton kind={kind} loading={loading} />}
+        {failure ? (
+          <PreviewStatus
+            phase={phase}
+            statusText={statusText}
+            onRetry={phase === 'error' && kind !== 'unsupported' ? () => setAttempt((value) => value + 1) : undefined}
+          />
         ) : null}
       </div>
     </div>

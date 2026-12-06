@@ -175,7 +175,7 @@ test('expanded calls are visible in call order', async ({ page }) => {
     await panel.locator('.rn-tool-row').evaluateAll((rows) => rows.map((row) => row.dataset.tcid)),
   ).toEqual(['s1', 's2', 's3', 'f1', 'w1', 'w2']);
   const s1 = panel.getByTestId('tool-row-s1');
-  await expect(s1).toContainText('alpha theory');
+  await expect(s1).toHaveAccessibleName(/Searched 1 site/);
   await expect(panel.getByTestId('tool-row-w1')).toContainText('router_v2.py');
   await expect(panel.getByTestId('tool-row-w2')).toContainText('moe.py');
   // A restored row with no recorded outcome shows a neutral status.
@@ -210,7 +210,10 @@ test('a row opens its detail inline, and closes on a second press', async ({ pag
   await expect(sources.getByTestId('tool-source')).toHaveCount(1);
   await expect(sources.getByTestId('tool-source-title')).toHaveCount(0);
   await expect(sources.getByTestId('tool-source-host').first()).toHaveText('example.test');
-  await expect(sources.getByTestId('tool-source').first()).toHaveAttribute('role', 'link');
+  await expect(sources.getByRole('link', { name: 'example.test' })).toHaveAttribute(
+    'href',
+    'https://example.test/alpha-one',
+  );
   await expect(sources.getByTestId('tool-sources-open')).toHaveCount(0);
   // The panel sits under its own row inside Thoughts.
   expect(await detail.evaluate((el) => Boolean(el.closest('.rn-tool-row[data-tcid="s1"]')))).toBe(
@@ -383,7 +386,7 @@ test('rows share one icon column inside Thoughts', async ({ page }) => {
   await expect(row.getByTestId('thinking-step-status')).toHaveCount(0);
   const icons = await panel
     .locator(
-      '.rn-tool-row .tool-run-trigger > :is(.tool-inline-tool-icon, .tool-site-marks, .activity-step-glyph):first-child',
+      '.rn-tool-row .tool-run-trigger > .tool-run-leading',
     )
     .evaluateAll((nodes) => {
       return nodes.map((node) => {

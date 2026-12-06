@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
@@ -33,12 +33,13 @@ function effortHint(value: ReasoningEffort): string {
 }
 
 interface ModelPickerPanelProps {
+  compact?: boolean;
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   onPickModel: (id: string) => void;
 }
 
-export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPickerPanelProps) {
+export function ModelPickerPanel({ providers, activeId, onPickModel, compact = false }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
@@ -89,9 +90,9 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
 
   return (
     <section className="chat-config-models" aria-label={title}>
-      <h2 className="chat-config-heading">{title}</h2>
+      {compact ? null : <h2 className="chat-config-heading">{title}</h2>}
       <GroupCard className="chat-config-model-card">
-        {providers.length > 3 ? (
+        {providers.length > (compact ? 4 : 3) ? (
           <div
             className="chat-config-search-row"
             onKeyDown={(event) => {
@@ -219,6 +220,7 @@ export function PreferencePanel({
   effort,
   speed,
   supportsInstant,
+  quickEffort = false,
   onBack,
   onEffortChange,
   onSpeedChange,
@@ -227,10 +229,12 @@ export function PreferencePanel({
   effort: ReasoningEffort;
   speed: ResponseSpeed;
   supportsInstant: boolean;
+  quickEffort?: boolean;
   onBack: () => void;
   onEffortChange: (effort: ReasoningEffort) => void;
   onSpeedChange: (speed: ResponseSpeed) => void;
 }) {
+  const hintId = useId();
   const options = supportsInstant
     ? EFFORT_STOPS
     : EFFORT_STOPS.filter((value) => value !== 'instant');
@@ -241,19 +245,34 @@ export function PreferencePanel({
       : i18n('chatconfig.speed', 'Speed');
   return (
     <section className="chat-config-detail" aria-label={title}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="chat-config-back"
-        aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
-        onClick={onBack}
-      >
-        <Icon name="chevronRight" size={18} />
-      </Button>
-      <div className="chat-config-detail-heading">
-        <span>{title}</span>
-        <strong>{view === 'effort' ? effortLabel(effort) : speedLabel(speed)}</strong>
-      </div>
+      {quickEffort ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className="chat-config-effort-model-link"
+          aria-label={`${effortLabel(effort)} · ${i18n('chatconfig.models', 'Models')}`}
+          onClick={onBack}
+        >
+          {effortLabel(effort)}
+          <Icon name="chevronRight" size={14} />
+        </Button>
+      ) : (
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="chat-config-back"
+            aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
+            onClick={onBack}
+          >
+            <Icon name="chevronRight" size={18} />
+          </Button>
+          <div className="chat-config-detail-heading">
+            <span>{title}</span>
+            <strong>{view === 'effort' ? effortLabel(effort) : speedLabel(speed)}</strong>
+          </div>
+        </>
+      )}
       {view === 'effort' ? (
         <div className="chat-config-slider-wrap">
           <Input
@@ -272,12 +291,15 @@ export function PreferencePanel({
             }
             aria-label={title}
             aria-valuetext={effortLabel(effort)}
+            aria-describedby={quickEffort ? undefined : hintId}
             onChange={(event) => {
               const next = options[Number(event.currentTarget.value)];
               if (next) onEffortChange(next);
             }}
           />
-          <p className="chat-config-detail-hint">{effortHint(effort)}</p>
+          {quickEffort ? null : (
+            <p id={hintId} className="chat-config-detail-hint">{effortHint(effort)}</p>
+          )}
         </div>
       ) : (
         <QuietSegmented
@@ -288,6 +310,36 @@ export function PreferencePanel({
         />
       )}
     </section>
+  );
+}
+
+export function QuickModelHeader({
+  onBack,
+  onManage,
+}: Readonly<{ onBack?: () => void; onManage: () => void }>) {
+  return (
+    <div className="chat-config-quick-model-header">
+      {onBack ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
+          onClick={onBack}
+        >
+          <Icon name="chevronLeft" size={16} />
+        </Button>
+      ) : null}
+      <h2>{i18n('chatconfig.models', 'Models')}</h2>
+      <Button
+        type="button"
+        variant="ghost"
+        data-chat-config-focus="manage"
+        aria-label={i18n('chatconfig.manageModels', 'Manage models')}
+        onClick={onManage}
+      >
+        <Icon name="gear" size={16} />
+      </Button>
+    </div>
   );
 }
 
