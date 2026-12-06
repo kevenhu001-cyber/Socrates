@@ -250,6 +250,10 @@
   }
 }
 
+.btn-icon.utility:not(:disabled, [aria-disabled='true']):active::before {
+  background-color: var(--ui-fill-pressed);
+}
+
 @media (forced-colors: active) {
   .btn-icon.utility:is([data-active='true'], [aria-expanded='true'])::before {
     border: 1px solid Highlight;

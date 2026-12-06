@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { DeferredMenu } from '../../menu/DeferredMenu';
 import { Button, SurfaceButton } from '../../ui/v3/button';
 import { Icon } from '../../icons/Icon';
@@ -22,8 +22,37 @@ const FILE_TYPE_FILTERS = [
   { id: 'video', labelKey: 'library.filter.video', fallback: 'Video' },
 ] as const;
 
+function fileTypeOption(value: string) {
+  return FILE_TYPE_FILTERS.find((filter) => filter.id === value) || FILE_TYPE_FILTERS[0];
+}
+
+export function LibraryActiveFilter({
+  typeFilter,
+  onClear,
+}: Readonly<{ typeFilter: string; onClear: () => void }>) {
+  const filter = fileTypeOption(typeFilter);
+  if (filter.id === 'all') return null;
+  const label = i18n(filter.labelKey, filter.fallback);
+  return (
+    <div className="library-active-filters">
+      <SurfaceButton
+        className="library-filter-chip"
+        aria-label={i18n('library.clearTypeFilter', 'Clear file type filter: {type}').replace(
+          '{type}',
+          label,
+        )}
+        onClick={onClear}
+      >
+        <span>{label}</span>
+        <Icon name="close" size={14} aria-hidden="true" />
+      </SurfaceButton>
+    </div>
+  );
+}
+
 export interface LibraryToolbarProps {
   readonly query: string;
+  readonly filterRef: Ref<HTMLButtonElement>;
   readonly dispatch: ReturnType<typeof useWorkspaceDispatch>;
   readonly viewMode: 'list' | 'grid';
   readonly onViewModeChange: (mode: 'list' | 'grid') => void;
@@ -52,15 +81,16 @@ function LibraryNewAction() {
 }
 
 function LibraryTypeFilter({
+  filterRef,
   typeFilter,
   onTypeFilterChange,
 }: Readonly<{
+  filterRef: Ref<HTMLButtonElement>;
   typeFilter: string;
   onTypeFilterChange: (type: string) => void;
 }>) {
   const [open, setOpen] = useState(false);
-  const activeFilter =
-    FILE_TYPE_FILTERS.find((filter) => filter.id === typeFilter) || FILE_TYPE_FILTERS[0];
+  const activeFilter = fileTypeOption(typeFilter);
   const filterLabel = i18n('library.filterByType', 'Filter by file type');
   const triggerLabel =
     typeFilter === 'all'
@@ -75,6 +105,7 @@ function LibraryTypeFilter({
       label={filterLabel}
       trigger={
         <SurfaceButton
+          ref={filterRef}
           className="btn-icon utility library-tool-btn"
           data-active={typeFilter === 'all' ? undefined : 'true'}
           aria-label={triggerLabel}
@@ -107,12 +138,20 @@ function LibraryTypeFilter({
 
 export function LibraryToolbar({
   query,
+  filterRef,
   dispatch,
   viewMode,
   onViewModeChange,
   typeFilter,
   onTypeFilterChange,
 }: LibraryToolbarProps) {
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  function clearSearch() {
+    dispatch.filter('');
+    searchRef.current?.focus({ preventScroll: true });
+  }
+
   return (
     <>
       <PageHeader
@@ -127,7 +166,9 @@ export function LibraryToolbar({
           className="library-search-pill"
           label={i18n('library.filterPlaceholder', '搜索资料库')}
           query={query}
+          inputRef={searchRef}
           onQuery={dispatch.filter}
+          clear={{ label: i18n('session.clearSearch', 'Clear search'), onClick: clearSearch }}
         />
         <div className="ui-page-toolbar-end library-toolbar-controls">
           <PageViewToggle
@@ -140,7 +181,11 @@ export function LibraryToolbar({
             gridI18nKey="chrome.gridView"
             listI18nKey="chrome.listView"
           />
-          <LibraryTypeFilter typeFilter={typeFilter} onTypeFilterChange={onTypeFilterChange} />
+          <LibraryTypeFilter
+            filterRef={filterRef}
+            typeFilter={typeFilter}
+            onTypeFilterChange={onTypeFilterChange}
+          />
         </div>
       </PageToolbar>
     </>

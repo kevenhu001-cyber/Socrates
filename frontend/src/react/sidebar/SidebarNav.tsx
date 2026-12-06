@@ -77,7 +77,7 @@ export function SidebarNav() {
         <Button
           variant="ghost"
           size="icon-sm"
-          className="sidebar-project-create"
+          className="btn-icon utility sidebar-project-create"
           data-i18n-aria="projects.create"
           data-i18n-title="projects.create"
           aria-label={i18n('projects.create', 'Create project')}

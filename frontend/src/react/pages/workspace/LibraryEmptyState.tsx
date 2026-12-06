@@ -9,9 +9,15 @@ interface LibraryEmptyStateProps {
   query: string;
   chip: 'recommend' | 'favorite' | 'folder' | 'images' | 'all';
   canUpload: boolean;
+  hasTypeFilter: boolean;
 }
 
-export function LibraryEmptyState({ query, chip, canUpload }: LibraryEmptyStateProps) {
+export function LibraryEmptyState({
+  query,
+  chip,
+  canUpload,
+  hasTypeFilter,
+}: LibraryEmptyStateProps) {
   if (query) {
     return (
       <PageEmptyState
@@ -20,7 +26,7 @@ export function LibraryEmptyState({ query, chip, canUpload }: LibraryEmptyStateP
       />
     );
   }
-  if (chip === 'images') {
+  if (chip === 'images' && !hasTypeFilter) {
     return (
       <PageEmptyState
         title={i18n('library.emptyImages', 'No images yet')}

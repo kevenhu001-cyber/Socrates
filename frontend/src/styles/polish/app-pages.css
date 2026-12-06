@@ -1719,3 +1719,61 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   position: absolute;
   inset-inline-end: var(--ui-space-sm);
 }
+
+/* Show the applied filter separately from the anchored menu. Only this
+   removable chip appears when filtering, so search does not lose its width. */
+.app-shell .library-active-filters {
+  display: flex;
+  min-width: 0;
+  margin-top: var(--ui-space-xs);
+}
+.app-shell .library-filter-chip {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--library-filter-chip-size, var(--ui-control-sm));
+  padding: 0 var(--ui-space-sm);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-base-medium);
+}
+.app-shell .library-filter-chip::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--library-filter-chip-inset, 0) 0;
+  border-radius: inherit;
+  background: var(--ui-bg-selected);
+  pointer-events: none;
+}
+.app-shell .library-filter-chip:active::before {
+  background: var(--ui-fill-pressed);
+}
+.app-shell .library-filter-chip:focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+}
+.app-shell .library-filter-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell .library-filter-chip svg {
+  flex: none;
+}
+@media (hover: hover) {
+  .app-shell .library-filter-chip:hover:not(:active)::before {
+    background: var(--ui-bg-hover);
+  }
+}
+@media (forced-colors: active) {
+  .app-shell .library-filter-chip::before {
+    border: 1px solid currentColor;
+  }
+  .app-shell .library-filter-chip:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

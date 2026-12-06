@@ -584,3 +584,35 @@ test('an open phone drawer survives width changes within the mobile range', asyn
   await expect(drawer).not.toHaveClass(/collapsed/);
   await expect(page.locator('#sidebarCloseBtn')).toBeVisible();
 });
+
+for (const width of [320, 390]) {
+  test(`mobile sidebar utility buttons have separate 44px hit areas at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator('#sidebarOpenBtn').click();
+    const create = page.locator('.sidebar-project-create');
+    const projects = page.locator('#navProjects');
+    const organize = page.locator('#recentsMoreBtn');
+    for (const control of [create, organize]) {
+      await expect(control).toHaveCSS('width', '44px');
+      await expect(control).toHaveCSS('height', '44px');
+      await expect(control.locator('svg')).toHaveCSS('width', '20px');
+      // Points well outside the glyph remain within this button, not its neighbor.
+      await expect.poll(() => control.evaluate((button) => {
+        const { x, y } = button.getBoundingClientRect();
+        return [[5, 22], [39, 22], [22, 5], [22, 39]].every(([dx, dy]) =>
+          button.contains(document.elementFromPoint(x + dx, y + dy)));
+      })).toBe(true);
+    }
+    const createBox = await create.boundingBox();
+    const projectBox = await projects.boundingBox();
+    expect(projectBox.x + projectBox.width).toBeLessThanOrEqual(createBox.x + 1);
+    await organize.click({ position: { x: 5, y: 22 } });
+    await expect(organize).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(organize).toBeFocused();
+    await create.click({ position: { x: 5, y: 22 } });
+    await expect(page.locator('#projectForm')).toBeVisible();
+  });
+}
