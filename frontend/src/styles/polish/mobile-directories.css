@@ -293,6 +293,13 @@
     border-top: 0;
   }
 
+  .app-shell .library-filter-chip {
+    min-height: var(--ui-control-touch);
+  }
+  .app-shell .library-filter-chip::before {
+    inset-block: calc((var(--ui-control-touch) - var(--ui-control-sm)) / 2);
+  }
+
   /* List: thumbnail, filename and metadata, then a full-size action. */
   body.workspace-active .app-shell .library-directory .library-row {
     position: relative;

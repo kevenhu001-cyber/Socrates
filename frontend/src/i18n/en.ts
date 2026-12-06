@@ -666,6 +666,7 @@ export const en = {
   'library.filter.code': 'Code',
   'library.filter.audio': 'Audio',
   'library.filter.video': 'Video',
+  'library.clearTypeFilter': 'Clear file type filter: {type}',
   'library.filterByType': 'Filter by file type',
   'library.viewMode': 'Library view mode',
   'library.emptyImages': 'No images yet',

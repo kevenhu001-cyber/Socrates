@@ -1201,31 +1201,36 @@
     height: 22px;
   }
   .app-shell .sidebar-nav .sidebar-project-nav {
-    grid-template-columns: minmax(0, 1fr) var(--ui-space-xl);
+    grid-template-columns: minmax(0, 1fr) var(--ui-control-touch);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
     padding-inline: var(--ui-space-xs);
   }
-  .app-shell .sidebar-project-create {
-    position: relative;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--ui-radius-pill);
+
+  /* Give neighboring actions separate hit areas without enlarging the glyphs. */
+  .app-shell .sidebar-project-create.btn-icon.utility,
+  .app-shell .recents-header-actions .recents-head-btn.btn-icon.utility {
+    width: var(--ui-control-touch);
+    height: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
   }
-  .app-shell .sidebar-project-create::before {
-    content: '';
-    position: absolute;
-    inset-block: -10px;
-    inset-inline: 0;
+  .app-shell .sidebar-project-create.btn-icon.utility {
+    --utility-plate-inset: 6px;
   }
   .app-shell .sidebar-project-create svg {
     width: 20px;
     height: 20px;
   }
+  .app-shell .sidebar-project-create.btn-icon.utility:is(:hover, :active),
+  .app-shell .recents-header-actions .recents-head-btn.btn-icon.utility:is(:hover, :active) {
+    background: transparent;
+  }
 
-  /* The recents caption sits on the icon column; the rows sit on the label
-     column, so a session title lines up with the destination it belongs to. */
-  .app-shell .recents-header {
+  /* Match the row to the organize button so it cannot overlap chat titles. */
+  .app-shell .sidebar .recents-header {
+    height: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
     padding-inline-start: var(--ui-space-xs);
   }
   .app-shell .recent-item {

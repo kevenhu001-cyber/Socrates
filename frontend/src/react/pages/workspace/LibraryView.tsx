@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { LibraryDisplayItem, LibraryViewData } from './library.types';
 import { getFileTypeCategory } from './libraryFileTypes';
@@ -7,7 +7,7 @@ import { i18n } from './workspaceUi';
 import { LibraryCategoryTabs } from './LibraryCategoryTabs';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySelectionBar } from './LibrarySelectionBar';
-import { LibraryToolbar } from './LibraryToolbar';
+import { LibraryActiveFilter, LibraryToolbar } from './LibraryToolbar';
 import { PageCollectionCard, PageShell } from '../../layout/PageShell';
 
 function LibraryView({
@@ -22,6 +22,7 @@ function LibraryView({
   );
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+  const filterRef = useRef<HTMLButtonElement>(null);
 
   const allItems = useMemo<LibraryDisplayItem[]>(() => {
     const rawFiles: LibraryDisplayItem[] = (data.files || []).map((f) => ({
@@ -69,6 +70,7 @@ function LibraryView({
     >
       <LibraryToolbar
         query={data.query}
+        filterRef={filterRef}
         dispatch={dispatch}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
@@ -76,6 +78,13 @@ function LibraryView({
         onTypeFilterChange={setTypeFilter}
       />
       <LibraryCategoryTabs chip={chip} onChipChange={setChip} dispatch={dispatch} />
+      <LibraryActiveFilter
+        typeFilter={typeFilter}
+        onClear={() => {
+          setTypeFilter('all');
+          filterRef.current?.focus({ preventScroll: true });
+        }}
+      />
 
       {items.length > 0 && (
         <p className="library-result-count" role="status">
@@ -95,6 +104,7 @@ function LibraryView({
         <LibraryEmptyState
           query={data.query.trim()}
           chip={chip}
+          hasTypeFilter={typeFilter !== 'all'}
           canUpload={
             !data.query.trim() &&
             typeFilter === 'all' &&

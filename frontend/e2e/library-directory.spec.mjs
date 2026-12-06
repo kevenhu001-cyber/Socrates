@@ -539,3 +539,33 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   await preview.locator('.detail-close').click();
   await expect(preview).toBeHidden();
 });
+
+for (const width of [320, 390]) {
+  test(`file type chip clears independently without crowding search at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const library = page.locator('.library-directory');
+    const search = library.getByRole('searchbox');
+    const filter = library.locator('.library-tool-btn');
+    const searchWidth = (await search.boundingBox()).width;
+    await expect(library.locator('.library-active-filters')).toHaveCount(0);
+    await search.fill('lecture');
+    await filter.click();
+    await page.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
+    const chip = library.getByRole('button', { name: 'Clear file type filter: Audio' });
+    await expect(chip).toHaveText('Audio');
+    expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect((await search.boundingBox()).width).toBeGreaterThan(0);
+    await expect(library.getByText('No matching items', { exact: true })).toBeVisible();
+    await library.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('');
+    expect((await search.boundingBox()).width).toBe(searchWidth);
+    await expect(chip).toBeVisible();
+    await chip.press('Enter');
+    await expect(chip).toHaveCount(0);
+    await expect(filter).toBeFocused();
+    await expect(library.locator('.library-row')).toHaveCount(FILES.files.length);
+  });
+}

@@ -38,7 +38,7 @@ export function RecentsHeader() {
           trigger={
             <Button
               variant="ghost"
-              className="recents-head-btn active:not-aria-[haspopup]:translate-y-0"
+              className="btn-icon utility recents-head-btn active:not-aria-[haspopup]:translate-y-0"
               id="recentsMoreBtn"
               aria-label={i18n('sidebar.organize', 'Organize chats')}
               title={i18n('sidebar.organize', 'Organize chats')}
