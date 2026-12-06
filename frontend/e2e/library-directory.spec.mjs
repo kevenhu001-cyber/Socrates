@@ -116,6 +116,31 @@ test('file previews share the detail shell and ignore stale content responses', 
   await expect(page.locator('.detail-root')).toBeHidden();
 });
 
+test('image preview recognises a filename without MIME, reports failure and retries in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let attempts = 0;
+  await page.route(/\/files\/f2\/raw\?inline=1$/, (route) => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ status: 503, body: 'Unavailable' });
+    return route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+    });
+  });
+  const filename = row(page, 'grid_mapping.png').locator('.library-open-item');
+  await filename.click();
+  const detail = page.locator('.detail-surface');
+  await expect(detail.getByRole('alert')).toContainText('Could not load this file for preview.');
+  await expect(detail.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
+  await detail.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(detail.getByRole('img', { name: 'grid_mapping.png' })).toBeVisible();
+  await expect(detail.locator('img')).toHaveJSProperty('naturalWidth', 1);
+  await expect(detail.getByRole('alert')).toHaveCount(0);
+  expect(attempts).toBe(2);
+  await detail.locator('.detail-close').click();
+  await expect(filename).toBeFocused();
+});
+
 test('directory headings and actions align without occupying the phone app bar', async ({
   page,
 }) => {

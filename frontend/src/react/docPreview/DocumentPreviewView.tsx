@@ -144,7 +144,11 @@ function PdfToolbar({
   );
 }
 
-function PreviewStatus({ phase, statusText }: { phase: PreviewPhase; statusText: string }) {
+function PreviewStatus({
+  phase,
+  statusText,
+  onRetry,
+}: { phase: PreviewPhase; statusText: string; onRetry?: () => void }) {
   const message =
     phase === 'password'
       ? i18n(
@@ -163,7 +167,12 @@ function PreviewStatus({ phase, statusText }: { phase: PreviewPhase; statusText:
       ) : (
         <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
       )}
-      <span>{message}</span>
+      <span role={phase === 'error' || phase === 'password' ? 'alert' : undefined}>{message}</span>
+      {onRetry ? (
+        <Button type="button" variant="outline" onClick={onRetry}>
+          {i18n('common.retry', 'Retry')}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -190,6 +199,7 @@ function useDocumentPreviewEngine(
   kind: PreviewKind,
   inlineUrl: string,
   containerRef: RefObject<HTMLDivElement | null>,
+  attempt: number,
 ) {
   const engineRef = useRef<PreviewEngine | null>(null);
   const [phase, setPhase] = useState<PreviewPhase>('loading');
@@ -198,6 +208,7 @@ function useDocumentPreviewEngine(
   const [counter, setCounter] = useState<PdfCounter>({ page: 1, pages: 0, zoomLabel: '100%' });
 
   useEffect(() => {
+    const abort = new AbortController();
     let cancelled = false;
     let handled = false;
 
@@ -237,7 +248,7 @@ function useDocumentPreviewEngine(
       const container = containerRef.current;
       if (!container) return;
       try {
-        const response = await fetch(inlineUrl);
+        const response = await fetch(inlineUrl, { signal: abort.signal });
         if (cancelled) return;
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.arrayBuffer();
@@ -280,10 +291,11 @@ function useDocumentPreviewEngine(
     void run();
     return () => {
       cancelled = true;
+      abort.abort();
       engineRef.current?.destroy();
       engineRef.current = null;
     };
-  }, [source.fileId, kind, inlineUrl, containerRef]);
+  }, [source.fileId, kind, inlineUrl, containerRef, attempt]);
 
   return { engineRef, phase, statusText, text, counter };
 }
@@ -298,6 +310,7 @@ export function DocumentPreviewView({
   showDownload?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const inlineUrl = '/api/v2/files/' + encodeURIComponent(source.fileId) + '/raw?inline=1';
   const downloadUrl = '/api/v2/files/' + encodeURIComponent(source.fileId) + '/raw';
   const { engineRef, phase, statusText, text, counter } = useDocumentPreviewEngine(
@@ -305,6 +318,7 @@ export function DocumentPreviewView({
     kind,
     inlineUrl,
     containerRef,
+    attempt,
   );
 
   return (
@@ -334,7 +348,11 @@ export function DocumentPreviewView({
           <div ref={containerRef} className={'doc-preview-content doc-preview-content--' + kind} />
         )}
         {phase !== 'ready' && phase !== 'text' ? (
-          <PreviewStatus phase={phase} statusText={statusText} />
+          <PreviewStatus
+            phase={phase}
+            statusText={statusText}
+            onRetry={phase === 'error' && kind !== 'unsupported' ? () => setAttempt((value) => value + 1) : undefined}
+          />
         ) : null}
       </div>
     </div>

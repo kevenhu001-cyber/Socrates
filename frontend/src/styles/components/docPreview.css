@@ -461,6 +461,34 @@
 .library-file-preview-audio audio {
   width: min(520px, 100%);
 }
+/* A media preview has one quiet loading/error center, not a broken image
+   alongside the live download action in the header. */
+.library-media-stage {
+  position: relative;
+}
+.library-media-content {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  justify-content: center;
+}
+.library-media-content[data-ready='false'] {
+  visibility: hidden;
+}
+.library-media-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-sm);
+  text-align: center;
+  color: var(--ui-text-secondary);
+}
+.library-media-status p {
+  margin: 0;
+}
 .library-file-preview-frame {
   width: 100%;
   height: min(650px, calc(100dvh - 190px));

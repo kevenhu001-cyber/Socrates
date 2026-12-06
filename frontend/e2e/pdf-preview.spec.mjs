@@ -74,3 +74,43 @@ test('sent PDF renders with a JavaScript worker under the production CSP', async
     )
     .toBe(true);
 });
+
+test('mobile Library PDF clears the placeholder and repaints at the latest zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthedApp(page);
+  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
+    route.fulfill({ json: { files: [{
+      id: 'pdf-preview-fixture', name: 'preview.pdf', mimeType: 'application/pdf',
+      kind: 'document', size: 500, uploadedAt: '2026-12-05T08:00:00Z',
+    }], hasMore: false } }),
+  );
+  await page.route('**/api/v2/files/pdf-preview-fixture/raw?inline=1', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: pdfFixture() }),
+  );
+  await page.goto('/library');
+  await waitForAppShell(page);
+  const filename = page.locator('.library-open-item').getByText('preview.pdf', { exact: true });
+  await filename.click();
+  const dialog = page.locator('.detail-surface');
+  const pdf = dialog.locator('.doc-preview-content--pdf');
+  const canvas = pdf.locator('canvas');
+  await expect(canvas).toBeVisible();
+  await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
+  const before = await canvas.evaluate((element) => element.width);
+  const zoom = dialog.getByRole('button', { name: 'Zoom in' });
+  await zoom.click();
+  await zoom.click();
+  await dialog.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(dialog.locator('.doc-preview-toolbar-zoom')).toHaveText('125%');
+  await expect.poll(() => canvas.evaluate((element) => element.width)).toBeGreaterThan(before * 1.20);
+  await expect.poll(() => canvas.evaluate((element) => element.width)).toBeLessThan(before * 1.30);
+  expect(await pdf.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(25);
+  await expect(canvas).toHaveCount(1);
+  await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(filename).toBeFocused();
+  await filename.press('Enter');
+  await expect(dialog.locator('.doc-preview-toolbar-zoom')).toHaveText('100%');
+  await expect(canvas).toBeVisible();
+  await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
+});
