@@ -1,0 +1,108 @@
+import { test, expect } from './_state-fixture.mjs';
+import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
+import { gotoAndSettle } from './_lib.mjs';
+
+const first = {
+  id: 'effort-first',
+  label: 'Reasoning model',
+  model: 'effort-test',
+  url: 'https://api.openai.com/v1',
+  hasKey: true,
+  isActive: true,
+  capabilities: { isReasoning: true, supportsEffort: true, supportsInstant: false },
+};
+const other = {
+  ...first,
+  id: 'effort-second',
+  label: 'Direct model',
+  model: 'effort-direct',
+  isActive: false,
+  capabilities: { isReasoning: false, supportsEffort: false, supportsInstant: true },
+};
+
+async function home(page, viewport, active = first) {
+  await page.setViewportSize(viewport);
+  await page.addInitScript((id) => {
+    localStorage.setItem('socrates-last-active-id', id);
+    localStorage.setItem('socrates-reasoning-effort', 'medium');
+  }, active.id);
+  await mockAuthedApp(page, {
+    lang: 'en',
+    apiKeys: {
+      providers: [{ ...first, isActive: active.id === first.id }, { ...other, isActive: active.id === other.id }],
+      activeId: active.id,
+    },
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+}
+
+test('phone home opens the actual slider first without resizing the composer', async ({ page }) => {
+  await home(page, { width: 390, height: 844 });
+  const trigger = page.locator('#effortTrigger');
+  const editor = page.locator('.rich-composer-editor');
+  const frame = page.locator('#topicSetup [data-composer-frame]');
+  await expect(trigger).toHaveAccessibleName('Reasoning effort: Medium · Reasoning model');
+  await expect(trigger).toHaveText('Medium');
+  await editor.fill('This question is still a draft.');
+  await editor.blur();
+  await expect(trigger).toBeVisible();
+  const before = await frame.boundingBox();
+  await trigger.focus();
+  await trigger.press('Enter');
+
+  const pop = page.locator('.chat-config-pop');
+  const slider = pop.getByRole('slider', { name: 'Reasoning effort' });
+  await expect(pop).toHaveAttribute('data-effort-quick', 'true');
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  await expect(slider).toHaveAttribute('max', '2'); // This model cannot turn thinking off.
+  await expect(pop.getByRole('option')).toHaveCount(0);
+  const rect = await pop.boundingBox();
+  expect(rect.width).toBeLessThanOrEqual(248);
+  expect(rect.height).toBeLessThanOrEqual(112);
+  expect(rect.y + rect.height).toBeLessThan(before.y);
+  expect(await frame.boundingBox()).toEqual(before);
+  await slider.press('End');
+  await expect(trigger).toHaveText('High');
+  await expect(pop.getByRole('button', { name: 'High · Models' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort'))).toBe('high');
+  await slider.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(editor).toContainText('This question is still a draft.');
+});
+
+test('compact control stays in view and its label opens real model choices', async ({ page }) => {
+  await home(page, { width: 320, height: 568 });
+  const trigger = page.locator('#effortTrigger');
+  const pop = page.locator('.chat-config-pop');
+  await trigger.click();
+  await expect(pop).toBeInViewport({ ratio: 1 });
+  await pop.getByRole('button', { name: 'Medium · Models' }).click();
+  await expect(pop.getByRole('option', { name: /Reasoning model/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(pop.getByRole('option', { name: /Direct model/ })).toBeVisible();
+  await expect(pop).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('#composerMicBtn')).toBeInViewport({ ratio: 1 });
+});
+
+test('phone does not offer a fake slider for a model that ignores effort', async ({ page }) => {
+  await home(page, { width: 390, height: 844 }, other);
+  const trigger = page.locator('#effortTrigger');
+  await expect(trigger).toHaveAccessibleName('Direct model');
+  await trigger.click();
+  const pop = page.locator('.chat-config-pop');
+  await expect(pop.getByRole('option', { name: /Direct model/ })).toBeVisible();
+  await expect(pop.getByRole('slider')).toHaveCount(0);
+  await expect(pop.getByRole('button', { name: /Reasoning effort/ })).toHaveCount(0);
+});
+
+test('desktop still opens the model list first', async ({ page }) => {
+  await home(page, { width: 1440, height: 900 });
+  await page.locator('#topModelSwitcher').click();
+  const pop = page.locator('.chat-config-pop');
+  await expect(pop.getByRole('option', { name: /Reasoning model/ })).toBeVisible();
+  await expect(pop.getByRole('slider')).toHaveCount(0);
+});

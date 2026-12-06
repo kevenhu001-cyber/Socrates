@@ -11,7 +11,7 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await page.evaluate(() => document.fonts.ready);
 
   const home = page.locator('#topicSetup');
-  const greeting = home.getByRole('heading', { name: '今天想聊点什么？' });
+  const greeting = home.getByRole('heading', { level: 1 });
   const frame = home.locator('[data-composer-frame]');
   const editor = frame.locator('.rich-composer-editor');
   const tools = frame.locator('#composerToolsBtn');
@@ -55,6 +55,7 @@ test('phone web home uses the two-line composer without a second navigation bar'
 
   await tools.click();
   const menu = page.locator('#composerToolsMenu');
+  await menu.locator('.composer-tools-more').click();
   await expect(menu.getByRole('menuitemcheckbox', { name: '无痕对话' })).toBeVisible();
   await menu.getByRole('menuitem', { name: /模型/ }).click();
   await expect(page.locator('.chat-config-pop')).toBeVisible();

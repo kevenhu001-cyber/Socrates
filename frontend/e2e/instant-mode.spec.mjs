@@ -47,11 +47,18 @@ for (const [label, model, viewport, lang] of [
       const menuBox = await pop.boundingBox();
       expect(triggerBox).not.toBeNull();
       expect(menuBox).not.toBeNull();
-      expect(Math.abs(menuBox.x + menuBox.width - triggerBox.x - triggerBox.width)).toBeLessThan(2);
-      expect(menuBox.width).toBeLessThanOrEqual(264);
-      await pop
-        .getByRole('button', { name: lang === 'zh' ? /思考强度/ : /Reasoning effort/ })
-        .click();
+      const edge = label === 'mobile' ? 12 : 8;
+      const expectedLeft = Math.max(
+        edge,
+        Math.min(triggerBox.x + triggerBox.width - menuBox.width, viewport.width - edge - menuBox.width),
+      );
+      expect(Math.abs(menuBox.x - expectedLeft)).toBeLessThan(2);
+      expect(menuBox.width).toBeLessThanOrEqual(304);
+      if ((await pop.getAttribute('data-effort-quick')) !== 'true') {
+        await pop
+          .getByRole('button', { name: lang === 'zh' ? /思考强度/ : /Reasoning effort/ })
+          .click();
+      }
       return pop;
     };
     const pop = await openEffort();

@@ -374,7 +374,7 @@ body .composer-tools-menu {
 }
 
 .chat-config-slider::-webkit-slider-runnable-track {
-  height: var(--ui-space-md);
+  height: var(--chat-config-track-height, var(--ui-space-md));
   border-radius: var(--ui-radius-pill);
   background: linear-gradient(
     to right,
@@ -384,30 +384,30 @@ body .composer-tools-menu {
 }
 
 .chat-config-slider::-moz-range-track {
-  height: var(--ui-space-md);
+  height: var(--chat-config-track-height, var(--ui-space-md));
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-control);
 }
 
 .chat-config-slider::-moz-range-progress {
-  height: var(--ui-space-md);
+  height: var(--chat-config-track-height, var(--ui-space-md));
   border-radius: var(--ui-radius-pill);
   background: var(--ui-accent-action);
 }
 
 .chat-config-slider::-webkit-slider-thumb {
   appearance: none;
-  width: var(--ui-space-xl);
-  height: var(--ui-space-xl);
-  margin-top: calc((var(--ui-space-md) - var(--ui-space-xl)) / 2);
+  width: var(--chat-config-thumb-size, var(--ui-space-xl));
+  height: var(--chat-config-thumb-size, var(--ui-space-xl));
+  margin-top: calc((var(--chat-config-track-height, var(--ui-space-md)) - var(--chat-config-thumb-size, var(--ui-space-xl))) / 2);
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-text-primary);
 }
 
 .chat-config-slider::-moz-range-thumb {
-  width: var(--ui-space-xl);
-  height: var(--ui-space-xl);
+  width: var(--chat-config-thumb-size, var(--ui-space-xl));
+  height: var(--chat-config-thumb-size, var(--ui-space-xl));
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-text-primary);
@@ -437,6 +437,39 @@ body .composer-tools-menu {
   .chat-config-pop {
     border-radius: var(--ui-radius-panel);
     padding: var(--ui-space-sm);
+  }
+
+  /* The homepage affordance puts the value and its slider on one compact
+     surface. Keep the choices screen visually separate and the editor clear. */
+  .chat-config-pop[data-effort-quick='true'] {
+    padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-sm);
+    border-radius: var(--ui-radius-sheet);
+    overflow: auto;
+  }
+
+  .chat-config-pop[data-effort-quick='true'] .chat-config-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+
+  .chat-config-pop .chat-config-effort-model-link {
+    justify-self: center;
+    justify-content: center;
+    gap: var(--ui-space-xs);
+    min-height: var(--ui-control-touch);
+    color: var(--ui-text-primary);
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-medium);
+  }
+
+  .chat-config-effort-model-link svg {
+    color: var(--ui-text-secondary);
+  }
+
+  .chat-config-pop[data-effort-quick='true'] .chat-config-slider {
+    --chat-config-track-height: var(--ui-space-xl);
+    --chat-config-thumb-size: var(--ui-space-xxl);
   }
 
   .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {

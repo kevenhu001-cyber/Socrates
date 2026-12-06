@@ -243,7 +243,7 @@ function buildComposerControls(opts: {
   };
 }
 
-function useComposerEffortControl() {
+function useComposerEffortControl(quickEntry: boolean) {
   const storedEffort = useStoredReasoningEffort();
   const active = useActiveModel();
   const effort = resolveEffectiveEffort(storedEffort, active?.capabilities);
@@ -251,15 +251,19 @@ function useComposerEffortControl() {
   const caption = i18n('chatconfig.effort', 'Reasoning effort');
   const configuration = useChatConfigurationSnapshot();
   const status = active && active.capabilities?.supportsEffort !== false ? effortLabel(effort) : '';
+  const openEffortFirst = quickEntry && Boolean(status);
   return {
     visible: true,
     caption: '',
-    value: model,
-
+    value: openEffortFirst ? status : model,
     level: effort,
-    accessibilityLabel: status ? `${model} · ${caption}: ${status}` : model,
+    accessibilityLabel: status
+      ? openEffortFirst
+        ? `${caption}: ${status} · ${model}`
+        : `${model} · ${caption}: ${status}`
+      : model,
     expanded: configuration.open && configuration.triggerId === 'effortTrigger',
-    onPress: () => openChatConfiguration(anchor('effortTrigger')),
+    onPress: () => openChatConfiguration(anchor('effortTrigger'), openEffortFirst ? 'effort' : 'main'),
   };
 }
 
@@ -297,7 +301,7 @@ export function ComposerShell({
   const focused = useEditorFocus(phone);
   // The phone reference keeps the editor above its controls even when empty.
   const expanded = phone || focused || hasDraft || attachments.length > 0 || voiceActive;
-  const effortControl = useComposerEffortControl();
+  const effortControl = useComposerEffortControl(phone && surface === 'topic');
   /* Dictation owns the microphone while it runs; the primary stays a send
      control and cannot submit a half-transcribed turn. */
   const canSend = !voiceActive && (hasDraft || attachments.length > 0);
