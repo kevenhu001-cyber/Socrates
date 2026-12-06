@@ -442,8 +442,8 @@ body .composer-tools-menu {
   /* The homepage affordance puts the value and its slider on one compact
      surface. Keep the choices screen visually separate and the editor clear. */
   .chat-config-pop[data-effort-quick='true'] {
-    padding: var(--ui-space-xs) var(--ui-space-md) var(--ui-space-sm);
-    border-radius: var(--ui-radius-sheet);
+    padding: 0 var(--ui-space-md);
+    border-radius: calc(var(--ui-radius-panel) + var(--ui-space-xxs));
     overflow: auto;
   }
 
@@ -469,7 +469,7 @@ body .composer-tools-menu {
 
   .chat-config-pop[data-effort-quick='true'] .chat-config-slider {
     --chat-config-track-height: var(--ui-space-xl);
-    --chat-config-thumb-size: var(--ui-space-xxl);
+    --chat-config-thumb-size: calc(var(--ui-space-xl) + var(--ui-space-xs));
   }
 
   .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {
@@ -516,6 +516,28 @@ body .composer-tools-menu {
     }
   }
 }
+
+/* This menu is attached to the lower-right chip, not to the page center. */
+.chat-config-pop[data-effort-exit] {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .chat-config-pop[data-effort-quick='true'] {
+    transform-origin: right bottom;
+  }
+  .chat-config-pop[data-effort-quick='true'][data-effort-exit] {
+    opacity: 0;
+    transform: translateY(var(--ui-space-xs)) scale(0.98);
+    transition-duration: var(--ui-duration-exit);
+  }
+  @starting-style {
+    .chat-config-pop[data-effort-quick='true'] {
+      opacity: 0;
+      transform: translateY(var(--ui-space-xs)) scale(0.98);
+    }
+  }
+}
+
 
 .composer-tools-backdrop {
   position: fixed;

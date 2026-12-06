@@ -26,6 +26,8 @@ import {
 import type { ChatConfigurationAnchor, ChatConfigurationSnapshot } from './types';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
+import { prefersMinimalSurfaceMotion } from '../../ui/motion/index';
+import { composerLifecycleStore } from '../../composer/lifecycle.store';
 import { readMenuViewport } from '../lib/menuViewport';
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
@@ -64,18 +66,49 @@ function popoverStyle(
   };
 }
 
-export function ChatConfiguration() {
-  const snapshot = useChatConfigurationSnapshot();
-  return snapshot.open ? (
-    <ConfigurationPopover key={snapshot.revision} snapshot={snapshot} />
-  ) : null;
+function isQuickEffortEntry(snapshot: ChatConfigurationSnapshot): boolean {
+  return snapshot.initialView === 'effort' && snapshot.triggerId === 'effortTrigger';
 }
 
-function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapshot }) {
+export function ChatConfiguration() {
+  const snapshot = useChatConfigurationSnapshot();
+  const [previousQuick, setPreviousQuick] = useState<ChatConfigurationSnapshot | null>(null);
+  useLayoutEffect(() => {
+    if (snapshot.open) {
+      setPreviousQuick(isQuickEffortEntry(snapshot) ? snapshot : null);
+    } else if (prefersMinimalSurfaceMotion()) {
+      setPreviousQuick(null);
+    }
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (snapshot.open || !previousQuick) return;
+    // Transition ends first. The timeout also releases hidden or detached nodes.
+    const timeout = window.setTimeout(() => setPreviousQuick(null), 180);
+    return () => window.clearTimeout(timeout);
+  }, [snapshot.open, previousQuick]);
+
+  const visible = snapshot.open ? snapshot : previousQuick;
+  if (!visible) return null;
+  return (
+    <ConfigurationPopover
+      key={visible.revision}
+      snapshot={visible}
+      closing={!snapshot.open}
+      onExit={() => setPreviousQuick(null)}
+    />
+  );
+}
+
+function ConfigurationPopover({
+  snapshot,
+  closing,
+  onExit,
+}: { snapshot: ChatConfigurationSnapshot; closing: boolean; onExit: () => void }) {
   const popRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [view, setView] = useState<'main' | 'effort' | 'speed'>(snapshot.initialView);
-  const quickEntry = snapshot.initialView === 'effort' && snapshot.triggerId === 'effortTrigger';
+  const quickEntry = isQuickEffortEntry(snapshot);
   const quickEffort = quickEntry && view === 'effort';
   const returnPreference = useRef<'effort' | 'speed' | null>(null);
   const backToModels = useCallback(() => {
@@ -83,6 +116,10 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     setView('main');
   }, [view, quickEffort]);
   useLayoutEffect(() => {
+    if (closing) return;
+    const { drafts } = composerLifecycleStore.getState();
+    // Freeze this decision across focus changes inside the popover.
+    const protectDraft = hasMobileComposerFocus() || Boolean(drafts.topic.trim());
     let frame = 0;
     const update = () => {
       const viewport = readMenuViewport();
@@ -94,10 +131,14 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
         : snapshot.anchorRect;
       const composerRect =
         viewport.mobile && composer?.getClientRects().length ? restingRect(composer) : null;
-      // Align to the actual button horizontally; on phones clear the whole
-      // composer vertically so the menu never covers the editable field.
+      // At rest, float immediately above the quick chip. Clear the entire
+      // composer while editing or if the soft keyboard compresses the view.
+      const imeLikely =
+        document.documentElement.dataset.keyboardOpen === 'true' ||
+        viewport.layoutHeight - viewport.height >= 80;
+      const clearComposer = !quickEffort || protectDraft || imeLikely;
       const anchor =
-        triggerRect && composerRect
+        triggerRect && composerRect && clearComposer
           ? {
               left: triggerRect.left,
               right: triggerRect.right,
@@ -141,7 +182,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.triggerId, snapshot.anchorRect, view, quickEffort]);
+  }, [snapshot.triggerId, snapshot.anchorRect, view, quickEffort, closing]);
   useLocaleRefresh();
   const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
   const activeId = useProviderConfigStore((state) => state.activeId) ?? '';
@@ -153,7 +194,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
   const positioned = position !== null;
   useLayoutEffect(() => {
     const menu = popRef.current;
-    if (!positioned || !menu) return;
+    if (!positioned || !menu || closing) return;
     // Keep the active phone keyboard open while using its composer popover.
     if (hasMobileComposerFocus()) return;
     const effortTarget =
@@ -175,9 +216,10 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       menu.querySelector<HTMLElement>('[data-chat-config-focus="manage"]');
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-  }, [positioned, view]);
+  }, [positioned, view, closing]);
 
   useEffect(() => {
+    if (closing) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (popRef.current?.contains(target)) return;
@@ -198,7 +240,7 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [view, quickEffort, backToModels]);
+  }, [view, quickEffort, backToModels, closing]);
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     saveChatPreferences(nextEffort, nextSpeed);
@@ -215,13 +257,21 @@ function ConfigurationPopover({ snapshot }: { snapshot: ChatConfigurationSnapsho
     void openSettings({ section: 'models', returnFocus });
   };
 
-  if (!position) return null;
+  if (!position || (closing && (!quickEffort || prefersMinimalSurfaceMotion()))) return null;
 
   return (
     <div
       ref={popRef}
       className="chat-config-pop"
       data-effort-quick={quickEffort ? 'true' : undefined}
+      data-effort-exit={closing ? '' : undefined}
+      aria-hidden={closing || undefined}
+      inert={closing}
+      onTransitionEnd={(event) => {
+        if (closing && event.target === event.currentTarget && event.propertyName === 'opacity') {
+          onExit();
+        }
+      }}
       role="dialog"
       aria-label={i18n('chatconfig.title', 'Chat settings')}
       style={position}

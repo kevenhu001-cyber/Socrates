@@ -106,3 +106,68 @@ test('desktop still opens the model list first', async ({ page }) => {
   await expect(pop.getByRole('option', { name: /Reasoning model/ })).toBeVisible();
   await expect(pop.getByRole('slider')).toHaveCount(0);
 });
+
+test('idle quick panel meets its chip and uses the licensed interface glyphs', async ({ page }) => {
+  await home(page, { width: 390, height: 844 });
+  const trigger = page.locator('#effortTrigger');
+  const pop = page.getByRole('dialog');
+  for (const selector of ['#composerToolsBtn', '#composerMicBtn', '#effortTrigger']) {
+    await expect(page.locator(`${selector} svg`).first()).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+  }
+  await trigger.click();
+  await expect(pop).toHaveAttribute('data-effort-quick', 'true');
+  await expect(pop.getByRole('button', { name: 'Medium · Models' }).locator('svg')).toHaveAttribute(
+    'data-icon-source',
+    'openai-apps-sdk',
+  );
+  await expect
+    .poll(async () => {
+      const [chip, panel] = await Promise.all([trigger.boundingBox(), pop.boundingBox()]);
+      if (!chip || !panel) return false;
+      return (
+        Math.abs(chip.y - (panel.y + panel.height) - 8) <= 1 &&
+        Math.abs(chip.x + chip.width - (panel.x + panel.width)) <= 1 &&
+        panel.width <= 248 && panel.height <= 92
+      );
+    })
+    .toBe(true);
+});
+
+test('quick panel exit is inert and closing can be interrupted', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' });
+  await home(page, { width: 390, height: 844 });
+  const trigger = page.locator('#effortTrigger');
+  await trigger.click();
+  const pop = page.locator('.chat-config-pop');
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole('slider')).toBeFocused();
+  await pop.evaluate(async (node) => {
+    await new Promise(requestAnimationFrame);
+    await Promise.all(node.getAnimations().map((animation) => animation.finished.catch(() => {})));
+  });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const exit = await page.locator('[data-effort-exit]').evaluate((node) => ({
+    hidden: node.getAttribute('aria-hidden'),
+    inert: node.inert,
+    pointer: getComputedStyle(node).pointerEvents,
+  }));
+  expect(exit).toEqual({ hidden: 'true', inert: true, pointer: 'none' });
+  await trigger.click();
+  await expect(page.getByRole('dialog').getByRole('slider')).toBeVisible();
+  await expect(page.locator('[data-effort-exit]')).toHaveCount(0);
+});
+
+test('reduced motion dismisses the quick panel without a retained visible layer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await home(page, { width: 390, height: 844 });
+  await page.locator('#effortTrigger').click();
+  const pop = page.locator('.chat-config-pop');
+  await expect(pop).toBeVisible();
+  const duration = await pop.evaluate((node) =>
+    Math.max(...getComputedStyle(node).transitionDuration.split(',').map((time) => parseFloat(time))),
+  );
+  expect(duration).toBeLessThanOrEqual(0.001);
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+});

@@ -20,10 +20,28 @@ A single Escape dismisses the small popover and returns focus when appropriate.
 
 The screenshots set a visual target, not a lease to reproduce unsupported
 features. Socrates retains its own provider capabilities, only offers actual
-stops, and doesn't add ChatGPT-only Pro/Extra High behavior. When the Android
-browser keyboard reduces the visual viewport, the existing popover geometry
-prioritizes keeping the editor clear instead of deliberately overlapping the
-draft to reproduce a screenshot. No native Android keyboard test is implied.
+stops, and doesn't add ChatGPT-only Pro/Extra High behavior. The measured reference is about 248 CSS px wide when scaled to a 390px phone,
+with its right edge aligned to the effort chip and roughly 7–8px between
+the chip and menu. Match this relationship, not the absolute horizontal
+coordinate: Socrates doesn't draw a fake second voice control. Keep a minimum
+44px hit area for each of the two controls, even if that leaves the panel
+slightly taller than the image. At rest it can overlap the idle input's top
+edge, as in the reference. While there is a draft or keyboard, prioritize a
+clear editor and clamp the same menu to the visual viewport. No physical
+Android keyboard test is implied.
+
+The screenshot does not establish ChatGPT's animation duration or easing.
+Our 140ms entrance and 135ms exit use the existing Socrates clock and
+a short transform towards the chip. Escape and outside click remove the
+interactive menu immediately; the exit paints an inert, click-through layer
+only until the transition ends. Disable decorative motion when reduced motion
+or forced colors are requested.
+
+The phone composer uses the linked [OpenAI Apps SDK UI icon set](https://github.com/openai/apps-sdk-ui)
+via the existing MIT-attributed registry, specifically PlusComposer, Mic and
+ChevronDown. The compact panel's forward chevron already uses the same
+registry's ChevronRight. Do not trace the screenshots or introduce duplicate
+paths; keep the current UI glyph when the SDK has no equivalent action.
 
 ## Acceptance
 
