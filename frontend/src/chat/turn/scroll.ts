@@ -75,6 +75,7 @@ interface ScrollAnimation extends Omit<ScrollSetup, 'options' | 'plan'> {
   onScroll: () => void;
 }
 import { planMotionForUser, easeOutHouse, smoothDampStep } from '../../ui/motion/index.ts';
+import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { isPinnedToBottom, KEYBOARD_PIN_SLACK, shouldAutoScroll } from './scrollDecision.ts';
 import {
   beginScrollOwner,
@@ -519,10 +520,10 @@ function advanceBottomFollow(animation: ScrollAnimation, now: number): boolean {
       current,
       current + remaining,
       animation.velocity,
-      0.12,
+      0.07,
       elapsed / 1000,
     );
-    const speedLimit = 0.7 + Math.min(2.5, Math.max(0, remaining - 160) / 320);
+    const speedLimit = 0.75 + Math.min(2.5, Math.max(0, remaining - 120) / 200);
     const step = Math.min(
       remaining,
       Math.max(1, spring.value - current),
@@ -681,13 +682,21 @@ export function smoothScrollToBottom(list: HTMLElement | null, opts: ScrollOptio
   );
 }
 
+function readLayoutViewportHeight() {
+  return typeof window !== 'undefined' ? window.innerHeight : 0;
+}
+
 function createComposerResizeHandler(
   list: HTMLElement | null,
   pinState: PinState,
   hooks: ComposerResizeHooks,
   pinSlack: number,
 ) {
+  let layoutViewportHeight = readLayoutViewportHeight();
   return function () {
+    const nextLayoutHeight = readLayoutViewportHeight();
+    const layoutResized = Math.abs(layoutViewportHeight - nextLayoutHeight) > 1;
+    layoutViewportHeight = nextLayoutHeight;
     const current = hooks.readMetrics();
     const heightBeforeResize = pinState.observedViewportHeight;
     if (current) pinState.observedViewportHeight = current.clientHeight;
@@ -707,7 +716,13 @@ function createComposerResizeHandler(
       return;
     }
     if (list.dataset && list.dataset.turnViewportOwner === 'turn') return;
-    smoothScrollToBottom(list, { smooth: true, retarget: true });
+    if (layoutResized && hasMobileComposerFocus()) {
+      // Android resize-content has already moved the composer in layout.
+      // Match that geometry now, instead of trailing it with a content glide.
+      smoothScrollToBottom(list, { smooth: false, owner: 'keyboard' });
+    } else {
+      smoothScrollToBottom(list, { smooth: true, retarget: true });
+    }
     hooks.rememberMetrics();
   };
 }

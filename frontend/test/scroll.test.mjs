@@ -454,6 +454,24 @@ test('a bottom follower finishes a sub-line remainder without creeping', async (
   }
 });
 
+test('moderate late content growth settles promptly without a hard catch-up', async () => {
+  const stub = makeFrameStub({ scrollHeight: 1000, clientHeight: 800 });
+  try {
+    const mod = await import('../src/chat/turn/scroll.ts');
+    const follow = mod.smoothScrollToBottom(stub.list, { retarget: true });
+    for (let i = 0; i < 18; i++) {
+      const before = stub.list.scrollTop;
+      stub.frame();
+      assert.ok(stub.list.scrollTop - before <= 18);
+    }
+    assert.ok(200 - stub.list.scrollTop <= 4, `remaining ${200 - stub.list.scrollTop}px`);
+    stub.run();
+    await follow;
+  } finally {
+    stub.restore();
+  }
+});
+
 test('a superseding scroll preserves the auto-scrolling marker after cancelling the previous glide', async () => {
   const stub = makeFrameStub();
   try {
