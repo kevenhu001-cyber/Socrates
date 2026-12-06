@@ -77,7 +77,7 @@ export function MobileToolRow({
       }}
     >
       <span className="composer-tools-icon composer-tools-row-icon">
-        <Icon name={iconName} size={18} />
+        <Icon name={action === 'createImage' ? 'composerImageArtwork' : iconName} size={18} />
       </span>
       <span className="composer-tools-row-title">{title}</span>
       {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}

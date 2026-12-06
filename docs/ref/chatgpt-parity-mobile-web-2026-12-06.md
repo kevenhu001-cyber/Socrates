@@ -19,3 +19,12 @@ For each surface record which states were compared, what visibly differs, and wh
 on that platform. At minimum cover 320 and 390 px web widths, a desktop viewport, light/dark themes,
 and normal/reduced motion. Compare static geometry separately from focus order, taps, scroll
 anchoring and transition time. Keep pixel diffs as review evidence, not a substitute for interaction tests.
+
+### Dark phone reference swatches
+
+- Landing canvas `#0e0e0e`; composer and add menu `#212121`; interacted row approximately
+  `#373737`. Don't apply the landing canvas override to desktop or alternate themes.
+- In the supplied screenshot, web search is cyan, deep research is blue, and image creation is
+  pale blue and yellow. Keep ordinary attachment glyphs and action labels neutral. Match the
+  colors' roles and retain tested higher-contrast light-theme tones; the screenshot does not
+  establish exact light-theme colors. In forced colors the glyphs use system colors.

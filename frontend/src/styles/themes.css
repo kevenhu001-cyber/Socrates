@@ -16,6 +16,12 @@ html[data-mode] {
   --ui-action: var(--ui-accent-action);
   --ui-connector-tile: var(--ui-bg-surface);
   --ui-composer-tools-mobile-bg: var(--ui-bg-overlay);
+  --ui-composer-tools-mobile-hover: var(--ui-bg-hover);
+  --ui-composer-tool-web: #087699;
+  --ui-composer-tool-research: #246cc4;
+  --ui-composer-tool-image-sky: #0f76ab;
+  --ui-composer-tool-image-sun: #ffe8a0;
+  --ui-composer-tool-image-ground: #ffc565;
   --ui-account-canvas: var(--ui-bg-page);
   --ui-account-panel: var(--ui-bg-panel);
   --ui-account-rail: var(--ui-bg-sidebar);
@@ -24,8 +30,34 @@ html[data-mode] {
   --ui-account-selection: var(--ui-bg-selected);
 }
 
+html[data-mode='dark'] {
+  --ui-composer-tool-web: #60ccf4;
+  --ui-composer-tool-research: #61a7fa;
+  --ui-composer-tool-image-sky: #70cbf5;
+  --ui-composer-tool-image-sun: #fff4c1;
+  --ui-composer-tool-image-ground: #f8dc8f;
+}
+
+@media (forced-colors: active) {
+  html[data-mode] {
+    --ui-composer-tool-web: ButtonText;
+    --ui-composer-tool-research: ButtonText;
+    --ui-composer-tool-image-sky: ButtonText;
+    --ui-composer-tool-image-sun: ButtonFace;
+    --ui-composer-tool-image-ground: ButtonFace;
+  }
+}
+
 html[data-theme='socrates'][data-mode='dark'] {
   --ui-composer-tools-mobile-bg: #212121;
+  --ui-composer-tools-mobile-hover: #373737;
+}
+
+@media (max-width: 768px) {
+  html[data-theme='socrates'][data-mode='dark'][data-topic-setup-open='true'] {
+    --ui-bg-page: #0e0e0e;
+    --ui-bg-ask: var(--ui-composer-tools-mobile-bg);
+  }
 }
 
 html[data-theme='socrates'][data-mode],

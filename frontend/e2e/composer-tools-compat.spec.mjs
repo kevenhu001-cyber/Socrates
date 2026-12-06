@@ -311,6 +311,36 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   });
 });
 
+test('mobile add menu keeps reference accents on icons, not on utility labels', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
+  await mockAuthedApp(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  const menu = page.locator('#composerToolsMenu');
+  const color = (action) => menu.locator(`[data-composer-action="${action}"] .composer-tools-row-icon`);
+  const canvas = page.locator('body');
+  const frame = page.locator('#topicSetup [data-composer-frame]');
+  await expect(canvas).toHaveCSS('background-color', 'rgb(14, 14, 14)');
+  await expect(frame).toHaveCSS('background-color', 'rgb(33, 33, 33)');
+  await page.locator('#composerToolsBtn').click();
+  await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
+  await expect(color('webSearch')).toHaveCSS('color', 'rgb(96, 204, 244)');
+  await expect(color('deepResearch')).toHaveCSS('color', 'rgb(97, 167, 250)');
+  await expect(color('createImage').locator('rect')).toHaveCSS('fill', 'rgb(112, 203, 245)');
+  await expect(color('createImage').locator('path')).toHaveCSS('fill', 'rgb(248, 220, 143)');
+  await expect(color('photos')).toHaveCSS('color', await color('upload').evaluate((el) => getComputedStyle(el).color));
+  await expect(menu.locator('[data-composer-action="webSearch"] .composer-tools-row-title')).toHaveCSS(
+    'color',
+    await menu.locator('[data-composer-action="photos"] .composer-tools-row-title').evaluate((el) => getComputedStyle(el).color),
+  );
+  await page.emulateMedia({ forcedColors: 'active' });
+  const utilityColor = await color('upload').evaluate((el) => getComputedStyle(el).color);
+  await expect(color('webSearch')).toHaveCSS('color', utilityColor);
+});
+
 test('mobile photo action uses the typed composer media picker', async ({ page }) => {
   await mockAuthedApp(page);
   await page.setViewportSize({ width: 390, height: 844 });

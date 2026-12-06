@@ -520,6 +520,15 @@ body .composer-tools-menu {
     flex: 0 0 var(--ui-space-lg);
     color: var(--ui-text-primary);
   }
+  .composer-tools-menu .composer-tools-row-item:is(:hover, :focus-visible, .is-active) {
+    background: var(--ui-composer-tools-mobile-hover);
+  }
+  .composer-tools-menu [data-composer-action='webSearch'] .composer-tools-row-icon {
+    color: var(--ui-composer-tool-web);
+  }
+  .composer-tools-menu [data-composer-action='deepResearch'] .composer-tools-row-icon {
+    color: var(--ui-composer-tool-research);
+  }
   .composer-tools-menu .composer-tools-row-title {
     /* Give the action name priority over its supplemental description. */
     flex: 0 0 auto;
