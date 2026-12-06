@@ -83,6 +83,9 @@ export interface ToolTurnPolicyOptions {
   maxTotalCalls?: number;
   perToolFailureLimit?: number;
   wallClockMs?: number;
+  /** Receives every recorded outcome, so a caller can keep state that outlives
+   *  the turn (see `toolHealth.ts`). Absent, the policy stays self-contained. */
+  onToolOutcome?: (tool: string, ok: boolean, reason: string) => void;
   /** Injectable clock for tests. */
   now?: () => number;
 }
@@ -234,6 +237,7 @@ export function createToolTurnPolicy(options: ToolTurnPolicyOptions = {}): ToolT
 
     recordResult(tool: string, ok: boolean, reason?: string) {
       if (!tool) return;
+      options.onToolOutcome?.(tool, ok, reason || '');
       if (ok) {
         consecutiveFailures.delete(tool);
         lastFailureAt.delete(tool);

@@ -1,6 +1,6 @@
 import { apiFetch } from '../util/api/index.ts';
 import { showToast } from '../ui/toast.js';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { i18n } from '../ui/legacyI18n.ts';
 import {
   findProviderPresetByUrl,

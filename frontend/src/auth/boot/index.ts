@@ -13,7 +13,11 @@ import { reportSwallow } from '../../util/reportSwallow.ts';
 import { publishSidebarChrome } from '../../state/profile.ts';
 import { revealAppAndHydrate, showGate, showAuthSignin } from '../index.ts';
 import { captureMarketingQuestion } from '../marketingHandoff.ts';
-import { setCurrentUser, markAuthSuccess, isInAuthGraceWindow } from '../../app/lifecycle/index.ts';
+import {
+  setCurrentUser,
+  markAuthSuccess,
+  isInAuthGraceWindow,
+} from '../../auth/sessionIdentity.ts';
 import { handleAuthUrlRoutes } from './routes.ts';
 import {
   readBootPreflight,
@@ -78,7 +82,7 @@ async function finishAuthenticatedBoot(
   csrfReady: PromiseLike<unknown>,
 ): Promise<void> {
   await Promise.all([csrfReady, i18nSettled()]);
-  setCurrentUser(user as import('../../app/lifecycle/index.ts').UserRecord);
+  setCurrentUser(user as import('../../auth/sessionIdentity.ts').UserRecord);
   markAuthSuccess();
   /* Consume the allow-listed mobile target after normal hydration. */
   revealAppAndHydrate(openMobileTargetFromUrl);

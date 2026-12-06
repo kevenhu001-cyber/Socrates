@@ -17,7 +17,7 @@ import {
 import { selectAuthUrlRoute } from './routeSelector.ts';
 import { recordBootedRouteKind } from './routeState.ts';
 import { setAuthField } from '../uiState.ts';
-import { setCurrentUser, markAuthSuccess } from '../../app/lifecycle/index.ts';
+import { setCurrentUser, markAuthSuccess } from '../../auth/sessionIdentity.ts';
 
 /** Auth-view hooks still published on the window by the legacy shell. */
 interface BootRoutesWindow extends Window {
@@ -74,7 +74,7 @@ async function handleLocalDevRoute(
     plan: 'local',
     isLocal: true,
   };
-  setCurrentUser(user as import('../../app/lifecycle/index.ts').UserRecord);
+  setCurrentUser(user as import('../../auth/sessionIdentity.ts').UserRecord);
   markAuthSuccess();
   revealAppAndHydrate();
   return true;

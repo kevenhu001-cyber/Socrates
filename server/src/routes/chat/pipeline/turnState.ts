@@ -60,3 +60,41 @@ export function accumulatedProviderUsage(
   if (!state.sawProviderUsage) return null;
   return { prompt_tokens: state.usagePromptTotal, completion_tokens: state.usageCompletionTotal };
 }
+
+/**
+ * Tools whose success is itself the visible answer: the transcript draws their
+ * result as a card, so a turn that produced no prose still answered. Everything
+ * else (search, discovery, contract reads, connector plumbing) is a step, not an
+ * answer — a turn that ends after only those has nothing to show the user.
+ */
+const VISIBLE_ARTIFACT_TOOLS = new Set([
+  'render_intelligent_ui',
+  'patch_intelligent_ui',
+  'render_visualization',
+]);
+
+function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number {
+  const surfaces = runtime && Array.isArray(runtime.uiSurfaces) ? runtime.uiSurfaces : [];
+  return surfaces.filter((surface) => surface && surface.phase === 'committed').length;
+}
+
+/**
+ * Whether the turn produced something the user can read. A successful tool call
+ * is NOT an answer on its own: the models can burn the whole turn on discovery
+ * calls (search_connectors / get_ui_contract) and end with zero prose, which
+ * used to be recorded as a completed turn with an empty bubble and no retry.
+ *
+ * Shared by the tool loop, which uses it to run one repair hop before giving
+ * up, and by finalisation, which still refuses to persist an empty turn.
+ */
+export function hasVisibleAnswer(input: {
+  fullText: string;
+  turnRuntime: TurnRuntime | null | undefined;
+  executedToolCalls: ReadonlyArray<Pick<ExecutedToolCall, 'name' | 'isError'>>;
+}): boolean {
+  if (String(input.fullText || '').trim().length > 0) return true;
+  if (committedSurfaceCount(input.turnRuntime) > 0) return true;
+  return input.executedToolCalls.some(
+    (call) => call && !call.isError && VISIBLE_ARTIFACT_TOOLS.has(String(call.name || '')),
+  );
+}

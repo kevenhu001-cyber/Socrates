@@ -1,7 +1,7 @@
 type FeatureRuntime = typeof import('./share.impl.ts');
 
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { closeFindInSession, isFindOpen } from '../react/find-in-session/findInSession.actions.ts';
 import { setTopbarState } from '../react/topbar/topbarStore.ts';
 import { sessionBridge, uiBridge } from '../store/index.ts';

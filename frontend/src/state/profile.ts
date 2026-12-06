@@ -5,7 +5,7 @@ import { getCurrentLanguage } from '../i18n/languageState.ts';
 import { publishProfileState } from './profileState.ts';
 import { publishSidebarUser } from './sidebarUserState.ts';
 import { setUserMemories } from '../app/lifecycle/userMemory.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { closeAccountPage, openAccountPage } from '../sidebar/navigation.service.ts';
 import { getActiveDestination } from '../sidebar/navigation.store.ts';
@@ -35,7 +35,7 @@ function joinedDate(createdAt: string | number | Date | null | undefined) {
   }
 }
 
-function profileUserSnapshot(user: NonNullable<import('../app/lifecycle/index.ts').UserRecord>) {
+function profileUserSnapshot(user: NonNullable<import('../auth/sessionIdentity.ts').UserRecord>) {
   return {
     initials: userInitials(user.displayName || user.email || '?'),
     displayName: user.displayName || '',
@@ -62,7 +62,7 @@ function _publishProfileState() {
 }
 
 /* The sidebar footer React component reads this normalized account view. */
-function sidebarUserSnapshot(user: import('../app/lifecycle/index.ts').UserRecord) {
+function sidebarUserSnapshot(user: import('../auth/sessionIdentity.ts').UserRecord) {
   if (!user)
     return {
       initials: '?',
@@ -89,7 +89,7 @@ function sidebarUserSnapshot(user: import('../app/lifecycle/index.ts').UserRecor
   };
 }
 
-function syncDocumentTier(user: import('../app/lifecycle/index.ts').UserRecord) {
+function syncDocumentTier(user: import('../auth/sessionIdentity.ts').UserRecord) {
   try {
     document.documentElement.dataset.userTier = user?.tier || 'diophantus';
   } catch (_) {

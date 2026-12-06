@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { hasVisibleAnswer } from '../src/routes/chat/pipeline/finalizeTurn.js';
+import { hasVisibleAnswer } from '../src/routes/chat/pipeline/turnState.js';
 
 const surface = (phase) => ({ id: 's1', nodes: [], phase });
 

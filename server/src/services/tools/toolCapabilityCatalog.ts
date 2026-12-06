@@ -46,6 +46,7 @@ export function createToolRegistry({
   connectorConnectionsByProvider,
   projectConnectorConnectionsByProvider,
   connectorDiscoveryEnabled,
+  unavailableTools,
 }: {
   codeInterpreterToolDef?: unknown;
   mode?: string;
@@ -53,6 +54,10 @@ export function createToolRegistry({
   projectConnectorConnectionsByProvider?: Record<string, unknown>;
   /** Offer search_connectors/get_connector_spec when at least one connector is connected. */
   connectorDiscoveryEnabled?: boolean;
+  /** Tools that failed too often for this user in the last few minutes
+   *  (`services/tools/toolHealth.ts`). Hidden here rather than in the turn
+   *  policy so connector activation cannot resurrect them. */
+  unavailableTools?: ReadonlySet<string>;
 }) {
   /* Scheduling surface, consumed by dispatchToolCalls:
    * - pure: side-effect-free → eligible for fuzzy name recovery; tools
@@ -297,13 +302,19 @@ export function createToolRegistry({
   const available = isCloudRuntime()
     ? entries.filter((entry) => !cloudDisabled.has(entry.name))
     : entries;
+  const suppressed = (name: string) => unavailableTools?.has(name) === true;
   return {
     entries: available,
     definitions: available
-      .filter((entry) => entry.enabled && entry.modelDefinition)
+      .filter((entry) => entry.enabled && entry.modelDefinition && !suppressed(entry.name))
       .map((entry) => entry.modelDefinition),
     get(name: string) {
-      return available.find((entry) => entry.name === name) || null;
+      const entry = available.find((candidate) => candidate.name === name) || null;
+      if (!entry) return null;
+      /* Reported as disabled rather than unknown: the capability exists for this
+         user, it just cannot run right now, and `tool_not_available` says that
+         where `unknown_tool` would send the model looking for a different name. */
+      return suppressed(name) ? { ...entry, enabled: false } : entry;
     },
   };
 }

@@ -8,6 +8,7 @@ import { resetDomains } from '../../store/index.ts';
 import { turnState } from '../../chat/turn/state.ts';
 import { apiFetch } from '../../util/api/index.ts';
 import { requestClerkSignOut } from '../../auth/clerkSession.ts';
+import { setCurrentUser } from '../../auth/sessionIdentity.ts';
 import { showGate, showAuthSignin } from '../../auth/index.ts';
 import { showToast } from '../../ui/toast.js';
 import { startNewComposerSession } from '../../react/composer-input/lifecycle.ts';
@@ -25,47 +26,7 @@ import { toggleAppMode } from './mode.ts';
 
 export { resetApp, clearPerUserClientState, clearUserMemories, getUserMemories, toggleAppMode };
 
-export type UserRecord =
-  | (Partial<import('@socrates/contracts').User> & {
-      subscriptionEnd?: string | null;
-      verifiedAt?: string | null;
-      createdAt?: string | null;
-      customInstructions?: unknown;
-    })
-  | null
-  | undefined;
-
-interface CurrentUserWindow extends Window {
-  CURRENT_USER?: UserRecord;
-}
-
-let _currentUser: UserRecord = null;
-
-export function getCurrentUser(): UserRecord {
-  if (_currentUser !== null && _currentUser !== undefined) return _currentUser;
-  if (typeof window !== 'undefined') {
-    const win = window as CurrentUserWindow;
-    return win.CURRENT_USER ?? null;
-  }
-  return null;
-}
-
 /* Incognito state is shared with the session-save and research guards. */
-
-/* Cross-module CURRENT_USER — single source is window.CURRENT_USER (mirrored
-   below); no module-local copy so readers never drift. */
-try {
-  if (typeof window !== 'undefined') {
-    const win = window as CurrentUserWindow;
-    if (win.CURRENT_USER === undefined) win.CURRENT_USER = null;
-  }
-} catch (e) {
-  reportSwallow(e, 'app/lifecycle.currentUserMirror');
-}
-
-/* Post-auth grace window (see isInAuthGraceWindow). */
-let _lastAuthSuccessAt = 0;
-const AUTH_GRACE_MS = 3000;
 
 /* Explicit "new chat" entry points (sidebar compose button, nav item,
    mobile top bar, ⌘⇧O). The current conversation is persisted to Recents
@@ -107,25 +68,6 @@ export async function toggleIncognito() {
   }
 }
 
-export function setCurrentUser(user: UserRecord) {
-  _currentUser = user;
-  try {
-    if (typeof window !== 'undefined') {
-      (window as CurrentUserWindow).CURRENT_USER = user;
-    }
-  } catch (e) {
-    reportSwallow(e, 'app/lifecycle.setCurrentUser');
-  }
-}
-
-export function markAuthSuccess() {
-  _lastAuthSuccessAt = Date.now();
-}
-
-export function isInAuthGraceWindow() {
-  return Date.now() - _lastAuthSuccessAt < AUTH_GRACE_MS;
-}
-
 export function handleAuthExpired(cause: unknown) {
   console.log('[auth] handleAuthExpired called, cause=' + (cause ? String(cause) : 'apiFetch-401'));
   try {
@@ -153,7 +95,7 @@ export function handleAuthExpired(cause: unknown) {
        previous user's sessions before the next signin's fetch
        resolves. */
     clearPerUserClientState();
-    clearCurrentUserMirror();
+    setCurrentUser(null);
     /* reset state so React components
        reading from state don't see the previous user's data after
        the gate shows. Without this, state.session, sessionBridge.getSnapshot().messages,
@@ -217,17 +159,6 @@ function clearLocalCookies(host: string): void {
   });
 }
 
-function clearCurrentUserMirror(): void {
-  _currentUser = null;
-  try {
-    if (typeof window !== 'undefined') {
-      (window as CurrentUserWindow).CURRENT_USER = null;
-    }
-  } catch (e) {
-    reportSwallow(e, 'app/lifecycle.clearCurrentUserMirror');
-  }
-}
-
 export async function signOut() {
   requestClerkSignOut();
   try {
@@ -276,7 +207,7 @@ export async function signOut() {
       level set (serverCache.sessions, providerConfig, _cmdKIndex, …)
       plus localStorage entries that survive sign-out. */
   clearPerUserClientState();
-  clearCurrentUserMirror();
+  setCurrentUser(null);
   /* Reset state. */
   resetDomains();
   /* Abort any active chat stream — resetApp() isn't called from

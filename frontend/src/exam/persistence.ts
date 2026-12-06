@@ -11,7 +11,7 @@ import { pushExamIdToURL } from '../session/store.ts';
 import { toggleShareBtn } from '../share/share.ts';
 import { prefersReducedMotion } from '../ui/motion/index.ts';
 import { apiFetch } from '../util/api/index.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { getAppMode } from '../config/providers.ts';
 import { flushRecentsReconcile } from '../session/recents.ts';
 import { renderRecents } from '../session/recentsView';

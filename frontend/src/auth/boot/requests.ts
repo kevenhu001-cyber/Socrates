@@ -1,6 +1,6 @@
 import { apiFetch, makeApiError } from '../../util/api/index.ts';
 import { reportSwallow } from '../../util/reportSwallow.ts';
-import { isInAuthGraceWindow as getIsInAuthGraceWindow } from '../../app/lifecycle/index.ts';
+import { isInAuthGraceWindow as getIsInAuthGraceWindow } from '../../auth/sessionIdentity.ts';
 
 /** Bound both adopted head requests and direct GETs, including body reads.
  * A head request cannot be cancelled here; late settlement is ignored.

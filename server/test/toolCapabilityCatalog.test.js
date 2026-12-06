@@ -104,3 +104,23 @@ test('tool registry exposes the same native search and visual tools in tutor mod
   assert.equal(chat.get('create_site').sessionSerial, 'durable-writes');
   assert.equal(chat.get('schedule_task').sessionSerial, 'durable-writes');
 });
+
+test('a breaker-suppressed tool is not offered and reads as disabled', () => {
+  const registry = createToolRegistry({
+    codeInterpreterToolDef: null,
+    mode: 'chat',
+    unavailableTools: new Set(['web_search']),
+  });
+
+  const names = registry.definitions.map((definition) => definition.function.name);
+  assert.equal(names.includes('web_search'), false);
+  assert.equal(names.includes('web_fetch'), true, 'only the named tool is hidden');
+
+  /* `tool_not_available` is the honest rejection: the capability exists for
+     this user, it just cannot run right now. */
+  assert.equal(registry.get('web_search').enabled, false);
+  assert.equal(registry.get('web_fetch').enabled, true);
+
+  const unfiltered = createToolRegistry({ codeInterpreterToolDef: null, mode: 'chat' });
+  assert.equal(unfiltered.get('web_search').enabled, true);
+});

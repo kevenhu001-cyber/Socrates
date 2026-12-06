@@ -12,7 +12,8 @@ import { clearProviderConfig } from '../config/providerConfig.service.ts';
 import { publishSidebarChrome, closeProfile } from '../state/profile.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { t } from '../i18n/index.ts';
-import { resetApp, setCurrentUser } from '../app/lifecycle/index.ts';
+import { setCurrentUser } from '../auth/sessionIdentity.ts';
+import { resetApp } from '../app/lifecycle/index.ts';
 import { renderRecents } from '../session/recentsView.ts';
 import { showGate, showAuthSignin } from '../auth/index.ts';
 

@@ -7,13 +7,8 @@ import { updateSessionMetadata } from '../session/rowActions.ts';
  * except the documented optional surfaces that remain window.* reads).
  */
 import { setChatStopState, handleSendClick, stopChatResponse } from '../chat/turn/composer.ts';
-import {
-  markAuthSuccess,
-  resetApp,
-  startNewChat,
-  signOut,
-  toggleIncognito,
-} from './lifecycle/index.ts';
+import { markAuthSuccess } from '../auth/sessionIdentity.ts';
+import { resetApp, startNewChat, signOut, toggleIncognito } from './lifecycle/index.ts';
 import { clearActiveTemplate } from '../chat/templateSlash.ts';
 import { openTagEditor, onSessionDragStart, onSessionDragEnd } from '../session/organizeRuntime.ts';
 import { askChatTurn } from '../chat/turn/controller.js';

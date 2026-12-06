@@ -5,7 +5,7 @@ import { loadSession } from '../session/loader.ts';
 import { ensureFuse } from '../vendor/lazy.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
 import { apiFetch } from '../util/api/index.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { serverCache } from '../session/serverCache.ts';
 import { publishCmdKState } from '../state/cmdKState.ts';
 import type { CmdKDoc, CmdKRemoteDoc, CmdKHit } from '../state/cmdKState.ts';

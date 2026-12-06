@@ -10,7 +10,7 @@ import { linkAbortSignal } from '../util/api/request.ts';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { subscribeLegacyState } from '../store/legacyListeners.ts';
 import { isIncognitoOn } from '../app/lifecycle/incognitoState.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { saveCurrentSession } from '../session/persistence.ts';
 import { restoreSessionMessage } from '../session/historyRestore.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher';

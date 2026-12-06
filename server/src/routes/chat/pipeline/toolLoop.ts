@@ -2,9 +2,10 @@
  * One chat turn's tool-calling loop.
  *
  * Owns upstream hops, canonical tool-name/argument repair, concurrent
- * dispatch, usage accumulation, length-continue retries and the per-turn
- * iteration/call budgets. The mutable state object receives the answer,
- * reasoning, runtime and usage when the loop unwinds.
+ * dispatch, usage accumulation, length-continue retries, the empty-answer
+ * repair hop and the per-turn iteration/call budgets. The mutable state
+ * object receives the answer, reasoning, runtime and usage when the loop
+ * unwinds.
  */
 import type { TurnRuntime } from '@socrates/contracts';
 import {
@@ -43,7 +44,7 @@ import type {
   ToolCallDelta,
   ToolResult,
 } from './types.js';
-import type { ExecutedToolCall, ToolLoopState } from './turnState.js';
+import { hasVisibleAnswer, type ExecutedToolCall, type ToolLoopState } from './turnState.js';
 
 export interface ToolLoopInput {
   req: ChatStreamPipelineContext['req'];
@@ -198,10 +199,20 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        must not advertise tools. The suppression is per hop: holding it for the
        rest of the turn used to remove every tool after a single `length` stop. */
     let continuingAnswer = false;
+    /* A hop can end with no tool call and no prose: models do spend a whole
+     * round on discovery calls (search_connectors, get_ui_contract) and then
+     * stop on an empty message. Finalisation refuses to persist that, so the
+     * turn used to fail with CHAT_NO_ANSWER even though every step succeeded.
+     * One tools-disabled repair hop asks for the answer from the results
+     * already in the conversation, which is the same machinery the
+     * length-continue retry uses. Bounded to a single attempt. */
+    const MAX_EMPTY_ANSWER_REPAIRS = process.env.CHAT_EMPTY_ANSWER_REPAIR === '0' ? 0 : 1;
+    let emptyAnswerRepairs = 0;
 
     for (
       let iter = 0;
-      iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES && !abortController.signal.aborted;
+      iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES + MAX_EMPTY_ANSWER_REPAIRS &&
+      !abortController.signal.aborted;
       iter++
     ) {
       const {
@@ -436,6 +447,25 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               role: 'user',
               content:
                 '[System note: your previous reply was cut off at the output token limit. Continue exactly where you stopped — do not restart, repeat earlier text, or add a preamble.]',
+            },
+          ]);
+          continue;
+        }
+        /* Nothing was written and nothing visible was produced, so there is
+         * no answer to persist yet. Ask once more, with tools withdrawn so the
+         * model has to write prose, before the turn is allowed to fail. */
+        if (
+          emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
+          !abortController.signal.aborted &&
+          !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })
+        ) {
+          emptyAnswerRepairs += 1;
+          continuingAnswer = true;
+          workingMessages = workingMessages.concat([
+            {
+              role: 'user',
+              content:
+                '[System note: this turn has not produced a reader-facing answer yet. Write it now from the results already gathered. No tool is available on this step, so do not plan, request permission, or ask the user to retry.]',
             },
           ]);
           continue;

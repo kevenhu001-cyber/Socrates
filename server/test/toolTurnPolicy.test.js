@@ -223,3 +223,20 @@ test('environment variables tune the budget', () => {
     process.env = previous;
   }
 });
+
+test('every recorded outcome reaches the caller hook', () => {
+  /** @type {Array<[string, boolean, string]>} */
+  const seen = [];
+  const policy = createToolTurnPolicy({
+    reasoningEffort: 'high',
+    onToolOutcome: (tool, ok, reason) => seen.push([tool, ok, reason]),
+  });
+  policy.recordResult('web_search', false, 'tool_execution_failed');
+  policy.recordResult('web_search', true);
+  policy.recordResult('', false, 'tool_execution_failed');
+
+  assert.deepEqual(seen, [
+    ['web_search', false, 'tool_execution_failed'],
+    ['web_search', true, ''],
+  ]);
+});

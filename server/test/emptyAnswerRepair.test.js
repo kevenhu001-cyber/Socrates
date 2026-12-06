@@ -1,0 +1,179 @@
+// @ts-check
+/*
+ * emptyAnswerRepair — the tool loop must not end a turn with no reader-facing
+ * answer while a repair hop is still allowed.
+ *
+ * A turn can run every step correctly and still stop on an empty message: a
+ * model that spends its budget on discovery calls and then writes nothing.
+ * Finalisation refuses to persist such a turn, so it used to surface as
+ * CHAT_NO_ANSWER. The loop now asks once more with tools withdrawn, and this
+ * suite pins that request shape: no `tools` array, a system note asking for
+ * prose, and the streamed text landing in the turn state.
+ */
+import { afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
+import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
+import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
+import { createChatTiming } from '../src/lib/chatTiming.js';
+import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
+
+const originalFetch = globalThis.fetch;
+const originalRepairKnob = process.env.CHAT_EMPTY_ANSWER_REPAIR;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  if (originalRepairKnob === undefined) delete process.env.CHAT_EMPTY_ANSWER_REPAIR;
+  else process.env.CHAT_EMPTY_ANSWER_REPAIR = originalRepairKnob;
+});
+
+const baseUrl = 'https://llm.example.test/v1';
+
+/** @param {unknown} value */
+const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
+
+/** @param {string} content */
+const stopFrame = (content) =>
+  frame({ choices: [{ delta: { content }, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n';
+
+/** Fake emitter that records the frames the loop published. */
+function createEmitter() {
+  /** @type {string[]} */
+  const content = [];
+  /** @type {string[]} */
+  const errors = [];
+  return {
+    /** @param {string} chunk */
+    content: (chunk) => {
+      content.push(chunk);
+    },
+    reasoning: () => {},
+    event: () => {},
+    toolCallDelta: () => {},
+    /** @param {Error} error */
+    fatal: (error) => {
+      errors.push(String(error && error.message));
+    },
+    contentCalls: content,
+    errors,
+  };
+}
+
+function createToolContext() {
+  return {
+    toolPolicy: createToolTurnPolicy({ reasoningEffort: 'low' }),
+    // No callable tool is registered: this suite exercises the hop after a
+    // model produced nothing, not the dispatch path.
+    toolRegistry: { get: () => null },
+    toolDefs: [],
+    toolNames: [],
+    initialToolNames: [],
+    initialToolDefs: [],
+    schemaForTool: () => null,
+    toolExamples: {},
+    connectorConnectionsByProvider: {},
+    projectConnectorConnectionsByProvider: {},
+    connectorCatalog: { entries: [], byTool: new Map() },
+    connectorActivation: { active: () => [] },
+  };
+}
+
+/**
+ * One loop run; `bodies` collects every upstream request body.
+ * @param {string[]} replies
+ */
+async function runTurn(replies) {
+  /** @type {Record<string, any>[]} */
+  const bodies = [];
+  globalThis.fetch = async (
+    /** @type {string | URL | Request} */ _url,
+    /** @type {{ body?: unknown } | undefined} */ options,
+  ) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    const body = replies[Math.min(bodies.length - 1, replies.length - 1)];
+    return new Response(body);
+  };
+  const emitter = createEmitter();
+  const state = createToolLoopState();
+  const outcome = await runToolLoop({
+    req: /** @type {any} */ ({ userId: 'user-test', body: {} }),
+    emitter: /** @type {any} */ (emitter),
+    timing: createChatTiming(),
+    watchdog: createTurnWatchdog(turnWatchdogLimits()),
+    abortController: new AbortController(),
+    turnId: null,
+    sessionIdFromQuery: null,
+    projectIdFromBody: null,
+    provider: /** @type {any} */ ({ url: baseUrl, keyPlaintext: 'test-only', model: 'test-model' }),
+    finalMessages: /** @type {any} */ ([
+      { role: 'system', content: 'Server policy.' },
+      { role: 'user', content: 'Summarise the connected repositories.' },
+    ]),
+    safeExtraBody: undefined,
+    mode: 'chat',
+    temperature: 0.3,
+    maxTokens: undefined,
+    reasoning_effort: 'low',
+    responseSpeed: 'standard',
+    toolCtxPromise: /** @type {any} */ (Promise.resolve(createToolContext())),
+    turnEvents: /** @type {any} */ ({
+      generation: () => {},
+      reasoning: () => {},
+      toolArguments: () => {},
+      registerSources: () => {},
+      patchUi: () => {},
+      citeSources: () => ({ ok: true }),
+    }),
+    activity: /** @type {any} */ ({
+      thinking: () => {},
+      tool: () => {},
+      synthesizing: () => {},
+      publicSummary: () => {},
+    }),
+    state,
+    promptTokens: 12,
+    reportTtfb: () => {},
+    checkpointTurn: () => {},
+    clearTurnTimer: () => {},
+  });
+  return { outcome, bodies, emitter, state };
+}
+
+test('an empty stop is repaired once, with tools withdrawn', { timeout: 5000 }, async () => {
+  const { bodies, emitter, state } = await runTurn([stopFrame(''), stopFrame('Recovered answer.')]);
+
+  assert.equal(bodies.length, 2, 'one repair hop after the empty stop');
+  assert.equal(bodies[1].tools, undefined, 'the repair hop must not offer tools');
+  const lastMessage = bodies[1].messages.at(-1);
+  assert.equal(lastMessage.role, 'user');
+  assert.match(String(lastMessage.content), /reader-facing answer/);
+  assert.deepEqual(emitter.contentCalls, ['Recovered answer.']);
+  assert.equal(state.fullText, 'Recovered answer.');
+  assert.deepEqual(emitter.errors, []);
+});
+
+test('a turn that already wrote prose is not repaired', { timeout: 5000 }, async () => {
+  const { bodies, state } = await runTurn([stopFrame('Here is the answer.')]);
+
+  assert.equal(bodies.length, 1);
+  assert.equal(state.fullText, 'Here is the answer.');
+});
+
+test(
+  'CHAT_EMPTY_ANSWER_REPAIR=0 restores the single-hop behaviour',
+  { timeout: 5000 },
+  async () => {
+    process.env.CHAT_EMPTY_ANSWER_REPAIR = '0';
+    const { bodies, state } = await runTurn([stopFrame('')]);
+
+    assert.equal(bodies.length, 1, 'the knob disables the repair hop');
+    assert.equal(state.fullText, '');
+  },
+);
+
+test('a repair hop that stays silent does not loop', { timeout: 5000 }, async () => {
+  const { bodies, state } = await runTurn([stopFrame(''), stopFrame('')]);
+
+  assert.equal(bodies.length, 2, 'exactly one repair attempt');
+  assert.equal(state.fullText, '');
+});

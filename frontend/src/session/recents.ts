@@ -38,7 +38,7 @@ import { turnState } from '../chat/turn/state.ts';
 import { detachActiveTurn } from '../chat/turn/cancelActiveTurn.ts';
 import { activateMainView } from '../sidebar/mainViewController.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { getCurrentUser } from '../app/lifecycle/index.ts';
+import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { t } from '../i18n/index.ts';
 import { renderRecents } from './recentsView';
 import { renderArchivedList } from '../util/storage.ts';

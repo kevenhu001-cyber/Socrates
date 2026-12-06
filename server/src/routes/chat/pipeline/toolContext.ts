@@ -14,6 +14,7 @@ import { connectorConnections, projectConnectorConnections } from '../../../db/s
 import { codeInterpreter } from '../../../services/codeInterpreter/index.js';
 import { INTELLIGENT_UI_PROVIDER_TOOL } from '../../../services/intelligentUi.js';
 import { createToolRegistry } from '../../../services/tools/toolCapabilityCatalog.js';
+import { noteToolOutcome, recentlyUnavailableTools } from '../../../services/tools/toolHealth.js';
 import { canonicalToolExampleJson } from '../../../services/tools/toolCorrectionMessage.js';
 import { createToolTurnPolicy } from '../../../services/tools/toolTurnPolicy.js';
 import {
@@ -210,7 +211,15 @@ export async function createStreamToolContext(
   mode: string,
   reasoningEffort?: string,
 ): Promise<StreamToolContext> {
-  const toolPolicy = createToolTurnPolicy({ reasoningEffort });
+  /* Tools that failed too often for this user in the last few minutes are not
+     offered at all. Every recorded outcome keeps that memory current: a success
+     clears a sub-threshold streak, while a suppressed tool only returns once its
+     window expires, because it cannot be called to prove it recovered. */
+  const unavailableTools = new Set(recentlyUnavailableTools(req.userId));
+  const toolPolicy = createToolTurnPolicy({
+    reasoningEffort,
+    onToolOutcome: (tool, ok, reason) => noteToolOutcome(req.userId, tool, ok, reason),
+  });
   const codeInterpreterToolDef = codeInterpreter.getToolDefinition();
 
   const { connectorConnectionsByProvider, projectConnectorConnectionsByProvider } =
@@ -227,12 +236,27 @@ export async function createStreamToolContext(
   });
   const connectorActivation = createConnectorActivation();
 
+  /* The discovery catalog must agree with the registry: a tool that cannot run
+     must not be advertised as retrievable, or the model reads a spec for a tool
+     it will never be offered and retries discovery instead of answering. */
+  if (unavailableTools.size > 0) {
+    const kept = connectorCatalog.entries.filter((entry) => !unavailableTools.has(entry.tool));
+    if (kept.length !== connectorCatalog.entries.length) {
+      connectorCatalog = {
+        entries: kept,
+        byTool: new Map(kept.map((entry) => [entry.tool, entry])),
+        services: [...new Set(kept.map((entry) => entry.service))].sort(),
+      };
+    }
+  }
+
   const toolRegistry = createToolRegistry({
     codeInterpreterToolDef,
     mode,
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
     connectorDiscoveryEnabled: connectorCatalog.entries.length > 0 || deferredCore.size > 0,
+    unavailableTools,
   });
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];
   const toolDefs: RuntimeToolDefinition[] = validationDefs.map((definition) =>
