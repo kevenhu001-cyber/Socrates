@@ -133,11 +133,12 @@ test('idle quick panel meets its chip and uses the licensed interface glyphs', a
   await home(page, { width: 390, height: 844 });
   const trigger = page.locator('#effortTrigger');
   const pop = page.getByRole('dialog');
-  for (const selector of ['#composerToolsBtn', '#composerMicBtn', '#effortTrigger']) {
+  for (const selector of ['#composerToolsBtn', '#composerMicBtn']) {
     await expect(page.locator(`${selector} svg`).first()).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
   }
   await trigger.click();
   await expect(pop).toHaveAttribute('data-effort-quick', 'true');
+  await expect(trigger.locator('[data-ui-icon="chevron-down"]')).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
   await expect(pop.getByRole('button', { name: 'Medium · Models' }).locator('svg')).toHaveAttribute(
     'data-icon-source',
     'openai-apps-sdk',
