@@ -1735,7 +1735,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   gap: var(--ui-space-xs);
   min-width: 0;
   max-width: 100%;
-  min-height: var(--ui-control-sm);
+  min-height: var(--library-filter-chip-size, var(--ui-control-sm));
   padding: 0 var(--ui-space-sm);
   border-radius: var(--ui-radius-pill);
   color: var(--ui-text-primary);
@@ -1745,7 +1745,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0;
+  inset: var(--library-filter-chip-inset, 0) 0;
   border-radius: inherit;
   background: var(--ui-bg-selected);
   pointer-events: none;
