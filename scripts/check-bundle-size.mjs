@@ -13,20 +13,19 @@
  *
  * WHAT IS MEASURED
  * ----------------
- *   entryJsBytes   the initial JS payload (the `index-*.js` entry chunk).
- *                  This is what a first-time visitor downloads before the
- *                  app can render, so it is the number that matters most.
  *   totalJsBytes   every JS chunk, including the lazily loaded vendors.
  *   largestChunk   the single biggest chunk (plotly/mermaid/tldraw are
- *                  loaded on demand; a regression that pulls them into the
- *                  entry chunk shows up in entryJsBytes instead).
+ *                  loaded on demand; a regression that pulls one of them
+ *                  into the first-load set shows up in the static entry
+ *                  below, not here).
  *   totalCssBytes  every stylesheet.
  *
- * SIZES ARE COMPRESSED-SENSITIVE
- * ------------------------------
- * Both the raw and the gzip size of the entry chunk are measured: the raw
- * size is what the build produces, the gzip size is what the network
- * carries. Both are ceilings.
+ * The number that matters most — what a first-time visitor downloads before
+ * the app renders — is not a filename or a chunk count. This build emits a
+ * 44-byte bootstrap shim as `index-*.js` and keeps the app graph in lazy
+ * chunks, so an `index-*.js` byte count measures nothing. The static entry is
+ * therefore computed from the production HTML plus `dist/.vite/entry-graph.json`
+ * and gated against explicit gzip ceilings further down.
  *
  * WHY THIS IS A CEILING AND NOT A SHRINK-ONLY RATCHET
  * ---------------------------------------------------
@@ -75,8 +74,6 @@ function measure() {
   let totalJsBytes = 0;
   let largestChunkBytes = 0;
   let largestChunkName = '';
-  let entryJsBytes = 0;
-  let entryJsGzipBytes = 0;
 
   for (const name of jsFiles) {
     const path = join(DIST_ASSETS, name);
@@ -88,12 +85,6 @@ function measure() {
       largestChunkBytes = content.length;
       largestChunkName = name;
     }
-    /* The entry chunk is what the browser downloads before the app can
-     * render. Vite names it `index-<hash>.js`. */
-    if (/^index-[^/]+\.js$/.test(name)) {
-      entryJsBytes += content.length;
-      entryJsGzipBytes += gzipSync(content).length;
-    }
   }
 
   let totalCssBytes = 0;
@@ -102,8 +93,6 @@ function measure() {
   }
 
   return {
-    entryJsBytes,
-    entryJsGzipBytes,
     totalJsBytes,
     largestChunkBytes,
     largestChunkName,
@@ -247,9 +236,10 @@ if (!budget) {
   process.exit(0);
 }
 
+/* Only whole-build ceilings live here. The first-load budget is the static
+ * entry block above, because a content-hashed `index-*.js` measurement does
+ * not describe what the browser downloads. */
 const ceilings = [
-  ['entryJsBytes', 'initial JS payload'],
-  ['entryJsGzipBytes', 'initial JS payload (gzip)'],
   ['totalJsBytes', 'total JS'],
   ['largestChunkBytes', 'largest chunk'],
   ['totalCssBytes', 'total CSS'],
@@ -288,9 +278,10 @@ if (over.length > 0) {
 } else {
   const pct = (value, cap) => `${Math.round((value / cap) * 100)}%`;
   console.log(
-    `bundle size check passed (entry ${measurement.entryJsBytes}/${budget.entryJsBytes} B ` +
-      `(${pct(measurement.entryJsBytes, budget.entryJsBytes)}), ` +
-      `total JS ${measurement.totalJsBytes}/${budget.totalJsBytes} B, ` +
+    `bundle size check passed (total JS ${measurement.totalJsBytes}/${budget.totalJsBytes} B ` +
+      `(${pct(measurement.totalJsBytes, budget.totalJsBytes)}), ` +
+      `largest chunk ${measurement.largestChunkName} ` +
+      `${measurement.largestChunkBytes}/${budget.largestChunkBytes} B, ` +
       `CSS ${measurement.totalCssBytes}/${budget.totalCssBytes} B).`,
   );
 }

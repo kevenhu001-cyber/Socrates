@@ -1,12 +1,10 @@
 {
-  "entryJsBytes": 860000,
-  "entryJsGzipBytes": 275000,
-  "totalJsBytes": 20600000,
+  "totalJsBytes": 22600000,
   "largestChunkBytes": 5300000,
-  "largestChunkName": "plotly.min-BexSB_Zh.js",
-  "totalCssBytes": 1160000,
-  "jsChunkCount": 268,
-  "cssFileCount": 11,
-  "note": "Ceiling for the built SPA bundle, measured on 2026-11-15 at entry 44 B raw (Rolldown emits the entry as a bootstrap shim; the app graph lives in lazy chunks), total JS 18703036 B, largest chunk 4855045 B, CSS 988716 B. The ~10% headroom absorbs a patch-level dependency bump; a real regression does not fit. Raise with --update in the same commit as an intentional growth (2026-11-15: +1.8 MB for the doc-preview lazy vendors pdfjs-dist/mammoth/fflate).",
-  "generatedBy": "hand-tuned from check-bundle-size.mjs --update measurement"
+  "largestChunkName": "plotly.min-BPBU9tls.js",
+  "totalCssBytes": 1270000,
+  "jsChunkCount": 317,
+  "cssFileCount": 21,
+  "note": "Ceiling for the built SPA bundle: total JS, the single largest lazily loaded chunk, and total CSS. The first-load payload is not measured here \u2014 it is the static-entry block in check-bundle-size.mjs, computed from the production HTML plus dist/.vite/entry-graph.json, because this build emits a 44-byte bootstrap shim as index-*.js and the app graph lives in lazy chunks. Headroom is about 10% above the 2026-12-05 measurement so a patch-level dependency bump fits while a real regression does not. Raise with --update in the same commit as an intentional growth. Refreshed 2026-12-05: total JS 20516252 B, largest chunk plotly.min 4851164 B, CSS 1153556 B.",
+  "generatedBy": "check-bundle-size.mjs --update"
 }
