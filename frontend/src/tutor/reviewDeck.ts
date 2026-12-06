@@ -1,7 +1,7 @@
 /**
  * RN-14 — the learner's flashcard review deck. Every self-rating on a
  * flashcard (remembered / fuzzy / forgot) schedules that card with the
- * shared SM-2 rules (packages/ui/src/learn/review.ts); the deck lives in
+ * shared SM-2 rules (packages/core/src/learn/review.ts); the deck lives in
  * localStorage so it outlasts the session it came from. The home learning
  * modes read the due count from here and open the review on press.
  *

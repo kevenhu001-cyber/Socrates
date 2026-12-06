@@ -32,7 +32,6 @@
       "@socrates/core/*": ["../packages/core/src/*"],
       "@socrates/theme": ["../packages/theme/src/index.ts"],
       "@socrates/ui/primitives": ["../packages/ui/src/primitives/index.ts"],
-      "@socrates/ui/home": ["../packages/ui/src/home/index.ts"],
       "@socrates/ui/turn": ["../packages/ui/src/turn/index.ts"],
       "@socrates/ui/learn-model": ["../packages/ui/src/learn/model.ts"],
       "@socrates/ui/learn-split": ["../packages/ui/src/learn/split.ts"],

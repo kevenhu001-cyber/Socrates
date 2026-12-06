@@ -38,10 +38,6 @@
       "types": "./src/toolRun.ts",
       "import": "./src/toolRun.ts"
     },
-    "./motion/spring": {
-      "types": "./src/motion/spring.ts",
-      "import": "./src/motion/spring.ts"
-    },
     "./turnRuntimeText": {
       "types": "./src/turnRuntimeText.d.ts",
       "import": "./src/turnRuntimeText.js"

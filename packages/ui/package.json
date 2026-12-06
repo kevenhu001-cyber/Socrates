@@ -6,7 +6,6 @@
   "sideEffects": false,
   "exports": {
     "./primitives": "./src/primitives/index.ts",
-    "./home": "./src/home/index.ts",
     "./turn": "./src/turn/index.ts",
     "./learn": "./src/learn/index.ts",
     "./learn-model": "./src/learn/model.ts",

@@ -233,9 +233,8 @@ export function mountRegistryList(): MountSpec[] {
     chrome('sidebarSearchRow', 'sidebar-search-row', () =>
       import('../../sidebar-chrome/SidebarSearchRow').then((m) => m.SidebarSearchRow),
     ),
-    /* RN-1 — the landing empty state is React Native (packages/ui/src/home)
-       rendered through react-native-web; the lazy import keeps RNW out of
-       the entry chunk. */
+    /* The landing hero is web React; the lazy import keeps it out of the
+       entry chunk until the home surface mounts. */
     content('homeHero', 'home-hero', () =>
       import('../../home/HomeStartComponents').then((m) => m.HomeHeroRoot),
     ),

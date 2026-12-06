@@ -336,11 +336,8 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       /* The sub-path aliases have to come before the package alias: Vite
          matches string aliases by prefix, so a bare `@socrates/core` would
-         swallow `@socrates/core/motion/spring` and look for it *inside*
+         swallow `@socrates/core/visualizationMath` and look for it *inside*
          index.ts. */
-      '@socrates/core/motion/spring': fileURLToPath(
-        new URL('../packages/core/src/motion/spring.ts', import.meta.url),
-      ),
       '@socrates/core/visualizationMath': fileURLToPath(
         new URL('../packages/core/src/visualizationMath.js', import.meta.url),
       ),
@@ -398,9 +395,6 @@ export default defineConfig({
       '@socrates/theme': fileURLToPath(new URL('../packages/theme/src/index.ts', import.meta.url)),
       '@socrates/ui/primitives': fileURLToPath(
         new URL('../packages/ui/src/primitives/index.ts', import.meta.url),
-      ),
-      '@socrates/ui/home': fileURLToPath(
-        new URL('../packages/ui/src/home/index.ts', import.meta.url),
       ),
       '@socrates/ui/turn': fileURLToPath(
         new URL('../packages/ui/src/turn/index.ts', import.meta.url),

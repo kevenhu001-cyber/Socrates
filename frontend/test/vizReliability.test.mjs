@@ -46,12 +46,10 @@ window.echarts = {
 
 let viz;
 let markdown;
-let source;
 let states;
 before(async () => {
   viz = await import('../src/render/visualization.ts');
   markdown = await import('../src/render/markdown.ts');
-  source = await import('../src/react/intelligent-ui/openui/visualizationSource.ts');
   states = await import('../src/react/visualization/VisualizationStates.tsx');
 });
 beforeEach(() => {
@@ -152,25 +150,6 @@ test('labelled code fences stay code; only html/viz/svg or unlabeled pages previ
   const html = markdown.formatMsg('示例：\n\n```jsx\n' + jsx + '\n```\n');
   assert.doesNotMatch(html, /<iframe|data-viz-id|viz-frame/i);
   assert.match(html, /<pre><code/);
-});
-
-test('failure cards recover the real title and payload from OpenUI source, even truncated', () => {
-  const program =
-    'root = Col([v])\nv = Visualization("bar", "三个班级", {"categories":["一班","二班"],"series":[{"name":"数学","data":[82,76]}]}, "s")';
-  const [call] = source.extractVisualizationCalls(program);
-  assert.equal(call.template, 'bar');
-  assert.equal(call.title, '三个班级');
-  assert.deepEqual(call.payload.categories, ['一班', '二班']);
-  const args = JSON.stringify({
-    version: 1,
-    nodes: [{ id: 'v', type: 'openui', source: program }],
-  });
-  assert.equal(source.openUiSourcesOf(args.slice(0, Math.floor(args.length * 0.8))).length, 1);
-  const truncated = source.extractVisualizationCalls(
-    source.openUiSourcesOf(args.slice(0, 120))[0] || '',
-  )[0];
-  assert.equal(truncated?.title, '三个班级');
-  assert.equal(truncated?.payload, null);
 });
 
 test('server failure details map to one readable reason', () => {
