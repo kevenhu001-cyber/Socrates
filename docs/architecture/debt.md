@@ -108,7 +108,7 @@ cat frontend/scripts/css-debt.baseline.json
 | 字面 `font-size` | 0 | 归零：10/15/20/22px 与 `14px × scale` 全部走字号 token |
 | `shadcnVarReads` | 0 | 归零；`themes.css` 是 shadcn↔`--ui-*` 的桥接所有者，其余 270 处读取已迁移到 `--ui-*` |
 
-2026-12-01：可迁移的 CSS 债务已清零；`!important` 22、ID 选择器 59、`@keyframes` 45 是经复核的有意保留，按第四节第 2 条记录。
+2026-12-01：可迁移的 CSS 债务已清零；`!important` 22、ID 选择器 44、`@keyframes` 42 是经复核的有意保留，按第四节第 2 条记录。基线已按 2026-12-05 的实际计数收紧（`idSelector` 59 → 44、`keyframes` 45 → 42），此后任一指标上涨即失败。
 
 ## 三、已归零的守卫
 
@@ -138,7 +138,7 @@ cat frontend/scripts/css-debt.baseline.json
 3. 第三节的守卫保持 0；
 4. `frontend/src/legacy/` 目录被删除。
 
-2026-12-02 状态：四条全部满足。五个双栈指标全部为 0（写入边界 18 处、查找边界 1 处，均有理由）；可迁移的 CSS 债务为 0，`!important` 22 / ID 选择器 59 / `@keyframes` 45 已按第 2 条逐项记录为有意保留；第三节守卫保持 0；`frontend/src/legacy/` 已删除。
+2026-12-02 状态：四条全部满足。五个双栈指标全部为 0（写入边界 18 处、查找边界 1 处，均有理由）；可迁移的 CSS 债务为 0，`!important` 22 / ID 选择器 44 / `@keyframes` 42 已按第 2 条逐项记录为有意保留；第三节守卫保持 0；`frontend/src/legacy/` 已删除。
 
 ## 五、收敛顺序
 
