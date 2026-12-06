@@ -20,6 +20,7 @@
     "lint:action-pinning": "node scripts/check-action-pinning.mjs",
     "lint:bundle": "node scripts/check-bundle-size.mjs",
     "lint:dom": "node scripts/check-packages-dom.mjs",
+    "lint:import-cycles": "node scripts/check-import-cycles.mjs",
     "lint:drizzle": "node scripts/check-drizzle-drift.mjs",
     "test:fast": "node scripts/run-affected-tests.mjs",
     "test:affected": "node scripts/run-affected-tests.mjs",

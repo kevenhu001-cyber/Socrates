@@ -3,12 +3,12 @@
  * Keep brand marks and user-created SVG content outside this collection.
  */
 import { OPENAI_GLYPHS, isOpenAIGlyph } from './openaiGlyphs';
+import type { IconShape } from './iconShape';
 
 export { isOpenAIGlyph } from './openaiGlyphs';
+export type { IconShape, ShapeTag } from './iconShape';
 export const INTERFACE_ICON_STROKE = 1.5;
 
-type ShapeTag = 'path' | 'rect' | 'circle';
-export type IconShape = readonly [ShapeTag, Readonly<Record<string, string | number>>];
 const path = (d: string, attrs: Record<string, string | number> = {}): IconShape => [
   'path',
   { d, ...attrs },

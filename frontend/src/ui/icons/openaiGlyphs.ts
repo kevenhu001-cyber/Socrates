@@ -21,7 +21,7 @@
  */
 // Source: https://github.com/openai/apps-sdk-ui/tree/0f00143c7a639906f1621fe58e1b6be7b5bea46d/src/components/Icon/svg
 // Outlines are encoded as filled geometry. Do not add a stroke.
-import type { IconShape } from './interfaceIcons';
+import type { IconShape } from './iconShape';
 
 const Tools: readonly IconShape[] = [
   [
