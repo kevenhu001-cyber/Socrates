@@ -558,6 +558,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
 }
 
 html[data-theme='socrates'][data-mode='dark'] {
+  /* Quiet, contrast-safe keyboard focus. Action colors stay on icons and buttons. */
+  --ring: var(--geist-gray-800);
   --ui-composer-tools-mobile-bg: #212121;
   --ui-composer-tools-mobile-hover: #373737;
   /* Quiet reading surfaces; semantic accents remain available for tools. */
@@ -573,6 +575,7 @@ html[data-theme='socrates'][data-mode='dark'] {
 }
 
 html[data-theme='socrates'][data-mode='light'] {
+  --ring: var(--geist-gray-800);
   /* Phone reference fields (light): white question box / selected segment
      on a #f4f4f4 mode track. */
   --ui-bg-field: var(--ui-bg-elevated);

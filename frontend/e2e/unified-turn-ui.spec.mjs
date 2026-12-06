@@ -185,6 +185,9 @@ test('a live tool names its action and spins once beside the public summary', as
   await expect(label).toContainText('official specifications');
   const spinner = row.locator(TURN.spinner);
   await expect(spinner).toHaveCount(1);
+  const markBox = await spinner.boundingBox();
+  const labelBox = await label.boundingBox();
+  expect(markBox.x + markBox.width).toBeLessThanOrEqual(labelBox.x);
   await expect(panel.getByText('Compared the official specifications.').first()).toBeVisible();
   const pose = () =>
     spinner.evaluate((node) => {

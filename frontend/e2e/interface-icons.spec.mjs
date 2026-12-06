@@ -259,7 +259,7 @@ test('desktop workflows use the registered glyph renderer and an 18px footprint'
     await expect(svg).toHaveCSS('width', '18px');
     await expect(svg).toHaveCSS('height', '18px');
   }
-  for (const action of ['explore', 'analyze']) {
+  for (const action of ['analyze', 'studyOutline']) {
     const svg = menu.locator(`[data-composer-action="${action}"] .composer-tools-icon > svg`);
     await expect(svg).toHaveAttribute('fill', 'none');
     await expect(svg).toHaveAttribute('stroke', 'currentColor');

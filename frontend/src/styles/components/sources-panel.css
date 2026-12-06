@@ -356,9 +356,9 @@
   min-width: 0;
   min-height: var(--ui-control-sm);
   padding: 0 var(--ui-space-sm);
-  border: 1px solid var(--ui-border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--ui-radius-pill);
-  background: transparent;
+  background: var(--ui-bg-control);
   color: var(--ui-text-primary);
   font: inherit;
   font-size: var(--ui-font-size-xs);
@@ -375,7 +375,6 @@
 }
 a.tool-source-chip:hover,
 a.tool-source-chip:focus-visible {
-  border-color: var(--ui-border-default);
   background: var(--ui-bg-hover);
 }
 .tool-source-chip:focus-visible {

@@ -37,3 +37,17 @@ scheduled work, and its existing project and library workflows.
 Priority after the visual pass: reading anchor under disclosure and streaming, recoverable
 send/settings failures, then consolidate divergent visual implementations. Keep changes narrow
 enough to compare and roll back. These are acceptance targets, not claims the current release passes.
+
+## Extension entry points
+
+Keep the primary composer menu about material and discovery: files, library and projects where
+supported, image creation, web search, and deep research. Under More, use **Study** (study outline
+and exam), **Create & analyze** (writing, data and sites), and **Extensions** (skills and connected
+apps). The outline mode works from the student's current conversation or attached material and
+doesn't send or replace the draft when selected. Test one run with material supplied and another
+without it; the latter should ask for the missing topic.
+
+Do not advertise the same native file-picker action twice: mobile WeChat files goes through Files.
+Remove Explore from the default menu alongside Deep Research, but keep its existing workflow and
+stored references valid. Keep error, interrupted and approval states readable in the answer while
+the current tool leads with one activity indicator and retains real source favicons.

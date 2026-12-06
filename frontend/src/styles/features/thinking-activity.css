@@ -505,6 +505,13 @@
   min-height: var(--ui-control-sm);
   padding-block: var(--ui-space-xs);
 }
+@media (max-width: 768px) {
+  :is(.rn-tool-row, .tool-run-group) > div.tool-run-trigger,
+  .rn-turn-activity .activity-inline-timeline > .rn-tool-row > div.tool-run-trigger {
+    min-height: var(--ui-control-sm);
+    padding-block: var(--ui-space-xs);
+  }
+}
 .activity-summary-copy {
   display: grid;
   min-width: 0;

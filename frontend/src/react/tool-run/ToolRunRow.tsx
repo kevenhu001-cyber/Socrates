@@ -61,18 +61,23 @@ export const ToolRunRow = memo(function ToolRunRow({
   const sites = toolActivitySites(call, 2, detail.sources);
   const rowContent = (
     <>
-      {running && search && !sites.length ? (
-        <Icon
-          name="activitySpinner"
-          size={16}
-          className="activity-step-glyph socrates-step-spinner"
-          data-testid="thinking-step-spinner"
-        />
-      ) : search && !sites.length ? (
-        <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
-      ) : (
-        <ToolActivityIcon name={call.name} sites={sites} />
-      )}
+      <span className="tool-run-leading" aria-hidden="true">
+        {running ? (
+          <Icon
+            name="activitySpinner"
+            size={16}
+            className="activity-step-glyph socrates-step-spinner"
+            data-testid="thinking-step-spinner"
+          />
+        ) : null}
+        {sites.length || !running ? (
+          search && !sites.length ? (
+            <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
+          ) : (
+            <ToolActivityIcon name={call.name} sites={sites} />
+          )
+        ) : null}
+      </span>
       <span
         className="tool-run-label"
         data-testid="thinking-step-title"
@@ -85,14 +90,7 @@ export const ToolRunRow = memo(function ToolRunRow({
           {stateLabel}
         </span>
       ) : null}
-      {running && (!search || sites.length > 0) ? (
-        <Icon
-          name="activitySpinner"
-          size={16}
-          className="activity-step-glyph socrates-step-spinner"
-          data-testid="thinking-step-spinner"
-        />
-      ) : null}
+
     </>
   );
 

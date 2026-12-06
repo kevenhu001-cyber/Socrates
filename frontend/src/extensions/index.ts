@@ -22,6 +22,7 @@ import { deepResearchExtension } from './modules/deepResearch';
 import { skillsExtension } from './modules/skills';
 import { createImageExtension } from './modules/createImage';
 import { createSiteExtension } from './modules/createSite';
+import { studyOutlineExtension } from './modules/studyOutline';
 
 let installed = false;
 
@@ -44,7 +45,8 @@ export function installExtensions(): void {
     .register(deepResearchExtension)
     .register(skillsExtension)
     .register(createImageExtension)
-    .register(createSiteExtension);
+    .register(createSiteExtension)
+    .register(studyOutlineExtension);
 }
 
 /**

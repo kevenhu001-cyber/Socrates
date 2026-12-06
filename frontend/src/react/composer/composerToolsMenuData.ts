@@ -20,6 +20,7 @@ const WORKFLOW_GLYPHS: ReadonlyMap<string, IconName> = new Map<string, IconName>
   ['createSite', 'site'],
   ['exam', 'exam'],
   ['skills', 'skills'],
+  ['studyOutline', 'document'],
   ['extensiveThinking', 'thinking'],
 ]);
 
@@ -59,31 +60,28 @@ export const MOBILE_MEDIA_ACTIONS: ReadonlyArray<{
   },
 ];
 
-export const TOOL_GROUPS: ReadonlyArray<{
-  key: string;
-  labelKey: string;
-  label: string;
-  actions: ReadonlyArray<string>;
-}> = [
+// Share the curated order across phone and desktop. Registry definitions
+// stay available to existing commands even when their menu entry is redundant.
+export const TOOL_GROUPS = [
   {
-    key: 'context',
-    labelKey: 'composer.tools.group.context',
-    label: 'Add context',
-    actions: ['upload'],
-  },
-  {
-    key: 'research',
-    labelKey: 'composer.tools.group.research',
-    label: 'Search & research',
-    actions: ['webSearch', 'explore', 'deepResearch'],
+    key: 'learn',
+    labelKey: 'composer.tools.group.learn',
+    label: 'Study',
+    actions: ['studyOutline', 'exam'],
   },
   {
     key: 'create',
     labelKey: 'composer.tools.group.create',
     label: 'Create & analyze',
-    actions: ['write', 'analyze', 'createImage', 'createSite', 'exam', 'skills'],
+    actions: ['write', 'analyze', 'createSite'],
   },
-];
+] as const;
+
+export const ADDON_GROUP = {
+  key: 'addons',
+  labelKey: 'composer.tools.group.addons',
+  label: 'Extensions',
+} as const;
 
 export const MOBILE_THINKING_SPEC: MenuItemSpec = {
   ...extensiveThinkingExtension,

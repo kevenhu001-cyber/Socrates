@@ -29,6 +29,7 @@ export type ComposerToolsAction =
   | 'createSite'
   | 'exam'
   | 'skills'
+  | 'studyOutline'
   | 'managePlugins'
   | 'model'
   | 'reasoningEffort';

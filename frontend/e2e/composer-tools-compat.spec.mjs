@@ -5,6 +5,7 @@
 import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
+import { completeFrame, textFrame } from './_chat-workbench.mjs';
 
 test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async ({ page }) => {
   await mockAuthedApp(page);
@@ -55,15 +56,14 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await expect(model).toBeVisible();
   await expect(incognito).toBeVisible();
   expect(await actionKeys(mobileActions)).toEqual([
-    'wechatFiles',
+    'studyOutline',
+    'exam',
     'write',
     'analyze',
-    'explore',
     'createSite',
-    'exam',
+    'extensiveThinking',
     'skills',
     'managePlugins',
-    'extensiveThinking',
   ]);
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
@@ -73,11 +73,11 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await page.locator('#composerToolsBtn').click();
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   expect(await actionKeys(desktopActions)).toEqual([
-    'explore',
+    'studyOutline',
+    'exam',
     'write',
     'analyze',
     'createSite',
-    'exam',
     'skills',
   ]);
 });
@@ -647,5 +647,65 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await expect(pane).not.toHaveAttribute('data-pane-transition', /.+/);
     await expect(menu.getByRole('menuitem', { name: 'Photos' })).toHaveCount(1);
     expect(await frame.boundingBox()).toEqual(before);
+  });
+}
+
+
+test('study outline sets a real workflow without replacing or sending the draft', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockAuthedApp(page);
+  const sent = [];
+  await page.route(/\/api\/(?:v2\/)?chat\/stream(?:\?|$)/, async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({
+      contentType: 'text/event-stream',
+      body: textFrame('复习提纲：先区分固定端和自由端。') + completeFrame(),
+    });
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const input = page.locator('#composerRoot .rich-composer-editor');
+  await input.fill('复习弦振动的边界条件');
+  await page.locator('#composerToolsBtn').click();
+  const menu = page.locator('#composerToolsMenu');
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  const study = menu.getByRole('group', { name: 'Study', exact: true });
+  await expect(study.getByRole('menuitem')).toHaveCount(2);
+  await expect(menu.locator('[data-composer-action="explore"], [data-composer-action="wechatFiles"]')).toHaveCount(0);
+  await study.getByRole('menuitem', { name: 'Study outline', exact: true }).click();
+  await expect(input).toContainText('复习弦振动的边界条件');
+  await expect(page.locator('#topicSetup')).toBeVisible();
+  const template = await page.evaluate(() => window.__socratesTestState.activeTemplate());
+  expect(template.extensionKey).toBe('studyOutline');
+  expect(template.systemPrompt).toContain('answer key after the questions');
+  expect(sent).toHaveLength(0);
+
+  await page.locator('#composerPrimaryBtn').click();
+  await expect.poll(() => sent.length).toBe(1);
+  const system = sent[0].messages.find((message) =>
+    message.role === 'system' && message.content.startsWith('[template:tpl-studyOutline]'),
+  );
+  expect(system.content).toContain('answer key after the questions');
+  await expect(page.locator('#msgList').getByText('复习提纲：先区分固定端和自由端。', { exact: true })).toBeVisible();
+});
+
+for (const colorScheme of ['dark', 'light']) {
+  test(`quiet keyboard focus stays visible without a blue frame (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.addInitScript((mode) => localStorage.setItem('socrates-theme', mode), colorScheme);
+    await mockAuthedApp(page);
+    await gotoAndSettle(page, '/');
+    await waitForAppShell(page);
+    await page.locator('#composerToolsBtn').click();
+    const item = page.locator('#composerToolsMenu [data-composer-action="upload"]');
+    await page.keyboard.press('Home');
+    await expect(item).toBeFocused();
+    const colors = await item.evaluate((el) => getComputedStyle(el).boxShadow.match(/rgba?\([^)]*\)/g));
+    expect(colors.length).toBeGreaterThan(0);
+    for (const paint of colors) {
+      const [r, g, b] = paint.match(/[.\d]+/g).slice(0, 3).map(Number);
+      expect(r).toBe(g);
+      expect(g).toBe(b);
+    }
   });
 }
