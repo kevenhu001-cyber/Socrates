@@ -21,6 +21,7 @@ export type ScrollOwner =
    *  answer row, and a lower priority made every reading-position write a
    *  silent no-op while a send anchor was held. */
   | 'anchor'
+  | 'disclosure'
   | 'user';
 
 interface ScrollClaim {
@@ -37,6 +38,7 @@ const PRIORITY: Record<ScrollOwner, number> = {
   retry: 50,
   turn: 60,
   anchor: 70,
+  disclosure: 80,
   user: 100,
 };
 

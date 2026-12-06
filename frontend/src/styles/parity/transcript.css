@@ -1396,7 +1396,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 /* The timestamp precedes the first message. Keep the conversation's auto
    top margin on the first flex item, without affecting overflowing history. */
 .app-shell .msg-list > .msg-time-divider:first-child {
-  margin-block-start: auto;
+  margin-block-start: var(--transcript-disclosure-leading-space, auto);
 }
 .app-shell
   .msg-list

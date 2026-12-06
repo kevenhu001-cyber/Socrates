@@ -11,6 +11,7 @@
 import { test, expect } from './_state-fixture.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
+import { prepareChatWorkbench } from './_chat-workbench.mjs';
 
 const FILLER = 'A settled answer paragraph with enough text to occupy the transcript. '.repeat(12);
 const LATE_BLOCK_HEIGHT = 220;
@@ -119,5 +120,77 @@ for (const anchorOwned of [false, true]) {
     );
 
     expect(Math.abs(after - geometry.before)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`a short phone transcript keeps the clicked activity in place (${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await prepareChatWorkbench(page, {
+      viewport: { width: 390, height: 768 },
+      lang: 'zh',
+      messages: [
+        { role: 'user', clientId: 'ask', rawText: '自由端为什么是波腹？', text: '自由端为什么是波腹？' },
+        {
+          role: 'assistant',
+          clientId: 'public-summary',
+          rawText: '## 固定端与自由端\n\n固定端的位移为零，自由端的斜率为零。',
+          turnRuntime: {
+            version: 1,
+            turnId: 'public-summary',
+            seq: 1,
+            lifecycle: 'done',
+            generation: 'done',
+            uiSurfaces: [],
+            activities: [
+              {
+                id: 'summary',
+                kind: 'reasoning_summary',
+                text: '先从端点的受力判断边界，再用最低阶振型作对照。\n\n比较固定端和自由端的条件。',
+                phase: 'done',
+                startedAt: 100,
+                endedAt: 12100,
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const list = page.locator('#msgList');
+    const toggle = page.getByTestId('turn-activity-toggle');
+    await expect(toggle).toBeInViewport();
+    await expect.poll(() => list.evaluate((host) => host.scrollHeight - host.clientHeight)).toBe(0);
+    const triggerTop = async () => (await toggle.boundingBox()).y;
+    const before = await triggerTop();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('turn-activity-body')).toBeVisible();
+    await expect.poll(async () => Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
+    // Deliberately wait through the height tween: a measurement immediately
+    // after clicking would also pass on the old, jumping implementation.
+    await expect.poll(async () =>
+      page.getByTestId('turn-activity-body').evaluate((element) => element.getBoundingClientRect().height),
+    ).toBeGreaterThan(70);
+    await expect.poll(() => list.evaluate((host) => host.scrollHeight - host.clientHeight)).toBeGreaterThan(70);
+    expect(Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
+
+    await toggle.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+    await expect.poll(() => list.evaluate((host) => host.style.getPropertyValue('--transcript-disclosure-leading-space'))).toBe('');
+    expect(Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
+
+    if (reducedMotion === 'no-preference') {
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await page.mouse.wheel(0, 180);
+      await expect.poll(() => list.evaluate((host) => host.scrollTop)).toBeGreaterThan(50);
+      // The disclosure owner must not pull the reader back after the real wheel input.
+      await page.waitForTimeout(400);
+      expect(await list.evaluate((host) => host.scrollTop)).toBeGreaterThan(50);
+    }
   });
 }
