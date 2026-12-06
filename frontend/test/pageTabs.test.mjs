@@ -99,11 +99,14 @@ test('page-tab selection and desktop overrides cannot suppress the shared keyboa
   // The more specific selected+focus selector must follow the selected shadow.
   for (const selector of rules[selected].selectors) {
     assert.ok(
-      rules.slice(selected + 1).some(
-        (rule) =>
-          rule.selectors.some((focus) => normalize(focus) === normalize(`${selector}:focus-visible`)) &&
-          shadowOf(rule) === 'var(--ui-focus-shadow)',
-      ),
+      rules
+        .slice(selected + 1)
+        .some(
+          (rule) =>
+            rule.selectors.some(
+              (focus) => normalize(focus) === normalize(`${selector}:focus-visible`),
+            ) && shadowOf(rule) === 'var(--ui-focus-shadow)',
+        ),
       `Missing keyboard ring for ${selector}`,
     );
   }

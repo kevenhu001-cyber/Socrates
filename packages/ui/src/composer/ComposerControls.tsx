@@ -232,7 +232,10 @@ export function ComposerControls({
                 aria-expanded={effort.expanded}
                 onClick={effort.onPress}
                 {...effortPress.handlers}
-                {...dataAttributes({ chatConfigTrigger: '', effortChip: effort.quick ? 'quick' : undefined })}
+                {...dataAttributes({
+                  chatConfigTrigger: '',
+                  effortChip: effort.quick ? 'quick' : undefined,
+                })}
                 style={{
                   display: 'flex',
                   flexDirection: 'row',
@@ -249,11 +252,12 @@ export function ComposerControls({
                   borderStyle: 'solid',
                   borderColor: 'transparent',
                   /* The closed home shortcut reads as text, even after a touch. */
-                  backgroundColor: effort.expanded || (!effort.quick && effortPress.pressed)
-                    ? colors.fillPressed
-                    : !effort.quick && effortPress.hovered
-                      ? colors.fillHover
-                      : 'transparent',
+                  backgroundColor:
+                    effort.expanded || (!effort.quick && effortPress.pressed)
+                      ? colors.fillPressed
+                      : !effort.quick && effortPress.hovered
+                        ? colors.fillHover
+                        : 'transparent',
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -279,15 +283,15 @@ export function ComposerControls({
                     {effort.value}
                   </UiText>
                 ) : null}
-                {effort.quick && !effort.expanded ? null : (
-                  glyphs?.effortChevron ?? (
-                    <UiIcon
-                      name="chevron-down"
-                      size={14}
-                      color={effort.expanded ? colors.ink : colors.inkSecondary}
-                    />
-                  )
-                )}
+                {effort.quick && !effort.expanded
+                  ? null
+                  : (glyphs?.effortChevron ?? (
+                      <UiIcon
+                        name="chevron-down"
+                        size={14}
+                        color={effort.expanded ? colors.ink : colors.inkSecondary}
+                      />
+                    ))}
               </button>
             </div>
           ) : null}

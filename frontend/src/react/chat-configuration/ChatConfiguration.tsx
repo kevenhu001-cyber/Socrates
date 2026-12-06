@@ -52,7 +52,8 @@ function popoverStyle(
   const cap = Math.min(520, h * (mobile ? 0.68 : 0.72));
   // Short menus belong beneath the trigger whenever they fit; the maximum
   // scroll height must not be mistaken for the menu's actual needed space.
-  const preferredSpace = view === 'main' ? (compactPresentation ? 176 : 256) : compactPresentation ? 108 : 160;
+  const preferredSpace =
+    view === 'main' ? (compactPresentation ? 176 : 256) : compactPresentation ? 108 : 160;
   const opensAbove = below < preferredSpace && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
@@ -105,7 +106,11 @@ function ConfigurationPopover({
   snapshot,
   closing,
   onExit,
-}: { snapshot: ChatConfigurationSnapshot; closing: boolean; onExit: () => void }) {
+}: {
+  snapshot: ChatConfigurationSnapshot;
+  closing: boolean;
+  onExit: () => void;
+}) {
   const popRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties | null>(null);
   const [view, setView] = useState<'main' | 'effort' | 'speed'>(snapshot.initialView);

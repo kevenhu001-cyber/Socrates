@@ -81,7 +81,9 @@ test('phone home opens the actual slider first without resizing the composer', a
   await expect(trigger).toHaveAccessibleName('Thinking: High · Reasoning model');
   expect((await trigger.boundingBox()).width).toBeCloseTo(chip.width, 0);
   await expect(pop.getByRole('button', { name: 'High · Models' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort'))).toBe('high');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
+    .toBe('high');
   await slider.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -98,7 +100,10 @@ test('compact control stays in view and its label opens real model choices', asy
   await trigger.click();
   await expect(pop).toBeInViewport({ ratio: 1 });
   await pop.getByRole('button', { name: 'Medium · Models' }).click();
-  await expect(pop.getByRole('option', { name: /Reasoning model/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(pop.getByRole('option', { name: /Reasoning model/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(pop.getByRole('option', { name: /Direct model/ })).toBeVisible();
   await expect(pop).toHaveAttribute('data-models-quick', 'true');
   await expect(pop.getByRole('button', { name: 'Manage models' })).toBeVisible();
@@ -138,11 +143,17 @@ test('idle quick panel meets its chip and uses the licensed interface glyphs', a
   const trigger = page.locator('#effortTrigger');
   const pop = page.getByRole('dialog');
   for (const selector of ['#composerToolsBtn', '#composerMicBtn']) {
-    await expect(page.locator(`${selector} svg`).first()).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+    await expect(page.locator(`${selector} svg`).first()).toHaveAttribute(
+      'data-icon-source',
+      'openai-apps-sdk',
+    );
   }
   await trigger.click();
   await expect(pop).toHaveAttribute('data-effort-quick', 'true');
-  await expect(trigger.locator('[data-ui-icon="chevron-down"]')).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+  await expect(trigger.locator('[data-ui-icon="chevron-down"]')).toHaveAttribute(
+    'data-icon-source',
+    'openai-apps-sdk',
+  );
   await expect(pop.getByRole('button', { name: 'Medium · Models' }).locator('svg')).toHaveAttribute(
     'data-icon-source',
     'openai-apps-sdk',
@@ -154,7 +165,8 @@ test('idle quick panel meets its chip and uses the licensed interface glyphs', a
       return (
         Math.abs(chip.y - (panel.y + panel.height) - 8) <= 1 &&
         Math.abs(chip.x + chip.width - (panel.x + panel.width)) <= 1 &&
-        panel.width <= 248 && panel.height <= 92
+        panel.width <= 248 &&
+        panel.height <= 92
       );
     })
     .toBe(true);
@@ -185,20 +197,25 @@ test('quick panel exit is inert and closing can be interrupted', async ({ page }
   await expect(page.locator('[data-effort-exit]')).toHaveCount(0);
 });
 
-test('reduced motion dismisses the quick panel without a retained visible layer', async ({ page }) => {
+test('reduced motion dismisses the quick panel without a retained visible layer', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await home(page, { width: 390, height: 844 });
   await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const duration = await pop.evaluate((node) =>
-    Math.max(...getComputedStyle(node).transitionDuration.split(',').map((time) => parseFloat(time))),
+    Math.max(
+      ...getComputedStyle(node)
+        .transitionDuration.split(',')
+        .map((time) => parseFloat(time)),
+    ),
   );
   expect(duration).toBeLessThanOrEqual(0.001);
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
 });
-
 
 test('short picker skips search and the model rows do not scroll', async ({ page }) => {
   await home(page, { width: 390, height: 844 }, first, [], { includeDirect: false });
@@ -214,9 +231,14 @@ test('short picker skips search and the model rows do not scroll', async ({ page
   expect(height).toBeLessThan(175);
 });
 
-test('20 models scroll alone, with search and controls pinned when the keyboard shrinks the viewport', async ({ page }) => {
+test('20 models scroll alone, with search and controls pinned when the keyboard shrinks the viewport', async ({
+  page,
+}) => {
   const extras = Array.from({ length: 17 }, (_, ix) => ({
-    ...other, id: `extra-${ix}`, model: `extra-${ix}`, label: `External model ${ix}`,
+    ...other,
+    id: `extra-${ix}`,
+    model: `extra-${ix}`,
+    label: `External model ${ix}`,
   }));
   await home(page, { width: 320, height: 568 }, first, extras);
   await page.locator('#effortTrigger').click();
@@ -240,12 +262,18 @@ test('20 models scroll alone, with search and controls pinned when the keyboard 
     Object.defineProperty(viewport, 'height', { configurable: true, value: 250 });
     viewport.dispatchEvent(new Event('resize'));
   });
-  await expect.poll(async () => {
-    const box = await pop.boundingBox();
-    return box !== null && box.y >= 0 && box.y + box.height <= 250;
-  }).toBe(true);
+  await expect
+    .poll(async () => {
+      const box = await pop.boundingBox();
+      return box !== null && box.y >= 0 && box.y + box.height <= 250;
+    })
+    .toBe(true);
   await expect(search).toBeFocused();
-  const pinned = await Promise.all([search.boundingBox(), manage.boundingBox(), back.boundingBox()]);
+  const pinned = await Promise.all([
+    search.boundingBox(),
+    manage.boundingBox(),
+    back.boundingBox(),
+  ]);
   expect(pinned.every((box) => box && box.y >= 0 && box.y + box.height <= 250)).toBe(true);
 
   await search.press('ArrowDown');
@@ -254,7 +282,9 @@ test('20 models scroll alone, with search and controls pinned when the keyboard 
   const last = rows.getByRole('option', { name: 'External model 16' });
   await expect(last).toBeFocused();
   await expect.poll(() => rows.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-  expect(await Promise.all([search.boundingBox(), manage.boundingBox(), back.boundingBox()])).toEqual(pinned);
+  expect(
+    await Promise.all([search.boundingBox(), manage.boundingBox(), back.boundingBox()]),
+  ).toEqual(pinned);
   expect(await pop.locator('.chat-config-content').evaluate((el) => el.scrollTop)).toBe(0);
 
   await search.fill('External model 16');

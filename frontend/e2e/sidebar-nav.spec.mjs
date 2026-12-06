@@ -202,7 +202,10 @@ test('phone workspace destinations hide the landing too', async ({ page }) => {
   });
   await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
   await page.locator('#navMore').click();
-  await page.locator('#moreNavPopover').getByRole('menuitem', { name: 'Plugins', exact: true }).click();
+  await page
+    .locator('#moreNavPopover')
+    .getByRole('menuitem', { name: 'Plugins', exact: true })
+    .click();
   await expect(page.locator('#pluginsPanel')).toBeInViewport();
   await expect(page.locator('#topicSetup')).toBeHidden();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
@@ -381,13 +384,7 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   expect(drawer.width).toBeLessThanOrEqual(390 - 44);
   expect(Math.round(panel.x)).toBe(Math.round(drawer.x));
   await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
-  for (const id of [
-    'navNew',
-    'navLibrary',
-    'navProjects',
-    'navImages',
-    'navMore',
-  ]) {
+  for (const id of ['navNew', 'navLibrary', 'navProjects', 'navImages', 'navMore']) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
 
@@ -599,11 +596,19 @@ for (const width of [320, 390]) {
       await expect(control).toHaveCSS('height', '44px');
       await expect(control.locator('svg')).toHaveCSS('width', '20px');
       // Points well outside the glyph remain within this button, not its neighbor.
-      await expect.poll(() => control.evaluate((button) => {
-        const { x, y } = button.getBoundingClientRect();
-        return [[5, 22], [39, 22], [22, 5], [22, 39]].every(([dx, dy]) =>
-          button.contains(document.elementFromPoint(x + dx, y + dy)));
-      })).toBe(true);
+      await expect
+        .poll(() =>
+          control.evaluate((button) => {
+            const { x, y } = button.getBoundingClientRect();
+            return [
+              [5, 22],
+              [39, 22],
+              [22, 5],
+              [22, 39],
+            ].every(([dx, dy]) => button.contains(document.elementFromPoint(x + dx, y + dy)));
+          }),
+        )
+        .toBe(true);
     }
     const createBox = await create.boundingBox();
     const projectBox = await projects.boundingBox();

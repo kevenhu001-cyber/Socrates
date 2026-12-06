@@ -103,7 +103,9 @@ test('phone drawer exposes global conversation search without filtering only rec
   );
 
   await page.locator('#sidebarOpenBtn').click();
-  const search = page.locator('#sidebar').getByRole('button', { name: 'Search chats', exact: true });
+  const search = page
+    .locator('#sidebar')
+    .getByRole('button', { name: 'Search chats', exact: true });
   await expect(search).toBeHidden();
   await page.getByRole('button', { name: 'Filter recent chats' }).click();
   const recents = page.locator('#sidebarSearch');
@@ -118,8 +120,7 @@ test('phone drawer exposes global conversation search without filtering only rec
   const input = page.locator('#cmdKInput');
   await expect(input).toBeFocused();
   const request = page.waitForRequest(
-    (candidate) =>
-      candidate.method() === 'POST' && /\/search(?:\?|$)/.test(candidate.url()),
+    (candidate) => candidate.method() === 'POST' && /\/search(?:\?|$)/.test(candidate.url()),
   );
   await input.fill('archived');
   expect((await request).postDataJSON()).toMatchObject({ q: 'archived', scope: 'all' });

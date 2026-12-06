@@ -306,10 +306,16 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
       if (next && !releaseLeadingSpace.current) {
         releaseLeadingSpace.current = retainDisclosureLeadingSpace(trigger);
       }
-      cancelDisclosureMotion.current = stabilizeDisclosure(region, trigger, next ? undefined : () => {
-        releaseLeadingSpace.current?.();
-        releaseLeadingSpace.current = null;
-      });
+      cancelDisclosureMotion.current = stabilizeDisclosure(
+        region,
+        trigger,
+        next
+          ? undefined
+          : () => {
+              releaseLeadingSpace.current?.();
+              releaseLeadingSpace.current = null;
+            },
+      );
     }
     setDisclosure(next);
   };
@@ -362,15 +368,22 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
       ? tf('think.rn.elapsed', '{sec}s', { sec: Math.max(1, Math.round(elapsedSec)) })
       : undefined;
   const history = useMemo(
-    () => timeline.flatMap((entry) => {
-      if (entry.kind === 'step') return [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />];
-      if (singleSearchDetail) {
-        return [
-          <ToolRunDetail key={`sources-${entry.tools[0]?.id}`} detail={singleSearchDetail} inlineSources showSourceTitles />,
-        ];
-      }
-      return toolActivityRows(entry.tools, live, props.groupSettledTools, activeTool?.id);
-    }),
+    () =>
+      timeline.flatMap((entry) => {
+        if (entry.kind === 'step')
+          return [<SummaryStep key={`summary-${entry.step.id}`} step={entry.step} />];
+        if (singleSearchDetail) {
+          return [
+            <ToolRunDetail
+              key={`sources-${entry.tools[0]?.id}`}
+              detail={singleSearchDetail}
+              inlineSources
+              showSourceTitles
+            />,
+          ];
+        }
+        return toolActivityRows(entry.tools, live, props.groupSettledTools, activeTool?.id);
+      }),
     [timeline, live, props.groupSettledTools, activeTool?.id, singleSearchDetail],
   );
   const timelineContent = useMemo(

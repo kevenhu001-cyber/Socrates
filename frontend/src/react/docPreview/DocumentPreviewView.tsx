@@ -73,7 +73,8 @@ const PLUS_ICON = (
   </svg>
 );
 
-type PreviewPhase = 'loading' | 'ready' | 'text' | 'fallback' | 'error' | 'unavailable' | 'password';
+type PreviewPhase =
+  'loading' | 'ready' | 'text' | 'fallback' | 'error' | 'unavailable' | 'password';
 
 interface TextPayload {
   text: string;
@@ -155,7 +156,12 @@ function PdfToolbar({
 
 function PreviewSkeleton({ kind, loading }: { kind: PreviewKind; loading: boolean }) {
   return (
-    <div className="doc-preview-skeleton" data-kind={kind} data-loading={loading} aria-hidden="true">
+    <div
+      className="doc-preview-skeleton"
+      data-kind={kind}
+      data-loading={loading}
+      aria-hidden="true"
+    >
       <div className="doc-preview-skeleton-paper">
         {Array.from({ length: 6 }, (_, index) => (
           <span key={index} className="doc-preview-skeleton-bar skeleton-shimmer" />
@@ -169,7 +175,11 @@ function PreviewStatus({
   phase,
   statusText,
   onRetry,
-}: { phase: PreviewPhase; statusText: string; onRetry?: () => void }) {
+}: {
+  phase: PreviewPhase;
+  statusText: string;
+  onRetry?: () => void;
+}) {
   const message =
     phase === 'password'
       ? i18n(
@@ -184,7 +194,13 @@ function PreviewStatus({
       ) : (
         <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
       )}
-      <span role={phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined}>{message}</span>
+      <span
+        role={
+          phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined
+        }
+      >
+        {message}
+      </span>
       {onRetry ? (
         <Button type="button" variant="outline" onClick={onRetry}>
           {i18n('common.retry', 'Retry')}
@@ -207,7 +223,12 @@ async function loadServerText(fileId: string, signal: AbortSignal): Promise<Text
 }
 
 function isCloudStorageUnavailable(value: unknown): boolean {
-  return Boolean(value && typeof value === 'object' && 'code' in value && value.code === 'CLOUD_FEATURE_UNAVAILABLE');
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    'code' in value &&
+    value.code === 'CLOUD_FEATURE_UNAVAILABLE',
+  );
 }
 
 /**
@@ -243,10 +264,12 @@ function useDocumentPreviewEngine(
     const unavailable = () => {
       if (cancelled) return;
       handled = true;
-      setStatusText(i18n(
-        'docPreview.cloudStorageUnavailable',
-        'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
-      ));
+      setStatusText(
+        i18n(
+          'docPreview.cloudStorageUnavailable',
+          'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
+        ),
+      );
       setPhase('unavailable');
     };
 
@@ -310,7 +333,10 @@ function useDocumentPreviewEngine(
         const response = await fetch(inlineUrl, { signal: abort.signal });
         if (cancelled) return;
         if (!response.ok) {
-          if (response.status === 501 && isCloudStorageUnavailable(await response.json().catch(() => null))) {
+          if (
+            response.status === 501 &&
+            isCloudStorageUnavailable(await response.json().catch(() => null))
+          ) {
             unavailable();
             return;
           }
@@ -404,13 +430,20 @@ export function DocumentPreviewView({
       {kind === 'pdf' && (loading || (phase === 'ready' && counter.pages > 0)) ? (
         <PdfToolbar counter={counter} engineRef={engineRef} pending={loading} />
       ) : null}
-      {loading ? <span className="sr-only" role="status">{i18n('docPreview.loading', 'Loading preview…')}</span> : null}
+      {loading ? (
+        <span className="sr-only" role="status">
+          {i18n('docPreview.loading', 'Loading preview…')}
+        </span>
+      ) : null}
       <div className="doc-preview-stage" aria-busy={loading} data-preview-phase={phase}>
         {text && (phase === 'text' || phase === 'fallback') ? (
           <div className="doc-preview-content doc-preview-content--text">
             {phase === 'fallback' ? (
               <p className="doc-preview-note" role="status">
-                {i18n('docPreview.textFallback', 'Page layout could not be rendered. Showing extracted text instead.')}
+                {i18n(
+                  'docPreview.textFallback',
+                  'Page layout could not be rendered. Showing extracted text instead.',
+                )}
               </p>
             ) : null}
             <pre className="doc-preview-text">{text.text}</pre>
@@ -428,7 +461,11 @@ export function DocumentPreviewView({
           <PreviewStatus
             phase={phase}
             statusText={statusText}
-            onRetry={phase === 'error' && kind !== 'unsupported' ? () => setAttempt((value) => value + 1) : undefined}
+            onRetry={
+              phase === 'error' && kind !== 'unsupported'
+                ? () => setAttempt((value) => value + 1)
+                : undefined
+            }
           />
         ) : null}
       </div>

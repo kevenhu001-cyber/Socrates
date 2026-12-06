@@ -93,39 +93,49 @@ async function notifyFinishedSession(session: VoiceSession, transcript: string) 
   }
   switch (code) {
     case 'mic-denied':
-      notify(copy(
-        'voice.permission',
-        'Allow microphone access for this site to use voice input.',
-        '请在浏览器设置中允许此网站使用麦克风。',
-      ));
+      notify(
+        copy(
+          'voice.permission',
+          'Allow microphone access for this site to use voice input.',
+          '请在浏览器设置中允许此网站使用麦克风。',
+        ),
+      );
       break;
     case 'service-not-allowed':
-      notify(copy(
-        'voice.serviceUnavailable',
-        'Speech recognition is unavailable. Try a full browser and check system dictation settings.',
-        '浏览器语音识别不可用。请用系统浏览器打开，并检查系统听写设置。',
-      ));
+      notify(
+        copy(
+          'voice.serviceUnavailable',
+          'Speech recognition is unavailable. Try a full browser and check system dictation settings.',
+          '浏览器语音识别不可用。请用系统浏览器打开，并检查系统听写设置。',
+        ),
+      );
       break;
     case 'audio-capture':
-      notify(copy(
-        'voice.audioCapture',
-        'No microphone audio is available. Check the input device and close other apps using it.',
-        '无法获取麦克风声音。请检查输入设备，并关闭可能占用麦克风的应用。',
-      ));
+      notify(
+        copy(
+          'voice.audioCapture',
+          'No microphone audio is available. Check the input device and close other apps using it.',
+          '无法获取麦克风声音。请检查输入设备，并关闭可能占用麦克风的应用。',
+        ),
+      );
       break;
     case 'network':
-      notify(copy(
-        'voice.network',
-        'Could not reach the browser’s speech service. Check your connection and try again.',
-        '无法连接浏览器的语音识别服务，请检查网络后重试。',
-      ));
+      notify(
+        copy(
+          'voice.network',
+          'Could not reach the browser’s speech service. Check your connection and try again.',
+          '无法连接浏览器的语音识别服务，请检查网络后重试。',
+        ),
+      );
       break;
     case 'language-not-supported':
-      notify(copy(
-        'voice.languageUnavailable',
-        'The browser cannot recognize this language. Choose another dictation language.',
-        '浏览器不支持识别当前语言。请更改语音输入语言。',
-      ));
+      notify(
+        copy(
+          'voice.languageUnavailable',
+          'The browser cannot recognize this language. Choose another dictation language.',
+          '浏览器不支持识别当前语言。请更改语音输入语言。',
+        ),
+      );
       break;
     case 'no-speech':
       if (!session.stopRequested) {
@@ -133,11 +143,13 @@ async function notifyFinishedSession(session: VoiceSession, transcript: string) 
       }
       break;
     default:
-      notify(copy(
-        'voice.error',
-        'Voice input could not start. Please try again.',
-        '语音输入启动失败，请重试。',
-      ));
+      notify(
+        copy(
+          'voice.error',
+          'Voice input could not start. Please try again.',
+          '语音输入启动失败，请重试。',
+        ),
+      );
   }
 }
 

@@ -25,7 +25,8 @@ function SettingsIdentity({
 }: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
   const user = useUserInfo();
   const free = user.tier === 'diophantus' || user.tier === 'free';
-  const identity = user.displayName || user.email || (free ? label('访客', 'Guest') : user.tierLabel);
+  const identity =
+    user.displayName || user.email || (free ? label('访客', 'Guest') : user.tierLabel);
   return (
     <GroupRow
       className="settings-index-identity"

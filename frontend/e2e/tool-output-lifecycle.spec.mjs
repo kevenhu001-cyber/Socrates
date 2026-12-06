@@ -268,7 +268,9 @@ test('a generated image stays hidden until assistant prose references it', async
   ]);
 
   await body.getByTestId('turn-activity-toggle').click();
-  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row')).toHaveCount(2);
+  await expect(
+    page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row'),
+  ).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(body.locator('.visualization-card')).toBeVisible();
   await expect(body.locator('.exec-artifact, .exec-artifact-image')).toHaveCount(0);
@@ -480,7 +482,9 @@ test('expanding and collapsing a tool ten times never remounts its chart', async
   /* RN-2: a call opens its detail in place; repeated disclosure must not
      remount the chart that lives outside the row. */
   await body.getByTestId('turn-activity-toggle').click();
-  const summary = page.locator('.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-row-search-1"]');
+  const summary = page.locator(
+    '.activity-inline-body:not([aria-hidden="true"]) [data-testid="tool-row-search-1"]',
+  );
   for (let i = 0; i < 10; i++) {
     await summary.click();
     await expect(summary).toHaveAttribute('aria-expanded', i % 2 === 0 ? 'true' : 'false');
@@ -780,10 +784,11 @@ test('a rejected visualization shows the tool error without mounting its input s
   };
   const body = await openAssistantFixture(page, [userMessage(), assistantMessage([rejected])]);
   await body.getByTestId('turn-activity-toggle').click();
-  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="bad-viz"]')).toHaveAttribute(
-    'data-error',
-    '1',
-  );
+  await expect(
+    page.locator(
+      '.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row[data-tcid="bad-viz"]',
+    ),
+  ).toHaveAttribute('data-error', '1');
   await page.keyboard.press('Escape');
   await expect(body.locator('.visualization-card')).toHaveCount(0);
 });

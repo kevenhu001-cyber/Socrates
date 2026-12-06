@@ -248,7 +248,9 @@ test('committed UI retains local state through tool-result handoff alongside pro
   await page.screenshot({ path: 'test-results/turn-event-completed.png' });
 });
 
-test('aborted drafts never enter the answer and their failure is available inline', async ({ page }) => {
+test('aborted drafts never enter the answer and their failure is available inline', async ({
+  page,
+}) => {
   await start(page);
   await page.evaluate((nodes) => {
     window.__turnEventCtl.append('Checking the estimate.\n\n');
@@ -328,7 +330,9 @@ test('completed checkpoint restores UI beyond the first event page and ignores o
   await expect(message.locator('.intui')).toBeVisible();
   await expect(message.locator('[data-intui-id="value"]')).toContainText('1');
   await message.getByTestId('turn-activity-toggle').click();
-  await expect(message.getByTestId('turn-activity-body')).toContainText('Compared the official sources.');
+  await expect(message.getByTestId('turn-activity-body')).toContainText(
+    'Compared the official sources.',
+  );
   await message.getByTestId('turn-activity-toggle').click();
   expect(
     await page.evaluate(() => window.__socratesTestState.session().messages.at(-1).turnRuntime.seq),

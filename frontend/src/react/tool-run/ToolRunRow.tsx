@@ -60,7 +60,8 @@ export const ToolRunRow = memo(function ToolRunRow({
   const testId = `tool-row-${call.id}`;
   const search = isInlineSearchTool(call.name);
   const sites = toolActivitySites(call, 2, detail.sources);
-  const domainPreview = inline && call.name !== 'image_search' && search && detail.sources.length > 0;
+  const domainPreview =
+    inline && call.name !== 'image_search' && search && detail.sources.length > 0;
   const autoPreview = Boolean(domainPreview && allowSourcePreview && state === 'done');
   const disclosure = useToolRunDisclosure(call.id, autoPreview);
   const rowContent = (

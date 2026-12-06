@@ -748,7 +748,8 @@ export const en = {
   'profile.comparePlans': 'Compare plans',
   'profile.preferences': 'Preferences',
   'profile.preferencesDesc': 'Manage language, web search, and answer preferences.',
-  'profile.responsePlaceholder': 'For example: use short bullet points and cite sources in the answer.',
+  'profile.responsePlaceholder':
+    'For example: use short bullet points and cite sources in the answer.',
   'profile.aboutPlaceholder': 'For example: I’m a university student interested in energy systems.',
   'profile.language': 'Language',
   'profile.webSearch': 'Web search',
@@ -957,7 +958,8 @@ export const en = {
   'library.preview.artifactSource': 'Created item source',
   'docPreview.loading': 'Loading preview…',
   'docPreview.loadFailed': 'Could not load this file for preview.',
-  'docPreview.cloudStorageUnavailable': 'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
+  'docPreview.cloudStorageUnavailable':
+    'This deployment cannot access the original file. Open the Library on a server with file storage enabled to preview it.',
   'docPreview.textFallback': 'Page layout could not be rendered. Showing extracted text instead.',
   'docPreview.unsupported':
     'This file type cannot be previewed here. Download the original instead.',

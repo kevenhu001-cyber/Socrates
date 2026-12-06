@@ -13,8 +13,13 @@ Object.assign(globalThis, {
 });
 const { useWorkspaceSnapshot, useWorkspaceDispatch } =
   await import('../src/react/pages/workspace/workspace.hooks.ts');
-const { patchLibraryData, setWorkspaceLoading, setWorkspaceError, setWorkspaceProjects, useWorkspaceStore } =
-  await import('../src/react/pages/workspace/workspace.store.ts');
+const {
+  patchLibraryData,
+  setWorkspaceLoading,
+  setWorkspaceError,
+  setWorkspaceProjects,
+  useWorkspaceStore,
+} = await import('../src/react/pages/workspace/workspace.store.ts');
 
 test('workspace pages subscribe independently and keep stable actions during unrelated updates', async () => {
   const root = createRoot(document.getElementById('root'));

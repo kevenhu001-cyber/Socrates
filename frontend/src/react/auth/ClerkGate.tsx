@@ -3,11 +3,7 @@ import { ClerkProvider, SignIn, useAuth, useClerk } from '@clerk/react';
 import { AuthCard } from '../ui/page/AuthCard';
 import { Button } from '../ui/v3/button';
 import { apiFetch } from '../../util/api/index.ts';
-import {
-  markAuthSuccess,
-  setCurrentUser,
-  type UserRecord,
-} from '../../auth/sessionIdentity.ts';
+import { markAuthSuccess, setCurrentUser, type UserRecord } from '../../auth/sessionIdentity.ts';
 import { revealAppAndHydrate } from '../../auth/index.ts';
 import { shellHost } from '../../ui/shellHosts.ts';
 import { i18n } from '../../ui/legacyI18n.ts';

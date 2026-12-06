@@ -132,7 +132,12 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       viewport: { width: 390, height: 768 },
       lang: 'zh',
       messages: [
-        { role: 'user', clientId: 'ask', rawText: '自由端为什么是波腹？', text: '自由端为什么是波腹？' },
+        {
+          role: 'user',
+          clientId: 'ask',
+          rawText: '自由端为什么是波腹？',
+          text: '自由端为什么是波腹？',
+        },
         {
           role: 'assistant',
           clientId: 'public-summary',
@@ -178,16 +183,28 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await expect.poll(async () => Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
     // Deliberately wait through the height tween: a measurement immediately
     // after clicking would also pass on the old, jumping implementation.
-    await expect.poll(async () =>
-      page.getByTestId('turn-activity-body').evaluate((element) => element.getBoundingClientRect().height),
-    ).toBeGreaterThan(70);
-    await expect.poll(() => list.evaluate((host) => host.scrollHeight - host.clientHeight)).toBeGreaterThan(70);
+    await expect
+      .poll(async () =>
+        page
+          .getByTestId('turn-activity-body')
+          .evaluate((element) => element.getBoundingClientRect().height),
+      )
+      .toBeGreaterThan(70);
+    await expect
+      .poll(() => list.evaluate((host) => host.scrollHeight - host.clientHeight))
+      .toBeGreaterThan(70);
     expect(Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
 
     await toggle.press('Escape');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(toggle).toBeFocused();
-    await expect.poll(() => list.evaluate((host) => host.style.getPropertyValue('--transcript-disclosure-leading-space'))).toBe('');
+    await expect
+      .poll(() =>
+        list.evaluate((host) =>
+          host.style.getPropertyValue('--transcript-disclosure-leading-space'),
+        ),
+      )
+      .toBe('');
     expect(Math.abs((await triggerTop()) - before)).toBeLessThanOrEqual(1);
 
     if (reducedMotion === 'no-preference') {

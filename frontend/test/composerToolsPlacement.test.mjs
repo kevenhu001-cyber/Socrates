@@ -61,7 +61,12 @@ test('IME transition samples cannot replace a stable menu geometry', () => {
 
 test('menu viewport falls back to layout dimensions and sanitizes pan offsets', () => {
   assert.deepEqual(menuViewportGeometry(390, 844, true), {
-    left: 0, top: 0, width: 390, height: 844, layoutHeight: 844, mobile: true,
+    left: 0,
+    top: 0,
+    width: 390,
+    height: 844,
+    layoutHeight: 844,
+    mobile: true,
   });
   assert.deepEqual(
     menuViewportGeometry(390, 844, true, {

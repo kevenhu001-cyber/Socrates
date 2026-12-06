@@ -311,7 +311,9 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   });
 });
 
-test('mobile add menu keeps reference accents on icons, not on utility labels', async ({ page }) => {
+test('mobile add menu keeps reference accents on icons, not on utility labels', async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page);
@@ -320,7 +322,8 @@ test('mobile add menu keeps reference accents on icons, not on utility labels', 
   await waitForAppShell(page);
 
   const menu = page.locator('#composerToolsMenu');
-  const color = (action) => menu.locator(`[data-composer-action="${action}"] .composer-tools-row-icon`);
+  const color = (action) =>
+    menu.locator(`[data-composer-action="${action}"] .composer-tools-row-icon`);
   const canvas = page.locator('body');
   const frame = page.locator('#topicSetup [data-composer-frame]');
   await expect(canvas).toHaveCSS('background-color', 'rgb(14, 14, 14)');
@@ -331,10 +334,17 @@ test('mobile add menu keeps reference accents on icons, not on utility labels', 
   await expect(color('deepResearch')).toHaveCSS('color', 'rgb(97, 167, 250)');
   await expect(color('createImage').locator('rect')).toHaveCSS('fill', 'rgb(112, 203, 245)');
   await expect(color('createImage').locator('path')).toHaveCSS('fill', 'rgb(248, 220, 143)');
-  await expect(color('photos')).toHaveCSS('color', await color('upload').evaluate((el) => getComputedStyle(el).color));
-  await expect(menu.locator('[data-composer-action="webSearch"] .composer-tools-row-title')).toHaveCSS(
+  await expect(color('photos')).toHaveCSS(
     'color',
-    await menu.locator('[data-composer-action="photos"] .composer-tools-row-title').evaluate((el) => getComputedStyle(el).color),
+    await color('upload').evaluate((el) => getComputedStyle(el).color),
+  );
+  await expect(
+    menu.locator('[data-composer-action="webSearch"] .composer-tools-row-title'),
+  ).toHaveCSS(
+    'color',
+    await menu
+      .locator('[data-composer-action="photos"] .composer-tools-row-title')
+      .evaluate((el) => getComputedStyle(el).color),
   );
   await page.emulateMedia({ forcedColors: 'active' });
   const utilityColor = await color('upload').evaluate((el) => getComputedStyle(el).color);
@@ -622,7 +632,9 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       reducedMotion === 'reduce' ? 'none' : 'opacity, transform, display',
     );
     await expect(menu).toHaveCSS('opacity', '1');
-    await menu.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
+    await menu.evaluate((el) =>
+      Promise.allSettled(el.getAnimations().map((animation) => animation.finished)),
+    );
     const openBox = await menu.boundingBox();
     expect(await frame.boundingBox()).toEqual(before);
     expect(Math.abs(before.y - openBox.y - openBox.height - 4)).toBeLessThanOrEqual(1);
@@ -650,8 +662,9 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   });
 }
 
-
-test('study outline sets a real workflow without replacing or sending the draft', async ({ page }) => {
+test('study outline sets a real workflow without replacing or sending the draft', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockAuthedApp(page);
   const sent = [];
@@ -671,7 +684,9 @@ test('study outline sets a real workflow without replacing or sending the draft'
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   const study = menu.getByRole('group', { name: 'Study', exact: true });
   await expect(study.getByRole('menuitem')).toHaveCount(2);
-  await expect(menu.locator('[data-composer-action="explore"], [data-composer-action="wechatFiles"]')).toHaveCount(0);
+  await expect(
+    menu.locator('[data-composer-action="explore"], [data-composer-action="wechatFiles"]'),
+  ).toHaveCount(0);
   await study.getByRole('menuitem', { name: 'Study outline', exact: true }).click();
   await expect(input).toContainText('复习弦振动的边界条件');
   await expect(page.locator('#topicSetup')).toBeVisible();
@@ -682,15 +697,20 @@ test('study outline sets a real workflow without replacing or sending the draft'
 
   await page.locator('#composerPrimaryBtn').click();
   await expect.poll(() => sent.length).toBe(1);
-  const system = sent[0].messages.find((message) =>
-    message.role === 'system' && message.content.startsWith('[template:tpl-studyOutline]'),
+  const system = sent[0].messages.find(
+    (message) =>
+      message.role === 'system' && message.content.startsWith('[template:tpl-studyOutline]'),
   );
   expect(system.content).toContain('answer key after the questions');
-  await expect(page.locator('#msgList').getByText('复习提纲：先区分固定端和自由端。', { exact: true })).toBeVisible();
+  await expect(
+    page.locator('#msgList').getByText('复习提纲：先区分固定端和自由端。', { exact: true }),
+  ).toBeVisible();
 });
 
 for (const colorScheme of ['dark', 'light']) {
-  test(`quiet keyboard focus stays visible without a blue frame (${colorScheme})`, async ({ page }) => {
+  test(`quiet keyboard focus stays visible without a blue frame (${colorScheme})`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme });
     await page.addInitScript((mode) => localStorage.setItem('socrates-theme', mode), colorScheme);
     await mockAuthedApp(page);
@@ -700,10 +720,15 @@ for (const colorScheme of ['dark', 'light']) {
     const item = page.locator('#composerToolsMenu [data-composer-action="upload"]');
     await page.keyboard.press('Home');
     await expect(item).toBeFocused();
-    const colors = await item.evaluate((el) => getComputedStyle(el).boxShadow.match(/rgba?\([^)]*\)/g));
+    const colors = await item.evaluate((el) =>
+      getComputedStyle(el).boxShadow.match(/rgba?\([^)]*\)/g),
+    );
     expect(colors.length).toBeGreaterThan(0);
     for (const paint of colors) {
-      const [r, g, b] = paint.match(/[.\d]+/g).slice(0, 3).map(Number);
+      const [r, g, b] = paint
+        .match(/[.\d]+/g)
+        .slice(0, 3)
+        .map(Number);
       expect(r).toBe(g);
       expect(g).toBe(b);
     }

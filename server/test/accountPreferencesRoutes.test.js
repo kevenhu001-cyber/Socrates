@@ -6,7 +6,11 @@ import { appRouteFixture } from './_appRouteFixture.js';
 import { apiKeys, notificationTokens, usageEvents } from '../src/db/schema/index.js';
 
 import { encrypt, encryptionKey } from '../src/lib/crypto.js';
-import { getActiveApiKey, getSelectedApiKey, invalidateApiKeyCache } from '../src/services/core/apiKey.js';
+import {
+  getActiveApiKey,
+  getSelectedApiKey,
+  invalidateApiKeyCache,
+} from '../src/services/core/apiKey.js';
 const f = appRouteFixture();
 let ownKey;
 let ownNotification;
@@ -444,7 +448,9 @@ test('retired provider is visible but cannot activate, send, migrate or block re
     assert.equal(migration.status, 400);
     const migrated = await f.request('/api/v2/users/me/migrate', {
       method: 'POST',
-      body: { localApi: { providerId: 'deepseek', model: 'deepseek-chat', key: 'test-only-preset-key' } },
+      body: {
+        localApi: { providerId: 'deepseek', model: 'deepseek-chat', key: 'test-only-preset-key' },
+      },
     });
     assert.equal(migrated.status, 200, migrated.text);
     assert.equal(migrated.body.providerMigration, 'saved');

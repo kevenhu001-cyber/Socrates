@@ -351,7 +351,14 @@ export function LibraryMediaPreview({
           {kind === 'image' ? (
             <img src={url} alt={name} onLoad={ready} onError={error} />
           ) : kind === 'video' ? (
-            <video controls playsInline preload="metadata" src={url} onLoadedMetadata={ready} onError={error} />
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src={url}
+              onLoadedMetadata={ready}
+              onError={error}
+            />
           ) : (
             <audio controls preload="metadata" src={url} onLoadedMetadata={ready} onError={error} />
           )}
@@ -364,11 +371,17 @@ export function LibraryMediaPreview({
         </div>
       ) : status === 'error' ? (
         <div className="library-media-status">
-          <p role="alert">{i18n('docPreview.loadFailed', 'Could not load this file for preview.')}</p>
-          <Button type="button" variant="outline" onClick={() => {
-            setAttempt((value) => value + 1);
-            setStatus('loading');
-          }}>
+          <p role="alert">
+            {i18n('docPreview.loadFailed', 'Could not load this file for preview.')}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setAttempt((value) => value + 1);
+              setStatus('loading');
+            }}
+          >
             {i18n('common.retry', 'Retry')}
           </Button>
         </div>
@@ -442,13 +455,7 @@ export function LibraryFilePreview({ fileId }: { fileId: string }) {
   );
 }
 
-export function ProjectWorkspaceView({
-  name,
-  description,
-}: {
-  name: string;
-  description: string;
-}) {
+export function ProjectWorkspaceView({ name, description }: { name: string; description: string }) {
   return (
     <>
       <DialogHeader title={name} subtitle={description} />

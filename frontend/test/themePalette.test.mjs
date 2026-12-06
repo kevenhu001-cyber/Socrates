@@ -188,7 +188,8 @@ test('the background ladder follows the white-paper and Socrates charcoal canvas
     const banded = mode === 'light' ? rungs.slice(1) : rungs;
     assert.equal(new Set(banded).size, mode === 'light' ? 3 : 4, `${mode} unique surface count`);
     // The softer charcoal canvas retains the neutral ladder.
-    if (mode === 'dark') assert.equal(rungs[0], '#161616', 'dark canvas matches the reading palette');
+    if (mode === 'dark')
+      assert.equal(rungs[0], '#161616', 'dark canvas matches the reading palette');
     assert.ok(
       !rungs.slice(mode === 'dark' ? 1 : 0).includes('#000000'),
       `${mode} raised rungs must not use pure black`,

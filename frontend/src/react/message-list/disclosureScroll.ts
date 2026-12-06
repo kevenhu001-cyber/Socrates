@@ -106,7 +106,9 @@ export function stabilizeDisclosure(
     observer = new ResizeObserver(check);
     observer.observe(region);
   }
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches;
+  const reduced = window.matchMedia(
+    '(prefers-reduced-motion: reduce), (forced-colors: active)',
+  ).matches;
   timer = window.setTimeout(() => stop(true), reduced ? 48 : DISCLOSURE_SETTLE_MS);
   return () => stop();
 }

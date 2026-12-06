@@ -225,7 +225,9 @@ test('a row opens its detail inline, and closes on a second press', async ({ pag
 
 test('keyboard activation toggles the row disclosure', async ({ page }) => {
   await loadFixtureSession(page);
-  const row = page.locator('.activity-inline-body:not([aria-hidden="true"])').getByTestId('tool-row-s1');
+  const row = page
+    .locator('.activity-inline-body:not([aria-hidden="true"])')
+    .getByTestId('tool-row-s1');
   await row.focus();
   await page.keyboard.press('Enter');
   await expect(row).toHaveAttribute('aria-expanded', 'true');
@@ -385,9 +387,7 @@ test('rows share one icon column inside Thoughts', async ({ page }) => {
   await expect(row).toHaveCSS('border-top-width', '0px');
   await expect(row.getByTestId('thinking-step-status')).toHaveCount(0);
   const icons = await panel
-    .locator(
-      '.rn-tool-row .tool-run-trigger > .tool-run-leading',
-    )
+    .locator('.rn-tool-row .tool-run-trigger > .tool-run-leading')
     .evaluateAll((nodes) => {
       return nodes.map((node) => {
         const rect = node.getBoundingClientRect();

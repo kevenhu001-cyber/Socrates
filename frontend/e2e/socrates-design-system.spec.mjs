@@ -6,9 +6,7 @@ for (const [mode, viewport] of [
   ['light', { width: 1440, height: 900 }],
   ['dark', { width: 320, height: 720 }],
 ]) {
-  test(`reference layouts keep their original first-use actions (${mode})`, async ({
-    page,
-  }) => {
+  test(`reference layouts keep their original first-use actions (${mode})`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript((value) => localStorage.setItem('socrates-theme', value), mode);
     await mockAuthedApp(page, { lang: 'zh' });
@@ -27,7 +25,10 @@ for (const [mode, viewport] of [
     const upload = empty.getByRole('button', { name: '上传文件', exact: true });
     await expect(upload).toBeVisible();
     await upload.focus();
-    const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), upload.press('Enter')]);
+    const [fileChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      upload.press('Enter'),
+    ]);
     expect(fileChooser.isMultiple()).toBe(true);
     await expect(page.locator('#navLibrary')).toHaveAttribute('aria-current', 'page');
 

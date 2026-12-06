@@ -46,13 +46,18 @@ test('unsupported legacy provider is neither uploaded nor erased when sessions m
     ['socrates-sessions-v2', JSON.stringify([{ id: 'keep-session' }])],
   ]);
   const requests = [];
-  assert.equal(await migrateLegacyStorage({
-    storage: {
-      getItem: (key) => data.get(key),
-      removeItem: (key) => data.delete(key),
-    },
-    post: async (_path, options) => { requests.push(options.body); },
-  }), true);
+  assert.equal(
+    await migrateLegacyStorage({
+      storage: {
+        getItem: (key) => data.get(key),
+        removeItem: (key) => data.delete(key),
+      },
+      post: async (_path, options) => {
+        requests.push(options.body);
+      },
+    }),
+    true,
+  );
   assert.deepEqual(requests, [{ localSessions: [{ id: 'keep-session' }] }]);
   assert.equal(data.get('socrates-api'), original);
   assert.equal(data.has('socrates-sessions-v2'), false);

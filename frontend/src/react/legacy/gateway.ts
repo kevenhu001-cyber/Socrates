@@ -121,6 +121,8 @@ export function getCurrentUser<T = Record<string, unknown>>(): T | null {
 
 /** Whether the app runs inside the native WebView rather than a browser. */
 export function isEmbeddedNative(): boolean {
-  return typeof window !== 'undefined' &&
-    Boolean((window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView);
+  return (
+    typeof window !== 'undefined' &&
+    Boolean((window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView)
+  );
 }

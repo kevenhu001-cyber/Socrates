@@ -26,7 +26,10 @@ test('catalog has fixed unique ids and URLs and matches only known provider form
 });
 
 test('provider writes resolve fixed endpoints but saved credentials cannot change services', () => {
-  assert.equal(resolveUserProviderPreset({ providerId: 'openrouter' }).baseUrl, 'https://openrouter.ai/api/v1');
+  assert.equal(
+    resolveUserProviderPreset({ providerId: 'openrouter' }).baseUrl,
+    'https://openrouter.ai/api/v1',
+  );
   assert.throws(
     () => resolveUserProviderPreset({ providerId: 'openai', url: 'https://api.deepseek.com/v1' }),
     { status: 400 },
@@ -41,5 +44,7 @@ test('provider writes resolve fixed endpoints but saved credentials cannot chang
   const retired = 'https://provider.example.test/v1';
   assert.doesNotThrow(() => validateUserProviderPatch(retired, { isActive: false }));
   assert.throws(() => validateUserProviderPatch(retired, { isActive: true }), { status: 400 });
-  assert.throws(() => validateUserProviderPatch(retired, { providerId: 'openai' }), { status: 400 });
+  assert.throws(() => validateUserProviderPatch(retired, { providerId: 'openai' }), {
+    status: 400,
+  });
 });

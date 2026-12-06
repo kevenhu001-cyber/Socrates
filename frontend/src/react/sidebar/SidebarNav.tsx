@@ -46,7 +46,10 @@ export function SidebarNav() {
         item={button}
         active={
           active === button.key ||
-          (mobile && button.key === 'more' && active !== null && MOBILE_MORE_DESTINATIONS.has(active))
+          (mobile &&
+            button.key === 'more' &&
+            active !== null &&
+            MOBILE_MORE_DESTINATIONS.has(active))
         }
         expanded={button.key === 'more' ? moreOpen : undefined}
         onClick={() => {
@@ -102,7 +105,9 @@ export function SidebarNav() {
     );
   };
 
-  const buttons = mobile ? BUTTONS.filter(({ key }) => !MOBILE_MORE_DESTINATIONS.has(key)) : BUTTONS;
+  const buttons = mobile
+    ? BUTTONS.filter(({ key }) => !MOBILE_MORE_DESTINATIONS.has(key))
+    : BUTTONS;
   return (
     <WebUiTheme>
       {buttons.map((button) => (

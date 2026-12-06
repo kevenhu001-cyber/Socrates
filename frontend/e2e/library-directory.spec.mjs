@@ -116,7 +116,9 @@ test('file previews share the detail shell and ignore stale content responses', 
   await expect(page.locator('.detail-root')).toBeHidden();
 });
 
-test('image preview recognises a filename without MIME, reports failure and retries in place', async ({ page }) => {
+test('image preview recognises a filename without MIME, reports failure and retries in place', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let attempts = 0;
   await page.route(/\/files\/f2\/raw\?inline=1$/, (route) => {
@@ -124,7 +126,10 @@ test('image preview recognises a filename without MIME, reports failure and retr
     if (attempts === 1) return route.fulfill({ status: 503, body: 'Unavailable' });
     return route.fulfill({
       contentType: 'image/png',
-      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
     });
   });
   const filename = row(page, 'grid_mapping.png').locator('.library-open-item');
@@ -406,9 +411,7 @@ test('phone file name is bounded by its own grid track', async ({ page }) => {
   });
 });
 
-test('phone library gives the filename room without squeezing row actions', async ({
-  page,
-}) => {
+test('phone library gives the filename room without squeezing row actions', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.evaluate(() => {
     const sidebar = document.getElementById('sidebar');
@@ -448,7 +451,9 @@ test('phone library gives the filename room without squeezing row actions', asyn
   const filename = first.locator('.library-item-name');
   await expect(filename).toHaveCSS('font-size', '16px');
   expect(await filename.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect((await first.locator('.library-row-more-btn').boundingBox()).width).toBeGreaterThanOrEqual(44);
+  expect((await first.locator('.library-row-more-btn').boundingBox()).width).toBeGreaterThanOrEqual(
+    44,
+  );
 
   await frame.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
   await expect(frame.locator('.library-list')).toHaveClass(/view-grid/);
@@ -503,9 +508,19 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   const utility = page.locator('.library-tool-btn, .library-row-more-btn');
   const geometry = (node) => {
     const svg = getComputedStyle(node.querySelector('svg'));
-    return [node.offsetWidth, node.offsetHeight, parseFloat(svg.width), parseFloat(svg.height), getComputedStyle(node).borderRadius];
+    return [
+      node.offsetWidth,
+      node.offsetHeight,
+      parseFloat(svg.width),
+      parseFloat(svg.height),
+      getComputedStyle(node).borderRadius,
+    ];
   };
-  for (const [width, size] of [[1440, 36], [390, 44], [320, 44]]) {
+  for (const [width, size] of [
+    [1440, 36],
+    [390, 44],
+    [320, 44],
+  ]) {
     await page.setViewportSize({ width, height: 844 });
     for (const control of await utility.all())
       expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '999px']);
@@ -525,16 +540,28 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   await expect(filter).toHaveAttribute('data-active', 'true');
   await expect(filter).toBeFocused();
   await page.mouse.move(0, 0);
-  await expect.poll(() => filter.evaluate((node) =>
-    getComputedStyle(node, '::before').backgroundColor,
-  )).not.toBe('rgba(0, 0, 0, 0)');
+  await expect
+    .poll(() => filter.evaluate((node) => getComputedStyle(node, '::before').backgroundColor))
+    .not.toBe('rgba(0, 0, 0, 0)');
 
   const file = row(page, 'grid_mapping.png').locator('.library-open-item');
   await file.click();
   const preview = page.locator('.detail-surface');
   await expect(preview).toBeVisible();
-  expect(await preview.locator('.detail-close').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
-  expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([36, 36, 20, 20, '999px']);
+  expect(await preview.locator('.detail-close').evaluate(geometry)).toEqual([
+    36,
+    36,
+    20,
+    20,
+    '999px',
+  ]);
+  expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([
+    36,
+    36,
+    20,
+    20,
+    '999px',
+  ]);
   await expect(preview.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
   await preview.locator('.detail-close').click();
   await expect(preview).toBeHidden();

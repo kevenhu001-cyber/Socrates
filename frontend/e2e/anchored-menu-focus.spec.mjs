@@ -113,9 +113,7 @@ for (const variant of ['light', 'dark', 'mobile']) {
       variant === 'dark' ? 'dark' : 'light',
     );
     const trigger = page.locator(
-      variant === 'mobile'
-        ? '#sidebarFooter .sidebar-account-trigger'
-        : '.sidebar-account-trigger',
+      variant === 'mobile' ? '#sidebarFooter .sidebar-account-trigger' : '.sidebar-account-trigger',
     );
     await trigger.click();
     const menu = page.locator('.sidebar-account-menu');

@@ -4,13 +4,20 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 const filename = 'A very long revision title for the original course notes and worksheets.txt';
 
-test('mobile file preview opens with a short transition and the same accessible controls when motion is reduced', async ({ page }) => {
+test('mobile file preview opens with a short transition and the same accessible controls when motion is reduced', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' });
   await mockAuthedApp(page, { lang: 'en' });
-  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) => route.fulfill({
-    json: { files: [{ id: 'preview-notes', name: filename, kind: 'text', size: 1024 }], hasMore: false },
-  }));
+  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        files: [{ id: 'preview-notes', name: filename, kind: 'text', size: 1024 }],
+        hasMore: false,
+      },
+    }),
+  );
   await page.route(/\/files\/preview-notes\/content/, (route) =>
     route.fulfill({ json: { ok: true, text: 'Preview body content' } }),
   );

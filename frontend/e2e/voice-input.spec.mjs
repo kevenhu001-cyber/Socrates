@@ -107,7 +107,9 @@ test('phone home composer starts dictation and shares incognito state with the d
   await expect(page.locator('#composerInputWrap')).not.toHaveAttribute('data-voice-recording');
 
   await page.locator('#composerToolsBtn').click();
-  const incognito = page.locator('#composerToolsMenu').getByRole('menuitemcheckbox', { name: 'Incognito chat' });
+  const incognito = page
+    .locator('#composerToolsMenu')
+    .getByRole('menuitemcheckbox', { name: 'Incognito chat' });
   await expect(incognito).toHaveAttribute('aria-checked', 'false');
   await incognito.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'true');
@@ -126,7 +128,6 @@ test('phone home composer starts dictation and shares incognito state with the d
   await incognitoItem.click();
   await expect(page.locator('body')).toHaveAttribute('data-incognito', 'false');
 
-
   await enterChat(page);
 
   /* New-chat becomes available in the active conversation header;
@@ -136,7 +137,9 @@ test('phone home composer starts dictation and shares incognito state with the d
   await expect(page.locator('#homeIncognitoBtn')).toBeHidden();
 });
 
-test('the phone starts native dictation from the click and shows detected speech', async ({ page }) => {
+test('the phone starts native dictation from the click and shows detected speech', async ({
+  page,
+}) => {
   const consoleErrors = [];
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text());
@@ -320,11 +323,23 @@ test('canceling while transcribing discards the transcript and releases the mic'
 
 for (const { error, permission, expected } of [
   { error: 'not-allowed', permission: 'granted', expected: 'Speech recognition is unavailable.' },
-  { error: 'not-allowed', permission: 'unsupported', expected: 'Speech recognition is unavailable.' },
+  {
+    error: 'not-allowed',
+    permission: 'unsupported',
+    expected: 'Speech recognition is unavailable.',
+  },
   { error: 'not-allowed', permission: 'denied', expected: 'Allow microphone access for this site' },
-  { error: 'service-not-allowed', permission: 'unsupported', expected: 'Speech recognition is unavailable.' },
+  {
+    error: 'service-not-allowed',
+    permission: 'unsupported',
+    expected: 'Speech recognition is unavailable.',
+  },
   { error: 'audio-capture', permission: 'granted', expected: 'No microphone audio is available.' },
-  { error: 'network', permission: 'granted', expected: 'Could not reach the browser’s speech service.' },
+  {
+    error: 'network',
+    permission: 'granted',
+    expected: 'Could not reach the browser’s speech service.',
+  },
 ]) {
   test(`phone voice failure is reported accurately: ${error} / ${permission}`, async ({ page }) => {
     await bootVoiceFixture(page, { width: 390, height: 844 }, { error, permission });
@@ -333,7 +348,9 @@ for (const { error, permission, expected } of [
     await expect(page.getByText(expected, { exact: false })).toBeVisible();
     await expect(mic).toHaveAttribute('aria-pressed', 'false');
     expect(await page.evaluate(() => window.__voiceCaptureRequests)).toBe(0);
-    expect(await page.evaluate(() => window.__voicePermissionQueries)).toBe(error === 'not-allowed' ? 1 : 0);
+    expect(await page.evaluate(() => window.__voicePermissionQueries)).toBe(
+      error === 'not-allowed' ? 1 : 0,
+    );
   });
 }
 

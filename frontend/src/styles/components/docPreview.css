@@ -121,9 +121,15 @@
   width: 43%;
   height: var(--ui-space-md);
 }
-.doc-preview-skeleton-bar:nth-child(3) { width: 89%; }
-.doc-preview-skeleton-bar:nth-child(5) { width: 73%; }
-.doc-preview-skeleton-bar:last-child { width: 53%; }
+.doc-preview-skeleton-bar:nth-child(3) {
+  width: 89%;
+}
+.doc-preview-skeleton-bar:nth-child(5) {
+  width: 73%;
+}
+.doc-preview-skeleton-bar:last-child {
+  width: 53%;
+}
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .doc-preview-skeleton {
@@ -166,10 +172,10 @@
   }
   .doc-preview-toolbar /* Keep identical PDF toolbar height and wrapping while the first page paints. */
 .doc-preview-toolbar[data-pending] > * {
-  visibility: hidden;
-}
+    visibility: hidden;
+  }
 
-.doc-preview-toolbar-btn {
+  .doc-preview-toolbar-btn {
     min-width: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
   }

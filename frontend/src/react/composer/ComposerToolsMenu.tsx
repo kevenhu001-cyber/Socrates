@@ -238,7 +238,9 @@ function ComposerToolsMenu() {
           className="composer-tools-view"
           data-pane-transition={
             phone && paneMotionRevision === snapshot.revision
-              ? more ? 'forward' : 'back'
+              ? more
+                ? 'forward'
+                : 'back'
               : undefined
           }
         >

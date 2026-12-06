@@ -50,7 +50,10 @@ for (const [label, model, viewport, lang] of [
       const edge = label === 'mobile' ? 12 : 8;
       const expectedLeft = Math.max(
         edge,
-        Math.min(triggerBox.x + triggerBox.width - menuBox.width, viewport.width - edge - menuBox.width),
+        Math.min(
+          triggerBox.x + triggerBox.width - menuBox.width,
+          viewport.width - edge - menuBox.width,
+        ),
       );
       expect(Math.abs(menuBox.x - expectedLeft)).toBeLessThan(2);
       expect(menuBox.width).toBeLessThanOrEqual(304);

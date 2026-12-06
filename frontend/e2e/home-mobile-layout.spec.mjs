@@ -2,7 +2,9 @@ import { test, expect } from './_state-fixture.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { gotoAndSettle } from './_lib.mjs';
 
-test('phone web home uses the two-line composer without a second navigation bar', async ({ page }) => {
+test('phone web home uses the two-line composer without a second navigation bar', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page, { lang: 'zh' });
@@ -28,8 +30,12 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(primary).toBeHidden();
 
   const [heroBox, box, inputBox, toolsBox, effortBox, micBox] = await Promise.all([
-    greeting.boundingBox(), frame.boundingBox(), editor.boundingBox(), tools.boundingBox(),
-    effort.boundingBox(), mic.boundingBox(),
+    greeting.boundingBox(),
+    frame.boundingBox(),
+    editor.boundingBox(),
+    tools.boundingBox(),
+    effort.boundingBox(),
+    mic.boundingBox(),
   ]);
   expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(360);
   expect(heroBox.y + heroBox.height / 2).toBeLessThan(460);
@@ -61,10 +67,15 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(page.locator('.chat-config-pop')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.screenshot({ path: 'test-results/mobile-home-reference-dark.png', animations: 'disabled' });
+  await page.screenshot({
+    path: 'test-results/mobile-home-reference-dark.png',
+    animations: 'disabled',
+  });
 });
 
-test('narrow home keeps its switches within view and desktop restores the model header', async ({ page }) => {
+test('narrow home keeps its switches within view and desktop restores the model header', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await mockAuthedApp(page);
   await gotoAndSettle(page, '/');

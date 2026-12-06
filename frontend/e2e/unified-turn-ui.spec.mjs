@@ -309,8 +309,9 @@ test('collapsed search header stays free of site-mark pills and shows domain chi
   await expect(row).toBeHidden();
 });
 
-
-test('phone markdown keeps headings, lists and a wide table inside one reading column', async ({ page }) => {
+test('phone markdown keeps headings, lists and a wide table inside one reading column', async ({
+  page,
+}) => {
   const text = [
     '## 波动方程的边界条件',
     '',

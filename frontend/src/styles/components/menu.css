@@ -217,7 +217,8 @@ body .composer-tools-menu {
   flex-direction: column;
   min-block-size: 0;
 }
-.chat-config-pop[data-models-quick='true'] :is(.chat-config-quick-model-header, .chat-config-search-row) {
+.chat-config-pop[data-models-quick='true']
+  :is(.chat-config-quick-model-header, .chat-config-search-row) {
   flex: none;
 }
 .chat-config-quick-model-header {
@@ -454,7 +455,13 @@ body .composer-tools-menu {
   appearance: none;
   width: var(--chat-config-thumb-size, var(--ui-space-xl));
   height: var(--chat-config-thumb-size, var(--ui-space-xl));
-  margin-top: calc((var(--chat-config-track-height, var(--ui-space-md)) - var(--chat-config-thumb-size, var(--ui-space-xl))) / 2);
+  margin-top: calc(
+    (
+        var(--chat-config-track-height, var(--ui-space-md)) -
+          var(--chat-config-thumb-size, var(--ui-space-xl))
+      ) /
+      2
+  );
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-text-primary);
@@ -592,7 +599,6 @@ body .composer-tools-menu {
     }
   }
 }
-
 
 .composer-tools-backdrop {
   position: fixed;

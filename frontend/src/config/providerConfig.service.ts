@@ -130,9 +130,10 @@ function normalizeInstantEncoding(raw: unknown): InstantEncoding | null {
 
 function normalizeProvider(row: Record<string, unknown>): ProviderConfig {
   const id = String(row.id || '');
-  const preset = row.providerId === undefined
-    ? findProviderPresetByUrl(row.url)
-    : getProviderPreset(row.providerId);
+  const preset =
+    row.providerId === undefined
+      ? findProviderPresetByUrl(row.url)
+      : getProviderPreset(row.providerId);
   return {
     id,
     label: String(row.label || preset?.label || '').trim(),
@@ -199,7 +200,11 @@ export async function refreshProviderConfig(): Promise<ProviderConfigSnapshot> {
     const lastId = loadLastActiveId();
     // Preserve selection precedence: local preference, server active row,
     // configured Beagle, then first user-configured provider.
-    const activeId = resolveActiveProviderId(lastId, customProviders.filter(isProviderSelectable), hasBuiltIn);
+    const activeId = resolveActiveProviderId(
+      lastId,
+      customProviders.filter(isProviderSelectable),
+      hasBuiltIn,
+    );
 
     const providers = hasBuiltIn ? [builtIn, ...customProviders] : customProviders;
     credentialDrafts.clear();
@@ -261,7 +266,10 @@ export function updateProviderField(
 }
 
 export function isProviderSelectable(provider: ProviderConfig): boolean {
-  return provider.isBuiltIn || Boolean(provider.providerId && provider.hasKey && !provider.id.startsWith('new-'));
+  return (
+    provider.isBuiltIn ||
+    Boolean(provider.providerId && provider.hasKey && !provider.id.startsWith('new-'))
+  );
 }
 
 export function addProvider(providerId: ProviderPresetId): string | null {
@@ -325,7 +333,8 @@ export async function removeProvider(id: string): Promise<boolean> {
 export async function setActiveProvider(id: string): Promise<void> {
   const state = getProviderConfigSnapshot();
   const previous = state.activeId;
-  if (!state.providers.some((provider) => provider.id === id && isProviderSelectable(provider))) return;
+  if (!state.providers.some((provider) => provider.id === id && isProviderSelectable(provider)))
+    return;
   publishProviderConfig({ activeId: id });
   saveLastActiveId(id);
 
@@ -370,7 +379,10 @@ function collectErrors(providers: readonly ProviderConfig[]): ProviderConfigErro
       providerErrors.model = i18n('provider.modelRequired', 'Enter a model ID.');
     }
     if ((key.trim() || provider.id.startsWith('new-')) && key.trim().length < 8) {
-      providerErrors.key = i18n('provider.keyTooShort', 'Enter an API key of at least 8 characters.');
+      providerErrors.key = i18n(
+        'provider.keyTooShort',
+        'Enter an API key of at least 8 characters.',
+      );
     }
     if (Object.keys(providerErrors).length) errors[provider.id] = providerErrors;
   });

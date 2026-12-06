@@ -37,12 +37,15 @@ test('evaluation errors are not retried and transport retries are bounded', asyn
 test('a stalled import reaches a terminal deadline without starting more attempts', async () => {
   let attempts = 0;
   let resolve;
-  const result = retryImport(() => {
-    attempts++;
-    return new Promise((done) => {
-      resolve = done;
-    });
-  }, { timeoutMs: 10 });
+  const result = retryImport(
+    () => {
+      attempts++;
+      return new Promise((done) => {
+        resolve = done;
+      });
+    },
+    { timeoutMs: 10 },
+  );
   await assert.rejects(result, ImportDeadlineError);
   resolve('late');
   await Promise.resolve();
@@ -52,13 +55,19 @@ test('a stalled import reaches a terminal deadline without starting more attempt
 test('a retry delay cannot start another import after the deadline', async () => {
   let attempts = 0;
   let finishWait;
-  const result = retryImport(async () => {
-    attempts++;
-    throw new TypeError('Failed to fetch dynamically imported module');
-  }, {
-    timeoutMs: 10,
-    wait: () => new Promise((resolve) => { finishWait = resolve; }),
-  });
+  const result = retryImport(
+    async () => {
+      attempts++;
+      throw new TypeError('Failed to fetch dynamically imported module');
+    },
+    {
+      timeoutMs: 10,
+      wait: () =>
+        new Promise((resolve) => {
+          finishWait = resolve;
+        }),
+    },
+  );
   await assert.rejects(result, ImportDeadlineError);
   finishWait();
   await Promise.resolve();

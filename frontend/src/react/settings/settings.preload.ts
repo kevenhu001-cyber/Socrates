@@ -7,10 +7,12 @@ export function loadSettingsPage(): Promise<typeof import('./SettingsPage')> {
   if (!settingsPageImport) {
     // Navigation owns the retry sequence. A prefetch is a single bounded
     // attempt so a stalled module promise does not poison every future visit.
-    settingsPageImport = retryImport(() => import('./SettingsPage'), { maxAttempts: 1 }).catch((error: unknown) => {
-      settingsPageImport = null;
-      throw error;
-    });
+    settingsPageImport = retryImport(() => import('./SettingsPage'), { maxAttempts: 1 }).catch(
+      (error: unknown) => {
+        settingsPageImport = null;
+        throw error;
+      },
+    );
   }
   return settingsPageImport;
 }
@@ -20,7 +22,12 @@ export function preloadSettingsPage(): void {
   void loadSettingsPage().catch((error: unknown) => {
     reportEmptyCatch(error, 'empty catch: react/settings/settings.preload.ts:preload-page');
   });
-  void retryImport(() => import('./GeneralSettingsPane'), { maxAttempts: 1 }).catch((error: unknown) => {
-    reportEmptyCatch(error, 'empty catch: react/settings/settings.preload.ts:preload-general-pane');
-  });
+  void retryImport(() => import('./GeneralSettingsPane'), { maxAttempts: 1 }).catch(
+    (error: unknown) => {
+      reportEmptyCatch(
+        error,
+        'empty catch: react/settings/settings.preload.ts:preload-general-pane',
+      );
+    },
+  );
 }

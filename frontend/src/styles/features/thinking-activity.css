@@ -243,7 +243,8 @@
     opacity: 1;
     transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
   }
-  .rn-turn-activity :is(.activity-inline-body, .tool-run-disclosure)[aria-hidden='true']
+  .rn-turn-activity
+    :is(.activity-inline-body, .tool-run-disclosure)[aria-hidden='true']
     > .ui-collapse-inner {
     opacity: 0;
     transition-duration: var(--ui-duration-micro);

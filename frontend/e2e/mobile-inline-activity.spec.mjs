@@ -6,18 +6,29 @@ test('one archived search reveals real sources with one disclosure', async ({ pa
     viewport: { width: 390, height: 844 },
     messages: [
       {
-        clientId: 'single-search-answer', role: 'assistant', rawText: 'The answer remains in the transcript.',
+        clientId: 'single-search-answer',
+        role: 'assistant',
+        rawText: 'The answer remains in the transcript.',
         _activity: { type: 'public_reasoning_summary', text: 'Checked the public findings.' },
-        toolCalls: [{
-          id: 'single-search', name: 'web_search', status: 'completed', textOffset: 0,
-          output: 'INTERNAL_DIAGNOSTIC_DO_NOT_RENDER',
-          results: [
-            { title: 'First finding', url: 'https://example.com/one', snippet: 'A useful summary.' },
-            { title: 'Second finding', url: 'https://example.net/two' },
-            { title: 'Duplicate domain', url: 'https://example.com/duplicate' },
-            { title: 'Invalid source', url: 'javascript:void(0)' },
-          ],
-        }],
+        toolCalls: [
+          {
+            id: 'single-search',
+            name: 'web_search',
+            status: 'completed',
+            textOffset: 0,
+            output: 'INTERNAL_DIAGNOSTIC_DO_NOT_RENDER',
+            results: [
+              {
+                title: 'First finding',
+                url: 'https://example.com/one',
+                snippet: 'A useful summary.',
+              },
+              { title: 'Second finding', url: 'https://example.net/two' },
+              { title: 'Duplicate domain', url: 'https://example.com/duplicate' },
+              { title: 'Invalid source', url: 'javascript:void(0)' },
+            ],
+          },
+        ],
       },
     ],
   });
@@ -35,7 +46,10 @@ test('one archived search reveals real sources with one disclosure', async ({ pa
   await trigger.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(details.getByTestId('tool-row-single-search')).toHaveCount(0);
-  await expect(details.getByRole('link', { name: /First finding.*example.com/ })).toHaveAttribute('href', 'https://example.com/one');
+  await expect(details.getByRole('link', { name: /First finding.*example.com/ })).toHaveAttribute(
+    'href',
+    'https://example.com/one',
+  );
   await expect(details.getByRole('link', { name: /Second finding.*example.net/ })).toBeVisible();
   await expect(details.getByTestId('tool-source')).toHaveCount(2);
   await expect(details.getByText('A useful summary.')).toBeVisible();

@@ -7,8 +7,7 @@ const LESSON = 'A derivative describes the instantaneous rate of change.';
 const EXPLAIN_REQUEST =
   "Please explain this concept, taking into account what we've already discussed.";
 const EXPLANATION = 'A focused explanation of the derivative.';
-const COMPLETION_ENDPOINT =
-  /\/api\/(?:v2\/)?(?:minimax\/v1\/chat\/completions|chat)(?:\?|$)/;
+const COMPLETION_ENDPOINT = /\/api\/(?:v2\/)?(?:minimax\/v1\/chat\/completions|chat)(?:\?|$)/;
 
 async function setupTutor(page, { failDiagnostic = false, failCurriculum = false } = {}) {
   const streams = [];

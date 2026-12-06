@@ -39,7 +39,12 @@ interface ModelPickerPanelProps {
   onPickModel: (id: string) => void;
 }
 
-export function ModelPickerPanel({ providers, activeId, onPickModel, compact = false }: ModelPickerPanelProps) {
+export function ModelPickerPanel({
+  providers,
+  activeId,
+  onPickModel,
+  compact = false,
+}: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
@@ -298,7 +303,9 @@ export function PreferencePanel({
             }}
           />
           {quickEffort ? null : (
-            <p id={hintId} className="chat-config-detail-hint">{effortHint(effort)}</p>
+            <p id={hintId} className="chat-config-detail-hint">
+              {effortHint(effort)}
+            </p>
           )}
         </div>
       ) : (

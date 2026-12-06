@@ -25,7 +25,7 @@ const sql = [
   );
   ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated, service_role, PUBLIC;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated, service_role, PUBLIC;`,
-  ...migrations.flatMap(migration => [
+  ...migrations.flatMap((migration) => [
     ...migration.sql,
     `INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('${migration.hash}', ${migration.folderMillis});`,
   ]),

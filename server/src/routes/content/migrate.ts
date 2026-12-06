@@ -24,7 +24,10 @@ router.post('/', async (req, res, next) => {
       typeof localApi?.key === 'string' && localApi.key
         ? resolveUserProviderPreset(localApi)
         : null;
-    if (preset && (await countSupportedApiKeys(req.userId!, db)) >= getApiKeyLimit(req.user?.tier)) {
+    if (
+      preset &&
+      (await countSupportedApiKeys(req.userId!, db)) >= getApiKeyLimit(req.user?.tier)
+    ) {
       throw new Forbidden('FORBIDDEN', 'API key limit reached for your plan.');
     }
 

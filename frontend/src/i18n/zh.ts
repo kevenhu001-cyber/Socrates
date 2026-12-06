@@ -904,7 +904,8 @@ export const zh = {
   'library.preview.artifactSource': '已创建条目的源内容',
   'docPreview.loading': '正在加载预览…',
   'docPreview.loadFailed': '无法加载此文件的预览。',
-  'docPreview.cloudStorageUnavailable': '此部署未启用文件存储，无法读取原文件。请到启用了文件存储的服务打开资料库。',
+  'docPreview.cloudStorageUnavailable':
+    '此部署未启用文件存储，无法读取原文件。请到启用了文件存储的服务打开资料库。',
   'docPreview.textFallback': '暂时无法渲染原版式，下面显示提取出的文字。',
   'docPreview.unsupported': '暂不支持预览此文件类型，可下载原文件查看。',
   'docPreview.pdfPassword': '此 PDF 已加密，无法在此预览。',

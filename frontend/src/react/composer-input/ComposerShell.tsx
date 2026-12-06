@@ -268,7 +268,11 @@ function useComposerEffortControl(quickEntry: boolean) {
       : model,
     expanded,
     onPress: () =>
-      openChatConfiguration(anchor('effortTrigger'), openEffortFirst ? 'effort' : 'main', quickEntry),
+      openChatConfiguration(
+        anchor('effortTrigger'),
+        openEffortFirst ? 'effort' : 'main',
+        quickEntry,
+      ),
   };
 }
 

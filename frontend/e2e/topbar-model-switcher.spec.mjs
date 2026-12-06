@@ -170,10 +170,15 @@ test('phone model menu stays above the composer after a viewport resize', async 
     await expect
       .poll(async () => {
         const [a, b, anchor] = await Promise.all([
-          composer.boundingBox(), pop.boundingBox(), trigger.boundingBox(),
+          composer.boundingBox(),
+          pop.boundingBox(),
+          trigger.boundingBox(),
         ]);
         if (!a || !b || !anchor) return false;
-        const expectedLeft = Math.max(12, Math.min(anchor.x + anchor.width - b.width, 378 - b.width));
+        const expectedLeft = Math.max(
+          12,
+          Math.min(anchor.x + anchor.width - b.width, 378 - b.width),
+        );
         return (
           b.y >= 0 &&
           Math.abs(b.x - expectedLeft) <= 1 &&

@@ -320,7 +320,9 @@ test('code execution streams live output into its row without thinking overlap',
      verb stays put and the stdout chunk shows up as live output instead. */
   await page.evaluate(() => window.__sendCodeProgress());
   await expect(toolRowButton(bubble, 'live-code')).not.toHaveAttribute('aria-expanded', /.+/);
-  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"])').locator(TURN.detail)).toHaveCount(0);
+  await expect(
+    page.locator('.activity-inline-body:not([aria-hidden="true"])').locator(TURN.detail),
+  ).toHaveCount(0);
   await page.evaluate(() => window.__finishCodeStream());
   await expect(row).toHaveAttribute('data-state', 'done');
   await expect(row.locator(TURN.spinner)).toHaveCount(0);

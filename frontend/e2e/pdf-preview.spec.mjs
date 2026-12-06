@@ -75,14 +75,27 @@ test('sent PDF renders with a JavaScript worker under the production CSP', async
     .toBe(true);
 });
 
-test('mobile Library PDF clears the placeholder and repaints at the latest zoom', async ({ page }) => {
+test('mobile Library PDF clears the placeholder and repaints at the latest zoom', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockAuthedApp(page);
   await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
-    route.fulfill({ json: { files: [{
-      id: 'pdf-preview-fixture', name: 'preview.pdf', mimeType: 'application/pdf',
-      kind: 'document', size: 500, uploadedAt: '2026-12-05T08:00:00Z',
-    }], hasMore: false } }),
+    route.fulfill({
+      json: {
+        files: [
+          {
+            id: 'pdf-preview-fixture',
+            name: 'preview.pdf',
+            mimeType: 'application/pdf',
+            kind: 'document',
+            size: 500,
+            uploadedAt: '2026-12-05T08:00:00Z',
+          },
+        ],
+        hasMore: false,
+      },
+    }),
   );
   await page.route('**/api/v2/files/pdf-preview-fixture/raw?inline=1', (route) =>
     route.fulfill({ contentType: 'application/pdf', body: pdfFixture() }),
@@ -102,8 +115,10 @@ test('mobile Library PDF clears the placeholder and repaints at the latest zoom'
   await zoom.click();
   await dialog.getByRole('button', { name: 'Zoom out' }).click();
   await expect(dialog.locator('.doc-preview-toolbar-zoom')).toHaveText('125%');
-  await expect.poll(() => canvas.evaluate((element) => element.width)).toBeGreaterThan(before * 1.20);
-  await expect.poll(() => canvas.evaluate((element) => element.width)).toBeLessThan(before * 1.30);
+  await expect
+    .poll(() => canvas.evaluate((element) => element.width))
+    .toBeGreaterThan(before * 1.2);
+  await expect.poll(() => canvas.evaluate((element) => element.width)).toBeLessThan(before * 1.3);
   expect(await pdf.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(25);
   await expect(canvas).toHaveCount(1);
   await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
@@ -139,17 +154,32 @@ const DOCX_FIXTURE =
   'LnJlbHNQSwECFAMUAAAACADdkIZdTtqIkJ4AAADYAAAADwAAAAAAAAAAAAAAgAHDAgAAd29yZC9zdHlsZXMueG1sUEsBAhQDFAAAAAgA' +
   '3ZCGXQH8vXFOAQAA+QEAABEAAAAAAAAAAAAAAIABjgMAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAAFAAUAQAEAAAsFAAAAAA==';
 
-test('Library Word preview renders headings, Chinese text and table from real DOCX bytes', async ({ page }) => {
+test('Library Word preview renders headings, Chinese text and table from real DOCX bytes', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'none' });
   let releaseFile;
-  const pendingFile = new Promise((resolve) => { releaseFile = resolve; });
+  const pendingFile = new Promise((resolve) => {
+    releaseFile = resolve;
+  });
   await mockAuthedApp(page);
   await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
-    route.fulfill({ json: { files: [{
-      id: 'word-preview-fixture', name: '课堂笔记.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      kind: 'document', size: 1800, uploadedAt: '2026-12-05T08:00:00Z',
-    }], hasMore: false } }),
+    route.fulfill({
+      json: {
+        files: [
+          {
+            id: 'word-preview-fixture',
+            name: '课堂笔记.docx',
+            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            kind: 'document',
+            size: 1800,
+            uploadedAt: '2026-12-05T08:00:00Z',
+          },
+        ],
+        hasMore: false,
+      },
+    }),
   );
   await page.route('**/api/v2/files/word-preview-fixture/raw?inline=1', async (route) => {
     await pendingFile;
@@ -171,14 +201,24 @@ test('Library Word preview renders headings, Chinese text and table from real DO
     await expect(skeleton).toBeVisible();
     await expect(bar).toHaveCSS('animation-name', 'ui-shimmer-sweep');
     await expect(dialog.locator('.doc-preview-stage')).toHaveAttribute('aria-busy', 'true');
-    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(false);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running')),
+      )
+      .toBe(false);
     paperTop = (await skeleton.locator('.doc-preview-skeleton-paper').boundingBox()).y;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(bar).toHaveCSS('animation-name', 'none');
-    await expect.poll(() => skeleton.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))).toBeLessThan(0.001);
+    await expect
+      .poll(() => skeleton.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration)))
+      .toBeLessThan(0.001);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(skeleton).toHaveCSS('transition-duration', '0s');
-    await expect.poll(() => dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(false);
+    await expect
+      .poll(() =>
+        dialog.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running')),
+      )
+      .toBe(false);
   } finally {
     releaseFile();
   }
@@ -191,11 +231,14 @@ test('Library Word preview renders headings, Chinese text and table from real DO
   await expect(skeleton).toBeHidden();
   expect((await body.boundingBox()).y).toBeCloseTo(paperTop, 0);
   await expect(dialog.locator('.doc-preview-status')).toHaveCount(0);
-  await expect(dialog.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/word-preview-fixture/raw');
+  await expect(dialog.locator('.detail-download')).toHaveAttribute(
+    'href',
+    '/api/v2/files/word-preview-fixture/raw',
+  );
 });
 
-
-const JPX_PIXELS = '/0//UQAvAAAAAAAMAAAADAAAAAAAAAAAAAAADAAAAAwAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEAAwQEAAH/XAANQEBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAB1AAH/k9+AMAI4+lIKT8+0FAjwXAMXz7QUDfXYSF/H2gYAAai/x9oGAAj9U8D5AQABt8faDAAQMKjIxhrH2gwADy31qGs/wPkCABAw/rvH2g4AHPhIEuJ1X8faDgAcTFuG9oigwPkCABz4X7//2Q==';
+const JPX_PIXELS =
+  '/0//UQAvAAAAAAAMAAAADAAAAAAAAAAAAAAADAAAAAwAAAAAAAAAAAADBwEBBwEBBwEB/1IADAAAAAEAAwQEAAH/XAANQEBISFBISFBISFD/ZAAlAAFDcmVhdGVkIGJ5IE9wZW5KUEVHIHZlcnNpb24gMi41LjT/kAAKAAAAAAB1AAH/k9+AMAI4+lIKT8+0FAjwXAMXz7QUDfXYSF/H2gYAAai/x9oGAAj9U8D5AQABt8faDAAQMKjIxhrH2gwADy31qGs/wPkCABAw/rvH2g4AHPhIEuJ1X8faDgAcTFuG9oigwPkCABz4X7//2Q==';
 
 function imagePdfFixture() {
   const image = Buffer.from(JPX_PIXELS, 'base64');
@@ -214,8 +257,11 @@ function imagePdfFixture() {
     body += `${index + 1} 0 obj\n${object}\nendobj\n`;
   });
   const start = body.length;
-  body += `xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1)
-    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}` +
+  body +=
+    `xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets
+      .slice(1)
+      .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+      .join('')}` +
     `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
   return Buffer.from(body, 'latin1');
 }
@@ -224,10 +270,20 @@ async function openSampleFromLibrary(page, name, raw, content) {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockAuthedApp(page);
   await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
-    route.fulfill({ json: { files: [{
-      id: 'sample-preview', name, kind: 'document', size: 1800,
-      uploadedAt: '2026-12-05T08:00:00Z',
-    }], hasMore: false } }),
+    route.fulfill({
+      json: {
+        files: [
+          {
+            id: 'sample-preview',
+            name,
+            kind: 'document',
+            size: 1800,
+            uploadedAt: '2026-12-05T08:00:00Z',
+          },
+        ],
+        hasMore: false,
+      },
+    }),
   );
   await page.route('**/api/v2/files/sample-preview/raw?inline=1', raw);
   if (content) await page.route('**/api/v2/files/sample-preview/content*', content);
@@ -237,33 +293,57 @@ async function openSampleFromLibrary(page, name, raw, content) {
   return page.locator('.detail-surface');
 }
 
-test('a real JPEG2000 page paints its embedded image using bundled PDF decoders', async ({ page }) => {
+test('a real JPEG2000 page paints its embedded image using bundled PDF decoders', async ({
+  page,
+}) => {
   const drawer = await openSampleFromLibrary(page, 'color-scan.pdf', (route) =>
-    route.fulfill({ contentType: 'application/pdf', body: imagePdfFixture() }));
+    route.fulfill({ contentType: 'application/pdf', body: imagePdfFixture() }),
+  );
   const canvas = drawer.locator('.doc-preview-page-canvas');
   await expect(canvas).toBeVisible();
-  expect(await canvas.evaluate((el) => {
-    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height);
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i] >= 205 && data[i + 1] < 80 && data[i + 2] < 110) return true;
-    }
-    return false;
-  })).toBe(true);
+  expect(
+    await canvas.evaluate((el) => {
+      const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] >= 205 && data[i + 1] < 80 && data[i + 2] < 110) return true;
+      }
+      return false;
+    }),
+  ).toBe(true);
 });
 
-test('Word shows labelled extracted text when original layout cannot be rendered', async ({ page }) => {
-  const drawer = await openSampleFromLibrary(page, 'damaged-layout.docx',
-    (route) => route.fulfill({ contentType: 'application/octet-stream', body: 'Not a ZIP container' }),
-    (route) => route.fulfill({ json: { ok: true, text: 'Recovered from Word on the server.', truncated: false } }),
+test('Word shows labelled extracted text when original layout cannot be rendered', async ({
+  page,
+}) => {
+  const drawer = await openSampleFromLibrary(
+    page,
+    'damaged-layout.docx',
+    (route) =>
+      route.fulfill({ contentType: 'application/octet-stream', body: 'Not a ZIP container' }),
+    (route) =>
+      route.fulfill({
+        json: { ok: true, text: 'Recovered from Word on the server.', truncated: false },
+      }),
   );
   await expect(drawer.getByRole('status')).toHaveText(/Showing extracted text instead/);
-  await expect(drawer.locator('.doc-preview-text')).toHaveText('Recovered from Word on the server.');
+  await expect(drawer.locator('.doc-preview-text')).toHaveText(
+    'Recovered from Word on the server.',
+  );
 });
 
 test('cloud storage unavailability is not mislabeled as a renderer error', async ({ page }) => {
   const drawer = await openSampleFromLibrary(page, 'cloud-file.pdf', (route) =>
-    route.fulfill({ status: 501, json: { code: 'CLOUD_FEATURE_UNAVAILABLE', message: 'Cloud file storage is not enabled yet.' } }));
-  await expect(drawer.getByRole('alert')).toContainText('This deployment cannot access the original file.');
+    route.fulfill({
+      status: 501,
+      json: {
+        code: 'CLOUD_FEATURE_UNAVAILABLE',
+        message: 'Cloud file storage is not enabled yet.',
+      },
+    }),
+  );
+  await expect(drawer.getByRole('alert')).toContainText(
+    'This deployment cannot access the original file.',
+  );
   await expect(drawer.getByRole('button', { name: 'Retry' })).toHaveCount(0);
   await expect(drawer.locator('canvas')).toHaveCount(0);
 });

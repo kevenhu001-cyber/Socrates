@@ -666,9 +666,7 @@ test('plugin detail preserves directory query and themed SVG tiles', async ({ pa
     const tileRect = tile.getBoundingClientRect();
     const pathRect = pathNode.getBoundingClientRect();
     return {
-      dx: Math.abs(
-        pathRect.left + pathRect.width / 2 - (tileRect.left + tileRect.width / 2),
-      ),
+      dx: Math.abs(pathRect.left + pathRect.width / 2 - (tileRect.left + tileRect.width / 2)),
       dy: Math.abs(pathRect.top + pathRect.height / 2 - (tileRect.top + tileRect.height / 2)),
       inside:
         pathRect.left >= tileRect.left - 0.5 &&
@@ -758,7 +756,10 @@ test('empty connections directory offers a route back to public apps', async ({ 
   await expect(empty).toHaveCount(0);
 });
 
-for (const [theme, width] of [['light', 320], ['dark', 390]]) {
+for (const [theme, width] of [
+  ['light', 320],
+  ['dark', 390],
+]) {
   test(`mobile plugin search preserves scope and focus in ${theme} mode`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.addInitScript((value) => localStorage.setItem('socrates-theme', value), theme);
@@ -805,7 +806,9 @@ test('personal plugin list shows pending and expired status and uses the matchin
       id: 'oc_amap',
       name: 'Amap Maps',
       authType: 'api_key',
-      credentialInput: { fields: [{ key: 'apiKey', label: 'API Key', type: 'password', required: true }] },
+      credentialInput: {
+        fields: [{ key: 'apiKey', label: 'API Key', type: 'password', required: true }],
+      },
       connection: { status: 'failed' },
     },
     { id: 'figma', name: 'Figma', authType: 'oauth', connection: { status: 'disconnected' } },
@@ -835,8 +838,9 @@ test('personal plugin list shows pending and expired status and uses the matchin
   const rect = await reconnect.boundingBox();
   expect(rect.width).toBeGreaterThanOrEqual(44);
   expect(rect.height).toBeGreaterThanOrEqual(44);
-  expect(await row('notion').evaluate((node) => node.scrollWidth - node.clientWidth))
-    .toBeLessThanOrEqual(1);
+  expect(
+    await row('notion').evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(1);
   await reconnect.click();
   await expect.poll(() => connectedId).toBe('notion');
   await expect(row('notion').getByText('Connected', { exact: true })).toBeVisible();

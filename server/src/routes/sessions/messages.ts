@@ -168,15 +168,17 @@ router.patch('/:id', writeLimiter, async (req, res, next) => {
        * long conversation paid O(n) database latency for O(1) work. The
        * `(createdAt, id)` tuple matches the old ORDER BY exactly, including
        * the tie-break for messages stored in the same millisecond. */
-      await db.delete(messages).where(
-        and(
-          eq(messages.sessionId, msg.sessionId),
-          or(
-            gt(messages.createdAt, msg.createdAt),
-            and(eq(messages.createdAt, msg.createdAt), gt(messages.id, msg.id)),
+      await db
+        .delete(messages)
+        .where(
+          and(
+            eq(messages.sessionId, msg.sessionId),
+            or(
+              gt(messages.createdAt, msg.createdAt),
+              and(eq(messages.createdAt, msg.createdAt), gt(messages.id, msg.id)),
+            ),
           ),
-        ),
-      );
+        );
     }
 
     return res.json({ ok: true });

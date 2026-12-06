@@ -324,9 +324,7 @@ test('a transient plugin dependency failure recovers without reloading or losing
   const graph = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../dist/.vite/entry-graph.json'), 'utf8'),
   );
-  const dependency = graph.modules.find(
-    (entry) => entry.id === 'src/react/ui/v3/checkbox.tsx',
-  );
+  const dependency = graph.modules.find((entry) => entry.id === 'src/react/ui/v3/checkbox.tsx');
   expect(dependency).toBeDefined();
   expect(graph.chunks.find((chunk) => chunk.file === dependency.chunk).eager).toBe(false);
 

@@ -160,7 +160,8 @@ function createLayoutController(
         callbacks.onReady();
       }
     } catch (error) {
-      if (destroyed || key !== scaleKey() || error instanceof pdfjs.RenderingCancelledException) return;
+      if (destroyed || key !== scaleKey() || error instanceof pdfjs.RenderingCancelledException)
+        return;
       callbacks.onError('load');
     } finally {
       if (slot.pending === pending) slot.pending = null;

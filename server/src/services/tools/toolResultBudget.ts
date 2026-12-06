@@ -95,10 +95,7 @@ export function createToolResultArchive() {
         Number.isFinite(configured) && configured >= 512
           ? Math.min(12000, Math.floor(configured))
           : 2500;
-      const budget =
-        toolName === 'code_interpreter' || opts.failed
-          ? Math.max(base, 4000)
-          : base;
+      const budget = toolName === 'code_interpreter' || opts.failed ? Math.max(base, 4000) : base;
       if (estimateContextTokens(raw) <= budget) return raw;
       // Fail open to the existing transport cap if the exact result cannot
       // be archived. Never advertise an unavailable continuation.

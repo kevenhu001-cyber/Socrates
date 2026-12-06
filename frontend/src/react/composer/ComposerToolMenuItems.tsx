@@ -51,13 +51,12 @@ function MoreTools({ onMore, phone = false }: { onMore: () => void; phone?: bool
   );
 }
 
-function ToolsGroup({
-  label,
-  children,
-}: Readonly<{ label: string; children: ReactNode }>) {
+function ToolsGroup({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <div className="composer-tools-group" role="group" aria-label={label}>
-      <div className="composer-tools-section-label" aria-hidden="true">{label}</div>
+      <div className="composer-tools-section-label" aria-hidden="true">
+        {label}
+      </div>
       {children}
     </div>
   );
@@ -112,7 +111,10 @@ function MobileToolsMenu({
             action="projectChat"
             iconName="folder"
             title={i18n('composer.tools.projectChat', 'Chat in a project')}
-            subtitle={i18n('composer.tools.projectChat.desc', 'Choose where to start the conversation')}
+            subtitle={i18n(
+              'composer.tools.projectChat.desc',
+              'Choose where to start the conversation',
+            )}
             onPick={onPick}
           />
           {mobileTool('deepResearch')}
@@ -136,7 +138,10 @@ function MobileToolsMenu({
           action="managePlugins"
           iconName="plug"
           title={i18n('composer.tools.plugins', 'Plugins')}
-          subtitle={i18n('composer.tools.plugins.desc', 'Connect apps and databases to take action')}
+          subtitle={i18n(
+            'composer.tools.plugins.desc',
+            'Connect apps and databases to take action',
+          )}
           onPick={onPick}
         />
         <ComposerPluginItems isOpen={isOpen} mode={mode} onPick={onPick} />

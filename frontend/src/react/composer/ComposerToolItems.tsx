@@ -83,8 +83,7 @@ export function MobileToolRow({
       {subtitle ? <span className="composer-tools-row-subtitle">{subtitle}</span> : null}
       {active ? (
         <Icon name="check" className="composer-tools-check composer-tools-active-check" />
-      ) : action === 'managePlugins' ||
-        action === 'skills' ? (
+      ) : action === 'managePlugins' || action === 'skills' ? (
         <Icon name="chevronRight" size={16} className="composer-tools-row-arrow" />
       ) : null}
     </Button>

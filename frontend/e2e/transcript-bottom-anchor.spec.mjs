@@ -81,9 +81,9 @@ for (const mobile of [false, true]) {
     expect(overflowing.scrollHeight).toBeGreaterThan(overflowing.clientHeight);
     // The anchor margin must collapse. The normal header-safe padding on
     // mobile and the optional first timestamp are not empty anchor space.
-    const topPadding = await page.locator('#msgList').evaluate(
-      (node) => parseFloat(getComputedStyle(node).paddingTop),
-    );
+    const topPadding = await page
+      .locator('#msgList')
+      .evaluate((node) => parseFloat(getComputedStyle(node).paddingTop));
     expect(await firstLineOffset(page)).toBeCloseTo(topPadding, 0);
     const list = page.locator('#msgList');
     await list.hover();

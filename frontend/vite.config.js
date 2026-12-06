@@ -133,7 +133,9 @@ function createPdfjsRuntimeAssetsPlugin() {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const [pathOnly] = (req.url || '').split('?');
-        const match = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.[\w]+)$/.exec(pathOnly);
+        const match = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.[\w]+)$/.exec(
+          pathOnly,
+        );
         if (!match) return next();
         const [, directory, name] = match;
         try {
@@ -150,9 +152,13 @@ function createPdfjsRuntimeAssetsPlugin() {
     },
     closeBundle() {
       for (const directory of assetDirs) {
-        cpSync(join(packageDir, directory), join(process.cwd(), 'dist', 'assets', 'pdfjs', directory), {
-          recursive: true,
-        });
+        cpSync(
+          join(packageDir, directory),
+          join(process.cwd(), 'dist', 'assets', 'pdfjs', directory),
+          {
+            recursive: true,
+          },
+        );
       }
     },
   };

@@ -437,7 +437,9 @@ describe('streamChatCompletion: reasoning_content', () => {
       { ...BASE_OPTS },
       (text) => events.push(['answer', text]),
       () => events.push(['done']),
-      (error) => { throw error; },
+      (error) => {
+        throw error;
+      },
       undefined,
       undefined,
       undefined,

@@ -30,12 +30,18 @@ const FILES = [
 async function openNav(page, id) {
   if (await page.evaluate(() => innerWidth <= 768)) {
     if (await page.locator('#sidebar').evaluate((node) => node.classList.contains('collapsed'))) {
-      await page.locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible').first().click();
+      await page
+        .locator('#sidebarOpenBtn:visible, .ui-page-sidebar-toggle:visible')
+        .first()
+        .click();
       await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
     }
     if (id === 'navPlugins') {
       await page.locator('#navMore').click();
-      await page.locator('#moreNavPopover').getByRole('menuitem', { name: '插件', exact: true }).click();
+      await page
+        .locator('#moreNavPopover')
+        .getByRole('menuitem', { name: '插件', exact: true })
+        .click();
     } else {
       await page.locator(`#${id}`).click();
     }
@@ -193,7 +199,9 @@ for (const mode of ['dark', 'light']) {
     const appearance = settings.getByRole('button', { name: '主题', exact: true });
     const nextMode = mode === 'light' ? 'dark' : 'light';
     await appearance.click();
-    await page.getByRole('option', { name: nextMode === 'light' ? '浅色' : '深色', exact: true }).click();
+    await page
+      .getByRole('option', { name: nextMode === 'light' ? '浅色' : '深色', exact: true })
+      .click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', nextMode);
     await page.emulateMedia({ colorScheme: mode });
     await appearance.click();

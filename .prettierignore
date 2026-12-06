@@ -24,6 +24,14 @@ frontend/src/styles/foundations/tokens.generated.css
 frontend/src/styles/foundations/fonts-cjk.css
 server/src/generated
 
+# Migrations and their metadata are generated once and then append-only:
+# `server/drizzle/meta/*.json` is drizzle-kit output that `check-drizzle-drift`
+# compares against the schema, and a `.sql` migration's bytes are history.
+server/drizzle
+
+# Local agent-tool scratch (gitignored, never part of the build)
+.amp
+
 # Non-code surfaces with their own conventions
 docs
 ops

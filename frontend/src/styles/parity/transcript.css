@@ -1493,14 +1493,17 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     margin-block: var(--ui-space-lg) var(--ui-space-xs);
   }
 
-  .app-shell .msg-list .msg-body .tool-run-prose
-    > :is(h2, h3) + :is(ul, ol) {
+  .app-shell .msg-list .msg-body .tool-run-prose > :is(h2, h3) + :is(ul, ol) {
     margin-block-start: 0;
   }
 
-  .app-shell .msg-list .msg-body .tool-run-prose
+  .app-shell
+    .msg-list
+    .msg-body
+    .tool-run-prose
     > .ds-table-wrap:not(.visualization-table-wrap, .intui-table-wrap, .iui-table-wrap)
-    > table.ds-table :is(th, td) {
+    > table.ds-table
+    :is(th, td) {
     min-width: 7ch;
     padding-block: var(--ui-space-sm);
     padding-inline-end: var(--ui-space-sm);

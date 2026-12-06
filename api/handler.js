@@ -15,7 +15,12 @@ function initializationDiagnostic(error, phase) {
   const frames = String(error?.stack || '')
     .split('\n')
     .slice(1, 6)
-    .map((line) => line.match(/(?:server\/dist|server\/node_modules|node_modules|api)\/[A-Za-z0-9_@./-]+:\d+:\d+/)?.[0])
+    .map(
+      (line) =>
+        line.match(
+          /(?:server\/dist|server\/node_modules|node_modules|api)\/[A-Za-z0-9_@./-]+:\d+:\d+/,
+        )?.[0],
+    )
     .filter(Boolean);
   return { phase, code, missingPackage: missing, frames, node: process.version };
 }

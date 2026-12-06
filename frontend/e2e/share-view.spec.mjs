@@ -302,7 +302,9 @@ test('late compatibility mounting preserves the read-only shared transcript', as
   const turn = page.locator('#msgList .msg.assistant').last();
   await expect(turn.getByTestId('turn-activity-toggle')).toHaveCount(1);
   await turn.getByTestId('turn-activity-toggle').click();
-  await expect(page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row')).toHaveCount(2);
+  await expect(
+    page.locator('.activity-inline-body:not([aria-hidden="true"]) .rn-tool-row'),
+  ).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(page.locator('#msgList .msg')).toHaveCount(3);
   await expect(page.locator('#composerRoot')).toBeHidden();

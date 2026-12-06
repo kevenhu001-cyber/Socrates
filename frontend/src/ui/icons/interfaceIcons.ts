@@ -28,16 +28,27 @@ const GLYPHS = {
   composerImageArtwork: [
     [
       'rect',
-      { x: 2, y: 2, width: 20, height: 20, rx: 5, fill: 'var(--ui-composer-tool-image-sky, currentColor)', stroke: 'none' },
+      {
+        x: 2,
+        y: 2,
+        width: 20,
+        height: 20,
+        rx: 5,
+        fill: 'var(--ui-composer-tool-image-sky, currentColor)',
+        stroke: 'none',
+      },
     ],
     [
       'circle',
       { cx: 16, cy: 8, r: 2.1, fill: 'var(--ui-composer-tool-image-sun, Canvas)', stroke: 'none' },
     ],
-    path('M3 16.5 7.8 11a1.4 1.4 0 0 1 2.1 0l3.7 4.4 2.1-2.1a1.4 1.4 0 0 1 2 0L21 17v.5a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5Z', {
-      fill: 'var(--ui-composer-tool-image-ground, Canvas)',
-      stroke: 'none',
-    }),
+    path(
+      'M3 16.5 7.8 11a1.4 1.4 0 0 1 2.1 0l3.7 4.4 2.1-2.1a1.4 1.4 0 0 1 2 0L21 17v.5a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5Z',
+      {
+        fill: 'var(--ui-composer-tool-image-ground, Canvas)',
+        stroke: 'none',
+      },
+    ),
   ],
   // Socrates chrome: optical 24px grid, open counters and a consistent light
   // stroke. Brand marks and licensed SDK artwork retain their own geometry.

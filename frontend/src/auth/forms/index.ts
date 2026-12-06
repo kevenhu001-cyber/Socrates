@@ -10,11 +10,7 @@ import {
   type AuthRoot,
 } from '../shell.ts';
 import { adoptAuthenticatedUser } from './sessionAdoption.ts';
-import {
-  markAuthSuccess,
-  setCurrentUser,
-  getCurrentUser,
-} from '../../auth/sessionIdentity.ts';
+import { markAuthSuccess, setCurrentUser, getCurrentUser } from '../../auth/sessionIdentity.ts';
 
 /** The user record these flows carry between login, /me, and the window. */
 interface AuthUser {

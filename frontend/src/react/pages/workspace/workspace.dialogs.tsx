@@ -152,9 +152,11 @@ function libraryFilePreviewBody(
       : genericMime && /\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(name)
         ? 'image'
         : null;
-  return kind
-    ? <LibraryMediaPreview key={fileId} kind={kind} url={rawUrl} name={name} />
-    : <LibraryFilePreview key={fileId} fileId={fileId} />;
+  return kind ? (
+    <LibraryMediaPreview key={fileId} kind={kind} url={rawUrl} name={name} />
+  ) : (
+    <LibraryFilePreview key={fileId} fileId={fileId} />
+  );
 }
 
 function openLibraryArtifact(

@@ -40,6 +40,9 @@ export function findProviderPresetByUrl(url) {
   if (typeof url !== 'string') return undefined;
   // Do not accept browser-normalized authorities, escaped paths, redirects,
   // credentials, query parameters, or lookalike hosts. Only exact matches.
-  const normalized = url.trim().replace(/\/$/, '').replace(/\/chat\/completions$/, '');
+  const normalized = url
+    .trim()
+    .replace(/\/$/, '')
+    .replace(/\/chat\/completions$/, '');
   return byUrl.get(normalized);
 }

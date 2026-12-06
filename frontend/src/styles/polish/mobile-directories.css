@@ -90,7 +90,9 @@
   .app-shell .plugin-directory .plugin-directory-row .workspace-row-copy {
     gap: var(--ui-space-xxs);
   }
-  .app-shell .plugin-directory .plugin-directory-icon-action:not([data-connection-action='reconnect'])
+  .app-shell
+    .plugin-directory
+    .plugin-directory-icon-action:not([data-connection-action='reconnect'])
     .plugin-directory-action-label {
     display: none;
   }
@@ -122,7 +124,10 @@
     padding-inline: var(--ui-space-sm);
     background: var(--ui-bg-hover);
   }
-  .app-shell .plugin-directory .plugin-directory-icon-action[data-connection-action='reconnect'] svg {
+  .app-shell
+    .plugin-directory
+    .plugin-directory-icon-action[data-connection-action='reconnect']
+    svg {
     display: none;
   }
   .app-shell .plugin-directory-icon-action::before {

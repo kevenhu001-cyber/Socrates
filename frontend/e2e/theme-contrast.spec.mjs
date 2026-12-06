@@ -402,22 +402,26 @@ for (const mode of ['dark', 'light']) {
       .locator('#settingsPage .settings-general .settings-preference-fields')
       .first();
     await expect(section).toBeVisible();
-    const samples = await section.locator('[data-settings-row-copy] :is(label, span)').evaluateAll((labels) =>
-      labels.map((label) => {
-        // The group background can be color(srgb ...) and may have alpha.
-        const layers = [];
-        for (let node = label; node; node = node.parentElement) {
-          layers.push(getComputedStyle(node).backgroundColor);
-        }
-        return { layers, text: getComputedStyle(label).color };
-      }),
-    );
+    const samples = await section
+      .locator('[data-settings-row-copy] :is(label, span)')
+      .evaluateAll((labels) =>
+        labels.map((label) => {
+          // The group background can be color(srgb ...) and may have alpha.
+          const layers = [];
+          for (let node = label; node; node = node.parentElement) {
+            layers.push(getComputedStyle(node).backgroundColor);
+          }
+          return { layers, text: getComputedStyle(label).color };
+        }),
+      );
     expect(samples.length).toBeGreaterThan(0);
     for (const { layers, text } of samples) {
-      const background = layers.map(parseColor).reduceRight(
-        (base, layer) => over(layer, base),
-        { r: mode === 'light' ? 255 : 0, g: mode === 'light' ? 255 : 0, b: mode === 'light' ? 255 : 0, a: 1 },
-      );
+      const background = layers.map(parseColor).reduceRight((base, layer) => over(layer, base), {
+        r: mode === 'light' ? 255 : 0,
+        g: mode === 'light' ? 255 : 0,
+        b: mode === 'light' ? 255 : 0,
+        a: 1,
+      });
       expect(contrast(over(parseColor(text), background), background)).toBeGreaterThanOrEqual(4.5);
     }
     const surfaces = await page

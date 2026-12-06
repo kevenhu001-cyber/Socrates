@@ -503,7 +503,11 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   --plugin-status-dot: var(--ui-warning);
 }
 
-.app-shell .plugin-directory-card-status:is([data-connection-status='failed'], [data-connection-status='error']) {
+.app-shell
+  .plugin-directory-card-status:is(
+    [data-connection-status='failed'],
+    [data-connection-status='error']
+  ) {
   --plugin-status-dot: var(--ui-danger);
 }
 
