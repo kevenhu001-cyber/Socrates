@@ -25,8 +25,11 @@
  * edge.
  *
  * Fails on any strongly connected component that the baseline does not already
- * record, on a baseline cycle that gained a module, and on a self-import. The
- * baseline is a shrink-only ratchet: `--update` may drop a cycle, never add one.
+ * record, on a baseline cycle that gained a module, and on a self-import. A
+ * recorded cycle splitting into smaller cycles is accepted and counts as a
+ * shrink: every module was already inside one accepted SCC, so the change adds
+ * no module and caps the blast radius. The baseline is a shrink-only ratchet:
+ * `--update` may drop or split a cycle, never add a module.
  *
  * Usage:
  *   node scripts/check-import-cycles.mjs            # gate
@@ -243,10 +246,47 @@ const ACCEPTED_NOTE =
 
 const current = cycles.map((component) => signature(component)).sort((a, b) => b.length - a.length);
 
+const baseline = existsSync(BASELINE)
+  ? JSON.parse(readFileSync(BASELINE, 'utf8'))
+  : { accepted: [] };
+const acceptedEntries = (baseline.accepted || []).map((entry) => ({
+  modules: entry.modules,
+  members: new Set(entry.modules),
+}));
+const acceptedBySignature = new Map(
+  acceptedEntries.map((entry) => [entry.modules.join('\n'), entry]),
+);
+
+/* A current cycle is a shrink when every one of its modules already belonged
+ * to one accepted cycle. An SCC can legitimately split into smaller SCCs after
+ * an extraction; that caps the blast radius, adds no module, and is exactly the
+ * direction the ratchet wants. Treating the smaller pieces as "grown" because
+ * they no longer match the old signature would punish the fix. */
+const coveringAccepted = (modules) =>
+  acceptedEntries.find((entry) => modules.every((file) => entry.members.has(file)));
+
 if (UPDATE) {
+  const ungrounded = current.filter(
+    (modules) => !acceptedBySignature.has(modules.join('\n')) && !coveringAccepted(modules),
+  );
+  if (baseline.accepted && ungrounded.length) {
+    console.error('Refusing to raise the import-cycle baseline:\n');
+    for (const modules of ungrounded) {
+      const grown = acceptedEntries.find((entry) =>
+        modules.some((file) => entry.members.has(file)),
+      );
+      console.error(`  ${grown ? 'cycle gained modules' : 'new cycle'}:`);
+      for (const file of modules) {
+        console.error(`    ${grown?.members.has(file) ? ' ' : '+'} ${file}`);
+      }
+      console.error('');
+    }
+    console.error('Break the cycle instead — --update may only drop or split an accepted one.');
+    process.exit(1);
+  }
   const next = {
     accepted: current.map((modules) => ({ modules, note: ACCEPTED_NOTE })),
-    note: 'Cycles accepted when the guard was introduced on 2026-12-05. Shrink-only: --update may drop one, never add one.',
+    note: 'Cycles accepted when the guard was introduced on 2026-12-05. Shrink-only: --update may drop or split one, never add a module.',
     generatedBy: 'check-import-cycles.mjs --update',
   };
   writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`);
@@ -256,25 +296,19 @@ if (UPDATE) {
   process.exit(0);
 }
 
-const baseline = existsSync(BASELINE)
-  ? JSON.parse(readFileSync(BASELINE, 'utf8'))
-  : { accepted: [] };
-const accepted = new Map(
-  (baseline.accepted || []).map((entry) => [entry.modules.join('\n'), new Set(entry.modules)]),
-);
 const violations = [];
+const matched = new Set();
 
 for (const modules of current) {
-  const exact = accepted.get(modules.join('\n'));
-  if (exact) {
-    accepted.delete(modules.join('\n'));
+  const signatureText = modules.join('\n');
+  if (acceptedBySignature.has(signatureText)) {
+    matched.add(signatureText);
     continue;
   }
+  if (coveringAccepted(modules)) continue;
   /* A recorded cycle that gained a module is a new cycle, not the old one:
      print the module(s) the baseline does not know about. */
-  const grown = [...accepted.entries()].find(([, members]) =>
-    modules.some((file) => members.has(file)),
-  );
+  const grown = acceptedEntries.find((entry) => modules.some((file) => entry.members.has(file)));
   violations.push({ kind: grown ? 'grown' : 'new', modules, grown });
 }
 
@@ -291,7 +325,7 @@ if (violations.length) {
           : 'new cycle';
     console.error(`  ${prefix}:`);
     for (const file of violation.modules) {
-      const known = violation.grown?.[1].has(file);
+      const known = violation.grown?.members.has(file);
       console.error(`    ${known ? ' ' : '+'} ${file}`);
     }
     console.error('');
@@ -303,7 +337,7 @@ if (violations.length) {
   process.exit(1);
 }
 
-const dropped = [...accepted.values()];
+const dropped = acceptedEntries.filter((entry) => !matched.has(entry.modules.join('\n')));
 console.log(
   `import-cycle check passed (${files.length} modules; ${current.length} accepted cycle(s)` +
     `${dropped.length ? `, ${dropped.length} ready to drop — run --update` : ''}).`,
