@@ -252,18 +252,23 @@ function useComposerEffortControl(quickEntry: boolean) {
   const configuration = useChatConfigurationSnapshot();
   const status = active && active.capabilities?.supportsEffort !== false ? effortLabel(effort) : '';
   const openEffortFirst = quickEntry && Boolean(status);
+  const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
+  const chipValue = i18n('chatconfig.effortChipValue', '{level}').replace('{level}', status);
+  const openChipLabel = i18n('chatconfig.effortChipOpen', 'Thinking');
   return {
     visible: true,
     caption: '',
-    value: openEffortFirst ? status : model,
+    value: openEffortFirst ? (expanded ? openChipLabel : chipValue) : model,
+    quick: openEffortFirst,
     level: effort,
     accessibilityLabel: status
       ? openEffortFirst
-        ? `${caption}: ${status} · ${model}`
+        ? `${expanded ? `${openChipLabel}: ${status}` : chipValue} · ${model}`
         : `${model} · ${caption}: ${status}`
       : model,
-    expanded: configuration.open && configuration.triggerId === 'effortTrigger',
-    onPress: () => openChatConfiguration(anchor('effortTrigger'), openEffortFirst ? 'effort' : 'main'),
+    expanded,
+    onPress: () =>
+      openChatConfiguration(anchor('effortTrigger'), openEffortFirst ? 'effort' : 'main', quickEntry),
   };
 }
 

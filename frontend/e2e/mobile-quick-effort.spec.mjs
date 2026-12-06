@@ -20,7 +20,7 @@ const other = {
   capabilities: { isReasoning: false, supportsEffort: false, supportsInstant: true },
 };
 
-async function home(page, viewport, active = first) {
+async function home(page, viewport, active = first, extra = []) {
   await page.setViewportSize(viewport);
   await page.addInitScript((id) => {
     localStorage.setItem('socrates-last-active-id', id);
@@ -29,7 +29,7 @@ async function home(page, viewport, active = first) {
   await mockAuthedApp(page, {
     lang: 'en',
     apiKeys: {
-      providers: [{ ...first, isActive: active.id === first.id }, { ...other, isActive: active.id === other.id }],
+      providers: [{ ...first, isActive: active.id === first.id }, { ...other, isActive: active.id === other.id }, ...extra],
       activeId: active.id,
     },
   });
@@ -42,8 +42,11 @@ test('phone home opens the actual slider first without resizing the composer', a
   const trigger = page.locator('#effortTrigger');
   const editor = page.locator('.rich-composer-editor');
   const frame = page.locator('#topicSetup [data-composer-frame]');
-  await expect(trigger).toHaveAccessibleName('Reasoning effort: Medium · Reasoning model');
+  await expect(trigger).toHaveAccessibleName('Medium · Reasoning model');
   await expect(trigger).toHaveText('Medium');
+  const chip = await trigger.boundingBox();
+  expect(chip.width).toBeCloseTo(112, 0);
+  expect(chip.height).toBeCloseTo(36, 0);
   await editor.fill('This question is still a draft.');
   await editor.blur();
   await expect(trigger).toBeVisible();
@@ -64,12 +67,15 @@ test('phone home opens the actual slider first without resizing the composer', a
   expect(rect.y + rect.height).toBeLessThan(before.y);
   expect(await frame.boundingBox()).toEqual(before);
   await slider.press('End');
-  await expect(trigger).toHaveText('High');
+  await expect(trigger).toHaveText('Thinking');
+  await expect(trigger).toHaveAccessibleName('Thinking: High · Reasoning model');
+  expect((await trigger.boundingBox()).width).toBeCloseTo(chip.width, 0);
   await expect(pop.getByRole('button', { name: 'High · Models' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort'))).toBe('high');
   await slider.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveText('High');
   await expect(editor).toContainText('This question is still a draft.');
 });
 
@@ -82,6 +88,14 @@ test('compact control stays in view and its label opens real model choices', asy
   await pop.getByRole('button', { name: 'Medium · Models' }).click();
   await expect(pop.getByRole('option', { name: /Reasoning model/ })).toHaveAttribute('aria-selected', 'true');
   await expect(pop.getByRole('option', { name: /Direct model/ })).toBeVisible();
+  await expect(pop).toHaveAttribute('data-models-quick', 'true');
+  await expect(pop.getByRole('button', { name: 'Manage models' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: /Speed/ })).toHaveCount(0);
+  const bounds = await pop.boundingBox();
+  expect(bounds.width).toBeLessThanOrEqual(248);
+  expect(bounds.height).toBeLessThanOrEqual(204); // Three choices with 44px touch rows.
+  await pop.getByRole('button', { name: 'Reasoning effort', exact: true }).click();
+  await expect(pop.getByRole('slider')).toBeVisible();
   await expect(pop).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
@@ -170,4 +184,22 @@ test('reduced motion dismisses the quick panel without a retained visible layer'
   expect(duration).toBeLessThanOrEqual(0.001);
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
+});
+
+
+test('a long mobile list exposes search without widening the picker', async ({ page }) => {
+  const extras = Array.from({ length: 6 }, (_, ix) => ({
+    ...other, id: `extra-${ix}`, model: `extra-${ix}`, label: `External model ${ix}`,
+  }));
+  await home(page, { width: 320, height: 568 }, first, extras);
+  await page.locator('#effortTrigger').click();
+  const pop = page.getByRole('dialog');
+  await pop.getByRole('button', { name: 'Medium · Models' }).click();
+  const search = pop.getByRole('searchbox', { name: 'Search models' });
+  await expect(search).toBeVisible();
+  await expect(pop).toBeInViewport({ ratio: 1 });
+  expect((await pop.boundingBox()).width).toBeLessThanOrEqual(248);
+  await search.fill('External model 5');
+  await expect(pop.getByRole('option')).toHaveCount(1);
+  await expect(pop.getByRole('option', { name: 'External model 5' })).toBeVisible();
 });

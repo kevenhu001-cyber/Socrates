@@ -18,6 +18,7 @@ import { ensureBodyContainer } from '../lib/boot/mountContainer';
 import { openSettings } from '../settings/settings.service.ts';
 import { closeChatConfiguration, useChatConfigurationSnapshot } from './chatConfiguration.store';
 import {
+  QuickModelHeader,
   ManageModelsButton,
   ModelPickerPanel,
   PreferenceLinks,
@@ -37,12 +38,12 @@ function popoverStyle(
   triggerId: string | null,
   viewport: NonNullable<ReturnType<typeof readMenuViewport>>,
   view: 'main' | 'effort' | 'speed',
-  quickEffort: boolean,
+  compactPresentation: boolean,
 ): CSSProperties {
   const { left: x, top: y, width: w, height: h, mobile } = viewport;
   const gap = 8;
   const edge = mobile ? 12 : gap;
-  const width = Math.max(0, Math.min(quickEffort ? 248 : 304, w - 2 * edge));
+  const width = Math.max(0, Math.min(compactPresentation ? 248 : 304, w - 2 * edge));
   const anchorTop = Math.max(y, Math.min(anchor.top, y + h));
   const anchorBottom = Math.max(y, Math.min(anchor.bottom, y + h));
   const above = Math.max(0, anchorTop - y - 2 * gap);
@@ -51,7 +52,7 @@ function popoverStyle(
   const cap = Math.min(520, h * (mobile ? 0.68 : 0.72));
   // Short menus belong beneath the trigger whenever they fit; the maximum
   // scroll height must not be mistaken for the menu's actual needed space.
-  const preferredSpace = view === 'main' ? 256 : quickEffort ? 108 : 160;
+  const preferredSpace = view === 'main' ? (compactPresentation ? 176 : 256) : compactPresentation ? 108 : 160;
   const opensAbove = below < preferredSpace && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
@@ -110,6 +111,8 @@ function ConfigurationPopover({
   const [view, setView] = useState<'main' | 'effort' | 'speed'>(snapshot.initialView);
   const quickEntry = isQuickEffortEntry(snapshot);
   const quickEffort = quickEntry && view === 'effort';
+  const compactPresentation = quickEntry || snapshot.compactModels === true;
+  const quickModels = compactPresentation && view === 'main';
   const returnPreference = useRef<'effort' | 'speed' | null>(null);
   const backToModels = useCallback(() => {
     if (view !== 'main' && !quickEffort) returnPreference.current = view;
@@ -136,7 +139,7 @@ function ConfigurationPopover({
       const imeLikely =
         document.documentElement.dataset.keyboardOpen === 'true' ||
         viewport.layoutHeight - viewport.height >= 80;
-      const clearComposer = !quickEffort || protectDraft || imeLikely;
+      const clearComposer = !compactPresentation || protectDraft || imeLikely;
       const anchor =
         triggerRect && composerRect && clearComposer
           ? {
@@ -147,7 +150,7 @@ function ConfigurationPopover({
             }
           : triggerRect;
       if (!anchor) return;
-      const next = popoverStyle(anchor, snapshot.triggerId, viewport, view, quickEffort);
+      const next = popoverStyle(anchor, snapshot.triggerId, viewport, view, compactPresentation);
       setPosition((previous) =>
         previous &&
         Object.keys(next).every(
@@ -182,7 +185,7 @@ function ConfigurationPopover({
       window.visualViewport?.removeEventListener('resize', schedule);
       window.visualViewport?.removeEventListener('scroll', schedule);
     };
-  }, [snapshot.triggerId, snapshot.anchorRect, view, quickEffort, closing]);
+  }, [snapshot.triggerId, snapshot.anchorRect, view, compactPresentation, closing]);
   useLocaleRefresh();
   const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
   const activeId = useProviderConfigStore((state) => state.activeId) ?? '';
@@ -264,6 +267,7 @@ function ConfigurationPopover({
       ref={popRef}
       className="chat-config-pop"
       data-effort-quick={quickEffort ? 'true' : undefined}
+      data-models-quick={quickModels ? 'true' : undefined}
       data-effort-exit={closing ? '' : undefined}
       aria-hidden={closing || undefined}
       inert={closing}
@@ -279,16 +283,29 @@ function ConfigurationPopover({
       {view === 'main' ? (
         <>
           <div className="chat-config-content">
-            <ModelPickerPanel providers={providers} activeId={activeId} onPickModel={pickModel} />
-            <PreferenceLinks
-              effort={effort}
-              speed={speed}
-              supportsEffort={activeCapabilities?.supportsEffort !== false}
-              onEffort={() => setView('effort')}
-              onSpeed={() => setView('speed')}
+            {quickModels ? (
+              <QuickModelHeader
+                onBack={quickEntry ? () => setView('effort') : undefined}
+                onManage={openModelSettings}
+              />
+            ) : null}
+            <ModelPickerPanel
+              providers={providers}
+              activeId={activeId}
+              onPickModel={pickModel}
+              compact={quickModels}
             />
+            {quickModels ? null : (
+              <PreferenceLinks
+                effort={effort}
+                speed={speed}
+                supportsEffort={activeCapabilities?.supportsEffort !== false}
+                onEffort={() => setView('effort')}
+                onSpeed={() => setView('speed')}
+              />
+            )}
           </div>
-          <ManageModelsButton onClick={openModelSettings} />
+          {quickModels ? null : <ManageModelsButton onClick={openModelSettings} />}
         </>
       ) : (
         <PreferencePanel

@@ -203,6 +203,45 @@ body .composer-tools-menu {
   line-height: var(--ui-text-ui-line);
 }
 
+/* Second layer of the mobile effort control: a compact list, not settings. */
+.chat-config-pop[data-models-quick='true'] {
+  padding: var(--ui-space-xs);
+}
+.chat-config-quick-model-header {
+  display: grid;
+  grid-template-columns: var(--ui-control-touch) minmax(0, 1fr) var(--ui-control-touch);
+  align-items: center;
+  margin-block-end: var(--ui-space-xxs);
+  border-block-end: 1px solid var(--ui-border-subtle);
+}
+.chat-config-quick-model-header h2 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  text-align: center;
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+}
+.chat-config-quick-model-header > button {
+  grid-row: 1;
+  inline-size: var(--ui-control-touch);
+  min-block-size: var(--ui-control-touch);
+  padding: 0;
+}
+.chat-config-quick-model-header > button:last-child {
+  grid-column: 3;
+}
+.chat-config-pop[data-models-quick='true'] .chat-config-model-list {
+  max-block-size: min(13rem, 37dvh);
+}
+.chat-config-pop[data-models-quick='true'] .chat-config-model-row {
+  min-block-size: var(--ui-control-touch);
+  padding-block: var(--ui-space-xs);
+}
+.chat-config-pop[data-models-quick='true'] .chat-config-model-row .ui-group-row-copy {
+  gap: 0;
+}
+
 .chat-config-content {
   display: flex;
   flex-direction: column;

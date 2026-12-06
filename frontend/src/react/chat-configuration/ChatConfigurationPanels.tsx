@@ -33,12 +33,13 @@ function effortHint(value: ReasoningEffort): string {
 }
 
 interface ModelPickerPanelProps {
+  compact?: boolean;
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   onPickModel: (id: string) => void;
 }
 
-export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPickerPanelProps) {
+export function ModelPickerPanel({ providers, activeId, onPickModel, compact = false }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const search = query.trim().toLocaleLowerCase();
@@ -89,9 +90,9 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
 
   return (
     <section className="chat-config-models" aria-label={title}>
-      <h2 className="chat-config-heading">{title}</h2>
+      {compact ? null : <h2 className="chat-config-heading">{title}</h2>}
       <GroupCard className="chat-config-model-card">
-        {providers.length > 3 ? (
+        {providers.length > (compact ? 4 : 3) ? (
           <div
             className="chat-config-search-row"
             onKeyDown={(event) => {
@@ -309,6 +310,36 @@ export function PreferencePanel({
         />
       )}
     </section>
+  );
+}
+
+export function QuickModelHeader({
+  onBack,
+  onManage,
+}: Readonly<{ onBack?: () => void; onManage: () => void }>) {
+  return (
+    <div className="chat-config-quick-model-header">
+      {onBack ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
+          onClick={onBack}
+        >
+          <Icon name="chevronLeft" size={16} />
+        </Button>
+      ) : null}
+      <h2>{i18n('chatconfig.models', 'Models')}</h2>
+      <Button
+        type="button"
+        variant="ghost"
+        data-chat-config-focus="manage"
+        aria-label={i18n('chatconfig.manageModels', 'Manage models')}
+        onClick={onManage}
+      >
+        <Icon name="gear" size={16} />
+      </Button>
+    </div>
   );
 }
 

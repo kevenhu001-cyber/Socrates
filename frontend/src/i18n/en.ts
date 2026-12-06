@@ -1225,6 +1225,8 @@ export const en = {
   'chatconfig.noModels': 'No models yet.',
   'chatconfig.responsePreferences': 'Response preferences',
   'chatconfig.effort': 'Reasoning effort',
+  'chatconfig.effortChipOpen': 'Thinking',
+  'chatconfig.effortChipValue': '{level}',
   'chatconfig.effortCompact': 'Effort',
   'chatconfig.speed': 'Speed',
   'chatconfig.speed.standard': 'Standard',

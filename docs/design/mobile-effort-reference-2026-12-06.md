@@ -53,3 +53,19 @@ paths; keep the current UI glyph when the SDK has no equivalent action.
   model-only fallback remain correct. No draft clears on close or adjustment.
 - Only the real slider fill uses the existing action color; keyboard focus
   keeps the established neutral treatment.
+
+## Proportion pass
+
+At 390px the old chip shrank to 39px with the Chinese level label. The open
+chip in the supplied 920px-wide reference projects to roughly 111px. Reserve
+a 112×36px visual pill for this homepage path so labels do not shift nearby
+controls. Chinese shows the context with the level when closed, and uses the
+control name while the popover is open.
+
+The reference image establishes the chip and first popover, not the dimensions
+of ChatGPT's separate model list. For Socrates, the second layer retains the
+248px width and the same anchor. It lists models rather than duplicating the
+effort and speed settings, shows search only above four available models, and
+keeps all entries accessible by scrolling. Model management remains in its
+top-right action. The full settings entry under More is preserved; desktop
+and active conversations keep their existing picker.

@@ -126,7 +126,8 @@ test('phones switch models from the composer and keep the mode tabs centred', as
     'aria-selected',
     'true',
   );
-  await expect(pop.getByRole('button', { name: /速度/ })).toBeVisible();
+  await expect(pop.getByRole('button', { name: '管理模型' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: /速度/ })).toHaveCount(0);
 });
 
 test('answer preferences stay in the panel and sync with the phone trigger', async ({ page }) => {
@@ -146,7 +147,7 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
   await page.setViewportSize({ width: 390, height: 844 });
   const trigger = page.locator('#effortTrigger');
   await expect(trigger).toHaveAccessibleName(/First model/);
-  await expect(trigger).toHaveText('高');
+  await expect(trigger).toHaveText('思考 · 高');
   await trigger.click();
   await expect(effort).toHaveAttribute('aria-valuetext', '高');
   await pop.getByRole('button', { name: '高 · 模型' }).click();
@@ -156,7 +157,7 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
 
 test('phone model menu stays above the composer after a viewport resize', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#composerRoot .rich-composer-editor').focus();
+  await page.locator('#composerRoot .rich-composer-editor').fill('保留草稿');
   const trigger = page.locator('#effortTrigger');
   await trigger.click();
   const pop = page.locator('.chat-config-pop');
@@ -176,7 +177,7 @@ test('phone model menu stays above the composer after a viewport resize', async 
         return (
           b.y >= 0 &&
           Math.abs(b.x - expectedLeft) <= 1 &&
-          b.width <= 366 &&
+          b.width <= 248 &&
           b.height <= height * 0.68 + 1 &&
           Math.abs(a.y - b.y - b.height - 8) <= 2
         );

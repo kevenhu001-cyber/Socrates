@@ -24,6 +24,8 @@ export interface ComposerEffortControl {
   /** Visible model and reasoning status. */
   value: string;
   mark?: ReactNode;
+  /** Mobile home uses the full reasoning label rather than a model chip. */
+  quick?: boolean;
   /** Raw level id, mirrored to `data-effort`. */
   level: string;
   accessibilityLabel: string;
@@ -230,7 +232,7 @@ export function ComposerControls({
                 aria-expanded={effort.expanded}
                 onClick={effort.onPress}
                 {...effortPress.handlers}
-                {...dataAttributes({ chatConfigTrigger: '' })}
+                {...dataAttributes({ chatConfigTrigger: '', effortChip: effort.quick ? 'quick' : undefined })}
                 style={{
                   display: 'flex',
                   flexDirection: 'row',
@@ -246,15 +248,17 @@ export function ComposerControls({
                   borderWidth: 0,
                   borderStyle: 'solid',
                   borderColor: 'transparent',
-                  /* The model name reads as a plain text control: no capsule
-                     at rest, a quiet wash only while hovered or open. */
+                  /* The quick effort label has a quiet baseline fill.
+                     Ordinary model controls keep their plain resting style. */
                   backgroundColor: effortPress.pressed
                     ? colors.fillPressed
                     : effort.expanded
                       ? colors.fillPressed
                       : effortPress.hovered
                         ? colors.fillHover
-                        : 'transparent',
+                        : effort.quick
+                          ? colors.fill
+                          : 'transparent',
                   color: 'inherit',
                   font: 'inherit',
                   cursor: 'pointer',
@@ -270,7 +274,7 @@ export function ComposerControls({
                 )}
                 {effort.value ? (
                   <UiText
-                    variant="labelSm"
+                    variant={effort.quick ? 'body' : 'labelSm'}
                     tone={compact ? (effort.expanded ? 'ink' : 'secondary') : 'ink'}
                     numberOfLines={1}
                     style={compact ? { lineHeight: '18px' } : undefined}
