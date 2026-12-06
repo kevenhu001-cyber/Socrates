@@ -203,9 +203,22 @@ body .composer-tools-menu {
   line-height: var(--ui-text-ui-line);
 }
 
-/* Second layer of the mobile effort control: a compact list, not settings. */
+/* In the compact picker, only results scroll. The top controls and search
+   must remain reachable when the visual viewport shrinks for the keyboard. */
 .chat-config-pop[data-models-quick='true'] {
   padding: var(--ui-space-xs);
+}
+.chat-config-pop[data-models-quick='true'] .chat-config-content {
+  overflow: hidden;
+}
+.chat-config-pop[data-models-quick='true'] :is(.chat-config-models, .chat-config-model-card) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.chat-config-pop[data-models-quick='true'] :is(.chat-config-quick-model-header, .chat-config-search-row) {
+  flex: none;
 }
 .chat-config-quick-model-header {
   display: grid;
@@ -232,7 +245,10 @@ body .composer-tools-menu {
   grid-column: 3;
 }
 .chat-config-pop[data-models-quick='true'] .chat-config-model-list {
+  flex: 0 1 auto;
+  min-block-size: 0;
   max-block-size: min(13rem, 37dvh);
+  scroll-padding-block: var(--ui-space-xxs);
 }
 .chat-config-pop[data-models-quick='true'] .chat-config-model-row {
   min-block-size: var(--ui-control-touch);

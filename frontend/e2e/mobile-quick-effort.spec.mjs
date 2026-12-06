@@ -20,7 +20,7 @@ const other = {
   capabilities: { isReasoning: false, supportsEffort: false, supportsInstant: true },
 };
 
-async function home(page, viewport, active = first, extra = []) {
+async function home(page, viewport, active = first, extra = [], { includeDirect = true } = {}) {
   await page.setViewportSize(viewport);
   await page.addInitScript((id) => {
     localStorage.setItem('socrates-last-active-id', id);
@@ -29,7 +29,11 @@ async function home(page, viewport, active = first, extra = []) {
   await mockAuthedApp(page, {
     lang: 'en',
     apiKeys: {
-      providers: [{ ...first, isActive: active.id === first.id }, { ...other, isActive: active.id === other.id }, ...extra],
+      providers: [
+        { ...first, isActive: active.id === first.id },
+        ...(includeDirect ? [{ ...other, isActive: active.id === other.id }] : []),
+        ...extra,
+      ],
       activeId: active.id,
     },
   });
@@ -196,8 +200,22 @@ test('reduced motion dismisses the quick panel without a retained visible layer'
 });
 
 
-test('a long mobile list exposes search without widening the picker', async ({ page }) => {
-  const extras = Array.from({ length: 6 }, (_, ix) => ({
+test('short picker skips search and the model rows do not scroll', async ({ page }) => {
+  await home(page, { width: 390, height: 844 }, first, [], { includeDirect: false });
+  await page.locator('#effortTrigger').click();
+  const pop = page.getByRole('dialog');
+  await pop.getByRole('button', { name: 'Medium · Models' }).click();
+  const rows = pop.getByRole('listbox', { name: 'Models' });
+  await expect(pop.getByRole('searchbox')).toHaveCount(0);
+  await expect(rows.getByRole('option')).toHaveCount(2);
+  expect(await rows.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  const { width, height } = await pop.boundingBox();
+  expect(width).toBe(248);
+  expect(height).toBeLessThan(175);
+});
+
+test('20 models scroll alone, with search and controls pinned when the keyboard shrinks the viewport', async ({ page }) => {
+  const extras = Array.from({ length: 17 }, (_, ix) => ({
     ...other, id: `extra-${ix}`, model: `extra-${ix}`, label: `External model ${ix}`,
   }));
   await home(page, { width: 320, height: 568 }, first, extras);
@@ -205,10 +223,43 @@ test('a long mobile list exposes search without widening the picker', async ({ p
   const pop = page.getByRole('dialog');
   await pop.getByRole('button', { name: 'Medium · Models' }).click();
   const search = pop.getByRole('searchbox', { name: 'Search models' });
+  const manage = pop.getByRole('button', { name: 'Manage models' });
+  const back = pop.locator('.chat-config-quick-model-header button').first();
+  const rows = pop.getByRole('listbox', { name: 'Models' });
+  const selected = rows.getByRole('option', { name: 'Reasoning model' });
+  await expect(selected).toHaveAttribute('aria-selected', 'true');
+  await expect(rows.getByRole('option')).toHaveCount(20);
   await expect(search).toBeVisible();
-  await expect(pop).toBeInViewport({ ratio: 1 });
-  expect((await pop.boundingBox()).width).toBeLessThanOrEqual(248);
-  await search.fill('External model 5');
-  await expect(pop.getByRole('option')).toHaveCount(1);
-  await expect(pop.getByRole('option', { name: 'External model 5' })).toBeVisible();
+  expect((await pop.boundingBox()).width).toBe(248);
+
+  // Emulate a keyboard that shrinks only the visual viewport, as on Android
+  // Chrome, while the layout viewport stays 568px tall.
+  await search.focus();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    Object.defineProperty(viewport, 'height', { configurable: true, value: 250 });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(async () => {
+    const box = await pop.boundingBox();
+    return box !== null && box.y >= 0 && box.y + box.height <= 250;
+  }).toBe(true);
+  await expect(search).toBeFocused();
+  const pinned = await Promise.all([search.boundingBox(), manage.boundingBox(), back.boundingBox()]);
+  expect(pinned.every((box) => box && box.y >= 0 && box.y + box.height <= 250)).toBe(true);
+
+  await search.press('ArrowDown');
+  await expect(selected).toBeFocused();
+  await selected.press('End');
+  const last = rows.getByRole('option', { name: 'External model 16' });
+  await expect(last).toBeFocused();
+  await expect.poll(() => rows.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await Promise.all([search.boundingBox(), manage.boundingBox(), back.boundingBox()])).toEqual(pinned);
+  expect(await pop.locator('.chat-config-content').evaluate((el) => el.scrollTop)).toBe(0);
+
+  await search.fill('External model 16');
+  await expect(rows.getByRole('option')).toHaveCount(1);
+  await expect(last).toBeInViewport({ ratio: 1 });
+  const result = await last.boundingBox();
+  expect(result.y + result.height).toBeLessThanOrEqual(250);
 });
