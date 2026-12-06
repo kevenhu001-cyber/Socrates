@@ -426,6 +426,11 @@ a.tool-source-chip:focus-visible {
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-primary);
   text-decoration: none;
+  line-height: 1.4;
+}
+.tool-source-result .tool-source-avatar {
+  margin-block-start: var(--ui-step-25);
+  line-height: 1;
 }
 .tool-source-result:is(:hover, :focus-visible) {
   background: var(--ui-bg-hover);
