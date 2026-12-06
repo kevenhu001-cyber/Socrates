@@ -1,8 +1,11 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from 'cn';
 import { Icon } from '../../icons/Icon';
 
-export interface GroupRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'value'> {
+export interface GroupRowProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'title' | 'value'
+> {
   /** Row label. Named `title` because every row reads as title + value. */
   title: ReactNode;
   description?: ReactNode;
@@ -17,6 +20,8 @@ export interface GroupRowProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   /** Render a button even without an onClick (rare: custom activation). */
   interactive?: boolean;
   className?: string;
+  /** Forwarded to the button; lets a trigger restore focus to its row. */
+  ref?: Ref<HTMLButtonElement>;
   /** Host hooks such as `data-chat-config-focus`. */
   [dataAttribute: `data-${string}`]: string | undefined;
 }
@@ -36,6 +41,7 @@ export function GroupRow({
   selected = false,
   interactive = false,
   className,
+  ref,
   onClick,
   ...buttonProps
 }: GroupRowProps) {
@@ -55,11 +61,11 @@ export function GroupRow({
           {control}
         </span>
       ) : null}
-      {trailing !== undefined
-        ? trailing
-        : onClick && !control
-          ? <Icon name="chevronRight" size={16} className="ui-group-row-chevron" />
-          : null}
+      {trailing !== undefined ? (
+        trailing
+      ) : onClick && !control ? (
+        <Icon name="chevronRight" size={16} className="ui-group-row-chevron" />
+      ) : null}
     </>
   );
   const classes = cn(
@@ -71,7 +77,14 @@ export function GroupRow({
 
   if (onClick || interactive) {
     return (
-      <button type="button" className={classes} data-settings-row="" onClick={onClick} {...buttonProps}>
+      <button
+        ref={ref}
+        type="button"
+        className={classes}
+        data-settings-row=""
+        onClick={onClick}
+        {...buttonProps}
+      >
         {body}
       </button>
     );

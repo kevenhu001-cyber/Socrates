@@ -389,6 +389,8 @@ test('model provider actions stay inside the settings pane on mobile', async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await overlay.locator('.settings-nav [data-section="models"]').click();
   await addPreset(overlay);
+  const back = overlay.getByRole('button', { name: 'Back to providers' });
+  if (await back.isVisible()) await back.click();
   const bounds = await overlay.locator('.settings-body').evaluate((element) => {
     const body = element.getBoundingClientRect();
     const controls = Array.from(
@@ -850,16 +852,23 @@ test('clear API settings confirms before clearing provider configuration', async
   await expect(overlay).toBeVisible();
 });
 
-async function editProvider(overlay, id) {
-  const navItem = overlay.locator(`#providerList .provider-nav-item[data-provider-id="${id}"]`);
+/* A provider editor replaces the list, so list actions return through the
+   detail back row first. */
+async function showProviderList(overlay) {
   const back = overlay.getByRole('button', { name: 'Back to providers' });
   if (await back.isVisible()) await back.click();
+}
+
+async function editProvider(overlay, id) {
+  const navItem = overlay.locator(`#providerList .provider-nav-item[data-provider-id="${id}"]`);
+  await showProviderList(overlay);
   await navItem.click();
   await expect(navItem).toBeHidden();
   await expect(overlay.locator(`#providerList .provider-row[data-id="${id}"]`)).toBeVisible();
 }
 
 async function addPreset(overlay, preset = 'deepseek') {
+  await showProviderList(overlay);
   await overlay.locator('#addProviderBtn').click();
   await overlay.locator(`#settings-provider-catalogue [data-preset="${preset}"]`).click();
 }
@@ -875,7 +884,7 @@ test('preset provider catalogue searches and displays real brand marks', async (
   const option = pop.getByRole('option', { name: /^First provider/ });
   const modelMark = option.locator('img');
   await expect(option.locator('.chat-config-selection-mark')).toBeVisible();
-  await expect(option.locator('.ui-group-row-leading')).toHaveCSS('width', '32px');
+  await expect(option.locator('.ui-group-row-leading')).toHaveCSS('width', '20px');
   await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
   await expect
     .poll(() => modelMark.evaluate((img) => img.complete && img.naturalWidth > 0))
@@ -924,6 +933,7 @@ test('preset provider catalogue searches and displays real brand marks', async (
         ]),
       );
   };
+  await showProviderList(overlay);
   await overlay.locator('#addProviderBtn').click();
   await verifyMarks('-dark');
   await directory.getByRole('searchbox').press('Escape');
@@ -1306,7 +1316,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   });
 });
 
-test('settings preference controls use capsule selects and reachable switches', async ({
+test('settings preference controls use the shared control radius and reachable switches', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -1314,17 +1324,24 @@ test('settings preference controls use capsule selects and reachable switches', 
   const overlay = page.locator('#settingsPage');
   const select = overlay.getByRole('button', { name: 'Language', exact: true });
   await expect(select).toBeVisible();
-  const isCapsule = (node) => {
-    const { height } = node.getBoundingClientRect();
-    return parseFloat(getComputedStyle(node).borderTopLeftRadius) >= height / 2;
-  };
-  expect(await select.evaluate(isCapsule)).toBe(true);
+  const selectGeometry = await select.evaluate((node) => ({
+    radius: parseFloat(getComputedStyle(node).borderTopLeftRadius),
+    height: node.getBoundingClientRect().height,
+  }));
+  /* A rendered preference shares the 10px control radius; only the switch
+     stays capsule-shaped. */
+  expect(selectGeometry.radius).toBe(10);
+  expect(selectGeometry.radius).toBeLessThan(selectGeometry.height / 2);
   await select.focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('option').first()).toBeVisible();
   await page.keyboard.press('Escape');
   const toggle = overlay.locator('#settings-show-math');
   await expect(toggle).toBeVisible();
+  const isCapsule = (node) => {
+    const { height } = node.getBoundingClientRect();
+    return parseFloat(getComputedStyle(node).borderTopLeftRadius) >= height / 2;
+  };
   expect(await toggle.evaluate(isCapsule)).toBe(true);
   const thumb = toggle.locator('span').first();
   await expect(thumb).toBeVisible();
@@ -1332,6 +1349,9 @@ test('settings preference controls use capsule selects and reachable switches', 
   expect(thumbRect.x).toBeGreaterThanOrEqual(trackRect.x);
   expect(thumbRect.x + thumbRect.width).toBeLessThanOrEqual(trackRect.x + trackRect.width);
   await page.setViewportSize({ width: 320, height: 640 });
+  const generalCategory = overlay.locator('.settings-nav [data-section="general"]');
+  if (await generalCategory.isVisible()) await generalCategory.click();
+  await expect(toggle).toBeVisible();
   await expect
     .poll(() => toggle.evaluate((node) => node.offsetWidth / node.offsetHeight))
     .toBeGreaterThan(1);
@@ -1350,7 +1370,7 @@ test('desktop settings shares the chat canvas and header rhythm with aligned cat
   const search = panel.getByRole('searchbox', { name: 'Search settings' });
   await expect(search).toHaveCSS('border-width', '0px');
   await expect(search).toHaveCSS('box-shadow', 'none');
-  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-width', '0px');
+  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   await search.focus();
   await expect(search).toHaveCSS('box-shadow', 'none');
   const row = panel.locator('.settings-nav-item[data-section="general"]');
@@ -1400,7 +1420,15 @@ test('General settings switches conversation formulas to source and remembers th
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const toggle = page.getByRole('switch', { name: 'Show math formulas' });
   await expect(toggle).toBeChecked();
-  await expect(toggle).toHaveCSS('background-color', 'rgb(38, 145, 87)');
+  const checkedTrack = await toggle.evaluate((node) => {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--switch-track-color-checked)';
+    node.appendChild(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  await expect(toggle).toHaveCSS('background-color', checkedTrack);
   await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-math-presentation', 'source');
   await expect(toggle).not.toBeChecked();
@@ -1420,7 +1448,7 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
   const navWidth = await nav.evaluate((node) => node.getBoundingClientRect().width);
-  expect(navWidth).toBeCloseTo(232, 0);
+  expect(navWidth).toBeCloseTo(239, 0);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');

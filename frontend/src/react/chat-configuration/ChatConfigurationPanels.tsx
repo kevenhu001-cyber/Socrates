@@ -6,6 +6,7 @@ import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
+import { ProviderMark } from '../providers/ProviderMark';
 import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ProviderConfig } from '../../config/providerConfig.types';
@@ -142,6 +143,13 @@ export function ModelPickerPanel({ providers, activeId, onPickModel }: ModelPick
                 onClick={() => onPickModel(provider.id)}
                 className="chat-config-model-row"
                 selected={selected}
+                leading={
+                  <ProviderMark
+                    providerId={provider.providerId}
+                    size={20}
+                    isBuiltIn={provider.isBuiltIn}
+                  />
+                }
                 title={name}
                 description={modelId || undefined}
                 trailing={

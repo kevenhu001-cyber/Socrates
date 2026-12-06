@@ -7,12 +7,6 @@
  * Geometry and type come from the --ui-* contract; this file only places it.
  */
 
-.settings-actions {
-  display: flex;
-  gap: var(--ui-space-sm);
-  justify-content: flex-end;
-}
-
 /* ── Route ownership ─────────────────────────────────────────────────── */
 
 html[data-main-view='settingsPage'] .app-shell .sidebar-backdrop {
@@ -315,10 +309,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: transparent;
 }
 
-.settings-page .settings-danger-zone .settings-section-body {
-  background: color-mix(in srgb, var(--ui-danger) 4%, var(--ui-group-bg));
-}
-
 .settings-page .settings-danger-zone .settings-clear-api {
   color: var(--ui-danger);
 }
@@ -368,19 +358,34 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   width: 100%;
 }
 
+/* A preference row keeps the 44px tap target while the switch itself stays on
+   the shared 36x20 token: at 44x26 a single minor preference was the heaviest
+   shape on the page. */
 .settings-page .settings-choice--switch {
   min-height: var(--ui-control-touch);
 }
 
 .settings-page [role='switch'] {
-  --switch-track-width: 44px;
-  --switch-track-height: 26px;
-  --switch-thumb-offset: 3px;
-  --switch-thumb-size: calc(var(--switch-track-height) - 2 * var(--switch-thumb-offset));
+  --switch-track-width: var(--ui-switch-width);
+  --switch-track-height: calc(var(--ui-switch-thumb) + 2 * var(--ui-switch-inset));
+  --switch-thumb-offset: var(--ui-switch-inset);
+  --switch-thumb-size: var(--ui-switch-thumb);
 }
 
-.settings-page .settings-image-model-field {
-  gap: var(--ui-space-sm);
+/* A rendered preference is a field, not a filter chip: the SDK ships the
+   trigger as a pill, which reads as a different control family from the
+   inputs and buttons sharing the same card. */
+.settings-page [data-slot='select-trigger'] {
+  border-radius: var(--ui-select-radius);
+}
+
+.settings-page .settings-image-model-row .ui-group-row-control {
+  flex: 1 1 auto;
+  max-width: 60%;
+}
+
+.settings-page .settings-image-model-row .settings-inline-action {
+  inline-size: 100%;
 }
 
 .settings-page .settings-inline-action {
@@ -398,20 +403,22 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex: none;
 }
 
-.settings-page .settings-provider-actions {
+.settings-page .settings-save-bar {
+  position: sticky;
+  inset-block-end: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--ui-space-sm);
-  padding: var(--ui-space-md);
-  border-top: 1px solid var(--ui-group-divider);
+  padding-block: var(--ui-space-md);
+  padding-block-end: calc(var(--ui-space-md) + env(safe-area-inset-bottom, 0px));
+  border-block-start: 1px solid var(--ui-group-divider);
+  background: var(--ui-bg-page);
 }
 
-.settings-page .settings-built-in-action {
-  display: flex;
-  justify-content: flex-start;
-  padding-inline: var(--ui-space-xs);
+.settings-page .settings-built-in-row .ui-group-row-leading {
+  color: var(--ui-text-secondary);
 }
 
 .settings-page .settings-save-error {
@@ -507,29 +514,37 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   cursor: pointer;
 }
 
+/* Tone presets are single-choice rows inside the section card, not a grid of
+   nested cards: five centered tiles gave the quietest setting on the page the
+   loudest surface, and the last row of two stretched wider than the first row
+   of three. One row per preset keeps the title left-aligned on the same
+   gutter as every other settings row and makes the selection a radio state
+   instead of a floating check. */
 .settings-page .tone-preset-options {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-sm);
+  flex-direction: column;
+  min-width: 0;
   margin-top: 0;
 }
 
-/* Cards grow to fill their row, so the final row of a five-preset set does
-   not leave an empty grid cell. */
 .settings-page .tone-preset-btn {
-  flex: 1 1 200px;
-  min-width: 0;
+  min-height: var(--ui-group-row-height);
+}
+
+.settings-page .tone-preset-btn .ui-group-row-leading {
+  color: var(--ui-text-secondary);
+}
+
+.settings-page .tone-preset-btn.is-selected .ui-group-row-leading {
+  color: var(--ui-text-primary);
 }
 
 .settings-page .tone-preset-label {
-  font-weight: var(--ui-font-weight-semibold);
+  font-weight: var(--ui-font-weight-regular);
 }
 
-/* The SDK wraps button children in a positioned inner span. Let the selected
-   check anchor to the card itself so its 12px inset is measured from the
-   visible edge, not from the text box inside the padding. */
-.settings-page .tone-preset-btn > span:first-child {
-  position: static;
+.settings-page .tone-preset-btn.is-selected .tone-preset-label {
+  font-weight: var(--ui-font-weight-medium);
 }
 
 .settings-page .tone-preset-desc {
@@ -629,55 +644,50 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
 }
 
+/* The catalogue is a temporary band inside the provider card, not a second
+   bordered card: it inherits the card edge and separates with one hairline. */
+.settings-page .settings-provider-catalogue {
+  display: grid;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-md);
+  border-block-end: 1px solid var(--ui-group-divider);
+  background: var(--ui-bg-control);
+}
+
 .settings-page .provider-workbench-nav[hidden],
 .settings-page .provider-workbench-detail[hidden],
 .settings-page .provider-editor[hidden] {
   display: none;
 }
 
-.settings-page .provider-nav-item {
-  min-height: var(--ui-control-touch);
-  height: auto;
-  gap: var(--ui-space-md);
-  padding: var(--ui-space-sm) var(--ui-space-md);
-  border: 0;
-  border-radius: 0;
-  white-space: normal;
-  text-align: start;
-}
-
-.settings-page .provider-nav-item + .provider-nav-item {
-  border-top: 1px solid var(--ui-group-divider);
-}
-
-.settings-page .provider-nav-item:hover {
-  background: var(--ui-group-bg-hover);
-}
-
-.settings-page .provider-nav-copy {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: var(--ui-space-xxs);
-  overflow-wrap: anywhere;
-}
-
-.settings-page .provider-nav-copy small,
+/* The provider list is a plain GroupRow stack; the add row closes the card. */
 .settings-page .provider-nav-active {
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 
-.settings-page .provider-nav-active,
-.settings-page .provider-nav-error {
-  max-width: 33%;
-  overflow-wrap: anywhere;
-  text-align: end;
-}
-
 .settings-page .provider-nav-error {
   color: var(--ui-danger);
   font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .provider-add-row .ui-group-row-leading {
+  color: var(--ui-text-secondary);
+}
+
+/* With no saved provider the empty note is the only row above the add action;
+   the normal sibling divider needs a counterpart for the paragraph. */
+.settings-page .provider-empty + .ui-group-row::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(
+    var(--ui-group-padding) + var(--ui-group-icon-size) + var(--ui-space-md)
+  );
+  inset-inline-end: 0;
+  top: 0;
+  height: 1px;
+  background: var(--ui-group-divider);
+  pointer-events: none;
 }
 
 .settings-page .settings-model-summary {
@@ -1178,6 +1188,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
   .settings-page .settings-choice--segmented,
   .settings-page .settings-choice--color,
+  .settings-page .settings-image-model-row,
   .settings-page .settings-choice:has(textarea) {
     flex-direction: column;
     align-items: stretch;
@@ -1190,7 +1201,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-choice--segmented .ui-group-row-control,
-  .settings-page .settings-choice--color .ui-group-row-control {
+  .settings-page .settings-choice--color .ui-group-row-control,
+  .settings-page .settings-image-model-row .ui-group-row-control {
     width: 100%;
     max-width: none;
   }
@@ -1209,6 +1221,19 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
   .settings-page .settings-inline-action > button {
     margin-inline-start: auto;
+  }
+
+  .settings-page .settings-image-model-row .settings-inline-action {
+    flex-wrap: nowrap;
+  }
+
+  .settings-page .settings-image-model-row .settings-inline-action > .ui-input-frame {
+    flex: 1;
+    flex-basis: auto;
+  }
+
+  .settings-page .settings-image-model-row .settings-inline-action > button {
+    margin-inline-start: 0;
   }
 
   .settings-page .settings-bg-pickers {
@@ -1231,12 +1256,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
   .settings-page .provider-row-actions {
     padding-inline: var(--ui-space-md);
-  }
-
-  .settings-page .settings-provider-actions {
-    position: sticky;
-    bottom: 0;
-    background: var(--ui-group-bg);
   }
 
   .settings-page .settings-save-error {
@@ -1276,11 +1295,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page
   .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
     :has(> .provider-list)
-  ):not(:has(> .settings-model-summary)) {
+  ):not(:has(> .settings-model-summary)):not(:has(> .tone-preset-options)) {
   padding: var(--ui-space-md);
 }
 
-.settings-page .settings-section-body .ui-group-row:first-child + .settings-image-model-field,
 .settings-page .settings-section-body > .settings-textarea {
   margin: 0;
 }
@@ -1289,7 +1307,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   .settings-page
     .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
       :has(> .provider-list)
-    ):not(:has(> .settings-model-summary)) {
+    ):not(:has(> .settings-model-summary)):not(:has(> .tone-preset-options)) {
     padding: var(--ui-space-md);
   }
 
@@ -1323,10 +1341,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     background: var(--ui-bg-page);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-md);
-  }
-
-  .settings-page .settings-danger-zone .settings-section-body {
-    background: color-mix(in srgb, var(--ui-danger) 4%, var(--ui-bg-page));
   }
 
   .settings-page .settings-section-body .ui-group-row + .ui-group-row::before {

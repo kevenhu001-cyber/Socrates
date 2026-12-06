@@ -27,7 +27,7 @@ export function ProviderCatalogue({
     <section
       id={PROVIDER_CATALOGUE_ID}
       aria-label={label('预置模型服务商', 'Preset model providers')}
-      className="grid min-w-0 gap-3 rounded-2xl border border-border p-3"
+      className="settings-provider-catalogue"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();

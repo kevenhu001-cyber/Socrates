@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderRow } from './ProviderRow';
 import { ProviderMark } from '../providers/ProviderMark';
+import { GroupRow } from '../ui/page/GroupRow';
 import type { ProviderListProps } from './types';
 
 export function ProviderList({
@@ -17,7 +18,8 @@ export function ProviderList({
   onLabelRef,
   onSetActive,
   onRemove,
-}: ProviderListProps) {
+  addProvider,
+}: ProviderListProps & { addProvider?: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const previousIds = useRef(new Set(providers.map((provider) => provider.id)));
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -69,45 +71,37 @@ export function ProviderList({
         hidden={editing}
       >
         {customProviders.map((provider) => (
-          <Button
+          <GroupRow
             key={provider.id}
-            type="button"
-            variant="ghost"
-            size="surface"
-            className="ui-choice-row provider-nav-item press-tint"
+            className="provider-nav-item"
             data-provider-id={provider.id}
             aria-controls={detailId}
             onClick={(event) => selectProvider(provider.id, event.currentTarget)}
-          >
-            <span className="settings-model-mark">
-              <ProviderMark providerId={provider.providerId} />
-            </span>
-            <span className="provider-nav-copy">
-              <span>
-                {provider.label || provider.model || i18n('provider.label', 'Display name')}
-              </span>
-              {provider.model && provider.label !== provider.model ? (
-                <small>{provider.model}</small>
-              ) : null}
-            </span>
-            {Object.keys(providerErrors[provider.id] || {}).length > 0 ? (
-              <span className="provider-nav-error">
-                {language === 'zh' ? '需要修正' : 'Needs attention'}
-              </span>
-            ) : provider.id === activeId ? (
-              <span className="provider-nav-active">
-                {i18n('settings.activeModel', 'Active model')}
-              </span>
-            ) : null}
-            <Icon name="chevronRight" size={16} />
-          </Button>
+            leading={<ProviderMark providerId={provider.providerId} size={20} />}
+            title={provider.label || provider.model || i18n('provider.label', 'Display name')}
+            description={
+              provider.model && provider.label !== provider.model ? provider.model : undefined
+            }
+            value={
+              Object.keys(providerErrors[provider.id] || {}).length > 0 ? (
+                <span className="provider-nav-error">
+                  {language === 'zh' ? '需要修正' : 'Needs attention'}
+                </span>
+              ) : provider.id === activeId ? (
+                <span className="provider-nav-active">
+                  {i18n('settings.activeModel', 'Active model')}
+                </span>
+              ) : undefined
+            }
+          />
         ))}
+        {!customProviders.length ? (
+          <p className="provider-empty">
+            {i18n('settings.noCustomProviders', 'No personal providers yet.')}
+          </p>
+        ) : null}
+        {addProvider}
       </nav>
-      {!customProviders.length ? (
-        <p className="provider-empty">
-          {i18n('settings.noCustomProviders', 'No personal providers yet.')}
-        </p>
-      ) : null}
       <div id={detailId} className="provider-workbench-detail" hidden={!editing}>
         <Button
           ref={backButton}

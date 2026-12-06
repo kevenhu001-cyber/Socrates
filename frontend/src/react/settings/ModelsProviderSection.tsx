@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
-import { Button } from '../ui/v3/button';
 import { ProviderList } from './ProviderList';
 import { ProviderCatalogue, PROVIDER_CATALOGUE_ID } from './ProviderCatalogue';
 import { useProviderListState } from './useProviderListState';
-import { SettingsModelActions } from './ModelsPreferenceSections';
 import type { SettingsLabel } from './settings.types';
 import { PlusIcon } from 'lucide-react';
 import { SettingsSection } from './SettingsSection';
+import { GroupRow } from '../ui/page/GroupRow';
 
 const PROVIDER_LIST_ID = 'providerList';
 
@@ -17,7 +16,6 @@ export function ModelsProviderSection({
   providerState,
   label,
   saving,
-  onSave,
 }: {
   language: 'zh' | 'en';
   providers: Parameters<typeof ProviderList>[0]['providers'];
@@ -25,7 +23,6 @@ export function ModelsProviderSection({
   providerState: ReturnType<typeof useProviderListState>;
   label: SettingsLabel;
   saving: boolean;
-  onSave: () => void | Promise<void>;
 }) {
   const [catalogueOpen, setCatalogueOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -33,21 +30,6 @@ export function ModelsProviderSection({
     <SettingsSection
       title={label('模型服务商', 'Model providers')}
       className="settings-model-providers"
-      actions={
-        <Button
-          variant="outline"
-          id="addProviderBtn"
-          type="button"
-          ref={trigger}
-          aria-expanded={catalogueOpen}
-          aria-controls={catalogueOpen ? PROVIDER_CATALOGUE_ID : undefined}
-          disabled={saving}
-          onClick={() => setCatalogueOpen((open) => !open)}
-        >
-          <PlusIcon data-icon="inline-start" aria-hidden />
-          {label('添加服务商', 'Add provider')}
-        </Button>
-      }
     >
       {catalogueOpen ? (
         <ProviderCatalogue
@@ -71,10 +53,21 @@ export function ModelsProviderSection({
         onLabelRef={providerState.onLabelRef}
         onSetActive={providerState.onSetActive}
         onRemove={providerState.onRemove}
+        addProvider={
+          <GroupRow
+            id="addProviderBtn"
+            ref={trigger}
+            className="provider-add-row"
+            title={label('添加服务商', 'Add provider')}
+            leading={<PlusIcon size={20} strokeWidth={1.5} aria-hidden />}
+            aria-expanded={catalogueOpen}
+            aria-controls={catalogueOpen ? PROVIDER_CATALOGUE_ID : undefined}
+            disabled={saving}
+            trailing={null}
+            onClick={() => setCatalogueOpen((open) => !open)}
+          />
+        }
       />
-      {providers.some((provider) => !provider.isBuiltIn && provider.providerId) ? (
-        <SettingsModelActions label={label} saving={saving} onSave={onSave} />
-      ) : null}
     </SettingsSection>
   );
 }

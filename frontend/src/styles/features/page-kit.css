@@ -953,6 +953,22 @@ button.ui-group-row {
   );
 }
 
+/* One card, one text column. A card that carries a leading glyph anywhere
+ * reserves that slot on every row and starts every divider at the text
+ * column, so a list that mixes row kinds (title-only and icon+title) still
+ * reads as a grid instead of two staggered stacks. */
+.ui-group-card:has(.ui-group-row-leading)
+  .ui-group-row:not(:has(.ui-group-row-leading))
+  > .ui-group-row-copy {
+  margin-inline-start: calc(var(--ui-group-icon-size) + var(--ui-space-md));
+}
+
+.ui-group-card:has(.ui-group-row-leading) .ui-group-row + .ui-group-row::before {
+  inset-inline-start: calc(
+    var(--ui-group-padding) + var(--ui-group-icon-size) + var(--ui-space-md)
+  );
+}
+
 .ui-group-row.is-interactive {
   transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
 }

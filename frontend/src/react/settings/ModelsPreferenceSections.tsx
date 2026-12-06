@@ -1,13 +1,15 @@
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { PreferenceSelect } from './PreferenceSelect';
 import { Button } from '../ui/v3/button';
-import { Field, FieldLabel } from '../ui/v3/form';
+import { RefreshCwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { getCurrentUser } from '../legacy/gateway.ts';
 import { confirmClearSettings } from '../../ui/dangerConfirms.ts';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from '../layout/SettingsRow';
+import { GroupRow } from '../ui/page/GroupRow';
 
 const SAVE_BTN_ID = 'saveSettingsBtn';
 
@@ -60,16 +62,16 @@ export function ImageVoiceSettingsSection({
   };
 
   return (
-    <>
-      <SettingsSection
-        title={label('图片模型', 'Image model')}
+    <SettingsSection title={label('图片与语音', 'Image & voice')}>
+      <SettingsRow
+        htmlFor="settings-image-model"
+        label={label('图片模型', 'Image model')}
         description={label(
           '填写当前图片服务支持的模型 ID。',
           'Enter the model ID supported by your image provider.',
         )}
-      >
-        <Field className="settings-image-model-field">
-          <FieldLabel htmlFor="settings-image-model">{label('模型 ID', 'Model ID')}</FieldLabel>
+        className="settings-image-model-row"
+        control={
           <div className="settings-inline-action">
             <ShadcnInput
               id="settings-image-model"
@@ -77,32 +79,31 @@ export function ImageVoiceSettingsSection({
               placeholder="gpt-image-1"
               onChange={(event) => updateImageModel(event.target.value)}
             />
-            <Button variant="outline" onClick={() => void savePreference({ imageModel })}>
-              {label('同步图片模型', 'Sync image model')}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              type="button"
+              aria-label={label('同步图片模型', 'Sync image model')}
+              title={label('同步图片模型', 'Sync image model')}
+              onClick={() => void savePreference({ imageModel })}
+            >
+              <RefreshCwIcon size={16} strokeWidth={1.5} aria-hidden />
             </Button>
           </div>
-        </Field>
-      </SettingsSection>
-      <SettingsSection
-        title={label('语音输入语言', 'Voice input language')}
-        description={label(
-          '选择听写使用的识别语言。',
-          'Choose the recognition language used for dictation.',
-        )}
-      >
-        <PreferenceSelect
-          id="settings-voice-language"
-          label={label('识别语言', 'Recognition language')}
-          value={voiceLanguage}
-          options={[
-            { value: 'auto', label: label('自动', 'Automatic') },
-            { value: 'zh-CN', label: '中文' },
-            { value: 'en-US', label: 'English' },
-          ]}
-          onValueChange={updateVoiceLanguage}
-        />
-      </SettingsSection>
-    </>
+        }
+      />
+      <PreferenceSelect
+        id="settings-voice-language"
+        label={label('识别语言', 'Recognition language')}
+        value={voiceLanguage}
+        options={[
+          { value: 'auto', label: label('自动', 'Automatic') },
+          { value: 'zh-CN', label: '中文' },
+          { value: 'en-US', label: 'English' },
+        ]}
+        onValueChange={updateVoiceLanguage}
+      />
+    </SettingsSection>
   );
 }
 
@@ -116,7 +117,7 @@ export function SettingsModelActions({
   onSave: () => void | Promise<void>;
 }) {
   return (
-    <div className="settings-actions settings-provider-actions">
+    <div className="settings-save-bar">
       <Button type="button" id={SAVE_BTN_ID} disabled={saving} onClick={() => void onSave()}>
         {saving ? label('正在保存…', 'Saving…') : label('保存服务商', 'Save providers')}
       </Button>
@@ -132,15 +133,25 @@ export function ClearProviderSettings({
   disabled: boolean;
 }) {
   return (
-    <Button
-      variant="outline"
-      type="button"
-      className="settings-clear-api"
-      id="clearSettingsBtn"
-      disabled={disabled}
-      onClick={confirmClearSettings}
-    >
-      {label('清除 API 设置', 'Clear API settings')}
-    </Button>
+    <GroupRow
+      className="settings-clear-api-row"
+      title={label('重置服务商配置', 'Reset provider configuration')}
+      description={label(
+        '移除所有已保存的密钥和自定义端点，此操作不可撤销。',
+        'Remove every saved key and custom endpoint. This cannot be undone.',
+      )}
+      control={
+        <Button
+          variant="ghost"
+          type="button"
+          className="settings-clear-api settings-danger-text"
+          id="clearSettingsBtn"
+          disabled={disabled}
+          onClick={confirmClearSettings}
+        >
+          {label('清除 API 设置', 'Clear API settings')}
+        </Button>
+      }
+    />
   );
 }

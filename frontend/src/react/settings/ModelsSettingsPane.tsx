@@ -1,13 +1,16 @@
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { Icon } from '../icons/Icon';
-import { Button } from '../ui/v3/button';
 import { ProviderMark } from '../providers/ProviderMark';
 import { GroupRow } from '../ui/page/GroupRow';
 import { useProviderListState } from './useProviderListState';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 import { ModelsProviderSection } from './ModelsProviderSection';
-import { ClearProviderSettings, ImageVoiceSettingsSection } from './ModelsPreferenceSections';
+import {
+  ClearProviderSettings,
+  ImageVoiceSettingsSection,
+  SettingsModelActions,
+} from './ModelsPreferenceSections';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 
 interface ModelsSettingsPaneProps {
@@ -33,6 +36,9 @@ export function ModelsSettingsPane({
   const active = providers.find((provider) => provider.isActive);
   const builtIn = providers.find((provider) => provider.isBuiltIn);
   const hasExternalProviders = providers.some((provider) => !provider.isBuiltIn);
+  const hasSavableProviders = providers.some(
+    (provider) => !provider.isBuiltIn && provider.providerId,
+  );
   return (
     <div className="settings-pane settings-pane--models" hidden={hidden}>
       <SettingsPaneHeader
@@ -60,16 +66,13 @@ export function ModelsSettingsPane({
             trailing={<Icon name="check" size={18} className="ui-group-row-check" />}
           />
           {builtIn && !builtIn.isActive ? (
-            <div className="settings-built-in-action">
-              <Button variant="outline" onClick={() => providerState.onSetActive(builtIn.id)}>
-                <ProviderMark
-                  providerId={builtIn.providerId}
-                  size={16}
-                  isBuiltIn={builtIn.isBuiltIn}
-                />
-                {label('切换到内置模型', 'Switch to built-in model')}
-              </Button>
-            </div>
+            <GroupRow
+              className="settings-built-in-row"
+              title={label('切换到内置模型', 'Switch to built-in model')}
+              leading={<ProviderMark providerId={builtIn.providerId} size={20} isBuiltIn />}
+              trailing={null}
+              onClick={() => providerState.onSetActive(builtIn.id)}
+            />
           ) : null}
         </SettingsSection>
       ) : null}
@@ -80,13 +83,19 @@ export function ModelsSettingsPane({
         providerState={providerState}
         label={label}
         saving={providerConfig.saving}
-        onSave={providerState.saveProviders}
       />
       <ImageVoiceSettingsSection label={label} savePreference={savePreference} />
       {hasExternalProviders ? (
         <SettingsSection title={label('危险操作', 'Danger zone')} danger>
           <ClearProviderSettings label={label} disabled={providerConfig.saving} />
         </SettingsSection>
+      ) : null}
+      {hasSavableProviders ? (
+        <SettingsModelActions
+          label={label}
+          saving={providerConfig.saving}
+          onSave={providerState.saveProviders}
+        />
       ) : null}
     </div>
   );

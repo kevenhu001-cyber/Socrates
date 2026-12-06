@@ -189,7 +189,7 @@ function ModelSwitcher({
       accessibilityLabel={`${visibleLabel} — ${purpose}`}
       expanded={snapshot.open && snapshot.triggerId === 'topModelSwitcher'}
       compact={phone}
-      visible={phone && !conversationActive}
+      visible={!phone || !conversationActive}
       onPress={() => {
         const trigger = anchor('topModelSwitcher');
         if (trigger) openChatConfiguration(trigger);
