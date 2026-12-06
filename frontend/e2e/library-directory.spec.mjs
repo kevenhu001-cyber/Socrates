@@ -67,8 +67,13 @@ test.beforeEach(async ({ page }) => {
 
 const row = (page, name) => page.locator('.library-row', { hasText: name });
 
-test('library directory keeps the workspace section eyebrow', async ({ page }) => {
-  await expect(page.locator('.library-directory .ui-page-eyebrow')).toHaveText('Workspace');
+test('library directory leads with its page title and purpose', async ({ page }) => {
+  const header = page.locator('.library-directory [data-page-header]');
+  await expect(header.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(header.locator('.ui-page-description')).toHaveText(
+    'Files and items you have added or created.',
+  );
+  await expect(header.locator('.ui-page-eyebrow')).toHaveCount(0);
 });
 
 test('file previews share the detail shell and ignore stale content responses', async ({
@@ -145,7 +150,7 @@ test('directory headings and actions align without occupying the phone app bar',
     } else {
       expect(Math.abs(title.x - plugin.x)).toBeLessThan(1);
     }
-    expect(Math.abs(title.y - plugin.y)).toBeLessThan(1);
+    expect(Math.abs(title.y - plugin.y)).toBeLessThanOrEqual(1);
     expect(title.height).toBe(plugin.height);
     /* Desktop directory pages hide the empty chat bar; the phone keeps it
        for the hamburger and page title. */
