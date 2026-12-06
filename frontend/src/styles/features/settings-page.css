@@ -427,31 +427,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   font-size: var(--ui-font-size-xs);
 }
 
-.settings-page .settings-index-appearance,
 .settings-page .settings-index-identity {
   flex: 0 0 auto;
   background: var(--ui-group-bg);
-}
-
-.settings-page .settings-index-appearance {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-sm);
-  padding: var(--ui-space-md);
-  border-radius: var(--ui-radius-group);
-}
-
-.settings-page .settings-index-appearance-title {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-sm);
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-medium);
-}
-
-.settings-page .settings-theme-options {
-  width: 100%;
 }
 
 /* ── Account ─────────────────────────────────────────────────────────── */
@@ -994,29 +972,35 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
   .settings-page .settings-index-identity {
     display: flex;
-    min-height: 64px;
+    min-height: var(--ui-desktop-header);
     margin: 0;
-    padding: var(--ui-space-md);
+    padding: var(--ui-space-sm) var(--ui-space-md);
     border: 0;
     border-radius: var(--ui-radius-group-mobile);
     background: var(--ui-group-bg);
     font-size: var(--ui-font-size-md);
   }
 
+  .settings-page .settings-index-identity .ui-group-row-leading {
+    flex: 0 0 var(--ui-control-sm);
+    inline-size: var(--ui-control-sm);
+    block-size: var(--ui-control-sm);
+  }
+
   .settings-page .settings-identity-avatar {
     display: grid;
     place-items: center;
-    flex: 0 0 40px;
-    inline-size: 40px;
-    block-size: 40px;
+    flex: 0 0 var(--ui-control-sm);
+    inline-size: var(--ui-control-sm);
+    block-size: var(--ui-control-sm);
     border-radius: var(--ui-radius-pill);
     background: var(--ui-avatar-bg);
     color: var(--ui-on-accent);
   }
 
   .settings-page .settings-nav-item {
-    min-height: var(--ui-group-row-height-mobile);
-    padding: var(--ui-space-md);
+    min-height: var(--ui-desktop-header);
+    padding: var(--ui-space-sm) var(--ui-space-md);
     gap: var(--ui-space-md);
     border-radius: 0;
   }
@@ -1055,22 +1039,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     display: block;
     flex: 0 0 auto;
     color: var(--ui-text-tertiary);
-  }
-
-  .settings-page .settings-index-appearance {
-    gap: var(--ui-space-sm);
-    padding: var(--ui-space-md);
-    border-radius: var(--ui-radius-group-mobile);
-  }
-
-  .settings-page .settings-index-appearance-title {
-    font-size: var(--ui-font-size-md);
-    font-weight: var(--ui-font-weight-regular);
-  }
-
-  .settings-page .settings-theme-options [data-slot='toggle-group-item'] {
-    min-height: var(--ui-control-touch);
-    font-size: var(--ui-font-size-sm);
   }
 
   /* App bar: one filled circular control, a centered compact title. */
@@ -1316,8 +1284,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     font-weight: var(--ui-font-weight-medium);
   }
 
-  .settings-page .settings-index-identity .ui-group-row-description {
-    font-size: var(--ui-font-size-xs);
+  .settings-page .settings-index-identity .ui-group-row-value {
+    min-width: 0;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ui-text-secondary);
   }
 }
 

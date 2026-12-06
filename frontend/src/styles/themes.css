@@ -58,6 +58,12 @@ html[data-theme='socrates'][data-mode='dark'] {
     --ui-bg-page: #0e0e0e;
     --ui-bg-ask: var(--ui-composer-tools-mobile-bg);
   }
+  html[data-theme='socrates'][data-mode='dark'][data-main-view='settingsPage'] {
+    --ui-bg-page: #000;
+  }
+  html[data-theme='socrates'][data-mode='dark'] .settings-page {
+    --ui-group-bg: #303030;
+  }
 }
 
 html[data-theme='socrates'][data-mode],

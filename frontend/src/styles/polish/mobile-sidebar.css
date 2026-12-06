@@ -1305,8 +1305,7 @@
     .sidebar-nav-btn:is(
       [data-nav='new'],
       [data-nav='library'],
-      [data-nav='scheduled'],
-      [data-nav='plugins'],
+      [data-nav='images'],
       [data-nav='projects'],
       [data-nav='more']
     ) {
@@ -1332,9 +1331,9 @@
   }
 
   .app-shell .recents-panel {
-    border-top: 0;
+    border-top: 1px solid var(--ui-border-subtle);
     margin-top: var(--ui-space-sm);
-    padding-top: 0;
+    padding-top: var(--ui-space-xs);
   }
 
   .app-shell .recents-header {

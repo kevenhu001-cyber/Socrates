@@ -53,6 +53,18 @@ const ITEMS: MenuItemSpec[] = [
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="4"/><path d="M12 2v4M8 12h.01M16 12h.01M9 16c1.5 1 4.5 1 6 0"/></svg>',
   },
   {
+    action: 'plugins',
+    labelKey: 'sidebar.nav.plugins',
+    labelFallback: 'Plugins',
+    icon: sidebarIcons.plugins,
+  },
+  {
+    action: 'scheduled',
+    labelKey: 'sidebar.nav.scheduled',
+    labelFallback: 'Scheduled',
+    icon: sidebarIcons.scheduled,
+  },
+  {
     action: 'sites',
     labelKey: 'sidebar.nav.sites',
     labelFallback: 'Sites',
@@ -98,10 +110,12 @@ function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem })
 
   return (
     <>
-      {ITEMS.filter(
-        (item) =>
-          item.action !== 'sites' || (mobile && user.tier !== 'diophantus' && user.tier !== 'free'),
-      ).map((item) => {
+      {ITEMS.filter(({ action }) => {
+        if (action === 'sites') return mobile && user.tier !== 'diophantus' && user.tier !== 'free';
+        if (action === 'scheduled' || action === 'plugins') return mobile;
+        if (action === 'images') return !mobile;
+        return true;
+      }).map((item) => {
         const label = i18n(item.labelKey, item.labelFallback);
         const preloadSettings = item.action === 'settings' ? preloadSettingsPage : undefined;
         const className = item.danger

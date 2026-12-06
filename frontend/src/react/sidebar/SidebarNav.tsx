@@ -19,6 +19,14 @@ import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 
+const MOBILE_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>([
+  'scheduled',
+  'plugins',
+  'sites',
+  'assistants',
+  'exam',
+]);
+
 export function SidebarNav() {
   useLocaleRefresh();
   const active = useNavigationStore((state) => state.activeDestination);
@@ -36,7 +44,10 @@ export function SidebarNav() {
         key={button.key}
         id={navButtonId(button.key)}
         item={button}
-        active={active === button.key}
+        active={
+          active === button.key ||
+          (mobile && button.key === 'more' && active !== null && MOBILE_MORE_DESTINATIONS.has(active))
+        }
         expanded={button.key === 'more' ? moreOpen : undefined}
         onClick={() => {
           if (button.key === 'new') {
@@ -91,9 +102,10 @@ export function SidebarNav() {
     );
   };
 
+  const buttons = mobile ? BUTTONS.filter(({ key }) => !MOBILE_MORE_DESTINATIONS.has(key)) : BUTTONS;
   return (
     <WebUiTheme>
-      {BUTTONS.map((button) => (
+      {buttons.map((button) => (
         <Fragment key={button.key}>{renderButton(button)}</Fragment>
       ))}
     </WebUiTheme>
