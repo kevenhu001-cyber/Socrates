@@ -498,71 +498,27 @@ body .composer-tools-menu {
   body .composer-tools-menu {
     padding: var(--ui-space-sm);
     border-radius: var(--ui-radius-bubble);
+    background: var(--ui-composer-tools-mobile-bg);
     scrollbar-width: thin;
     scroll-padding-block: var(--ui-space-sm);
   }
 
   .composer-tools-menu .composer-tools-row-item {
-    min-height: var(--ui-control-touch);
+    min-height: var(--ui-control-md);
     padding-inline: var(--ui-space-sm);
     border-radius: var(--ui-radius-lg);
-    gap: var(--ui-space-md);
+    gap: var(--ui-space-sm);
   }
   .composer-tools-menu .composer-tools-header {
     inset-block-start: calc(-1 * var(--ui-space-sm));
-    background: var(--ui-bg-overlay);
+    background: var(--ui-composer-tools-mobile-bg);
   }
   .composer-tools-menu .composer-tools-row-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 22px;
-    width: 22px;
-    min-width: 22px;
-    height: 22px;
-    min-height: 22px;
+    flex: 0 0 var(--ui-space-lg);
     color: var(--ui-text-primary);
-  }
-  .composer-tools-menu .composer-tools-row-icon svg {
-    width: 20px;
-    height: 20px;
-  }
-  /* Media is the most common context action on a phone. Present it as
-     three equal targets; keep advanced workflows as quiet list rows. */
-  .composer-tools-menu .composer-tools-media-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--ui-space-xs);
-    margin-bottom: var(--ui-space-sm);
-  }
-  .composer-tools-menu .composer-tools-media-tile {
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    padding: var(--ui-space-md) var(--ui-space-xs);
-    gap: var(--ui-space-xs);
-    background: transparent;
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-md);
-    text-align: center;
-  }
-  .composer-tools-menu .composer-tools-media-tile:is(:hover, :active, :focus-visible) {
-    background: var(--ui-bg-control);
-  }
-  .composer-tools-menu .composer-tools-media-tile .composer-tools-row-icon {
-    flex: none;
-  }
-  .composer-tools-menu .composer-tools-media-tile .composer-tools-row-title {
-    max-width: 100%;
-    font-size: var(--ui-font-size-sm);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .composer-tools-menu .composer-tools-main-items .composer-tools-row-subtitle {
-    display: none;
-  }
-  .composer-tools-menu .composer-tools-main-items .composer-tools-row-title {
-    max-width: 100%;
   }
   .composer-tools-menu .composer-tools-row-title {
     /* Give the action name priority over its supplemental description. */
@@ -570,7 +526,7 @@ body .composer-tools-menu {
     min-width: 0;
     max-width: 70%;
     color: var(--ui-text-primary);
-    font-size: var(--ui-font-size-md);
+    font-size: var(--ui-font-size-sm);
     font-weight: var(--ui-font-weight-regular);
     line-height: 1.3;
     white-space: nowrap;
@@ -581,7 +537,7 @@ body .composer-tools-menu {
     display: block;
     flex: 0 4 auto;
     min-width: 0;
-    color: var(--ui-text-tertiary);
+    color: var(--ui-text-secondary);
     font-size: var(--ui-font-size-sm);
     font-weight: var(--ui-font-weight-regular);
     line-height: 1.35;

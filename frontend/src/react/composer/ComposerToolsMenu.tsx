@@ -262,7 +262,7 @@ function ComposerToolsMenu() {
             </Button>
           </div>
         ) : null}
-        {phone && snapshot.mode === 'topic' && !more ? (
+        {phone && snapshot.mode === 'topic' && more ? (
           <div className="composer-tools-group">
             <Button
               type="button"
@@ -276,8 +276,12 @@ function ComposerToolsMenu() {
                 openChatConfiguration(shellHost('composerToolsBtn'));
               }}
             >
-              <Icon name="analyze" size={18} />
-              {i18n('topbar.modelSwitcher', 'Model and reasoning')}
+              <span className="composer-tools-icon composer-tools-row-icon">
+                <Icon name="analyze" size={18} />
+              </span>
+              <span className="composer-tools-row-title">
+                {i18n('topbar.modelSwitcher', 'Model and reasoning')}
+              </span>
             </Button>
             <Button
               type="button"
@@ -292,8 +296,13 @@ function ComposerToolsMenu() {
                 void toggleIncognito();
               }}
             >
-              <Icon name="archive" size={18} />
-              {i18n('sidebar.nav.incognito', 'Incognito chat')}
+              <span className="composer-tools-icon composer-tools-row-icon">
+                <Icon name="archive" size={18} />
+              </span>
+              <span className="composer-tools-row-title">
+                {i18n('sidebar.nav.incognito', 'Incognito chat')}
+              </span>
+              {incognito ? <Icon name="check" className="composer-tools-check" /> : null}
             </Button>
           </div>
         ) : null}

@@ -35,19 +35,25 @@ test('Composer tools menu React mode hydrates #composerToolsMenu eagerly', async
   await expect(desktopActions).toHaveCount(0);
   await expect(mobileActions).toHaveCount(8);
   expect(await actionKeys(mobileActions)).toEqual([
-    'camera',
     'photos',
     'upload',
     'libraryAttachment',
-    'webSearch',
     'createImage',
-    'deepResearch',
+    'webSearch',
     'projectChat',
+    'deepResearch',
+    'camera',
   ]);
   const trigger = page.locator('#composerToolsBtn');
   await trigger.click();
   const more = menu.getByRole('menuitem', { name: 'More tools' });
+  const model = menu.getByRole('menuitem', { name: 'Model and reasoning' });
+  const incognito = menu.getByRole('menuitemcheckbox', { name: 'Incognito chat' });
+  await expect(model).toBeHidden();
+  await expect(incognito).toBeHidden();
   await more.click();
+  await expect(model).toBeVisible();
+  await expect(incognito).toBeVisible();
   expect(await actionKeys(mobileActions)).toEqual([
     'wechatFiles',
     'write',
@@ -129,7 +135,7 @@ test('Composer tools menu opens and dismisses from React controls', async ({ pag
   }));
   expect(card.width).toBe(272);
   expect(card.radius).toBe('12px');
-  expect(card.rowHeight).toBe(44);
+  expect(card.rowHeight).toBe(36);
   const more = menu.getByRole('menuitem', { name: 'More tools' });
   await more.click();
   await expect(desktopItems.filter({ hasText: 'Generate exam' })).toHaveCount(1);
@@ -279,19 +285,18 @@ test('mobile plus menu opens without expanding the chat composer', async ({ page
   expect(Math.abs(sheetBox.x - frame.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(sheetBox.width - frame.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(frame.y - sheetBox.y - sheetBox.height - 4)).toBeLessThanOrEqual(1);
-  const media = menu.locator('.composer-tools-media-grid');
-  await expect(media.locator('.composer-tools-media-tile')).toHaveCount(3);
-  const mediaBoxes = await media.locator('.composer-tools-media-tile').evaluateAll((items) =>
+  const rows = await menu.locator('.composer-tools-row-item').evaluateAll((items) =>
     items.map((item) => {
       const { x, y, width, height } = item.getBoundingClientRect();
       return { x, y, width, height };
     }),
   );
-  expect(mediaBoxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(true);
-  expect(mediaBoxes[0].y).toBeCloseTo(mediaBoxes[2].y, 0);
-  expect(Math.abs(mediaBoxes[0].width - mediaBoxes[2].width)).toBeLessThanOrEqual(1);
-  expect(mediaBoxes[0].x).toBeLessThan(mediaBoxes[1].x);
-  expect(mediaBoxes[1].x).toBeLessThan(mediaBoxes[2].x);
+  expect(rows.every((row) => row.height === 40 && row.width >= 44)).toBe(true);
+  expect(rows.every((row) => Math.abs(row.x - rows[0].x) <= 1)).toBe(true);
+  expect(rows.every((row, i) => !i || row.y > rows[i - 1].y)).toBe(true);
+  await expect(
+    menu.locator('[data-composer-action="libraryAttachment"] .composer-tools-row-subtitle'),
+  ).toBeVisible();
   const photos = menu.locator('.composer-tools-mobile-items [data-composer-action="photos"]');
   await expect(photos).toHaveAccessibleName(/photos/i);
   expect(sheetBox.height).toBeLessThanOrEqual(844 * 0.53 + 1);
@@ -495,7 +500,7 @@ test('composer plugin catalog exposes a retry after a failed request', async ({ 
   );
   const retry = menu.getByRole('menuitem', { name: /Try again|重试/ });
   await expect(retry).toHaveAttribute('data-ui-variant', 'outline');
-  await expect(retry).toHaveCSS('border-radius', '9999px');
+  await expect(retry).toHaveCSS('border-radius', '10px');
   await retry.click();
   await expect(menu.locator('[data-composer-plugin="github"]')).toBeVisible();
   expect(requestCount).toBe(2);

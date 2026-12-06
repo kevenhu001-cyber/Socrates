@@ -70,10 +70,7 @@ function MobileToolsMenu({
   more: boolean;
   onMore: () => void;
 }>) {
-  const mobileMediaRow = (
-    action: 'photos' | 'upload' | 'camera' | 'wechatFiles',
-    tile = false,
-  ) => {
+  const mobileMediaRow = (action: 'photos' | 'upload' | 'camera' | 'wechatFiles') => {
     const item = MOBILE_MEDIA_BY_ACTION.get(action);
     if (!item) return null;
     return (
@@ -82,24 +79,16 @@ function MobileToolsMenu({
         action={item.action}
         iconName={item.iconName}
         title={i18n(item.labelKey, item.label)}
-        tile={tile}
         onPick={onPick}
       />
     );
   };
   if (!more) {
     return (
-      <div className="composer-tools-mobile-items composer-tools-main-items">
-        <div
-          className="composer-tools-group"
-          role="group"
-          aria-label={i18n('composer.tools.group.context', 'Add context')}
-        >
-          <div className="composer-tools-media-grid">
-            {mobileMediaRow('camera', true)}
-            {mobileMediaRow('photos', true)}
-            {mobileMediaRow('upload', true)}
-          </div>
+      <div className="composer-tools-mobile-items">
+        <div className="composer-tools-group">
+          {mobileMediaRow('photos')}
+          {mobileMediaRow('upload')}
           <MobileToolRow
             action="libraryAttachment"
             iconName="document"
@@ -107,21 +96,17 @@ function MobileToolsMenu({
             subtitle={i18n('composer.tools.library.desc', 'Search your saved files')}
             onPick={onPick}
           />
-        </div>
-        <div className="composer-tools-group">
-          {mobileTool('webSearch')}
           {mobileTool('createImage')}
-          {mobileTool('deepResearch')}
+          {mobileTool('webSearch')}
           <MobileToolRow
             action="projectChat"
             iconName="folder"
             title={i18n('composer.tools.projectChat', 'Chat in a project')}
-            subtitle={i18n(
-              'composer.tools.projectChat.desc',
-              'Choose where to start the conversation',
-            )}
+            subtitle={i18n('composer.tools.projectChat.desc', 'Choose where to start the conversation')}
             onPick={onPick}
           />
+          {mobileTool('deepResearch')}
+          {mobileMediaRow('camera')}
           <MoreTools phone onMore={onMore} />
         </div>
       </div>

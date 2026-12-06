@@ -15,12 +15,17 @@
 html[data-mode] {
   --ui-action: var(--ui-accent-action);
   --ui-connector-tile: var(--ui-bg-surface);
+  --ui-composer-tools-mobile-bg: var(--ui-bg-overlay);
   --ui-account-canvas: var(--ui-bg-page);
   --ui-account-panel: var(--ui-bg-panel);
   --ui-account-rail: var(--ui-bg-sidebar);
   --ui-account-field: var(--ui-bg-sunken);
   --ui-account-border: var(--ui-border-default);
   --ui-account-selection: var(--ui-bg-selected);
+}
+
+html[data-theme='socrates'][data-mode='dark'] {
+  --ui-composer-tools-mobile-bg: #212121;
 }
 
 html[data-theme='socrates'][data-mode],
