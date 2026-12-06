@@ -351,7 +351,13 @@ async function runOne(
       if (settled) return;
       settled = true;
       worker.off('message', onMessage);
-      slot.terminate();
+      /* A timeout fires inside a synchronous callback, so the termination
+         promise cannot be awaited here. Attach the handler anyway: an
+         unhandled rejection from a worker that is already gone would surface
+         as a process-level warning. */
+      void slot.terminate()?.catch(() => {
+        /* empty-catch: intentional — a rejected termination only means the worker was already gone */
+      });
       resolve(null);
     }, EXTRACT_TIMEOUT_MS);
     try {

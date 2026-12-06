@@ -98,7 +98,13 @@ export const codeInterpreter = {
     // Wait for all workers in the pool to finish booting so the first
     // user request doesn't pay the 3-5s warm-up cost inline.
     if (p && p.slots) {
-      await Promise.allSettled(p.slots.map((s) => s.ready));
+      /* A slot that is not booting yet holds `ready = null`. Settling those
+         resolves immediately, so the warm-up would report success for a pool
+         that is still starting. Await only the real boot promises. */
+      const booting = p.slots
+        .map((s) => s.ready)
+        .filter((ready): ready is Promise<void> => ready !== null);
+      await Promise.allSettled(booting);
     }
     return p;
   },
