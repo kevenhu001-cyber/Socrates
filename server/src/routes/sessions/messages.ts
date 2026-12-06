@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, gt, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { messages, feedback, sessions } from '../../db/schema/index.js';
@@ -151,32 +151,32 @@ router.patch('/:id', writeLimiter, async (req, res, next) => {
     }
     await db.update(messages).set(updateSet).where(eq(messages.id, msg.id));
 
-    /* when the client passes `discardFollowing`, drop every
-     * assistant message that was authored AFTER the edited user turn
-     * so the next reload does not surface a stale reply. The client
-     * regenerates the new reply in-place; without this cleanup the
-     * server would keep the old reply around forever. */
+    /* when the client passes `discardFollowing`, drop every row authored
+     * after the edited user turn so the next reload does not surface a
+     * stale tail. The client replays the turn through /api/chat/stream;
+     * without this cleanup the server would keep the old reply around
+     * forever. */
     if (discardFollowing) {
       /* Editing/regenerating a user turn rewinds the conversation to that
        * exact point. Delete every later row — assistant, user, system or
        * tool — rather than only assistant replies. Otherwise a mid-thread
        * edit appears correct until reload, when stale later user turns
-       * re-enter the history and fork the conversation behind the UI. */
-      const ordered = await db
-        .select({ id: messages.id })
-        .from(messages)
-        .where(eq(messages.sessionId, msg.sessionId))
-        .orderBy(asc(messages.createdAt), asc(messages.id));
-      let afterEdited = false;
-      for (const row of ordered) {
-        if (row.id === msg.id) {
-          afterEdited = true;
-          continue;
-        }
-        if (afterEdited) {
-          await db.delete(messages).where(eq(messages.id, row.id));
-        }
-      }
+       * re-enter the history and fork the conversation behind the UI.
+       *
+       * One statement, not one DELETE per row. The old loop read every id in
+       * the session and round-tripped once per later message, so rewinding a
+       * long conversation paid O(n) database latency for O(1) work. The
+       * `(createdAt, id)` tuple matches the old ORDER BY exactly, including
+       * the tie-break for messages stored in the same millisecond. */
+      await db.delete(messages).where(
+        and(
+          eq(messages.sessionId, msg.sessionId),
+          or(
+            gt(messages.createdAt, msg.createdAt),
+            and(eq(messages.createdAt, msg.createdAt), gt(messages.id, msg.id)),
+          ),
+        ),
+      );
     }
 
     return res.json({ ok: true });

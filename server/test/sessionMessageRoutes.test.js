@@ -274,6 +274,33 @@ test('discardFollowing rewinds all later roles, not only the next assistant answ
   );
 });
 
+test('discardFollowing uses the id tie-break when timestamps collide', async () => {
+  const s = await session();
+  const before = await message(s, { createdAt: new Date('2026-01-01T00:00:00Z') });
+  const sameTime = new Date('2026-01-01T00:01:00Z');
+  const pair = await f.db
+    .insert(messages)
+    .values([
+      { sessionId: s.id, role: 'user', rawText: 'first', content: 'first', createdAt: sameTime },
+      { sessionId: s.id, role: 'user', rawText: 'second', content: 'second', createdAt: sameTime },
+    ])
+    .returning();
+  const ordered = [...pair].sort((a, b) => a.id.localeCompare(b.id));
+  const edited = ordered[0];
+  const later = ordered[1];
+  const response = await f.request(`/api/messages/${edited.id}`, {
+    method: 'PATCH',
+    body: { content: 'edited', discardFollowing: true },
+  });
+  assert.equal(response.status, 200);
+  const remaining = await f.db.select().from(messages).where(eq(messages.sessionId, s.id));
+  assert.deepEqual(remaining.map((row) => row.id).sort(), [before.id, edited.id].sort());
+  assert.equal(
+    remaining.some((row) => row.id === later.id),
+    false,
+  );
+});
+
 test('feedback upserts on the owned message, rejects invalid ratings, and message deletion is owner-only', async () => {
   const s = await session();
   const m = await message(s, { clientId: 'client-feedback' });
