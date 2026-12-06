@@ -135,6 +135,9 @@
     padding-top: 0;
     padding-inline: var(--ui-mobile-page-gutter);
   }
+  .app-shell .scheduled-directory .scheduled-recommendation {
+    padding-inline: var(--ui-space-lg);
+  }
   /* `.main-page` raises this above the generic phone frame gutter in
      polish/app-pages.css, so the reference 4px inset (card x=12 after the
      panel's 8px margin) is not replaced by the 16px page gutter. */
@@ -167,6 +170,22 @@
     font-weight: var(--ui-font-weight-medium);
     line-height: 26px;
   }
+  .app-shell .scheduled-discovery .scheduled-recommendations {
+    gap: 20px;
+  }
+  .app-shell .scheduled-discovery .scheduled-recommendation {
+    min-height: 108px;
+    padding: var(--ui-space-lg);
+    border-radius: var(--ui-radius-panel);
+  }
+  .app-shell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
+    white-space: normal;
+    line-height: 1.5;
+  }
+  .app-shell .scheduled-discovery .scheduled-recommendation-copy strong {
+    font-weight: var(--ui-font-weight-medium);
+  }
+
   /* 资料库 — 2026-11-29 ChatGPT 「全部」 reference (920px shots of a 393px
      screen, docs/audits/2026-11-29-chatgpt-ui-pixel-parity.md): everything
      under the header sits in one column inset ≈47px each side on a 393px
@@ -474,6 +493,29 @@
     left: var(--ui-space-sm);
     transform: none;
   }
+
+  /* Empty library: the reference's 「从模板开始」 section grammar. */
+  body.workspace-active .app-shell .library-directory .library-empty {
+    margin-top: 42px;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-label {
+    margin: 0 0 11px;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-card {
+    aspect-ratio: 7 / 5;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-title {
+    margin: 14px 0 0;
+    font-size: var(--ui-font-size-md);
+    line-height: 24px;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-desc {
+    margin: 2px 0 0;
+    font-size: var(--ui-font-size-base-medium);
+    line-height: 22px;
+  }
 }
 
 @media (max-width: 359px) {
@@ -517,5 +559,11 @@
     [data-page-shell-body]
     > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
     order: 4;
+  }
+}
+
+@media (max-width: 768px) {
+  .library-type-menu [role='menuitemradio'] {
+    min-height: var(--ui-control-touch);
   }
 }

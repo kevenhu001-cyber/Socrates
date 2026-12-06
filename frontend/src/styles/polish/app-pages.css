@@ -622,9 +622,89 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   border-radius: var(--ui-radius-pill);
 }
 .app-shell .scheduled-recommendations {
-  margin-block-end: var(--ui-space-xl);
+  display: grid;
+  gap: var(--ui-space-sm);
+  margin: 0 0 var(--ui-space-xl);
 }
 
+.app-shell .scheduled-recommendation {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ui-control-touch);
+  padding: var(--ui-space-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-row);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.app-shell .scheduled-recommendation:hover {
+  background: var(--ui-bg-hover);
+}
+
+.app-shell
+  .scheduled-recommendation
+  :is(.scheduled-recommendation-icon, .scheduled-recommendation-arrow) {
+  flex: none;
+  width: var(--ui-icon-action);
+  height: var(--ui-icon-action);
+  stroke-width: var(--ui-icon-stroke);
+  color: var(--ui-text-secondary);
+}
+
+.app-shell .scheduled-recommendation .scheduled-recommendation-arrow {
+  width: var(--ui-icon-affordance);
+  height: var(--ui-icon-affordance);
+}
+
+@media (min-width: 769px) {
+  .app-shell .scheduled-recommendations {
+    gap: 0;
+    border-block: 1px solid var(--ui-border-subtle);
+  }
+
+  .app-shell .scheduled-recommendation {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app-shell .scheduled-recommendation + .scheduled-recommendation {
+    border-block-start: 1px solid var(--ui-border-subtle);
+  }
+}
+
+.app-shell .scheduled-recommendation-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--ui-space-xs);
+  min-width: 0;
+}
+.app-shell .scheduled-recommendation-copy strong {
+  overflow-wrap: anywhere;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-medium);
+  white-space: normal;
+}
+.app-shell .scheduled-recommendation-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--ui-font-size-sm);
+  color: var(--ui-text-tertiary);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
 .app-shell .scheduled-task-list.ui-collection {
   gap: 0;
 }
@@ -1242,6 +1322,115 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   color: var(--ui-text-secondary);
 }
 
+.app-shell .library-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+}
+
+.app-shell .library-empty-label {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-base-medium);
+  text-align: start;
+}
+
+.app-shell .library-empty-card {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 32px 0 0;
+  border-radius: var(--ui-radius-bubble);
+  background: var(--ui-bg-selected);
+}
+
+.app-shell .library-empty-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ui-space-md);
+  align-self: stretch;
+  width: 62%;
+  padding: 24px var(--ui-space-lg) var(--ui-space-xl);
+  border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
+  background: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-bg-selected));
+}
+
+.app-shell .library-empty-glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid color-mix(in srgb, var(--ui-text-primary) 35%, transparent);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-primary);
+}
+
+.app-shell .library-empty-doc {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
+  border-radius: var(--ui-radius-sm);
+  background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
+  color: var(--ui-text-secondary);
+}
+
+.app-shell .library-empty-doc > svg {
+  flex: 0 0 auto;
+  color: var(--ui-text-tertiary);
+}
+
+.app-shell .library-empty-doc-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-shell .library-empty-doc-copy i {
+  display: block;
+  width: 72%;
+  height: 6px;
+  border-radius: var(--ui-radius-pill);
+  background: color-mix(in srgb, var(--ui-text-primary) 14%, transparent);
+}
+
+.app-shell .library-empty-doc-copy i:last-child {
+  width: 46%;
+}
+
+.app-shell .library-empty-upload {
+  height: var(--ui-control-desktop);
+  min-height: var(--ui-control-desktop);
+  margin-top: auto;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-primary);
+  color: var(--ui-bg-page);
+  font-size: var(--ui-font-size-base-medium);
+  font-weight: var(--ui-font-weight-medium);
+  box-shadow: none;
+}
+
+.app-shell .library-empty-upload:hover {
+  background: color-mix(in srgb, var(--ui-text-primary) 88%, var(--ui-bg-page));
+}
+
+.app-shell .library-empty-title {
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-regular);
+}
+
+.app-shell .library-empty-desc {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-base-medium);
+}
+
 /* Desktop gives the library a wide working canvas, with filters and view
    controls sharing a row above the flat list or tile grid. */
 @media (min-width: 769px) {
@@ -1315,7 +1504,8 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     > :not(.library-toolbar, .ui-page-header, .ui-page-tabs) {
     grid-column: 1 / -1;
   }
-  body.workspace-active .app-shell .library-directory .library-list.ui-collection {
+  body.workspace-active .app-shell .library-directory .library-list.ui-collection,
+  body.workspace-active .app-shell .library-directory .library-empty {
     margin-top: var(--ui-space-xl);
   }
 
@@ -1451,4 +1641,63 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     top: var(--ui-space-sm);
     left: var(--ui-space-sm);
   }
+
+  body.workspace-active .app-shell .library-directory .library-empty {
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-xxl);
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-label,
+  body.workspace-active .app-shell .library-directory .library-empty-glyph,
+  body.workspace-active .app-shell .library-directory .library-empty-doc {
+    display: none;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-card,
+  body.workspace-active .app-shell .library-directory .library-empty-sheet {
+    display: contents;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-title {
+    order: 0;
+    margin: 0;
+    font-weight: var(--ui-font-weight-medium);
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-desc {
+    order: 1;
+    margin: 0;
+  }
+  body.workspace-active .app-shell .library-directory .library-empty-upload {
+    order: 2;
+    margin-top: var(--ui-space-md);
+  }
+}
+
+/* A single quiet grouping label plus a check, following the filter's
+   current value; use the common anchored menu and focus machinery. */
+.app-shell .library-type-menu {
+  min-inline-size: min(12rem, calc(100vw - 24px));
+  max-inline-size: calc(100vw - 24px);
+  padding: var(--ui-menu-gutter);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-popover);
+  background: var(--ui-bg-overlay);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-shadow-menu);
+}
+.library-type-menu [role='menuitemradio'] {
+  width: 100%;
+}
+.library-type-menu [role='menuitemradio'][data-highlighted] {
+  background: var(--ui-bg-hover);
+}
+.library-type-menu-heading {
+  padding: var(--ui-space-xs) var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+}
+.library-type-menu .library-type-menu-check {
+  position: absolute;
+  inset-inline-end: var(--ui-space-sm);
 }

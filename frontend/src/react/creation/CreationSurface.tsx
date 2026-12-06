@@ -137,14 +137,7 @@ function CreationEmpty({ name, searching }: Readonly<{ name: CreationName; searc
     );
   }
   const description = name === 'sites' && !searching ? text.siteBannerBody : undefined;
-  return (
-    <PageEmptyState
-      className="creation-empty"
-      title={message}
-      description={description}
-      icon={searching ? undefined : name === 'assistants' ? 'chromeSparkle' : 'chromePanel'}
-    />
-  );
+  return <PageEmptyState className="creation-empty" title={message} description={description} />;
 }
 
 function assistantDescription(item: CreationItem) {

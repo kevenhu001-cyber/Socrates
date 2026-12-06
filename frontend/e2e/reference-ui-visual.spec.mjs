@@ -523,7 +523,7 @@ for (const theme of ['light', 'dark']) {
         if (name === 'scheduled') {
           const recommendation = page.locator('.scheduled-recommendation').first();
           await expect(recommendation).toBeVisible();
-          await expect(recommendation.locator('.ui-group-row-leading > svg')).toHaveCSS(
+          await expect(recommendation.locator('.scheduled-recommendation-icon')).toHaveCSS(
             'border-top-width',
             '0px',
           );

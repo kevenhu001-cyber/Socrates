@@ -101,12 +101,6 @@
   padding-inline: var(--ui-space-md);
 }
 
-@media (max-width: 768px) {
-  .app-shell .ui-page-empty [data-ui-variant='default'] {
-    min-height: var(--ui-control-touch);
-  }
-}
-
 /* ── Toolbar ─────────────────────────────────────────────────────────── */
 
 .ui-page-toolbar {
@@ -386,23 +380,6 @@
   }
 }
 
-.ui-page-empty-glyph {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--ui-control-touch);
-  block-size: var(--ui-control-touch);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
-  color: var(--ui-identity-mark, var(--ui-text-secondary));
-}
-
-@media (forced-colors: active) {
-  .ui-page-empty-glyph {
-    color: ButtonText;
-  }
-}
-
 .app-shell .ui-page-empty [data-slot='empty-title'] {
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-md);
@@ -412,7 +389,7 @@
 }
 
 .ui-page-empty [data-slot='empty-description'] {
-  max-width: min(40ch, 100%);
+  max-width: 56ch;
   overflow-wrap: anywhere;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);

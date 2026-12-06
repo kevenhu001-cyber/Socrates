@@ -462,15 +462,10 @@ test('header uses React state rather than retired DOM chrome mirrors', async () 
   }
 });
 
-test('scheduled templates use shared grouped rows rather than a page-specific card skin', async () => {
-  const templates = await read('src/react/pages/scheduled/ScheduledRecommendations.tsx');
-  assert.match(templates, /<GroupCard className="scheduled-recommendations">/);
-  assert.match(templates, /<GroupRow\s+className="scheduled-recommendation"/);
-  assert.match(await read('src/styles/polish/app-pages.css'), /\.scheduled-recommendations \{/);
-  for (const file of [
-    'src/styles/features/surfaces.css',
-    'src/styles/polish/mobile-directories.css',
-  ]) {
+test('scheduled recommendation cards have one stylesheet owner', async () => {
+  const pages = await read('src/styles/polish/app-pages.css');
+  assert.match(pages, /\.scheduled-recommendation-copy small\s*\{/);
+  for (const file of ['src/styles/features/surfaces.css']) {
     assert.doesNotMatch(await read(file), /\.scheduled-recommendation(?:s|-[\w-]+)?\b/);
   }
 });

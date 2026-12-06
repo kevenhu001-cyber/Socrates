@@ -177,12 +177,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   font-weight: var(--ui-font-weight-medium);
 }
 
-@media (forced-colors: none) {
-  .settings-page .settings-nav-item[aria-current='page'] .settings-category-icon {
-    color: var(--ui-identity-mark, var(--ui-text-primary));
-  }
-}
-
 .settings-page .settings-nav-empty {
   margin: 0;
   padding: var(--ui-space-md) var(--ui-space-sm);

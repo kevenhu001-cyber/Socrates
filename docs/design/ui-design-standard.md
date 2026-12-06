@@ -1,10 +1,8 @@
-# Socrates 统一 UI 设计规范（v5）
+# Socrates 统一 UI 设计规范（v4）
 
-**适用范围：** Web SPA（桌面与移动浏览器）。本规范取代 v4；不改变 Android 客户端、API 或产品功能。
+**适用范围：** Web SPA（桌面与移动浏览器）。本规范取代 v3；不改变 Android 客户端、API 或产品功能。
 
 **设计目标：** Minimal · Soft · Quiet · Consistent · Fluid · Resilient · Refined。借鉴 ChatGPT 的空间秩序与交互语言，保留 Socrates 品牌和学习场景。ChatGPT 原生与 Web 的截图是视觉参考，不是其内部实现或官方精确尺寸。以下数值是 Socrates 的设计目标，现有 Token 未完成迁移的部分应逐项验证，而非一次性全局覆盖。
-
-**Socrates 自有视觉方向：石墨与书签金。** 阅读区安静，金色只标注当前位置和有意义的首次操作图标。新版共享规则与路由审计见 [本轮设计体系与页面盘点](socrates-design-system-audit-2026-12-06.md)。
 
 ## 1. 设计原则
 
@@ -30,7 +28,7 @@
 | Motion | 现有 motion Token 与 `frontend/src/styles/polish/motion.css` |
 | Recovery | 现有 boot registry、page loader、ErrorBoundary 和重试入口 |
 
-禁止引入并行 UI 库、第二套主题变量、React Native shim 或全局重置样式；生成 Token 由脚本更新，不手工编辑生成文件。优先使用现有语义类和 CSS 变量。新增语义别名须指向已有角色，不复制原始颜色。确需新的品牌色角色时，仅在 canonical palette 定义，并验证浅、深色对比。
+禁止引入并行 UI 库、第二套主题变量、React Native shim 或全局重置样式；生成 Token 由脚本更新，不手工编辑生成文件。优先使用现有语义类和 CSS 变量。新增语义别名须指向已有角色，不复制原始颜色。
 
 ### 2.2 色彩与表面
 
@@ -62,7 +60,7 @@
 | 移动点击区域 | 至少 44 px；设置行建议 52–56 px | touch Token |
 | 间距 | 4、8、12、16、24、32 px 语义阶梯 | 现有 space Token |
 
-文字以现有 Inter / PingFang SC / Noto Sans SC 字栈为基础。欢迎语 24–28 px、页面标题 18–20 px、设置/导航 14–16 px、说明 12–14 px；400/500/600 为常用字重。长正文维持舒适行高，中文换行、英文长模型名、系统字号放大均不得产生横向滚动。图标优先现有 Icon 适配器与官方资源，统一视觉重量、尺寸、对齐和可访问名称；品牌标志不强制单色。
+文字以现有 Geist Sans / Noto Sans SC 字栈为基础。欢迎语 24–28 px、页面标题 18–20 px、设置/导航 14–16 px、说明 12–14 px；400/500/600 为常用字重。长正文维持舒适行高，中文换行、英文长模型名、系统字号放大均不得产生横向滚动。图标优先现有 Icon 适配器与官方资源，统一视觉重量、尺寸、对齐和可访问名称；品牌标志不强制单色。
 
 ## 3. 组件合同
 
