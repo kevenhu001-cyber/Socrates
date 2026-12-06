@@ -6,6 +6,7 @@ import { ConnectorMark } from './ConnectorMark';
 import { detailText, pluginDescription } from './pluginDetailContent';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { PluginItem } from './types';
+import { isRecoverableConnection } from './pluginDirectory.data';
 
 interface PluginDirectoryCardProps {
   plugin: PluginItem;
@@ -59,9 +60,12 @@ function PluginConnectionAction({
      gateway; unavailable catalog entries remain disabled until configured. */
   const isOpenConnector = plugin.id.startsWith('oc_');
   const connectable = plugin.available !== false && (isOpenConnector || configured);
-  const label = connectable
-    ? i18n('plugins.connect', 'Connect')
-    : i18n('plugins.serverSetupNeeded', 'Unavailable');
+  const recovering = connectable && isRecoverableConnection(status);
+  const label = !connectable
+    ? i18n('plugins.unavailable', 'Unavailable')
+    : recovering
+      ? i18n('plugins.reconnect', 'Reconnect')
+      : i18n('plugins.connect', 'Connect');
   const needsCredentials = plugin.authType === 'api_key' || plugin.authType === 'custom_credential';
   const onClick = needsCredentials
     ? () => dispatch.openPluginForm(plugin.id)
@@ -72,17 +76,20 @@ function PluginConnectionAction({
       variant="outline"
       size="default"
       className="plugin-directory-icon-action rounded-full"
+      data-connection-action={recovering ? 'reconnect' : undefined}
       disabled={!connectable}
       aria-label={label + ' ' + plugin.name}
-      title={label}
+      title={connectable ? label : i18n('plugins.serverSetupNeeded', 'Unavailable')}
       onClick={onClick}
     >
-      {connectable ? <PlusIcon /> : <Info size={16} aria-hidden="true" />}
-      <span className="plugin-directory-action-label">
-        {connectable
-          ? i18n('plugins.connect', 'Connect')
-          : i18n('plugins.unavailable', 'Unavailable')}
-      </span>
+      {recovering ? (
+        <Icon name="regenerate" size={16} />
+      ) : connectable ? (
+        <PlusIcon />
+      ) : (
+        <Info size={16} aria-hidden="true" />
+      )}
+      <span className="plugin-directory-action-label">{label}</span>
     </Button>
   );
 }
@@ -99,9 +106,11 @@ export function PluginDirectoryCard({
       ? i18n('plugins.connected', 'Connected')
       : status === 'initiated'
         ? detailText('Awaiting authorization', '等待授权')
-        : status && ['failed', 'error', 'expired'].includes(status)
-          ? i18n('plugins.detail.failed', 'Connection failed')
-          : null;
+        : status === 'expired'
+          ? i18n('plugins.expired', 'Expired')
+          : isRecoverableConnection(status)
+            ? i18n('plugins.detail.failed', 'Connection failed')
+            : null;
   const description = pluginDescription(plugin);
   return (
     <article className="connector-row plugin-directory-row" data-connector-id={plugin.id}>
@@ -121,7 +130,9 @@ export function PluginDirectoryCard({
           <span className="plugin-directory-card-title-row">
             <strong>{plugin.name}</strong>
             {connectionLabel ? (
-              <span className="plugin-directory-card-status">{connectionLabel}</span>
+              <span className="plugin-directory-card-status" data-connection-status={status}>
+                {connectionLabel}
+              </span>
             ) : null}
           </span>
           <span className="plugin-directory-card-desc">{description}</span>

@@ -990,6 +990,8 @@ export const en = {
   'plugins.refreshStatus': 'Refresh status',
   'plugins.serverSetupNeeded': 'Server setup needed',
   'plugins.connect': 'Connect',
+  'plugins.reconnect': 'Reconnect',
+  'plugins.expired': 'Expired',
   'plugins.back': 'Back',
   'plugins.installed': 'Installed',
   'plugins.allPlugins': 'All plugins',

@@ -936,6 +936,8 @@ export const zh = {
   'plugins.refreshStatus': '刷新状态',
   'plugins.serverSetupNeeded': '需要服务端配置',
   'plugins.connect': '连接',
+  'plugins.reconnect': '重新连接',
+  'plugins.expired': '已过期',
   'plugins.back': '返回',
   'plugins.installed': '已安装',
   'plugins.allPlugins': '全部插件',

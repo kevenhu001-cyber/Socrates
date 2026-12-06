@@ -477,10 +477,34 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 }
 
 .app-shell .plugin-directory-card-status {
-  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  max-width: 100%;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
-  white-space: nowrap;
+}
+
+.app-shell .plugin-directory-card-status::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--plugin-status-dot, currentColor);
+}
+
+.app-shell .plugin-directory-card-status[data-connection-status='connected'] {
+  --plugin-status-dot: var(--ui-success);
+}
+
+.app-shell .plugin-directory-card-status[data-connection-status='initiated'],
+.app-shell .plugin-directory-card-status[data-connection-status='expired'] {
+  --plugin-status-dot: var(--ui-warning);
+}
+
+.app-shell .plugin-directory-card-status:is([data-connection-status='failed'], [data-connection-status='error']) {
+  --plugin-status-dot: var(--ui-danger);
 }
 
 .app-shell .plugin-directory-action-label {

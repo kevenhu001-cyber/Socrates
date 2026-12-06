@@ -8,7 +8,7 @@ import type { PluginItem } from './types';
 import { i18n, installedRank } from './workspaceUi';
 import { PluginDirectoryCard } from './PluginDirectoryCard';
 import { InstalledPluginStrip } from './InstalledPluginStrip';
-import { dedupePlugins } from './pluginDirectory.data';
+import { dedupePlugins, isRecoverableConnection } from './pluginDirectory.data';
 import {
   actionDescription,
   actionTitle,
@@ -36,7 +36,8 @@ function isConnected(plugin: PluginItem): boolean {
 }
 
 function isPersonal(plugin: PluginItem): boolean {
-  return isConnected(plugin) || plugin.connection?.status === 'initiated';
+  const status = plugin.connection?.status;
+  return status === 'connected' || status === 'initiated' || isRecoverableConnection(status);
 }
 
 export function PluginDirectory({
@@ -95,6 +96,10 @@ export function PluginDirectory({
     : [{ title: sectionTitle, items: visiblePlugins }];
   const searchLabel = i18n('plugins.search', 'Search plugins');
   const titleId = 'plugin-directory-title';
+  function clearSearch() {
+    setQuery('');
+    searchRef.current?.focus();
+  }
 
   return (
     <PageFrame
@@ -111,34 +116,18 @@ export function PluginDirectory({
           'Connect apps so Socrates can use them in chat.',
         )}
         actions={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="plugin-directory-settings-btn rounded-full"
-              aria-label={detailText('Apps & connections', '应用与连接')}
-              onClick={(event) => {
-                void openSettings({ section: 'apps', returnFocus: event.currentTarget });
-              }}
-            >
-              <Icon name="gear" size={20} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="plugin-directory-add-btn rounded-full"
-              aria-label={detailText('Find plugins', '查找插件')}
-              onClick={() => {
-                setScope('public');
-                setQuery('');
-                searchRef.current?.focus();
-              }}
-            >
-              <Icon name="search" size={18} />
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            className="plugin-directory-settings-btn rounded-full"
+            aria-label={detailText('Apps & connections', '应用与连接')}
+            onClick={(event) => {
+              void openSettings({ section: 'apps', returnFocus: event.currentTarget });
+            }}
+          >
+            <Icon name="gear" size={20} />
+          </Button>
         }
       />
       <PageSearchField
@@ -147,6 +136,7 @@ export function PluginDirectory({
         label={searchLabel}
         query={query}
         onQuery={setQuery}
+        clear={{ label: i18n('session.clearSearch', 'Clear search'), onClick: clearSearch }}
       />
       <PageTabs
         className="plugin-directory-tabs"

@@ -12,6 +12,7 @@ export function PageSearchField({
   className,
   inputRef,
   inputId,
+  clear,
 }: {
   label: string;
   query: string;
@@ -19,9 +20,13 @@ export function PageSearchField({
   className?: string;
   inputRef?: Ref<HTMLInputElement>;
   inputId?: string;
+  clear?: { label: string; onClick: () => void };
 }) {
+  // Keep the clear action outside the input's label. The input already
+  // has a programmatic name, including when its placeholder disappears.
+  const Frame = clear ? 'div' : Label;
   return (
-    <Label className={cn('ui-page-search', className)}>
+    <Frame className={cn('ui-page-search', className)} data-clearable={clear ? '' : undefined}>
       <Icon name="search" size={16} />
       <Input
         variant="plain"
@@ -33,6 +38,16 @@ export function PageSearchField({
         placeholder={label}
         aria-label={label}
       />
-    </Label>
+      {clear && query ? (
+        <button
+          type="button"
+          className="ui-page-search-clear"
+          aria-label={clear.label}
+          onClick={clear.onClick}
+        >
+          <Icon name="close" size={16} aria-hidden="true" />
+        </button>
+      ) : null}
+    </Frame>
   );
 }

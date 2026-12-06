@@ -100,8 +100,8 @@
   .app-shell .plugin-directory .plugin-directory-row .workspace-row-copy {
     gap: var(--ui-space-xxs);
   }
-  .app-shell .plugin-directory .plugin-directory-card-status,
-  .app-shell .plugin-directory .plugin-directory-action-label {
+  .app-shell .plugin-directory .plugin-directory-icon-action:not([data-connection-action='reconnect'])
+    .plugin-directory-action-label {
     display: none;
   }
   .app-shell .plugin-directory .plugin-directory-card-desc {
@@ -127,7 +127,15 @@
     width: 20px;
     height: 20px;
   }
-  .app-shell :is(.plugin-directory-icon-action, .plugin-directory-search-btn)::before {
+  .app-shell .plugin-directory .plugin-directory-icon-action[data-connection-action='reconnect'] {
+    width: auto;
+    padding-inline: var(--ui-space-sm);
+    background: var(--ui-bg-hover);
+  }
+  .app-shell .plugin-directory .plugin-directory-icon-action[data-connection-action='reconnect'] svg {
+    display: none;
+  }
+  .app-shell .plugin-directory-icon-action::before {
     box-shadow: none;
   }
 
