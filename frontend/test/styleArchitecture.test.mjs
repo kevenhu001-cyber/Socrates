@@ -415,15 +415,21 @@ test('artifact preview, download and retry use one stylesheet owner', async () =
 });
 
 test('native recovery buttons use paint-only feedback; the SDK owns tag input paint', async () => {
-  const [buttons, menu, overlays] = await Promise.all([
+  const [buttons, menu, overlays, tagEditor, tagEditorStyles] = await Promise.all([
     read('src/styles/polish/buttons.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/overlays.css'),
+    read('src/react/session-tags/TagEditorPopover.tsx'),
+    read('src/react/session-tags/TagEditorPopover.css'),
   ]);
+  const tagChipAction = /\.tag-editor-field \[data-tag\] \[role='button'\]\s*\{/;
   assert.doesNotMatch(buttons, /(?:^|\n)\s*(?:transform|scale):/);
-  assert.match(menu, /\.tag-editor-field \[data-tag\] \[role='button'\]\s*\{/);
-  assert.doesNotMatch(menu, /\.tag-editor-popover input\s*\{/);
-  assert.doesNotMatch(overlays, /\.tag-editor-popover input\s*\{/);
+  assert.match(tagEditor, /^import '\.\/TagEditorPopover\.css';$/m);
+  assert.match(tagEditorStyles, tagChipAction);
+  for (const globalStyles of [buttons, menu, overlays]) {
+    assert.doesNotMatch(globalStyles, tagChipAction);
+    assert.doesNotMatch(globalStyles, /\.tag-editor-popover input\s*\{/);
+  }
 });
 
 test('retired attachment markup cannot return to legacy or composer CSS', async () => {
