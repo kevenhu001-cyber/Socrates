@@ -130,12 +130,22 @@ test('phone does not offer a fake slider for a model that ignores effort', async
   await expect(pop.getByRole('button', { name: /Reasoning effort/ })).toHaveCount(0);
 });
 
-test('desktop still opens the model list first', async ({ page }) => {
+test('desktop model header and composer effort shortcut have distinct entry points', async ({
+  page,
+}) => {
   await home(page, { width: 1440, height: 900 });
   await page.locator('#topModelSwitcher').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop.getByRole('option', { name: /Reasoning model/ })).toBeVisible();
   await expect(pop.getByRole('slider')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const effort = page.locator('#effortTrigger');
+  await expect(effort).toHaveText('Thinking: Medium');
+  await effort.focus();
+  await effort.press('Enter');
+  await expect(pop.getByRole('slider', { name: 'Reasoning effort' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(effort).toBeFocused();
 });
 
 test('idle quick panel meets its chip and uses the licensed interface glyphs', async ({ page }) => {

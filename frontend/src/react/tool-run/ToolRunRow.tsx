@@ -13,6 +13,7 @@ import {
 } from '../../chat/toolPresentation/toolPresentationModel';
 import { ToolRunTrigger } from './ToolRunTrigger';
 import { Icon } from '../icons/Icon';
+import { ActivitySpinner } from './ActivitySpinner';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { isConnectorActivity, ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
@@ -29,6 +30,7 @@ interface ToolRunRowProps {
   /** The most recent active call owns animation; other running calls stay readable. */
   active?: boolean;
   allowSourcePreview?: boolean;
+  onSourceReadingChange?: (reading: boolean) => void;
 }
 
 /** The same sentence-safe position owns the trigger, its detail and its actions. */
@@ -38,6 +40,7 @@ export const ToolRunRow = memo(function ToolRunRow({
   inlineActive,
   active,
   allowSourcePreview,
+  onSourceReadingChange,
 }: ToolRunRowProps) {
   useLocaleRefresh();
   const state = toolRunStateOf(call);
@@ -67,17 +70,10 @@ export const ToolRunRow = memo(function ToolRunRow({
   const rowContent = (
     <>
       <span className="tool-run-leading" aria-hidden="true">
-        {running ? (
-          <Icon
-            name="activitySpinner"
-            size={16}
-            className="activity-step-glyph socrates-step-spinner"
-            data-testid="thinking-step-spinner"
-          />
-        ) : null}
+        {running ? <ActivitySpinner testId="thinking-step-spinner" /> : null}
         {sites.length || !running || isConnectorActivity(call.name) ? (
           search && !sites.length ? (
-            <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
+            <Icon name="search" size={16} className="activity-step-glyph" />
           ) : (
             <ToolActivityIcon name={call.name} sites={sites} />
           )
@@ -101,6 +97,14 @@ export const ToolRunRow = memo(function ToolRunRow({
   return (
     <div
       className={`rn-tool-row${running ? ' is-live' : ''}${inline ? ' inline-live-tool' : ''}`}
+      onBlur={
+        onSourceReadingChange
+          ? (event) => {
+              // Moving between a chip and its disclosure does not end inspection.
+              if (!event.currentTarget.contains(event.relatedTarget)) onSourceReadingChange(false);
+            }
+          : undefined
+      }
       data-tcid={call.id}
       data-tool={call.name}
       data-state={state}
@@ -124,7 +128,10 @@ export const ToolRunRow = memo(function ToolRunRow({
               <ToolRunDetail
                 detail={detail}
                 inlineSources={domainPreview}
-                onSourceFocus={autoPreview ? () => disclosure.setOpen(true) : undefined}
+                onSourceFocus={() => {
+                  if (autoPreview) disclosure.setOpen(true);
+                  onSourceReadingChange?.(true);
+                }}
               />
             </div>
           </ToolRunDisclosureBody>

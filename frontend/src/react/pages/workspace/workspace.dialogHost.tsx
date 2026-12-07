@@ -11,10 +11,10 @@ import { createRootSlot } from '../../lib/boot/ownedRoot';
  */
 const root = createRootSlot('workspace-dialog');
 
-export function mountDialogCard(dialog: HTMLElement, element: ReactElement, cardClass = ''): void {
+export function mountDialogCard(dialog: HTMLElement, element: ReactElement): void {
   unmountDialogCard();
   const card = document.createElement('div');
-  card.className = cardClass ? `workspace-dialog-card ${cardClass}` : 'workspace-dialog-card';
+  card.className = 'workspace-dialog-card';
   dialog.appendChild(card);
   flushSync(() => root.mount(card, element));
 }

@@ -5,7 +5,7 @@
  * Language: the sidebar's own chrome. Rows round to 12; hover and an open ⋯
  * menu take the 4% fill; the current chat is a small white card (a hairline
  * ring plus a very soft lift). Nothing here draws a dot: the meta line is
- * separated by space, the pinned mark is an outline glyph.
+ * separated by space, the pinned mark is provided by the host.
  *
  * React DOM by design (ADR 0027). The host still owns the rename field, the
  * ⋯ menu, tags and native drag and drop; those are web form / menu primitives
@@ -21,7 +21,6 @@ import { uiMotion, uiStep } from '@socrates/theme';
 import { dataAttributes } from '../domProps';
 import { domClassName, domStyle, type TextStyle, type ViewStyle } from '../domStyle';
 import { useUiTheme } from '../primitives/theme';
-import { UiIcon } from '../primitives/UiIcon';
 import { conversationRowPaint, isRowActivationKey } from './conversationRowModel';
 
 /* Text inherits the shell's type: the rows keep the sizes the sidebar CSS sets. */
@@ -73,6 +72,8 @@ export interface ConversationRowProps {
   title: string;
   active: boolean;
   pinned?: boolean;
+  /** Host-provided design-system glyph for a pinned conversation. */
+  pinnedIcon: ReactNode;
   /** Pinned-mark name and its i18n key (the web pass re-applies it). */
   pinnedLabel?: string;
   pinnedI18nKey?: string;
@@ -123,6 +124,7 @@ export function ConversationRow({
   title,
   active,
   pinned = false,
+  pinnedIcon,
   pinnedLabel,
   pinnedI18nKey,
   mode,
@@ -200,7 +202,7 @@ export function ConversationRow({
               className={domClassName(parts.pin)}
               style={domStyle([styles.pin, parts.pin])}
             >
-              <UiIcon name="pin" size={12} color={colors.inkTertiary} />
+              {pinnedIcon}
             </div>
           ) : null}
           {renaming && renameSlot ? (

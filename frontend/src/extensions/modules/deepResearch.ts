@@ -1,11 +1,11 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 import { setDeepResearchEnabled } from '../../config/deepResearchMode.ts';
 import { getActiveTemplate } from '../../chat/templateSystemPrompt.ts';
 // frontend/src/extensions/modules/deepResearch.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const DEEP_RESEARCH_ICON = interfaceIcon('research', 18);
+export const DEEP_RESEARCH_ICON = extensionIcon('research', 18);
 
 /* Deep Research is a mode toggle, not a prompt template: when armed, the
  * next send routes through agent/researchAgent.ts (plan → search → read →

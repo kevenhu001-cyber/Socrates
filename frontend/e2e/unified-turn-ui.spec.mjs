@@ -260,7 +260,7 @@ test('live activity keeps tool rows folded until requested', async ({ page }) =>
   await expect(page.locator('[data-testid="turn-activity-toggle"]')).toBeVisible();
 });
 
-test('collapsed search header stays free of site-mark pills and shows domain chips in detail', async ({
+test('a single archived search goes directly from its quiet header to named source links', async ({
   page,
 }) => {
   await prepareChatWorkbench(page, {
@@ -292,11 +292,7 @@ test('collapsed search header stays free of site-mark pills and shows domain chi
   await expect(toggle.getByTestId('tool-site-mark')).toHaveCount(0);
   await expect(toolRow(page, 'search-favicons-call')).toBeHidden();
   await toggle.click();
-  const row = toolRow(page, 'search-favicons-call');
-  await expect(row).toBeVisible();
-  await expect(row.locator('.activity-source-row')).toHaveCount(0);
-  await expect(row.locator('.tool-run-trigger')).toHaveAttribute('aria-expanded', 'false');
-  await row.locator('.tool-run-trigger').click();
+  await expect(toolRow(page, 'search-favicons-call')).toHaveCount(0);
   const sources = page.locator(TURN.thoughtsPanel).getByTestId('tool-sources');
   await expect(sources.getByTestId('tool-source-host')).toHaveText([
     'docs.openai.com',
@@ -304,9 +300,13 @@ test('collapsed search header stays free of site-mark pills and shows domain chi
     'github.com',
     'vercel.com',
   ]);
-  await expect(sources.getByTestId('tool-source-title')).toHaveCount(0);
+  await expect(sources.getByRole('link')).toHaveCount(4);
+  await expect(sources.getByRole('link', { name: 'A again platform.openai.com' })).toHaveAttribute(
+    'href',
+    'https://platform.openai.com/b',
+  );
   await toggle.click();
-  await expect(row).toBeHidden();
+  await expect(sources).toBeHidden();
 });
 
 test('phone markdown keeps headings, lists and a wide table inside one reading column', async ({

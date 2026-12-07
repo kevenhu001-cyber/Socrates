@@ -168,10 +168,43 @@ test('scheduled loading failure offers an explicit retry', async ({ page }) => {
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.locator('#navScheduled').click();
-  const retry = page.locator('.scheduled-directory').getByRole('button', { name: 'Retry' });
+  const emptyError = page.locator('.scheduled-directory [data-page-error="initial"]');
+  await expect(emptyError.getByRole('alert')).toHaveAttribute('data-color', 'danger');
+  const retry = emptyError.getByRole('button', { name: 'Retry' });
   await expect(retry).toBeVisible();
   available = true;
   await retry.click();
   await expect(page.locator('.scheduled-discovery-create')).toBeVisible();
   await expect(retry).toHaveCount(0);
+});
+
+test('scheduled refresh alert leaves the visible task in place and can retry', async ({ page }) => {
+  await mockAuthedApp(page, { lang: 'en' });
+  let available = true;
+  await page.route(/\/api\/(v2\/)?scheduled-tasks(?:[/?]|$)/, async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && /\/task-active\/run$/.test(request.url())) {
+      available = false;
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (request.method() !== 'GET') return route.fallback();
+    return route.fulfill({
+      status: available ? 200 : 503,
+      json: available ? { tasks: [SCHEDULED_TASKS[0]] } : { error: 'Unavailable' },
+    });
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.locator('#navScheduled').click();
+  const task = page.locator('.task-row').filter({ hasText: 'Morning briefing' });
+  await expect(task).toBeVisible();
+  await task.getByRole('button', { name: 'Run task now' }).click();
+  const alert = page.locator('.scheduled-directory [data-page-error="refresh"]');
+  await expect(alert).toHaveRole('alert');
+  await expect(alert.locator('[data-variant="soft"][data-color="warning"]')).toBeVisible();
+  await expect(task).toBeVisible();
+  available = true;
+  await alert.getByRole('button', { name: 'Retry' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(task).toBeVisible();
 });

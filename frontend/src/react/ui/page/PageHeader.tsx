@@ -32,7 +32,7 @@ export function PhoneSidebarToggle() {
       aria-expanded={open}
       onClick={(event) => toggleSidebar(event.currentTarget)}
     >
-      <Icon name="panel" size={20} />
+      <Icon name="sidebarMobile" size={20} />
     </Button>
   );
 }

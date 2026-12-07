@@ -734,3 +734,41 @@ for (const colorScheme of ['dark', 'light']) {
     }
   });
 }
+
+test('attachment menu arrows reach Back and Close and outside focus is preserved', async ({
+  page,
+}) => {
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  const trigger = page.locator('#composerToolsBtn');
+  const menu = page.getByRole('menu', { name: 'Add to chat' });
+  await trigger.focus();
+  await trigger.press('Enter');
+  const close = menu.getByRole('menuitem', { name: 'Close' });
+  const more = menu.getByRole('menuitem', { name: 'More tools' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  const secondary = page.getByRole('menu', { name: 'More tools' });
+  const back = secondary.getByRole('menuitem', { name: 'Back to tools' });
+  await expect(back).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(secondary.getByRole('menuitem', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+
+  await trigger.press('Enter');
+  await expect(close).toBeFocused();
+  const editor = page.locator('#composerRoot .rich-composer-editor');
+  await editor.focus();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(editor).toBeFocused();
+});

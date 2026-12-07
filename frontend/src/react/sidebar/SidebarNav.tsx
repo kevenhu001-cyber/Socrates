@@ -1,6 +1,7 @@
+import { Tooltip } from '@openai/apps-sdk-ui/components/Tooltip';
 import { shellHost } from '../../ui/shellHosts.ts';
 import { Fragment, useEffect } from 'react';
-import { Button } from '../ui/v3/button';
+import { PageIconButton } from '../ui/page/PageIconAction';
 import { Icon } from '../icons/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
@@ -19,6 +20,7 @@ import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 
+const DESKTOP_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>(['images', 'assistants', 'exam']);
 const MOBILE_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>([
   'scheduled',
   'plugins',
@@ -33,6 +35,7 @@ export function SidebarNav() {
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
   const mobile = useMobileViewport();
+  const secondary = mobile ? MOBILE_MORE_DESTINATIONS : DESKTOP_MORE_DESTINATIONS;
 
   useEffect(() => {
     if (mobile && !sidebarOpen && moreOpen) setMorePopoverOpen(false);
@@ -46,10 +49,7 @@ export function SidebarNav() {
         item={button}
         active={
           active === button.key ||
-          (mobile &&
-            button.key === 'more' &&
-            active !== null &&
-            MOBILE_MORE_DESTINATIONS.has(active))
+          (button.key === 'more' && active !== null && secondary.has(active))
         }
         expanded={button.key === 'more' ? moreOpen : undefined}
         onClick={() => {
@@ -71,36 +71,42 @@ export function SidebarNav() {
       />
     );
     if (button.key === 'more') {
-      return <MorePopover open={moreOpen} onOpenChange={setMorePopoverOpen} trigger={navigation} />;
+      return (
+        <MorePopover
+          open={moreOpen}
+          onOpenChange={setMorePopoverOpen}
+          trigger={navigation}
+          current={active !== null && secondary.has(active) ? active : null}
+        />
+      );
     }
     if (button.key !== 'projects') return navigation;
+    const createProjectLabel = i18n('projects.create', 'Create project');
     return (
       <div className="sidebar-project-nav" key={button.key}>
         {navigation}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="btn-icon utility sidebar-project-create"
-          data-i18n-aria="projects.create"
-          data-i18n-title="projects.create"
-          aria-label={i18n('projects.create', 'Create project')}
-          title={i18n('projects.create', 'Create project')}
-          onClick={() => {
-            openNav('projects');
-            void import('../pages/workspace/workspace.dialogs')
-              .then(({ openProjectForm }) => openProjectForm())
-              .catch(() =>
-                getLegacyActions().messages.showToast?.(
-                  i18n(
-                    'sidebar.projectOpenFailed',
-                    'Could not open the project form. Please try again.',
+        <Tooltip content={mobile ? null : createProjectLabel} side="right" compact>
+          <PageIconButton
+            className="sidebar-project-create"
+            data-i18n-aria="projects.create"
+            aria-label={createProjectLabel}
+            onClick={() => {
+              openNav('projects');
+              void import('../pages/workspace/workspace.dialogs')
+                .then(({ openProjectForm }) => openProjectForm())
+                .catch(() =>
+                  getLegacyActions().messages.showToast?.(
+                    i18n(
+                      'sidebar.projectOpenFailed',
+                      'Could not open the project form. Please try again.',
+                    ),
                   ),
-                ),
-              );
-          }}
-        >
-          <Icon name="plus" />
-        </Button>
+                );
+            }}
+          >
+            <Icon name="folderPlus" />
+          </PageIconButton>
+        </Tooltip>
       </div>
     );
   };

@@ -96,6 +96,12 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   --page-search-shadow: none;
 }
 
+/* Search is a primary way into a deep preference: its hint must read on
+   the filled field, not just against the page canvas. */
+.settings-page .ui-page-search input::placeholder {
+  color: var(--ui-text-secondary);
+}
+
 .settings-page .settings-category-list {
   display: flex;
   flex: 1;
@@ -492,43 +498,54 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   cursor: pointer;
 }
 
-/* Tone presets are single-choice rows inside the section card, not a grid of
-   nested cards: five centered tiles gave the quietest setting on the page the
-   loudest surface, and the last row of two stretched wider than the first row
-   of three. One row per preset keeps the title left-aligned on the same
-   gutter as every other settings row and makes the selection a radio state
-   instead of a floating check. */
+/* SDK indicators keep their own paint and size. The labels stay in the
+   settings grid so title and description align with adjacent sections. */
 .settings-page .tone-preset-options {
-  display: flex;
-  flex-direction: column;
+  --radio-group-col-gap: 0px;
+  /* The SDK's default translucent ring is too faint on this inset card. */
+  --radio-group-indicator-border-color: var(--ui-text-muted);
+  --radio-group-indicator-border-color-hover: var(--ui-text-secondary);
   min-width: 0;
-  margin-top: 0;
 }
 
 .settings-page .tone-preset-btn {
   min-height: var(--ui-group-row-height);
 }
 
-.settings-page .tone-preset-btn .ui-group-row-leading {
-  color: var(--ui-text-secondary);
+.settings-page .tone-preset-btn > :has(> [role='radio']) {
+  inline-size: var(--ui-group-icon-size);
 }
 
-.settings-page .tone-preset-btn.is-selected .ui-group-row-leading {
-  color: var(--ui-text-primary);
-}
-
-.settings-page .tone-preset-label {
-  font-weight: var(--ui-font-weight-regular);
-}
-
-.settings-page .tone-preset-btn.is-selected .tone-preset-label {
-  font-weight: var(--ui-font-weight-medium);
+.settings-page .tone-preset-btn:is(:hover, :has([role='radio']:focus-visible)) {
+  background: var(--ui-group-bg-hover);
 }
 
 .settings-page .tone-preset-desc {
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-text-ui-line);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .settings-page .tone-preset-btn,
+  .settings-page .tone-preset-btn [role='radio'] {
+    transition: none;
+  }
+
+  .settings-page .tone-preset-btn [role='radio'] > [data-state]::before,
+  .settings-page .tone-preset-btn [role='radio'] > [data-state]::after {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .settings-page .tone-preset-btn [role='radio'] {
+    --radio-group-indicator-border-color: CanvasText;
+    --radio-group-indicator-border-color-hover: CanvasText;
+    --radio-group-indicator-background-color: CanvasText;
+    --radio-group-indicator-hole-background-color: Canvas;
+    forced-color-adjust: none;
+  }
 }
 
 .settings-page .settings-memory-list {
@@ -551,31 +568,45 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .settings-memory-content {
-  display: flex;
+  display: grid;
   flex: 1;
-  align-items: baseline;
+  min-inline-size: 0;
   gap: var(--ui-space-xs);
-  overflow: hidden;
 }
 
 .settings-page .settings-memory-key {
-  flex-shrink: 0;
+  justify-self: start;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   padding: var(--ui-space-xxs) var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   background: var(--ui-bg-chip);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .settings-page .settings-memory-val {
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-text-ui-line);
+}
+
+.settings-page .settings-memory-del-btn {
+  flex: none;
+  align-self: start;
+  inline-size: var(--ui-control-desktop);
+  min-block-size: var(--ui-control-desktop);
+  color: var(--ui-text-secondary);
+}
+
+@media (max-width: 768px) {
+  .settings-page .settings-memory-del-btn {
+    inline-size: var(--ui-control-touch);
+    min-block-size: var(--ui-control-touch);
+  }
 }
 
 .settings-page .settings-memory-add-form {
@@ -988,14 +1019,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-identity-avatar {
-    display: grid;
-    place-items: center;
     flex: 0 0 var(--ui-control-sm);
     inline-size: var(--ui-control-sm);
     block-size: var(--ui-control-sm);
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-avatar-bg);
-    color: var(--ui-on-accent);
+    font-weight: var(--ui-font-weight-semibold);
   }
 
   .settings-page .settings-nav-item {

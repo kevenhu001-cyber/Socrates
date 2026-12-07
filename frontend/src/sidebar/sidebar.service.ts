@@ -15,6 +15,20 @@ const RECENTS_FILTER_KEY = 'socrates-recents-filter';
 let mainShiftAnimation: Animation | null = null;
 let drawerOpener: HTMLElement | null = null;
 let drawerFocusFrame = 0;
+// Own only the background isolation this drawer actually installed. Other
+// modals can independently isolate the entire shell, including our sidebar.
+let drawerIsolatedMain: HTMLElement | null = null;
+
+function isolateDrawerBackground(main: HTMLElement | null): void {
+  if (drawerIsolatedMain && drawerIsolatedMain !== main) {
+    drawerIsolatedMain.inert = false;
+    drawerIsolatedMain = null;
+  }
+  if (main && !main.inert) {
+    main.inert = true;
+    drawerIsolatedMain = main;
+  }
+}
 
 function cancelDrawerFocus() {
   if (drawerFocusFrame) cancelAnimationFrame(drawerFocusFrame);
@@ -35,7 +49,7 @@ function scheduleDrawerFocus(open: boolean, target: () => HTMLElement | null) {
   });
 }
 
-function visibleDrawerOpener(preferred: HTMLElement | null): HTMLElement | null {
+export function visibleDrawerOpener(preferred: HTMLElement | null = null): HTMLElement | null {
   const candidates = [
     preferred,
     ...document.querySelectorAll<HTMLElement>('button[aria-controls="sidebar"]'),
@@ -165,6 +179,13 @@ export function projectSidebarOpen(open: boolean, opts: { persist?: boolean } = 
     sidebar.classList.toggle('collapsed', !open);
     sidebar.inert = mobile && !open;
   }
+  // Inert the covered reading surface, not the shell: anchored drawer menus
+  // are portaled beside the drawer. The backdrop remains usable for dismissal.
+  isolateDrawerBackground(
+    mobile && open
+      ? (sidebar?.parentElement?.querySelector<HTMLElement>(':scope > main') ?? null)
+      : null,
+  );
   shellHost('sidebarBackdrop')?.classList.toggle('show', mobile && open);
   setSidebarOpen(open);
   if (opts.persist) {

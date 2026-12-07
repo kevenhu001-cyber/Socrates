@@ -78,7 +78,10 @@ test('assistant can be created and started from More', async ({ page }) => {
   await page.locator('#navMore').click();
   await page.getByRole('menuitem', { name: 'Assistants' }).click();
   await expect(page.locator('#assistantsPanel')).toBeVisible();
-  await page.getByRole('button', { name: 'Create assistant' }).click();
+  const assistantAction = page.getByRole('button', { name: 'Create assistant', exact: true });
+  await expect(assistantAction).toHaveCount(1);
+  await expect(page.locator('#assistantsPanel .creation-empty').getByRole('button')).toBeVisible();
+  await assistantAction.click();
   await expect(page.locator('#assistantsPanel [data-creation-list]')).toHaveCount(0);
   await expect(page.locator('.creation-editor-backdrop')).toHaveCount(0);
   await expect(page.locator('.creation-editor')).toBeVisible();
@@ -150,6 +153,8 @@ test('Sites and scheduled tasks start with editable chat drafts', async ({ page 
 test('image gallery supports generation and editing', async ({ page }) => {
   await page.locator('#navMore').click();
   await page.getByRole('menuitem', { name: 'Images' }).click();
+  await expect(page.locator('#imagesPanel [data-page-actions]')).toHaveCount(0);
+  await expect(page.locator('#creationImageForm [type=submit]')).toBeVisible();
   await page.locator('#creationImageForm [name=prompt]').fill('A quiet library');
   await page.locator('#creationImageForm [name=model]').fill('image-model');
   await page.locator('#creationImageForm [type=submit]').click();
@@ -187,6 +192,7 @@ test('new pages and settings fit a phone viewport in both themes', async ({ page
     const viewToggle = page.locator('#sitesPanel .ui-page-view-toggle');
     await expect(page.getByText('No sites yet', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Build in chat', exact: true })).toHaveCount(1);
+    await expect(page.locator('#sitesPanel .creation-empty').getByRole('button')).toBeVisible();
     await expect(viewToggle).toHaveCount(0);
     await page.screenshot({
       path: `test-results/socrates-reference-mobile-sites-empty-${encodeURIComponent(theme)}-390x844.png`,

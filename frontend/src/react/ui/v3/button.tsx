@@ -7,18 +7,15 @@ import { cn } from 'cn';
 
 /** Shell controls can own their geometry. Standard actions use Apps SDK UI. */
 const VARIANT_MAP = {
-  surface: { color: 'secondary', variant: 'ghost', pill: false },
-  default: { color: 'primary', variant: 'solid', pill: false },
-  outline: { color: 'secondary', variant: 'outline', pill: false },
-  secondary: { color: 'secondary', variant: 'soft', pill: false },
-  pill: { color: 'secondary', variant: 'soft', pill: true },
-  ghost: { color: 'secondary', variant: 'ghost', pill: false },
-  link: { color: 'secondary', variant: 'ghost', pill: false },
-  destructive: { color: 'danger', variant: 'soft', pill: false },
-} satisfies Record<string, Pick<AppsSdkButtonProps, 'color' | 'variant' | 'pill'>>;
+  default: { color: 'primary', variant: 'solid' },
+  outline: { color: 'secondary', variant: 'outline' },
+  secondary: { color: 'secondary', variant: 'soft' },
+  ghost: { color: 'secondary', variant: 'ghost' },
+  link: { color: 'secondary', variant: 'ghost' },
+  destructive: { color: 'danger', variant: 'soft' },
+} satisfies Record<string, Pick<AppsSdkButtonProps, 'color' | 'variant'>>;
 
 const SIZE_MAP = {
-  surface: { size: 'md', uniform: false },
   default: { size: 'md', uniform: false },
   xs: { size: '2xs', uniform: false },
   sm: { size: 'sm', uniform: false },
@@ -41,10 +38,10 @@ export const SurfaceButton = forwardRef<HTMLButtonElement, ComponentPropsWithout
 );
 
 type ButtonProps = ComponentProps<'button'> & {
-  variant?: keyof typeof VARIANT_MAP;
-  size?: keyof typeof SIZE_MAP;
-  pill?: boolean;
+  variant?: keyof typeof VARIANT_MAP | 'surface';
+  size?: keyof typeof SIZE_MAP | 'surface';
   loading?: boolean;
+  selected?: boolean;
 };
 
 export function Button({
@@ -53,8 +50,8 @@ export function Button({
   size = 'default',
   type = 'button',
   children,
-  pill,
   loading,
+  selected,
   disabled,
   'aria-busy': ariaBusy,
   color: _htmlColor,
@@ -62,9 +59,8 @@ export function Button({
 }: ButtonProps) {
   if (variant === 'surface' || size === 'surface') {
     return (
-      <button
+      <SurfaceButton
         type={type}
-        data-slot="button"
         data-variant={variant}
         data-size={size}
         data-ui-variant={variant}
@@ -75,7 +71,7 @@ export function Button({
         {...props}
       >
         {children}
-      </button>
+      </SurfaceButton>
     );
   }
 
@@ -92,9 +88,9 @@ export function Button({
       variant={mappedVariant.variant}
       size={mappedSize.size}
       uniform={mappedSize.uniform}
-      pill={pill ?? mappedVariant.pill}
       disabled={disabled}
       loading={loading}
+      selected={selected}
       aria-busy={loading || ariaBusy}
       data-slot="button"
       data-ui-variant={variant}

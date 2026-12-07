@@ -238,7 +238,8 @@ test('converged surfaces keep their canonical stylesheet ownership', async () =>
   assert.match(settings, /\.settings-page \.settings-shell/);
   assert.match(settings, /\.settings-memory-list/);
   assert.doesNotMatch(overlays, /\.settings-page|\.settings-memory-list|\.tone-preset-options/);
-  assert.match(preview, /\.library-file-preview-card/);
+  assert.match(preview, /\.doc-preview-page-canvas/);
+  assert.doesNotMatch(preview, /\.library-file-preview-card/);
 });
 
 test('sidebar history geometry and drawer paint stay in their canonical owners', async () => {
@@ -413,15 +414,22 @@ test('artifact preview, download and retry use one stylesheet owner', async () =
   }
 });
 
-test('legacy button utilities use paint-only press feedback and tag editor has one input owner', async () => {
-  const [buttons, menu, overlays] = await Promise.all([
+test('native recovery buttons use paint-only feedback; the SDK owns tag input paint', async () => {
+  const [buttons, menu, overlays, tagEditor, tagEditorStyles] = await Promise.all([
     read('src/styles/polish/buttons.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/overlays.css'),
+    read('src/react/session-tags/TagEditorPopover.tsx'),
+    read('src/react/session-tags/TagEditorPopover.css'),
   ]);
+  const tagChipAction = /\.tag-editor-field \[data-tag\] \[role='button'\]\s*\{/;
   assert.doesNotMatch(buttons, /(?:^|\n)\s*(?:transform|scale):/);
-  assert.match(menu, /\.tag-editor-popover input\s*\{/);
-  assert.doesNotMatch(overlays, /\.tag-editor-popover input\s*\{/);
+  assert.match(tagEditor, /^import '\.\/TagEditorPopover\.css';$/m);
+  assert.match(tagEditorStyles, tagChipAction);
+  for (const globalStyles of [buttons, menu, overlays]) {
+    assert.doesNotMatch(globalStyles, tagChipAction);
+    assert.doesNotMatch(globalStyles, /\.tag-editor-popover input\s*\{/);
+  }
 });
 
 test('retired attachment markup cannot return to legacy or composer CSS', async () => {

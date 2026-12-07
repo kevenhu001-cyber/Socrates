@@ -456,36 +456,6 @@
   align-self: center;
 }
 
-/* A refresh failure leaves the existing collection visible. Give the message
-   and its explanation separate hierarchy without adding another card. */
-.ui-page-error-compact {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-md);
-  min-width: 0;
-  padding-block: var(--ui-space-sm);
-}
-.ui-page-error-copy {
-  flex: 1 1 12rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ui-page-error-title {
-  margin: 0;
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: 1.5;
-}
-.ui-page-error-description {
-  margin: var(--ui-space-xxs) 0 0;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-  line-height: 1.5;
-}
-
 /* ── Section headings inside a page ─────────────────────────────────── */
 
 .app-shell .ui-page-section {
@@ -1091,8 +1061,6 @@ button.ui-group-row {
 /* Quiet segmented control: a track with a raised thumb, not an accent block. */
 .ui-quiet-segmented {
   --segmented-control-size: var(--ui-control-sm);
-  --segmented-control-radius: var(--ui-radius-control);
-  --segmented-control-option-radius: calc(var(--ui-radius-control) - 2px);
   --segmented-control-background: var(--ui-segment-track);
   --segmented-control-thumb-background: var(--ui-segment-thumb);
   --segmented-control-thumb-shadow: var(--ui-segment-thumb-shadow);
@@ -1213,21 +1181,13 @@ button.ui-group-row {
   }
 }
 
-/* ── Avatar (react/ui/page/Avatar.tsx) ───────────────────────────────── */
-/* Zero specificity: each host class (user-avatar, profile-avatar, …) pins
-   its own size and may retint; this is only the shared ChatGPT disc. */
+/* SDK Avatar receives the account palette. Each surface still owns its
+   reserved avatar size; the primitive supplies the disc and alignment. */
 :where(.ui-avatar) {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 auto;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-avatar-bg);
-  color: var(--ui-on-accent);
-  font-weight: var(--ui-font-weight-semibold);
+  --avatar-background-color: var(--ui-avatar-bg);
+  --avatar-text-color: var(--ui-on-accent);
 }
 :where(.ui-avatar[data-tone='neutral']) {
-  background: var(--ui-bg-control);
-  color: var(--ui-text-primary);
+  --avatar-background-color: var(--ui-bg-control);
+  --avatar-text-color: var(--ui-text-primary);
 }

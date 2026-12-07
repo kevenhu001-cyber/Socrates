@@ -144,6 +144,8 @@ function TurnSegmentsView({
   readOnly,
   prose,
   inlineProgress,
+  live,
+  onSourceReadingChange,
   activeToolId,
   summaryPlacements,
 }: {
@@ -154,6 +156,8 @@ function TurnSegmentsView({
   readOnly?: boolean;
   prose: ReturnType<typeof useProseRenderer>;
   inlineProgress: boolean;
+  live: boolean;
+  onSourceReadingChange: (reading: boolean) => void;
   activeToolId?: string;
   summaryPlacements: ReturnType<typeof publicInlineSummaryPlacements>;
 }): React.ReactElement {
@@ -189,8 +193,9 @@ function TurnSegmentsView({
                   <ToolRunRow
                     key={`live-tool-${call.id}`}
                     call={call}
-                    live
-                    inlineActive={call.id === activeToolId}
+                    live={live}
+                    inlineActive={live && call.id === activeToolId}
+                    onSourceReadingChange={onSourceReadingChange}
                     allowSourcePreview={call.id === sourcePreviewId}
                   />,
                 ]
@@ -337,7 +342,11 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
   // that disclosure out of the header when the first prose arrives on a
   // phone, or regroup its focused rows when playback finishes.
   const [inspectedLiveActivity, setInspectedLiveActivity] = useState(false);
-  const inlineProgress = phone && isLive && hasAnswerProse && !inspectedLiveActivity;
+  // If playback ends while a reader is on a source, archiving would remove
+  // their focused link. Fold when they leave that row, not on a timer.
+  const [readingInlineSource, setReadingInlineSource] = useState(false);
+  const inlineProgress =
+    phone && (isLive || readingInlineSource) && hasAnswerProse && !inspectedLiveActivity;
   const summaryPlacements = useMemo(
     () =>
       publicInlineSummaryPlacements(presentation.activities, presentation.publicSummary, segments),
@@ -397,6 +406,8 @@ export function AssistantTurn({ message, html, readOnly, live }: AssistantTurnPr
           readOnly={readOnly}
           prose={prose}
           inlineProgress={inlineProgress}
+          live={isLive}
+          onSourceReadingChange={setReadingInlineSource}
           activeToolId={activeTool?.id}
           summaryPlacements={summaryPlacements}
         />

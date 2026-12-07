@@ -104,17 +104,6 @@
 .sidebar-more-item:hover svg {
   color: var(--ui-text-secondary);
 }
-.sidebar-more-item-danger {
-  color: var(--ui-text-secondary);
-}
-.sidebar-more-item-danger:hover {
-  background: var(--ui-bg-danger-subtle);
-  color: var(--ui-danger);
-}
-.sidebar-more-item-danger:hover svg {
-  color: var(--ui-danger);
-}
-
 .sidebar-backdrop {
   display: none;
   position: fixed;
@@ -307,59 +296,24 @@
   margin-left: auto;
 }
 
-/* Organization is a small choice menu, separate from archived-chat management. */
-.app-shell .recents-organize-menu {
+/* The SDK places the menu outside the drawer. Keep it above the drawer and
+   backdrop, without restyling the SDK's panel or selected indicator. */
+[role='menu']:has(> .organize-menu-heading) {
   z-index: var(--ui-z-popover);
-  width: 220px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  padding: var(--ui-space-sm);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-popover);
-  background: var(--ui-bg-overlay);
-  color: var(--ui-text-primary);
-  box-shadow: var(--ui-shadow-popover);
 }
-.app-shell .organize-menu-heading {
-  padding: var(--ui-space-sm) var(--ui-space-2-5);
+.organize-menu-heading {
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
 }
-.app-shell .recents-organize-menu button {
+.organize-menu-option {
   display: flex;
   align-items: center;
   gap: var(--ui-space-2-5);
-  width: 100%;
-  min-height: var(--ui-control-md);
-  padding: var(--ui-space-sm) var(--ui-space-2-5);
-  border: 0;
-  border-radius: var(--ui-radius-row);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--ui-font-size-sm);
-  text-align: start;
-  cursor: pointer;
 }
-.app-shell .recents-organize-menu button:hover {
-  background: var(--ui-bg-hover);
-}
-.app-shell .recents-organize-menu svg {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-}
-.app-shell .recents-organize-menu .organize-menu-check {
-  margin-inline-start: auto;
-  width: 16px;
-  height: 16px;
-  flex-basis: 16px;
-}
-.app-shell .recents-organize-menu hr {
-  margin: var(--ui-space-1-5) var(--ui-space-sm);
-  border: 0;
-  border-top: 1px solid var(--ui-border-subtle);
+@media (max-width: 768px) {
+  .organize-menu-option {
+    min-height: var(--ui-control-touch);
+  }
 }
 .app-shell .recents-project-label {
   padding: var(--ui-space-lg) var(--ui-space-md) var(--ui-space-1-5);

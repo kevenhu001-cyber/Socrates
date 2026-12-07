@@ -135,9 +135,9 @@ test('feature root slots update the current host and release it on host replacem
   }
 });
 
-test('hydration adopts the existing node and supports guarded updates and release', async () => {
-  const { hydrateOwnedRoot } = await import('../src/react/lib/boot/ownedRoot.ts');
-  const dom = new JSDOM('<div id="hydrated"><button>Open</button></div>');
+test('owned roots replace obsolete placeholder markup and ignore stale updates', async () => {
+  const { mountOwnedRoot } = await import('../src/react/lib/boot/ownedRoot.ts');
+  const dom = new JSDOM('<div id="placeholder"><button>Open</button></div>');
   const previous = {
     window: globalThis.window,
     document: globalThis.document,
@@ -148,15 +148,14 @@ test('hydration adopts the existing node and supports guarded updates and releas
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   let handle;
   try {
-    const host = document.getElementById('hydrated');
+    const host = document.getElementById('placeholder');
     const original = host.firstChild;
     await act(() => {
-      handle = hydrateOwnedRoot(host, 'pill', createElement('button', null, 'Open'));
+      handle = mountOwnedRoot(host, 'pill', createElement('button', null, 'Open'));
     });
-    assert.equal(host.firstChild, original);
-    assert.equal(hydrateOwnedRoot(host, 'pill', createElement('button', null, 'Open')), handle);
+    assert.notEqual(host.firstChild, original);
+    assert.equal(mountOwnedRoot(host, 'pill', createElement('button', null, 'Open')), handle);
     await act(() => handle.render(createElement('button', null, 'Updated')));
-    assert.equal(host.firstChild, original);
     assert.equal(host.textContent, 'Updated');
     await act(() => handle.destroy());
     handle.render(createElement('button', null, 'Stale'));

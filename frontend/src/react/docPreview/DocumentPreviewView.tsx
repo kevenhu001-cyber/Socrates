@@ -2,7 +2,15 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { apiFetch } from '../../util/api/index.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/Button';
-import { Download, FileWarning, LockKeyhole } from 'lucide-react';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  LockKeyHole,
+  Minus,
+  Plus,
+} from '@openai/apps-sdk-ui/components/Icon';
 import type {
   DocumentPreviewSource,
   PreviewEngine,
@@ -10,68 +18,6 @@ import type {
   PreviewEngineState,
   PreviewKind,
 } from './types.ts';
-
-const PREV_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    width="16"
-    height="16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m15 18-6-6 6-6" />
-  </svg>
-);
-
-const NEXT_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    width="16"
-    height="16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m9 18 6-6-6-6" />
-  </svg>
-);
-
-const MINUS_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    width="16"
-    height="16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <path d="M5 12h14" />
-  </svg>
-);
-
-const PLUS_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    width="16"
-    height="16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-);
 
 type PreviewPhase =
   'loading' | 'ready' | 'text' | 'fallback' | 'error' | 'unavailable' | 'password';
@@ -115,7 +61,7 @@ function PdfToolbar({
         disabled={counter.page <= 1}
         onClick={() => engineRef.current?.goToPage?.(counter.page - 1)}
       >
-        {PREV_ICON}
+        <ChevronLeft width={16} height={16} aria-hidden="true" />
       </Button>
       <span className="doc-preview-toolbar-page" aria-label={pageAria}>
         {counter.page} / {counter.pages}
@@ -128,7 +74,7 @@ function PdfToolbar({
         disabled={counter.page >= counter.pages}
         onClick={() => engineRef.current?.goToPage?.(counter.page + 1)}
       >
-        {NEXT_ICON}
+        <ChevronRight width={16} height={16} aria-hidden="true" />
       </Button>
       <span className="doc-preview-toolbar-divider" aria-hidden="true" />
       <Button
@@ -138,7 +84,7 @@ function PdfToolbar({
         aria-label={i18n('docPreview.zoomOut', 'Zoom out')}
         onClick={() => engineRef.current?.zoomStep?.(-1)}
       >
-        {MINUS_ICON}
+        <Minus width={16} height={16} aria-hidden="true" />
       </Button>
       <span className="doc-preview-toolbar-zoom">{counter.zoomLabel}</span>
       <Button
@@ -148,7 +94,7 @@ function PdfToolbar({
         aria-label={i18n('docPreview.zoomIn', 'Zoom in')}
         onClick={() => engineRef.current?.zoomStep?.(1)}
       >
-        {PLUS_ICON}
+        <Plus width={16} height={16} aria-hidden="true" />
       </Button>
     </div>
   );
@@ -189,23 +135,20 @@ function PreviewStatus({
       : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
     <div className="doc-preview-status">
-      {phase === 'password' ? (
-        <LockKeyhole size={28} strokeWidth={1.5} aria-hidden="true" />
-      ) : (
-        <FileWarning size={28} strokeWidth={1.5} aria-hidden="true" />
-      )}
-      <span
-        role={
-          phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined
+      <Alert
+        color="danger"
+        variant="outline"
+        description={message}
+        indicator={phase === 'password' ? <LockKeyHole aria-hidden="true" /> : undefined}
+        actionsPlacement="bottom"
+        actions={
+          onRetry ? (
+            <Button type="button" variant="outline" onClick={onRetry}>
+              {i18n('common.retry', 'Retry')}
+            </Button>
+          ) : null
         }
-      >
-        {message}
-      </span>
-      {onRetry ? (
-        <Button type="button" variant="outline" onClick={onRetry}>
-          {i18n('common.retry', 'Retry')}
-        </Button>
-      ) : null}
+      />
     </div>
   );
 }
@@ -422,7 +365,7 @@ export function DocumentPreviewView({
       {source.fileId && showDownload ? (
         <div className="doc-preview-actions">
           <a className="doc-preview-open-original" href={downloadUrl} download={source.name}>
-            <Download size={16} strokeWidth={1.7} aria-hidden="true" />
+            <Download width={16} height={16} aria-hidden="true" />
             {i18n('library.download', 'Download original')}
           </a>
         </div>

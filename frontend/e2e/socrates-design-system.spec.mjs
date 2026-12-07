@@ -37,8 +37,9 @@ for (const [mode, viewport] of [
     const menu = page.getByRole('menu', { name: '按文件类型筛选' });
     await expect(menu).toBeInViewport();
     await expect(menu.locator('.library-type-menu-heading')).toHaveText('按文件类型筛选');
-    await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
-    await expect(menu.getByRole('menuitemradio', { checked: true }).locator('svg')).toHaveCount(1);
+    const selectedType = menu.getByRole('menuitemradio', { checked: true });
+    await expect(selectedType).toHaveCount(1);
+    await expect(selectedType).toHaveText('全部');
     for (const row of await menu.getByRole('menuitemradio').all()) {
       if (mode === 'dark') expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }

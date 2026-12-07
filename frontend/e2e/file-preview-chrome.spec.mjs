@@ -44,6 +44,28 @@ test('mobile file preview opens with a short transition and the same accessible 
   await expect(dialog.getByText('Preview body content')).toBeVisible();
   const chrome = await dialog.locator('.detail-header').boundingBox();
   expect(chrome.x + chrome.width).toBeLessThanOrEqual(390);
+  // Release focus and input immediately while the outgoing paper fades.
+  // Reopen before its old completion can dispose of the replacement.
+  const duringExit = await page.evaluate(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const root = document.querySelector('.detail-root');
+    const animations = root.getAnimations();
+    if (animations[0]) {
+      // Hold this exit open so even slow runners exercise the reopen race.
+      animations[0].pause();
+      window.__previousFileExit = animations[0].finished.catch(() => {});
+    }
+    return {
+      fading: root.dataset.exiting === 'true' && !root.hidden && root.inert,
+      restored: !!document.activeElement?.closest('.library-open-item'),
+      animations: animations.length,
+    };
+  });
+  expect(duringExit).toEqual({ fading: true, restored: true, animations: 1 });
+  await item.press('Enter');
+  await page.evaluate(() => window.__previousFileExit);
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(dialog.getByText('Preview body content')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(item).toBeFocused();
@@ -54,4 +76,11 @@ test('mobile file preview opens with a short transition and the same accessible 
   await expect(dialog).toHaveCSS('animation-name', 'none');
   await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
   await expect(page.locator('.detail-backdrop')).toHaveCSS('animation-name', 'none');
+  expect(
+    await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return document.querySelector('.detail-root').hidden;
+    }),
+  ).toBe(true);
+  await expect(item).toBeFocused();
 });

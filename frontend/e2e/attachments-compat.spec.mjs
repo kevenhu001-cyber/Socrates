@@ -298,8 +298,9 @@ test('Failed upload shows a retry affordance that re-runs the job', async ({ pag
   const chip = page.locator('#composerAttachmentChips .attachment-chip');
   await expect(chip).toHaveCount(1);
   await expect(chip).toHaveClass(/error/);
-  const retryBtn = page.locator('#composerAttachmentChips .file-card-retry-btn');
+  const retryBtn = chip.getByRole('button', { name: /Retry upload/ });
   await expect(retryBtn).toHaveCount(1);
+  await expect(chip.locator('.file-card-icon svg[aria-hidden="true"]')).toBeVisible();
 
   /* Retry re-uploads the retained File — no re-pick needed — and the
      same chip resolves into a durable fileId. */
@@ -330,6 +331,56 @@ test('Re-picking an identical file is deduplicated', async ({ page }) => {
   await page.locator('#composerAttachInput').setInputFiles(file);
 
   await expect(page.locator('#composerAttachmentChips .attachment-chip')).toHaveCount(1);
+});
+
+test('real byte samples drive the official attachment progress ring', async ({ page }) => {
+  await mockAuthedApp(page);
+  await mockProviderAndUpload(page, []);
+  await page.addInitScript(() => {
+    const localUploads = new WeakSet();
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url, ...args) {
+      if (method === 'POST' && /\/api\/(?:v2\/)?files$/.test(String(url))) localUploads.add(this);
+      return open.call(this, method, url, ...args);
+    };
+    XMLHttpRequest.prototype.send = function (body) {
+      if (!localUploads.has(this)) return send.call(this, body);
+      window.sdkTestUpload = this;
+    };
+  });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.locator('#composerAttachInput').setInputFiles({
+    name: 'progress.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('temporary upload'),
+  });
+  await expect.poll(() => page.evaluate(() => Boolean(window.sdkTestUpload))).toBe(true);
+  const chip = page.locator('#composerAttachmentChips .attachment-chip');
+  const bar = chip.getByRole('progressbar', { name: 'Upload progress: progress.txt' });
+  await expect(chip.locator('.file-card-spinner')).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await page.evaluate(() =>
+    window.sdkTestUpload.upload.dispatchEvent(
+      new ProgressEvent('progress', { lengthComputable: true, loaded: 37, total: 100 }),
+    ),
+  );
+  await expect(bar).toHaveAttribute('aria-valuenow', '37');
+  await expect(chip.locator('.file-card-spinner')).toHaveCount(0);
+  await page.evaluate(() => window.sdkTestUpload.upload.dispatchEvent(new ProgressEvent('load')));
+  await expect(bar).toHaveCount(0);
+  await expect(chip.locator('.file-card-spinner')).toBeVisible();
+  await page.evaluate(() => {
+    const xhr = window.sdkTestUpload;
+    Object.defineProperties(xhr, {
+      status: { value: 201 },
+      responseText: { value: JSON.stringify({ id: 'progress-file', kind: 'text' }) },
+    });
+    xhr.dispatchEvent(new ProgressEvent('load'));
+  });
+  await expect(chip).not.toHaveClass(/pending|error/);
+  await expect(chip.locator('.shared-file-type-icon svg')).toHaveCount(1);
 });
 
 test('Document upload (PDF) produces a fileId pointer chip', async ({ page }) => {

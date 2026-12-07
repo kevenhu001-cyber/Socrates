@@ -3,7 +3,7 @@ import { pushHomeRoute, pushWorkspaceRoute, workspaceForPath } from '../app/rout
 import { activateMainView, getVisibleCoreView } from './mainViewController.ts';
 import { getActiveDestination, setActiveDestination } from './navigation.store.ts';
 import { DESTINATIONS, isPageDestination } from './navigation.destinations';
-import { toggleSidebar } from './sidebar.service';
+import { toggleSidebar, visibleDrawerOpener } from './sidebar.service';
 import { isMobileViewport } from './breakpoints.ts';
 import { cancelSessionLoadIntent } from '../session/loadIntent';
 import type { SidebarNavKey } from '../react/sidebar/types';
@@ -82,11 +82,22 @@ export function closeAccountPage(): boolean {
   return true;
 }
 
+function restoreAccountFocus(): void {
+  const trigger = accountReturnFocus;
+  accountReturnFocus = null;
+  // The account row still exists on phones, but navigation moved it into
+  // the closed, inert drawer. Return to its visible opener, not document.body.
+  const target = trigger?.closest('#sidebar[inert]') ? visibleDrawerOpener() : trigger;
+  if (target?.isConnected) target.focus({ preventScroll: true });
+}
+
 export function exitPluginsView(): void {
+  const fromAccountPage = isAccountPage(getActiveDestination());
   cancelSessionLoadIntent();
   activateMainView(homeReturnView, document);
   pushHomeRoute();
   setActiveNav(null);
+  if (fromAccountPage) restoreAccountFocus();
 }
 
 export function syncWorkspaceRoute(): void {
@@ -102,11 +113,7 @@ export function syncWorkspaceRoute(): void {
     activateMainView(homeReturnView, document);
     setActiveNav(null);
   }
-  if (fromAccountPage && !isAccountPage(getActiveDestination())) {
-    const trigger = accountReturnFocus;
-    accountReturnFocus = null;
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-  }
+  if (fromAccountPage && !isAccountPage(getActiveDestination())) restoreAccountFocus();
 }
 
 export function installNavigationRouteListeners(): void {

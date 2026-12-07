@@ -2,6 +2,8 @@ import { exitPluginsView } from '../../../sidebar/navigation.service';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { useShallow } from 'zustand/react/shallow';
 import { patchLibraryData, useWorkspaceStore } from './workspace.store';
+import { i18n } from '../../../ui/legacyI18n';
+import type { LibrarySelectionTarget } from './librarySelection';
 import type { WorkspacePage } from '../../../sidebar/navigation.destinations';
 import {
   openArxivSearch,
@@ -17,10 +19,9 @@ import {
   refreshProjectPlugin,
   removeLibraryItems,
   saveLibraryItemRename,
-  toggleLibrarySelectionForCurrentTab,
+  updateLibrarySelections,
   updateLibraryRename,
   updateLibrarySearch,
-  updateLibrarySelection,
   updateLibraryTab,
 } from './workspace.service';
 
@@ -52,20 +53,32 @@ const workspaceActions = {
   switchTab: (tab: string) => updateLibraryTab(tab),
   filter: (query: string) => updateLibrarySearch(query),
   openItem: openLibraryItem,
-  toggleSelect: (id: string, checked: boolean) => updateLibrarySelection(id, checked),
-  toggleSelectAll: (checked: boolean) => toggleLibrarySelectionForCurrentTab(checked),
-  deleteSelected: async () => {
-    const data = useWorkspaceStore.getState().libraryData;
-    const ids = Object.keys(data.selection);
-    if (!ids.length) return;
-    const label = data.tab === 'files' ? 'files' : 'artifacts';
+  toggleSelect: (item: LibrarySelectionTarget, checked: boolean) =>
+    updateLibrarySelections([item], checked),
+  toggleVisibleSelection: (items: ReadonlyArray<LibrarySelectionTarget>, checked: boolean) =>
+    updateLibrarySelections(items, checked),
+  clearSelection: () => patchLibraryData({ selection: {} }),
+  deleteSelected: async (selected: ReadonlyArray<LibrarySelectionTarget>) => {
+    // Capture the visible selection before prompting. Library can show files
+    // and artifacts together, so don't use a global tab or a later selection.
+    const fileIds = new Set<string>();
+    const artifactIds = new Set<string>();
+    for (const item of selected) {
+      (item.itemType === 'files' ? fileIds : artifactIds).add(item.id);
+    }
+    const count = fileIds.size + artifactIds.size;
+    if (!count) return;
     const confirmed = await getLegacyActions().confirm.showConfirm(
-      `Delete ${ids.length} ${label}?`,
-      'This cannot be undone.',
+      i18n('library.confirmDeleteSelection', 'Delete {n} selected items?').replace(
+        '{n}',
+        String(count),
+      ),
+      i18n('library.confirmDeleteSelectionDesc', 'This cannot be undone.'),
       true,
     );
-    if (confirmed === false) return;
-    await removeLibraryItems(ids, data.tab);
+    if (confirmed !== true) return;
+    if (fileIds.size) await removeLibraryItems([...fileIds], 'files');
+    if (artifactIds.size) await removeLibraryItems([...artifactIds], 'artifacts');
   },
   startRename: (id: string, _key: string) => updateLibraryRename(id),
   cancelRename: () => updateLibraryRename(null),

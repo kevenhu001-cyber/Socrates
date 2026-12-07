@@ -8,7 +8,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.localStorage = dom.window.localStorage;
 
-const { fireFeedback, messageApiPath, sendFeedback } =
+const { messageApiPath, sendFeedback } =
   await import('../src/chat/turn/messageActions.ts');
 const { dispatchSession, sessionStore } = await import('../src/store/index.ts');
 
@@ -44,8 +44,11 @@ test('messageApiPath scopes client ids to a uuid session', () => {
   }
 });
 
-test('feedback telemetry never throws, even with no backend', () => {
-  assert.doesNotThrow(() => fireFeedback('msg-1', 'up', null));
-  assert.doesNotThrow(() => fireFeedback('', 'up', null));
-  assert.doesNotThrow(() => sendFeedback('msg-1', 'up'));
+test('feedback reports an unsuccessful save when the backend is unavailable', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError('Network unavailable');
+  });
+  assert.equal(await sendFeedback('', 'up'), false);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(await sendFeedback('msg-1', 'up'), false);
 });

@@ -1,3 +1,4 @@
+import { Check, Email, ExclamationMarkCircle, Key, Lock } from '@openai/apps-sdk-ui/components/Icon';
 import { shellHost } from '../../ui/shellHosts.ts';
 import {
   useEffect,
@@ -327,30 +328,12 @@ function RegisterView() {
   );
 }
 
-function MailIcon() {
-  return (
-    <svg
-      width={40}
-      height={40}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-      <polyline points="22,6 12,13 2,6" />
-    </svg>
-  );
-}
-
 function VerifySentView() {
   const className = useAuthViewClass('authVerifySentView');
   return (
     <div className={className} id="authVerifySentView">
       <div className="auth-icon">
-        <MailIcon />
+        <Email width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.checkInbox">
         Check your inbox
@@ -394,20 +377,7 @@ function VerifyFailedView() {
   return (
     <div className={className} id="authVerifyFailedView">
       <div className="auth-icon auth-icon-warn">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="12" y1="8" x2="12" y2="12" />
-          <line x1="12" y1="16" x2="12.01" y2="16" />
-        </svg>
+        <ExclamationMarkCircle width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" id="authVerifyFailedTitle">
         <AuthText id="authVerifyFailedTitle" />
@@ -449,18 +419,7 @@ function VerifiedView() {
   return (
     <div className={className} id="authVerifiedView">
       <div className="auth-icon auth-icon-ok">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
+        <Check width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.verifiedTitle">
         Email verified
@@ -495,19 +454,7 @@ function ForgotPasswordView() {
     >
       <BackLink />
       <div className="auth-icon">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </svg>
+        <Lock width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.resetTitle">
         Reset your password
@@ -543,7 +490,7 @@ function ForgotSentView() {
   return (
     <div className={className} id="authForgotSentView">
       <div className="auth-icon">
-        <MailIcon />
+        <Email width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.checkInbox">
         Check your inbox
@@ -579,19 +526,7 @@ function ResetPasswordView() {
       onSubmit={(event) => handleAuthSubmit(event, submitAuthResetPassword)}
     >
       <div className="auth-icon auth-icon-ok">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </svg>
+        <Lock width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.setNewPassword">
         Set new password
@@ -660,18 +595,7 @@ function ResetSuccessView() {
   return (
     <div className={className} id="authResetSuccessView">
       <div className="auth-icon auth-icon-ok">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
+        <Check width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.passwordUpdated">
         Password updated
@@ -702,20 +626,7 @@ function CodeLoginView() {
     <div className={className} id="authCodeLoginView">
       <BackLink />
       <div className="auth-icon">
-        <svg
-          width={40}
-          height={40}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <rect x="2" y="4" width="20" height="16" rx="2" />
-          <path d="M12 11v4" />
-          <circle cx="12" cy="8" r=".5" fill="currentColor" />
-        </svg>
+        <Key width={40} height={40} aria-hidden="true" />
       </div>
       <h1 className="auth-title" data-i18n-key="auth.codeLoginTitle">
         Email code login

@@ -21,6 +21,7 @@
  * package in step.
  */
 
+import { getThemePaletteHex } from './rn.ts';
 import type { ThemeMode } from './tokens';
 
 /** Colour roles the new primitives paint with. */
@@ -59,8 +60,8 @@ export interface UiColors {
 
 export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
   light: {
-    canvas: '#ffffff',
-    card: '#ffffff',
+    canvas: getThemePaletteHex('light').bg.page,
+    card: getThemePaletteHex('light').bg.raised,
     fill: 'rgba(0, 0, 0, 0.04)',
     fillHover: 'rgba(0, 0, 0, 0.07)',
     fillPressed: 'rgba(0, 0, 0, 0.10)',
@@ -79,8 +80,8 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     hairlineFocus: 'rgba(0, 0, 0, 0.28)',
   },
   dark: {
-    canvas: '#161616',
-    card: '#232323',
+    canvas: getThemePaletteHex('dark').bg.page,
+    card: getThemePaletteHex('dark').bg.raised,
     fill: 'rgba(255, 255, 255, 0.06)',
     fillHover: 'rgba(255, 255, 255, 0.10)',
     fillPressed: 'rgba(255, 255, 255, 0.14)',

@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   const catalogueMarks = testInfo.title.includes('displays real brand marks');
   const apiKeys =
     catalogueMarks ||
+    testInfo.title.includes('search reaches an existing key') ||
     testInfo.title.includes('provider activation failure') ||
     testInfo.title.includes('explicit built-in model selection') ||
     testInfo.title.includes('retired provider') ||
@@ -86,6 +87,191 @@ async function openModelsPane(page) {
   return overlay;
 }
 
+test('settings search placeholder stays legible on the filled phone field in both themes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() =>
+    window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+  );
+  const settings = page.locator('#settingsPage');
+  for (const mode of ['Light', 'Dark']) {
+    await settings.locator('.settings-nav [data-section="general"]').click();
+    await settings.getByRole('button', { name: 'Theme', exact: true }).click();
+    await page.getByRole('option', { name: mode, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
+    await settings.locator('#settingsMobileBack').click();
+    const ratio = await settings
+      .getByRole('searchbox', { name: 'Search settings' })
+      .evaluate((input) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        const color = (css) => {
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = (RGB) => {
+          const [r, g, b] = RGB.map((v) => {
+            const n = v / 255;
+            return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const surface = lum(
+          color(getComputedStyle(input.closest('.ui-page-search')).backgroundColor),
+        );
+        const hint = lum(color(getComputedStyle(input, '::placeholder').color));
+        return (Math.max(surface, hint) + 0.05) / (Math.min(surface, hint) + 0.05);
+      });
+    expect(ratio, mode + ' placeholder on its field').toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+for (const width of [390, 1440]) {
+  test('tone radios preserve keyboard and one write per choice at ' + width + 'px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() =>
+      window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+    );
+    const settings = page.locator('#settingsPage');
+    const entry = settings.locator('.settings-nav [data-section="personalization"]');
+    await entry.click();
+
+    const tones = settings.getByRole('radiogroup', { name: 'Tone & voice' });
+    const radio = (id) => tones.locator('[data-tone="' + id + '"]').getByRole('radio');
+    const selected = tones.getByRole('radio', { checked: true });
+    const tabStop = tones.locator('[role="radio"][tabindex="0"]');
+    const pressed = [];
+    await page.exposeFunction('recordTestToneWrite', (tone) => pressed.push(tone));
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        write.call(this, key, value);
+        if (key === 'socrates-tone') void window.recordTestToneWrite(value);
+      };
+    });
+
+    await radio('default').focus();
+    for (const [key, tone] of [
+      ['ArrowDown', 'friendly'],
+      ['ArrowRight', 'efficient'],
+      ['ArrowUp', 'friendly'],
+      ['ArrowLeft', 'default'],
+      ['End', 'candid'],
+      ['Home', 'default'],
+    ]) {
+      // Exercise both a quick keypress and the SDK's normal key-held path.
+      if (key === 'ArrowRight') {
+        await page.keyboard.down(key);
+      } else {
+        await page.keyboard.press(key);
+      }
+      try {
+        await expect(radio(tone)).toHaveAttribute('aria-checked', 'true');
+        await expect(radio(tone)).toBeFocused();
+        await expect(tabStop).toHaveCount(1);
+      } finally {
+        if (key === 'ArrowRight') await page.keyboard.up(key);
+      }
+    }
+
+    // These are the initial-focus behavior and activation contracts; do not
+    // count duplicate writes for confirming the already-selected option.
+    await radio('professional').focus();
+    await page.keyboard.press('Enter');
+    await expect(radio('professional')).toHaveAttribute('aria-checked', 'true');
+    await radio('friendly').focus();
+    await page.keyboard.press('Space');
+    await expect(radio('friendly')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(selected).not.toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(selected).toBeFocused();
+
+    // The empty far side of the label is clickable, not only the indicator.
+    const candidRow = tones.locator('[data-tone="candid"] label');
+    const rect = await candidRow.boundingBox();
+    expect(rect?.height).toBeGreaterThanOrEqual(44);
+    await candidRow.click({ position: { x: rect.width - 8, y: Math.floor(rect.height / 2) } });
+    await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
+    await expect(radio('candid')).toBeFocused();
+    await expect.poll(() => pressed).toEqual([
+      'friendly',
+      'efficient',
+      'friendly',
+      'default',
+      'candid',
+      'default',
+      'professional',
+      'friendly',
+      'candid',
+    ]);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('socrates-tone')))
+      .toBe('candid');
+
+    if (width === 390) {
+      await settings.locator('#settingsMobileBack').click();
+      await expect(entry).toBeFocused();
+      await entry.press('Enter');
+      await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
+    }
+  });
+}
+
+test('mobile settings search opens a matching preset without creating it and restores the result', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() =>
+    window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+  );
+  const settings = page.locator('#settingsPage');
+  const search = settings.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('openrouter');
+  const hit = settings.getByRole('button', { name: /OpenRouter.*Add provider/i });
+  await expect(hit).toBeVisible();
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await hit.click();
+  const preset = settings.locator('#settings-provider-catalogue [data-preset="openrouter"]');
+  await expect(preset).toBeFocused();
+  await expect(settings.locator('#settings-provider-catalogue [data-preset]')).toHaveCount(1);
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await settings.locator('#settingsMobileBack').click();
+  await expect(hit).toBeFocused();
+  await expect(search).toHaveValue('openrouter');
+  await hit.click();
+  await expect(preset).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(settings.locator('.provider-row[data-id^="new-"] [data-field="key"]')).toBeFocused();
+});
+
+test('settings search reaches an existing key without activating or duplicating its provider', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const settings = page.locator('#settingsPage');
+  const search = settings.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('DeepSeek');
+  const hit = settings.getByRole('button', { name: /First provider.*DeepSeek.*Edit API key/i });
+  await expect(hit).toBeVisible();
+  await hit.press('Enter');
+  await expect(settings.locator('#provider-provider-one-key')).toBeFocused();
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await search.fill('api key');
+  await settings.getByRole('button', { name: /Second provider.*Edit API key/i }).click();
+  await expect(settings.locator('#provider-provider-two-key')).toBeFocused();
+  await expect(settings.locator('.provider-row.is-active')).toHaveAttribute(
+    'data-id',
+    'provider-one',
+  );
+  await expect(settings.locator('#provider-provider-two-key')).toHaveValue('');
+});
+
 test('tone choices have separate readable labels and expose the selected state', async ({
   page,
 }) => {
@@ -101,11 +287,11 @@ test('tone choices have separate readable labels and expose the selected state',
     expect(description).not.toBeNull();
     expect(description.y).toBeGreaterThanOrEqual(label.y + label.height);
   }
-  const friendly = overlay.locator('.tone-preset-btn[data-tone="friendly"]');
+  const tones = overlay.getByRole('radiogroup', { name: 'Tone & voice' });
+  const friendly = tones.getByRole('radio', { name: /^Friendly\b/ });
   await friendly.click();
   await expect(friendly).toHaveAttribute('aria-checked', 'true');
-  await expect(friendly.locator('svg')).toBeVisible();
-  await expect(overlay.locator('.tone-preset-btn[aria-checked="true"]')).toHaveCount(1);
+  await expect(tones.getByRole('radio', { checked: true })).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 768 });
   const bounds = await overlay.locator('#tonePresetOptions').evaluate((element) => ({
@@ -188,7 +374,7 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   await overlay.locator('.settings-nav [data-section="personalization"]').click();
   const toneOptions = overlay.locator('#tonePresetOptions');
   await expect(toneOptions.locator('.tone-preset-btn')).toHaveCount(5);
-  const friendlyTone = toneOptions.locator('.tone-preset-btn[data-tone="friendly"]');
+  const friendlyTone = toneOptions.getByRole('radio', { name: /^Friendly\b/ });
   await friendlyTone.click();
   await expect(friendlyTone).toHaveAttribute('aria-checked', 'true');
   await expect
@@ -472,7 +658,9 @@ test('display settings persist text size, content width, grid, and background co
       radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
       height: element.getBoundingClientRect().height,
     }));
-    expect(Math.abs(geometry.radius - 8)).toBeLessThanOrEqual(1);
+    await expect(tabs).toHaveAttribute('data-pill', '');
+    expect(geometry.height).toBeGreaterThan(0);
+    expect(geometry.radius).toBeGreaterThanOrEqual(geometry.height / 2);
     await selected.click();
     await expect(selected).toHaveCount(1);
   }
@@ -1558,3 +1746,81 @@ test('settings search resets only the newly selected detail pane scroll position
   );
   await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBe(0);
 });
+
+for (const width of [390, 1280]) {
+  test(`provider save reveals the first invalid field in a hidden draft at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const overlay = await openModelsPane(page);
+    await addPreset(overlay, 'deepseek');
+    const draft = overlay.locator('.provider-row[data-id^="new-"]').first();
+    await draft.locator('[data-field="label"]').fill('Incomplete connection');
+    const key = draft.locator('input[data-field="key"]');
+    const model = draft.locator('input[data-field="model"]');
+    await key.fill('short');
+    await addPreset(overlay, 'openai');
+    const current = overlay.locator('.provider-editor:visible');
+    const save = overlay.getByRole('button', { name: 'Save providers' });
+    // Both are incomplete: fix the one already open before switching editors.
+    await save.click();
+    await expect(current.locator('input[data-field="key"]')).toBeFocused();
+    await expect(current.locator('input[data-field="label"]')).toHaveValue('OpenAI');
+    await current.locator('input[data-field="model"]').fill('test-model');
+    await current.locator('input[data-field="key"]').fill('example-only');
+    let writes = 0;
+    page.on('request', (request) => {
+      if (/\/api\/(v2\/)?api-key/.test(request.url()) && request.method() !== 'GET') writes++;
+    });
+
+    await save.click();
+    await expect(key).toBeFocused({ timeout: 3000 });
+    await expect(key).toBeInViewport();
+    await expect(key).toHaveAccessibleDescription('Enter an API key of at least 8 characters.');
+    await key.fill('sample-only');
+    await expect(key).toBeFocused();
+    await expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(model).toBeFocused();
+    await expect(model).toHaveAccessibleDescription('Enter a model ID.');
+    await overlay.getByRole('button', { name: 'Back to providers' }).click();
+    await expect(
+      overlay.locator('.provider-nav-item').filter({ hasText: 'Incomplete connection' }),
+    ).toBeFocused();
+    expect(writes).toBe(0);
+  });
+
+  test(`saved memory remains readable before deletion at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+    const panel = page.locator('#settingsPage');
+    await panel.locator('.settings-nav [data-section="personalization"]').click();
+    const key = 'My study preference';
+    const value =
+      'I prefer to work through an example before reading the solution. ' +
+      'When I am stuck, show just the next step, not the final answer. ' +
+      'a'.repeat(74);
+    await panel.locator('.settings-memory-key-input input').fill(key);
+    await panel.locator('.settings-memory-val-input input').fill(value);
+    await panel.locator('.settings-memory-add-form button[type="submit"]').click();
+    const row = panel.locator('.settings-memory-item').filter({ hasText: key });
+    const text = row.locator('.settings-memory-val');
+    const remove = row.getByRole('button', { name: 'Delete memory' });
+    const geometry = await text.evaluate((el) => ({
+      textWidth: el.scrollWidth,
+      visibleWidth: el.clientWidth,
+      lines: el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(geometry.textWidth).toBeLessThanOrEqual(geometry.visibleWidth + 1);
+    expect(geometry.lines).toBeGreaterThan(1.5);
+    const target = await remove.boundingBox();
+    if (width < 769) {
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+    }
+    await expect(remove).toHaveAccessibleDescription(key + ' ' + value);
+    expect(
+      await panel.locator('.settings-body').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  });
+}

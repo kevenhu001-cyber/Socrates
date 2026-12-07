@@ -257,13 +257,6 @@
   height: auto;
 }
 
-.doc-preview-page .file-card-spinner {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin: -8px 0 0 -8px;
-}
-
 /* DOCX — semantic HTML on constant paper, like the PDF canvas. */
 .doc-preview-content--docx {
   padding: var(--ui-space-xl) var(--ui-space-lg);
@@ -525,28 +518,10 @@
   display: grid;
   place-items: center;
   align-content: center;
-  gap: var(--ui-space-md);
   padding: var(--ui-space-xl);
-  text-align: center;
-  color: var(--ui-text-secondary);
   background: var(--ui-bg-sunken);
 }
 
-.doc-preview-status .file-card-spinner {
-  justify-self: center;
-}
-
-/* Library file previews — content geometry shares this owner with chat
-   attachment previews. The library dialog shell remains in surfaces.css. */
-.library-file-preview-card {
-  width: min(860px, calc(100vw - 36px));
-  max-height: min(820px, calc(100dvh - 36px));
-  display: flex;
-  flex-direction: column;
-}
-.library-file-preview-card .workspace-dialog-title {
-  flex: 0 0 auto;
-}
 .library-file-preview-media {
   display: flex;
   align-items: center;
@@ -665,4 +640,16 @@
   position: absolute;
   inset: 0;
   background-color: var(--ui-bg-raised);
+}
+
+.library-preview-loading-label {
+  --shimmer-highlight: var(--ui-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .library-preview-loading-label {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }

@@ -143,7 +143,7 @@ function SidebarToggle() {
       style={{ display: isMobile ? (isOpen ? 'none' : undefined) : 'none' }}
       onClick={(event) => toggleSidebar(event.currentTarget)}
     >
-      <Icon name="panel" size={20} />
+      <Icon name="sidebarMobile" size={20} />
       <span className="mobile-sidebar-status" aria-hidden="true" />
     </Button>
   );

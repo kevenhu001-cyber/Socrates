@@ -70,7 +70,14 @@ for (const theme of ['light', 'dark'])
       await inline.focus();
       await page.keyboard.press('Enter');
       await expect(preview).toBeFocused();
-      await expect(preview.locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
+      const titleLink = preview.getByRole('link', { name: source.title, exact: true });
+      await expect(titleLink).toHaveAttribute('href', source.url);
+      await expect(titleLink).toHaveAttribute('target', '_blank');
+      await expect(titleLink).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(titleLink.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await page.keyboard.press('Tab');
+      await expect(titleLink).toBeFocused();
+      await expect(titleLink).not.toHaveCSS('box-shadow', 'none');
       await page.keyboard.press('Escape');
       await expect(inline).toBeFocused();
       await expect(preview).toHaveCount(0);
@@ -161,6 +168,12 @@ for (const theme of ['light', 'dark'])
 test('historical evidence restores; stale and unsafe metadata cannot create references', async ({
   page,
 }) => {
+  const unsupported = {
+    id: 'non-web-source',
+    url: 'ftp://example.test/archive',
+    title: 'Archive using a non-web scheme',
+  };
+  const unsupportedCitation = { id: 'citation-non-web', sourceId: unsupported.id };
   const runtime = {
     version: 1,
     turnId: 'history',
@@ -177,6 +190,17 @@ test('historical evidence restores; stale and unsafe metadata cannot create refe
     messages: [
       { clientId: 'restored-citation', role: 'assistant', rawText: quote, turnRuntime: runtime },
       {
+        clientId: 'unsupported-citation',
+        role: 'assistant',
+        rawText: quote,
+        turnRuntime: {
+          ...runtime,
+          sources: [source, unsupported],
+          citations: [citation, unsupportedCitation],
+          claims: [{ ...claim, citationIds: [citation.id, unsupportedCitation.id] }],
+        },
+      },
+      {
         clientId: 'changed-citation',
         role: 'assistant',
         rawText: 'This claim changed after the annotation.',
@@ -191,6 +215,13 @@ test('historical evidence restores; stale and unsafe metadata cannot create refe
     page.locator('[data-client-id="changed-citation"] a[href^="#socrates-citation-"]'),
   ).toHaveCount(0);
   await expect(page.locator('[data-client-id="changed-citation"] .turn-sources')).toHaveCount(0);
+  await page
+    .locator('[data-client-id="unsupported-citation"]')
+    .getByRole('link', { name: 'Source: example.test' })
+    .click();
+  const preview = page.getByRole('dialog', { name: 'Source preview' });
+  await expect(preview.getByRole('link')).toHaveCount(1);
+  await expect(preview.getByRole('link')).toHaveAttribute('href', source.url);
 });
 
 test('adjacent source markers collapse into one pill with +N and a glyph fallback', async ({
@@ -200,7 +231,7 @@ test('adjacent source markers collapse into one pill with +N and a glyph fallbac
   const second = {
     id: 'source-2',
     url: 'https://www.second.test/a',
-    title: 'Second source',
+    title: 'Second source: ' + 'longpublisherreference'.repeat(8),
     snippet: 'Another excerpt.',
   };
   const runtime = {
@@ -216,6 +247,7 @@ test('adjacent source markers collapse into one pill with +N and a glyph fallbac
     claims: [],
   };
   await prepareChatWorkbench(page, {
+    viewport: WORKBENCH_VIEWPORTS.mobile,
     messages: [
       {
         clientId: 'marker-citation',
@@ -238,7 +270,21 @@ test('adjacent source markers collapse into one pill with +N and a glyph fallbac
   await chips.first().click();
   const preview = page.getByRole('dialog', { name: 'Source preview' });
   await expect(preview).toContainText(source.title);
-  await expect(preview).toContainText(second.title);
+  const longLink = preview.getByRole('link', { name: second.title, exact: true });
+  await expect(longLink).toBeVisible();
+  const layout = await longLink.evaluate((link) => {
+    const text = link.querySelector('span');
+    const dialog = link.closest('[role="dialog"]');
+    const svg = link.querySelector('svg');
+    const titleRange = document.createRange();
+    titleRange.selectNodeContents(text);
+    return {
+      wraps: titleRange.getClientRects().length > 1,
+      hasNoOverflow: dialog.scrollWidth <= dialog.clientWidth,
+      iconSize: svg.getBoundingClientRect().width,
+    };
+  });
+  expect(layout).toEqual({ wraps: true, hasNoOverflow: true, iconSize: 12 });
   await page.keyboard.press('Escape');
   await bubble.locator('.turn-sources').click();
   const list = page.locator('#sourcesPanel').getByRole('list', { name: 'Sources' });

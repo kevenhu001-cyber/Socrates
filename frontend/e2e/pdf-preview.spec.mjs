@@ -130,6 +130,66 @@ test('mobile Library PDF clears the placeholder and repaints at the latest zoom'
   await expect(pdf.locator('.doc-preview-page-loading')).toHaveCount(0);
 });
 
+test('real PDF shares the desktop dock width with its host and becomes modal when space runs out', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockAuthedApp(page);
+  await page.route(/\/api\/(?:v2\/)?files(\?|$)/, (route) =>
+    route.fulfill({
+      json: {
+        files: [{ id: 'dock-paper', name: 'Docked paper.pdf', mimeType: 'application/pdf' }],
+      },
+    }),
+  );
+  await page.route('**/api/v2/files/dock-paper/raw?inline=1', (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: pdfFixture() }),
+  );
+  await page.goto('/library');
+  await waitForAppShell(page);
+  const opener = page.locator('.library-open-item').getByText('Docked paper.pdf', { exact: true });
+  await opener.click();
+  const panel = page.getByRole('dialog', { name: 'Docked paper.pdf' });
+  await expect(panel.locator('canvas')).toBeVisible();
+  const html = page.locator('html');
+  const shell = page.locator('#appShell');
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(html).toHaveAttribute('data-detail-layout', 'docked');
+    await expect(shell).toHaveJSProperty('inert', false);
+    await expect(async () => {
+      const bounds = await page.evaluate(() => ({
+        main: document.querySelector('.app-shell .main').getBoundingClientRect().right,
+        rail: document.querySelector('#sidebar').getBoundingClientRect().width,
+        paper: document.querySelector('.detail-surface').getBoundingClientRect().toJSON(),
+      }));
+      expect(Math.abs(bounds.main - bounds.paper.left)).toBeLessThanOrEqual(1);
+      expect(bounds.main - bounds.rail).toBeGreaterThanOrEqual(559);
+      expect(bounds.paper.width).toBeGreaterThanOrEqual(500);
+      expect(bounds.paper.width).toBeLessThanOrEqual(860);
+    }).toPass();
+    if (width === 1440)
+      await testInfo.attach('pdf-docked-1440', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+  }
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(html).toHaveAttribute('data-detail-layout', 'modal');
+    await expect(shell).toHaveJSProperty('inert', true);
+    await expect(panel).toHaveAttribute('aria-modal', 'true');
+    await expect(page.locator('.detail-backdrop')).toBeVisible();
+    await expect(panel.locator('canvas')).toHaveCount(1);
+  }
+  await expect(panel).toHaveCSS('width', '390px');
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(shell).toHaveJSProperty('inert', false);
+  await expect(html).not.toHaveAttribute('data-detail-file-preview', '');
+});
+
 // Minimal genuine OOXML package: heading, Chinese body text, and a table.
 const DOCX_FIXTURE =
   'UEsDBBQAAAAIAN2Qhl11Nojo7QAAABsCAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbK2RyU7DMBCGX8XytYodOCCEkvTAcgQO5QEsZ5JY' +

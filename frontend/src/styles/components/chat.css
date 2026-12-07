@@ -578,15 +578,6 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   width: 18px;
   height: 18px;
 }
-/* 消息工具栏的所有图标（复制、编辑、重新生成、赞/踩、分享、分支、朗读、换个角度、「更多」、版本切换箭头）
-   统一画成屏幕上的 1.5px 线：non-scaling-stroke 让线宽按渲染像素算，
-   不随 18px（桌面）/16px（手机）的缩放或 2.5 的箭头描边变化。 */
-.msg-toolbar-btn
-  svg:not([data-icon-source='openai-apps-sdk'])
-  :is(path, line, polyline, polygon, rect, circle, ellipse) {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 1.5px;
-}
 @keyframes readAloudPulse {
   0%,
   100% {
@@ -965,6 +956,20 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   margin-inline-end: var(--ui-space-md);
 }
 
+.shared-file-type-icon {
+  display: inline-flex;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+}
+
+.shared-file-type-icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
 .file-card-content {
   flex: 1;
   min-width: 0;
@@ -1019,18 +1024,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 }
 
 .file-card-spinner {
-  width: 16px;
-  height: 16px;
-  border-radius: var(--ui-radius-pill);
-  border: 2px solid var(--ui-border-subtle);
-  border-top-color: var(--ui-text-tertiary);
-  animation: fileCardSpin var(--ui-duration-slow) linear infinite;
-}
-
-@keyframes fileCardSpin {
-  to {
-    transform: rotate(360deg);
-  }
+  --indicator-size: var(--ui-icon-affordance);
+  --indicator-color: var(--ui-text-tertiary);
 }
 
 .file-card-retry-btn {
@@ -1130,6 +1125,10 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   }
   .file-card-spinner {
     animation: none;
+  }
+
+  .file-card-upload-progress svg {
+    transition: none;
   }
 }
 

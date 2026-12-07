@@ -205,10 +205,12 @@ function ConfigurationPopover({
     if (!positioned || !menu || closing) return;
     // Keep the active phone keyboard open while using its composer popover.
     if (hasMobileComposerFocus()) return;
-    const effortTarget =
+    const detailTarget =
       view === 'effort'
         ? menu.querySelector<HTMLElement>('[data-chat-config-focus="effort"]')
-        : null;
+        : view === 'speed'
+          ? menu.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+          : null;
     const preferenceTarget =
       view === 'main' && returnPreference.current
         ? menu.querySelector<HTMLElement>(
@@ -218,7 +220,7 @@ function ConfigurationPopover({
     if (view === 'main') returnPreference.current = null;
     const target =
       preferenceTarget ??
-      effortTarget ??
+      detailTarget ??
       menu.querySelector<HTMLElement>('[data-chat-config-focus="model"]') ??
       menu.querySelector<HTMLElement>('.chat-config-back') ??
       menu.querySelector<HTMLElement>('[data-chat-config-focus="manage"]');

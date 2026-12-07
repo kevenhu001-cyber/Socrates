@@ -1,5 +1,6 @@
 import { Button } from '../ui/v3/button';
-import { Download, X } from 'lucide-react';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { CloseBold, Download, Warning } from '@openai/apps-sdk-ui/components/Icon';
 import { useEffect, useMemo, useState } from 'react';
 import type { Message, ResearchJob } from '@socrates/contracts';
 import { fetchResearchReport } from '../../agent/researchJobsClient.ts';
@@ -181,9 +182,12 @@ function ResearchReportBody({
         </p>
       ) : null}
       {!loading && failed ? (
-        <p className="research-report-state" role="alert">
-          {t('research.reportUnavailable')}
-        </p>
+        <Alert
+          color="danger"
+          variant="soft"
+          description={t('research.reportUnavailable')}
+          indicator={<Warning aria-hidden="true" focusable="false" />}
+        />
       ) : null}
       {!loading && !failed && !text ? (
         <p className="research-report-state" role="status">
@@ -258,7 +262,7 @@ export function ResearchReportDialog({ job, onClose }: ResearchReportDialogProps
             aria-label={t('research.downloadReport')}
             title={t('research.downloadReport')}
           >
-            <Download aria-hidden="true" />
+            <Download aria-hidden="true" focusable="false" />
           </Button>
           <FoundationDialogClose
             render={<Button variant="ghost" size="icon-sm" />}
@@ -266,7 +270,7 @@ export function ResearchReportDialog({ job, onClose }: ResearchReportDialogProps
             onClick={onClose}
             aria-label={t('dialog.close', 'Close')}
           >
-            <X aria-hidden="true" />
+            <CloseBold aria-hidden="true" focusable="false" />
           </FoundationDialogClose>
         </div>
       </header>

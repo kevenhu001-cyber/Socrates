@@ -5,7 +5,7 @@
  * used by shared tokens. Socrates Universal projects its neutral palette into the native palette shape.
  */
 
-import { type ThemePalette, type ThemeMode } from './tokens';
+import type { ThemeMode, ThemePalette } from './tokens';
 
 export interface ThemePaletteHex extends Omit<
   ThemePalette,

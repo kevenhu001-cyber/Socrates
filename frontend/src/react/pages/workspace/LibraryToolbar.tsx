@@ -1,10 +1,19 @@
-import { useRef, useState, type Ref } from 'react';
-import { DeferredMenu } from '../../menu/DeferredMenu';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import {
+  DateRangePicker,
+  type DateRange,
+  type DateRangeShortcut,
+} from '@openai/apps-sdk-ui/components/DateRangePicker';
+import { X } from '@openai/apps-sdk-ui/components/Icon';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
+import { DateTime } from 'luxon';
+import { useRef, type Ref } from 'react';
+import { MENU_ANCHOR_GAP } from '../../menu/menuPrimitive';
+import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport';
 import { Button } from '../../ui/v3/button';
 import { PageIconButton } from '../../ui/page/PageIconAction';
 import { PageFilterChip } from '../../ui/page/PageFilterChip';
 import { Icon } from '../../icons/Icon';
-import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
 import { t as translate } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
@@ -49,6 +58,71 @@ export function LibraryActiveFilter({
   );
 }
 
+function libraryDateShortcuts(): DateRangeShortcut[] {
+  const trailingDays = (days: number): DateRange => {
+    const today = DateTime.local().startOf('day');
+    return [today.minus({ days: days - 1 }), today];
+  };
+  return [
+    { label: i18n('library.dateLast7Days', 'Last 7 days'), getDateRange: () => trailingDays(7) },
+    { label: i18n('library.dateLast30Days', 'Last 30 days'), getDateRange: () => trailingDays(30) },
+    {
+      label: i18n('library.dateThisMonth', 'This month'),
+      getDateRange: () => {
+        const today = DateTime.local().startOf('day');
+        return [today.startOf('month'), today];
+      },
+    },
+  ];
+}
+
+export function LibraryDateFilter({
+  value,
+  onChange,
+}: Readonly<{ value: DateRange | null; onChange: (value: DateRange | null) => void }>) {
+  const group = useRef<HTMLDivElement>(null);
+  const size = useMobileViewport() ? '2xl' : 'lg';
+  const label = i18n('library.filterByDate', 'File date');
+  const clearLabel = i18n('library.clearDateFilter', 'Clear file date filter');
+  return (
+    <div ref={group} className="library-date-filter" role="group" aria-label={label}>
+      <DateRangePicker
+        value={value}
+        onChange={onChange}
+        shortcuts={libraryDateShortcuts()}
+        placeholder={label}
+        align="start"
+        alignOffset={0}
+        triggerClassName="library-date-trigger"
+        triggerDateFormat="yyyy-LL-dd"
+        dropdownIconType="none"
+        size={size}
+        pill
+      />
+      {value ? (
+        <SdkButton
+          type="button"
+          color="secondary"
+          variant="ghost"
+          size={size}
+          uniform
+          pill
+          aria-label={clearLabel}
+          title={clearLabel}
+          onClick={() => {
+            onChange(null);
+            group.current
+              ?.querySelector<HTMLElement>('.library-date-trigger')
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          <X aria-hidden="true" />
+        </SdkButton>
+      ) : null}
+    </div>
+  );
+}
+
 export interface LibraryToolbarProps {
   readonly query: string;
   readonly filterRef: Ref<HTMLButtonElement>;
@@ -88,7 +162,6 @@ function LibraryTypeFilter({
   typeFilter: string;
   onTypeFilterChange: (type: string) => void;
 }>) {
-  const [open, setOpen] = useState(false);
   const activeFilter = fileTypeOption(typeFilter);
   const filterLabel = i18n('library.filterByType', 'Filter by file type');
   const triggerLabel =
@@ -97,41 +170,31 @@ function LibraryTypeFilter({
       : `${filterLabel} · ${i18n(activeFilter.labelKey, activeFilter.fallback)}`;
 
   return (
-    <DeferredMenu
-      open={open}
-      onOpenChange={setOpen}
-      className="library-type-menu"
-      label={filterLabel}
-      trigger={
+    <Menu modal={false}>
+      <Menu.Trigger>
         <PageIconButton
           ref={filterRef}
           className="library-tool-btn"
-          data-active={typeFilter === 'all' ? undefined : 'true'}
+          selected={typeFilter !== 'all'}
           aria-label={triggerLabel}
           title={triggerLabel}
         >
           <FilterIcon />
         </PageIconButton>
-      }
-    >
-      {({ FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (
-        <>
-          <div className="library-type-menu-heading" aria-hidden="true">
-            {filterLabel}
-          </div>
-          <FoundationMenuRadioGroup value={activeFilter.id} onValueChange={onTypeFilterChange}>
-            {FILE_TYPE_FILTERS.map((filter) => (
-              <FoundationMenuRadioItem key={filter.id} value={filter.id}>
-                <span>{i18n(filter.labelKey, filter.fallback)}</span>
-                {activeFilter.id === filter.id ? (
-                  <Icon name="check" className="library-type-menu-check" />
-                ) : null}
-              </FoundationMenuRadioItem>
-            ))}
-          </FoundationMenuRadioGroup>
-        </>
-      )}
-    </DeferredMenu>
+      </Menu.Trigger>
+      <Menu.Content align="end" alignOffset={0} sideOffset={MENU_ANCHOR_GAP} minWidth={192}>
+        <Menu.Item className="library-type-menu-heading">
+          <span aria-hidden="true">{filterLabel}</span>
+        </Menu.Item>
+        <Menu.RadioGroup value={activeFilter.id} onChange={onTypeFilterChange}>
+          {FILE_TYPE_FILTERS.map((filter) => (
+            <Menu.RadioItem key={filter.id} value={filter.id} className="library-type-menu-option">
+              {i18n(filter.labelKey, filter.fallback)}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </Menu.Content>
+    </Menu>
   );
 }
 

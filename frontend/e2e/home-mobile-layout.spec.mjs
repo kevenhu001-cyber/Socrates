@@ -88,3 +88,74 @@ test('narrow home keeps its switches within view and desktop restores the model 
   await expect(page.locator('#topModelSwitcher')).toBeVisible();
   await expect(page.locator('#topModeSwitch')).toBeVisible();
 });
+
+for (const width of [320, 390, 768]) {
+  test(`home controls keep their touch targets as a draft appears and clears (${width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockAuthedApp(page, {
+      lang: 'zh',
+      apiKeys: {
+        providers: [
+          {
+            id: 'study',
+            label: 'Study',
+            model: 'study-v1',
+            hasKey: true,
+            isActive: true,
+            url: 'https://api.deepseek.com',
+            capabilities: { supportsEffort: true },
+          },
+        ],
+      },
+    });
+    await gotoAndSettle(page, '/');
+    await waitForAppShell(page);
+    await page.evaluate(() => document.fonts.ready);
+    const frame = page.locator('#topicSetup [data-composer-frame]');
+    const editor = frame.getByRole('textbox');
+    const controls = ['#composerToolsBtn', '#effortTrigger', '#composerMicBtn'];
+    const boxes = () =>
+      Promise.all(controls.map((selector) => frame.locator(selector).boundingBox()));
+    const effort = frame.locator('#effortTrigger');
+    const send = frame.locator('#composerPrimaryBtn');
+    await expect(effort).toHaveText('思考 · 中');
+    await expect(send).toBeDisabled();
+    await expect(send).toBeHidden();
+    const before = await boxes();
+    await editor.fill('简短草稿');
+    await expect(send).toBeVisible();
+    await expect(send).toBeEnabled();
+    expect(await boxes()).toEqual(before);
+
+    // Test the *actual* 44px pointer bands, not only the painted 36px discs.
+    // A 1px inward sample avoids ambiguous fractional CSS pixel boundaries.
+    for (const selector of [...controls, '#composerPrimaryBtn']) {
+      expect(
+        await frame.locator(selector).evaluate((button) => {
+          const r = button.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          return [
+            [cx, cy - 21],
+            [cx, cy + 21],
+            [cx - 21, cy],
+            [cx + 21, cy],
+          ].every(([x, y]) => button.contains(document.elementFromPoint(x, y)));
+        }),
+        `44px unoccluded pointer target: ${selector}`,
+      ).toBe(true);
+    }
+    await editor.press('ControlOrMeta+a');
+    await editor.press('Backspace');
+    await expect(send).toBeHidden();
+    expect(await boxes()).toEqual(before);
+    await effort.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('slider', { name: '思考强度' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(effort).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}

@@ -1,9 +1,9 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/skills.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const SKILLS_ICON = interfaceIcon('skills', 18);
+export const SKILLS_ICON = extensionIcon('skills', 18);
 
 export const skillsExtension: ExtensionDefinition = {
   key: 'skills',

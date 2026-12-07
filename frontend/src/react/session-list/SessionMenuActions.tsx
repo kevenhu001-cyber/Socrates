@@ -71,7 +71,7 @@ export function SessionMenuActions({
       <div className="recent-item-menu-divider" />
       <Item className="recent-item-menu-row recent-item-pin" title={t(pinLabel)} onClick={onPin}>
         <span className="recent-item-action-icon">
-          <Icon name="pin" size={16} />
+          <Icon name={session.pinned ? 'pinFilled' : 'pin'} size={16} />
         </span>
         <span className="recent-item-action-text">{t(pinLabel)}</span>
       </Item>

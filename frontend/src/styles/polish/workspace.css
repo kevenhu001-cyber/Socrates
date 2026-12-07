@@ -70,19 +70,6 @@
 }
 .library-rename-input {
   width: 100%;
-  padding: var(--ui-space-xxs) var(--ui-space-xs);
-  border: 0.5px solid color-mix(in srgb, var(--ui-border-default) 75%, transparent);
-  border-radius: var(--ui-radius-xs);
-  outline: none;
-  background: var(--ui-bg-page);
-  color: var(--ui-text-primary);
-  font-size: calc(var(--ui-font-size-xxs-raw) * var(--sidebar-font-scale));
-  font-family: var(--font-sans);
-  font-weight: var(--ui-font-weight-semibold);
-}
-.library-rename-input:focus {
-  border-color: color-mix(in srgb, var(--ui-ink) 65%, transparent);
-  box-shadow: var(--ui-focus-shadow);
 }
 
 /* Workspace surfaces shared by Library, Projects, Scheduled, and Apps. */
@@ -555,10 +542,6 @@
   width: 22px;
   height: 22px;
   /* Official glyphs are filled outlines; do not add an extra stroke. */
-}
-
-.app-shell .library-file-icon svg:not([data-icon-source='openai-apps-sdk']) {
-  stroke: currentColor;
 }
 
 /* ------------------------------------------------------------------ */

@@ -81,12 +81,11 @@ function dialogHost(): HTMLDivElement {
 }
 
 /** Mount a React view into the same card shell and run the shared wiring. */
-export function showWorkspaceDialogView(element: ReactElement, cardClass = ''): HTMLDivElement {
+export function showWorkspaceDialogView(element: ReactElement): HTMLDivElement {
   const dialog = dialogHost();
-  const extraClass = cardClass === 'library-file-preview-card' ? cardClass : '';
   unmountDialogCard();
   dialog.replaceChildren();
-  mountDialogCard(dialog, element, extraClass);
+  mountDialogCard(dialog, element);
   dialog.classList.remove('hidden');
   dialog
     .querySelectorAll<HTMLElement>('[data-dialog-close]')
@@ -156,7 +155,7 @@ function libraryFilePreviewBody(
   return kind ? (
     <LibraryMediaPreview key={fileId} kind={kind} url={rawUrl} name={name} />
   ) : (
-    <LibraryFilePreview key={fileId} fileId={fileId} />
+    <LibraryFilePreview key={fileId} fileId={fileId} name={name} mime={mime} />
   );
 }
 

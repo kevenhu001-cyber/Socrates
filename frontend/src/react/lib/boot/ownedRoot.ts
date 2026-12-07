@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvider';
 import { reportSwallow } from '../../../util/reportSwallow';
 import { clearHostMounted, hostIsMounted, hostIsMountedBy, markHostMountedBy } from './ownership';
@@ -15,12 +15,11 @@ const roots = new WeakMap<HTMLElement, { label: string; handle: OwnedRootHandle 
 /** One root per actual host, including hosts reserved by the lazy boot registry.
  * Replacing a DOM node must not inherit the old node's mounted state.
  * An installer may return a disposer; bridge snapshot objects are ignored. */
-function mountRoot(
+export function mountOwnedRoot(
   host: HTMLElement,
   label: string,
   content: ReactNode,
-  install: (() => unknown) | undefined,
-  hydrate: boolean,
+  install?: () => unknown,
 ): OwnedRootHandle {
   const existing = roots.get(host);
   if (existing?.label === label) return existing.handle;
@@ -32,8 +31,8 @@ function mountRoot(
   let root: Root | null = null;
   try {
     const wrapped = createElement(AppsSDKUIProvider, { linkComponent: 'a', children: content });
-    root = hydrate ? hydrateRoot(host, wrapped) : createRoot(host);
-    if (!hydrate) root.render(wrapped);
+    root = createRoot(host);
+    root.render(wrapped);
   } catch (error) {
     try {
       root?.unmount();
@@ -70,26 +69,6 @@ function mountRoot(
   roots.set(host, { label, handle });
   markHostMountedBy(host, label);
   return handle;
-}
-
-/** Ordinary roots replace fallback children on their first render. */
-export function mountOwnedRoot(
-  host: HTMLElement,
-  label: string,
-  content: ReactNode,
-  install?: () => unknown,
-): OwnedRootHandle {
-  return mountRoot(host, label, content, install, false);
-}
-
-/** Hydration adopts existing shell nodes and shares ordinary root cleanup. */
-export function hydrateOwnedRoot(
-  host: HTMLElement,
-  label: string,
-  content: ReactNode,
-  install?: () => unknown,
-): OwnedRootHandle {
-  return mountRoot(host, label, content, install, true);
 }
 
 /** Batch-managed roots for independent tool turns. Updates reuse their root;

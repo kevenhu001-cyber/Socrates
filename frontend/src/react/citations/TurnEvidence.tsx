@@ -1,5 +1,7 @@
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
-import { isCitableTurnRange } from '@socrates/core/turnEvidence';
+import { isCitableTurnRange, normalizeTurnSource } from '@socrates/core/turnEvidence';
+import { ExternalLink } from '@openai/apps-sdk-ui/components/Icon';
+import { TextLink } from '@openai/apps-sdk-ui/components/TextLink';
 import { createPortal } from 'react-dom';
 import {
   useEffect,
@@ -43,26 +45,29 @@ function resolvePreviewSources(
   validClaims: TurnClaimItem[],
   preview: PreviewState | null,
 ): TurnSourceItem[] {
-  const claim = validClaims.find((entry) => entry.id === preview?.claimId);
-  if (claim) {
-    return sources.filter((source) =>
-      claim.citationIds.some((id) =>
-        citations.some((citation) => citation.id === id && citation.sourceId === source.id),
-      ),
-    );
-  }
-  if (preview?.claimId?.startsWith('source-')) {
-    // A merged chip previews every source of its run ("source-1,2").
-    const keys = preview.claimId.slice('source-'.length).split(',');
-    return sources.filter((source, idx) =>
-      keys.some((key) => {
-        const num = Number(key);
-        if (Number.isSafeInteger(num) && num > 0) return idx === num - 1;
-        return source.id === key || source.id === preview.claimId;
-      }),
-    );
-  }
-  return [];
+  if (!preview) return [];
+  const claim = validClaims.find((entry) => entry.id === preview.claimId);
+  // A merged chip previews every source of its run ("source-1,2"). Keep
+  // the original indexes until after resolving the matching sources.
+  const sourceKeys =
+    !claim && preview.claimId.startsWith('source-')
+      ? preview.claimId.slice('source-'.length).split(',')
+      : [];
+  if (!claim && !sourceKeys.length) return [];
+  return sources.flatMap((source, index) => {
+    const matched = claim
+      ? claim.citationIds.some((id) =>
+          citations.some((citation) => citation.id === id && citation.sourceId === source.id),
+        )
+      : sourceKeys.some((key) => {
+          const num = Number(key);
+          if (Number.isSafeInteger(num) && num > 0) return index === num - 1;
+          return source.id === key || source.id === preview.claimId;
+        });
+    // TextLink treats a URL as external; it does not validate destinations.
+    const publicSource = matched ? normalizeTurnSource(source) : null;
+    return publicSource ? [publicSource] : [];
+  });
 }
 
 function displayHost(url: string): string {
@@ -247,29 +252,19 @@ function SourcePreviewItem({ source }: { source: TurnSourceItem }) {
         <SourceAvatar url={source.url} host={host} className="turn-source-preview-favicon" />
         <small className="turn-source-preview-host">{host}</small>
       </div>
-      <a
-        className="turn-source-preview-title"
+      <TextLink
         href={source.url}
-        target="_blank"
-        rel="noopener noreferrer"
+        forceExternal
+        underline={false}
+        className="turn-source-preview-title"
       >
-        {source.title || host}
-        <svg
-          className="turn-sources-external"
-          viewBox="0 0 16 16"
-          width="11"
-          height="11"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+        <span>{source.title || host}</span>
+        <ExternalLink
+          className="turn-source-preview-external"
           aria-hidden="true"
-          style={{ display: 'inline-block', marginLeft: 4, verticalAlign: 'middle' }}
-        >
-          <path d="M12 9v4H3V4h4M9 3h4v4M6.5 9.5 13 3" />
-        </svg>
-      </a>
+          focusable="false"
+        />
+      </TextLink>
       {source.snippet ? (
         <p className="turn-source-preview-snippet">
           <MathText text={source.snippet} />

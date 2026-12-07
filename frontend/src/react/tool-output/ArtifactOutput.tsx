@@ -6,6 +6,7 @@
  * Generated images remain hidden here so the assistant must reference them
  * explicitly in prose.
  */
+import { Download, ImageSquare } from '@openai/apps-sdk-ui/components/Icon';
 import { useEffect, useState } from 'react';
 
 import { openArtifactPreview } from './artifactPreview.ts';
@@ -29,22 +30,7 @@ function artifactName(fileId: string): string {
   return fileId.split('-')[0] || fileId;
 }
 
-const ArtifactErrorIcon = (
-  <svg
-    className="artifact-error-icon"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="3" y="3" width="18" height="18" rx="2" />
-    <circle cx="9" cy="9" r="2" />
-    <path d="m21 15-5-5L5 21" />
-  </svg>
-);
+const ArtifactErrorIcon = <ImageSquare className="artifact-error-icon" aria-hidden="true" />;
 
 function useArtifactAvailability(url: string, skipCheck: boolean) {
   const [unavailable, setUnavailable] = useState(false);
@@ -206,20 +192,12 @@ export function ArtifactOutput({ output }: Readonly<ArtifactOutputProps>) {
         extension={extension}
         description={extension || i18n('artifact.title', 'Artifact')}
       />
-      <svg
+      <Download
         className="exec-artifact-download-icon"
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        width={18}
+        height={18}
         aria-hidden="true"
-      >
-        <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4" />
-      </svg>
+      />
     </a>
   );
 }

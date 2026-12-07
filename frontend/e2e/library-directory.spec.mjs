@@ -272,30 +272,26 @@ test('selection checkbox only appears on hover, selection or focus', async ({ pa
   await expect(label).toHaveCSS('opacity', '1');
 });
 
-test('thumbnail box renders a file-type glyph', async ({ page }) => {
-  const shapes = (name) =>
-    row(page, name)
-      .locator('.library-file-icon svg')
-      .evaluate((svg) => ({
-        rect: svg.querySelectorAll('rect').length,
-        circle: svg.querySelectorAll('circle').length,
-        path: svg.querySelectorAll('path').length,
-      }));
+test('thumbnail box uses distinct official glyphs for files and pictures', async ({ page }) => {
+  async function shapes(name) {
+    const icon = row(page, name).locator('.library-file-icon svg');
+    await expect(icon).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+    return icon
+      .locator('path[d]')
+      .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+  }
 
-  // Spreadsheet/CSV → grid: outer rect + grid lines, no circle.
   const csv = await shapes('country_risk_data.csv');
-  expect(csv).toEqual({ rect: 1, circle: 0, path: 1 });
-
-  // Image → the single compound picture-frame path from the icon registry.
   const png = await shapes('grid_mapping.png');
-  expect(png.path).toBe(1);
-  expect(png.circle).toBe(0);
-
-  // Documents → page outline with fold + text lines.
   const pdf = await shapes('lecture_notes.pdf');
-  expect(pdf).toEqual({ rect: 0, circle: 0, path: 3 });
   const docx = await shapes('lab_report.docx');
-  expect(docx).toEqual({ rect: 0, circle: 0, path: 3 });
+  expect(csv.length).toBeGreaterThan(0);
+  expect(png.length).toBeGreaterThan(0);
+  expect(pdf.length).toBeGreaterThan(0);
+  expect(csv).not.toEqual(png);
+  expect(csv).not.toEqual(pdf);
+  expect(png).not.toEqual(pdf);
+  expect(docx).toEqual(pdf);
 });
 
 test('partial selection exposes a mixed Checkbox and keyboard select-all is reversible', async ({
@@ -481,13 +477,31 @@ test('editing a file name does not open the preview', async ({ page }) => {
   );
   await file.locator('.library-row-more-btn').click();
   await page.getByRole('menuitem', { name: /Rename/ }).click();
-  const editor = file.locator('.library-rename-input');
+  const editor = file.getByRole('textbox', { name: 'Rename', exact: true });
   await expect(editor).toBeVisible();
-  await editor.click();
   await expect(editor).toBeFocused();
+  await expect
+    .poll(() => editor.evaluate((input) => input.selectionEnd - input.selectionStart))
+    .toBe('country_risk_data.csv'.length);
   await expect(page.locator('.detail-surface')).not.toBeVisible();
   await editor.press('Escape');
   await expect(file.locator('.library-open-item')).toBeVisible();
+});
+
+test('grid thumbnails use the SDK Image readiness state', async ({ page }) => {
+  await page.route('**/api/v2/files/f2/raw?inline=1', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
+  const image = row(page, 'grid_mapping.png');
+  await expect(image.locator('img.library-image-thumbnail')).toHaveAttribute('data-loaded', '');
+  await expect(image.locator('.library-file-icon svg')).toHaveCount(0);
 });
 
 test('grid previews real images and falls back to a file glyph on failure', async ({ page }) => {
@@ -523,7 +537,7 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   ]) {
     await page.setViewportSize({ width, height: 844 });
     for (const control of await utility.all())
-      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '999px']);
+      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '9999px']);
   }
 
   // Re-enter at desktop width so menu behavior is independent of drawer/viewport changes.
@@ -534,15 +548,37 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   await page.keyboard.press('Tab');
   await expect(filter).toBeFocused();
   await expect(filter).not.toHaveCSS('box-shadow', 'none');
+  const menu = page.getByRole('menu', { name: /Filter by file type/ });
+  const all = menu.getByRole('menuitemradio', { name: 'All', exact: true });
+  const images = menu.getByRole('menuitemradio', { name: 'Images', exact: true });
+  // The SDK opens from ArrowDown, Enter or Space. The arrows navigate once
+  // open; a closed-trigger ArrowUp is not part of that component's contract.
   await filter.press('ArrowDown');
   await expect(filter).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
-  await expect(filter).toHaveAttribute('data-active', 'true');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(images).toBeFocused();
+  await expect(images).toHaveAttribute('data-highlighted', '');
+  await page.keyboard.press('ArrowUp');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(images).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(filter).toHaveAttribute('data-selected', '');
+  await expect(filter).toHaveAccessibleName('Filter by file type · Images');
+  await expect(filter).toBeFocused();
+  await expect(page.locator('.library-row')).toHaveCount(1);
+  await expect(row(page, 'grid_mapping.png')).toBeVisible();
+  await filter.press('Space');
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Images');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
   await expect(filter).toBeFocused();
   await page.mouse.move(0, 0);
   await expect
-    .poll(() => filter.evaluate((node) => getComputedStyle(node, '::before').backgroundColor))
-    .not.toBe('rgba(0, 0, 0, 0)');
+    .poll(() => filter.evaluate((node) => parseFloat(getComputedStyle(node, '::before').opacity)))
+    .toBeGreaterThan(0);
 
   const file = row(page, 'grid_mapping.png').locator('.library-open-item');
   await file.click();
@@ -553,14 +589,14 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
     36,
     20,
     20,
-    '999px',
+    '9999px',
   ]);
   expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([
     36,
     36,
     20,
     20,
-    '999px',
+    '9999px',
   ]);
   await expect(preview.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
   await preview.locator('.detail-close').click();
@@ -578,8 +614,19 @@ for (const width of [320, 390]) {
     const searchWidth = (await search.boundingBox()).width;
     await expect(library.locator('.library-active-filters')).toHaveCount(0);
     await search.fill('lecture');
-    await filter.click();
-    await page.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
+    await filter.press('Enter');
+    const menu = page.getByRole('menu', { name: /Filter by file type/ });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('All');
+    const [bounds, anchor] = await Promise.all([menu.boundingBox(), filter.boundingBox()]);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(bounds.x + bounds.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.y - anchor.y - anchor.height - 4)).toBeLessThanOrEqual(2);
+    for (const option of await menu.getByRole('menuitemradio').all()) {
+      expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    await menu.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
     const chip = library.getByRole('button', { name: 'Clear file type filter: Audio' });
     await expect(chip).toHaveText('Audio');
     expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -596,3 +643,157 @@ for (const width of [320, 390]) {
     await expect(library.locator('.library-row')).toHaveCount(FILES.files.length);
   });
 }
+
+test.describe('Library file dates', () => {
+  test.use({ timezoneId: 'Asia/Shanghai' });
+
+  test('applies the official desktop date shortcut using local calendar days', async ({ page }) => {
+    // Just after midnight in Shanghai: three fixtures lie within Aug 14–20 inclusive
+    // after the mock below, including a result at the midnight UTC offset.
+    await page.clock.setFixedTime(new Date('2026-08-19T16:01:00Z'));
+    await page.route(/\/api\/(?:v2\/)?artifacts(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          artifacts: [
+            {
+              id: 'edge',
+              title: 'Start of Aug 14',
+              kind: 'text',
+              updatedAt: '2026-08-13T16:00:00Z',
+            },
+          ],
+        },
+      }),
+    );
+    await gotoAndSettle(page, '/library');
+    const library = page.locator('.library-directory');
+    await expect(library.locator('.library-row')).toHaveCount(5);
+    const dates = library.getByRole('group', { name: 'File date', exact: true });
+    const trigger = dates.locator('.library-date-trigger');
+    await trigger.press('Space');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const shortcut = dialog.getByRole('button', { name: 'Last 7 days', exact: true });
+    await shortcut.press('Enter');
+    await expect(trigger).toContainText('Last 7 days');
+    await expect(library.locator('.library-row')).toHaveCount(3);
+    await expect(row(page, 'Start of Aug 14')).toBeVisible();
+    await expect(row(page, 'lecture_notes.pdf')).toHaveCount(0);
+    if (await dialog.isVisible()) await page.keyboard.press('Escape');
+    await dates.getByRole('button', { name: 'Clear file date filter' }).click();
+    await expect(trigger).toBeFocused();
+    await expect(library.locator('.library-row')).toHaveCount(5);
+  });
+
+  test('filters real rows by local days and confirms only the visible mixed selection', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-08-20T04:00:00Z'));
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.route(/\/api\/(?:v2\/)?artifacts(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          artifacts: [
+            {
+              id: 'f2',
+              title: 'Lab outcome',
+              kind: 'text',
+              updatedAt: '2026-08-15T15:59:59.999Z',
+            },
+            {
+              id: 'a2',
+              title: 'Later outcome',
+              kind: 'text',
+              updatedAt: '2026-08-15T16:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    );
+    const removed = [];
+    await page.route(/\/api\/(?:v2\/)?(?:files|artifacts)\/[\w-]+(?:\?|$)/, (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      removed.push(new URL(route.request().url()).pathname.split('/').slice(-2).join('/'));
+      return route.fulfill({ json: { ok: true } });
+    });
+    await gotoAndSettle(page, '/library');
+    await waitForAppShell(page);
+    const library = page.locator('.library-directory');
+    await expect(library.locator('.library-row')).toHaveCount(6);
+
+    const pickRow = async (name) => {
+      const checkbox = row(page, name).getByRole('checkbox');
+      await checkbox.focus();
+      await checkbox.press('Space');
+      await expect(checkbox).toBeChecked();
+    };
+    await pickRow('country_risk_data.csv');
+    const selection = library.locator('.library-selection-bar');
+    await expect(selection).toContainText('1 selected');
+
+    const dates = library.getByRole('group', { name: 'File date', exact: true });
+    const trigger = dates.locator('.library-date-trigger');
+    await expect(trigger).toHaveAccessibleName('File date');
+    await trigger.press('Space');
+    const calendar = page.getByRole('dialog');
+    await expect(calendar).toBeVisible();
+    const month = calendar.locator('[data-calendar]').filter({ hasText: 'August 2026' });
+    const bounds = await calendar.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+    await month.getByRole('button', { name: '13', exact: true }).click();
+    await expect(library.locator('.library-row')).toHaveCount(6);
+    await month.getByRole('button', { name: '15', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(calendar).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await expect(library.locator('.library-row')).toHaveCount(3);
+    await expect(row(page, 'grid_mapping.png')).toBeVisible();
+    await expect(row(page, 'lecture_notes.pdf')).toBeVisible();
+    await expect(row(page, 'Lab outcome')).toBeVisible();
+    await expect(row(page, 'Later outcome')).toHaveCount(0);
+    await expect(selection).toHaveCount(0);
+    await expect(trigger).toHaveAttribute('data-selected', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+    const search = library.getByRole('searchbox');
+    await search.fill('outcome');
+    await expect(library.locator('.library-row')).toHaveCount(1);
+    await expect(row(page, 'Lab outcome')).toBeVisible();
+    await search.fill('');
+    await expect(library.locator('.library-row')).toHaveCount(3);
+
+    // The artifact and the PNG share a raw ID, but are separate targets.
+    await pickRow('Lab outcome');
+    await expect(row(page, 'grid_mapping.png').getByRole('checkbox')).not.toBeChecked();
+    await expect(selection).toContainText('1 selected');
+    await selection.getByRole('button', { name: 'Delete selected', exact: true }).click();
+    const single = page.getByRole('alertdialog', { name: /Delete 1 selected/ });
+    await single.locator('#confirmOkBtn').click();
+    await expect.poll(() => removed).toEqual(['artifacts/f2']);
+    await expect(selection).toHaveCount(0);
+    removed.length = 0;
+
+    await pickRow('Lab outcome');
+    await selection.getByRole('checkbox', { name: 'Select all', exact: true }).click();
+    await expect(selection).toContainText('3 selected');
+    await selection.getByRole('button', { name: 'Delete selected', exact: true }).click();
+    const confirmation = page.getByRole('alertdialog', { name: 'Delete 3 selected items?' });
+    await expect(confirmation).toBeVisible();
+    // Simulate a background state update while confirmation is open. The
+    // approved list must stay the same even if a displayed checkbox changes.
+    const altered = row(page, 'grid_mapping.png').locator('[role="checkbox"]');
+    await altered.evaluate((checkbox) => checkbox.click());
+    await expect(altered).toHaveAttribute('aria-checked', 'false');
+    await confirmation.locator('#confirmOkBtn').click();
+    await expect.poll(() => [...removed].sort()).toEqual(['artifacts/f2', 'files/f2', 'files/f3']);
+
+    await search.fill('outcome');
+    await expect(library.locator('.library-row')).toHaveCount(1);
+    await dates.getByRole('button', { name: 'Clear file date filter' }).click();
+    await expect(trigger).toBeFocused();
+    await expect(search).toHaveValue('outcome');
+    await expect(library.locator('.library-row')).toHaveCount(2);
+  });
+});

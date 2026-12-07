@@ -1,3 +1,4 @@
+import { ArrowRotateCw, ExclamationMarkCircle, X } from '@openai/apps-sdk-ui/components/Icon';
 import { Button as UiButton } from '../ui/Button';
 import { useState } from 'react';
 
@@ -18,12 +19,6 @@ function i18n(key: string, fallback: string): string {
   return value !== key ? value : fallback;
 }
 
-const REMOVE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
-const RETRY_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
-const ERROR_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><path d="M12 16.8v.2"/></svg>';
 /* Long enough for the exit transition in polish/composer.css, short
    enough that removing a chip still feels immediate. */
 const CHIP_EXIT_MS = 140;
@@ -209,11 +204,9 @@ function AttachmentChipVisual({
         <span className="attachment-chip-veil skeleton-shimmer" aria-hidden="true" />
       ) : null}
       {failed && !canRetry && isImage ? (
-        <span
-          className="attachment-chip-error-badge"
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: ERROR_ICON }}
-        />
+        <span className="attachment-chip-error-badge" aria-hidden="true">
+          <ExclamationMarkCircle />
+        </span>
       ) : null}
     </span>
   );
@@ -227,8 +220,9 @@ function AttachmentChipActions({ onRemove }: { onRemove: () => void }) {
       aria-label={i18n('chat.attach.remove.aria', 'Remove attachment')}
       title={i18n('chat.attach.remove.aria', 'Remove attachment')}
       onClick={onRemove}
-      dangerouslySetInnerHTML={{ __html: REMOVE_ICON }}
-    />
+    >
+      <X aria-hidden="true" />
+    </UiButton>
   );
 }
 
@@ -271,6 +265,11 @@ function DocumentAttachmentChip({ entry, onRemove, onRetry }: AttachmentChipProp
           : undefined
       }
       size={entry.size}
+      uploadProgress={
+        entry.stage === 'uploading' && entry.loaded && entry.total && entry.total > 0
+          ? (entry.loaded / entry.total) * 100
+          : undefined
+      }
       status={status}
       error={entry.error ? displayError(entry) : undefined}
       subCaption={subCaption}
@@ -321,7 +320,9 @@ function ImageAttachmentChip({ entry, onRemove, onRetry }: AttachmentChipProps) 
           title={displayError(entry)}
           onClick={() => onRetry(entry.id)}
         >
-          <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: RETRY_ICON }} />
+          <span aria-hidden="true">
+            <ArrowRotateCw />
+          </span>
           <span className="attachment-chip-failed-reason">{displayError(entry)}</span>
         </UiButton>
       ) : null}

@@ -7,7 +7,8 @@
  * 100-line budget.
  */
 
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
+import { EXTENSION_GLYPHS } from '../../../ui/icons/extensionGlyphs.generated';
 import { useUiStore } from '../../../store/index.ts';
 import { useIsChatStreaming } from '../../useChatRuntime';
 
@@ -42,19 +43,17 @@ export function NewReplyPill({ host }: { host?: HTMLElement | null }) {
     <>
       <svg
         className="new-reply-pill-glyph"
-        width="20"
-        height="20"
+        width={20}
+        height={20}
         viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fill="currentColor"
         aria-hidden="true"
         focusable="false"
+        data-icon-source="openai-apps-sdk"
       >
-        <path d="M12 5v14" />
-        <path d="m6 13 6 6 6-6" />
+        {EXTENSION_GLYPHS.arrowDown.map(([tag, props], key) =>
+          createElement(tag, { ...props, key }),
+        )}
       </svg>
       <span className="visually-hidden">↓ New reply</span>
     </>

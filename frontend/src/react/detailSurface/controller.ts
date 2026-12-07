@@ -19,6 +19,7 @@ type Surface = {
   active: DetailOptions | null;
   trigger: HTMLElement | null;
   inert: boolean | null;
+  finishExit: (() => void) | null;
   appShell: HTMLElement | null;
   sidebar: HTMLElement | null;
 };
@@ -32,7 +33,14 @@ function syncLayout(doc: Document, surface: Surface) {
   const available =
     (doc.defaultView?.innerWidth ?? 0) - (sidebar?.getBoundingClientRect().width ?? 0);
   const docked = available >= 1060;
-  doc.documentElement.dataset.detailLayout = docked ? 'docked' : 'modal';
+  const html = doc.documentElement;
+  html.dataset.detailLayout = docked ? 'docked' : 'modal';
+  // The renderer and the space reserved in the host both inherit --ui-detail-width.
+  // Measure the actual rail, including user resizing and the compact rail.
+  const file = surface.panel.hasAttribute('data-detail-file-preview');
+  html.toggleAttribute('data-detail-file-preview', file);
+  if (docked && file) html.style.setProperty('--detail-workspace-width', `${available}px`);
+  else html.style.removeProperty('--detail-workspace-width');
   surface.panel.setAttribute('aria-modal', String(!docked));
   surface.backdrop.hidden = docked;
   if (app) {
@@ -69,6 +77,7 @@ function ensureSurface(doc: Document, DetailSurfaceView: DetailView): Surface {
     active: null,
     trigger: null,
     inert: null,
+    finishExit: null,
     appShell,
     sidebar,
   };
@@ -150,6 +159,9 @@ export function openDetailSurface(
 }
 
 function activateSurface(surface: Surface, options: DetailOptions, doc: Document): void {
+  // A quick reopen takes ownership immediately; a stale animation completion
+  // must never unmount the new document.
+  surface.finishExit?.();
   const previous = surface.active;
   const focusClose = !previous || doc.activeElement === surface.close;
   if (!previous) surface.trigger = doc.activeElement as HTMLElement | null;
@@ -203,24 +215,50 @@ export function closeDetailSurface(
 ): void {
   cancelPendingOpen(owner, doc);
   const surface = surfaces.get(doc);
-  if (!surface?.active || (owner && surface.active.owner !== owner)) return;
+  if (!surface?.active) {
+    // Navigating away must not leave the outgoing paper on the new screen.
+    if (!owner && !restoreFocus) surface?.finishExit?.();
+    return;
+  }
+  if (owner && surface.active.owner !== owner) return;
   const previous = surface.active;
+  const trigger = surface.trigger;
   surface.active = null;
-  surface.root.hidden = true;
-  flushSync(() =>
-    surface.reactRoot.render(
-      createElement(surface.view, {
-        options: null,
-        onClose: () => closeDetailSurface(undefined, doc),
-      }),
-    ),
-  );
-  delete doc.documentElement.dataset.detailOpen;
-  delete doc.documentElement.dataset.detailLayout;
+  surface.trigger = null;
   const app = surface.appShell ?? appShellHost(doc);
   if (app && surface.inert !== null) app.inert = surface.inert;
   surface.inert = null;
+  surface.root.inert = true;
+
+  const finish = () => {
+    if (surface.finishExit !== finish) return;
+    surface.finishExit = null;
+    surface.root.hidden = true;
+    surface.root.inert = false;
+    delete surface.root.dataset.exiting;
+    flushSync(() =>
+      surface.reactRoot.render(
+        createElement(surface.view, {
+          options: null,
+          onClose: () => closeDetailSurface(undefined, doc),
+        }),
+      ),
+    );
+    delete doc.documentElement.dataset.detailOpen;
+    delete doc.documentElement.dataset.detailLayout;
+    doc.documentElement.removeAttribute('data-detail-file-preview');
+    doc.documentElement.style.removeProperty('--detail-workspace-width');
+  };
+  surface.finishExit = finish;
+  if (restoreFocus && surface.panel.hasAttribute('data-detail-file-preview')) {
+    surface.root.dataset.exiting = 'true';
+  }
+  // With reduced motion, forced colours or a non-animated surface there
+  // is nothing to wait for. The CSS token controls timing, not a JS timer.
+  const exit = surface.root.dataset.exiting ? surface.root.getAnimations?.()[0] : undefined;
+  if (exit) void exit.finished.then(finish, finish);
+  else finish();
+
   previous.onClose?.();
-  if (restoreFocus && surface.trigger?.isConnected) surface.trigger.focus();
-  surface.trigger = null;
+  if (restoreFocus && !surface.active && trigger?.isConnected) trigger.focus();
 }

@@ -325,7 +325,9 @@ test("a popover opened by a pressed trigger is placed from the trigger's resting
   const geo = await page.evaluate(() => {
     const trigger = document.getElementById('composerToolsBtn');
     const menu = document.getElementById('composerToolsMenu');
-    const bounds = trigger.getBoundingClientRect();
+    // The resting anchor is the entire composer, not the smaller + glyph.
+    const frame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
+    const bounds = (frame ?? trigger).getBoundingClientRect();
     const menuHeight = menu.offsetHeight;
     const anchor =
       menu.dataset.menuSide === 'above' ? bounds.top - menuHeight - 8 : bounds.bottom + 8;
@@ -341,24 +343,20 @@ test("a popover opened by a pressed trigger is placed from the trigger's resting
 });
 
 for (const reducedMotion of [false, true]) {
-  test(`legacy utility buttons do not move when held (reduced motion: ${reducedMotion})`, async ({
-    page,
-  }) => {
+  test(`SDK actions do not move when held (reduced motion: ${reducedMotion})`, async ({ page }) => {
     await boot(page, { reducedMotion });
-    await page.evaluate(() => {
-      const variants = ['btn btn-primary', 'btn btn-secondary', 'btn btn-ghost', 'btn-icon'];
-      for (const [index, className] of variants.entries()) {
-        const button = document.createElement('button');
-        button.id = 'utilityPress' + index;
-        button.className = className;
-        button.textContent = 'Probe';
-        button.style.cssText =
-          'position:fixed;left:40px;top:' + (40 + index * 64) + 'px;z-index:99999';
-        document.body.appendChild(button);
-      }
-    });
-    for (let index = 0; index < 4; index += 1) {
-      const selector = '#utilityPress' + index;
+    const assertStablePress = async (selector, variant) => {
+      const action = page.locator(selector);
+      await expect(action).toBeVisible();
+      await expect(action).toHaveAttribute('data-pill', '');
+      await expect(action).toHaveAttribute('data-variant', variant);
+      // Exercise real pointer feedback without invoking the action on release.
+      await action.evaluate((button) =>
+        button.addEventListener('click', (event) => event.stopImmediatePropagation(), {
+          capture: true,
+          once: true,
+        }),
+      );
       const { boxBefore, boxDuring, pressed, released, opacityBefore, opacityDuring } =
         await holdAndMeasure(page, selector);
       expect(pressed).toBe(1);
@@ -367,6 +365,23 @@ for (const reducedMotion of [false, true]) {
         expect(Math.abs(boxBefore[key] - boxDuring[key])).toBeLessThan(0.1);
       }
       expect(opacityDuring).toBeLessThan(opacityBefore);
+      await page.keyboard.press('Escape');
+    };
+
+    await gotoAndSettle(page, '/library');
+    await assertStablePress('.library-new-pill', 'solid');
+    await assertStablePress('.library-tool-btn', 'ghost');
+
+    // The actual confirmation dialog exercises outline + soft buttons with
+    // no destructive business callback attached.
+    for (const [selector, variant] of [
+      ['#confirmCancelBtn', 'outline'],
+      ['#confirmOkBtn', 'soft'],
+    ]) {
+      await page.evaluate(() => {
+        void window.__socratesLegacy.confirm.showConfirm('Press test', 'Continue?', true);
+      });
+      await assertStablePress(selector, variant);
     }
   });
 }

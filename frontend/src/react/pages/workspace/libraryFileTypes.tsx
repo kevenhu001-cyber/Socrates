@@ -1,5 +1,5 @@
-import React from 'react';
-import { Icon } from '../../icons/Icon';
+import type { ReactNode } from 'react';
+import { Icon, type IconProps } from '../../icons/Icon';
 import type { LibraryItemRecord } from './library.types';
 
 /* File-type glyphs for the Library thumbnail box. Resolution order is
@@ -39,24 +39,6 @@ function getFileTypeCategory(item: LibraryItemRecord): string {
   return CATEGORY_RULES.find((rule) => rule.matches(kind, ext))?.type || 'file';
 }
 
-function FileGlyph({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
-
 const GLYPH_RULES: Array<{ type: string; matches: (kind: string, ext: string) => boolean }> = [
   { type: 'folder', matches: (kind) => kind === 'folder' },
   { type: 'html', matches: (_kind, ext) => ['html', 'htm', 'web'].includes(ext) },
@@ -67,6 +49,7 @@ const GLYPH_RULES: Array<{ type: string; matches: (kind: string, ext: string) =>
   { type: 'audio', matches: (kind, ext) => kind === 'audio' || AUDIO_EXTENSIONS.includes(ext) },
   { type: 'table', matches: (kind, ext) => kind === 'xlsx' || TABLE_EXTENSIONS.includes(ext) },
   { type: 'slide', matches: (kind, ext) => kind === 'pptx' || SLIDE_EXTENSIONS.includes(ext) },
+  { type: 'archive', matches: (_kind, ext) => ['zip', '7z', 'rar', 'tar', 'gz'].includes(ext) },
   { type: 'book', matches: (kind, ext) => kind === 'epub' || BOOK_EXTENSIONS.includes(ext) },
   {
     type: 'doc',
@@ -82,64 +65,24 @@ function glyphType(item: LibraryItemRecord): string {
   return GLYPH_RULES.find((rule) => rule.matches(kind, ext))?.type || 'file';
 }
 
-const FILE_TYPE_GLYPHS: Record<string, () => React.ReactNode> = {
-  folder: () => <Icon name="folder" size={20} />,
-  html: () => <Icon name="globe" size={20} />,
-  code: () => (
-    <FileGlyph>
-      <path d="m8 6-5 6 5 6M16 6l5 6-5 6M14 4l-4 16" />
-    </FileGlyph>
-  ),
-  text: () => (
-    <FileGlyph>
-      <rect x="4" y="2.5" width="16" height="19" rx="3" />
-      <path d="M8 9h8M8 15h5" />
-    </FileGlyph>
-  ),
-  image: () => <Icon name="image" size={20} />,
-  video: () => (
-    <FileGlyph>
-      <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
-      <path d="m10 9 5 3-5 3z" />
-    </FileGlyph>
-  ),
-  audio: () => (
-    <FileGlyph>
-      <path d="M9 18V5l12-2v13" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="16" r="3" />
-    </FileGlyph>
-  ),
-  table: () => (
-    <FileGlyph>
-      <rect x="3" y="3" width="18" height="18" rx="2.5" />
-      <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-    </FileGlyph>
-  ),
-  slide: () => (
-    <FileGlyph>
-      <rect x="3" y="3.5" width="18" height="12.5" rx="2" />
-      <path d="M12 16v5M8.5 21h7" />
-    </FileGlyph>
-  ),
-  book: () => <Icon name="library" size={20} />,
-  doc: () => (
-    <FileGlyph>
-      <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2.5V8h5.5" />
-      <path d="M8.5 13h7M8.5 17h4.5" />
-    </FileGlyph>
-  ),
-  file: () => (
-    <FileGlyph>
-      <path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z" />
-      <path d="M14 2.5V8h5.5" />
-    </FileGlyph>
-  ),
+const FILE_TYPE_GLYPHS: Readonly<Record<string, IconProps['name']>> = {
+  folder: 'folder',
+  html: 'globe',
+  code: 'fileCode',
+  text: 'fileDocument',
+  image: 'fileImage',
+  video: 'fileVideo',
+  audio: 'fileAudio',
+  table: 'fileSpreadsheet',
+  slide: 'filePresentation',
+  archive: 'fileZip',
+  book: 'library',
+  doc: 'fileDocument',
+  file: 'document',
 };
 
-function fileTypeGlyph(item: LibraryItemRecord): React.ReactNode {
-  return FILE_TYPE_GLYPHS[glyphType(item)]();
+function fileTypeGlyph(item: LibraryItemRecord): ReactNode {
+  return <Icon name={FILE_TYPE_GLYPHS[glyphType(item)]} size={20} />;
 }
 
 /* ------------------------------------------------------------------ */

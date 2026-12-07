@@ -185,11 +185,41 @@ test('Projects has one keyboard action and keeps creation in its directory', asy
   await page.keyboard.press('Enter');
 
   await expect(page.locator('.projects-directory')).toBeVisible();
-  const createProject = page.locator('.projects-directory .projects-create-button');
+  const createProject = page
+    .locator('.projects-directory')
+    .getByRole('button', { name: 'Create project', exact: true });
   await expect(createProject).toBeVisible();
   await page.screenshot({ path: 'test-results/visual-qa/projects-directory-entry.png' });
 
   await createProject.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#projectForm')).toBeVisible();
+});
+
+test('sidebar project action shows its tooltip on hover and keyboard focus', async ({ page }) => {
+  const row = page.locator('.sidebar-project-nav');
+  const create = row.getByRole('button', { name: 'Create project', exact: true });
+  const tooltip = page.getByRole('tooltip', { name: 'Create project', exact: true });
+  const hint = page.locator('[data-radix-popper-content-wrapper]').filter({ has: tooltip });
+
+  await expect(create).not.toHaveAttribute('title');
+  await create.hover();
+  await expect(hint).toBeInViewport();
+  const [buttonBox, hintBox] = await Promise.all([create.boundingBox(), hint.boundingBox()]);
+  expect(hintBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width);
+  await page.mouse.move(900, 400);
+  await expect(hint).toBeHidden();
+
+  await row.locator('#navProjects').focus();
+  await page.keyboard.press('Tab');
+  await expect(create).toBeFocused();
+  await expect(hint).toBeVisible();
+  const description = await tooltip.getAttribute('id');
+  expect(description).toBeTruthy();
+  await expect(create).toHaveAttribute('aria-describedby', description);
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(create).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#projectForm')).toBeVisible();
 });
@@ -249,7 +279,9 @@ test('More keeps secondary settings and Skills reachable', async ({ page }) => {
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#moreNavPopover')).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /Skills|技能/ })).toBeVisible();
+  const skills = page.getByRole('menuitem', { name: /Skills|技能/ });
+  await expect(skills).toBeVisible();
+  await expect(skills.locator(':scope > svg[aria-hidden="true"]')).toBeVisible();
   await page.getByRole('menuitem', { name: /Keyboard shortcuts|键盘快捷键/ }).click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#cheatsheetOverlay')).toBeVisible();
@@ -413,6 +445,40 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   await sites.click();
   await expect(page.locator('#sitesPanel')).toBeVisible();
   await page.screenshot({ path: 'test-results/socrates-reference-mobile-account-390x769.png' });
+});
+
+test('phone More opens the visible theme settings instead of the hidden footer panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.reload();
+  await waitForAppShell(page);
+  await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar?.classList.contains('collapsed'))
+      window.__socratesTestState.actions.toggleSidebar?.();
+  });
+  await page.locator('#navMore').click();
+  await page.getByRole('menuitem', { name: /Display & theme|显示与主题/ }).click();
+  await expect(page.locator('#settingsPage .settings-general #settings-appearance')).toBeVisible();
+});
+
+test('More identifies the current secondary destination without hiding direct navigation', async ({
+  page,
+}) => {
+  const more = page.locator('#navMore');
+  const menu = page.locator('#moreNavPopover');
+  await more.click();
+  const images = menu.getByRole('menuitem', { name: 'Images', exact: true });
+  await images.click();
+  await expect(page.locator('#imagesPanel')).toBeVisible();
+  await expect(more).toHaveClass(NAV_ACTIVE);
+  await more.click();
+  await expect(images).toHaveAttribute('aria-current', 'page');
+  await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.locator('#navLibrary').click();
+  await expect(more).not.toHaveClass(NAV_ACTIVE);
+  await more.click();
+  await expect(menu.locator('[aria-current="page"]')).toHaveCount(0);
 });
 
 test('Admin console is a standalone /admin page with no sidebar entry', async ({ page }) => {
@@ -589,8 +655,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.locator('#sidebarOpenBtn').click();
     const create = page.locator('.sidebar-project-create');
-    const projects = page.locator('#navProjects');
-    const organize = page.locator('#recentsMoreBtn');
+    const organize = page.locator('.recents-head-btn');
     for (const control of [create, organize]) {
       await expect(control).toHaveCSS('width', '44px');
       await expect(control).toHaveCSS('height', '44px');
@@ -610,9 +675,13 @@ for (const width of [320, 390]) {
         )
         .toBe(true);
     }
-    const createBox = await create.boundingBox();
-    const projectBox = await projects.boundingBox();
-    expect(projectBox.x + projectBox.width).toBeLessThanOrEqual(createBox.x + 1);
+    // Compare the two edges in the same frame while the drawer is moving.
+    const overlap = await page.locator('.sidebar-project-nav').evaluate((row) => {
+      const project = row.querySelector('#navProjects').getBoundingClientRect();
+      const create = row.querySelector('.sidebar-project-create').getBoundingClientRect();
+      return project.right - create.left;
+    });
+    expect(overlap).toBeLessThanOrEqual(1);
     await organize.click({ position: { x: 5, y: 22 } });
     await expect(organize).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');

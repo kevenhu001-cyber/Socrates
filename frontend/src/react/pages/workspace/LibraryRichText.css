@@ -1,0 +1,22 @@
+.library-rich-preview {
+  min-width: 0;
+  width: 100%;
+  max-height: min(620px, calc(100dvh - 190px));
+  padding: var(--ui-space-lg);
+  overflow: auto;
+  color: var(--ui-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.library-rich-code-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--ui-space-xs);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .library-rich-preview .library-rich-preview-transition {
+    opacity: 1;
+    transition: none;
+  }
+}

@@ -19,23 +19,31 @@ const toolbarOf = (page, index = 0) =>
 const triggerOf = (page, index = 0) =>
   toolbarOf(page, index).getByRole('button', { name: 'More actions', exact: true });
 
-async function boot(page, viewport = { width: 1440, height: 900 }, count = 2) {
+async function boot(page, viewport = { width: 1440, height: 900 }, count = 2, mockFeedback = true) {
   await prepareChatWorkbench(page, { viewport });
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
   await expect(page).toHaveTitle(/Socrates/);
-  await page.evaluate((total) => {
-    window.__overflowCalls = [];
-    const messages = window.__socratesLegacy.messages;
-    messages.branchFromMessage = (id, options) =>
-      window.__overflowCalls.push(['branch', id, options || null]);
-    messages.sendFeedback = (id, rating) => window.__overflowCalls.push(['feedback', id, rating]);
-    messages.toggleReadAloud = (button, text, id) =>
-      window.__overflowCalls.push(['read', id, text, button.tagName]);
-    window.addMessage('assistant', 'First response for menu testing.');
-    window.addMessage('assistant', 'Second response for menu testing.');
-    for (let i = 2; i < total; i++)
-      window.addMessage('assistant', `Response ${i + 1} for menu testing.`);
-  }, count);
+  await page.evaluate(
+    ({ total, mockFeedback }) => {
+      window.__overflowCalls = [];
+      const messages = window.__socratesLegacy.messages;
+      messages.branchFromMessage = (id, options) =>
+        window.__overflowCalls.push(['branch', id, options || null]);
+      if (mockFeedback) {
+        messages.sendFeedback = async (id, rating) => {
+          window.__overflowCalls.push(['feedback', id, rating]);
+          return true;
+        };
+      }
+      messages.toggleReadAloud = (button, text, id) =>
+        window.__overflowCalls.push(['read', id, text, button.tagName]);
+      window.addMessage('assistant', 'First response for menu testing.');
+      window.addMessage('assistant', 'Second response for menu testing.');
+      for (let i = 2; i < total; i++)
+        window.addMessage('assistant', `Response ${i + 1} for menu testing.`);
+    },
+    { total: count, mockFeedback },
+  );
   await expect(page.locator('#msgList .msg.assistant')).toHaveCount(count);
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
 }
@@ -132,6 +140,71 @@ test('phone feedback is keyboard reachable and tracks viewport changes while ope
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
+});
+
+test('a confirmed vote is selected in both toolbar surfaces and can be withdrawn', async ({
+  page,
+}) => {
+  await boot(page, { width: 1440, height: 900 });
+  const first = page.locator('#msgList .msg.assistant').first();
+  const id = await messageId(page);
+  const down = toolbarOf(page).getByRole('button', { name: 'Not helpful', exact: true });
+  const up = toolbarOf(page).getByRole('button', { name: 'Helpful', exact: true });
+  const outline = await down.locator('svg path').first().getAttribute('d');
+
+  await first.locator('p').first().click({ button: 'right' });
+  await menuOf(page).getByRole('menuitem', { name: 'Not helpful', exact: true }).click();
+  await expect(down).toHaveAttribute('aria-pressed', 'true');
+  await expect(down).toHaveAttribute('data-selected', '');
+  await expect(down.locator('svg path').first()).not.toHaveAttribute('d', outline);
+  await expect(up).toHaveAttribute('aria-pressed', 'false');
+
+  // Failed requests must neither paint a false selection nor erase the last confirmed vote.
+  await page.evaluate(() => {
+    window.__socratesLegacy.messages.sendFeedback = async (key, rating) => {
+      window.__overflowCalls.push(['feedback', key, rating]);
+      return window.__overflowCalls.length !== 2;
+    };
+  });
+  await up.press('Enter');
+  await expect.poll(() => calls(page)).toHaveLength(2);
+  await expect(up).toHaveAttribute('aria-pressed', 'false');
+  await expect(down).toHaveAttribute('aria-pressed', 'true');
+  await up.press('Enter');
+  await expect(up).toHaveAttribute('aria-pressed', 'true');
+  await expect(down).toHaveAttribute('aria-pressed', 'false');
+  await up.press('Enter');
+  await expect(up).toHaveAttribute('aria-pressed', 'false');
+  expect(await calls(page)).toEqual([
+    ['feedback', id, 'down'],
+    ['feedback', id, 'up'],
+    ['feedback', id, 'up'],
+    ['feedback', id, 'none'],
+  ]);
+});
+
+test('feedback submits exactly one PUT per choice and sends none to withdraw', async ({ page }) => {
+  await boot(page, { width: 390, height: 700 }, 2, false);
+  const id = await messageId(page, 1);
+  const requests = [];
+  await page.route(/\/messages\/[^/]+\/feedback(?:\?|$)/, async (route) => {
+    const url = new URL(route.request().url());
+    requests.push({
+      id: decodeURIComponent(url.pathname.split('/').at(-2)),
+      method: route.request().method(),
+      rating: route.request().postDataJSON().rating,
+    });
+    await route.fulfill({ json: { ok: true } });
+  });
+  const down = toolbarOf(page, 1).getByRole('button', { name: 'Not helpful', exact: true });
+  await down.press('Enter');
+  await expect(down).toHaveAttribute('aria-pressed', 'true');
+  await down.press('Enter');
+  await expect(down).toHaveAttribute('aria-pressed', 'false');
+  expect(requests).toEqual([
+    { id, method: 'PUT', rating: 'down' },
+    { id, method: 'PUT', rating: 'none' },
+  ]);
 });
 
 test('switching message menus and dismissing with Tab or outside press preserves the destination', async ({

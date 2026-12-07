@@ -29,34 +29,23 @@ export function messageApiPath(messageId: string, suffix?: string): string {
   return path;
 }
 
-/**
- * Fire a PUT /api/messages/<id>/feedback event. Backend may ignore
- * unknown events. Telemetry failures are non-fatal by design.
- */
-export function fireFeedback(messageId: string, rating: string, categories?: unknown): void {
+export async function sendFeedback(
+  messageId: string,
+  rating: 'up' | 'down' | 'none',
+): Promise<boolean> {
+  if (!messageId) return false;
   try {
-    if (!messageId) return;
-    apiFetch(messageApiPath(messageId, '/feedback'), {
+    await apiFetch(messageApiPath(messageId, '/feedback'), {
       method: 'PUT',
-      body: { rating, categories: categories || null },
-    }).catch(function () {
-      /* Telemetry failures are non-fatal. */
-      console.debug('[msg-feedback] not sent');
+      body: { rating, categories: null },
     });
-  } catch (e) {
-    /* A synchronous throw (no fetch in this environment) is equally non-fatal. */
-    reportSwallow(e, 'legacy/messageActions.fireFeedback');
+    if (rating === 'up') showToast(i18n('message.feedbackThanks', 'Thanks for the feedback'));
+    if (rating === 'down') showToast(i18n('message.feedbackNoted', "Got it — we'll improve"));
+    return true;
+  } catch {
+    showToast(i18n('message.feedbackFailed', 'Could not save feedback. Try again.'));
+    return false;
   }
-}
-
-/** Send feedback and acknowledge the action. */
-export function sendFeedback(messageId: string, rating: string): void {
-  fireFeedback(messageId, rating, null);
-  showToast(
-    rating === 'up'
-      ? i18n('message.feedbackThanks', 'Thanks for the feedback')
-      : i18n('message.feedbackNoted', "Got it — we'll improve"),
-  );
 }
 
 /** Message entry as stored in the session message list. */

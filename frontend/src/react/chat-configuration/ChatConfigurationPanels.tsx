@@ -202,7 +202,7 @@ export function PreferenceLinks({
         <GroupRow
           className="chat-config-action-row"
           data-chat-config-focus="effort-link"
-          leading={<Icon name="chromeSparkle" size={18} />}
+          leading={<Icon name="personalization" size={18} />}
           title={i18n('chatconfig.effort', 'Reasoning effort')}
           value={effortLabel(effort)}
           onClick={onEffort}
@@ -211,7 +211,7 @@ export function PreferenceLinks({
       <GroupRow
         className="chat-config-action-row"
         data-chat-config-focus="speed-link"
-        leading={<Icon name="chromeClock" size={18} />}
+        leading={<Icon name="clock" size={18} />}
         title={i18n('chatconfig.speed', 'Speed')}
         value={speedLabel(speed)}
         onClick={onSpeed}
@@ -356,7 +356,7 @@ export function ManageModelsButton({ onClick }: { onClick: () => void }) {
       <GroupRow
         className="chat-config-action-row"
         data-chat-config-focus="manage"
-        leading={<Icon name="chromeSliders" size={18} />}
+        leading={<Icon name="sliders" size={18} />}
         title={i18n('chatconfig.manageModels', 'Manage models')}
         onClick={onClick}
       />

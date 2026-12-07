@@ -1,7 +1,7 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 import type { ExtensionDefinition } from '../types';
 
-export const CREATE_SITE_ICON = interfaceIcon('site', 18);
+export const CREATE_SITE_ICON = extensionIcon('site', 18);
 
 export const CREATE_SITE_SYSTEM_PROMPT = [
   'You are in site creation mode. The user describes a page or small site they want to build.',

@@ -176,47 +176,60 @@ function createDeferredCssLinksPlugin() {
     name: 'deferred-css-links',
     apply: 'build',
     enforce: 'post',
-    generateBundle(_options, bundle) {
-      /* Vite emits shared component CSS (e.g. Input-*.css) ahead of the entry
-         stylesheet; prepend the layer order to every layered CSS asset so
-         @layer components always stays above @layer base regardless of link order. */
-      for (const item of Object.values(bundle)) {
-        if (item.type !== 'asset' || !item.fileName.endsWith('.css')) continue;
-        const css = String(item.source);
-        if (
-          css.includes('@layer ') &&
-          !css.startsWith('@layer theme,') &&
-          !css.startsWith('@layer theme;')
-        ) {
-          item.source = `${LAYER_PRELUDE}${css}`;
+    generateBundle: {
+      // Vite resolves dynamic CSS references during generateBundle itself.
+      order: 'post',
+      handler(_options, bundle) {
+        /* Vite emits shared component CSS (e.g. Input-*.css) ahead of the entry
+           stylesheet; prepend the layer order to every layered CSS asset so
+           @layer components always stays above @layer base regardless of link order. */
+        for (const item of Object.values(bundle)) {
+          if (item.type !== 'asset' || !item.fileName.endsWith('.css')) continue;
+          const css = String(item.source);
+          if (
+            css.includes('@layer ') &&
+            !css.startsWith('@layer theme,') &&
+            !css.startsWith('@layer theme;')
+          ) {
+            item.source = `${LAYER_PRELUDE}${css}`;
+          }
         }
-      }
-      const html = bundle['index.html'];
-      if (!html || html.type !== 'asset') return;
-      const source = String(html.source);
-      const linked = new Set(
-        [...source.matchAll(/href="\/?(assets\/[^"]+\.css)"/g)].map((match) => match[1]),
-      );
-      const missing = Object.values(bundle)
-        .filter(
-          (item) =>
-            item.type === 'asset' &&
-            item.fileName.endsWith('.css') &&
-            !linked.has(item.fileName) &&
-            // This is a URL asset owned by ensureKatexCss, not orphaned
-            // component CSS. Linking it here fetches it on every plain boot.
-            !/^assets\/katex\.min-[\w-]+\.css$/.test(item.fileName),
-        )
-        .map((item) => item.fileName)
-        .sort();
-      if (!missing.length) return;
-      const links = missing
-        .map(
-          (file) =>
-            `<link rel="stylesheet" href="/${file}" media="print" onload="this.media='all'">`,
-        )
-        .join('\n');
-      html.source = source.replace('</head>', `${links}\n</head>`);
+        const html = bundle['index.html'];
+        if (!html || html.type !== 'asset') return;
+        const source = String(html.source);
+        const linked = new Set(
+          [...source.matchAll(/href="\/?(assets\/[^"]+\.css)"/g)].map((match) => match[1]),
+        );
+        const chunksWithDynamicImports = Object.values(bundle).filter(
+          (item) => item.type === 'chunk' && item.dynamicImports.length > 0,
+        );
+        const lazyFeatureHasPreload = (file) =>
+          /^assets\/(?:LibraryRichText|organize)-[\w-]+\.css$/.test(file) &&
+          chunksWithDynamicImports.some((chunk) => chunk.code.includes(file));
+        const missing = Object.values(bundle)
+          .filter(
+            (item) =>
+              item.type === 'asset' &&
+              item.fileName.endsWith('.css') &&
+              !linked.has(item.fileName) &&
+              // These features are not visible during cold boot. Only omit the
+              // fallback link when the generated dynamic import names the asset.
+              !lazyFeatureHasPreload(item.fileName) &&
+              // This is a URL asset owned by ensureKatexCss, not orphaned
+              // component CSS. Linking it here fetches it on every plain boot.
+              !/^assets\/katex\.min-[\w-]+\.css$/.test(item.fileName),
+          )
+          .map((item) => item.fileName)
+          .sort();
+        if (!missing.length) return;
+        const links = missing
+          .map(
+            (file) =>
+              `<link rel="stylesheet" href="/${file}" media="print" onload="this.media='all'">`,
+          )
+          .join('\n');
+        html.source = source.replace('</head>', `${links}\n</head>`);
+      },
     },
   };
 }

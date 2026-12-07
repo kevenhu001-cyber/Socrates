@@ -188,8 +188,9 @@ test('streaming keeps settled Markdown mounted and follows a pinned reader', asy
   await expect(pendingToolbar).toHaveCSS('opacity', '1');
   await expect(pendingToolbar).not.toHaveAttribute('inert');
   const copy = pendingToolbar.getByRole('button', { name: 'Copy', exact: true }).locator('svg');
-  await expect(copy).toHaveAttribute('stroke', 'currentColor');
-  await expect(copy).toHaveAttribute('stroke-width', '1.5');
+  await expect(copy).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+  await expect(copy).toHaveAttribute('fill', 'currentColor');
+  await expect(copy).toHaveAttribute('stroke', 'none');
   await expect(bubble).toContainText('Stable heading');
   await expect(bubble).toContainText('The final Markdown remains correct.');
   /* P_finish-stream-boundary — the bubble tree stays mounted across the

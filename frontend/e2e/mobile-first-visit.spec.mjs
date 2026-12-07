@@ -118,6 +118,7 @@ test('phone drawer pins chats through the row menu and shows their pinned status
   await more.click();
   await page.getByRole('menuitem', { name: 'Pin chat' }).click();
   await expect(pinned).toBeVisible();
+  await expect(pinned.locator('svg')).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
   expect(session.pinned).toBe(true);
 
   await more.click();

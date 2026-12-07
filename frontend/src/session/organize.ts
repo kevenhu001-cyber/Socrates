@@ -1,19 +1,14 @@
-/* session/organize.ts — extracted from legacy entry.
- * Session tags, project cycling and context-menu actions.
- * Zero-behavior-change lift. Render surfaces resolve via window.*.
- */
-import { shellHost } from '../ui/shellHosts.ts';
+/* Opens the session tag editor and applies session organization changes. */
+import { createElement } from 'react';
 import { dispatchSession, sessionStore } from '../store/index.ts';
 import { serverCache } from './serverCache.ts';
 import { findServerSessionIndex, getKnownTags, flushRecentsReconcile } from './recents.ts';
 import { getCachedProjects } from '../projects/projectCache.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { showToast } from '../ui/toast.js';
-import { renderTagEditor } from '../react/session-tags/tagEditorHost.tsx';
-import type {
-  TagEditorLabels,
-  TagEditorPopoverProps,
-} from '../react/session-tags/TagEditorPopover.tsx';
+import { mountOwnedRoot } from '../react/lib/boot/ownedRoot';
+import { TagEditorPopover } from '../react/session-tags/TagEditorPopover';
+import { reportSwallow } from '../util/reportSwallow';
 import { t } from '../i18n/index.ts';
 import { renderRecents } from './recentsView';
 
@@ -22,10 +17,6 @@ interface TagEditorEvent {
   stopPropagation(): void;
   preventDefault(): void;
   currentTarget?: Element | null;
-}
-
-interface TagBoundBody extends HTMLElement {
-  _tagEditorClickBound?: boolean;
 }
 
 function _t(key: string, fallback?: string): string {
@@ -49,169 +40,145 @@ function _renderRecents(): void {
   }
 }
 
-function tagEditorLabels(): TagEditorLabels {
-  return {
-    title: _t('tag.title', 'Tags for this session'),
-    empty: _t('tag.empty', 'No tags yet'),
-    placeholder: _t('tag.placeholder', 'Add a tag and press Enter'),
-    add: _t('tag.add', 'Add'),
-    suggested: _t('tag.suggested', 'Suggested'),
-    done: _t('tag.done', 'Done'),
-    remove: _t('tag.remove', 'Remove'),
-  };
+interface OpenEditor {
+  host: HTMLElement;
+  restoreFocus: HTMLElement | null;
+  saving: boolean;
+  dispose: () => void;
 }
 
-/* The popover is a body-level singleton that this module creates and never
-   removes, so the module holds the one reference instead of every caller
-   re-querying `#tagEditorPopover`. `isConnected` keeps a detached node (a
-   full body replace, a test harness) from being reused. */
-let tagPopover: HTMLElement | null = null;
+let editor: OpenEditor | null = null;
 
-function ensureTagPopover(): HTMLElement {
-  if (tagPopover && tagPopover.isConnected) return tagPopover;
-  let pop = shellHost('tagEditorPopover');
-  if (!pop) {
-    pop = document.createElement('div');
-    pop.id = 'tagEditorPopover';
-    pop.className = 'tag-editor-popover';
-    document.body.appendChild(pop);
+function closeEditor({ restoreFocus }: { restoreFocus: boolean }): void {
+  const active = editor;
+  if (!active || active.saving) return;
+  editor = null;
+  const focusWasInside =
+    active.host.contains(document.activeElement) || document.activeElement === document.body;
+  active.dispose();
+  if (restoreFocus && focusWasInside && active.restoreFocus?.isConnected) {
+    active.restoreFocus.focus({ preventScroll: true });
   }
-  tagPopover = pop;
-  return pop;
-}
-
-/* Anchor to the row that opened the popover; the shell is a singleton, so
-   position is recomputed on every open. React hands us the native event,
-   whose `currentTarget` is the root container rather than the tag button,
-   so fall back to the row attribute. */
-function positionTagPopover(pop: HTMLElement, id: string, e?: TagEditorEvent | null): void {
-  const fromEvent = e && e.currentTarget ? e.currentTarget.closest('.recent-item') : null;
-  const row =
-    fromEvent ||
-    document.querySelector('.recent-item[data-recent-actual="' + CSS.escape(id) + '"]');
-  if (row) {
-    const r = row.getBoundingClientRect();
-    const top = Math.max(8, r.bottom + 6);
-    pop.style.transform = '';
-    pop.style.top = top + 'px';
-    pop.style.left = Math.max(8, Math.min(window.innerWidth - 340, r.right - 340)) + 'px';
-    /* The contents are React, so the box's height is only known after the
-       commit. Cap it against the space that is left instead of guessing a
-       height: the popover stays below its row and scrolls, where a guessed
-       value pushed it up over the row that opened it. */
-    pop.style.maxHeight = Math.max(160, window.innerHeight - top - 8) + 'px';
-  } else {
-    pop.style.top = '20vh';
-    pop.style.left = '50%';
-    pop.style.transform = 'translateX(-50%)';
-    pop.style.maxHeight = '';
-  }
-}
-
-function tagEditorProps(id: string): TagEditorPopoverProps {
-  const idx = findServerSessionIndex(id);
-  const session = idx >= 0 ? serverCache.sessions[idx] : null;
-  return {
-    tags: session && Array.isArray(session.tags) ? (session.tags as string[]) : [],
-    knownTags: getKnownTags(),
-    labels: tagEditorLabels(),
-    onAdd: function (tag) {
-      addTagToSession(id, tag);
-    },
-    onRemove: function (tag) {
-      removeTagFromSession(id, tag);
-    },
-    onClose: closeTagEditor,
-  };
-}
-
-/* Re-render an already-open popover from the cache after a tag mutation. */
-function refreshTagEditor(id: string): void {
-  const pop = tagPopover;
-  if (!pop || !pop.classList.contains('visible') || pop.dataset.sessionId !== id) return;
-  renderTagEditor(pop, tagEditorProps(id));
-}
-
-export function openTagEditor(id: string, e?: TagEditorEvent | null): void {
-  if (e) {
-    e.stopPropagation();
-    e.preventDefault();
-  }
-  const idx = findServerSessionIndex(id);
-  if (idx < 0) return;
-  const pop = ensureTagPopover();
-  pop.dataset.sessionId = id;
-  positionTagPopover(pop, id, e);
-  pop.classList.add('visible');
-  renderTagEditor(pop, tagEditorProps(id));
-  bindTagEditorDismiss();
-}
-
-/* Click-outside dismiss. Bound once, deferred so the click that opened the
-   popover cannot immediately close it. */
-function bindTagEditorDismiss(): void {
-  setTimeout(function () {
-    const body = document.body as TagBoundBody;
-    if (body._tagEditorClickBound) return;
-    body._tagEditorClickBound = true;
-    document.addEventListener('click', function (ev) {
-      const p = tagPopover;
-      const target = ev.target as Element | null;
-      if (
-        p &&
-        p.classList.contains('visible') &&
-        target &&
-        !p.contains(target) &&
-        !target.closest('[data-tag-open]')
-      ) {
-        closeTagEditor();
-      }
-    });
-  }, 0);
 }
 
 export function closeTagEditor(): void {
-  if (tagPopover) tagPopover.classList.remove('visible');
+  closeEditor({ restoreFocus: true });
 }
-export function addTagToSession(id: string, tag: string | null): void {
-  if (!tag) return;
-  const idx = findServerSessionIndex(id);
-  if (idx < 0) return;
-  const s = serverCache.sessions[idx];
-  const tags = Array.isArray(s.tags) ? (s.tags as string[]).slice() : [];
-  s.tags = tags;
-  if (tags.indexOf(tag) >= 0) return;
-  if (tags.length >= 12) {
-    showToast(_t('tags.maxTags'));
+
+function tagViewport() {
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  const right = left + (viewport?.width ?? window.innerWidth);
+  const bottom = top + (viewport?.height ?? window.innerHeight);
+  return { left, top, right, bottom };
+}
+
+function positionTagPopover(pop: HTMLElement, row: HTMLElement | null): void {
+  const { left, top, right, bottom } = tagViewport();
+  pop.style.maxWidth = `${right - left - 16}px`;
+  const width = pop.offsetWidth;
+  const rect = row?.isConnected ? row.getBoundingClientRect() : null;
+  const x = rect ? rect.right - width : (left + right - width) / 2;
+  pop.style.left = `${Math.max(left + 8, Math.min(x, right - width - 8))}px`;
+  if (!rect) {
+    pop.style.top = `${top + (bottom - top) / 5}px`;
+    pop.style.bottom = '';
+    pop.style.maxHeight = `${((bottom - top) * 4) / 5 - 8}px`;
     return;
   }
-  tags.push(tag);
-  apiFetch('/api/sessions/' + encodeURIComponent(id) + '/tags', {
-    method: 'PUT',
-    body: { tags },
-  }).catch(function (err) {
-    const message = (err as { message?: string } | null)?.message;
-    console.debug('[tags] server sync failed:', message);
-  });
-  _renderRecents();
-  refreshTagEditor(id);
+
+  const below = bottom - Math.max(top + 8, rect.bottom + 6) - 8;
+  const above = Math.min(bottom - 8, rect.top - 6) - top - 8;
+  const flip = below < 160 && above > below;
+  pop.style.top = flip ? '' : `${Math.max(top + 8, rect.bottom + 6)}px`;
+  pop.style.bottom = flip ? `${window.innerHeight - Math.min(bottom - 8, rect.top - 6)}px` : '';
+  pop.style.maxHeight = `${Math.max(0, flip ? above : below)}px`;
 }
-export function removeTagFromSession(id: string, tag: string | null): void {
+
+export function openTagEditor(id: string, event?: TagEditorEvent | null): void {
+  event?.stopPropagation();
+  event?.preventDefault();
   const idx = findServerSessionIndex(id);
-  if (idx < 0) return;
-  const s = serverCache.sessions[idx];
-  s.tags = (Array.isArray(s.tags) ? (s.tags as string[]) : []).filter(function (t) {
-    return t !== tag;
-  });
-  apiFetch('/api/sessions/' + encodeURIComponent(id) + '/tags', {
-    method: 'PUT',
-    body: { tags: s.tags },
-  }).catch(function () {
-    /* empty-catch: intentional — tags sync is best-effort */
-  });
-  _renderRecents();
-  refreshTagEditor(id);
+  if (idx < 0 || editor?.saving) return;
+  closeEditor({ restoreFocus: false });
+
+  const session = serverCache.sessions[idx];
+  const tags = Array.isArray(session.tags) ? session.tags.slice() : [];
+  const row = event?.currentTarget?.closest<HTMLElement>('.recent-item') ??
+    document.querySelector<HTMLElement>('.recent-item[data-recent-actual="' + CSS.escape(id) + '"]');
+  const pop = document.createElement('div');
+  pop.id = 'tagEditorPopover';
+  pop.className = 'tag-editor-popover';
+  document.body.appendChild(pop);
+
+  const position = () => positionTagPopover(pop, row);
+  position();
+  const viewport = window.visualViewport;
+  const dismiss = (event: MouseEvent) => {
+    if (event.target instanceof Node && !pop.contains(event.target)) {
+      closeEditor({ restoreFocus: false });
+    }
+  };
+  const root = mountOwnedRoot(pop, 'session-tag-editor', createElement(TagEditorPopover, {
+    tags,
+    knownTags: getKnownTags(),
+    labels: {
+      title: _t('tag.title', 'Tags for this session'),
+      field: _t('tag.field', 'Tags'),
+      placeholder: _t('tag.placeholder', 'Add a tag and press Enter'),
+      suggested: _t('tag.suggested', 'Suggested'),
+      cancel: _t('common.cancel', 'Cancel'),
+      save: _t('common.save', 'Save'),
+      saving: _t('common.saving', 'Saving…'),
+      saveFailed: _t('tag.saveFailed', 'Could not save tags. Try again.'),
+      remove: _t('tag.remove', 'Remove'),
+    },
+    onClose: () => {
+      if (editor?.host === pop) closeTagEditor();
+    },
+    onSave: async (next) => {
+      const active = editor;
+      if (!active || active.host !== pop) return;
+      if (tags.length === next.length && tags.every((tag, index) => tag === next[index])) return;
+      active.saving = true;
+      try {
+        await apiFetch('/api/sessions/' + encodeURIComponent(id) + '/tags', {
+          method: 'PUT',
+          body: { tags: next },
+        });
+        const current = findServerSessionIndex(id);
+        if (current >= 0) serverCache.sessions[current].tags = next;
+        _renderRecents();
+      } catch (error) {
+        reportSwallow(error, 'session/organize.saveTags');
+        throw error;
+      } finally {
+        active.saving = false;
+      }
+    },
+  }));
+  editor = {
+    host: pop,
+    restoreFocus: row?.querySelector('.recent-item-overflow') ?? row,
+    saving: false,
+    dispose: () => {
+      document.removeEventListener('click', dismiss, true);
+      window.removeEventListener('resize', position);
+      viewport?.removeEventListener('resize', position);
+      viewport?.removeEventListener('scroll', position);
+      root.destroy();
+      pop.remove();
+    },
+  };
+  // Capture observes outside clicks even if its destination consumes them.
+  // The click that opened the editor has already passed the capture phase.
+  document.addEventListener('click', dismiss, true);
+  window.addEventListener('resize', position);
+  viewport?.addEventListener('resize', position);
+  viewport?.addEventListener('scroll', position);
 }
+
 /** Cycle the current conversation through the cached projects. */
 export function cycleActiveProject(): void {
   const projects = getCachedProjects();

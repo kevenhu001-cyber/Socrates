@@ -1,4 +1,4 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/exam.ts
 
 import type { ExtensionDefinition } from '../types';
@@ -13,7 +13,7 @@ function runExamCommand(command: 'openExamPanel' | 'closeExamView') {
     });
 }
 
-export const EXAM_ICON = interfaceIcon('exam', 18);
+export const EXAM_ICON = extensionIcon('exam', 18);
 
 export const examExtension: ExtensionDefinition = {
   key: 'exam',

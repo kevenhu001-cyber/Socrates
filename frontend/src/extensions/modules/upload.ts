@@ -1,9 +1,9 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/upload.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const UPLOAD_ICON = interfaceIcon('paperclip', 18);
+export const UPLOAD_ICON = extensionIcon('paperclip', 18);
 
 export const uploadExtension: ExtensionDefinition = {
   key: 'upload',

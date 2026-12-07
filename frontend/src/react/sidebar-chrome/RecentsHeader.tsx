@@ -1,86 +1,76 @@
-import { Separator as ShadcnSeparator } from '../ui/Separator';
-import { Button } from '../ui/v3/button';
-import { Icon } from '../icons/Icon';
-import { useCallback, useEffect, useReducer, useState } from 'react';
-import { getLegacyActions } from '../legacy/gateway';
-import { i18n } from '../../ui/legacyI18n.ts';
-import { DeferredMenu } from '../menu/DeferredMenu';
-import { useSessionOrganization, type SessionOrganization } from '../../sidebar/organization.store';
-import { useMobileViewport } from './useMobileViewport.ts';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { SidebarSectionLabel } from '@socrates/ui/shell';
+import { useEffect, useReducer, useRef } from 'react';
+import { useSessionOrganization } from '../../sidebar/organization.store';
+import { i18n } from '../../ui/legacyI18n.ts';
+import { Icon } from '../icons/Icon';
+import { getLegacyActions } from '../legacy/gateway';
+import { MENU_ANCHOR_GAP, MENU_PHONE_SPILL_OFFSET } from '../menu/menuPrimitive';
+import { PageIconButton } from '../ui/page/PageIconAction';
+import { useMobileViewport } from './useMobileViewport.ts';
 
 export function RecentsHeader() {
   const isMobile = useMobileViewport();
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
   const { organization, setOrganization } = useSessionOrganization();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [, refreshLanguage] = useReducer((value: number) => value + 1, 0);
   useEffect(() => {
     document.addEventListener('socrates:langchange', refreshLanguage);
     return () => document.removeEventListener('socrates:langchange', refreshLanguage);
   }, []);
-  const select = (value: SessionOrganization) => {
-    setOrganization(value);
-    close();
-  };
+  const label = i18n('sidebar.organize', 'Organize chats');
+
   return (
     <>
       <SidebarSectionLabel hostStyle="recents-title" i18nKey="sidebar.recentSessions">
         {i18n('sidebar.recentSessions', 'Recents')}
       </SidebarSectionLabel>
       <span className="recents-header-actions">
-        <DeferredMenu
-          open={open}
-          onOpenChange={setOpen}
-          className="recents-organize-menu"
-          label={i18n('sidebar.organize', 'Organize chats')}
-          spill
-          trigger={
-            <Button
-              variant="ghost"
-              className="btn-icon utility recents-head-btn active:not-aria-[haspopup]:translate-y-0"
-              id="recentsMoreBtn"
-              aria-label={i18n('sidebar.organize', 'Organize chats')}
-              title={i18n('sidebar.organize', 'Organize chats')}
+        <Menu modal={false}>
+          <Menu.Trigger>
+            <PageIconButton
+              ref={triggerRef}
+              className="recents-head-btn"
+              aria-label={label}
+              title={label}
             >
               <Icon name={isMobile ? 'sliders' : 'more'} />
-            </Button>
-          }
-        >
-          {({ FoundationMenuItem, FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (
-            <>
-              <div className="organize-menu-heading">
-                {i18n('sidebar.organize', 'Organize chats')}
-              </div>
-              <FoundationMenuRadioGroup value={organization} onValueChange={select}>
-                <FoundationMenuRadioItem value="list">
-                  <Icon name="list" />
-                  <span>{i18n('sidebar.organize.list', 'As a list')}</span>
-                  {organization === 'list' ? (
-                    <Icon name="check" className="organize-menu-check" />
-                  ) : null}
-                </FoundationMenuRadioItem>
-                <FoundationMenuRadioItem value="projects">
-                  <Icon name="folder" />
-                  <span>{i18n('sidebar.organize.projects', 'Group by project')}</span>
-                  {organization === 'projects' ? (
-                    <Icon name="check" className="organize-menu-check" />
-                  ) : null}
-                </FoundationMenuRadioItem>
-              </FoundationMenuRadioGroup>
-              <ShadcnSeparator />
-              <FoundationMenuItem
-                onClick={() => {
-                  close();
-                  getLegacyActions().navigation.openStorageModal();
-                }}
-              >
-                <Icon name="archive" />
-                <span>{i18n('profile.archivedSessions', 'Archived chats')}</span>
-              </FoundationMenuItem>
-            </>
-          )}
-        </DeferredMenu>
+            </PageIconButton>
+          </Menu.Trigger>
+          <Menu.Content
+            align={isMobile ? 'start' : 'end'}
+            alignOffset={isMobile ? -MENU_PHONE_SPILL_OFFSET : 0}
+            sideOffset={isMobile ? -MENU_ANCHOR_GAP : MENU_ANCHOR_GAP}
+            width={220}
+            minWidth={192}
+          >
+            <Menu.Item className="organize-menu-heading">
+              <span aria-hidden="true">{label}</span>
+            </Menu.Item>
+            <Menu.RadioGroup value={organization} onChange={setOrganization}>
+              <Menu.RadioItem value="list" className="organize-menu-option">
+                <Icon name="list" aria-hidden="true" />
+                {i18n('sidebar.organize.list', 'As a list')}
+              </Menu.RadioItem>
+              <Menu.RadioItem value="projects" className="organize-menu-option">
+                <Icon name="folder" aria-hidden="true" />
+                {i18n('sidebar.organize.projects', 'Group by project')}
+              </Menu.RadioItem>
+            </Menu.RadioGroup>
+            <Menu.Separator />
+            <Menu.Item
+              className="organize-menu-option"
+              onSelect={() => {
+                // The dialog must capture the surviving drawer button, not the closing menu item.
+                triggerRef.current?.focus({ preventScroll: true });
+                getLegacyActions().navigation.openStorageModal();
+              }}
+            >
+              <Icon name="archive" aria-hidden="true" />
+              {i18n('profile.archivedSessions', 'Archived chats')}
+            </Menu.Item>
+          </Menu.Content>
+        </Menu>
       </span>
     </>
   );

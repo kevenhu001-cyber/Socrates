@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from 'react';
-import { Check, ClipboardX, Copy, Expand } from 'lucide-react';
+import { Check, Copy, ExclamationMarkCircle, Expand } from '@openai/apps-sdk-ui/components/Icon';
 import { Button } from '../ui/v3/button';
 import { copyText } from '../ui/clipboard';
 import { useCopyFeedback } from '../ui/useCopyFeedback';
@@ -51,7 +51,7 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
         title={translate('tool.expand', 'Expand')}
         onClick={expandCode}
       >
-        <Expand aria-hidden="true" />
+        <Expand aria-hidden="true" focusable="false" />
       </Button>
       <Button
         variant="ghost"
@@ -62,11 +62,11 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
         onClick={copyCode}
       >
         {copyState === 'copied' ? (
-          <Check aria-hidden="true" />
+          <Check aria-hidden="true" focusable="false" />
         ) : copyState === 'failed' ? (
-          <ClipboardX aria-hidden="true" />
+          <ExclamationMarkCircle aria-hidden="true" focusable="false" />
         ) : (
-          <Copy aria-hidden="true" />
+          <Copy aria-hidden="true" focusable="false" />
         )}
         <span
           className="code-block-copy-label"
@@ -76,6 +76,9 @@ export function CodeBlockActions({ codeElement, language }: CodeBlockActionsProp
           <span>{copyLabel}</span>
         </span>
       </Button>
+      <span className="visually-hidden" role="status">
+        {copyState === 'idle' ? '' : copyLabel}
+      </span>
     </>
   );
 }

@@ -498,7 +498,10 @@
 }
 
 @media (max-width: 768px) {
-  .library-type-menu [role='menuitemradio'] {
+  .library-type-menu-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
     min-height: var(--ui-control-touch);
   }
 }

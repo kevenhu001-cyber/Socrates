@@ -6,6 +6,7 @@ import { useMessageContextMenu } from './useMessageContextMenu';
 import { useMobileViewport } from '../sidebar-chrome/useMobileViewport';
 import { TutorMessageActions } from './TutorMessageActions';
 import { MessageToolbar } from './MessageToolbar';
+import { useMessageFeedback } from './useMessageFeedback';
 import { MessageAttachments } from './MessageAttachments';
 import { MessageBody } from './MessageBody';
 import { MessageEditForm } from './MessageEditForm';
@@ -247,6 +248,9 @@ function MessageItemBase({
   const presentation = deriveTurnPresentationState(message);
   const isLive = role === 'assistant' && !presentation.isSettled;
   const clientId = messageClientId(message);
+  const feedback = useMessageFeedback(
+    typeof message.id === 'string' ? message.id || clientId : clientId,
+  );
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const { html, attachments } = messageBodyFields(message);
   const liveMessage = message as LiveFields;
@@ -317,6 +321,7 @@ function MessageItemBase({
         <MessageToolbar
           message={message}
           role={toolbarRole(role)}
+          feedback={feedback}
           isLatest={visibility.showToolbar ? undefined : false}
           onEdit={onEdit}
           contextMenu={contextMenu}
@@ -326,6 +331,7 @@ function MessageItemBase({
         <MessageToolbar
           message={message}
           role={toolbarRole(role)}
+          feedback={feedback}
           pending={isLive}
           compactTrigger={phone && role === 'user'}
           isLatest={Boolean(isLatestOfRole)}

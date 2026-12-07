@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ProviderList } from './ProviderList';
 import { ProviderCatalogue, PROVIDER_CATALOGUE_ID } from './ProviderCatalogue';
 import { useProviderListState } from './useProviderListState';
@@ -6,6 +6,8 @@ import type { SettingsLabel } from './settings.types';
 import { PlusIcon } from 'lucide-react';
 import { SettingsSection } from './SettingsSection';
 import { GroupRow } from '../ui/page/GroupRow';
+
+import type { ProviderSearchRequest } from './settingsProviderSearch';
 
 const PROVIDER_LIST_ID = 'providerList';
 
@@ -16,7 +18,9 @@ export function ModelsProviderSection({
   providerState,
   label,
   saving,
+  providerRequest,
 }: {
+  providerRequest?: ProviderSearchRequest | null;
   language: 'zh' | 'en';
   providers: Parameters<typeof ProviderList>[0]['providers'];
   providerErrors: Parameters<typeof ProviderList>[0]['providerErrors'];
@@ -25,6 +29,15 @@ export function ModelsProviderSection({
   saving: boolean;
 }) {
   const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const [catalogueEntry, setCatalogueEntry] = useState<ProviderSearchRequest | null>(null);
+  useLayoutEffect(() => {
+    if (!providerRequest) return;
+    setCatalogueOpen(providerRequest.target.kind !== 'saved');
+    setCatalogueEntry(providerRequest);
+  }, [providerRequest]);
+  useLayoutEffect(() => {
+    if (providerState.validationAttempt) setCatalogueOpen(false);
+  }, [providerState.validationAttempt]);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <SettingsSection
@@ -33,6 +46,7 @@ export function ModelsProviderSection({
     >
       {catalogueOpen ? (
         <ProviderCatalogue
+          entry={catalogueEntry}
           label={label}
           onPick={(id) => {
             if (providerState.addProvider(id)) setCatalogueOpen(false);
@@ -44,6 +58,8 @@ export function ModelsProviderSection({
         />
       ) : null}
       <ProviderList
+        providerRequest={providerRequest}
+        validationAttempt={providerState.validationAttempt}
         id={PROVIDER_LIST_ID}
         providers={providers}
         providerErrors={providerErrors}
@@ -64,7 +80,10 @@ export function ModelsProviderSection({
             aria-controls={catalogueOpen ? PROVIDER_CATALOGUE_ID : undefined}
             disabled={saving}
             trailing={null}
-            onClick={() => setCatalogueOpen((open) => !open)}
+            onClick={() => {
+              setCatalogueEntry(null);
+              setCatalogueOpen((open) => !open);
+            }}
           />
         }
       />

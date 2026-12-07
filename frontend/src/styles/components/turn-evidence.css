@@ -137,22 +137,28 @@
   text-overflow: ellipsis;
   flex: 1 1 auto;
 }
-.turn-source-preview a {
+.turn-source-preview-title {
   display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-xxs);
+  align-items: baseline;
+  gap: var(--ui-space-xs);
+  max-inline-size: 100%;
   color: var(--ui-text-primary);
   font-weight: var(--ui-font-weight-semibold);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.turn-source-preview a:hover {
+.turn-source-preview-title > span {
+  min-inline-size: 0;
+}
+.turn-source-preview-title:hover {
   color: var(--ui-link);
   text-decoration: underline;
 }
-.turn-sources-external {
+.turn-source-preview-external {
+  flex: none;
+  inline-size: var(--ui-icon-micro);
+  block-size: var(--ui-icon-micro);
   opacity: 0.7;
-  flex-shrink: 0;
 }
 .turn-source-preview small,
 .turn-sources small {

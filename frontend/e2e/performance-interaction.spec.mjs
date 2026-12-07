@@ -358,7 +358,7 @@ test('windowed history reaches the last row and retains rename, menu and drag st
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#sidebarOpenBtn').click();
   await scrollTo(false);
-  await page.locator('#recentsMoreBtn').click();
+  await page.locator('.recents-head-btn').click();
   await page.getByRole('menuitemradio', { name: 'Group by project' }).click();
   await expect(page.locator('.recents-project-label').first()).toBeVisible();
   expect(await page.locator('.recent-item').count()).toBeLessThan(100);
