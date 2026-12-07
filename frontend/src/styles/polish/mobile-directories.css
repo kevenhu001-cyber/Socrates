@@ -298,11 +298,6 @@
     border-top: 0;
   }
 
-  .app-shell .library-filter-chip {
-    --library-filter-chip-size: var(--ui-control-touch);
-    --library-filter-chip-inset: calc((var(--ui-control-touch) - var(--ui-control-sm)) / 2);
-  }
-
   /* List: thumbnail, filename and metadata, then a full-size action. */
   body.workspace-active .app-shell .library-directory .library-row {
     position: relative;

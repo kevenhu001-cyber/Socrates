@@ -1,3 +1,4 @@
+import { PageIconLink } from '../../ui/page/PageIconAction';
 import { shellHost } from '../../../ui/shellHosts.ts';
 import type { ReactElement, ReactNode } from 'react';
 import { Download } from '@openai/apps-sdk-ui/components/Icon';
@@ -226,15 +227,15 @@ export function openLibraryItem(id: string, _kind: string, collection?: string):
     meta,
     preview,
     i18n('dialog.close', 'Close'),
-    <a
-      className="btn-icon utility detail-download"
+    <PageIconLink
+      className="detail-download"
       href={downloadUrl}
       download={name}
       aria-label={downloadLabel}
       title={downloadLabel}
     >
       <Download width={20} height={20} aria-hidden="true" focusable="false" />
-    </a>,
+    </PageIconLink>,
   );
 }
 

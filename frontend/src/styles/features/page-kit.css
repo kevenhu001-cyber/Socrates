@@ -1154,3 +1154,61 @@ button.ui-group-row {
     margin-inline: var(--ui-space-xs);
   }
 }
+
+/* Applied, removable filters; geometry and action styling are shared. */
+.app-shell .ui-page-filter-chip {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--ui-filter-chip-size, var(--ui-control-sm));
+  padding: 0 var(--ui-space-sm);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-base-medium);
+}
+.app-shell .ui-page-filter-chip::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--ui-filter-chip-inset, 0) 0;
+  border-radius: inherit;
+  background: var(--ui-bg-selected);
+  pointer-events: none;
+}
+.app-shell .ui-page-filter-chip:active::before {
+  background: var(--ui-fill-pressed);
+}
+.app-shell .ui-page-filter-chip:focus-visible {
+  box-shadow: var(--ui-focus-shadow);
+}
+.app-shell .ui-page-filter-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell .ui-page-filter-chip svg {
+  flex: none;
+}
+@media (hover: hover) {
+  .app-shell .ui-page-filter-chip:hover:not(:active)::before {
+    background: var(--ui-bg-hover);
+  }
+}
+@media (forced-colors: active) {
+  .app-shell .ui-page-filter-chip::before {
+    border: 1px solid currentColor;
+  }
+  .app-shell .ui-page-filter-chip:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+@media (max-width: 768px) {
+  .app-shell .ui-page-filter-chip {
+    --ui-filter-chip-size: var(--ui-control-touch);
+    --ui-filter-chip-inset: calc((var(--ui-control-touch) - var(--ui-control-sm)) / 2);
+  }
+}

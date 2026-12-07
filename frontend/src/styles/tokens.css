@@ -66,18 +66,18 @@
   /* Grouped-inset grammar: controls are rounded rectangles, not capsules. */
   --ui-radius-control: 10px;
   --ui-radius-panel: 16px;
-  --ui-radius-group: 16px;
+  --ui-radius-group: var(--ui-radius-panel);
   --ui-radius-group-mobile: 24px;
   --ui-radius-sheet: 24px;
   --ui-radius-lg: var(--ui-radius-md);
   --ui-radius-xl: var(--ui-radius-md);
-  --ui-radius-2xl: 16px;
+  --ui-radius-2xl: var(--ui-radius-panel);
   --ui-radius-composer: 28px;
   /* Desktop composer capsule (chatgpt.com: 28px on a 52px single row). */
-  --ui-radius-composer-desktop: 28px;
+  --ui-radius-composer-desktop: var(--ui-radius-composer);
   /* 2026-11-29 phone reference: the two-row question box measures a ~28px
      corner (32px in the 11-26 estimate read rounder than the pixels). */
-  --ui-radius-composer-phone: 28px;
+  --ui-radius-composer-phone: var(--ui-radius-composer);
   /* chatgpt.com row radius: sidebar rows, menu items. */
   --ui-radius-row: 8px;
   --ui-radius-sidebar-row: 10px;
@@ -92,8 +92,8 @@
   --ui-radius-popover: var(--ui-radius-md);
   --ui-radius-dialog: var(--ui-radius-2xl);
   /* Chat Demo menu geometry; covered by composer-tools visual snapshots. */
-  --ui-radius-tools-card: 12px;
-  --ui-radius-tools-row: 8px;
+  --ui-radius-tools-card: var(--ui-radius-popover);
+  --ui-radius-tools-row: var(--ui-radius-row);
   /* Apps SDK UI control geometry, adapted to the existing theme contract. */
   /* Grouped-inset grammar: one rounded-rectangle ladder for controls. */
   --ui-button-radius: var(--ui-radius-control);
