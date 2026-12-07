@@ -15,7 +15,7 @@ import {
   isOpenAIGlyph,
 } from '../src/ui/icons/interfaceIcons.ts';
 import { toolIcon, categoryIcon } from '../src/ui/icons/toolIcons.ts';
-import { getAttachmentIcon } from '../src/react/attachments/fileIcons.tsx';
+import { getAttachmentIcon, getFileExtensionIcon } from '../src/react/attachments/fileIcons.tsx';
 
 globalThis.React = React;
 const svgOf = (html) => JSDOM.fragment(html).querySelector('svg');
@@ -97,5 +97,22 @@ test('office badges retain their format colors and letters; the document underne
     assert.equal(svg.getAttribute('stroke'), 'none');
     assert.equal(svg.querySelector('text').textContent, letter);
     assert.equal(svg.querySelector('path').getAttribute('d'), shell);
+  }
+});
+
+test('attachments and file cards share the official file-type shapes', () => {
+  const pathData = (markup) =>
+    [...svgOf(markup).querySelectorAll('path')].map((path) => path.getAttribute('d'));
+  for (const [name, mime, role] of [
+    ['signal.wav', 'audio/wav', 'fileAudio'],
+    ['lecture.mp4', 'video/mp4', 'fileVideo'],
+    ['image.HEIC', 'image/heic', 'fileImage'],
+    ['program.ts', 'text/plain', 'fileCode'],
+    ['archive.zip', 'application/zip', 'fileZip'],
+  ]) {
+    const expected = pathData(interfaceIcon(role));
+    assert.ok(expected.length > 0);
+    assert.deepEqual(pathData(getAttachmentIcon({ kind: 'file', mime, name })), expected, name);
+    assert.deepEqual(pathData(getFileExtensionIcon(name.split('.').at(-1))), expected, name);
   }
 });

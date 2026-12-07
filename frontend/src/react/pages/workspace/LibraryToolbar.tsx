@@ -1,7 +1,12 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { DateRangePicker, type DateRange } from '@openai/apps-sdk-ui/components/DateRangePicker';
+import {
+  DateRangePicker,
+  type DateRange,
+  type DateRangeShortcut,
+} from '@openai/apps-sdk-ui/components/DateRangePicker';
 import { X } from '@openai/apps-sdk-ui/components/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
+import { DateTime } from 'luxon';
 import { useRef, type Ref } from 'react';
 import { MENU_ANCHOR_GAP } from '../../menu/menuPrimitive';
 import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport';
@@ -53,6 +58,24 @@ export function LibraryActiveFilter({
   );
 }
 
+function libraryDateShortcuts(): DateRangeShortcut[] {
+  const trailingDays = (days: number): DateRange => {
+    const today = DateTime.local().startOf('day');
+    return [today.minus({ days: days - 1 }), today];
+  };
+  return [
+    { label: i18n('library.dateLast7Days', 'Last 7 days'), getDateRange: () => trailingDays(7) },
+    { label: i18n('library.dateLast30Days', 'Last 30 days'), getDateRange: () => trailingDays(30) },
+    {
+      label: i18n('library.dateThisMonth', 'This month'),
+      getDateRange: () => {
+        const today = DateTime.local().startOf('day');
+        return [today.startOf('month'), today];
+      },
+    },
+  ];
+}
+
 export function LibraryDateFilter({
   value,
   onChange,
@@ -66,6 +89,7 @@ export function LibraryDateFilter({
       <DateRangePicker
         value={value}
         onChange={onChange}
+        shortcuts={libraryDateShortcuts()}
         placeholder={label}
         align="start"
         alignOffset={0}

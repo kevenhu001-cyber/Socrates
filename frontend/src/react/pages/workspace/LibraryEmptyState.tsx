@@ -1,7 +1,7 @@
 import { i18n } from './workspaceUi';
 import { Button } from '../../ui/v3/button';
 import { PageEmptyState } from '../../ui/page/PageEmptyState';
-import { ArrowUp, FileText } from 'lucide-react';
+import { Icon } from '../../icons/Icon';
 
 import { triggerLibraryUpload } from './LibraryUploadInput';
 
@@ -23,6 +23,7 @@ export function LibraryEmptyState({
   if (query) {
     return (
       <PageEmptyState
+        icon={<Icon name="search" size={20} />}
         title={i18n('library.noMatch', 'No matching items')}
         description={i18n('library.noMatchDesc', 'Try a different search.')}
       />
@@ -31,6 +32,7 @@ export function LibraryEmptyState({
   if (chip === 'images' && !hasFilters) {
     return (
       <PageEmptyState
+        icon={<Icon name="fileImage" size={20} />}
         title={i18n('library.emptyImages', 'No images yet')}
         description={i18n('library.emptyImagesDesc', 'Images you add will appear here.')}
       />
@@ -40,6 +42,7 @@ export function LibraryEmptyState({
     return (
       <PageEmptyState
         title={i18n('library.noMatch', 'No matching items')}
+        icon={<Icon name={hasDateFilter ? 'calendar' : 'search'} size={20} />}
         description={
           hasDateFilter
             ? i18n(
@@ -61,10 +64,10 @@ export function LibraryEmptyState({
       <div className="library-empty-card">
         <div className="library-empty-sheet">
           <span className="library-empty-glyph" aria-hidden="true">
-            <ArrowUp size={22} strokeWidth={2} />
+            <Icon name="arrowUp" size={22} />
           </span>
           <span className="library-empty-doc" aria-hidden="true">
-            <FileText size={20} strokeWidth={1.75} />
+            <Icon name="read" size={20} />
             <span className="library-empty-doc-copy">
               <i />
               <i />

@@ -1,6 +1,10 @@
 /** Attachment glyphs use the shared rounded document shell. Office badges keep
  * their familiar semantic colors; neutral files inherit the current theme. */
-import { interfaceIcon, interfaceIconInnerHtml } from '../../ui/icons/interfaceIcons';
+import {
+  interfaceIcon,
+  interfaceIconInnerHtml,
+  type InterfaceIconName,
+} from '../../ui/icons/interfaceIcons';
 import type { AttachmentEntry } from '../../attachments/attachmentsState';
 
 /* Structural subset the icon picker actually reads — widened so both
@@ -8,7 +12,7 @@ import type { AttachmentEntry } from '../../attachments/attachmentsState';
    (optional id, ReadonlyArray rows) can drive it. */
 export type IconSource = Pick<AttachmentEntry, 'kind' | 'docKind' | 'mime' | 'name'>;
 
-// Office badge letters and media play affordance belong to Socrates; their
+// Office badge letters belong to Socrates; their
 // document shell uses the unmodified, filled SDK path (never stroked twice).
 const officeIcon = (color: string, letter: string) =>
   `<svg viewBox="0 0 24 24" fill="${color}" stroke="none" aria-hidden="true" focusable="false">` +
@@ -22,18 +26,17 @@ const POWERPOINT_ICON = officeIcon('#ea580c', 'P');
 const PDF_ICON = officeIcon('#dc2626', 'P');
 const RTF_ICON = WORD_ICON;
 const TEXT_ICON = interfaceIcon('read');
-const IMAGE_ICON = interfaceIcon('image');
+const IMAGE_ICON = interfaceIcon('fileImage');
+const AUDIO_ICON = interfaceIcon('fileAudio');
+const VIDEO_ICON = interfaceIcon('fileVideo');
+const ARCHIVE_ICON = interfaceIcon('fileZip');
 const FILE_ICON = interfaceIcon('document');
 
-function coloredIcon(role: 'library' | 'code', color: string) {
+function coloredIcon(role: InterfaceIconName, color: string) {
   return `<svg viewBox="0 0 24 24" color="${color}" fill="currentColor" stroke="none" data-icon-source="openai-apps-sdk" aria-hidden="true" focusable="false">${interfaceIconInnerHtml(role)}</svg>`;
 }
 const EPUB_ICON = coloredIcon('library', '#8b5cf6');
-const CODE_ICON = coloredIcon('code', '#6366f1');
-const MEDIA_ICON =
-  '<svg viewBox="0 0 24 24" fill="#8b5cf6" stroke="none" aria-hidden="true" focusable="false">' +
-  interfaceIconInnerHtml('document') +
-  '<polygon points="9 12 14 15 9 18"/></svg>';
+const CODE_ICON = coloredIcon('fileCode', '#6366f1');
 
 /* File-extension → category lookup. Lower-cased, dotted forms only.
  * Order doesn't matter: the first matcher in FILE_ICON_PICKER that
@@ -97,16 +100,33 @@ const CODE_EXTENSIONS = new Set([
   'cmd',
 ]);
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'rst', 'log', 'json', 'csv', 'tsv']);
-const MEDIA_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac']);
+const IMAGE_EXTENSIONS = new Set([
+  'jpg',
+  'jpeg',
+  'png',
+  'gif',
+  'webp',
+  'bmp',
+  'svg',
+  'heic',
+  'tif',
+  'tiff',
+]);
+const AUDIO_EXTENSIONS = new Set(['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac']);
+const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov']);
+const ARCHIVE_EXTENSIONS = new Set(['zip', '7z', 'rar', 'tar', 'gz']);
 const DOC_KIND_ICONS = new Map<string, string>([
   ['docx', WORD_ICON],
   ['doc', WORD_ICON],
   ['xlsx', EXCEL_ICON],
   ['xls', EXCEL_ICON],
   ['ods', EXCEL_ICON],
+  ['csv', EXCEL_ICON],
+  ['tsv', EXCEL_ICON],
   ['pptx', POWERPOINT_ICON],
   ['ppt', POWERPOINT_ICON],
   ['odp', POWERPOINT_ICON],
+  ['keynote', POWERPOINT_ICON],
   ['pdf', PDF_ICON],
   ['epub', EPUB_ICON],
   ['rtf', RTF_ICON],
@@ -123,29 +143,29 @@ function getExtension(name: string | undefined): string {
 function iconForMime(mime: string): string | null {
   if (mime.startsWith('image/')) return IMAGE_ICON;
   if (mime === 'application/pdf') return PDF_ICON;
-  if (mime.startsWith('audio/') || mime.startsWith('video/')) return MEDIA_ICON;
+  if (mime.startsWith('audio/')) return AUDIO_ICON;
+  if (mime.startsWith('video/')) return VIDEO_ICON;
+  if (['application/zip', 'application/x-7z-compressed', 'application/vnd.rar'].includes(mime))
+    return ARCHIVE_ICON;
   if (mime.startsWith('text/')) return TEXT_ICON;
   return null;
 }
 
-function iconForFileKind(entry: IconSource): string | null {
-  if (entry.kind !== 'file') return null;
-  const extension = getExtension(entry.name);
-  if (MEDIA_EXTENSIONS.has(extension)) return MEDIA_ICON;
-  if (extension === 'doc') return WORD_ICON;
-  if (extension === 'xls') return EXCEL_ICON;
-  if (extension === 'ppt') return POWERPOINT_ICON;
-  return null;
+export function getFileExtensionIcon(extension: string): string {
+  const ext = extension.toLowerCase();
+  const documentIcon = DOC_KIND_ICONS.get(ext);
+  if (documentIcon) return documentIcon;
+  if (IMAGE_EXTENSIONS.has(ext)) return IMAGE_ICON;
+  if (AUDIO_EXTENSIONS.has(ext)) return AUDIO_ICON;
+  if (VIDEO_EXTENSIONS.has(ext)) return VIDEO_ICON;
+  if (ARCHIVE_EXTENSIONS.has(ext)) return ARCHIVE_ICON;
+  if (CODE_EXTENSIONS.has(ext)) return CODE_ICON;
+  if (TEXT_EXTENSIONS.has(ext)) return TEXT_ICON;
+  return FILE_ICON;
 }
 
-/**
- * Pick the right glyph for an attachment entry. Resolution order:
- *   1. `entry.docKind` (set by the server-side extractor — most
- *      authoritative for office formats).
- *   2. The MIME prefix (image/* → IMAGE_ICON, text/* → TEXT_ICON).
- *   3. The filename extension (CODE / TEXT categories).
- *   4. Fallback to FILE_ICON.
- */
+/** Authoritative document kind and media MIME take priority over the filename.
+ * Generic text MIME still lets a known code/file extension pick its own icon. */
 function pickIcon(entry: IconSource): string {
   const docKind = String(entry.docKind || '').toLowerCase();
   const documentIcon = DOC_KIND_ICONS.get(docKind);
@@ -153,17 +173,9 @@ function pickIcon(entry: IconSource): string {
 
   const mime = String(entry.mime || '').toLowerCase();
   const mimeIcon = iconForMime(mime);
-  if (mimeIcon) return mimeIcon;
-
-  /* Media files classified as kind 'file' by extension when no MIME exists. */
-  const fileKindIcon = iconForFileKind(entry);
-  if (fileKindIcon) return fileKindIcon;
-
-  const ext = getExtension(entry.name);
-  if (ext && CODE_EXTENSIONS.has(ext)) return CODE_ICON;
-  if (ext && TEXT_EXTENSIONS.has(ext)) return TEXT_ICON;
-
-  return FILE_ICON;
+  if (mimeIcon && mimeIcon !== TEXT_ICON) return mimeIcon;
+  const extensionIcon = getFileExtensionIcon(getExtension(entry.name));
+  return extensionIcon === FILE_ICON && mimeIcon ? mimeIcon : extensionIcon;
 }
 
 export function getAttachmentIcon(entry: IconSource): string {

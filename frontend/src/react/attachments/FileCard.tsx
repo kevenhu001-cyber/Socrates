@@ -1,5 +1,5 @@
 import { ArrowRotateCw, X } from '@openai/apps-sdk-ui/components/Icon';
-import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
+import { CircularProgress, LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { FileIcon } from './FileIcon';
@@ -9,6 +9,7 @@ import { reportSwallow } from '../../util/reportSwallow.ts';
 export interface FileCardProps {
   name: string;
   size?: number;
+  uploadProgress?: number;
   status?: 'uploading' | 'done' | 'error';
   error?: string;
   subCaption?: string;
@@ -38,8 +39,29 @@ export function formatFileSize(bytes?: number): string {
 const REMOVE_ICON = <X width={12} height={12} aria-hidden="true" />;
 const RETRY_ICON = <ArrowRotateCw width={18} height={18} aria-hidden="true" />;
 
-function renderIconNode(ext: string, status?: string, onRetry?: () => void): ReactNode {
+function renderIconNode(
+  ext: string,
+  status?: string,
+  onRetry?: () => void,
+  uploadProgress?: number,
+  name?: string,
+): ReactNode {
   if (status === 'uploading') {
+    if (uploadProgress !== undefined && Number.isFinite(uploadProgress)) {
+      const progress = Math.max(0, Math.min(100, Math.round(uploadProgress)));
+      return (
+        <CircularProgress
+          className="file-card-upload-progress"
+          role="progressbar"
+          aria-label={i18n('chat.attach.uploadProgress', 'Upload progress') + ': ' + name}
+          aria-valuenow={progress}
+          progress={progress}
+          size={20}
+          trackColor="var(--ui-bg-control)"
+          trackActiveColor="var(--ui-text-secondary)"
+        />
+      );
+    }
     return <LoadingIndicator className="file-card-spinner" aria-hidden="true" />;
   }
   if (status === 'error' && onRetry) {
@@ -136,6 +158,7 @@ function FileCardBody({
 export function FileCard({
   name,
   size,
+  uploadProgress,
   status = 'done',
   error,
   subCaption,
@@ -198,7 +221,9 @@ export function FileCard({
   const description = error || subCaption || fallbackSub;
 
   const hasDraftRetry = Boolean(onRemove && status === 'error' && onRetry);
-  const iconNode = hasDraftRetry ? RETRY_ICON : renderIconNode(ext, status, onRetry);
+  const iconNode = hasDraftRetry
+    ? RETRY_ICON
+    : renderIconNode(ext, status, onRetry, uploadProgress, name);
   const isClickable = Boolean(href || onOpen || (status === 'error' && onRetry));
 
   const handleClick = (e: React.MouseEvent) => {

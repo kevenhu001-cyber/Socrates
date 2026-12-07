@@ -633,6 +633,44 @@ for (const width of [320, 390]) {
 test.describe('Library file dates', () => {
   test.use({ timezoneId: 'Asia/Shanghai' });
 
+  test('applies the official desktop date shortcut using local calendar days', async ({ page }) => {
+    // Just after midnight in Shanghai: three fixtures lie within Aug 14–20 inclusive
+    // after the mock below, including a result at the midnight UTC offset.
+    await page.clock.setFixedTime(new Date('2026-08-19T16:01:00Z'));
+    await page.route(/\/api\/(?:v2\/)?artifacts(?:\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          artifacts: [
+            {
+              id: 'edge',
+              title: 'Start of Aug 14',
+              kind: 'text',
+              updatedAt: '2026-08-13T16:00:00Z',
+            },
+          ],
+        },
+      }),
+    );
+    await gotoAndSettle(page, '/library');
+    const library = page.locator('.library-directory');
+    await expect(library.locator('.library-row')).toHaveCount(5);
+    const dates = library.getByRole('group', { name: 'File date', exact: true });
+    const trigger = dates.locator('.library-date-trigger');
+    await trigger.press('Space');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const shortcut = dialog.getByRole('button', { name: 'Last 7 days', exact: true });
+    await shortcut.press('Enter');
+    await expect(trigger).toContainText('Last 7 days');
+    await expect(library.locator('.library-row')).toHaveCount(3);
+    await expect(row(page, 'Start of Aug 14')).toBeVisible();
+    await expect(row(page, 'lecture_notes.pdf')).toHaveCount(0);
+    if (await dialog.isVisible()) await page.keyboard.press('Escape');
+    await dates.getByRole('button', { name: 'Clear file date filter' }).click();
+    await expect(trigger).toBeFocused();
+    await expect(library.locator('.library-row')).toHaveCount(5);
+  });
+
   test('filters real rows by local days and confirms only the visible mixed selection', async ({
     page,
   }) => {

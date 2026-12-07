@@ -265,6 +265,11 @@ function DocumentAttachmentChip({ entry, onRemove, onRetry }: AttachmentChipProp
           : undefined
       }
       size={entry.size}
+      uploadProgress={
+        entry.stage === 'uploading' && entry.loaded && entry.total && entry.total > 0
+          ? (entry.loaded / entry.total) * 100
+          : undefined
+      }
       status={status}
       error={entry.error ? displayError(entry) : undefined}
       subCaption={subCaption}

@@ -104,7 +104,7 @@ export function SidebarNav() {
                 );
             }}
           >
-            <Icon name="plus" />
+            <Icon name="folderPlus" />
           </PageIconButton>
         </Tooltip>
       </div>
