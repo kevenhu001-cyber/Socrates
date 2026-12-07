@@ -5,12 +5,18 @@ import android.net.Uri
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -19,6 +25,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import com.socrates.android.data.ApiClient
+import com.socrates.android.data.sourceLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -308,17 +315,50 @@ internal fun createRestrictedResultWebView(context: android.content.Context): We
     }
 }
 
-/** Keep non-tool message metadata separate from the ordered tool rows. */
+/** Keep sources in the message; no navigation occurs before a tap. */
 @Composable
 fun MessageDetails(wire: JSONObject?) {
-    val sources = wire?.optJSONArray("sources")
-    if (sources != null && sources.length() > 0) {
-        Text("来源", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-        for (i in 0 until sources.length()) {
-            val source = sources.optJSONObject(i)
-            val title = source?.optString("title")?.ifBlank { source.optString("name") }.orEmpty()
-            val url = source?.optString("url").orEmpty()
-            SelectionContainer { Text(listOf(title, url).filter(String::isNotBlank).joinToString("\n").ifBlank { sources.opt(i).toString() }, style = MaterialTheme.typography.bodySmall) }
+    val canonical = wire?.optJSONObject("turnRuntime")?.takeIf { it.optInt("version") == 1 }
+        ?.optJSONArray("sources")?.takeIf { it.length() > 0 }
+    val sources = canonical ?: wire?.optJSONArray("sources") ?: return
+    if (sources.length() == 0) return
+    val context = LocalContext.current
+    var openFailed by remember(wire) { mutableStateOf(false) }
+    Text("来源", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 10.dp))
+    for (i in 0 until sources.length()) {
+        val source = sources.optJSONObject(i) ?: continue
+        val title = source.optString("title").ifBlank { source.optString("name") }.take(180)
+        val rawUrl = source.optString("url")
+        val target = sourceLink(rawUrl)
+        if (target == null) {
+            if (title.isNotBlank()) SelectionContainer { Text(title, style = MaterialTheme.typography.bodySmall) }
+            continue
+        }
+        SocratesTextButton(
+            onClick = {
+                openFailed = runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target.url)))
+                }.isFailure
+            },
+            modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+        ) {
+            Box(
+                Modifier.size(24.dp).background(SocratesDesign.Selected, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(14.dp), tint = SocratesDesign.Muted)
+            }
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title.ifBlank { target.host }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (title.isNotBlank()) Text(target.host, style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted)
+            }
         }
     }
+    if (openFailed) Text(
+        "没有可用的浏览器，无法打开来源。",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
 }

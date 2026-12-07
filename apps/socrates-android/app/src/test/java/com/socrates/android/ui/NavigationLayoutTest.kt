@@ -59,7 +59,7 @@ class NavigationLayoutTest {
     }
 
     @Test fun drawerHasOneSafeScrollableViewportAndAllSectionsAreItems() {
-        val app = source("SocratesApp.kt").substringAfter("internal fun NativeSidebar")
+        val app = source("NativeSidebarSurface.kt")
         assertEquals(1, Regex("LazyColumn\\(").findAll(app).count())
         assertTrue(app.contains("windowInsetsPadding(AppSafeInsets)"))
         assertTrue(app.contains("verticalArrangement = SidebarFooterArrangement"))
@@ -67,7 +67,7 @@ class NavigationLayoutTest {
             assertTrue(app.contains("item(key = \"$it\")"))
         }
         assertTrue(app.contains("heightIn(min = 48.dp)"))
-        assertTrue(app.contains("heightIn(min = 44.dp)"))
+        assertTrue(app.contains("size(48.dp)"))
         assertFalse(app.contains("height(48.dp)"))
         assertFalse(app.contains("Modifier.weight(1f), contentPadding"))
     }

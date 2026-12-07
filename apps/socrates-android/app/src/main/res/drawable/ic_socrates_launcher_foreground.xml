@@ -1,10 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Same three bars, scaled into the center of the adaptive mask safe zone. -->
-    <path
-        android:fillColor="#D8A85B"
-        android:pathData="M39,35h30v11.25h-30zM39,50h30v7.5h-30zM39,61.75h30V73h-30z" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- The three bars in frontend/public/logo.png, optically centered inside Android's 66dp safe zone. -->
+    <path android:fillColor="@color/socrates_brand_gold"
+        android:pathData="M36,32H72V45.3H36z M36,49.5H72V58.5H36z M36,62.7H72V76H36z" />
 </vector>

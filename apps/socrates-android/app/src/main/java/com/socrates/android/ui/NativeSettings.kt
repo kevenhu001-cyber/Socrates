@@ -1,7 +1,6 @@
 package com.socrates.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -23,15 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -47,7 +50,7 @@ private data class SettingsPaint(
         val Dark = SettingsPaint(Color.Black, Color(0xFF303030), Color(0xFF454545),
             Color(0xFFF5F5F5), Color(0xFFB5B5B5), Color(0xFFFF9C95))
         val Light = SettingsPaint(Color.White, Color(0xFFF3F3F3), Color(0xFFDEDEDE),
-            Color(0xFF1F1F1F), Color(0xFF5F5F5), Color(0xFFB02D1C))
+            Color(0xFF1F1F1F), SocratesDesign.Muted, Color(0xFFB02D1C))
     }
 }
 
@@ -57,6 +60,7 @@ private data class SettingsEntry(
     val value: String? = null,
     val keywords: String = "",
     val destructive: Boolean = false,
+    val identity: Boolean = false,
     val open: (() -> Unit)? = null,
 )
 
@@ -86,7 +90,13 @@ internal fun NativeSettingsDialog(
     val generalScroll = rememberLazyListState()
     val dark = isSystemInDarkTheme()
     val paint = if (dark) SettingsPaint.Dark else SettingsPaint.Light
-    val back = { if (general) general = false else onClose() }
+    val back = {
+        when {
+            general -> general = false
+            query.isNotEmpty() -> query = ""
+            else -> onClose()
+        }
+    }
 
     Dialog(onDismissRequest = back, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false,
@@ -101,22 +111,36 @@ internal fun NativeSettingsDialog(
             }
         }
         val focus = LocalFocusManager.current
-        Column(Modifier.fillMaxSize().background(paint.page).windowInsetsPadding(AppSafeInsets).imePadding()
-            .testTag(if (general) "native-settings-general" else "native-settings-index")) {
-            SettingsHeader(if (general) "常规" else "设置", paint, back)
-            val sections = if (general) generalSections(baseUrl, onConnection) else indexSections(
-                signedIn, accountName, onAccount, onProviders, onMemory, onVoice, onAuth,
-                onGeneral = { focus.clearFocus(); general = true },
-            )
-            val visible = if (general || query.isBlank()) sections else sections.mapNotNull { section ->
-                val matching = section.rows.filter { row ->
-                    "${row.title} ${row.keywords}".contains(query.trim(), ignoreCase = true)
+        Box(Modifier.fillMaxSize().background(paint.page).windowInsetsPadding(AppSafeInsets).imePadding(),
+            contentAlignment = Alignment.TopCenter) {
+            NativeSurfaceEntrance(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                Column(Modifier.fillMaxSize()
+                    .semantics { paneTitle = if (general) "常规" else "设置" }
+                    .testTag(if (general) "native-settings-general" else "native-settings-index")) {
+                    SettingsHeader(if (general) "常规" else "设置", paint) { focus.clearFocus(); back() }
+                    val details = generalSections(baseUrl) { focus.clearFocus(); onConnection() }
+                    val index = indexSections(
+                        signedIn, accountName, onAccount, onProviders, onMemory, onVoice, onAuth,
+                        onGeneral = { focus.clearFocus(); general = true },
+                    )
+                    val visible = when {
+                        general -> details
+                        query.isBlank() -> index
+                        else -> (index + details).mapNotNull { section ->
+                            val matches = section.rows.filter {
+                                settingsQueryMatches(query, section.heading.orEmpty(), it.title, it.value.orEmpty(), it.keywords)
+                            }
+                            if (matches.isEmpty()) null else section.copy(
+                                heading = if (section in details) "常规 · ${section.heading}" else section.heading,
+                                rows = matches, note = null,
+                            )
+                        }
+                    }
+                    // Keep the index scroll and search query when a user returns from General.
+                    SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
+                    if (!general) SettingsSearch(query, { query = it }, paint)
                 }
-                if (matching.isEmpty()) null else section.copy(rows = matching)
             }
-            // Keep the index scroll and search query when a user returns from General.
-            SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
-            if (!general) SettingsSearch(query, { query = it }, paint)
         }
     }
 }
@@ -132,20 +156,24 @@ private fun indexSections(
     onGeneral: () -> Unit,
 ): List<SettingsSection> = buildList {
     if (signedIn) add(SettingsSection("account", rows = listOf(
-        SettingsEntry("账号资料与安全", ReferenceGlyph.Person, accountName, keywords = "帐号", open = onAccount),
+        SettingsEntry("账号资料与安全", ReferenceGlyph.Person, accountName.takeIf { it.isNotBlank() },
+            keywords = "帐号 账户 安全 密码 邮箱 用量 account profile password email", identity = true, open = onAccount),
     )))
-    add(SettingsSection("preferences", rows = buildList {
-        add(SettingsEntry("常规", ReferenceGlyph.Settings, keywords = "连接设置 服务器 API 应用版本", open = onGeneral))
+    add(SettingsSection("preferences", "偏好设置", buildList {
+        add(SettingsEntry("常规", ReferenceGlyph.Settings, keywords = "通用 general", open = onGeneral))
         if (signedIn) {
-            add(SettingsEntry("模型与服务商", ReferenceGlyph.Plugin, open = onProviders))
-            add(SettingsEntry("记忆", ReferenceGlyph.Reasoning, open = onMemory))
-            add(SettingsEntry("语音输入偏好", ReferenceGlyph.Mic, open = onVoice))
+            add(SettingsEntry("记忆", ReferenceGlyph.Reasoning, keywords = "个性化 memory memories", open = onMemory))
+            add(SettingsEntry("语音输入偏好", ReferenceGlyph.Mic, keywords = "录音 麦克风 听写 识别语言 voice dictation microphone", open = onVoice))
         }
     }))
+    if (signedIn) add(SettingsSection("models", "模型与服务", listOf(
+        SettingsEntry("模型与服务商", ReferenceGlyph.Plugin, keywords = "供应商 提供商 密钥 model provider api key", open = onProviders),
+    )))
     add(SettingsSection("login", rows = listOf(
         SettingsEntry(
             if (signedIn) "退出登录" else "登录 Socrates",
             if (signedIn) ReferenceGlyph.SignOut else ReferenceGlyph.Person,
+            keywords = if (signedIn) "登出 logout sign out" else "登入 login sign in",
             destructive = signedIn, open = onAuth,
         ),
     )))
@@ -154,10 +182,10 @@ private fun indexSections(
 private fun generalSections(baseUrl: String, onConnection: () -> Unit): List<SettingsSection> = listOf(
     SettingsSection("connection", "服务连接", listOf(SettingsEntry(
         "连接设置", value = runCatching { java.net.URI(baseUrl).host }.getOrNull() ?: baseUrl,
-        open = onConnection,
+        keywords = "服务器 地址 域名 server url host endpoint api", open = onConnection,
     )), note = "切换服务器会退出当前原生账号。"),
     SettingsSection("about", "关于", listOf(
-        SettingsEntry("应用版本", value = BuildConfig.VERSION_NAME),
+        SettingsEntry("应用版本", value = BuildConfig.VERSION_NAME, keywords = "版本号 version about"),
     )),
 )
 
@@ -177,11 +205,17 @@ private fun SettingsHeader(title: String, paint: SettingsPaint, back: () -> Unit
 
 @Composable
 private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, state: LazyListState, modifier: Modifier) {
-    LazyColumn(modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    LazyColumn(modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (sections.isEmpty()) {
-            item { Text("未找到相关设置", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                color = paint.muted, style = MaterialTheme.typography.bodyMedium) }
+            item {
+                Column(Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp)
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("未找到相关设置", color = paint.ink, style = MaterialTheme.typography.titleSmall)
+                    Text("试试“连接”或“版本”。", color = paint.muted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
         items(sections, key = { it.id }) { section ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,8 +223,8 @@ private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, 
                     Text(it, Modifier.padding(horizontal = 12.dp).semantics { heading() },
                         color = paint.muted, style = MaterialTheme.typography.labelMedium)
                 }
-                val shape = RoundedCornerShape(24.dp)
-                Column(Modifier.fillMaxWidth().clip(shape).background(paint.group).border(1.dp, paint.line, shape)) {
+                val shape = RoundedCornerShape(22.dp)
+                Column(Modifier.fillMaxWidth().clip(shape).background(paint.group)) {
                     section.rows.forEachIndexed { index, row ->
                         if (index > 0) SocratesDivider(Modifier.padding(start = if (row.icon == null) 16.dp else 48.dp, end = 1.dp), paint.line)
                         SettingsRow(row, paint)
@@ -209,22 +243,43 @@ private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, 
 private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
     val color = if (row.destructive) paint.danger else paint.ink
     val action = row.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).then(action).padding(horizontal = 16.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).then(action).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        row.icon?.let { ReferenceIcon(it, null, Modifier.size(20.dp), tint = color) }
-        Text(row.title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
-        row.value?.let {
-            Text(it, Modifier.weight(0.9f, fill = false), color = paint.muted, style = MaterialTheme.typography.bodySmall,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        row.icon?.let { glyph ->
+            if (row.identity) Box(Modifier.size(32.dp).background(paint.line, CircleShape), contentAlignment = Alignment.Center) {
+                ReferenceIcon(glyph, null, Modifier.size(19.dp), tint = color)
+            } else ReferenceIcon(glyph, null, Modifier.size(20.dp), tint = color)
         }
-        if (row.open != null) ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp), tint = paint.muted)
+        val value = row.value
+        if (value == null) Text(row.title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
+        else SettingsValueLabels(row.title, value, color, paint.muted, Modifier.weight(1f))
+        // A destructive action is not another destination.
+        if (row.open != null && !row.destructive) ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp), tint = paint.muted)
+    }
+}
+
+/** Never truncate the server or account name in a fixed trailing-value slot. */
+@Composable
+internal fun SettingsValueLabels(title: String, value: String, ink: Color, muted: Color, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier) {
+        if (maxWidth < 220.dp || LocalDensity.current.fontScale >= 1.3f) {
+            Column {
+                Text(title, color = ink, style = MaterialTheme.typography.bodyLarge)
+                Text(value, color = muted, style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.bodyLarge)
+                Text(value, Modifier.weight(1f), color = muted, textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
 @Composable
 private fun SettingsSearch(query: String, onChange: (String) -> Unit, paint: SettingsPaint) {
     val focus = LocalFocusManager.current
-    BasicTextField(query, onChange, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+    BasicTextField(query, onChange, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
         .testTag("native-settings-search").semantics { contentDescription = "搜索设置" },
         singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = paint.ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

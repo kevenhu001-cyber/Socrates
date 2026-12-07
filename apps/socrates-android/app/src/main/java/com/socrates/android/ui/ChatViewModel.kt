@@ -34,6 +34,7 @@ data class ChatUiState(
     val composerDraft: ComposerDraft = ComposerDraft(),
     val searchJump: SearchJump? = null,
     val searchOpening: Boolean = false,
+    val openingSession: String? = null,
 )
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
@@ -67,6 +68,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             error("请先完成或取消已有的文件选择，再重新导出。")
     }
     private var turnJob: Job? = null
+    private var ordinaryOpenJob: Job? = null
     private var searchOpenJob: Job? = null
     private var searchOpenEpoch: Long? = null
     @Volatile private var turnEpoch = 0L
@@ -233,6 +235,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun refresh() {
+        if (_state.value.busy || _state.value.streaming) return
         if (attachmentLoad?.let(::attachmentScopeValid) == true) return
         if (!api.isLoggedIn) { showAuth(true); return }
         val epoch = ++loadEpoch
@@ -262,16 +265,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
     fun selectSession(session: ChatSession) {
-        if (_state.value.streaming) { error("请先停止当前回复，再切换对话。"); return }
+        val before = _state.value
+        if (!before.loggedIn || !api.isLoggedIn) { showAuth(true); return }
+        if (!GlobalSearchRepository.validId(session.id)) { error("无法打开这个会话。"); return }
+        if (before.current?.id == session.id) { cancelOrdinaryOpen(); return }
+        if (before.streaming || before.tagsSaving || before.authBusy || (before.busy && before.openingSession == null)) {
+            error("请先完成当前操作或停止回复，再切换对话。"); return
+        }
+        if (before.openingSession == session.id) return
+        val owner = accountEpoch
         val epoch = ++loadEpoch
-        _state.update { ChatWorkspace.open(it, session).copy(busy = true) }
-        viewModelScope.launch {
+        ordinaryOpenJob?.cancel()
+        _state.update { it.copy(busy = true, openingSession = session.id) }
+        ordinaryOpenJob = viewModelScope.launch {
+            fun owns(ui: ChatUiState) = accountEpoch == owner && loadEpoch == epoch && ui.loggedIn &&
+                ui.openingSession == session.id && ui.composerDraft.key == before.composerDraft.key
             try {
                 val full = withContext(Dispatchers.IO) { api.getSession(session.id) }
-                if (epoch == loadEpoch) _state.update { it.copy(current = full, messages = full.messages, busy = false) }
-            } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = e.message ?: "无法打开会话") } }
+                check(full.id == session.id) { "返回的会话不匹配，请重试。" }
+                _state.update { if (owns(it)) ChatWorkspace.open(it, full) else it }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (e: Exception) { _state.update {
+                if (owns(it)) it.copy(busy = false, openingSession = null, error = e.message ?: "无法打开会话，请重试。") else it
+            } }
         }
     }
+
+    fun cancelOrdinaryOpen() {
+        if (_state.value.openingSession == null) return
+        loadEpoch++
+        ordinaryOpenJob?.cancel()
+        _state.update { it.copy(busy = false, openingSession = null) }
+    }
+
+    fun updateProjectAssignment(moved: ChatSession) {
+        val project = moved.wire?.opt("projectId") ?: return
+        _state.update { ui ->
+            fun merge(row: ChatSession) = if (moved.id == row.id) row.copy(
+                wire = JSONObject(row.wire?.toString() ?: "{}").put("projectId", project),
+            ) else row
+            ui.copy(current = ui.current?.let(::merge), sessions = ui.sessions.map(::merge))
+        }
+    }
+
     fun openSessionById(id: String) {
         if (id.isBlank() || id.length > 128) return
         if (!api.isLoggedIn) { showAuth(true); return }
@@ -325,7 +361,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false
-        val turnStartedAt = android.os.SystemClock.elapsedRealtime()
         _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考") }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
@@ -339,7 +374,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val chunk = synchronized(lock) {
                     if (revision == publishedRevision) null else {
                         publishedRevision = revision
-                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString()).put("reasoningDurationMs", (android.os.SystemClock.elapsedRealtime() - turnStartedAt).coerceAtLeast(0)))
+                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString()))
                     }
                 } ?: return
                 val (body, reason, toolWire) = chunk

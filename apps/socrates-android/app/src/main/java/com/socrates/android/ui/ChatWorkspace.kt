@@ -18,6 +18,7 @@ object ChatWorkspace {
         composerDraft = ComposerDraft(starter),
         searchJump = null,
         searchOpening = false,
+        openingSession = null,
     )
 
     fun openSearch(ui: ChatUiState, full: ChatSession, messageId: String?, learning: Boolean): ChatUiState {

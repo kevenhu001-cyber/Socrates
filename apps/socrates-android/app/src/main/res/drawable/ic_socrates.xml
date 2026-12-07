@@ -1,9 +1,10 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp"
-    android:height="48dp"
-    android:viewportWidth="256"
-    android:viewportHeight="256">
-    <!-- Socrates brand mark, matching frontend/public/logo.png. -->
-    <path android:fillColor="#2D2D32" android:pathData="M128,4a124,124 0,1 1,0 248a124,124 0,1 1,0 -248z" />
-    <path android:fillColor="#D8A85B" android:pathData="M79,67h99v37h-99zM79,116h99v25h-99zM79,153h99v37h-99z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size android:width="48dp" android:height="48dp" />
+            <solid android:color="@color/socrates_launcher_background" />
+        </shape>
+    </item>
+    <item android:width="48dp" android:height="48dp" android:gravity="center"
+        android:drawable="@drawable/ic_socrates_launcher_foreground" />
+</layer-list>

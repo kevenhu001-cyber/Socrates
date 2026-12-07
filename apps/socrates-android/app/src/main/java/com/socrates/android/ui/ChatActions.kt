@@ -23,13 +23,20 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.socrates.android.data.ChatMessage
 
-internal fun shareTranscript(context: Context, messages: List<ChatMessage>) {
-    val text = messages.joinToString("\n\n") { message ->
-        (if (message.role == "user") "我" else "Socrates") + "\n" + message.content
+internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onError: (String) -> Unit) {
+    val text = VisibleChatText.share(messages.asSequence().map { it.role to it.content })
+    when {
+        text == null -> onError("聊天文本过长，请使用会话菜单中的文件导出。")
+        text.isBlank() -> onError("没有可以分享的聊天正文。")
+        else -> try {
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }, "分享聊天文本"))
+        } catch (_: android.content.ActivityNotFoundException) {
+            onError("设备上没有可以接收文本的应用。")
+        }
     }
-    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text)
-    }, "分享聊天文本"))
 }
 
 @Composable

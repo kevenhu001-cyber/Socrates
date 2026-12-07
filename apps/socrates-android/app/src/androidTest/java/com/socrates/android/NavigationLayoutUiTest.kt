@@ -25,6 +25,43 @@ import org.junit.Test
 class NavigationLayoutUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun animatedDrawerReleasesUnderlyingActionsOnlyAfterItCloses() {
+        lateinit var drawer: SocratesDrawerState
+        compose.setContent {
+            drawer = rememberSocratesDrawerState()
+            SocratesTheme {
+                SocratesNavigationDrawer(drawer, drawerContent = {
+                    SocratesDrawerSheet(Modifier.fillMaxWidth(.8f)) { Text("会话导航") }
+                }) {
+                    SocratesButton(onClick = drawer::open) { Text("打开对话导航") }
+                }
+            }
+        }
+        compose.onNodeWithText("打开对话导航").performClick()
+        compose.onNodeWithText("会话导航").assertIsDisplayed()
+        compose.onNodeWithText("打开对话导航").assertDoesNotExist()
+        compose.onNodeWithTag("drawer-scrim").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .9f, centerY)) }
+        compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
+        compose.onNodeWithText("打开对话导航").assertIsDisplayed().assertHasClickAction()
+    }
+
+    @Test fun blankDrawerSpaceDoesNotCloseAndOutsideTapDoes() {
+        val drawer = SocratesDrawerState()
+        compose.setContent {
+            Box(Modifier.requiredSize(300.dp, 300.dp).testTag("drawer-host")) {
+                SocratesNavigationDrawer(drawer, drawerContent = {
+                    SocratesDrawerSheet(Modifier.fillMaxWidth(.8f)) { Text("导航") }
+                }) { Text("对话") }
+            }
+        }
+        compose.runOnIdle { drawer.open() }
+        val host = compose.onNodeWithTag("drawer-host")
+        host.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .6f, height * .5f)) }
+        compose.runOnIdle { org.junit.Assert.assertTrue(drawer.isOpen) }
+        host.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .95f, height * .5f)) }
+        compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
+    }
+
     @Test fun modesExposeSelectionAndDoNotRepeatTheSelectedAction() {
         var changes = 0
         compose.setContent {
@@ -121,6 +158,38 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("聊天").assertIsDisplayed().assertHasClickAction()
     }
 
+    @Test fun historyMenuAndRowOpenDifferentActionsAndCarryLocalQueryIntoFullTextSearch() {
+        val item = ChatSession(id = "known-session", title = "课程笔记")
+        var managed: String? = null
+        var opened: String? = null
+        var search: String? = null
+        compose.setContent {
+            SocratesTheme {
+                NativeSidebarSurface(ui = ChatUiState(loggedIn = true, sessions = listOf(item)),
+                    onNew = {}, onSelect = { opened = it.id }, onProfile = {}, onRefresh = {},
+                    onSessionMenu = { managed = it.id }, onRestore = {}, onImages = {}, onLibrary = {},
+                    onProjects = {}, onAssistants = {}, onTasks = {}, onPlugins = {}, onCodex = {},
+                    onGlobalSearch = { search = it })
+            }
+        }
+        val list = compose.onNodeWithTag("sidebar-list")
+        list.performScrollToNode(hasContentDescription("管理会话：课程笔记"))
+        compose.onNodeWithContentDescription("管理会话：课程笔记").performClick()
+        compose.runOnIdle { assertEquals(item.id, managed); assertNull(opened) }
+        compose.onNodeWithText("课程笔记").performClick()
+        compose.runOnIdle { assertEquals(item.id, opened) }
+        list.performScrollToNode(hasContentDescription("搜索会话"))
+        compose.onNodeWithContentDescription("搜索会话").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("不同的关键词")
+        list.performScrollToNode(hasText("清除筛选"))
+        compose.onNodeWithText("清除筛选").performClick()
+        list.performScrollToNode(hasSetTextAction())
+        compose.onNode(hasSetTextAction()).performTextInput("课程")
+        list.performScrollToNode(hasText("在服务器搜索消息全文"))
+        compose.onNodeWithText("在服务器搜索消息全文").performClick()
+        compose.runOnIdle { assertEquals("课程", search) }
+    }
+
     @Test fun drawerOverlayCoversTheHostWindowAndKeepsItsFooterOnScreen() {
         val drawer = SocratesDrawerState()
         compose.setContent {
@@ -147,7 +216,7 @@ class NavigationLayoutUiTest {
         val footer = compose.onNodeWithTag("drawer-footer").fetchSemanticsNode().boundsInRoot
         assertTrue("footer must stay inside the window", footer.bottom <= host.bottom + 1f)
         assertEquals(host.bottom, footer.bottom, 1f)
-        compose.onNodeWithTag("drawer-scrim").performClick()
+        compose.onNodeWithTag("drawer-scrim").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .9f, centerY)) }
         compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
         compose.onNodeWithTag("drawer-content").assertIsDisplayed()
     }
@@ -199,6 +268,6 @@ class NavigationLayoutUiTest {
 
     @Composable
     private fun Sidebar(ui: ChatUiState = ChatUiState(), onNew: () -> Unit = {}, onProfile: () -> Unit = {}) {
-        NativeSidebar(ui, onNew, {}, onProfile, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        NativeSidebarSurface(ui, onNew, {}, onProfile, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

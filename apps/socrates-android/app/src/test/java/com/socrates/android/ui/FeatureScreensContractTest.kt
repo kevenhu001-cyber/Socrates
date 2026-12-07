@@ -30,9 +30,10 @@ class FeatureScreensContractTest {
         }
     }
 
-    @Test fun documentTilesGrowWithFontScaleWhileImageTilesStayBounded() {
+    @Test fun documentRowsCanGrowWithFontScaleWhileGalleryTilesStayBounded() {
         val text = source("FeatureScreens.kt")
-        assertTrue(text.contains("if (imageFile) Modifier.height(tileHeight) else Modifier.heightIn(min = tileHeight)"))
+        assertTrue(source("LibraryFileRow.kt").contains("heightIn(min = 64.dp)"))
+        assertTrue(text.contains("height(214.dp)"))
     }
 
     @Test fun pluginDirectoryNeverRendersTheInstalledCarouselTwice() {

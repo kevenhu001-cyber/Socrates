@@ -43,6 +43,8 @@ jobs:
       - name: Install frontend renderer dependencies
         working-directory: frontend
         run: npm ci --include=dev --prefer-offline --no-audit --no-fund
+      - name: Check native icons match pinned Apps SDK UI
+        run: node apps/socrates-android/tools/sync-sdk-icons.mjs --check
       - name: Verify renderer toolchain
         run: npx --yes esbuild@0.25.12 --version
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4

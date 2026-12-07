@@ -41,7 +41,7 @@ data class DocumentPreviewState(
     val documentPreview: DocumentPreviewState = DocumentPreviewState(),
     val systemPrompt: String = "", val memoryCursor: String? = null, val includeDisabledMemories: Boolean = true,
     val taskAt: String = ZonedDateTime.now().plusHours(1).withSecond(0).withNano(0).toOffsetDateTime().toString(),
-    val imageBytes: ByteArray? = null, val imageLoading: Boolean = false, val codexEnabled: Boolean = false, val needsConfirmation: String? = null, val unauthorized: Boolean = false
+    val imageBytes: ByteArray? = null, val imageLoading: Boolean = false, val imageError: String? = null, val codexEnabled: Boolean = false, val needsConfirmation: String? = null, val unauthorized: Boolean = false
 )
 
 class FeatureViewModel(application: Application) : AndroidViewModel(application) {
@@ -291,15 +291,23 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
         artifactReader.clear()
         agentRunReader.clear()
         _state.value = _state.value.copy(documentPreview = DocumentPreviewState())
-        _state.value = _state.value.copy(selected = item, imageBytes = null, imageLoading = false, name = item?.title.orEmpty(), description = if (_state.value.kind == "助手") assistantConfig.instructions else if (_state.value.kind == "记忆") item?.raw?.optString("text").orEmpty() else item?.raw?.optString("description").orEmpty(), assistantDescription = assistantConfig.description, assistantStarter = assistantConfig.starter, systemPrompt = item?.raw?.optString("systemPrompt").orEmpty(), prompt = item?.raw?.optString("prompt").orEmpty(), frequency = item?.raw?.optString("frequency")?.takeIf { it.isNotBlank() } ?: "once", taskAt = item?.raw?.optString("nextRunAt")?.takeIf { it.isNotBlank() && it != "null" } ?: _state.value.taskAt)
+        _state.value = _state.value.copy(selected = item, imageBytes = null, imageLoading = false, imageError = null, name = item?.title.orEmpty(), description = if (_state.value.kind == "助手") assistantConfig.instructions else if (_state.value.kind == "记忆") item?.raw?.optString("text").orEmpty() else item?.raw?.optString("description").orEmpty(), assistantDescription = assistantConfig.description, assistantStarter = assistantConfig.starter, systemPrompt = item?.raw?.optString("systemPrompt").orEmpty(), prompt = item?.raw?.optString("prompt").orEmpty(), frequency = item?.raw?.optString("frequency")?.takeIf { it.isNotBlank() } ?: "once", taskAt = item?.raw?.optString("nextRunAt")?.takeIf { it.isNotBlank() && it != "null" } ?: _state.value.taskAt)
         if (item != null && _state.value.kind == "资料库" && DocumentPreviewPolicy.canExtractText(item.raw)) loadDocumentText()
-        if (item != null && _state.value.kind == "图像") {
+        if (item != null && (_state.value.kind == "图像" || (_state.value.kind == "资料库" && isLibraryImage(item)))) {
+            val token = documentGeneration.get()
+            val client = api
             _state.value = _state.value.copy(imageLoading = true)
-            imageJob = viewModelScope.launch { try { val rawUrl = item.raw.optString("url")
-                // Download by the authenticated resource ID, never an arbitrary server-supplied URL.
-                // Match the thumbnail contract for legacy and v2 file responses.
-                require(rawUrl.isBlank() || rawUrl == "/api/files/${item.id}/raw" || rawUrl == "/api/v2/files/${item.id}/raw") { "服务端未提供有效的图片原文件路径。" }
-                val bytes = withContext(Dispatchers.IO) { api.downloadFile(item.id, 8 * 1024 * 1024) }; if (_state.value.selected?.id == item.id) _state.value = _state.value.copy(imageBytes = bytes, imageLoading = false) } catch (e: Exception) { if (_state.value.selected?.id == item.id) _state.value = _state.value.copy(imageLoading = false, error = e.message ?: "图片预览加载失败") } }
+            imageJob = viewModelScope.launch {
+                try {
+                    val rawUrl = item.raw.optString("url")
+                    require(rawUrl.isBlank() || rawUrl == "/api/files/${item.id}/raw" || rawUrl == "/api/v2/files/${item.id}/raw") { "服务端未提供有效的图片原文件路径。" }
+                    val bytes = withContext(Dispatchers.IO) { client.downloadFile(item.id, 8 * 1024 * 1024) }
+                    if (documentGeneration.get() == token) _state.value = _state.value.copy(imageBytes = bytes, imageLoading = false)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
+                } catch (e: Exception) {
+                    if (documentGeneration.get() == token) _state.value = _state.value.copy(imageLoading = false, imageError = e.message ?: "图片预览加载失败")
+                }
+            }
         }
     }
 
@@ -310,7 +318,8 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
 
     fun releaseDocumentPreview() {
         cancelDocumentPreview()
-        _state.value = _state.value.copy(documentPreview = DocumentPreviewState())
+        imageJob?.cancel()
+        _state.value = _state.value.copy(documentPreview = DocumentPreviewState(), imageBytes = null, imageLoading = false, imageError = null)
     }
 
     fun loadDocumentText() {

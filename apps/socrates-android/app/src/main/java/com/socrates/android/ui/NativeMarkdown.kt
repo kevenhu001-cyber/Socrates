@@ -34,6 +34,7 @@ import io.noties.markwon.ext.tasklist.TaskListPlugin
 import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
@@ -42,13 +43,12 @@ private val mathExecutor = Executors.newFixedThreadPool(2)
 
 private data class PreparedMarkdownPart(
     val part: MarkdownFences.Part,
-    val preview: MarkdownSource.Preview,
-    val pipeToken: String,
+    val pendingMath: String?,
+    val blocks: List<NativeMarkdownBlock>,
 )
 
 private data class PreparedMarkdown(
-    val source: String,
-    val streaming: Boolean,
+    val revision: MarkdownRenderRevision,
     val parts: List<PreparedMarkdownPart>,
 )
 
@@ -103,42 +103,41 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
                 }
             }).build()
     }
-    // Code-region discovery is a real block parse, not a main-thread line heuristic.
-    val prepared by produceState<PreparedMarkdown?>(null, text, streaming) {
-        value = withContext(Dispatchers.Default) {
-            val parts = MarkdownFences.parts(text)
-            val result = parts.mapIndexed { index, part ->
-                ensureActive()
-                val token = MarkdownTables.pipeToken(part.source)
-                val preview = if (part.language == null) MarkdownSource.preview(
-                    part.source, streaming && index == parts.lastIndex, token
-                ) else MarkdownSource.Preview(part.source)
-                PreparedMarkdownPart(part, preview, token)
+    var queued by remember(markwon) { mutableStateOf(MarkdownRenderRevision(text, streaming)) }
+    val current = queued.next(text, streaming)
+    SideEffect { if (current != queued) queued = current }
+    var painted by remember(markwon) { mutableStateOf<PreparedMarkdown?>(null) }
+    LaunchedEffect(markwon, current.lineage) {
+        // Conflate instead of cancelling every append. Large streams still get a complete frame.
+        snapshotFlow { queued }.conflate().collect { version ->
+            if (version.lineage != current.lineage) return@collect
+            val rendered = withContext(Dispatchers.Default) {
+                val parts = MarkdownFences.parts(version.source)
+                PreparedMarkdown(version, parts.mapIndexed { index, part ->
+                    ensureActive()
+                    if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
+                    else {
+                        val token = MarkdownTables.pipeToken(part.source)
+                        val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
+                        val blocks = if (preview.markdown.isBlank()) emptyList()
+                        else renderMarkdownBlocks(markwon, preview.markdown, token) { ensureActive() }
+                        PreparedMarkdownPart(part, preview.pendingMath, blocks)
+                    }
+                })
             }
-            ensureActive()
-            PreparedMarkdown(text, streaming, result)
+            if (queued.accepts(rendered.revision)) painted = rendered
         }
     }
-    // Do not display a previous streaming revision while the new source is being prepared.
-    val parts = prepared?.takeIf { it.source == text && it.streaming == streaming }?.parts.orEmpty()
+    val parts = painted?.takeIf { current.accepts(it.revision) }?.parts.orEmpty()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        parts.forEach { preparedPart ->
-            val part = preparedPart.part
+        parts.forEach { frame ->
+            val part = frame.part
             if (part.language != null) CodePanel(part.source, part.language)
             else {
-                val pipeToken = preparedPart.pipeToken
-                val preview = preparedPart.preview
-                val normalized = preview.markdown
-                if (normalized.isNotBlank()) {
-                    // CommonMark parsing runs off the main thread; obsolete streaming work is cancelled.
-                    val rendered by produceState<List<NativeMarkdownBlock>?>(null, normalized, markwon, pipeToken) {
-                        value = withContext(Dispatchers.Default) { renderMarkdownBlocks(markwon, normalized, pipeToken) { ensureActive() } }
-                    }
-                    NativeMarkdownBlocks(rendered.orEmpty(), markwon, Modifier.fillMaxWidth().semantics {
-                        this.text = AnnotatedString(part.source.removeSuffix(preview.pendingMath.orEmpty()))
-                    })
-                }
-                preview.pendingMath?.let { PendingMathSource(it) }
+                if (frame.blocks.isNotEmpty()) NativeMarkdownBlocks(frame.blocks, markwon, Modifier.fillMaxWidth().semantics {
+                    this.text = AnnotatedString(part.source.removeSuffix(frame.pendingMath.orEmpty()))
+                })
+                frame.pendingMath?.let { PendingMathSource(it, streaming) }
             }
         }
     }
@@ -146,9 +145,9 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
 
 /** Literal, selectable source while an explicit delimiter is still arriving; never repaired TeX. */
 @Composable
-private fun PendingMathSource(source: String) {
+private fun PendingMathSource(source: String, streaming: Boolean) {
     Column(Modifier.fillMaxWidth().background(SocratesDesign.Selected, RoundedCornerShape(12.dp)).padding(12.dp)) {
-        Text("公式生成中 · 原文", fontSize = 12.sp, color = SocratesDesign.Muted)
+        if (streaming) Text("公式生成中 · 原文", fontSize = 12.sp, color = SocratesDesign.Muted)
         SelectionContainer {
             Text(source, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp),
                 fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)

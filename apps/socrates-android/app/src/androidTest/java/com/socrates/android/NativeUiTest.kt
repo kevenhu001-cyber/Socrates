@@ -18,6 +18,24 @@ class NativeUiTest {
         capture("home")
     }
 
+    @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
+        fun actionRow() {
+            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+            val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
+            val min = 48f * compose.activity.resources.displayMetrics.density
+            org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
+            org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
+            org.junit.Assert.assertTrue(tools.width >= min - 1f && tools.height >= min - 1f)
+            org.junit.Assert.assertTrue(tools.right <= effort.left + 1f)
+        }
+        actionRow()
+        compose.onNodeWithContentDescription("消息输入框").performClick().performTextInput("验收两行输入框")
+        actionRow()
+        compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("添加附件").assertCountEquals(1)
+    }
+
     @Test fun drawerShowsNativeNavigation() {
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
         compose.onNodeWithText("Socrates").assertIsDisplayed()
@@ -39,7 +57,7 @@ class NativeUiTest {
     @Test fun sendingWithoutAccountOpensAuthAndPreservesDraft() {
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("在 Chrome 中登录").assertIsDisplayed()
+        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithText("通过 Chrome 继续").assertExists()
         compose.onNodeWithText("邮箱").assertDoesNotExist()
         compose.onNodeWithText("密码").assertDoesNotExist()
@@ -66,11 +84,11 @@ class NativeUiTest {
         compose.onNodeWithText("从设备选择").assertIsDisplayed()
         compose.onNodeWithText("从资料库选择").assertIsDisplayed()
     }
-    @Test fun browserLoginExplainsThatReturningDoesNotAuthenticateNativeApi() {
+    @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
         compose.onNodeWithText("app.topodrive.top").assertIsDisplayed()
-        compose.onNodeWithText("返回此应用不会自动登录", substring = true).assertExists()
+        compose.onNodeWithText("成功后安全返回应用", substring = true).assertExists()
         compose.onNodeWithText("密码登录").assertDoesNotExist()
         compose.onNodeWithText("验证码登录").assertDoesNotExist()
         compose.onNodeWithContentDescription("关闭登录").performClick()
