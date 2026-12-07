@@ -8,10 +8,16 @@
  *
  * Determinism: every API call is mocked (mockAuthedApp + the routes below),
  * the clock is frozen, animations and the caret are disabled, web fonts are
- * awaited, and anything that renders a relative time is masked. Fonts are
- * self-hosted (foundations/fonts*.css), so rendering does not depend on system
- * fonts. Baselines are named `-chromium-linux.png` (OS only, no CPU arch), so
- * the same files serve linux-arm64 and the ubuntu-x64 CI runner; the 1%
+ * awaited, and anything that renders a relative time is masked.
+ *
+ * Cross-platform: the product font tokens are ChatGPT's *system* stacks, which
+ * resolve to whatever the OS has (DejaVu on one Linux, Liberation on another,
+ * SF on macOS). For pixel baselines only, FONT_PIN repoints the two font
+ * tokens at the self-hosted Inter / Geist Mono / Noto Sans SC files, so the
+ * glyphs are identical on every machine; the real stacks stay covered by the
+ * computed-style contract (design-system-contract.spec.mjs). Baselines are
+ * named `-chromium-linux.png` (OS only, no CPU arch), so the same files serve
+ * linux-arm64 and the ubuntu-x64 CI runner; the 1%
  * maxDiffPixelRatio plus the per-pixel threshold absorb the anti-aliasing
  * drift between the two. Regenerate after an intentional change with
  * `npm run test:visual:update`, or — to match CI exactly from macOS / Windows /
@@ -26,7 +32,7 @@ const SESSION_ID = '44444444-4444-4444-8444-444444444444';
 const FROZEN_NOW = new Date('2026-12-07T09:00:00+08:00');
 
 const RICH_ANSWER = [
-  'A **derivative** measures how fast a function changes. For $f(x)=x^2$ the slope at any point is $f\'(x)=2x$.',
+  "A **derivative** measures how fast a function changes. For $f(x)=x^2$ the slope at any point is $f'(x)=2x$.",
   '',
   '## Key ideas',
   '',
@@ -50,8 +56,18 @@ const RICH_ANSWER = [
 const SESSIONS = {
   sessions: [
     { id: SESSION_ID, topic: 'Derivatives, gently', title: 'Derivatives, gently', mode: 'chat' },
-    { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', topic: 'Newton’s second law', title: 'Newton’s second law', mode: 'chat' },
-    { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', topic: '二次函数的顶点式', title: '二次函数的顶点式', mode: 'chat' },
+    {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      topic: 'Newton’s second law',
+      title: 'Newton’s second law',
+      mode: 'chat',
+    },
+    {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      topic: '二次函数的顶点式',
+      title: '二次函数的顶点式',
+      mode: 'chat',
+    },
   ],
 };
 
@@ -63,7 +79,19 @@ const MODES = ['dark', 'light'];
 
 /* Relative times, avatars with initials and the model badge depend on the
  * clock or the account; mask them so a baseline never encodes the run time. */
-const MASKS = ['time', '.msg-time', '.sidebar-session-time', '.library-row-date', '[data-relative-time]'];
+const MASKS = [
+  'time',
+  '.msg-time',
+  '.sidebar-session-time',
+  '.library-row-date',
+  '[data-relative-time]',
+];
+
+/* Self-hosted faces only (foundations/fonts.css, fonts-cjk.css). */
+const FONT_PIN = `:root:root {
+  --ui-font-ui: 'Inter', 'Noto Sans SC', sans-serif;
+  --ui-font-ui-mono: 'Geist Mono', 'Noto Sans SC', monospace;
+}`;
 
 const SHOT = { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.01, threshold: 0.2 };
 
@@ -112,11 +140,37 @@ async function go(page, path, mode) {
   await gotoAndSettle(page, path);
   await waitForAppShell(page);
   await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+  await page.addStyleTag({ content: FONT_PIN });
   await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('Inter');
   await page.mouse.move(0, 0);
 }
 
 const masks = (page) => MASKS.map((s) => page.locator(s));
+
+/* The CJK faces are unicode-range subsets fetched on first use, and the
+ * sandbox / CI images have no system CJK font, so a glyph painted before its
+ * subset arrives is tofu. Load every face x weight for the text on screen,
+ * then wait for the font set, right before each screenshot. */
+async function settleFonts(page) {
+  await page.evaluate(async () => {
+    const text = document.body.innerText;
+    const loads = [];
+    for (const family of ['Inter', 'Noto Sans SC', 'Geist Mono']) {
+      for (const weight of [400, 500, 600, 700]) {
+        loads.push(document.fonts.load(`${weight} 16px "${family}"`, text).catch(() => []));
+      }
+    }
+    await Promise.all(loads);
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+async function snap(target, page, name) {
+  await settleFonts(page);
+  await expect(target).toHaveScreenshot(name, { ...SHOT, mask: masks(page) });
+}
 
 for (const size of SIZES) {
   for (const mode of MODES) {
@@ -126,10 +180,7 @@ for (const size of SIZES) {
       test('home', async ({ page }) => {
         await go(page, '/', mode);
         await expect(page.locator('[data-composer-frame]').first()).toBeVisible();
-        await expect(page).toHaveScreenshot(`home-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `home-${size.name}-${mode}.png`);
       });
 
       test('conversation with rich content', async ({ page }) => {
@@ -142,10 +193,7 @@ for (const size of SIZES) {
         await expect(page.locator('#msgList .msg.assistant table')).toBeVisible();
         await expect(page.locator('#msgList .msg.assistant .katex').first()).toBeVisible();
         await page.locator('#msgList').evaluate((el) => el.scrollTo(0, 0));
-        await expect(page).toHaveScreenshot(`chat-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `chat-${size.name}-${mode}.png`);
       });
 
       test('sidebar', async ({ page }) => {
@@ -154,43 +202,28 @@ for (const size of SIZES) {
           await page.locator('#sidebarOpenBtn').click();
           await expect(page.locator('#sidebar')).toBeInViewport();
           await page.waitForTimeout(300);
-          await expect(page).toHaveScreenshot(`sidebar-${size.name}-${mode}.png`, {
-            ...SHOT,
-            mask: masks(page),
-          });
+          await snap(page, page, `sidebar-${size.name}-${mode}.png`);
         } else {
-          await expect(page.locator('#sidebar')).toHaveScreenshot(
-            `sidebar-${size.name}-${mode}.png`,
-            { ...SHOT, mask: masks(page) },
-          );
+          await snap(page.locator('#sidebar'), page, `sidebar-${size.name}-${mode}.png`);
         }
       });
 
       test('library', async ({ page }) => {
         await go(page, '/library', mode);
         await expect(page.locator('.library-directory')).toBeVisible();
-        await expect(page).toHaveScreenshot(`library-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `library-${size.name}-${mode}.png`);
       });
 
       test('plugins', async ({ page }) => {
         await go(page, '/plugins', mode);
         await expect(page.locator('.plugin-directory-settings-btn')).toBeVisible();
-        await expect(page).toHaveScreenshot(`plugins-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `plugins-${size.name}-${mode}.png`);
       });
 
       test('settings', async ({ page }) => {
         await go(page, '/settings', mode);
         await expect(page.locator('#settingsPage .settings-nav-item').first()).toBeVisible();
-        await expect(page).toHaveScreenshot(`settings-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `settings-${size.name}-${mode}.png`);
       });
 
       test('composer tools menu', async ({ page }) => {
@@ -198,10 +231,7 @@ for (const size of SIZES) {
         await page.locator('#composerToolsBtn').click();
         const menu = page.locator('#composerToolsMenu');
         await expect(menu).toBeVisible();
-        await expect(page).toHaveScreenshot(`menu-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `menu-${size.name}-${mode}.png`);
       });
 
       test('confirm dialog', async ({ page }) => {
@@ -210,15 +240,16 @@ for (const size of SIZES) {
           () => typeof window.__socratesLegacy?.confirm?.showConfirm === 'function',
         );
         await page.evaluate(() => {
-          void window.__socratesLegacy.confirm.showConfirm('删除这个对话？', '删除后无法恢复。', true);
+          void window.__socratesLegacy.confirm.showConfirm(
+            '删除这个对话？',
+            '删除后无法恢复。',
+            true,
+          );
         });
         await expect(page.locator('#confirmDialog')).toBeVisible();
         await expect(page.locator('#confirmOkBtn')).toBeVisible();
         await page.locator('#confirmTitle').blur();
-        await expect(page).toHaveScreenshot(`dialog-${size.name}-${mode}.png`, {
-          ...SHOT,
-          mask: masks(page),
-        });
+        await snap(page, page, `dialog-${size.name}-${mode}.png`);
       });
     });
   }
