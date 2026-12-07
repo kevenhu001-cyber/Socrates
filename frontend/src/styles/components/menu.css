@@ -565,8 +565,13 @@ body .composer-tools-menu {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Rows are interactive on the first frame; their touch and pointer targets
+     must already be at their final coordinates while the menu fades in. */
   .chat-config-pop {
+    transition: opacity var(--ui-duration-panel) var(--ui-ease-out);
+  }
+  .chat-config-pop[data-effort-quick='true'] {
     transition:
       opacity var(--ui-duration-panel) var(--ui-ease-out),
       transform var(--ui-duration-panel) var(--ui-ease-out);
@@ -574,7 +579,6 @@ body .composer-tools-menu {
   @starting-style {
     .chat-config-pop {
       opacity: 0;
-      transform: translateY(-4px);
     }
   }
 }

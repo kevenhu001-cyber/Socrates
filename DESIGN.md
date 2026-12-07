@@ -142,6 +142,8 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 
 ## 6. 验证
 
+逐页和逐控件验收见 [Socrates Web · 逐控件验收](docs/design/control-and-page-review.md)。
+
 1. `cd frontend && npm run lint && npm run build`。`lint` 包含 `check-design-tokens`（只降不升，`--report` 看分布、`--list <counter>` 看位置、`--update` 只能下调基线）、`check-surface-ladder`、`check-css-debt`、`check-button-sizes`、`check-focus-ring`、`check-font-weight`、`check-cjk-punctuation-fonts`、`check-i18n-locales` 等。
 2. `npm run test:e2e:required -- e2e/design-system-contract.spec.mjs`：计算样式与交互契约（必须通过）。
 3. **视觉回归**：`npm run test:visual`（`e2e/design-system-visual.spec.mjs`）锁定首页、富内容对话、侧栏 / 抽屉、资料库、插件、设置、`+` 菜单、确认对话框 × 深 / 浅 × 393 / 1440，共 32 张基线（`e2e/design-system-visual.spec.mjs-snapshots/*-chromium-linux.png`）。接口全部 mock，时钟冻结在 2026-12-07 09:00 +08:00，禁用动画与光标，等待字体，屏蔽相对时间；阈值 `maxDiffPixelRatio 0.01`。
