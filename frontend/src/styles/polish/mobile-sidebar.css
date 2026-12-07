@@ -1322,8 +1322,8 @@
     display: grid;
   }
 
+  /* ChatGPT's drawer shows 新聊天 as a plain row (icon + label), not a pill. */
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
-    --sidebar-row-bg: var(--ui-bg-page);
     margin-bottom: var(--ui-space-sm);
   }
 

@@ -719,12 +719,15 @@ html[data-theme='philosophy'][data-mode='dark'] {
   --ui-brand-accent: rgb(212 130 85);
 }
 
-/* Web drawer reference palette. */
+/* Phone drawer. ChatGPT's signed-in phone drawer is the canvas itself (user
+ * screenshot 2026-11-29: drawer and page both #0e0e0e, separated only by a
+ * 1px divider). Light follows the measured light rail (#f9f9f9, Dembrandt);
+ * no light phone screenshot exists yet. */
 :root {
-  --ui-sidebar-drawer: rgb(245 245 245);
+  --ui-sidebar-drawer: var(--ui-bg-rail);
 }
 [data-mode='dark'] {
-  --ui-sidebar-drawer: rgb(33 33 33);
+  --ui-sidebar-drawer: var(--ui-bg-page);
 }
 
 /* Apps SDK UI is the reference component library, not a second product
