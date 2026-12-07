@@ -30,7 +30,7 @@ export function ModelsSettingsPane({
   label,
   savePreference,
   providerRequest,
-}: ModelsSettingsPaneProps) {
+}: Readonly<ModelsSettingsPaneProps>) {
   const providerConfig = useProviderConfigStore((state) => state);
   const providerState = useProviderListState();
   const providers = providerConfig.providers.map((provider) => ({

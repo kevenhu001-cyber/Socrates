@@ -132,7 +132,7 @@ export function SettingsNavigation({
   /* Arrow keys walk the rail like a tab list: the categories are one
      control group, so moving between them should not require Tab through
      every row. Focus follows the selection, matching the visual state. */
-  const onCategoryKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  const onCategoryKeyDown = (event: ReactKeyboardEvent<HTMLFieldSetElement>) => {
     const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
     if (
       event.nativeEvent.isComposing ||
@@ -148,16 +148,15 @@ export function SettingsNavigation({
       ),
     );
     if (!items.length) return;
-    const current = items.findIndex((item) => item === document.activeElement);
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0) return;
     event.preventDefault();
-    const index = current;
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? items.length - 1
-          : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    let next = 0;
+    if (event.key === 'End') next = items.length - 1;
+    else if (event.key !== 'Home') {
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      next = (current + step + items.length) % items.length;
+    }
     items[next]?.focus();
     // Arrowing through search hits previews the label, never opens an editor.
     if (!providerResults.length) items[next]?.click();
@@ -220,9 +219,8 @@ export function SettingsNavigation({
         {showOverview ? (
           <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
         ) : null}
-        <div
+        <fieldset
           className="settings-nav-categories"
-          role="group"
           aria-label={label('设置类别', 'Settings categories')}
           onKeyDown={mobile ? undefined : onCategoryKeyDown}
         >
@@ -260,11 +258,11 @@ export function SettingsNavigation({
             ) : null,
           )}
           {categories.length === 0 && !providerResults.length ? (
-            <p className="settings-nav-empty" role="status">
+            <output className="settings-nav-empty">
               {label('没有匹配的设置。', 'No matching settings.')}
-            </p>
+            </output>
           ) : null}
-        </div>
+        </fieldset>
       </div>
       {mobile ? null : (
         <SettingsAccountFooter label={label} onOpen={() => onSectionChange('account')} />

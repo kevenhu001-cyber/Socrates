@@ -65,7 +65,9 @@ export function initSidebarChrome() {
     // A portaled menu belongs to the drawer interaction. Use the original
     // click path because a selection can already have unmounted the menu.
     if (
-      e.composedPath().some((part) => part instanceof Element && part.getAttribute('role') === 'menu')
+      e
+        .composedPath()
+        .some((part) => part instanceof Element && part.getAttribute('role') === 'menu')
     ) {
       return;
     }
@@ -83,7 +85,7 @@ export function initSidebarChrome() {
     )
       return;
     const target = event.target as Element | null;
-    if (target?.closest?.('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+    if (target?.closest?.('dialog, [role="menu"], [role="dialog"], [role="listbox"]')) return;
     const drawer = document.querySelector<HTMLElement>('#sidebar');
     if (!drawer) return;
     if (target?.closest?.('#sidebarSearch')) {
@@ -102,7 +104,7 @@ export function initSidebarChrome() {
     if (event.key !== 'Tab' || event.defaultPrevented) return;
     if (!isMobileViewport() || !useSidebarStore.getState().isOpen || hasOpenModal()) return;
     const active = document.activeElement;
-    if (active?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+    if (active?.closest('dialog, [role="menu"], [role="dialog"], [role="listbox"]')) return;
     const drawer = document.querySelector<HTMLElement>('#sidebar');
     if (!drawer) return;
     trapFocus(event, drawer);

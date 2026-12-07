@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { KeyboardEventHandler, Ref } from 'react';
 import { Icon } from '../../icons/Icon';
 import { Input } from '../v3/input';
 import { Label } from '../v3/form';
@@ -13,6 +13,7 @@ export function PageSearchField({
   inputRef,
   inputId,
   clear,
+  onKeyDown,
 }: {
   label: string;
   query: string;
@@ -21,6 +22,8 @@ export function PageSearchField({
   inputRef?: Ref<HTMLInputElement>;
   inputId?: string;
   clear?: { label: string; onClick: () => void };
+  /** Keys the field itself must act on, e.g. Enter or ArrowDown into a list. */
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
 }) {
   // Keep the clear action outside the input's label. The input already
   // has a programmatic name, including when its placeholder disappears.
@@ -35,6 +38,7 @@ export function PageSearchField({
         type="search"
         value={query}
         onChange={(event) => onQuery(event.target.value)}
+        onKeyDown={onKeyDown}
         placeholder={label}
         aria-label={label}
       />

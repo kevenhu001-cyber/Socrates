@@ -12,14 +12,14 @@ export function PreferenceSelect({
   value,
   options,
   onValueChange,
-}: {
+}: Readonly<{
   id: string;
   label: string;
   description?: string;
   value: string;
   options: Array<{ value: string; label: string }>;
   onValueChange: (value: string) => void;
-}) {
+}>) {
   const triggerRef = useRef<HTMLElement | null>(null);
 
   const focusTrigger = () => {
@@ -35,8 +35,8 @@ export function PreferenceSelect({
     if (!trigger) return;
     triggerRef.current = trigger;
     trigger.setAttribute('aria-label', label);
-    trigger.setAttribute('data-slot', 'select-trigger');
-    trigger.setAttribute('data-settings-id', id);
+    trigger.dataset.slot = 'select-trigger';
+    trigger.dataset.settingsId = id;
   }, [id, label]);
 
   /* The SDK closes the popover back to <body>; restore focus to the trigger

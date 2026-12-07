@@ -10,10 +10,9 @@ import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
 import { getProviderPreset } from '@socrates/contracts';
-import { effortLabel } from './useChatConfigurationLabels';
+import { activeModelLabel, effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ProviderConfig } from '../../config/providerConfig.types';
-import { activeModelLabel } from './useChatConfigurationLabels';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
@@ -74,7 +73,7 @@ export function ModelPickerPanel({
   activeId,
   onPickModel,
   compact = false,
-}: ModelPickerPanelProps) {
+}: Readonly<ModelPickerPanelProps>) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [pickedProvider, setPickedProvider] = useState<string | null>(() => {
@@ -134,18 +133,14 @@ export function ModelPickerPanel({
     )
       return;
     const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button'));
-    const current = options.findIndex((option) => option === event.target);
+    const current = options.indexOf(event.target as HTMLButtonElement);
     if (current < 0) return;
     event.preventDefault();
     const last = options.length - 1;
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? last
-          : event.key === 'ArrowDown'
-            ? Math.min(last, current + 1)
-            : Math.max(0, current - 1);
+    let next = 0;
+    if (event.key === 'End') next = last;
+    else if (event.key === 'ArrowDown') next = Math.min(last, current + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, current - 1);
     options[next]?.focus();
   };
 
@@ -178,8 +173,7 @@ export function ModelPickerPanel({
         key={provider.id}
         role="option"
         aria-selected={selected}
-        aria-label={name}
-        aria-description={modelId || undefined}
+        aria-label={modelId ? `${name} (${modelId})` : name}
         tabIndex={provider.id === tabStop ? 0 : -1}
         data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
         onFocus={() => setFocusedId(provider.id)}
@@ -222,11 +216,7 @@ export function ModelPickerPanel({
   };
 
   const rail = showRail ? (
-    <div
-      className="chat-config-rail"
-      role="group"
-      aria-label={i18n('chatconfig.providers', 'Providers')}
-    >
+    <fieldset className="chat-config-rail" aria-label={i18n('chatconfig.providers', 'Providers')}>
       {railTabs.map((tab) => {
         const selected = !search && pickedProvider === tab.key;
         return (
@@ -251,10 +241,10 @@ export function ModelPickerPanel({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   ) : null;
 
-  const onSearchKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && matches.length === 1) {
       event.preventDefault();
@@ -269,37 +259,30 @@ export function ModelPickerPanel({
     }
   };
 
+  const searchField = (
+    <PageSearchField
+      className="chat-config-search"
+      label={searchLabel}
+      query={query}
+      onQuery={(value) => {
+        setQuery(value);
+        setFocusedId(null);
+      }}
+      onKeyDown={onSearchKeyDown}
+    />
+  );
+  const compactSearch = compact && providers.length > 4;
+
   return (
     <section className="chat-config-models" aria-label={title}>
       <div className="chat-config-models-layout">
         {rail}
         <div className="chat-config-models-main">
-          {compact ? (
-            providers.length > 4 ? (
-              <div className="chat-config-search-row" onKeyDown={onSearchKeyDown}>
-                <PageSearchField
-                  className="chat-config-search"
-                  label={searchLabel}
-                  query={query}
-                  onQuery={(value) => {
-                    setQuery(value);
-                    setFocusedId(null);
-                  }}
-                />
-              </div>
-            ) : null
-          ) : (
-            <div className="chat-config-toolbar" onKeyDown={onSearchKeyDown}>
+          {compactSearch ? <div className="chat-config-search-row">{searchField}</div> : null}
+          {compact ? null : (
+            <div className="chat-config-toolbar">
               <h2 className="chat-config-sr-only">{title}</h2>
-              <PageSearchField
-                className="chat-config-search"
-                label={searchLabel}
-                query={query}
-                onQuery={(value) => {
-                  setQuery(value);
-                  setFocusedId(null);
-                }}
-              />
+              {searchField}
               <span
                 className="chat-config-head-count"
                 title={i18n('chatconfig.availableModels', 'Available models')}
@@ -311,16 +294,18 @@ export function ModelPickerPanel({
           )}
           <GroupCard className="chat-config-model-card">
             <div
+              /* NOSONAR (S6819): rich option rows with roving focus are the
+                 ARIA listbox pattern; a native <select> cannot host them. */
               className="chat-config-model-list"
               role="listbox"
               aria-label={title}
+              tabIndex={-1}
               onKeyDown={navigateModels}
             >
               {groups
                 ? groups.map((group) => (
-                    <div
+                    <fieldset
                       className="chat-config-model-group"
-                      role="group"
                       aria-label={group.label}
                       key={group.key}
                     >
@@ -329,16 +314,16 @@ export function ModelPickerPanel({
                         <span className="chat-config-model-group-count">{group.items.length}</span>
                       </div>
                       {group.items.map(renderModel)}
-                    </div>
+                    </fieldset>
                   ))
                 : matches.map(renderModel)}
             </div>
             {!matches.length ? (
-              <div className="chat-config-empty" role="status">
+              <output className="chat-config-empty">
                 {providers.length
                   ? i18n('chatconfig.noMatchingModels', 'No matching models.')
                   : i18n('chatconfig.noModels', 'No models yet.')}
-              </div>
+              </output>
             ) : null}
           </GroupCard>
         </div>
@@ -355,13 +340,13 @@ export function PreferenceLinks({
   supportsEffort,
   onEffort,
   onSpeed,
-}: {
+}: Readonly<{
   effort: ReasoningEffort;
   speed: ResponseSpeed;
   supportsEffort: boolean;
   onEffort: () => void;
   onSpeed: () => void;
-}) {
+}>) {
   return (
     <GroupCard className="chat-config-actions">
       {supportsEffort ? (
@@ -395,7 +380,7 @@ export function PreferencePanel({
   onBack,
   onEffortChange,
   onSpeedChange,
-}: {
+}: Readonly<{
   view: 'effort' | 'speed';
   effort: ReasoningEffort;
   speed: ResponseSpeed;
@@ -404,7 +389,7 @@ export function PreferencePanel({
   onBack: () => void;
   onEffortChange: (effort: ReasoningEffort) => void;
   onSpeedChange: (speed: ResponseSpeed) => void;
-}) {
+}>) {
   const hintId = useId();
   const options = supportsInstant
     ? EFFORT_STOPS
@@ -516,7 +501,7 @@ export function QuickModelHeader({
   );
 }
 
-export function ManageModelsButton({ onClick }: { onClick: () => void }) {
+export function ManageModelsButton({ onClick }: Readonly<{ onClick: () => void }>) {
   return (
     <GroupCard className="chat-config-manage-card">
       <GroupRow

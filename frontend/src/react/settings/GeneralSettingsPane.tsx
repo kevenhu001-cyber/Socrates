@@ -9,7 +9,7 @@ import { settingsGroupLabel } from './settingsNavigation';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import {
   getReplyLanguage,
-  setReplyLanguage,
+  setReplyLanguage as persistReplyLanguage,
   type ReplyLanguage,
 } from '../../chat/replyLanguage.ts';
 import type { SettingsPaneProps, SaveSettingsPreference, SettingsLanguage } from './settings.types';
@@ -26,16 +26,18 @@ export function GeneralSettingsPane({
   language,
   onLanguageChange,
   savePreference,
-}: SettingsPaneProps & {
-  language: SettingsLanguage;
-  onLanguageChange: (language: string) => void;
-  savePreference: SaveSettingsPreference;
-}) {
+}: Readonly<
+  SettingsPaneProps & {
+    language: SettingsLanguage;
+    onLanguageChange: (language: string) => void;
+    savePreference: SaveSettingsPreference;
+  }
+>) {
   const appearance = useSettingsPreferencesStore((state) => state.theme);
   const style = useSettingsPreferencesStore((state) => state.themeStyle);
   const showMath = useSettingsPreferencesStore((state) => state.showMath);
   const mathLabel = label('显示数学公式', 'Show math formulas');
-  const [replyLanguage, setReplyLanguageState] = useState<ReplyLanguage>(getReplyLanguage);
+  const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(getReplyLanguage);
   return (
     <section className="settings-pane settings-general" hidden={hidden}>
       <SettingsPaneHeader
@@ -46,10 +48,10 @@ export function GeneralSettingsPane({
           'Choose how the interface looks, the language, and how formulas appear.',
         )}
         actions={
-          <span className="settings-save-hint" role="status">
+          <output className="settings-save-hint">
             <Icon name="check" size={14} aria-hidden />
             {label('自动保存', 'Saved automatically')}
-          </span>
+          </output>
         }
       />
       <SettingsSection
@@ -134,8 +136,8 @@ export function GeneralSettingsPane({
                 { value: 'en', label: 'English' },
               ]}
               onValueChange={(next) => {
-                setReplyLanguageState(next as ReplyLanguage);
                 setReplyLanguage(next as ReplyLanguage);
+                persistReplyLanguage(next as ReplyLanguage);
               }}
             />
           </div>

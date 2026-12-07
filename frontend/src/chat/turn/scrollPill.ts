@@ -31,7 +31,7 @@ export function suppressScrollPositionIntent(ms: number) {
 function isOverlayControl(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
-    Boolean(target.closest('[role="dialog"], [role="menu"], [role="search"]'))
+    Boolean(target.closest('dialog, [role="dialog"], [role="menu"], [role="search"]'))
   );
 }
 

@@ -27,6 +27,15 @@ body .composer-tools-menu {
   overscroll-behavior: contain;
   scroll-padding-block: var(--ui-control-touch) var(--ui-menu-gutter);
   font: inherit;
+  /* Keep only one movement on the floating card. The composer and scrolling
+     menu rows do not move with it; discrete display supports an inert exit. */
+  opacity: 1;
+  transform: none;
+  transform-origin: top left;
+  transition:
+    opacity var(--ui-duration-overlay) var(--ui-ease-out),
+    transform var(--ui-duration-overlay) var(--ui-ease-out),
+    display var(--ui-duration-overlay) allow-discrete;
 }
 
 .composer-tools-menu .composer-tools-group + .composer-tools-group {
@@ -140,6 +149,8 @@ body .composer-tools-menu {
    share a row grid. The footer remains outside the internally scrolling list. */
 .chat-config-pop {
   position: fixed;
+  margin: 0;
+  max-width: none;
   z-index: var(--ui-z-popover);
   display: flex;
   flex-direction: column;
@@ -280,6 +291,9 @@ body .composer-tools-menu {
   display: flex;
   flex: none;
   flex-direction: column;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
   gap: var(--ui-space-xxs);
   align-items: center;
   inline-size: calc(var(--ui-control-sm) + var(--ui-space-sm));
@@ -383,7 +397,11 @@ body .composer-tools-menu {
 .chat-config-model-group {
   display: flex;
   flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
   min-width: 0;
+  min-inline-size: 0;
 }
 
 .chat-config-model-group + .chat-config-model-group {
@@ -517,6 +535,7 @@ body .composer-tools-menu {
 }
 
 .chat-config-empty {
+  display: block;
   padding: var(--ui-space-md);
   color: var(--ui-text-secondary);
   font-size: var(--ui-text-row-desc);
@@ -850,17 +869,7 @@ body .composer-tools-menu {
   }
 }
 
-/* Keep only one movement on the floating card. The composer and scrolling
-   menu rows do not move with it; discrete display supports an inert exit. */
-body .composer-tools-menu {
-  opacity: 1;
-  transform: none;
-  transform-origin: top left;
-  transition:
-    opacity var(--ui-duration-overlay) var(--ui-ease-out),
-    transform var(--ui-duration-overlay) var(--ui-ease-out),
-    display var(--ui-duration-overlay) allow-discrete;
-}
+/* The exit is the only movement left on the card. */
 body .composer-tools-menu.hidden {
   opacity: 0;
   pointer-events: none;

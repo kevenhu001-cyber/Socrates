@@ -28,13 +28,13 @@ function BackgroundColorRow({
   value,
   onChange,
   onReset,
-}: {
+}: Readonly<{
   label: (zh: string, en: string) => string;
   tone: 'dark' | 'light';
   value: string;
   onChange: (value: string) => void;
   onReset: () => void;
-}) {
+}>) {
   return (
     <SettingsRow
       label={label(
@@ -64,7 +64,7 @@ function BackgroundColorRow({
   );
 }
 
-export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
+export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProps>) {
   const display = useSettingsPreferencesStore((state) => state);
   const gridLabel = label('对话背景网格', 'Conversation grid');
 
@@ -78,10 +78,10 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
           'Control reading density, content width, and the conversation background.',
         )}
         actions={
-          <span className="settings-save-hint" role="status">
+          <output className="settings-save-hint">
             <Icon name="check" size={14} aria-hidden />
             {label('自动保存', 'Saved automatically')}
-          </span>
+          </output>
         }
       />
       <SettingsSection title={label('阅读与版式', 'Reading & layout')}>

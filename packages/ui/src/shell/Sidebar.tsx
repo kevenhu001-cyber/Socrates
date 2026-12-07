@@ -222,11 +222,14 @@ export function SidebarIconAction({
 }: Readonly<SidebarIconActionProps>) {
   const { colors } = useUiTheme();
   const { pressed, hovered, handlers } = usePressFeedback();
+  /* Pressed beats hover, which beats the host's background variable. */
+  let background = backgroundVar ? `var(${backgroundVar}, transparent)` : 'transparent';
+  if (hovered) background = colors.fill;
+  if (pressed) background = colors.fillPressed;
   return (
     <button
       type="button"
       id={id}
-      role="button"
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
@@ -241,13 +244,7 @@ export function SidebarIconAction({
         {
           /* Only ever forces `none`: when shown, the host's layout CSS decides. */
           ...(visible ? null : { display: 'none' }),
-          backgroundColor: pressed
-            ? colors.fillPressed
-            : hovered
-              ? colors.fill
-              : backgroundVar
-                ? `var(${backgroundVar}, transparent)`
-                : 'transparent',
+          backgroundColor: background,
           transitionProperty: 'background-color',
           transitionDuration: `${uiMotion.fast}ms`,
         },
@@ -348,20 +345,17 @@ export function SidebarNavRow({
 }: Readonly<SidebarNavRowProps>) {
   const { colors, fontFamily, typeScale } = useUiTheme();
   const { pressed, hovered, focused, handlers } = usePressFeedback();
-  const statePaint = active
-    ? 'var(--ui-bg-row-selected, transparent)'
-    : pressed
-      ? colors.fillPressed
-      : hovered || focused || menu?.expanded
-        ? colors.fill
-        : 'transparent';
+  /* The current row outranks press and hover; press outranks hover. */
+  let statePaint = 'transparent';
+  if (hovered || focused || menu?.expanded) statePaint = colors.fill;
+  if (pressed) statePaint = colors.fillPressed;
+  if (active) statePaint = 'var(--ui-bg-row-selected, transparent)';
 
   return (
     <button
       ref={ref}
       type="button"
       id={id}
-      role="button"
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       aria-haspopup={buttonProps?.['aria-haspopup'] ?? (menu ? 'menu' : undefined)}

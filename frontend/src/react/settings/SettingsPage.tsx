@@ -144,17 +144,15 @@ function SettingsPage() {
   };
 
   const mobileIndex = mobile && !mobileDetail;
-  const mobileSectionTitle = getSettingsNavigation(preferences.label, section, '').categories.find(
+  const sectionTitle = getSettingsNavigation(preferences.label, section, '').categories.find(
     (category) => category.key === section,
   )?.name;
-  const desktopSectionTitle =
-    getSettingsNavigation(preferences.label, section, '').categories.find(
-      (category) => category.key === section,
-    )?.name ?? preferences.label('设置', 'Settings');
+  const settingsTitle = preferences.label('设置', 'Settings');
+  let headerTitle = settingsTitle;
+  if (!mobile) headerTitle = sectionTitle ?? settingsTitle;
+  else if (mobileDetail && sectionTitle) headerTitle = sectionTitle;
   const saveError = preferences.saveError ? (
-    <p className="settings-save-error" role="status">
-      {preferences.saveError}
-    </p>
+    <output className="settings-save-error">{preferences.saveError}</output>
   ) : null;
 
   return (
@@ -162,13 +160,7 @@ function SettingsPage() {
       <div className="settings-page account-page-content" data-mobile-index={String(!mobileDetail)}>
         <AccountPageHeader
           titleId="settingsTitle"
-          title={
-            mobile
-              ? mobileDetail
-                ? (mobileSectionTitle ?? preferences.label('设置', 'Settings'))
-                : preferences.label('设置', 'Settings')
-              : desktopSectionTitle
-          }
+          title={headerTitle}
           backLabel={
             mobile
               ? preferences.label('返回', 'Back')
@@ -195,10 +187,9 @@ function SettingsPage() {
             onQueryChange={changeQuery}
             onSectionChange={selectSection}
           />
-          <div
+          <section
             className="settings-body"
             ref={body}
-            role="region"
             aria-label={preferences.label('设置内容', 'Settings content')}
           >
             <SettingsPanes
@@ -215,7 +206,7 @@ function SettingsPage() {
               onLanguageChange={preferences.changeLanguage}
             />
             {!mobileIndex ? saveError : null}
-          </div>
+          </section>
         </div>
         {mobileIndex ? saveError : null}
       </div>

@@ -1086,6 +1086,9 @@ test('preset provider catalogue searches and displays real brand marks', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#composerRoot .rich-composer-editor').focus();
   await page.locator('#effortTrigger').click();
+  // A phone opens the effort panel first; its header links on to the model
+  // rows, which is where the brand mark has to resolve too.
+  await pop.getByRole('button', { name: 'Medium · Models' }).click();
   await expect(modelMark).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);

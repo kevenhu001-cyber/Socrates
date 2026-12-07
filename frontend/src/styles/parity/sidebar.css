@@ -204,9 +204,13 @@ body.sidebar-resizing {
 
 .recent-item-text {
   display: -webkit-box;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   line-clamp: 1;
-  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--ui-font-weight-medium);
 }
 .recent-item-tags {
   display: flex;
@@ -293,11 +297,6 @@ body.sidebar-resizing {
   width: 12px;
   height: 12px;
 }
-.recent-item-del {
-  background: transparent;
-  border: 0;
-  padding: 0;
-}
 /* Pin indicator in the recent item title row. */
 .recent-item-title-row {
   display: flex;
@@ -377,12 +376,6 @@ body.sidebar-resizing {
   flex-direction: column;
   gap: var(--ui-space-xxs);
 }
-.recent-item-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--ui-font-weight-medium);
-}
 .recent-item-meta {
   font-size: calc(var(--ui-font-size-caption) * var(--sidebar-font-scale));
   color: var(--ui-text-tertiary);
@@ -432,6 +425,9 @@ body.sidebar-resizing {
   background: var(--ui-mode-badge-exam);
 }
 .recent-item-del {
+  background: transparent;
+  border: 0;
+  padding: 0;
   width: 20px;
   height: 20px;
   border-radius: var(--ui-radius-xs);
