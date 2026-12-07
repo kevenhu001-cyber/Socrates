@@ -56,6 +56,7 @@
     "test:e2e:visual": "npm run test:smoke -- --project=visual",
     "test:visual": "playwright test --config=playwright.config.mjs --project=visual e2e/design-system-visual.spec.mjs",
     "test:visual:update": "playwright test --config=playwright.config.mjs --project=visual e2e/design-system-visual.spec.mjs --update-snapshots",
+    "test:visual:update:docker": "docker run --rm --platform linux/amd64 --ipc=host -v \"$(cd .. && pwd)\":/work -v socrates-visual-root-nm:/work/node_modules -v socrates-visual-frontend-nm:/work/frontend/node_modules -w /work mcr.microsoft.com/playwright:v1.61.1-noble sh -c \"npm ci && cd frontend && npm run build && npm run test:visual:update\"",
     "test:smoke:mobile": "playwright test --config=playwright.mobile.config.mjs",
     "test:smoke:headed": "playwright test --config=playwright.config.mjs --headed",
     "test:smoke:ui": "playwright test --config=playwright.config.mjs --ui",

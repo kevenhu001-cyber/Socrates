@@ -144,7 +144,8 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 2. `npm run test:e2e:required -- e2e/design-system-contract.spec.mjs`：计算样式与交互契约（必须通过）。
 3. **视觉回归**：`npm run test:visual`（`e2e/design-system-visual.spec.mjs`）锁定首页、富内容对话、侧栏 / 抽屉、资料库、插件、设置、`+` 菜单、确认对话框 × 深 / 浅 × 393 / 1440，共 32 张基线（`e2e/design-system-visual.spec.mjs-snapshots/*-chromium-linux.png`）。接口全部 mock，时钟冻结在 2026-12-07 09:00 +08:00，禁用动画与光标，等待字体，屏蔽相对时间；阈值 `maxDiffPixelRatio 0.01`。
    - 有意改动外观后：`npm run test:visual:update`，并在 PR 里附上新旧对比。
-   - 基线按平台区分。当前基线在 Linux（aarch64 沙箱、Playwright Chromium）生成；CI 的 `visual` 项目是建议性的（不阻塞合并）。如在其他系统上更新，请用与 CI 相同的 `mcr.microsoft.com/playwright` 镜像生成，避免字体渲染差异。
+   - 基线文件名只含操作系统（`-chromium-linux.png`），不含 CPU 架构，因此同一组文件同时用于 linux-arm64 沙箱与 CI 的 ubuntu x64；字体全部自托管，不依赖系统字体，两者之间的抗锯齿差异由 `maxDiffPixelRatio 0.01` + 像素阈值 0.2 吸收。当前基线在 linux-arm64（Playwright 1.61.1 Chromium）生成；CI 的 `visual` 项目是建议性的（`continue-on-error`，重试 1 次）。
+   - 如需与 CI 逐像素一致（例如在 macOS / Windows / arm64 上更新），用 `npm run test:visual:update:docker`（`mcr.microsoft.com/playwright:v1.61.1-noble`，`--platform linux/amd64`，node_modules 放在 Docker 卷里，不污染本机），或直接取 CI `playwright-report` 构件里的 `*-actual.png` 替换基线。
    - 系统字体栈在不同 OS 上会解析成不同字体，所以像素基线只在同一 OS 内可比；跨平台一致性靠第 2 步的计算样式契约。
 4. 全量回归与 main 已有的失败分开统计；不随手更新别人的预期。
 

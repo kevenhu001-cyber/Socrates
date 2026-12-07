@@ -149,6 +149,7 @@ frontend/index.html.bak
 !frontend/src/assets/connector-icons/*.png
 !frontend/public/logo.png
 !frontend/e2e/composer-tools-visual-baseline.spec.mjs-snapshots/*.png
+!frontend/e2e/design-system-visual.spec.mjs-snapshots/*.png
 !/docs/assets/parity-2026-10-19/*.png
 !docs/design/assets/**/*.png
 
