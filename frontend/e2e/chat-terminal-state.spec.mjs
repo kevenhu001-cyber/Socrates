@@ -63,6 +63,7 @@ for (const variant of [
     /* The terminal surface has a neutral outline, not a colored rail.
        Compare all four edges so a leading callout cannot slip back in. */
     await expect(terminal).toHaveRole('alert');
+    await expect(terminal).toHaveAttribute('data-color', 'danger');
     const border = await terminal.evaluate((node) => {
       const ink = document.createElement('span');
       ink.style.color = 'var(--ui-border-subtle)';

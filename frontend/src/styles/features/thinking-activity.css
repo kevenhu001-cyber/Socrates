@@ -141,19 +141,12 @@
   color: var(--ui-danger);
   margin-top: 1px;
 }
-.msg-status-copy {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: var(--ui-space-xs);
+/* The SDK supplies the alert layout, name and actions. Keep the existing
+   neutral terminal edge only once; danger is reserved for the status glyph. */
+.msg-sdk-alert {
+  box-shadow: none;
 }
-.msg-status-title {
-  font-size: var(--ui-font-size-sm);
-  line-height: 1.4;
-  font-weight: var(--ui-font-weight-semibold);
-  color: var(--ui-text-primary);
-}
+
 .msg-error-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -208,16 +201,16 @@
   cursor: wait;
 }
 @media (max-width: 768px) {
-  .msg-error:not(.msg-resend) {
+  .msg-error:not(.msg-resend, .msg-sdk-alert) {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
     gap: var(--ui-space-2-5);
     padding: var(--ui-space-md);
   }
-  .msg-error:not(.msg-resend) > .msg-error-text:only-child {
+  .msg-error:not(.msg-resend, .msg-sdk-alert) > .msg-error-text:only-child {
     grid-column: 1 / -1;
   }
-  .msg-error:not(.msg-resend) .msg-retry-btn {
+  .msg-error:not(.msg-resend, .msg-sdk-alert) .msg-retry-btn {
     grid-column: 2;
     justify-self: start;
   }

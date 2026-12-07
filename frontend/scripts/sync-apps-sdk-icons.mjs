@@ -13,6 +13,7 @@ const roles = {
   analyze: 'BarChart',
   apps: 'ConnectApps',
   archive: 'Archive',
+  arrowDown: 'ArrowDown',
   arrowUp: 'ArrowUp',
   assistant: 'Assistant',
   bell: 'Bell',
@@ -175,6 +176,7 @@ const extensionRoles = [
   'paperclip',
   'webSearch',
   'edit',
+  'arrowDown',
 ];
 const eagerSymbols = new Map(extensionRoles.map((role) => [roles[role], role]));
 for (const role of extensionRoles)
@@ -197,7 +199,7 @@ async function emit(name, lines) {
     );
   else await writeFile(target, result);
 }
-// The legacy bootstrap eagerly loads the twelve extension definitions. Splitting
+// The bootstrap eagerly loads extension definitions and the transcript arrow. Splitting
 // that small, closed subset lets the rest travel with the UI that actually uses it.
 await emit('extensionGlyphs', [
   ...definitions(true),

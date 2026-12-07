@@ -1,3 +1,4 @@
+import { Tooltip } from '@openai/apps-sdk-ui/components/Tooltip';
 import { shellHost } from '../../ui/shellHosts.ts';
 import { Fragment, useEffect } from 'react';
 import { PageIconButton } from '../ui/page/PageIconAction';
@@ -80,31 +81,32 @@ export function SidebarNav() {
       );
     }
     if (button.key !== 'projects') return navigation;
+    const createProjectLabel = i18n('projects.create', 'Create project');
     return (
       <div className="sidebar-project-nav" key={button.key}>
         {navigation}
-        <PageIconButton
-          className="sidebar-project-create"
-          data-i18n-aria="projects.create"
-          data-i18n-title="projects.create"
-          aria-label={i18n('projects.create', 'Create project')}
-          title={i18n('projects.create', 'Create project')}
-          onClick={() => {
-            openNav('projects');
-            void import('../pages/workspace/workspace.dialogs')
-              .then(({ openProjectForm }) => openProjectForm())
-              .catch(() =>
-                getLegacyActions().messages.showToast?.(
-                  i18n(
-                    'sidebar.projectOpenFailed',
-                    'Could not open the project form. Please try again.',
+        <Tooltip content={mobile ? null : createProjectLabel} side="right" compact>
+          <PageIconButton
+            className="sidebar-project-create"
+            data-i18n-aria="projects.create"
+            aria-label={createProjectLabel}
+            onClick={() => {
+              openNav('projects');
+              void import('../pages/workspace/workspace.dialogs')
+                .then(({ openProjectForm }) => openProjectForm())
+                .catch(() =>
+                  getLegacyActions().messages.showToast?.(
+                    i18n(
+                      'sidebar.projectOpenFailed',
+                      'Could not open the project form. Please try again.',
+                    ),
                   ),
-                ),
-              );
-          }}
-        >
-          <Icon name="plus" />
-        </PageIconButton>
+                );
+            }}
+          >
+            <Icon name="plus" />
+          </PageIconButton>
+        </Tooltip>
       </div>
     );
   };

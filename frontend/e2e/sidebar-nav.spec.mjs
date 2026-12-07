@@ -196,6 +196,34 @@ test('Projects has one keyboard action and keeps creation in its directory', asy
   await expect(page.locator('#projectForm')).toBeVisible();
 });
 
+test('sidebar project action shows its tooltip on hover and keyboard focus', async ({ page }) => {
+  const row = page.locator('.sidebar-project-nav');
+  const create = row.getByRole('button', { name: 'Create project', exact: true });
+  const tooltip = page.getByRole('tooltip', { name: 'Create project', exact: true });
+  const hint = page.locator('[data-radix-popper-content-wrapper]').filter({ has: tooltip });
+
+  await expect(create).not.toHaveAttribute('title');
+  await create.hover();
+  await expect(hint).toBeInViewport();
+  const [buttonBox, hintBox] = await Promise.all([create.boundingBox(), hint.boundingBox()]);
+  expect(hintBox.x).toBeGreaterThanOrEqual(buttonBox.x + buttonBox.width);
+  await page.mouse.move(900, 400);
+  await expect(hint).toBeHidden();
+
+  await row.locator('#navProjects').focus();
+  await page.keyboard.press('Tab');
+  await expect(create).toBeFocused();
+  await expect(hint).toBeVisible();
+  const description = await tooltip.getAttribute('id');
+  expect(description).toBeTruthy();
+  await expect(create).toHaveAttribute('aria-describedby', description);
+  await page.keyboard.press('Escape');
+  await expect(hint).toBeHidden();
+  await expect(create).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#projectForm')).toBeVisible();
+});
+
 test('phone workspace destinations hide the landing too', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {

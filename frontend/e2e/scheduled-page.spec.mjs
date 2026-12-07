@@ -168,7 +168,9 @@ test('scheduled loading failure offers an explicit retry', async ({ page }) => {
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
   await page.locator('#navScheduled').click();
-  const retry = page.locator('.scheduled-directory').getByRole('button', { name: 'Retry' });
+  const emptyError = page.locator('.scheduled-directory [data-page-error="initial"]');
+  await expect(emptyError.getByRole('alert')).toHaveAttribute('data-color', 'danger');
+  const retry = emptyError.getByRole('button', { name: 'Retry' });
   await expect(retry).toBeVisible();
   available = true;
   await retry.click();

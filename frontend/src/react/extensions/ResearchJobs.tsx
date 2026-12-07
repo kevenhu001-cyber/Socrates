@@ -1,3 +1,5 @@
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Check, ChevronDown, Document, Search, Warning } from '@openai/apps-sdk-ui/components/Icon';
 import { Label as ShadcnLabel } from '../ui/v3/form';
 import { Textarea as ShadcnTextarea } from '../ui/v3/textarea';
 import { Button as UiButton } from '../ui/Button';
@@ -61,18 +63,7 @@ function ResearchPlan({
             <li key={idx} className={`research-plan-step ${statusClass}`}>
               <span className="research-step-indicator" aria-hidden="true">
                 {isStepDone ? (
-                  <svg
-                    viewBox="0 0 16 16"
-                    width="12"
-                    height="12"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3.5 8.5l3 3 6.5-6.5" />
-                  </svg>
+                  <Check width={12} height={12} aria-hidden="true" focusable="false" />
                 ) : isStepActive ? (
                   <span className="research-step-active-dot" />
                 ) : (
@@ -108,21 +99,13 @@ function ResearchJobMetrics({
           .replace('{searched}', String(job.searched))
           .replace('{total}', String(totalSteps))}
       >
-        <svg
+        <Search
           className="research-metric-icon"
-          viewBox="0 0 16 16"
-          width="12"
-          height="12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          width={12}
+          height={12}
           aria-hidden="true"
-        >
-          <circle cx="7" cy="7" r="4.5" />
-          <path d="M10.5 10.5L14 14" />
-        </svg>
+          focusable="false"
+        />
         <span>
           {t('research.queriesCount')
             .replace('{searched}', String(job.searched))
@@ -135,20 +118,13 @@ function ResearchJobMetrics({
           className="research-metric-chip"
           title={t('research.sourcesCount').replace('{count}', String(job.sourceCount))}
         >
-          <svg
+          <Document
             className="research-metric-icon"
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            width={12}
+            height={12}
             aria-hidden="true"
-          >
-            <path d="M3 4h10M3 8h10M3 12h6" />
-          </svg>
+            focusable="false"
+          />
           <span>{t('research.sourcesCount').replace('{count}', String(job.sourceCount))}</span>
         </span>
       ) : null}
@@ -161,20 +137,13 @@ function ResearchJobMetrics({
           onClick={onToggle}
         >
           <span>{expanded ? t('research.hideSteps') : t('research.viewSteps')}</span>
-          <svg
+          <ChevronDown
             className={`research-toggle-icon${expanded ? ' is-expanded' : ''}`}
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            width={12}
+            height={12}
             aria-hidden="true"
-          >
-            <path d="M4 6l4 4 4-4" />
-          </svg>
+            focusable="false"
+          />
         </UiButton>
       ) : null}
     </div>
@@ -420,16 +389,23 @@ export function ResearchJobs() {
         </div>
       ) : null}
       {snapshot.issue ? (
-        <div className="research-job-notice" role="alert">
-          <span>{t(`research.issue.${snapshot.issue}`)}</span>
-          <UiButton
-            type="button"
-            onClick={() => {
-              void researchClient.refresh();
-            }}
-          >
-            {t('research.refresh')}
-          </UiButton>
+        <div role="alert">
+          <Alert
+            color="warning"
+            variant="soft"
+            description={t(`research.issue.${snapshot.issue}`)}
+            indicator={<Warning aria-hidden="true" focusable="false" />}
+            actions={
+              <UiButton
+                type="button"
+                onClick={() => {
+                  void researchClient.refresh();
+                }}
+              >
+                {t('research.refresh')}
+              </UiButton>
+            }
+          />
         </div>
       ) : null}
       {snapshot.jobs.map((view) => (
