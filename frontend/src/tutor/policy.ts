@@ -107,39 +107,33 @@ export function requestTutorExploration(
   const isZh = options.isZh === true;
   return new Promise((resolve) => {
     activeTutorExplorationFinish?.(null);
-    const overlay = document.createElement('div');
-    overlay.id = 'tutorExplorationDialog';
-    overlay.className = 'tutor-explore-overlay';
+    // A bare mount point: FoundationDialog portals the scrim
+    // (#tutorExplorationDialog) and owns Esc, outside click and focus.
+    const host = document.createElement('div');
+    host.id = 'tutorExplorationRoot';
     let root: OwnedRootHandle | null = null;
     let settled = false;
     const finish = (result: ExplorationResult | null) => {
       if (settled) return;
       settled = true;
-      document.removeEventListener('keydown', onKeyDown);
       if (activeTutorExplorationFinish === finish) activeTutorExplorationFinish = null;
       root?.destroy();
-      overlay.remove();
+      host.remove();
       resolve(result);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') finish(null);
-    };
-    overlay.addEventListener('click', (event) => {
-      if (event.target === overlay) finish(null);
-    });
-    document.body.appendChild(overlay);
+    document.body.appendChild(host);
     activeTutorExplorationFinish = finish;
-    document.addEventListener('keydown', onKeyDown);
 
     import('../react/tutor/TutorExplorationDialog.tsx')
       .then((dialog) => {
-        if (settled || !overlay.isConnected) return;
+        if (settled || !host.isConnected) return;
         const content = createElement(dialog.TutorExplorationDialog, {
           isZh,
           onSkip: () => finish({ enabled: false, count: 0 }),
           onStart: (count) => finish({ enabled: true, count: clampTutorQuestionCount(count) }),
+          onDismiss: () => finish(null),
         });
-        const mounted = mountOwnedRoot(overlay, 'tutor-exploration-dialog', content);
+        const mounted = mountOwnedRoot(host, 'tutor-exploration-dialog', content);
         root = mounted;
         flushSync(() => mounted.render(content));
       })
