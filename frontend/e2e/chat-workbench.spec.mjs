@@ -113,7 +113,8 @@ test('desktop chat workbench keeps shell, transcript and composer in one viewpor
   expect(messageLayout.rowWidth).toBeLessThanOrEqual(822);
   expect(messageLayout.userWidth).toBeLessThan(messageLayout.rowWidth);
   expect(Math.abs(messageLayout.userRightGap)).toBeLessThanOrEqual(1);
-  expect(messageLayout.userRadius).toBe(20);
+  // --ui-radius-bubble: 22px — a one-line ChatGPT bubble is fully rounded (DESIGN.md §3.5).
+  expect(messageLayout.userRadius).toBe(22);
   expect(messageLayout.userBackground).toBe('rgb(23, 62, 117)');
   expect(messageLayout.assistantBackground).toBe('rgba(0, 0, 0, 0)');
   /* chatgpt.com prose is 16px at the default display step (1.125×); other
