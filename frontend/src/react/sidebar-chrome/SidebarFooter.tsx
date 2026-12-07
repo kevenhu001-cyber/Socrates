@@ -9,6 +9,7 @@ import { DeferredMenu } from '../menu/DeferredMenu';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
 import { openSettings } from '../settings/settings.service.ts';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
+import { Avatar } from '../ui/page/Avatar';
 
 function UserIdentityPill({
   user,
@@ -21,9 +22,7 @@ function UserIdentityPill({
 }) {
   return (
     <>
-      <span className="user-avatar" aria-hidden="true">
-        {user.initials}
-      </span>
+      <Avatar className="user-avatar" initials={user.initials} />
       {!compact ? (
         <span className="user-identity">
           <span className="user-name">{user.displayName}</span>

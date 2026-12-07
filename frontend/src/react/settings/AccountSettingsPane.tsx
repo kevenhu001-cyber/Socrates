@@ -7,6 +7,7 @@ import { SettingsSection } from './SettingsSection';
 import { settingsGroupLabel } from './settingsNavigation';
 import { useProfileDispatch, useProfileSnapshot } from '../profile/profile.store';
 import type { SettingsPaneProps } from './settings.types';
+import { Avatar } from '../ui/page/Avatar';
 
 function AccountDetailRows({
   profile,
@@ -64,7 +65,12 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
         )}
       />
       <div className="settings-account-card">
-        <span className="user-avatar settings-account-avatar">{profile.user.initials || '?'}</span>
+        <Avatar
+          className="user-avatar settings-account-avatar"
+          initials={profile.user.initials}
+          fallback="?"
+          decorative={false}
+        />
         <div className="settings-account-id">
           <ShadcnInput
             className="settings-account-name"

@@ -422,7 +422,8 @@
 
 .pptx-table td {
   border: 1px solid var(--ui-border-subtle);
-  padding: calc(var(--pptx-scale) * 6px) calc(var(--pptx-scale) * 10px);
+  padding: calc(var(--pptx-scale) * var(--ui-space-1-5))
+    calc(var(--pptx-scale) * var(--ui-space-2-5));
   vertical-align: top;
 }
 
@@ -611,7 +612,7 @@
   height: min(650px, calc(100dvh - 190px));
   border: 0;
   border-radius: var(--ui-radius-sm);
-  background: hsl(0 0% 100%); /* Document paper, not app chrome. */
+  background: var(--doc-preview-paper); /* Document paper, not app chrome. */
 }
 .library-file-preview-loading {
   display: flex;
@@ -640,11 +641,11 @@
   min-height: 220px;
 }
 .library-file-preview-note {
-  margin-top: 8px;
+  margin-top: var(--ui-space-sm);
 }
 .library-file-preview-error {
   min-height: 140px;
-  padding: 24px 12px;
+  padding: var(--ui-space-xl) var(--ui-space-md);
 }
 .library-file-preview-error span {
   max-width: 100%;

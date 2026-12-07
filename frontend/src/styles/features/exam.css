@@ -47,15 +47,15 @@
 }
 @media (max-width: 720px) {
   .exam-view-body {
-    padding: 20px 16px 16px;
+    padding: var(--ui-foundation-space-md) var(--ui-space-lg) var(--ui-space-lg);
   }
 }
 .exam-view-footer {
   flex-shrink: 0;
-  padding: 14px 24px;
+  padding: var(--ui-space-3-5) var(--ui-space-xl);
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   width: 100%;
   box-sizing: border-box;
   background: var(--ui-bg-page);

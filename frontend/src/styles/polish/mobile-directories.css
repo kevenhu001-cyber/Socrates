@@ -28,7 +28,7 @@
     gap: var(--ui-space-sm);
   }
   .app-shell .plugin-directory-search {
-    margin-bottom: 20px;
+    margin-bottom: var(--ui-foundation-space-md);
   }
   .app-shell .plugin-directory-tabs {
     justify-self: start;
@@ -171,10 +171,10 @@
   .app-shell .scheduled-discovery .scheduled-hero h1 {
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 26px;
+    line-height: var(--ui-line-relaxed);
   }
   .app-shell .scheduled-discovery .scheduled-recommendations {
-    gap: 20px;
+    gap: var(--ui-foundation-space-md);
   }
   .app-shell .scheduled-discovery .scheduled-recommendation {
     min-height: 108px;
@@ -201,13 +201,13 @@
   body.workspace-active .app-shell .library-directory .ui-page-header[data-page-header-variant] {
     gap: var(--ui-space-sm);
     min-height: 48px;
-    margin: 0 0 14px calc(8px - var(--library-inset));
+    margin: 0 0 var(--ui-space-3-5) calc(8px - var(--library-inset));
     padding-top: env(safe-area-inset-top, 0px);
   }
   body.workspace-active .app-shell .library-directory .ui-page-header .ui-page-heading h1 {
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 28px;
+    line-height: var(--ui-line-prose);
   }
   body.workspace-active .app-shell .library-directory .ui-page-header .ui-page-actions {
     align-self: center;
@@ -236,7 +236,7 @@
     gap: var(--ui-space-xs);
     width: auto;
     max-width: none;
-    margin: 12px calc(-1 * var(--library-inset)) 0;
+    margin: var(--ui-space-md) calc(-1 * var(--library-inset)) 0;
     padding: 0 var(--library-inset);
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -364,13 +364,13 @@
     white-space: nowrap;
     font-size: var(--ui-font-size-md);
     font-weight: var(--ui-font-weight-regular);
-    line-height: 22px;
+    line-height: var(--ui-line-compact);
   }
   body.workspace-active .app-shell .library-directory .library-row .library-mobile-meta {
     display: block;
     margin-top: 0;
     font-size: var(--ui-font-size-xs);
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
     color: var(--ui-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -392,7 +392,7 @@
   body.workspace-active .app-shell .library-directory .library-list.view-grid .ui-collection-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: var(--ui-space-xxl);
   }
   body.workspace-active .app-shell .library-directory .library-list.view-grid .library-row {
     grid-template-columns: minmax(0, 1fr);
@@ -435,7 +435,7 @@
     .workspace-row-copy {
     grid-column: 1;
     grid-row: 2;
-    padding: 14px var(--ui-space-lg) 0;
+    padding: var(--ui-space-3-5) var(--ui-space-lg) 0;
     text-align: center;
   }
   body.workspace-active
@@ -471,29 +471,29 @@
   body.workspace-active .app-shell .library-directory .library-empty-label {
     margin: 0 0 11px;
     font-size: var(--ui-font-size-base-medium);
-    line-height: 22px;
+    line-height: var(--ui-line-compact);
   }
   body.workspace-active .app-shell .library-directory .library-empty-card {
     aspect-ratio: 7 / 5;
   }
   body.workspace-active .app-shell .library-directory .library-empty-title {
-    margin: 14px 0 0;
+    margin: var(--ui-space-3-5) 0 0;
     font-size: var(--ui-font-size-md);
-    line-height: 24px;
+    line-height: var(--ui-line-body);
   }
   body.workspace-active .app-shell .library-directory .library-empty-desc {
-    margin: 2px 0 0;
+    margin: var(--ui-space-xxs) 0 0;
     font-size: var(--ui-font-size-base-medium);
-    line-height: 22px;
+    line-height: var(--ui-line-compact);
   }
 }
 
 @media (max-width: 359px) {
   body.workspace-active .app-shell .library-chip {
-    padding-inline: 12px;
+    padding-inline: var(--ui-space-md);
   }
   body.workspace-active .app-shell .library-chip:not(.active) {
-    padding-inline: 6px;
+    padding-inline: var(--ui-space-1-5);
   }
 }
 

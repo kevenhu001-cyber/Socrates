@@ -18,19 +18,19 @@
   background: var(--ui-bg-raised);
   border: 0.5px solid color-mix(in srgb, var(--ui-border-default) 8%, transparent);
   border-radius: var(--ui-radius-lg);
-  padding: 12px 14px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--app-font-scale, 1));
   line-height: 1.5;
-  margin: 8px 0;
+  margin: var(--ui-space-sm) 0;
   color: var(--ui-text-secondary);
 }
 .msg-body code {
   font-family: var(--font-mono);
   font-size: 0.9em;
   background: var(--ui-bg-chip);
-  padding: 1px 4px;
+  padding: 1px var(--ui-space-xs);
   border-radius: var(--ui-radius-xs);
 }
 .msg-body pre code {
@@ -44,7 +44,7 @@
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.015em;
   color: var(--ui-text-primary);
-  margin: 20px 0 8px;
+  margin: var(--ui-foundation-space-md) 0 var(--ui-space-sm);
   line-height: 1.3;
 }
 .msg-body h2 {
@@ -52,7 +52,7 @@
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.01em;
   color: var(--ui-text-primary);
-  margin: 16px 0 6px;
+  margin: var(--ui-space-lg) 0 var(--ui-space-1-5);
   line-height: 1.32;
 }
 /* The previous 1.05em + weight 500 + --text-100 was
@@ -66,7 +66,7 @@
   font-weight: var(--ui-font-weight-semibold);
   color: var(--ui-text-primary);
   letter-spacing: -0.005em;
-  margin: 14px 0 6px;
+  margin: var(--ui-space-3-5) 0 var(--ui-space-1-5);
   line-height: 1.3;
 }
 .msg-body h4,
@@ -75,12 +75,12 @@
   font-size: 1em;
   font-weight: var(--ui-font-weight-medium);
   color: var(--ui-text-primary);
-  margin: 10px 0 4px;
+  margin: var(--ui-space-2-5) 0 var(--ui-space-xs);
 }
 .msg-body ul,
 .msg-body ol {
-  padding-left: 20px;
-  margin: 6px 0 10px;
+  padding-left: var(--ui-foundation-space-md);
+  margin: var(--ui-space-1-5) 0 var(--ui-space-2-5);
 }
 .msg-body li {
   margin-bottom: 3px;
@@ -90,22 +90,22 @@
 }
 .msg-body blockquote {
   border-left: 2px solid color-mix(in srgb, var(--ui-ink) 40%, transparent);
-  padding: 4px 0 4px 14px;
-  margin: 8px 0;
+  padding: var(--ui-space-xs) 0 var(--ui-space-xs) var(--ui-space-3-5);
+  margin: var(--ui-space-sm) 0;
   color: var(--ui-text-tertiary);
   font-style: normal;
 }
 .msg-body table {
   border-collapse: collapse;
   width: 100%;
-  margin: 8px 0;
+  margin: var(--ui-space-sm) 0;
   font-size: calc(var(--ui-font-size-base-small) * var(--app-font-scale, 1));
 }
 .msg-body th,
 .msg-body td {
   border: 0;
   border-bottom: 1px solid var(--ui-border-subtle);
-  padding: 8px 12px 8px 0;
+  padding: var(--ui-space-sm) var(--ui-space-md) var(--ui-space-sm) 0;
   text-align: left;
   vertical-align: top;
 }
@@ -121,7 +121,7 @@
   border: none;
   border-top: 0.5px solid
     color-mix(in srgb, var(--ui-border-default) calc(var(--ui-border-alpha) * 100%), transparent);
-  margin: 14px 0;
+  margin: var(--ui-space-3-5) 0;
 }
 .msg-body a:not(:where(.exec-artifact-link, .inline-web-image-source)) {
   color: var(--ui-ink);
@@ -136,7 +136,7 @@
   max-width: 100%;
   max-height: 280px;
   border-radius: var(--ui-radius-sm);
-  margin: 8px 0;
+  margin: var(--ui-space-sm) 0;
   cursor: zoom-in;
   transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
 }
@@ -154,10 +154,10 @@
 .msg-body .code-block-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
   height: 30px;
-  padding: 0 8px 0 14px;
-  margin: 8px 0 0;
+  padding: 0 var(--ui-space-sm) 0 var(--ui-space-3-5);
+  margin: var(--ui-space-sm) 0 0;
   border: 0.5px solid color-mix(in srgb, var(--ui-border-default) 8%, transparent);
   border-bottom: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
@@ -186,27 +186,27 @@
 .code-block-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   flex: none;
 }
 /* In-progress streaming placeholders (table / code block) */
 
 .stream-code-pending {
   display: block;
-  margin: 10px 0;
-  padding: 10px 14px;
+  margin: var(--ui-space-2-5) 0;
+  padding: var(--ui-space-2-5) var(--ui-space-3-5);
   border-radius: var(--ui-radius-control);
 }
 .stream-code-pending-header {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   font-size: 0.82em;
   font-family: var(--font-mono, monospace);
   color: var(--ui-text-secondary);
 }
 .stream-code-badge {
-  padding: 1px 6px;
+  padding: 1px var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   font-weight: var(--ui-font-weight-medium);
 }
@@ -239,7 +239,8 @@
     margin-inline: 0;
     /* The transcript already ends above the in-flow composer. Only the
        settled fade needs bottom clearance, not another composer-sized reserve. */
-    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2)) 24px;
+    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2))
+      var(--ui-space-xl);
     gap: 0;
     scroll-padding-block: 24px;
     font-family: var(--font-sans);
@@ -258,7 +259,7 @@
     align-items: flex-end;
   }
   .app-shell .msg-list > .msg + .msg {
-    margin-top: 24px;
+    margin-top: var(--ui-space-xl);
   }
   .app-shell .msg-list > .msg.assistant + .msg.user {
     margin-top: 40px;
@@ -277,7 +278,7 @@
   .app-shell .msg-list .msg.user .msg-body {
     color: var(--ui-text-primary);
     max-width: 70%;
-    padding: 10px 20px;
+    padding: var(--ui-space-2-5) var(--ui-foundation-space-md);
     border: 0;
     border-radius: var(--ui-radius-bubble);
     /* The neutral bubble is a themes.css role, shared with the phone. */
@@ -322,12 +323,12 @@
     font-weight: var(--ui-font-weight-semibold);
   }
   .app-shell .msg-list .msg-body h1:not(.sc-rich *) {
-    margin: 32px 0 14px;
+    margin: var(--ui-space-xxl) 0 var(--ui-space-3-5);
     font-size: var(--ui-font-size-xxl);
     line-height: 1.33;
   }
   .app-shell .msg-list .msg-body h2:not(.sc-rich *) {
-    margin: 28px 0 12px;
+    margin: 28px 0 var(--ui-space-md);
     font-size: var(--ui-font-size-xl);
     line-height: 1.4;
   }
@@ -335,32 +336,32 @@
     .msg-list
     .msg-body
     h3:not(.sc-rich *):not(:where(.visualization-card *, .viz-state-skeleton *)) {
-    margin: 20px 0 10px;
+    margin: var(--ui-foundation-space-md) 0 var(--ui-space-2-5);
     font-size: var(--ui-font-size-lg);
     line-height: 1.4;
   }
   .app-shell .msg-list .msg-body h4:not(.sc-rich *) {
-    margin: 20px 0 6px;
+    margin: var(--ui-foundation-space-md) 0 var(--ui-space-1-5);
     font-size: var(--prose-size);
     line-height: var(--prose-line);
   }
   .app-shell .msg-list .msg-body :where(ul, ol) {
-    margin: 0 0 12px;
+    margin: 0 0 var(--ui-space-md);
     padding-inline-start: 1.625em;
   }
   .app-shell .msg-list .msg-body li {
-    margin: 0 0 8px;
+    margin: 0 0 var(--ui-space-sm);
     padding-inline-start: 0.25em;
   }
   .app-shell .msg-list .msg-body li > :where(ul, ol) {
-    margin: 4px 0 0;
+    margin: var(--ui-space-xs) 0 0;
   }
   .app-shell .msg-list .msg-body li::marker {
     color: var(--ui-text-secondary);
   }
   .app-shell .msg-list .msg-body hr {
     height: 0;
-    margin: 24px 0;
+    margin: var(--ui-space-xl) 0;
     border: 0;
     border-top: 1px solid var(--ui-border-default);
   }
@@ -389,7 +390,7 @@
     margin: 0 0 var(--msg-para-gap);
     /* A hairline rule and muted ink — no fill, so a quote reads as an
        aside in the prose rather than as a second card. */
-    padding: 2px 0 2px 16px;
+    padding: var(--ui-space-xxs) 0 var(--ui-space-xxs) var(--ui-space-lg);
     border: 0;
     border-inline-start: 2px solid var(--ui-border-strong);
     border-radius: 0;
@@ -406,7 +407,7 @@
      a 1px/4px pad keep the text flow intact; the old 2px/6px + hairline read
      as a separate box and pushed punctuation away on narrow screens. */
   .app-shell .msg-list .msg-body :not(pre) > code {
-    padding: 1px 4px;
+    padding: 1px var(--ui-space-xs);
     border-radius: var(--ui-radius-xs);
     background: var(--ui-bg-chip);
     color: var(--ui-text-primary);
@@ -441,7 +442,7 @@
     font-size: var(--ui-font-size-sm);
     font-weight: var(--ui-font-weight-medium);
     cursor: pointer;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    box-shadow: none;
     transition: background-color var(--ui-duration-fast) var(--ui-ease-out);
   }
   .app-shell
@@ -493,7 +494,7 @@
   /* ── Code blocks: one rounded card, sticky label + copy header ───────── */
   .app-shell .msg-list .msg-body .code-block-wrap {
     position: relative;
-    margin: 0 0 16px;
+    margin: 0 0 var(--ui-space-lg);
   }
   .app-shell .msg-list .msg-body .code-block-header {
     position: sticky;
@@ -501,11 +502,11 @@
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--ui-space-xs);
     min-height: var(--ui-control-desktop);
     height: auto;
     margin: 0;
-    padding: 4px 8px 4px 14px;
+    padding: var(--ui-space-xs) var(--ui-space-sm) var(--ui-space-xs) var(--ui-space-3-5);
     border: 1px solid var(--ui-border-code);
     border-bottom: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
@@ -513,7 +514,7 @@
     color: var(--ui-text-secondary);
     font-family: var(--font-sans);
     font-size: var(--ui-font-size-xxs);
-    line-height: 16px;
+    line-height: var(--ui-line-caption);
     opacity: 1;
   }
   .app-shell .msg-list .msg-body .code-block-header-lang {
@@ -528,8 +529,8 @@
     letter-spacing: normal;
   }
   .app-shell .msg-list .msg-body pre:not(.tool-inline-detail-value, .viz-code-pane) {
-    margin: 0 0 16px;
-    padding: 14px 16px;
+    margin: 0 0 var(--ui-space-lg);
+    padding: var(--ui-space-3-5) var(--ui-space-lg);
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -543,7 +544,7 @@
   }
   .app-shell .msg-list .msg-body .code-block-header + pre {
     margin-bottom: 0;
-    padding-top: 14px;
+    padding-top: var(--ui-space-3-5);
     border-top: 0;
     border-radius: 0 0 var(--ui-radius-lg) var(--ui-radius-lg);
   }
@@ -556,20 +557,20 @@
 
   /* ── Tables: unified design system contract with fallback for legacy un-wrapped tables ── */
   .app-shell .msg-list .msg-body .ds-table-wrap {
-    margin: 14px 0 16px;
+    margin: var(--ui-space-3-5) 0 var(--ui-space-lg);
   }
   .app-shell .msg-list .msg-body table:not(.ds-table):not(.intui-table) {
     width: auto;
     min-width: 50%;
     max-width: 100%;
-    margin: 0 0 16px;
+    margin: 0 0 var(--ui-space-lg);
     border: 0;
     border-collapse: collapse;
     font-size: var(--ui-font-size-sm);
     line-height: 1.5;
   }
   .app-shell .msg-list .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
-    padding: 8px 16px 8px 0;
+    padding: var(--ui-space-sm) var(--ui-space-lg) var(--ui-space-sm) 0;
     border: 0;
     border-bottom: 1px solid var(--ui-border-subtle);
     background: transparent;
@@ -768,7 +769,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 @media (max-width: 768px) {
   .app-shell .msg-list .msg.user .msg-body {
     max-width: min(78%, 560px);
-    padding: 10px 16px;
+    padding: var(--ui-space-2-5) var(--ui-space-lg);
   }
 }
 
@@ -780,7 +781,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   .app-shell .msg-body .code-block-header {
     min-height: 48px;
     height: auto;
-    padding: 2px 6px 2px 14px;
+    padding: var(--ui-space-xxs) var(--ui-space-1-5) var(--ui-space-xxs) var(--ui-space-3-5);
     margin-bottom: 0;
     background: var(--ui-bg-code-header);
     color: var(--ui-text-secondary);
@@ -810,7 +811,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
     border: 1px solid var(--ui-border-code);
     background: var(--ui-bg-code);
     color: var(--ui-text-primary);
-    padding: 14px;
+    padding: var(--ui-space-3-5);
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -865,7 +866,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   width: 100%;
   min-height: 44px;
   max-height: 202px;
-  padding: 10px 16px;
+  padding: var(--ui-space-2-5) var(--ui-space-lg);
   overflow-y: auto;
   border: none;
   border-radius: 0;
@@ -888,16 +889,16 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin: 6px 10px 10px;
+  gap: var(--ui-space-sm);
+  margin: var(--ui-space-1-5) var(--ui-space-2-5) var(--ui-space-2-5);
 }
 .app-shell .msg-edit-btn {
   min-width: 58px;
   height: var(--ui-control-sm);
-  padding: 0 14px;
+  padding: 0 var(--ui-space-3-5);
   border-radius: var(--ui-radius-pill);
   font-size: var(--ui-font-size-sm);
-  line-height: 22px;
+  line-height: var(--ui-line-compact);
   font-weight: var(--ui-font-weight-medium);
 }
 .app-shell .msg-edit-cancel {
@@ -1052,7 +1053,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   margin-block-end: 0;
 }
 .app-shell .msg-body .tool-run-prose > blockquote {
-  padding: 2px 0;
+  padding: var(--ui-space-xxs) 0;
   padding-inline-start: 1em;
   border: 0;
   border-inline-start: 2px solid var(--ui-border-strong);
@@ -1121,7 +1122,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   position: relative;
   width: 8px;
   height: 8px;
-  margin-left: 4px;
+  margin-left: var(--ui-space-xs);
   vertical-align: 1px;
   opacity: 1;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
@@ -1156,7 +1157,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 }
 .app-shell :is(.msg-body, .turn-evidence) > .stream-cursor::before {
   inset: auto;
-  top: 10px;
+  top: var(--ui-space-2-5);
   left: 0;
   width: 8px;
   height: 8px;
@@ -1307,7 +1308,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 .app-shell .msg-body .code-block-actions > button {
   display: inline-flex;
@@ -1386,10 +1387,10 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .app-shell .msg-list .msg-time-divider {
   display: flex;
   justify-content: center;
-  margin: 0 0 var(--ui-space-md, 16px);
+  margin: 0 0 var(--ui-space-md, var(--ui-space-lg));
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
-  line-height: 20px;
+  line-height: var(--ui-line-ui);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -1441,7 +1442,7 @@ html[data-mode='dark'] .app-shell .msg-body .hljs :is(.hljs-comment, .hljs-quote
 .app-shell .msg-list .msg-body :where(th, td):not(.ds-table *):not(.intui-table *) {
   min-width: 72px;
   max-width: none;
-  padding: 12px 16px 12px 0;
+  padding: var(--ui-space-md) var(--ui-space-lg) var(--ui-space-md) 0;
   border: 0;
   border-bottom: 1px solid var(--ui-border-subtle);
   background: transparent;

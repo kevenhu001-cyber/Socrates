@@ -3,6 +3,7 @@ import { t as translate } from '../../ui/legacyI18n.ts';
 import { SidebarNavRow } from '@socrates/ui/shell';
 import type { UiGlyphName, TextStyle } from '@socrates/ui/primitives';
 import { webClass } from '../rn/webHost';
+import { tooltipClass } from '../ui/Tooltip';
 import { navButtonId, type NavButtonSpec } from './sidebarNav.items';
 
 function i18n(key: string, fallback: string): string {
@@ -132,7 +133,7 @@ export function SidebarNavButton({
         onKeyDown,
       }}
       backgroundVar="--sidebar-row-bg"
-      hostStyle={webClass('sidebar-nav-btn', active && 'active')}
+      hostStyle={webClass('sidebar-nav-btn', tooltipClass('right'), active && 'active')}
       labelStyle={labelStyle}
       onPress={onClick}
     />

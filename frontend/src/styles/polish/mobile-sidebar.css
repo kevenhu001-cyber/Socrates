@@ -20,7 +20,7 @@
 
 @media (max-width: 768px) {
   .app-shell .sidebar-header-actions {
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
 }
 
@@ -116,10 +116,10 @@
   }
   .app-shell .sidebar.search-open .sidebar-search-row {
     display: grid;
-    padding-bottom: 8px;
+    padding-bottom: var(--ui-space-sm);
   }
   .app-shell .sidebar-nav {
-    padding-top: 4px;
+    padding-top: var(--ui-space-xs);
   }
   /* Mobile drawer footer keeps footer action buttons reachable. */
 
@@ -176,15 +176,15 @@
 @media (max-width: 768px) {
   .app-shell .sidebar-search-row {
     padding: 0;
-    gap: 4px;
+    gap: var(--ui-space-xs);
   }
 }
 
 @media (max-width: 768px) {
   .app-shell .sidebar .sidebar-search {
     height: 40px;
-    gap: 8px;
-    padding: 0 14px;
+    gap: var(--ui-space-sm);
+    padding: 0 var(--ui-space-3-5);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-pill);
     background: var(--ui-bg-raised);
@@ -255,7 +255,7 @@
   .app-shell .recents-header-actions {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
 }
 
@@ -278,13 +278,13 @@
 
 @media (max-width: 768px) {
   .app-shell .recents-time-label {
-    padding: 12px 10px 4px;
+    padding: var(--ui-space-md) var(--ui-space-2-5) var(--ui-space-xs);
   }
 }
 
 @media (max-width: 768px) {
   .app-shell .recents-time-label:first-child {
-    padding-top: 2px;
+    padding-top: var(--ui-space-xxs);
   }
 }
 
@@ -340,7 +340,7 @@
 
 @media (max-width: 768px) {
   .app-shell .user-row {
-    gap: 10px;
+    gap: var(--ui-space-2-5);
   }
 }
 
@@ -378,12 +378,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 36px 24px;
+    gap: var(--ui-space-md);
+    padding: 36px var(--ui-space-xl);
     text-align: center;
     color: var(--ui-text-secondary);
     font-size: var(--ui-font-size-xs);
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
   }
   .app-shell .recents-empty-text a {
     color: var(--ui-text-primary);
@@ -433,8 +433,8 @@
   .app-shell .sidebar-logo {
     display: flex;
     align-items: center;
-    padding: 0 4px;
-    gap: 8px;
+    padding: 0 var(--ui-space-xs);
+    gap: var(--ui-space-sm);
     min-width: 0;
   }
   .app-shell .sidebar-logo-img {
@@ -447,7 +447,7 @@
     color: var(--ui-text-primary);
     font-size: var(--ui-font-size-lg);
     font-weight: var(--ui-font-weight-semibold);
-    line-height: 28px;
+    line-height: var(--ui-line-prose);
     letter-spacing: -0.02em;
   }
   .app-shell .sidebar-header [data-sidebar-action] {
@@ -482,13 +482,13 @@
   }
   .app-shell .sidebar-search input {
     font-size: var(--ui-font-size-md);
-    line-height: 24px;
+    line-height: var(--ui-line-body);
   }
   .app-shell .sidebar-nav {
     display: flex;
     flex-direction: column;
     gap: var(--ui-step-25);
-    padding: 2px 0;
+    padding: var(--ui-space-xxs) 0;
     flex-shrink: 1;
     max-height: 60dvh;
     overflow: auto;
@@ -500,15 +500,15 @@
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 12px;
+    column-gap: var(--ui-space-md);
     width: 100%;
     min-height: var(--ui-control-touch);
     height: var(--ui-control-touch);
-    padding: 0 10px;
+    padding: 0 var(--ui-space-2-5);
     border-radius: var(--ui-radius-sidebar-row);
     font-size: var(--nav-label-size);
     font-weight: var(--ui-font-weight-regular);
-    line-height: 24px;
+    line-height: var(--ui-line-body);
     color: var(--ui-text-nav);
     transition:
       background-color var(--ui-duration-hover) ease,
@@ -521,7 +521,7 @@
     background: var(--ui-fill-pressed);
   }
   .app-shell .sidebar-nav .nav-label {
-    line-height: 24px;
+    line-height: var(--ui-line-body);
   }
   .app-shell .sidebar-nav .sidebar-project-nav {
     display: grid;
@@ -599,7 +599,7 @@
   .app-shell .recents-title {
     font-size: var(--ui-font-size-xs);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
     letter-spacing: 0;
     color: var(--ui-text-secondary);
   }
@@ -615,7 +615,7 @@
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
     gap: var(--ui-space-xs);
-    padding: 0 4px 0 10px;
+    padding: 0 var(--ui-space-xs) 0 var(--ui-space-2-5);
     border-radius: var(--ui-radius-sidebar-row);
     font-size: var(--ui-mobile-font-nav);
     color: var(--ui-text-nav);
@@ -631,7 +631,7 @@
   }
   .app-shell .recent-item-text {
     font-size: inherit;
-    line-height: 24px;
+    line-height: var(--ui-line-body);
     font-weight: var(--ui-font-weight-regular);
     color: var(--ui-text-nav);
   }
@@ -672,7 +672,7 @@
   }
   .app-shell .sidebar-footer {
     flex: 0 0 auto;
-    padding: 6px 0 max(8px, env(safe-area-inset-bottom, 0px));
+    padding: var(--ui-space-1-5) 0 max(8px, env(safe-area-inset-bottom, 0px));
     border-top: 0;
     gap: 0;
   }
@@ -703,7 +703,7 @@
     gap: var(--ui-space-sm);
     width: 100%;
     min-height: var(--ui-control-touch);
-    padding: 4px var(--ui-space-sm);
+    padding: var(--ui-space-xs) var(--ui-space-sm);
     border-radius: var(--ui-radius-row);
     background: transparent;
   }
@@ -720,13 +720,13 @@
   /* Reference account lockup: name 15px, plan 13px. */
   .app-shell .user-row .user-name {
     font-size: var(--ui-mobile-font-account);
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
     font-weight: var(--ui-font-weight-regular);
   }
   .app-shell .user-row .user-plan,
   .app-shell .user-row .tier-badge {
     font-size: var(--ui-mobile-font-meta);
-    line-height: 18px;
+    line-height: var(--ui-line-label);
     color: var(--ui-text-nav);
   }
   /* Bound the portaled menu independently of the drawer. */
@@ -975,7 +975,7 @@
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
-    padding: 0 8px 0 12px;
+    padding: 0 var(--ui-space-sm) 0 var(--ui-space-md);
   }
 
   .app-shell .sidebar-header {
@@ -1000,11 +1000,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--ui-control-sm);
     align-items: center;
-    margin-top: 4px;
+    margin-top: var(--ui-space-xs);
   }
 
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
-    padding-inline: 10px 0;
+    padding-inline: var(--ui-space-2-5) 0;
     color: var(--ui-text-secondary);
   }
 
@@ -1028,8 +1028,8 @@
   .app-shell .recents-header {
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
-    margin-top: 20px;
-    padding: 0 0 0 4px;
+    margin-top: var(--ui-foundation-space-md);
+    padding: 0 0 0 var(--ui-space-xs);
   }
 
   .app-shell .recents-title {
@@ -1064,14 +1064,14 @@
   .app-shell .recent-item {
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
-    padding-left: 4px;
+    padding-left: var(--ui-space-xs);
     font-size: var(--ui-font-size-md);
     background: transparent;
   }
 
   .app-shell .recent-item-text {
     font-size: inherit;
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
   }
 
   .app-shell .recent-item-meta,
@@ -1322,8 +1322,8 @@
     display: grid;
   }
 
+  /* ChatGPT's drawer shows 新聊天 as a plain row (icon + label), not a pill. */
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
-    --sidebar-row-bg: var(--ui-bg-page);
     margin-bottom: var(--ui-space-sm);
   }
 

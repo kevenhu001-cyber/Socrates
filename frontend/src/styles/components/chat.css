@@ -13,7 +13,7 @@
   position: relative;
   order: 1;
   min-height: 0;
-  padding-top: 12px;
+  padding-top: var(--ui-space-md);
   padding-bottom: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -65,7 +65,7 @@
 .msg-list::-webkit-scrollbar-thumb {
   border-radius: var(--ui-radius-xs);
   background: transparent;
-  transition: background 0.25s;
+  transition: background var(--ui-duration-drawer);
 }
 .msg-list.scrollbar-visible::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--ui-text-tertiary) 25%, transparent);
@@ -100,7 +100,7 @@
 }
 .msg {
   animation: none;
-  padding: 6px 0;
+  padding: var(--ui-space-1-5) 0;
 }
 /* Row entrances are owned by parity/transcript.css (`.app-shell .msg.user[…]`
    and `.app-shell .msg.assistant:not([data-stream-settled])`). This file used
@@ -152,7 +152,7 @@
 }
 /* Fallback geometry for standalone and shared transcript hosts. */
 .msg-list {
-  gap: 20px;
+  gap: var(--ui-foundation-space-md);
 }
 .msg.assistant .msg-body {
   max-width: 100%;
@@ -199,7 +199,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     width: 100%;
     max-width: calc(var(--ui-content-chat) + 40px);
     margin-inline: auto;
-    gap: 24px;
+    gap: var(--ui-space-xl);
     /* Header overlap is a layout-only effect; retain padding at both ends
        so the first and last message can be scrolled clear of the mask. */
     --phone-transcript-top: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
@@ -310,7 +310,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .msg.user
     .msg-body {
     max-width: min(76%, 680px);
-    padding: 10px 16px;
+    padding: var(--ui-space-2-5) var(--ui-space-lg);
     border: 0;
     border-radius: var(--ui-radius-bubble);
     background: var(--ui-bg-bubble);
@@ -341,7 +341,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
        hit boxes cannot drift apart. */
     min-height: var(--ui-control-touch);
     height: var(--ui-control-touch);
-    margin-top: 6px;
+    margin-top: var(--ui-space-1-5);
   }
 }
 
@@ -355,8 +355,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell
     .msg-list {
     max-width: none;
-    padding: calc(var(--phone-transcript-top) + 12px) var(--ui-mobile-page-gutter)
-      calc(var(--phone-transcript-bottom) + 8px);
+    padding: calc(var(--phone-transcript-top) + var(--ui-space-md)) var(--ui-mobile-page-gutter)
+      calc(var(--phone-transcript-bottom) + var(--ui-space-sm));
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell
@@ -515,16 +515,16 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
  * Toolbar ownership has moved out of legacy, restore, parity and polish. */
 .msg-toolbar {
   display: flex;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   align-items: center;
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
   opacity: 0;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
   min-height: var(--ui-control-sm);
 }
 .msg.assistant .msg-toolbar {
   justify-content: flex-start;
-  margin-left: 2px;
+  margin-left: var(--ui-space-xxs);
   width: fit-content;
 }
 .msg.user .msg-toolbar {
@@ -552,75 +552,9 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    already covers keyboard users who tab into it. */
 /* The button box itself is the shadcn primitive's (src/react/message-list/
  * ToolButton.tsx): 32px square, --ui-radius-md, ghost hover — all from
- * --ui-* tokens. What stays here is the affordance layer: the ::after
- * tooltip, the state skins, the light-theme tint and the glyph rung. */
-.msg-toolbar-btn::after {
-  content: attr(aria-label);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%) translateY(3px);
-  background: var(--ui-bg-overlay);
-  color: var(--ui-text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: var(--ui-tooltip-line-height);
-  padding: var(--ui-tooltip-padding);
-  border-radius: var(--ui-tooltip-radius);
-  border: 1px solid var(--ui-border-subtle);
-  box-shadow: var(--ui-shadow-popover);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--ui-duration-exit) var(--ui-ease-out),
-    transform var(--ui-duration-exit) var(--ui-ease-out),
-    visibility 0s linear var(--ui-duration-exit);
-  z-index: var(--ui-z-menu);
-}
-/* Hover waits for intent, keyboard focus does not. Keep the pseudo-element
-   painted during dismissal so a short pointer reversal continues naturally. */
-@media (hover: hover) and (pointer: fine) {
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover::after {
-    --ui-tooltip-show-delay: var(--ui-tooltip-delay);
-  }
-}
-.msg-toolbar-btn:not(
-    :disabled,
-    [aria-disabled='true'],
-    [aria-expanded='true']
-  ):focus-visible::after {
-  --ui-tooltip-show-delay: 0s;
-}
-.msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
-    :focus-visible,
-    :hover
-  )::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-  transition:
-    opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-    transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-    visibility 0s linear var(--ui-tooltip-show-delay, 0s);
-}
-@media (hover: none), (pointer: coarse) {
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover:not(
-      :focus-visible
-    )::after {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
-  }
-}
-/* A tooltip must never linger above its own menu or a now-disabled action. */
-.msg-toolbar-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
-  opacity: 0;
-  visibility: hidden;
-  transition: none;
-}
+ * --ui-* tokens. The ::after tooltip is the shared .ui-tooltip
+ * (components/tooltip.css). What stays here is the affordance layer: the
+ * state skins, the light-theme tint and the glyph rung. */
 .msg-toolbar-btn.active {
   color: var(--ui-text-primary);
   background: var(--ui-bg-hover);
@@ -631,7 +565,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .msg-toolbar-btn.is-speaking {
   color: var(--ui-on-accent);
   background: var(--ui-accent-strong);
-  animation: readAloudPulse 1.4s ease-in-out infinite;
+  animation: readAloudPulse var(--ui-duration-breathe) ease-in-out infinite;
 }
 .msg-toolbar-btn.is-speaking:hover {
   background: var(--ui-accent-strong);
@@ -755,12 +689,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .msg-toolbar,
-  .msg-toolbar-btn::after,
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
-      :focus-visible,
-      :hover
-    )::after {
+  .msg-toolbar {
     transition: none;
   }
   .app-shell .msg-toolbar-btn.is-copied svg,
@@ -870,11 +799,11 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 0;
-  margin: 8px 0;
+  padding: var(--ui-space-xs) 0;
+  margin: var(--ui-space-sm) 0;
 }
 .msg-body .katex-display:not(:where(.sc-rich *, .intui *, .intui-openui *, .visualization-card *)) {
-  padding: 6px 0;
+  padding: var(--ui-space-1-5) 0;
   margin: var(--ui-space-md) 0;
 }
 .katex-display:focus-visible {
@@ -950,7 +879,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     var(--ui-fill) 100%
   );
   background-size: 200% 100%;
-  animation: mathPendingShimmer 1.6s ease-in-out infinite;
+  animation: mathPendingShimmer var(--ui-duration-pulse-slow) ease-in-out infinite;
 }
 .math-stream-placeholder[data-math-pending='inline'] {
   display: inline-block;
@@ -1039,14 +968,14 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .file-card-content {
   flex: 1;
   min-width: 0;
-  padding: 10px 0;
+  padding: var(--ui-space-2-5) 0;
   user-select: none;
 }
 
 .file-card-caption {
   overflow: hidden;
   font-size: var(--ui-font-size-sm);
-  line-height: 22px;
+  line-height: var(--ui-line-compact);
   font-weight: var(--ui-font-weight-medium);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1056,7 +985,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .file-card-subcaption {
   overflow: hidden;
   font-size: var(--ui-font-size-xs);
-  line-height: 18px;
+  line-height: var(--ui-line-label);
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--ui-text-secondary);
@@ -1065,8 +994,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 
 .file-card-remove {
   position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 4px;
+  inset-block-start: var(--ui-space-xs);
+  inset-inline-end: var(--ui-space-xs);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1095,7 +1024,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   border-radius: var(--ui-radius-pill);
   border: 2px solid var(--ui-border-subtle);
   border-top-color: var(--ui-text-tertiary);
-  animation: fileCardSpin 0.8s linear infinite;
+  animation: fileCardSpin var(--ui-duration-slow) linear infinite;
 }
 
 @keyframes fileCardSpin {
@@ -1128,8 +1057,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   --message-file-image-size: 120px;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: var(--ui-space-2-5);
+  margin-bottom: var(--ui-space-sm);
   width: 100%;
 }
 
@@ -1240,8 +1169,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 .link-previews {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 10px;
+  gap: var(--ui-space-1-5);
+  margin-top: var(--ui-space-2-5);
   align-items: flex-end;
   max-width: 100%;
 }
@@ -1256,8 +1185,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   max-width: 520px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 12px;
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-sm) var(--ui-space-md);
   border-radius: var(--ui-radius-row);
   border: 0.5px solid var(--ui-border-subtle);
   background: var(--ui-bg-control);
@@ -1274,7 +1203,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   font-size: var(--ui-font-size-xxs);
   color: var(--ui-text-secondary);
 }
@@ -1310,7 +1239,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   font-size: var(--ui-font-size-xxs);
   color: var(--ui-text-secondary);
   line-height: 1.5;
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
   max-height: 3.6em;
   overflow: hidden;
   display: -webkit-box;
@@ -1322,7 +1251,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 /* Compact fallback transcript sizing for standalone/read-only hosts. */
 @media (max-width: 480px) {
   .msg-body {
-    padding: 10px 12px;
+    padding: var(--ui-space-2-5) var(--ui-space-md);
     font-size: var(--ui-font-size-xs);
   }
   .msg.user .msg-body {
@@ -1331,7 +1260,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 }
 @media (min-width: 1200px) {
   .msg-body {
-    padding: 14px 20px;
+    padding: var(--ui-space-3-5) var(--ui-foundation-space-md);
   }
   .msg.user .msg-body {
     font-size: var(--ui-font-size-sm);

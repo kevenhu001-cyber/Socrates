@@ -96,14 +96,14 @@ body.sidebar-resizing {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 8px 12px;
+  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-md);
   flex-shrink: 0;
 }
 .sidebar-logo {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
+  gap: var(--ui-space-1-5);
+  padding: 3px var(--ui-space-sm);
   font-size: calc(var(--ui-font-size-md-raw) * var(--sidebar-font-scale));
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -122,13 +122,13 @@ body.sidebar-resizing {
 .sidebar-search-row {
   display: grid;
   grid-template-rows: 1fr;
-  padding: 2px 8px 6px;
+  padding: var(--ui-space-xxs) var(--ui-space-sm) var(--ui-space-1-5);
   flex-shrink: 0;
 }
 .sidebar-search-row-inner {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   min-height: 0;
   min-width: 0;
   overflow: clip;
@@ -141,7 +141,7 @@ body.sidebar-resizing {
   align-items: center;
   gap: 7px;
   height: var(--ui-control-sm);
-  padding: 0 10px;
+  padding: 0 var(--ui-space-2-5);
   transition:
     border-color var(--ui-duration-hover) var(--ui-ease-out),
     background var(--ui-duration-hover) var(--ui-ease-out);
@@ -174,7 +174,7 @@ body.sidebar-resizing {
 .recents-panel {
   flex: 1;
   overflow-y: auto;
-  padding: 0 8px;
+  padding: 0 var(--ui-space-sm);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -184,7 +184,7 @@ body.sidebar-resizing {
   display: none;
 }
 .recents-header {
-  padding: 8px 12px 6px;
+  padding: var(--ui-space-sm) var(--ui-space-md) var(--ui-space-1-5);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -193,13 +193,13 @@ body.sidebar-resizing {
 /* UI-align: time-bucket headers inside the session list (Today /
    Yesterday / Previous 7 days…), mirroring open-webui's grouping. */
 .recents-time-label {
-  padding: 12px 8px 4px;
+  padding: var(--ui-space-md) var(--ui-space-sm) var(--ui-space-xs);
   letter-spacing: 0.03em;
   -webkit-user-select: none;
   user-select: none;
 }
 .recents-time-label:first-child {
-  padding-top: 4px;
+  padding-top: var(--ui-space-xs);
 }
 
 .recent-item-text {
@@ -212,10 +212,10 @@ body.sidebar-resizing {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
 }
 .recent-tag-pill {
-  padding: 1px 6px;
+  padding: 1px var(--ui-space-1-5);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-control);
   color: var(--ui-text-tertiary);
@@ -232,7 +232,7 @@ body.sidebar-resizing {
 .recent-item-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   opacity: 0;
   transition: opacity var(--ui-duration-hover) var(--ui-ease-out);
   flex-shrink: 0;
@@ -256,8 +256,8 @@ body.sidebar-resizing {
   justify-content: center;
   padding: 0;
   transition:
-    background-color 0.18s var(--ease-out),
-    color 0.18s var(--ease-out);
+    background-color var(--ui-duration-crossfade) var(--ease-out),
+    color var(--ui-duration-crossfade) var(--ease-out);
 }
 .recent-item-tag-btn:hover {
   background: var(--ui-bg-control);
@@ -281,8 +281,8 @@ body.sidebar-resizing {
   justify-content: center;
   padding: 0;
   transition:
-    background-color 0.18s var(--ease-out),
-    color 0.18s var(--ease-out);
+    background-color var(--ui-duration-crossfade) var(--ease-out),
+    color var(--ui-duration-crossfade) var(--ease-out);
   flex-shrink: 0;
 }
 .recent-item-archive:hover {
@@ -302,7 +302,7 @@ body.sidebar-resizing {
 .recent-item-title-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   min-width: 0;
 }
 .recent-item-pin-icon {
@@ -317,7 +317,7 @@ body.sidebar-resizing {
 /* Custom label badge in recent item. */
 .recent-item-label {
   font-size: calc(var(--ui-font-size-micro) * var(--sidebar-font-scale));
-  padding: 1px 6px;
+  padding: 1px var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   background: color-mix(in srgb, var(--ui-bg-hover) 25%, transparent);
   color: var(--ui-text-secondary);
@@ -341,14 +341,14 @@ body.sidebar-resizing {
 .recent-item {
   display: flex;
   align-items: center;
-  padding: 8px 12px;
+  padding: var(--ui-space-sm) var(--ui-space-md);
   border-radius: var(--ui-radius-row);
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--sidebar-font-scale));
   transition:
-    background 0.18s var(--ease-out),
-    color 0.18s var(--ease-out);
+    background var(--ui-duration-crossfade) var(--ease-out),
+    color var(--ui-duration-crossfade) var(--ease-out);
   cursor: pointer;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   position: relative;
   -webkit-touch-callout: none;
   contain: layout style;
@@ -375,7 +375,7 @@ body.sidebar-resizing {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 .recent-item-text {
   overflow: hidden;
@@ -387,7 +387,7 @@ body.sidebar-resizing {
   font-size: calc(var(--ui-font-size-caption) * var(--sidebar-font-scale));
   color: var(--ui-text-tertiary);
   display: flex;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   align-items: center;
 }
 .recent-item-meta .dot {
@@ -411,7 +411,7 @@ body.sidebar-resizing {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  margin-right: 6px;
+  margin-right: var(--ui-space-1-5);
   flex-shrink: 0;
   background: var(--ui-text-secondary);
   display: inline-block;
@@ -423,22 +423,13 @@ body.sidebar-resizing {
 }
 
 .recent-mode-badge.mode-tutor {
-  background: hsl(0 0% 40%);
+  background: var(--ui-mode-badge-tutor);
 }
 .recent-mode-badge.mode-chat {
-  background: hsl(0 0% 20%);
+  background: var(--ui-mode-badge-chat);
 }
 .recent-mode-badge.mode-exam {
-  background: hsl(0 0% 55%);
-}
-[data-theme='socrates'][data-mode='dark'] .recent-mode-badge.mode-tutor {
-  background: hsl(0 0% 72%);
-}
-[data-theme='socrates'][data-mode='dark'] .recent-mode-badge.mode-chat {
-  background: hsl(0 0% 88%);
-}
-[data-theme='socrates'][data-mode='dark'] .recent-mode-badge.mode-exam {
-  background: hsl(0 0% 60%);
+  background: var(--ui-mode-badge-exam);
 }
 .recent-item-del {
   width: 20px;
@@ -450,9 +441,9 @@ body.sidebar-resizing {
   color: var(--ui-text-tertiary);
   opacity: 0;
   transition:
-    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-    background 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    opacity var(--ui-duration-crossfade) var(--ui-ease-in-out),
+    background var(--ui-duration-crossfade) var(--ui-ease-in-out),
+    color var(--ui-duration-crossfade) var(--ui-ease-in-out);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -483,15 +474,15 @@ body.sidebar-resizing {
   text-align: center;
   color: var(--ui-text-tertiary);
   font-size: calc(var(--ui-font-size-label) * var(--sidebar-font-scale));
-  padding: 32px 12px;
+  padding: var(--ui-space-xxl) var(--ui-space-md);
   line-height: 1.6;
 }
 
 .sidebar-footer {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-1-5) var(--ui-space-sm);
   flex-shrink: 0;
   border-top: 0.5px solid color-mix(in srgb, var(--ui-border-default) 10%, transparent);
 }
@@ -505,7 +496,7 @@ body.sidebar-resizing {
 .sidebar-footer-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   flex-shrink: 0;
   position: relative;
 }
@@ -513,12 +504,12 @@ body.sidebar-resizing {
 .user-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
+  gap: var(--ui-space-2-5);
+  padding: var(--ui-space-sm);
   border-radius: var(--ui-radius-row);
   transition:
-    background 0.18s var(--ease-out),
-    transform 0.14s var(--ease-out);
+    background var(--ui-duration-crossfade) var(--ease-out),
+    transform var(--ui-duration-panel) var(--ease-out);
   cursor: pointer;
   position: relative;
 }
@@ -544,13 +535,13 @@ body.sidebar-resizing {
   color: var(--ui-text-tertiary);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--ui-space-xs);
 }
 .tier-badge {
   font-weight: var(--ui-font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 1px 6px;
+  padding: 1px var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
 }
 
@@ -702,7 +693,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   .app-shell .sidebar-header .sidebar-header-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
   .app-shell .sidebar-search-btn {
     display: none;
@@ -736,11 +727,11 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
      divider between two lists rather than a full-bleed rule. */
   .app-shell .sidebar .sidebar-nav-sep {
     flex: 0 0 auto;
-    margin: 4px 10px 8px;
+    margin: var(--ui-space-xs) var(--ui-space-2-5) var(--ui-space-sm);
     border: 0;
   }
   .app-shell .sidebar.collapsed .sidebar-nav-sep {
-    margin-inline: 8px;
+    margin-inline: var(--ui-space-sm);
   }
   /* The primary destinations are shadcn buttons now: react/sidebar/
      SidebarNavButton.tsx owns their look through --ui-* utilities (see
@@ -762,7 +753,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     /* The baseline's 6/10 padding. The scale has no 10px step either, so the
        inline half is literal; the vertical half is the scale's 4px step
        doubled to the baseline's 6px. */
-    padding: 6px 10px;
+    padding: var(--ui-space-1-5) var(--ui-space-2-5);
     border: 0;
     border-radius: var(--ui-radius-row);
     background: transparent;
@@ -804,13 +795,13 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   .app-shell .sidebar .sidebar-search-row {
     display: grid;
     grid-template-rows: var(--sidebar-search-rows, 1fr);
-    margin: 0 6px;
+    margin: 0 var(--ui-space-1-5);
     padding: 0;
   }
   .app-shell .sidebar .sidebar-search-row-inner {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
     min-height: 0;
     min-width: 0;
     overflow: clip;
@@ -823,7 +814,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     box-sizing: border-box;
     min-width: 0;
     height: var(--sidebar-row);
-    padding: 0 10px;
+    padding: 0 var(--ui-space-2-5);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-pill);
     background: transparent;
@@ -943,7 +934,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
     margin: 0;
     opacity: 0;
   }
@@ -988,7 +979,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: 4px;
+    gap: var(--ui-space-xs);
     box-sizing: border-box;
     margin: 0;
   }
@@ -997,7 +988,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 8px;
+    gap: var(--ui-space-sm);
     min-width: 0;
     padding: 0;
     border-radius: var(--ui-radius-row);
@@ -1093,7 +1084,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
      so a `display: none` written at this level never won and the wordmark sat
      clipped in the 52px rail. */
   .app-shell .sidebar.collapsed .sidebar-nav {
-    padding: 0 8px;
+    padding: 0 var(--ui-space-sm);
     align-items: center;
   }
   .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn {
@@ -1121,73 +1112,18 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* Rail tooltip — each icon button surfaces its label on hover/focus.
-     Pulls text from `aria-label`, which the shared RN row always writes
-     (localized) for the accessibility tree. Reading the same attribute
-     keeps the visual tooltip and the screen-reader name in sync; the
-     older `attr(title)` lookup rendered an empty bubble because the RN
-     row does not emit a `title`. */
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after {
+  /* Rail tooltip — the shared .ui-tooltip (components/tooltip.css), placed
+     right of each icon button. It reads `aria-label`, which the shared RN
+     row always writes (localized), so the visual tooltip and the
+     screen-reader name stay in sync. Only the collapsed desktop rail shows
+     it; the open sidebar and the phone drawer print the label in the row. */
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn.ui-tooltip::after {
     content: attr(aria-label);
-    position: absolute;
-    left: calc(100% + 10px);
-    top: 50%;
-    transform: translate(-4px, -50%);
-    background: var(--ui-bg-overlay);
-    color: var(--ui-text-primary);
-    padding: var(--ui-tooltip-padding);
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-tooltip-radius);
-    font-size: var(--ui-font-size-xxs);
-    font-weight: var(--ui-font-weight-medium);
-    line-height: var(--ui-tooltip-line-height);
-    white-space: nowrap;
-    box-shadow: var(--ui-shadow-popover);
-    pointer-events: none;
-    z-index: var(--ui-z-popover);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity var(--ui-duration-exit) var(--ui-ease-out),
-      transform var(--ui-duration-exit) var(--ui-ease-out),
-      visibility 0s linear var(--ui-duration-exit);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after {
-      --ui-tooltip-show-delay: var(--ui-tooltip-delay);
-    }
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
-    --ui-tooltip-show-delay: 0s;
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(0, -50%);
-    transition:
-      opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-      transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-      visibility 0s linear var(--ui-tooltip-show-delay, 0s);
-  }
-  @media (hover: none), (pointer: coarse) {
-    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover:not(:focus-visible)::after {
-      opacity: 0;
-      visibility: hidden;
-      transition: none;
-    }
-  }
-  .app-shell
-    .sidebar.collapsed
-    .sidebar-nav
-    .sidebar-nav-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
   }
   .app-shell .sidebar.collapsed .sidebar-footer {
     justify-content: center;
     margin-top: auto;
-    padding: 8px 0;
+    padding: var(--ui-space-sm) 0;
   }
   .app-shell .sidebar.collapsed .user-row {
     flex: 0 0 auto;
@@ -1204,10 +1140,6 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   (min-width: 769px) and (forced-colors: active) {
   .app-shell .sidebar,
   .app-shell .sidebar ~ .main {
-    transition: none;
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after,
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
     transition: none;
   }
 }
@@ -1300,7 +1232,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   min-width: 0;
   color: var(--ui-text-muted);
   font-size: var(--ui-font-size-xxs);
-  line-height: 16px;
+  line-height: var(--ui-line-caption);
 }
 .app-shell .user-row .tier-badge {
   display: inline-block;
@@ -1311,7 +1243,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   color: var(--ui-text-muted);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-regular);
-  line-height: 16px;
+  line-height: var(--ui-line-caption);
   letter-spacing: 0;
   text-overflow: ellipsis;
   text-transform: none;
@@ -1334,12 +1266,12 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   background: var(--ui-bg-control);
   color: var(--ui-text-primary);
   font: inherit;
-  padding: 4px;
+  padding: var(--ui-space-xs);
 }
 
 .app-shell .sidebar.collapsed .user-row .sidebar-account-trigger {
   justify-content: center;
-  padding: 4px;
+  padding: var(--ui-space-xs);
 }
 
 /* The shell reserves one detail column; renderers cannot resize the main pane. */
@@ -1476,6 +1408,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 .app-shell .sidebar-nav .sidebar-nav-btn {
   align-content: center;
 }
+/* The rail tooltip (.ui-tooltip) is off wherever the row prints its own
+   label; the collapsed desktop rail turns it back on (min-width: 769px). */
+.app-shell .sidebar-nav .sidebar-nav-btn.ui-tooltip::after {
+  content: none;
+}
 
 /* Desktop nav row: the shared shell row keeps the 36px density, 10px corner
    and 6px glyph-to-label gap the shadcn button recipe used before the DOM
@@ -1486,11 +1423,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 6px;
+    gap: var(--ui-space-1-5);
     width: 100%;
     height: var(--ui-control-desktop);
     min-height: var(--ui-control-desktop);
-    padding: 6px 10px;
+    padding: var(--ui-space-1-5) var(--ui-space-2-5);
     text-align: start;
     white-space: nowrap;
     cursor: pointer;
@@ -1506,15 +1443,15 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 @media (min-width: 769px) {
   .app-shell .sidebar-header {
     height: 52px;
-    padding: 0 8px 0 10px;
+    padding: 0 var(--ui-space-sm) 0 var(--ui-space-2-5);
   }
   .app-shell .sidebar-header .sidebar-logo {
-    gap: 8px;
+    gap: var(--ui-space-sm);
     height: 36px;
-    padding: 0 6px;
+    padding: 0 var(--ui-space-1-5);
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-semibold);
-    line-height: 20px;
+    line-height: var(--ui-line-ui);
     letter-spacing: -0.01em;
   }
   .app-shell .sidebar-header .sidebar-logo-img {
@@ -1542,7 +1479,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 
   .app-shell .sidebar-nav {
     gap: 1px;
-    padding: 2px 8px 8px;
+    padding: var(--ui-space-xxs) var(--ui-space-sm) var(--ui-space-sm);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn {
     border-radius: var(--ui-radius-sidebar-row);
@@ -1570,11 +1507,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
 
   .app-shell .sidebar .sidebar-search-row {
-    margin-inline: 8px;
+    margin-inline: var(--ui-space-sm);
   }
   .app-shell .sidebar .sidebar-search {
-    gap: 8px;
-    padding-inline: 8px;
+    gap: var(--ui-space-sm);
+    padding-inline: var(--ui-space-sm);
     /* Geist input: the system radius, the default hairline and the raised
        surface. The field used to be a transparent nav row that only gained
        a fill on hover, which made it hard to read as a text field at rest. */
@@ -1583,10 +1520,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     color: var(--ui-text-primary);
     box-shadow: none;
     transition:
-      background-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      border-color var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1),
-      box-shadow var(--ui-duration-hover) cubic-bezier(0.16, 1, 0.3, 1);
+      background-color var(--ui-duration-hover) var(--ui-ease-out),
+      color var(--ui-duration-hover) var(--ui-ease-out),
+      border-color var(--ui-duration-hover) var(--ui-ease-out),
+      box-shadow var(--ui-duration-hover) var(--ui-ease-out);
   }
   .app-shell .sidebar .sidebar-search:hover {
     border-color: var(--ui-border-default);
@@ -1628,7 +1565,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
 
   .app-shell .recents-panel-main {
-    padding: 0 8px 6px;
+    padding: 0 var(--ui-space-sm) var(--ui-space-1-5);
     scrollbar-width: thin;
   }
   .app-shell .sidebar .recents-header {
@@ -1645,15 +1582,15 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
        and the rail keeps its two reading levels. */
     font-size: var(--ui-font-size-xxs);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 16px;
+    line-height: var(--ui-line-caption);
     letter-spacing: 0;
     text-transform: none;
   }
   .app-shell .sidebar .recents-empty {
-    padding: 10px;
+    padding: var(--ui-space-2-5);
     color: var(--ui-text-tertiary);
     font-size: var(--ui-font-size-xs);
-    line-height: 18px;
+    line-height: var(--ui-line-label);
     text-align: start;
     text-wrap: pretty;
   }
@@ -1663,11 +1600,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     text-underline-offset: 2px;
   }
   .app-shell .sidebar .recents-time-label {
-    padding: 14px 10px 4px;
+    padding: var(--ui-space-3-5) var(--ui-space-2-5) var(--ui-space-xs);
     color: var(--ui-text-muted);
     font-size: var(--ui-font-size-xxs);
     font-weight: var(--ui-font-weight-medium);
-    line-height: 16px;
+    line-height: var(--ui-line-caption);
     letter-spacing: 0;
   }
   /* Mode is still available in the row data/menu; the dot was visual noise
@@ -1677,7 +1614,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar .recent-item {
     gap: 0;
-    padding-inline: 10px;
+    padding-inline: var(--ui-space-2-5);
     color: var(--ui-text-primary);
     transition:
       background-color var(--ui-duration-hover) var(--ui-ease-apple, ease),
@@ -1701,7 +1638,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     color: var(--ui-text-primary);
   }
   .app-shell .sidebar .recent-item-actions {
-    margin-inline-start: 4px;
+    margin-inline-start: var(--ui-space-xs);
     transition: opacity var(--ui-duration-hover) ease;
   }
   .app-shell .sidebar .recent-item-overflow {
@@ -1730,7 +1667,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
        it while that happens. */
     box-sizing: border-box;
     min-height: 56px;
-    padding: 6px 8px 8px;
+    padding: var(--ui-space-1-5) var(--ui-space-sm) var(--ui-space-sm);
     border-top: 1px solid var(--ui-border-subtle);
   }
   .app-shell .user-row:hover {
@@ -1740,7 +1677,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     gap: 0;
   }
   .app-shell .sidebar-account-trigger {
-    gap: 8px;
+    gap: var(--ui-space-sm);
     min-height: 40px;
     padding: 0 var(--ui-space-sm);
     justify-content: flex-start;
@@ -1762,7 +1699,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     height: 28px;
   }
   .app-shell .user-row .user-name {
-    line-height: 16px;
+    line-height: var(--ui-line-caption);
   }
   .app-shell .user-row .sidebar-account-chevron {
     width: var(--ui-icon-signifier);
@@ -1770,17 +1707,17 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .user-row .user-plan {
     font-size: var(--ui-font-size-xxs);
-    line-height: 14px;
+    line-height: var(--ui-line-micro);
   }
   .app-shell .user-row .tier-badge {
-    line-height: 14px;
+    line-height: var(--ui-line-micro);
   }
 
   /* Match the compact rail: account menus should feel like menus, not modal
      cards. Keep the shared menu lifecycle and accessibility. */
   .app-shell .sidebar-account-menu {
     width: 236px;
-    padding: 6px;
+    padding: var(--ui-space-1-5);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-popover);
     background: var(--ui-bg-surface);
@@ -1788,8 +1725,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   }
   .app-shell .sidebar-account-menu :is(button, a) {
     min-height: var(--ui-control-desktop);
-    gap: 8px;
-    padding: 0 8px;
+    gap: var(--ui-space-sm);
+    padding: 0 var(--ui-space-sm);
     border-radius: var(--ui-radius-row);
     font-size: var(--ui-text-ui);
     transition:
@@ -1806,21 +1743,21 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     flex-basis: var(--ui-icon-affordance);
   }
   .app-shell .sidebar-account-menu hr {
-    margin: 5px 6px;
+    margin: 5px var(--ui-space-1-5);
     border-top-color: var(--ui-border-subtle);
   }
 
   .app-shell .sidebar.collapsed .sidebar-header {
-    padding: 8px 8px 6px;
+    padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-1-5);
   }
   .app-shell .sidebar.collapsed .sidebar-nav {
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
   .app-shell .sidebar.collapsed .sidebar-nav-sep {
-    margin-block: 4px;
+    margin-block: var(--ui-space-xs);
   }
   .app-shell .sidebar.collapsed .sidebar-footer {
-    padding-block: 8px;
+    padding-block: var(--ui-space-sm);
   }
 }
 
@@ -1829,9 +1766,9 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   display: inline-block;
   min-width: 16px;
   height: 16px;
-  line-height: 14px;
-  padding: 0 4px;
-  margin-left: 4px;
+  line-height: var(--ui-line-micro);
+  padding: 0 var(--ui-space-xs);
+  margin-left: var(--ui-space-xs);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-ink);
   color: var(--ui-on-ink);
@@ -1840,8 +1777,8 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   text-align: center;
   vertical-align: middle;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--ui-duration-fast),
+    color var(--ui-duration-fast);
 }
 .tab-badge:empty {
   display: none;
@@ -1865,9 +1802,9 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
    list scrolls beneath them. */
 .app-shell .sidebar .recents-top {
   flex: 0 0 auto;
-  padding: 0 8px;
+  padding: 0 var(--ui-space-sm);
 }
 .app-shell .sidebar .recents-top .sidebar-search-row {
   margin-inline: 0;
-  padding: 0 0 6px;
+  padding: 0 0 var(--ui-space-1-5);
 }

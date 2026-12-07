@@ -11,7 +11,7 @@
   max-height: 320px;
   overflow-y: auto;
   font-family: var(--font-sans);
-  padding: 16px 20px 12px;
+  padding: var(--ui-space-lg) var(--ui-foundation-space-md) var(--ui-space-md);
 }
 #topicInput::placeholder {
   color: var(--ui-text-secondary);
@@ -213,7 +213,7 @@
   font-family: var(--font-sans);
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-regular);
-  line-height: 26px;
+  line-height: var(--ui-line-relaxed);
   text-align: left;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
@@ -263,13 +263,13 @@
 }
 .app-shell .composer-shell .rich-composer-editor blockquote {
   margin: 0.35em 0;
-  padding-left: 10px;
+  padding-left: var(--ui-space-2-5);
   border-left: 2px solid var(--ui-border-subtle);
   color: var(--ui-text-secondary);
 }
 .app-shell .composer-shell .rich-composer-editor pre {
   margin: 0.4em 0;
-  padding: 8px 10px;
+  padding: var(--ui-space-sm) var(--ui-space-2-5);
   border-radius: var(--ui-radius-control, 8px);
   background: var(--ui-bg-raised);
   font: var(--ui-font-weight-regular) 0.86em/1.5 var(--font-mono);
@@ -424,7 +424,7 @@
   }
   .app-shell .composer-shell [data-composer-slot='body'] {
     grid-area: editor;
-    padding: 2px var(--ui-step-75);
+    padding: var(--ui-space-xxs) var(--ui-step-75);
   }
   .app-shell .composer-shell [data-composer-slot='inline'] > [data-composer-control='tools'] {
     grid-area: tools;

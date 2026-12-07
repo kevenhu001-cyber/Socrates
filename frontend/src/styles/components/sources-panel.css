@@ -53,7 +53,7 @@
   place-items: center;
   min-width: 20px;
   height: 20px;
-  padding-inline: 6px;
+  padding-inline: var(--ui-space-1-5);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-panel);
   color: var(--ui-text-tertiary);
@@ -192,7 +192,7 @@
 }
 
 .source-card-snippet {
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-relaxed);
@@ -205,7 +205,7 @@
 
 .source-card-arrow {
   flex: 0 0 auto;
-  margin-top: 6px;
+  margin-top: var(--ui-space-1-5);
   color: var(--ui-text-tertiary);
   opacity: 0.65;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);

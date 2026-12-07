@@ -74,9 +74,10 @@ test('capture light mode sidebar screenshots', async ({ page }) => {
   });
   console.log('DESKTOP LIGHT STYLES:', JSON.stringify(styles, null, 2));
 
-  // Assert desktop light styles
-  expect(styles.navTextColor).toBe('rgb(0, 0, 0)');
-  expect(styles.recentTextColor).toBe('rgb(0, 0, 0)');
+  // Assert desktop light styles. Light --ui-text-primary is ChatGPT's measured
+  // body text rgb(13, 13, 13) (#0d0d0d, DESIGN.md §3), not pure black.
+  expect(styles.navTextColor).toBe('rgb(13, 13, 13)');
+  expect(styles.recentTextColor).toBe('rgb(13, 13, 13)');
 
   await page.screenshot({ path: 'test-results/sidebar-desktop-light.png' });
 
@@ -104,8 +105,8 @@ test('capture light mode sidebar screenshots', async ({ page }) => {
 
   // Assert mobile light styles
   // Desktop and phone share the same primary monochrome ink.
-  expect(mobileStyles.navTextColor).toBe('rgb(0, 0, 0)');
-  expect(mobileStyles.recentTextColor).toBe('rgb(0, 0, 0)');
+  expect(mobileStyles.navTextColor).toBe('rgb(13, 13, 13)');
+  expect(mobileStyles.recentTextColor).toBe('rgb(13, 13, 13)');
 
   await page.screenshot({ path: 'test-results/sidebar-mobile-light.png' });
 });

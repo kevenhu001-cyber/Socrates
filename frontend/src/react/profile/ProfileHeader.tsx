@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import type { ProfileUserSnapshot } from './types';
+import { Avatar } from '../ui/page/Avatar';
 
 export function ProfileHeader({
   user,
@@ -50,9 +51,7 @@ export function ProfileHeader({
   return (
     <div className="profile-header">
       <div className="profile-identity">
-        <span className="profile-avatar" aria-hidden="true">
-          {user.initials}
-        </span>
+        <Avatar className="profile-avatar" tone="neutral" initials={user.initials} />
         <div className="profile-identity-copy">
           <strong>{user.displayName || suggestedName}</strong>
           <span id="profileEmail">{user.email}</span>

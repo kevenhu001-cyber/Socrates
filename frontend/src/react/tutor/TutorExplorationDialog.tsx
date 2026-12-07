@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { FoundationDialog } from '../dialog/FoundationDialog';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { Label } from '../ui/v3/form';
@@ -7,29 +8,41 @@ export interface TutorExplorationDialogProps {
   isZh: boolean;
   onSkip: () => void;
   onStart: (count: string) => void;
+  /** Esc or a click on the scrim: the learner declined to choose. */
+  onDismiss: () => void;
 }
 
-export function TutorExplorationDialog({ isZh, onSkip, onStart }: TutorExplorationDialogProps) {
+/** The modal frame (scrim, focus trap, Esc, outside click, shell inertness)
+ * is the shared FoundationDialog; this component only owns the content. The
+ * scrim keeps the `#tutorExplorationDialog` id the tutor flow and specs use. */
+export function TutorExplorationDialog({
+  isZh,
+  onSkip,
+  onStart,
+  onDismiss,
+}: TutorExplorationDialogProps) {
   const countRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    countRef.current?.focus();
-    countRef.current?.select();
-  }, []);
+  const title = isZh ? '先厘清你的知识边界吗？' : 'Explore your knowledge boundary first?';
 
   return (
-    <section
+    <FoundationDialog
+      id="tutorExplorationDialog"
+      open
+      onOpenChange={(open) => {
+        if (!open) onDismiss();
+      }}
+      overlayClassName="tutor-explore-overlay"
       className="tutor-explore-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tutorExploreTitle"
+      aria-label={title}
+      initialFocus={() => {
+        countRef.current?.select();
+        return countRef.current;
+      }}
     >
       <div className="tutor-explore-kicker">
         {isZh ? '可选的学习起点' : 'Optional starting point'}
       </div>
-      <h2 id="tutorExploreTitle">
-        {isZh ? '先厘清你的知识边界吗？' : 'Explore your knowledge boundary first?'}
-      </h2>
+      <h2 id="tutorExploreTitle">{title}</h2>
       <p>
         {isZh
           ? '回答几道选择题可以帮助导师调整起点。你也可以跳过，直接开始学习。'
@@ -64,6 +77,6 @@ export function TutorExplorationDialog({ isZh, onSkip, onStart }: TutorExplorati
           {isZh ? '开始探索' : 'Start exploration'}
         </Button>
       </div>
-    </section>
+    </FoundationDialog>
   );
 }

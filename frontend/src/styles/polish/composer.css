@@ -21,14 +21,14 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   width: 100%;
   max-width: 100%;
   max-height: 164px;
   /* The frame's top slot already owns the inset that lines the row up with
      the editor. A second horizontal padding here pushed the first card 12px
      to the right of the text it belongs to. */
-  padding: 2px 0;
+  padding: var(--ui-space-xxs) 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -46,7 +46,7 @@
   flex-shrink: 0;
   align-items: center;
   box-sizing: border-box;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   max-width: none;
   padding: 0;
   border: 1px solid var(--ui-border-subtle);
@@ -55,7 +55,7 @@
   color: var(--ui-text-primary);
   line-height: 1.25;
   scroll-snap-align: start;
-  animation: attachment-card-in 180ms var(--ui-ease-out);
+  animation: attachment-card-in var(--ui-duration-crossfade) var(--ui-ease-out);
   transition:
     border-color var(--ui-duration-hover) ease,
     background-color var(--ui-duration-hover) ease,
@@ -80,7 +80,7 @@
 .app-shell .attachment-chips .file-card {
   width: 240px;
   min-height: 64px;
-  padding: 0 24px 0 14px;
+  padding: 0 var(--ui-space-xl) 0 var(--ui-space-3-5);
 }
 
 /* Image tile: the picture is the card. 64×64 square, as in the reference.
@@ -140,8 +140,8 @@
 .app-shell .attachment-chips .attachment-chip-remove {
   position: absolute;
   z-index: 2;
-  top: 4px;
-  right: 4px;
+  top: var(--ui-space-xs);
+  right: var(--ui-space-xs);
   display: flex;
   width: 18px;
   height: 18px;
@@ -175,15 +175,15 @@
 /* On an image the remove control sits on the picture, so it needs its own
    contrast instead of the card fill. */
 .app-shell .attachment-chips .attachment-chip.is-image .attachment-chip-remove {
-  top: 4px;
-  right: 4px;
+  top: var(--ui-space-xs);
+  right: var(--ui-space-xs);
   width: 18px;
   height: 18px;
-  background: rgba(0, 0, 0, 0.62);
+  background: var(--ui-scrim-strong);
   color: white;
 }
 .app-shell .attachment-chips .attachment-chip.is-image .attachment-chip-remove:hover {
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--ui-scrim-hover);
   color: white;
 }
 
@@ -217,14 +217,14 @@
   width: 100%;
   height: 100%;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   padding: 0 3px;
   border-radius: 0;
-  background: rgba(0, 0, 0, 0.56);
+  background: var(--ui-scrim);
   color: white;
 }
 .app-shell .attachment-chips .attachment-chip.is-image .attachment-chip-retry:hover {
-  background: rgba(0, 0, 0, 0.62);
+  background: var(--ui-scrim-strong);
 }
 .app-shell .attachment-chips .attachment-chip-error-badge {
   position: absolute;
@@ -249,7 +249,7 @@
   left: auto;
   transform: none;
   border-radius: var(--ui-radius-pill);
-  background: rgba(0, 0, 0, 0.56);
+  background: var(--ui-scrim);
   color: white;
 }
 
@@ -261,7 +261,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.32);
+  background-color: var(--ui-scrim-soft);
   color: white;
 }
 .app-shell .attachment-chips .attachment-chip-spinner {
@@ -272,23 +272,23 @@
   border: 2px solid color-mix(in srgb, var(--ui-text-tertiary) 40%, transparent);
   border-top-color: var(--ui-text-secondary);
   border-radius: var(--ui-radius-pill);
-  animation: attachment-chip-spin 0.8s linear infinite;
+  animation: attachment-chip-spin var(--ui-duration-slow) linear infinite;
 }
 .app-shell .attachment-chips .attachment-chip-veil .attachment-chip-spinner {
   width: 16px;
   height: 16px;
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: var(--ui-on-scrim-track);
   border-top-color: white;
 }
 .app-shell .attachment-chips .attachment-chip-failed-reason {
   display: -webkit-box;
   overflow: hidden;
   max-width: 100%;
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
   color: white;
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-medium);
-  line-height: 14px;
+  line-height: var(--ui-line-micro);
   text-align: center;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;

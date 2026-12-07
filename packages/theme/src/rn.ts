@@ -50,17 +50,17 @@ const darkHex: ThemePaletteHex = {
   },
   bg: {
     /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: L1 #161616 → L2 #1c1c1c → L3 #232323 → L4 #2d2d2d.
+     * surface ramp: L1 #0d0d0d → L2 #171717 → L3 #212121 → L4 #2a2a2a (ChatGPT).
      * The canvas is a near-black, never pure #000. */
-    page: '#161616',
-    raised: '#232323',
-    overlay: '#2d2d2d',
+    page: '#0d0d0d',
+    raised: '#212121',
+    overlay: '#2a2a2a',
     hover: '#363636',
-    sunken: '#161616',
+    sunken: '#0d0d0d',
   },
   text: {
     primary: '#ededed',
-    secondary: '#a1a1a1',
+    secondary: '#cdcdcd',
     tertiary: '#999999',
     muted: '#999999',
     disabled: '#999999',
@@ -91,11 +91,11 @@ const lightHex: ThemePaletteHex = {
     raised: '#ffffff',
     overlay: '#ffffff',
     hover: '#e0e0e0',
-    sunken: '#f2f2f2',
+    sunken: '#f3f3f3',
   },
   text: {
-    primary: '#171717',
-    secondary: '#4d4d4d',
+    primary: '#0d0d0d',
+    secondary: '#5d5d5d',
     tertiary: '#666666',
     muted: '#666666',
     disabled: '#8f8f8f',
@@ -141,15 +141,15 @@ export interface UiSurfaceHex {
 }
 
 const darkSurfaces: UiSurfaceHex = {
-  sidebar: '#1c1c1c',
-  bubble: '#262626',
+  sidebar: '#171717',
+  bubble: '#303030',
   bubbleStrong: '#454545',
-  composer: '#2d2d2d',
+  composer: '#212121',
   composerBorder: '#2e2e2e',
   composerBorderCompact: '#2e2e2e',
   control: '#303030',
   controlCompact: '#303030',
-  surface: '#2d2d2d',
+  surface: '#2a2a2a',
   hoverGhost: 'rgba(255, 255, 255, 0.06)',
   chip: 'rgba(255, 255, 255, 0.06)',
   avatar: '#303030',
@@ -157,14 +157,14 @@ const darkSurfaces: UiSurfaceHex = {
 };
 
 const lightSurfaces: UiSurfaceHex = {
-  sidebar: '#fafafa',
-  bubble: '#f2f2f2',
+  sidebar: '#f9f9f9',
+  bubble: '#f3f3f3',
   bubbleStrong: '#e6e6e6',
   composer: '#ffffff',
   composerBorder: '#c9c9c9',
   composerBorderCompact: '#c9c9c9',
-  control: '#f2f2f2',
-  controlCompact: '#f2f2f2',
+  control: '#f3f3f3',
+  controlCompact: '#f3f3f3',
   surface: '#ffffff',
   hoverGhost: 'rgba(0, 0, 0, 0.05)',
   chip: 'rgba(0, 0, 0, 0.05)',

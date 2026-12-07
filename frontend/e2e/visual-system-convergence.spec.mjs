@@ -134,7 +134,7 @@ for (const viewport of VIEWPORTS)
         overflow: 0,
       });
       expect(typography.headingColors).toEqual([typography.primary, typography.primary]);
-      expect(typography.font).toContain('Inter');
+      expect(typography.font).toContain('ui-sans-serif');
       expect(typography.font).toContain('Noto Sans SC');
       expect(Math.abs(typography.x - chat.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(typography.width - chat.width)).toBeLessThanOrEqual(1);

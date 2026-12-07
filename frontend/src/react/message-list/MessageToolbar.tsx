@@ -9,6 +9,7 @@ import type { MessageContextMenu } from './useMessageContextMenu';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/v3/button';
 import { TOOL_BUTTON, ToolButton } from './ToolButton';
+import { Tooltip } from '../ui/Tooltip';
 import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 
 const ShareIcon: IconName = 'chromeShare';
@@ -48,31 +49,33 @@ function MessageBranchSwitcher({
       role="group"
       aria-label={i18n('message.branch.navigation', 'Message versions')}
     >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={`${TOOL_BUTTON} msg-branch-btn msg-branch-prev`}
-        disabled={currentIndex <= 0}
-        onClick={onPrev}
-        aria-label={i18n('message.branch.prev', 'Previous version')}
-        title={i18n('message.branch.prev', 'Previous version')}
-      >
-        <Icon name="chevronLeft" size={12} />
-      </Button>
+      <Tooltip label={i18n('message.branch.prev', 'Previous version')}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={`${TOOL_BUTTON} msg-branch-btn msg-branch-prev`}
+          disabled={currentIndex <= 0}
+          onClick={onPrev}
+          title={i18n('message.branch.prev', 'Previous version')}
+        >
+          <Icon name="chevronLeft" size={12} />
+        </Button>
+      </Tooltip>
       <span className="msg-branch-counter" aria-live="polite">
         {currentIndex + 1} / {total}
       </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={`${TOOL_BUTTON} msg-branch-btn msg-branch-next`}
-        disabled={currentIndex >= total - 1}
-        onClick={onNext}
-        aria-label={i18n('message.branch.next', 'Next version')}
-        title={i18n('message.branch.next', 'Next version')}
-      >
-        <Icon name="chevronRight" size={12} />
-      </Button>
+      <Tooltip label={i18n('message.branch.next', 'Next version')}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={`${TOOL_BUTTON} msg-branch-btn msg-branch-next`}
+          disabled={currentIndex >= total - 1}
+          onClick={onNext}
+          title={i18n('message.branch.next', 'Next version')}
+        >
+          <Icon name="chevronRight" size={12} />
+        </Button>
+      </Tooltip>
     </div>
   );
 }

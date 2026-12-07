@@ -69,7 +69,7 @@
    breathing animation, so a theme or layout change cannot start a second
    pulse beside it. */
 .app-shell [data-composer-control='mic'][data-voice-phase='recording']::before {
-  animation: ui-mic-halo var(--ui-duration-pulse-slow) cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  animation: ui-mic-halo var(--ui-duration-pulse-slow) var(--ui-ease-halo) infinite;
 }
 
 @keyframes ui-mic-halo {

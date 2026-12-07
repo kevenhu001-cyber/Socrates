@@ -7,13 +7,13 @@
     min-height: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
     padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0
       max(8px, env(safe-area-inset-left, 0px));
-    gap: 8px;
+    gap: var(--ui-space-sm);
     border: 0;
     background: var(--ui-bg-page);
   }
   .app-shell .top-bar-left,
   .app-shell .top-bar-right {
-    gap: 8px;
+    gap: var(--ui-space-sm);
   }
   body > #findBar {
     top: calc(var(--ui-mobile-header) + env(safe-area-inset-top, 0px));
@@ -118,7 +118,7 @@
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell
     .mobile-newchat-btn {
-    margin-inline-start: 4px;
+    margin-inline-start: var(--ui-space-xs);
     background: transparent;
   }
   .app-shell .main-content,
@@ -204,7 +204,7 @@
     color: var(--ui-text-primary);
     font-size: var(--ui-font-size-md);
     font-weight: var(--ui-font-weight-semibold);
-    line-height: 24px;
+    line-height: var(--ui-line-body);
     text-align: center;
   }
   body.workspace-active .app-shell .top-conversation-title {

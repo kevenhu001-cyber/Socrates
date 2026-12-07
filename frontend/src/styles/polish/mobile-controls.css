@@ -34,7 +34,7 @@
      centres the 15px magnifier on the nav icon column (icons sit ~28px
      from the row edge); 10px left the glyph touching the field border ── */
   .app-shell .sidebar-search {
-    padding: 0 14px;
+    padding: 0 var(--ui-space-3-5);
   }
 
   /* ── Sidebar recents — 48px pitch, 10px radius; the right pad is 6px so

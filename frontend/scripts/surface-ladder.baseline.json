@@ -47,19 +47,19 @@
       "dark": {
         "page": {
           "step": "background-200",
-          "value": "#161616"
+          "value": "#0d0d0d"
         },
         "rail": {
           "step": "gray-100",
-          "value": "#1c1c1c"
+          "value": "#171717"
         },
         "panel": {
           "step": "gray-200",
-          "value": "#232323"
+          "value": "#212121"
         },
         "elevated": {
           "step": "gray-300",
-          "value": "#2d2d2d"
+          "value": "#2a2a2a"
         }
       },
       "light": {
@@ -69,11 +69,11 @@
         },
         "rail": {
           "step": "background-200",
-          "value": "#fafafa"
+          "value": "#f9f9f9"
         },
         "panel": {
           "step": "gray-100",
-          "value": "#f2f2f2"
+          "value": "#f3f3f3"
         },
         "elevated": {
           "step": "background-100",

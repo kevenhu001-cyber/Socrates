@@ -31,11 +31,11 @@ body {
 
 /* ─── View Transition — cross-browser consistent ── */
 ::view-transition-old(root) {
-  animation: 0.3s ease-out vt-fade-out;
+  animation: var(--ui-duration-medium-slow) ease-out vt-fade-out;
   z-index: 1;
 }
 ::view-transition-new(root) {
-  animation: 0.3s ease-out vt-fade-in;
+  animation: var(--ui-duration-medium-slow) ease-out vt-fade-in;
   z-index: 2;
 }
 /* Scoped single-element swaps (withElementSwapTransition): while the html

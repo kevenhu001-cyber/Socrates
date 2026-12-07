@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark']) {
           .map((entry) => ({ name: entry.name, bytes: entry.decodedBodySize })),
       }));
       expect(fonts.ui).toBe('14px');
-      expect(fonts.family).toContain('Inter');
+      expect(fonts.family).toContain('ui-sans-serif');
       expect(fonts.family).toContain('Noto Sans SC');
       expect(fonts.resources.some((entry) => entry.name.includes('noto-sans-sc-'))).toBe(true);
       expect(fonts.resources.some((entry) => entry.name.includes('chinese-simplified'))).toBe(

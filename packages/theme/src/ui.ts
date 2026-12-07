@@ -44,7 +44,7 @@ export interface UiColors {
   /** Foreground on an `ink` fill (primary button label). */
   readonly onInk: string;
   /** Primary composer action; independent from neutral text ink. The phone
-   *  reference's send / stop disc is a muted blue (#3d66c0), not a bright one. */
+   *  measured CTA blue is #3a83f7 (Dembrandt, chatgpt.com filled 新聊天). */
   readonly action: string;
   readonly onAction: string;
   /** RN-7 (site `--site-color-copy`): long-form body copy, one step under ink. */
@@ -71,7 +71,7 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     inkTertiary: '#767676',
     inkHover: '#303030',
     onInk: '#ffffff',
-    action: '#3d66c0',
+    action: '#3a83f7',
     onAction: '#ffffff',
     copy: '#303030',
     subtle: '#f9f9f9',
@@ -87,11 +87,11 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     hairline: 'rgba(255, 255, 255, 0.10)',
     hairlineStrong: 'rgba(255, 255, 255, 0.16)',
     ink: '#ededed',
-    inkSecondary: '#afafaf',
+    inkSecondary: '#cdcdcd',
     inkTertiary: '#8f8f8f',
     inkHover: '#ffffff',
     onInk: '#0a0a0a',
-    action: '#3d66c0',
+    action: '#3a83f7',
     onAction: '#ffffff',
     copy: '#d6d6d6',
     subtle: '#141414',
@@ -137,10 +137,18 @@ export const uiColorsCssVars: UiColors = Object.freeze(
   ) as unknown as UiColors,
 );
 
-/** Font stacks. Inter for Latin; deployable PingFang SC, then local PingFang and bundled Noto. */
+/**
+ * Font stacks — ChatGPT's own system stack (chatgpt.com computed
+ * `font-family`, Dembrandt 2026-12-07: `-apple-system-body, ui-sans-serif,
+ * -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji",
+ * Arial, sans-serif`). No web font is downloaded for Latin text; CJK falls
+ * through to the deployable PingFang SC face, then local PingFang and the
+ * bundled Noto Sans SC, so Chinese keeps one consistent face on every OS.
+ * Code uses ChatGPT's `ui-monospace` stack.
+ */
 export const uiFont = {
-  sans: '"Inter", "PingFang SC Web", "PingFang SC", "Noto Sans SC", sans-serif',
-  mono: '"Geist Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace',
+  sans: 'ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC Web", "PingFang SC", "Noto Sans SC", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
+  mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace',
 } as const;
 
 export interface UiTypeStep {
@@ -161,12 +169,14 @@ export const uiType = {
   /** Home greeting: the reference measures 28/36 at regular weight. Size
    *  carries the moment; the regular weight keeps the composer, not the
    *  headline, as the page's strongest object. */
-  greeting: { size: 28, lineHeight: 36, weight: '400', tracking: -0.56 },
-  greetingCompact: { size: 24, lineHeight: 32, weight: '400', tracking: -0.36 },
+  /* ChatGPT home greeting, desktop and phone: 24 / 28 @400, +0.07px. */
+  greeting: { size: 24, lineHeight: 28, weight: '400', tracking: 0.07 },
+  greetingCompact: { size: 24, lineHeight: 28, weight: '400', tracking: 0.07 },
   title: { size: 20, lineHeight: 28, weight: '500', tracking: -0.3 },
   titleSm: { size: 17, lineHeight: 24, weight: '500', tracking: -0.17 },
   body: { size: 16, lineHeight: 28, weight: '400', tracking: -0.1 },
-  bodySm: { size: 14, lineHeight: 22, weight: '400', tracking: -0.06 },
+  /* ChatGPT UI text (sidebar rows, buttons): 14 / 20. */
+  bodySm: { size: 14, lineHeight: 20, weight: '400', tracking: 0 },
   label: { size: 15, lineHeight: 22, weight: '500', tracking: 0 },
   labelSm: { size: 13, lineHeight: 18, weight: '500', tracking: 0 },
   eyebrow: { size: 12, lineHeight: 16, weight: '500', tracking: 0.6 },
@@ -338,9 +348,11 @@ export const uiFocus = { width: 2, offset: 2 } as const;
  */
 export const uiMotion = {
   fast: 150,
-  medium: 200,
+  /* ChatGPT: 0.22s for layout moves, 0.24s for block-size / drawers. */
+  medium: 220,
   slow: 400,
   enter: 500,
   press: 0.98,
-  easeOut: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  /* ChatGPT's custom curve (chatgpt.com motion, Dembrandt 2026-12-07). */
+  easeOut: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
 } as const;

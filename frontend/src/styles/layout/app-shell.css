@@ -65,7 +65,7 @@ html[data-show-grid='false'] .main-bg {
   /* Tight top padding so the chat header sits close to the top
    * bar. The topic-setup view carries its own padding-top (10vh)
    * so this only affects the chat / exam views. */
-  padding: 0 16px;
+  padding: 0 var(--ui-space-lg);
   /* UI-align: widened from 720px to 58rem (928px) to match the
    * open-webui reading column. --app-width-scale still applies. */
   margin: 0 auto;

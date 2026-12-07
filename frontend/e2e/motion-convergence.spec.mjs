@@ -56,7 +56,7 @@ test('desktop sidebar commits layout once and animates the main surface with tra
   const tokenMs = parseFloat(result.spatialToken) * (result.spatialToken.endsWith('ms') ? 1 : 1000);
   expect(tokenMs).toBe(200);
   expect(spatial.duration).toBe(tokenMs);
-  expect(spatial.easing).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
+  expect(spatial.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
 });
 
 test('rapid sidebar reversal preserves the visible position and reduced motion snaps', async ({
@@ -120,7 +120,7 @@ test('overlay motion uses only opacity and transform with a crisp ease-out', asy
   });
   expect(result.properties).toEqual(['opacity', 'transform']);
   expect(result.duration).toEqual(['0.18s', '0.18s']);
-  expect(result.easing).toBe('cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.16, 1, 0.3, 1)');
+  expect(result.easing).toBe('cubic-bezier(0.2, 0.8, 0.2, 1), cubic-bezier(0.2, 0.8, 0.2, 1)');
   expect(result.animation).toBe('none');
   expect(result.enteringOpacity).toBe('0');
   expect(result.enteringTransform).not.toBe('none');

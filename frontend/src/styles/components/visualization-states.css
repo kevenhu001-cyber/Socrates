@@ -8,7 +8,7 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  margin: 14px 0 4px;
+  margin: var(--ui-space-3-5) 0 var(--ui-space-xs);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   overflow: hidden;
@@ -28,7 +28,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   margin: 0;
-  font: var(--ui-font-weight-semibold) 14px/1.35 var(--font-sans);
+  font: var(--ui-font-weight-semibold) var(--ui-font-size-sm)/1.35 var(--font-sans);
   letter-spacing: -0.01em;
 }
 .visualization-figure {
@@ -37,7 +37,7 @@
 }
 .visualization-caption {
   margin: 0;
-  padding: 10px 16px 12px;
+  padding: var(--ui-space-2-5) var(--ui-space-lg) var(--ui-space-md);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xxs);
   line-height: 1.45;
@@ -56,7 +56,7 @@
 .visualization-stage {
   height: 350px;
   min-width: 0;
-  padding: 4px 4px 0;
+  padding: var(--ui-space-xs) var(--ui-space-xs) 0;
   position: relative;
 }
 .visualization-card[data-visualization-renderer='tldraw'] .visualization-stage {
@@ -99,7 +99,7 @@
   background: transparent !important;
 }
 .visualization-data {
-  padding: 0 16px 14px;
+  padding: 0 var(--ui-space-lg) var(--ui-space-3-5);
 }
 .visualization-table-wrap {
   overflow: auto;
@@ -115,7 +115,7 @@
 }
 .visualization-table th,
 .visualization-table td {
-  padding: 8px 10px;
+  padding: var(--ui-space-sm) var(--ui-space-2-5);
   text-align: left;
   border-bottom: 1px solid var(--ui-border-subtle);
   white-space: nowrap;
@@ -145,7 +145,7 @@
 }
 .visualization-edge-label {
   fill: currentColor;
-  font: var(--ui-font-weight-medium) 12px var(--font-sans);
+  font: var(--ui-font-weight-medium) var(--ui-font-size-xxs) var(--font-sans);
   text-anchor: middle;
 }
 .visualization-node rect {
@@ -155,12 +155,12 @@
 }
 .visualization-node text {
   fill: var(--ui-text-primary);
-  font: var(--ui-font-weight-semibold) 13px var(--font-sans);
+  font: var(--ui-font-weight-semibold) var(--ui-font-size-xs) var(--font-sans);
   text-anchor: middle;
 }
 .visualization-node .visualization-node-detail {
   fill: var(--ui-text-tertiary);
-  font: 11px var(--font-sans);
+  font: var(--ui-font-size-label) var(--font-sans);
 }
 .visualization-extension {
   display: block;
@@ -172,9 +172,9 @@
 .visualization-fallback {
   display: grid;
   place-content: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   height: 100%;
-  padding: 20px;
+  padding: var(--ui-foundation-space-md);
   color: var(--ui-text-tertiary);
   text-align: center;
   font-family: var(--font-sans);
@@ -190,7 +190,7 @@
 .visualization-fallback-actions {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   flex-wrap: wrap;
 }
 
@@ -201,14 +201,14 @@
   }
   .visualization-header {
     padding: 0 0 var(--ui-space-xs);
-    gap: 8px;
+    gap: var(--ui-space-sm);
   }
   .visualization-stage {
     height: clamp(220px, 42dvh, 260px);
     padding: 0;
   }
   .visualization-data {
-    padding: 0 10px 10px;
+    padding: 0 var(--ui-space-2-5) var(--ui-space-2-5);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -225,7 +225,7 @@
    Just the content with subtle hover actions. */
 .viz {
   position: relative;
-  margin: 10px 0;
+  margin: var(--ui-space-2-5) 0;
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-surface);
@@ -236,12 +236,12 @@
 }
 .viz-actions {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: var(--ui-space-xs);
+  right: var(--ui-space-xs);
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 .viz-status {
   display: inline-flex;
@@ -288,14 +288,14 @@
   content: 'Needs attention';
 }
 .viz[data-viz-state='error'] .viz-status-dot {
-  background: hsl(30 70% 48%);
+  background: var(--ui-warning);
 }
 .viz-btn {
   opacity: 0.35;
   transform: translateY(0);
   transition:
-    opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.12s ease;
+    opacity var(--ui-duration-crossfade) var(--ui-ease-in-out),
+    transform var(--ui-duration-quick) ease;
 }
 .viz:hover .viz-btn,
 .viz:focus-within .viz-btn {
@@ -315,7 +315,7 @@
   margin: 0;
   max-height: 360px;
   overflow: auto;
-  padding: 12px 14px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   background: color-mix(in srgb, var(--ui-bg-raised) 50%, transparent);
   border-radius: var(--ui-radius-row);
   font-family: var(--font-mono);
@@ -392,7 +392,7 @@
   }
 }
 .viz[data-viz-state='loading'] .viz-loading {
-  animation: viz-skeleton-fadeout 800ms var(--ui-ease-out) 0s 1 forwards;
+  animation: viz-skeleton-fadeout var(--ui-duration-slow) var(--ui-ease-out) 0s 1 forwards;
   overflow: hidden;
 }
 /* When JS flips state to ready, cancel the animation so the
@@ -406,8 +406,8 @@
 .viz-loading {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 24px 16px;
+  gap: var(--ui-space-1-5);
+  padding: var(--ui-space-xl) var(--ui-space-lg);
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--app-font-scale, 1));
   color: var(--ui-text-secondary);
   background: color-mix(in srgb, var(--ui-bg-raised) 40%, transparent);
@@ -426,10 +426,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
   font-size: calc(var(--ui-font-size-xxs-raw) * var(--app-font-scale, 1));
   color: var(--ui-text-secondary);
-  padding: 10px 12px;
+  padding: var(--ui-space-2-5) var(--ui-space-md);
   background: color-mix(in srgb, var(--ui-bg-raised) 50%, transparent);
   border-radius: var(--ui-radius-row);
   line-height: 1.5;
@@ -442,15 +442,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: hsl(30 70% 50%/0.2);
-  color: hsl(30 70% 45%);
+  background: var(--ui-bg-warning-subtle);
+  color: var(--ui-warning);
   font-size: calc(var(--ui-font-size-caption) * var(--app-font-scale, 1));
   font-weight: var(--ui-font-weight-bold);
-  margin-top: 2px;
+  margin-top: var(--ui-space-xxs);
 }
 .viz-error-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
   align-items: center;
 }
 .viz-error-source {
@@ -459,7 +459,7 @@
   font-family: var(--font-mono);
   font-size: calc(var(--ui-font-size-label) * var(--app-font-scale, 1));
   background: color-mix(in srgb, var(--ui-bg-control) 40%, transparent);
-  padding: 8px 10px;
+  padding: var(--ui-space-sm) var(--ui-space-2-5);
   border-radius: var(--ui-radius-xs);
   line-height: 1.4;
   margin: 0;
@@ -473,7 +473,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--ui-space-xl);
   animation: vizModalIn var(--ui-duration-overlay) var(--ui-ease-out);
 }
 @keyframes vizModalIn {
@@ -504,7 +504,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--ui-space-xl);
   overflow: auto;
   background: color-mix(in srgb, var(--ui-bg-raised) 60%, transparent);
 }
@@ -526,7 +526,7 @@
 .viz-source-code {
   min-height: 100%;
   margin: 0;
-  padding: 18px 20px;
+  padding: 18px var(--ui-foundation-space-md);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -641,12 +641,12 @@
      old 56px/24px inset and the 48px per-bar cap made a narrow island in the
      middle of a full-width card. */
   position: absolute;
-  inset: auto 12px 14px;
+  inset: auto var(--ui-space-md) var(--ui-space-3-5);
   height: 176px;
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
-  gap: 12px;
+  gap: var(--ui-space-md);
   pointer-events: none;
 }
 .viz-skeleton-bar {
@@ -679,7 +679,7 @@
 }
 .viz-skeleton-caption {
   margin: 0;
-  padding: 10px 0 12px;
+  padding: var(--ui-space-2-5) 0 var(--ui-space-md);
   border-top: 1px solid var(--ui-border-subtle);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
@@ -879,9 +879,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   min-height: 48px;
-  padding: 6px 10px 6px 14px;
+  padding: var(--ui-space-1-5) var(--ui-space-2-5) var(--ui-space-1-5) var(--ui-space-3-5);
   background: var(--ui-bg-field);
   border-bottom: 1px solid var(--ui-border-subtle);
 }
@@ -895,7 +895,7 @@
   flex-shrink: 0;
 }
 .viz[data-viz-kind='mermaid'] .viz-body {
-  padding: 12px;
+  padding: var(--ui-space-md);
 }
 .viz[data-viz-kind='mermaid'] .viz-body > svg {
   display: block;
@@ -925,7 +925,7 @@
 }
 .app-shell .viz-mermaid-header {
   min-height: 40px;
-  padding: 4px 6px 4px 14px;
+  padding: var(--ui-space-xs) var(--ui-space-1-5) var(--ui-space-xs) var(--ui-space-3-5);
   border-bottom: 0;
   background: var(--ui-bg-elevated);
 }
@@ -938,7 +938,7 @@ html[data-mode='light'] .app-shell .viz-mermaid-header {
 .app-shell .viz-mermaid-title {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-md);
   font-weight: var(--ui-font-weight-regular);
@@ -977,5 +977,5 @@ html[data-mode='light'] .app-shell .viz-mermaid-header {
   height: 18px;
 }
 .app-shell .viz[data-viz-kind='mermaid'] .viz-body {
-  padding: 12px;
+  padding: var(--ui-space-md);
 }

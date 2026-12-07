@@ -93,7 +93,7 @@ for (const { width, mode, lang } of cases) {
       basePaint: 'rgba(0, 0, 0, 0)',
       platePaint: 'rgba(0, 0, 0, 0)',
       timing: '0.15s',
-      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
     };
     expect(await filter.evaluate(metric)).toEqual(expected);
     expect(await overflow.evaluate(metric)).toEqual(expected);
@@ -109,7 +109,7 @@ for (const { width, mode, lang } of cases) {
     const menu = page.getByRole('menu', {
       name: lang === 'zh' ? '按文件类型筛选' : 'Filter by file type',
     });
-    await expect(menu).toHaveCSS('border-radius', '12px');
+    await expect(menu).toHaveCSS('border-radius', '16px');
     await expect(menu).toHaveCSS('border-top-width', '1px');
     await expect(menu).not.toHaveCSS('box-shadow', 'none');
     await attachCapture('anchored filter menu', menu);

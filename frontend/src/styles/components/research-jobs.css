@@ -2,9 +2,9 @@
   width: min(760px, calc(100% - 24px));
   max-height: 30vh;
   overflow-y: auto;
-  margin: 8px auto 4px;
+  margin: var(--ui-space-sm) auto var(--ui-space-xs);
   display: grid;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   color: var(--ui-text-primary);
   font-size: var(--ui-text-ui);
 }
@@ -28,14 +28,14 @@
 .research-job-notice {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
   min-width: 0;
 }
 /* A recoverable status message sits on one quiet surface instead of
    floating as bare text above the composer. The retry action is a text
    button so it does not read as a second primary action. */
 .research-job-notice {
-  padding: 6px 6px 6px var(--ui-space-sm);
+  padding: var(--ui-space-1-5) var(--ui-space-1-5) var(--ui-space-1-5) var(--ui-space-sm);
   border-radius: var(--ui-radius-control);
   background: var(--ui-bg-control);
   color: var(--ui-text-secondary);
@@ -50,7 +50,7 @@
 .research-jobs .research-job-notice button {
   flex: 0 0 auto;
   min-height: var(--ui-control-sm);
-  padding: 0 10px;
+  padding: 0 var(--ui-space-2-5);
   border: 0;
   background: transparent;
   color: var(--ui-text-primary);
@@ -85,7 +85,7 @@
 }
 .research-jobs button {
   min-height: var(--ui-control-sm);
-  padding: 0 12px;
+  padding: 0 var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-control);
   background: var(--ui-bg-raised);
@@ -491,12 +491,12 @@
   .research-job-context {
     align-items: flex-start;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
   .research-job-focus {
     align-items: flex-start;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--ui-space-xxs);
   }
   .research-refine-actions {
     align-items: flex-start;
