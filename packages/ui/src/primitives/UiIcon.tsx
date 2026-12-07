@@ -9,6 +9,8 @@
  * react-native-svg. Every glyph is rendered with ONE line weight
  * (`UI_ICON_STROKE`, a non-scaling 1.5px on the web), so icons from
  * different sources never mix 1.6 / 1.75 / 2 / 2.2 strokes again.
+ * Softened geometric corners use actual arcs; round caps/joins alone do not
+ * make a sharp centerline feel round. Keep each contour single-stroked.
  *
  * Shape tuples: p=path, c=circle(cx,cy,r), r=rect(x,y,w,h,rx), l=line.
  * Dots are drawn as tiny stroked circles (the ⋯ of More), never zero-length paths.
@@ -35,16 +37,16 @@ export const UI_GLYPHS = {
     ],
   ],
   image: [
-    ['r', 3, 3, 18, 18, 2.5],
+    ['r', 3, 3, 18, 18, 3.5],
     ['c', 8.5, 8.5, 1.5],
-    ['p', 'm21 15-5-5L5 21'],
+    ['p', 'M21 15.5l-4-4a1.5 1.5 0 0 0-2.1 0L5.5 21'],
   ],
   pen: [
     [
       'p',
-      'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.852l-.84 2.873a.5.5 0 0 0 .62.62l2.873-.84a2 2 0 0 0 .852-.5Z',
+      'M16.75 3.5a2.65 2.65 0 0 1 3.75 3.75L7.55 20.2a2.2 2.2 0 0 1-1.05.58l-2.45.65a.85.85 0 0 1-1.04-1.04l.65-2.45a2.2 2.2 0 0 1 .58-1.05Z',
     ],
-    ['p', 'm15 5 4 4'],
+    ['p', 'm14.5 5.75 3.75 3.75'],
   ],
   globe: [
     ['c', 12, 12, 9],
@@ -54,30 +56,30 @@ export const UI_GLYPHS = {
     ['r', 9, 2.5, 6, 11, 3],
     ['p', 'M5 10v1a7 7 0 0 0 14 0v-1M12 18.5v3.5M8 22h8'],
   ],
-  'arrow-up': [['p', 'M12 19V5M5 12l7-7 7 7']],
+  'arrow-up': [['p', 'M12 19V5.32M5 11.5l5.6-5.6a2 2 0 0 1 2.8 0l5.6 5.6']],
   stop: [['r', 6, 6, 12, 12, 2.5]],
   /* Voice disc glyph: five rounded bars, tallest in the middle. */
   waveform: [['p', 'M4 10.5v3M8 8v8M12 5v14M16 8v8M20 10.5v3']],
-  'chevron-down': [['p', 'm6 9 6 6 6-6']],
-  'chevron-right': [['p', 'm9 18 6-6-6-6']],
+  'chevron-down': [['p', 'M6 9l4.8 4.8a1.7 1.7 0 0 0 2.4 0L18 9']],
+  'chevron-right': [['p', 'M9 6l4.8 4.8a1.7 1.7 0 0 1 0 2.4L9 18']],
   search: [
     ['c', 11, 11, 7],
     ['p', 'm21 21-4.35-4.35'],
   ],
   'new-chat': [
-    ['p', 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'],
+    ['p', 'M12 3H6.5A3.5 3.5 0 0 0 3 6.5v11A3.5 3.5 0 0 0 6.5 21h11a3.5 3.5 0 0 0 3.5-3.5V12'],
     [
       'p',
-      'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z',
+      'M17.5 3.5a2.12 2.12 0 0 1 3 3l-8.35 8.35a2 2 0 0 1-.9.5l-2.15.58a.8.8 0 0 1-.98-.98l.58-2.15a2 2 0 0 1 .5-.9Z',
     ],
   ],
   panel: [
-    ['r', 3, 3, 18, 18, 3],
+    ['r', 3, 3, 18, 18, 4],
     ['p', 'M9 3v18'],
   ],
   share: [
-    ['p', 'M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7'],
-    ['p', 'm16 6-4-4-4 4M12 2v13'],
+    ['p', 'M4 12v5.5A3.5 3.5 0 0 0 7.5 21h9a3.5 3.5 0 0 0 3.5-3.5V12'],
+    ['p', 'M8 6l2.8-2.8a1.7 1.7 0 0 1 2.4 0L16 6M12 3v12'],
   ],
   sliders: [
     ['p', 'M3 8h8M15 8h6M3 16h4M11 16h10'],
@@ -93,10 +95,10 @@ export const UI_GLYPHS = {
   /* RN-7 sidebar navigation. Same geometry as the web interface set; More
      is the reference ⋯ (three round dots). */
   compose: [
-    ['p', 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'],
+    ['p', 'M12 3H6.5A3.5 3.5 0 0 0 3 6.5v11A3.5 3.5 0 0 0 6.5 21h11a3.5 3.5 0 0 0 3.5-3.5V12'],
     [
       'p',
-      'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z',
+      'M17.5 3.5a2.12 2.12 0 0 1 3 3l-8.35 8.35a2 2 0 0 1-.9.5l-2.15.58a.8.8 0 0 1-.98-.98l.58-2.15a2 2 0 0 1 .5-.9Z',
     ],
   ],
   library: [
@@ -108,12 +110,12 @@ export const UI_GLYPHS = {
   folder: [
     [
       'p',
-      'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+      'M18.75 20.5a3.25 3.25 0 0 0 3.25-3.25v-7A3.25 3.25 0 0 0 18.75 7h-5.2a3 3 0 0 1-2.4-1.2l-.9-1.2A3 3 0 0 0 7.85 3.4h-2.6A3.25 3.25 0 0 0 2 6.65v10.6a3.25 3.25 0 0 0 3.25 3.25Z',
     ],
   ],
   clock: [
     ['c', 12, 12, 9],
-    ['p', 'M12 7v5l3 2'],
+    ['p', 'M12 7v4.1a1.7 1.7 0 0 0 .75 1.4L15 14'],
   ],
   puzzle: [
     [
@@ -126,18 +128,18 @@ export const UI_GLYPHS = {
     ['p', 'M12 2v4M8 12h.01M16 12h.01M9 16c1.5 1 4.5 1 6 0'],
   ],
   site: [
-    ['r', 3, 4, 18, 16, 3],
+    ['r', 3, 4, 18, 16, 4],
     ['p', 'M3 9h18M7 6.5h.01M10 6.5h.01M13 6.5h.01'],
   ],
   exam: [
-    ['r', 4, 3, 16, 18, 2.5],
-    ['p', 'M9 12l2 2 4-4M8 3h8'],
+    ['r', 4, 3, 16, 18, 3.5],
+    ['p', 'M9 12l1.4 1.4a.85.85 0 0 0 1.2 0L15 10'],
   ],
   skills: [
-    ['r', 3, 3, 8, 8, 2],
+    ['r', 3, 3, 8, 8, 2.8],
     ['c', 17, 7, 4],
-    ['r', 13, 13, 8, 8, 2],
-    ['p', 'm3 21 4-7 4 7z'],
+    ['r', 13, 13, 8, 8, 2.8],
+    ['p', 'M3.8 21a.8.8 0 0 1-.7-1.2l3.2-5.6a.8.8 0 0 1 1.4 0l3.2 5.6a.8.8 0 0 1-.7 1.2Z'],
   ],
   more: [
     ['c', 6, 12, 1.5],
@@ -171,7 +173,7 @@ export const UI_GLYPHS = {
   'drawer-folder': [
     [
       'p',
-      'M3 7V5.5A2.5 2.5 0 0 1 5.5 3h3a2.5 2.5 0 0 1 1.8.8l1.5 1.7H19A2 2 0 0 1 21 7.5V18a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18Z',
+      'M3 7V6.25A3.25 3.25 0 0 1 6.25 3h2a3 3 0 0 1 2.2 1l1.2 1.3a2 2 0 0 0 1.5.7H17.75A3.25 3.25 0 0 1 21 9.25v8A3.25 3.25 0 0 1 17.75 20.5H6.25A3.25 3.25 0 0 1 3 17.25Z',
     ],
     ['p', 'M3 10h18'],
   ],
@@ -198,7 +200,7 @@ export const UI_GLYPHS = {
   /* Incognito (temporary) chat — hat brim and two lenses, all outlines. The
      phone header carries it where the reference keeps its temporary chat. */
   incognito: [
-    ['p', 'M4 11h16M7 11l1.5-6h7l1.5 6'],
+    ['p', 'M4 11h16M7 11l1.15-4.6A1.85 1.85 0 0 1 9.95 5h4.1a1.85 1.85 0 0 1 1.8 1.4L17 11'],
     ['c', 8, 16, 2.8],
     ['c', 16, 16, 2.8],
     ['p', 'M10.8 16h2.4'],

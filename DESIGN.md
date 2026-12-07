@@ -92,6 +92,8 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 | `--ui-radius-composer` | 28 | D 输入框 `form` 28 |
 | `--ui-button-radius` / `--ui-radius-pill` | 999 | D 所有按钮 999（原 10） |
 
+**图标圆润度。** Socrates 线条图标采用 24 单位网格、1.5px 描边、圆形端点与圆形连接；文件夹、面板、图片等外轮廓采用 3–4 单位的真实圆角弧线，箭头和折线采用平滑转角。不重复描边已填充的图形，品牌 SVG 保持原始几何。
+
 ### 3.6 阴影 / 层级
 
 静态平面只靠一条细线或背景层级；阴影只给输入框、菜单和对话框（数值见 3.1 / 3.2）。ChatGPT 的实心按钮是**扁平**的：`.btn-primary` 不再带内高光和投影。`--ui-z-*` 阶梯：header 20 · panel 30 · menu 40 · backdrop 80 · drawer 90 · popover 200 · modal 400 · sheet 1600（`check-z-index`）。

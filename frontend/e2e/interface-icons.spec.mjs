@@ -74,6 +74,8 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     await expect(icon, id).toHaveAttribute('stroke', filled ? 'none' : 'currentColor');
     if (!filled) {
       await expect(icon, id).toHaveCSS('stroke-width', '1.5px');
+      await expect(icon, id).toHaveAttribute('stroke-linecap', 'round');
+      await expect(icon, id).toHaveAttribute('stroke-linejoin', 'round');
       const shapes = icon.locator('path, circle, rect, line');
       for (const shape of await shapes.all()) {
         await expect(shape).toHaveAttribute('vector-effect', 'non-scaling-stroke');
@@ -84,6 +86,10 @@ test('React-owned navigation renders a glyph for every primary destination', asy
       id,
     ).toBeGreaterThan(0);
   }
+  const newChat = page.locator('#navNew [data-part="nav-glyph"] svg path').first();
+  await expect(newChat).toHaveAttribute('d', /A3\.5 3\.5/);
+  const folder = page.locator('#navProjects [data-part="nav-glyph"] svg path').first();
+  await expect(folder).toHaveAttribute('d', /[aA]3\.25 3\.25/);
   await expectNavIconAlignment(page);
 });
 
