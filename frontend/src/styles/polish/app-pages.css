@@ -1695,33 +1695,11 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   }
 }
 
-/* A single quiet grouping label plus a check, following the filter's
-   current value; use the common anchored menu and focus machinery. */
-.app-shell .library-type-menu {
-  min-inline-size: min(12rem, calc(100vw - 24px));
-  max-inline-size: calc(100vw - 24px);
-  padding: var(--ui-menu-gutter);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-popover);
-  background: var(--ui-bg-overlay);
-  color: var(--ui-text-primary);
-  box-shadow: var(--ui-shadow-menu);
-}
-.library-type-menu [role='menuitemradio'] {
-  width: 100%;
-}
-.library-type-menu [role='menuitemradio'][data-highlighted] {
-  background: var(--ui-bg-hover);
-}
+/* SDK Menu supplies the placement, surface, highlights and checked dot. */
 .library-type-menu-heading {
-  padding: var(--ui-space-xs) var(--ui-space-sm);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);
-}
-.library-type-menu .library-type-menu-check {
-  position: absolute;
-  inset-inline-end: var(--ui-space-sm);
 }
 
 /* Show the applied filter separately from the anchored menu. Only this

@@ -609,6 +609,43 @@ test('an OpenUI chart waits for complete rows before drawing, inside a stable fr
   expect(drawn).toBe(pending);
 });
 
+test('OpenUI checkbox keeps its math, full label target and local form state', async ({ page }) => {
+  const source =
+    'root = Form([Checkbox($done,"Review $x^2$",true), Text("Done: " + $done), Button("Share", @ToAssistant("Report progress"))])\n$done = false';
+  await prepareChatWorkbench(page, {
+    messages: [message(source)],
+    viewport: WORKBENCH_VIEWPORTS.mobile,
+  });
+  const sent = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/chat\/stream(?:\?|$)/.test(request.url())) {
+      sent.push(request.url());
+    }
+  });
+  const ui = page.locator('.intui-openui');
+  const check = ui.getByRole('checkbox', { name: /Review/ });
+  const label = ui.locator('.iui-check > label');
+  const copy = label.locator(':scope > span');
+  await expect(check).toBeVisible();
+  const bar = await label.boundingBox();
+  expect(bar?.height).toBeGreaterThanOrEqual(44);
+  await expect(label.locator('.katex')).toBeVisible();
+  await expect(check).not.toBeChecked();
+  await expect(ui.getByText('Done: false', { exact: true })).toBeVisible();
+
+  await label.click({ position: { x: bar.width - 6, y: Math.floor(bar.height / 2) } });
+  await expect(check).toBeChecked();
+  await expect(check).toBeFocused();
+  await expect(ui.getByText('Done: true', { exact: true })).toBeVisible();
+  await expect(copy).toHaveCSS('text-decoration-line', 'line-through');
+
+  await check.press('Space');
+  await expect(check).not.toBeChecked();
+  await expect(ui.getByText('Done: false', { exact: true })).toBeVisible();
+  await expect(copy).toHaveCSS('text-decoration-line', 'none');
+  expect(sent).toEqual([]);
+});
+
 test('chart labels and multiple-choice options typeset LaTeX without remounting controls', async ({
   page,
 }) => {

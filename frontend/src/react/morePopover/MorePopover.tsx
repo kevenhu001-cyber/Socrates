@@ -156,13 +156,11 @@ export function MorePopover({
   open,
   onOpenChange,
   trigger,
-  spill = false,
   current = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
-  spill?: boolean;
   current?: SidebarNavKey;
 }) {
   return (
@@ -173,7 +171,6 @@ export function MorePopover({
       onOpenChange={onOpenChange}
       above
       align="end"
-      spill={spill}
       className="sidebar-more-popover"
       label={i18n('sidebar.nav.more', 'More')}
       trigger={trigger}

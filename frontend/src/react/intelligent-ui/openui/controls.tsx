@@ -1,6 +1,7 @@
 import { MathText } from '../../rn/useInlineMath';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Input as ShadcnInput } from '../../ui/v3/input';
+import { Checkbox as UiCheckbox } from '../../ui/v3/checkbox';
 import { Textarea as ShadcnTextarea } from '../../ui/v3/textarea';
 import { NativeSelect as ShadcnNativeSelect } from '../../ui/v3/native-select';
 import { NativeControl as ShadcnNativeControl } from '../../ui/NativeControl';
@@ -531,16 +532,16 @@ export const Checkbox = defineComponent({
     const field = useStateField(useFieldName(props.label, statementId), props.checked);
     const checked = field.value === true;
     return (
-      <ShadcnLabel className={cx('iui-check', checked && props.lineThrough && 'is-done')}>
-        <ShadcnNativeControl
-          type="checkbox"
-          checked={checked}
-          onChange={(event) => field.setValue(event.target.checked)}
-        />
-        <span>
-          <MathText text={props.label} />
-        </span>
-      </ShadcnLabel>
+      <UiCheckbox
+        className={cx('iui-check', checked && props.lineThrough && 'is-done')}
+        checked={checked}
+        label={
+          <span>
+            <MathText text={props.label} />
+          </span>
+        }
+        onCheckedChange={(next) => field.setValue(next)}
+      />
     );
   },
 });

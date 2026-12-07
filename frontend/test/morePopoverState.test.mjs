@@ -5,11 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import { DeferredMenu } from '../src/react/menu/DeferredMenu.tsx';
 import { useMorePopoverStore } from '../src/sidebar/morePopover.store.ts';
-import {
-  openMorePopover,
-  setMorePopoverOpen,
-  toggleMorePopover,
-} from '../src/sidebar/morePopover.ts';
+import { closeMorePopover, openMorePopover, setMorePopoverOpen } from '../src/sidebar/morePopover.ts';
 
 test('More popover owner shares open state and notifies React subscribers', () => {
   useMorePopoverStore.getState().setOpen(false);
@@ -21,7 +17,7 @@ test('More popover owner shares open state and notifies React subscribers', () =
     useMorePopoverStore.getState().setOpen(true);
     assert.equal(useMorePopoverStore.getState().isOpen, true);
     assert.equal(notifications, 1);
-    useMorePopoverStore.getState().toggle();
+    useMorePopoverStore.getState().setOpen(false);
     assert.equal(useMorePopoverStore.getState().isOpen, false);
     assert.equal(notifications, 2);
   } finally {
@@ -30,13 +26,13 @@ test('More popover owner shares open state and notifies React subscribers', () =
   }
 });
 
-test('programmatic navigation opens More idempotently while explicit toggle remains reversible', () => {
+test('programmatic navigation opens More idempotently and closes through its single owner', () => {
   setMorePopoverOpen(false);
   openMorePopover();
   assert.equal(useMorePopoverStore.getState().isOpen, true);
   openMorePopover();
   assert.equal(useMorePopoverStore.getState().isOpen, true);
-  toggleMorePopover();
+  closeMorePopover();
   assert.equal(useMorePopoverStore.getState().isOpen, false);
   setMorePopoverOpen(true);
   assert.equal(useMorePopoverStore.getState().isOpen, true);

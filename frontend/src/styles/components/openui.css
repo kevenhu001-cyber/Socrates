@@ -313,10 +313,18 @@
   min-height: var(--ui-control-md);
   cursor: pointer;
 }
-.intui-openui .iui-check input {
+.intui-openui .iui-check input[type='radio'] {
   accent-color: var(--ui-text-primary);
 }
-.intui-openui .iui-check.is-done span {
+/* The SDK draws the mark; stretch its associated label to keep the row's
+   original large pointer and touch target. */
+.intui-openui .iui-check > label {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding-inline-start: 0;
+}
+.intui-openui .iui-check.is-done > label > span {
   text-decoration: line-through;
   color: var(--iui-muted);
 }

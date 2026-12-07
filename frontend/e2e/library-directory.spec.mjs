@@ -534,10 +534,32 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   await page.keyboard.press('Tab');
   await expect(filter).toBeFocused();
   await expect(filter).not.toHaveCSS('box-shadow', 'none');
+  const menu = page.getByRole('menu', { name: /Filter by file type/ });
+  const all = menu.getByRole('menuitemradio', { name: 'All', exact: true });
+  const images = menu.getByRole('menuitemradio', { name: 'Images', exact: true });
+  // The SDK opens from ArrowDown, Enter or Space. The arrows navigate once
+  // open; a closed-trigger ArrowUp is not part of that component's contract.
   await filter.press('ArrowDown');
   await expect(filter).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(images).toBeFocused();
+  await expect(images).toHaveAttribute('data-highlighted', '');
+  await page.keyboard.press('ArrowUp');
+  await expect(all).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(images).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
   await expect(filter).toHaveAttribute('data-selected', '');
+  await expect(filter).toHaveAccessibleName('Filter by file type · Images');
+  await expect(filter).toBeFocused();
+  await expect(page.locator('.library-row')).toHaveCount(1);
+  await expect(row(page, 'grid_mapping.png')).toBeVisible();
+  await filter.press('Space');
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Images');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
   await expect(filter).toBeFocused();
   await page.mouse.move(0, 0);
   await expect
@@ -578,8 +600,19 @@ for (const width of [320, 390]) {
     const searchWidth = (await search.boundingBox()).width;
     await expect(library.locator('.library-active-filters')).toHaveCount(0);
     await search.fill('lecture');
-    await filter.click();
-    await page.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
+    await filter.press('Enter');
+    const menu = page.getByRole('menu', { name: /Filter by file type/ });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('All');
+    const [bounds, anchor] = await Promise.all([menu.boundingBox(), filter.boundingBox()]);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(bounds.x + bounds.width - anchor.x - anchor.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bounds.y - anchor.y - anchor.height - 4)).toBeLessThanOrEqual(2);
+    for (const option of await menu.getByRole('menuitemradio').all()) {
+      expect((await option.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    await menu.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
     const chip = library.getByRole('button', { name: 'Clear file type filter: Audio' });
     await expect(chip).toHaveText('Audio');
     expect((await chip.boundingBox()).height).toBeGreaterThanOrEqual(44);

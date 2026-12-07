@@ -238,7 +238,8 @@ test('converged surfaces keep their canonical stylesheet ownership', async () =>
   assert.match(settings, /\.settings-page \.settings-shell/);
   assert.match(settings, /\.settings-memory-list/);
   assert.doesNotMatch(overlays, /\.settings-page|\.settings-memory-list|\.tone-preset-options/);
-  assert.match(preview, /\.library-file-preview-card/);
+  assert.match(preview, /\.doc-preview-page-canvas/);
+  assert.doesNotMatch(preview, /\.library-file-preview-card/);
 });
 
 test('sidebar history geometry and drawer paint stay in their canonical owners', async () => {

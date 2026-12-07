@@ -525,18 +525,7 @@
   background: var(--ui-bg-sunken);
 }
 
-/* Library file previews — content geometry shares this owner with chat
-   attachment previews. The library dialog shell remains in surfaces.css. */
-.library-file-preview-card {
-  width: min(860px, calc(100vw - 36px));
-  max-height: min(820px, calc(100dvh - 36px));
-  display: flex;
-  flex-direction: column;
-}
-.library-file-preview-card .workspace-dialog-title {
-  flex: 0 0 auto;
-}
-.library-file-preview-media {
+library-file-preview-media {
   display: flex;
   align-items: center;
   justify-content: center;

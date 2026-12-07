@@ -1,10 +1,10 @@
-import { useRef, useState, type Ref } from 'react';
-import { DeferredMenu } from '../../menu/DeferredMenu';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
+import { useRef, type Ref } from 'react';
+import { MENU_ANCHOR_GAP } from '../../menu/menuPrimitive';
 import { Button } from '../../ui/v3/button';
 import { PageIconButton } from '../../ui/page/PageIconAction';
 import { PageFilterChip } from '../../ui/page/PageFilterChip';
 import { Icon } from '../../icons/Icon';
-import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
 import { t as translate } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
@@ -88,7 +88,6 @@ function LibraryTypeFilter({
   typeFilter: string;
   onTypeFilterChange: (type: string) => void;
 }>) {
-  const [open, setOpen] = useState(false);
   const activeFilter = fileTypeOption(typeFilter);
   const filterLabel = i18n('library.filterByType', 'Filter by file type');
   const triggerLabel =
@@ -97,12 +96,8 @@ function LibraryTypeFilter({
       : `${filterLabel} · ${i18n(activeFilter.labelKey, activeFilter.fallback)}`;
 
   return (
-    <DeferredMenu
-      open={open}
-      onOpenChange={setOpen}
-      className="library-type-menu"
-      label={filterLabel}
-      trigger={
+    <Menu modal={false}>
+      <Menu.Trigger>
         <PageIconButton
           ref={filterRef}
           className="library-tool-btn"
@@ -112,26 +107,20 @@ function LibraryTypeFilter({
         >
           <FilterIcon />
         </PageIconButton>
-      }
-    >
-      {({ FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (
-        <>
-          <div className="library-type-menu-heading" aria-hidden="true">
-            {filterLabel}
-          </div>
-          <FoundationMenuRadioGroup value={activeFilter.id} onValueChange={onTypeFilterChange}>
-            {FILE_TYPE_FILTERS.map((filter) => (
-              <FoundationMenuRadioItem key={filter.id} value={filter.id}>
-                <span>{i18n(filter.labelKey, filter.fallback)}</span>
-                {activeFilter.id === filter.id ? (
-                  <Icon name="check" className="library-type-menu-check" />
-                ) : null}
-              </FoundationMenuRadioItem>
-            ))}
-          </FoundationMenuRadioGroup>
-        </>
-      )}
-    </DeferredMenu>
+      </Menu.Trigger>
+      <Menu.Content align="end" alignOffset={0} sideOffset={MENU_ANCHOR_GAP} minWidth={192}>
+        <Menu.Item className="library-type-menu-heading">
+          <span aria-hidden="true">{filterLabel}</span>
+        </Menu.Item>
+        <Menu.RadioGroup value={activeFilter.id} onChange={onTypeFilterChange}>
+          {FILE_TYPE_FILTERS.map((filter) => (
+            <Menu.RadioItem key={filter.id} value={filter.id} className="library-type-menu-option">
+              {i18n(filter.labelKey, filter.fallback)}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </Menu.Content>
+    </Menu>
   );
 }
 
