@@ -7,6 +7,7 @@ import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import type { SettingsLabel, SettingsSection } from './settings.types';
 import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './settingsNavigation';
+import { Avatar } from '../ui/page/Avatar';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
   general: 'chromeSliders',
@@ -34,9 +35,11 @@ function SettingsIdentity({
       aria-label={label('账户', 'Account')}
       onClick={onOpen}
       leading={
-        <span className="settings-identity-avatar" aria-hidden="true">
-          {user.isSignedIn && user.initials ? user.initials : <Icon name="user" size={22} />}
-        </span>
+        <Avatar
+          className="settings-identity-avatar"
+          initials={user.isSignedIn ? user.initials : null}
+          fallback={<Icon name="user" size={22} />}
+        />
       }
       title={label('账户', 'Account')}
       value={identity}

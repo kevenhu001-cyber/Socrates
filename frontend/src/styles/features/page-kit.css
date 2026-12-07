@@ -1212,3 +1212,22 @@ button.ui-group-row {
     --ui-filter-chip-inset: calc((var(--ui-control-touch) - var(--ui-control-sm)) / 2);
   }
 }
+
+/* ── Avatar (react/ui/page/Avatar.tsx) ───────────────────────────────── */
+/* Zero specificity: each host class (user-avatar, profile-avatar, …) pins
+   its own size and may retint; this is only the shared ChatGPT disc. */
+:where(.ui-avatar) {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-avatar-bg);
+  color: var(--ui-on-accent);
+  font-weight: var(--ui-font-weight-semibold);
+}
+:where(.ui-avatar[data-tone='neutral']) {
+  background: var(--ui-bg-control);
+  color: var(--ui-text-primary);
+}
