@@ -55,7 +55,7 @@ test('theme selector follows the operating system and persists explicit modes', 
       retiredLobe: styles.getPropertyValue('--lobe-color-bg-layout').trim(),
     };
   });
-  // The Socrates reading theme uses a soft neutral surface ramp.
+  // ChatGPT's measured dark surface ramp (DESIGN.md §3).
   expect(hex6(darkPalette.page)).toBe('#0d0d0d');
   expect(hex6(darkPalette.sidebar)).toBe('#171717');
   expect(hex6(darkPalette.raised)).toBe('#212121');
@@ -82,7 +82,9 @@ test('theme selector follows the operating system and persists explicit modes', 
     };
   });
   /* paperTint policy (surface-ladder.baseline.json): the page is #fcfcfc;
-     raised and elevated surfaces retain the white paper. */
+     raised and elevated surfaces retain the white paper. Text and border
+     follow ChatGPT's measured light values (DESIGN.md §3): body text
+     rgb(13, 13, 13) and a 10% black hairline instead of #000 / #eaeaea. */
   expect({
     page: hex6(lightPalette.page),
     raised: hex6(lightPalette.raised),
@@ -93,8 +95,8 @@ test('theme selector follows the operating system and persists explicit modes', 
     page: '#ffffff',
     raised: '#ffffff',
     elevated: '#ffffff',
-    text: '#000000',
-    border: '#eaeaea',
+    text: '#0d0d0d',
+    border: '#0000001a',
   });
 
   await page.emulateMedia({ colorScheme: 'dark' });
