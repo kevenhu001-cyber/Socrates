@@ -35,8 +35,8 @@
   z-index: calc(var(--ui-z-sheet) - 4);
   opacity: 0;
   transition:
-    opacity 0.16s var(--ease-out),
-    transform 0.16s var(--ease-out);
+    opacity var(--ui-duration-segment) var(--ease-out),
+    transform var(--ui-duration-segment) var(--ease-out);
 }
 .slash-command-palette.visible {
   display: flex;
@@ -49,7 +49,7 @@
   text-transform: uppercase;
 }
 .slash-command-empty {
-  padding: 20px 14px;
+  padding: var(--ui-foundation-space-md) var(--ui-space-3-5);
   text-align: center;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
@@ -57,7 +57,7 @@
 .slash-command-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   cursor: pointer;
 }
 .slash-command-icon {
@@ -74,7 +74,7 @@
 }
 /* Section label separating connected apps from prompt templates. */
 .slash-command-group {
-  padding: 8px 14px 4px;
+  padding: var(--ui-space-sm) var(--ui-space-3-5) var(--ui-space-xs);
   font-size: var(--ui-font-size-caption);
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: 0.06em;
@@ -86,12 +86,12 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 .slash-command-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-sm);
 }
 .slash-command-desc {
   overflow: hidden;
@@ -100,15 +100,15 @@
 }
 .slash-command-foot {
   display: flex;
-  gap: 14px;
-  padding: 6px 14px;
+  gap: var(--ui-space-3-5);
+  padding: var(--ui-space-1-5) var(--ui-space-3-5);
   font-size: var(--ui-font-size-caption);
   color: var(--ui-text-tertiary);
 }
 .slash-command-foot kbd {
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-caption);
-  padding: 1px 4px;
+  padding: 1px var(--ui-space-xs);
   border: 0.5px solid color-mix(in srgb, var(--ui-border-default) 40%, transparent);
   border-radius: var(--ui-radius-xs);
   background: transparent;
@@ -133,19 +133,19 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--ui-text-tertiary);
-  padding: 4px 0 2px;
+  padding: var(--ui-space-xs) 0 var(--ui-space-xxs);
 }
 .prompt-templates-custom-label {
-  margin-top: 14px;
+  margin-top: var(--ui-space-3-5);
 }
 .prompt-templates-intro {
-  margin: 0 0 4px;
+  margin: 0 0 var(--ui-space-xs);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
   line-height: 1.45;
 }
 .prompt-templates-empty {
-  padding: 14px;
+  padding: var(--ui-space-3-5);
   border: 0.5px dashed color-mix(in srgb, var(--ui-border-default) 30%, transparent);
   border-radius: var(--ui-radius-row);
   text-align: center;
@@ -184,19 +184,19 @@
   flex-shrink: 0;
 }
 .prompt-templates-new {
-  margin-top: 6px;
+  margin-top: var(--ui-space-1-5);
 }
 .prompt-editor-grid {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--ui-space-2-5);
+  margin-bottom: var(--ui-space-2-5);
 }
 .prompt-editor-label {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
 }
 .prompt-editor-label .group\/native-select {
   width: 100%;
@@ -282,12 +282,12 @@
 }
 /* Skills / shortcuts and slash-command entries */
 .prompt-templates-body {
-  padding: 18px 20px 20px;
-  gap: 10px;
+  padding: 18px var(--ui-foundation-space-md) var(--ui-foundation-space-md);
+  gap: var(--ui-space-2-5);
 }
 .prompt-row {
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--ui-space-md);
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
   background: var(--ui-bg-raised);
@@ -317,7 +317,7 @@
   font-size: var(--tool-card-title-size);
   font-weight: var(--tool-card-title-weight);
   color: var(--tool-card-text);
-  gap: 8px;
+  gap: var(--ui-space-sm);
 }
 .prompt-row-shortcut {
   padding: 0;
@@ -330,7 +330,7 @@
 .slash-command-shortcut {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 1px var(--ui-space-1-5);
   background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
   border: 1px solid var(--tool-card-border);
   border-radius: var(--ui-radius-control);
@@ -346,24 +346,24 @@
   color: var(--tool-card-text-muted);
 }
 .prompt-row-actions {
-  gap: 6px;
+  gap: var(--ui-space-1-5);
 }
 .slash-command-palette {
   overflow: hidden;
 }
 .slash-command-head {
-  padding: 12px 14px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   color: var(--tool-card-text-subtle);
   border-bottom: 1px solid var(--tool-card-border);
   font-weight: var(--tool-card-title-weight);
 }
 .slash-command-row {
   min-height: 46px;
-  padding: 10px 14px;
+  padding: var(--ui-space-2-5) var(--ui-space-3-5);
   border-radius: var(--tool-card-radius-sm);
   transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
+    background-color var(--ui-duration-segment) ease,
+    color var(--ui-duration-segment) ease;
 }
 .slash-command-row:hover,
 .slash-command-row.selected {
@@ -385,7 +385,7 @@
 /* Storage and quick suggestions use the same quiet card language
    so tool output does not become a second dashboard. */
 .storage-row {
-  padding: 12px 14px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   border: 1px solid var(--tool-card-border);
   border-radius: var(--tool-card-radius);
   background: var(--tool-card-bg);
@@ -664,9 +664,9 @@
 .tool-output-error {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0;
-  padding: 8px 10px;
+  gap: var(--ui-space-sm);
+  margin: var(--ui-space-sm) 0;
+  padding: var(--ui-space-sm) var(--ui-space-2-5);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-secondary);
@@ -695,17 +695,17 @@
 }
 .workflow-layer {
   width: min(760px, calc(100% - 24px));
-  margin: 8px auto 4px;
+  margin: var(--ui-space-sm) auto var(--ui-space-xs);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transition: opacity 0.35s var(--ui-ease-out);
+  gap: var(--ui-space-sm);
+  transition: opacity var(--ui-duration-reveal) var(--ui-ease-out);
 }
 .workflow-layer-done {
   opacity: 0.55;
 }
 .workflow-layer-done .agent-stepper {
-  animation: workflow-layer-fade 1.2s ease forwards;
+  animation: workflow-layer-fade var(--ui-duration-pulse) ease forwards;
 }
 @keyframes workflow-layer-fade {
   to {
@@ -716,8 +716,8 @@
 .agent-stepper {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
-  padding: 10px 12px 9px;
+  gap: var(--ui-space-sm) var(--ui-space-md);
+  padding: var(--ui-space-2-5) var(--ui-space-md) 9px;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
   line-height: 1.45;
@@ -804,7 +804,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--ui-text-primary);
-  transition: width 0.3s var(--ui-ease-out);
+  transition: width var(--ui-duration-medium-slow) var(--ui-ease-out);
 }
 .agent-stepper-stages {
   grid-column: 1 / -1;
@@ -828,7 +828,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  margin: 0 6px;
+  margin: 0 var(--ui-space-1-5);
   background: var(--ui-border-subtle);
 }
 .agent-stepper-dot {
@@ -854,7 +854,7 @@
 }
 
 .canvas-block {
-  margin: 8px 0 12px;
+  margin: var(--ui-space-sm) 0 var(--ui-space-md);
   background: color-mix(in srgb, var(--ui-bg-hover) 35%, transparent);
   border: 1px solid color-mix(in srgb, var(--ui-border-subtle) 45%, transparent);
   border-radius: var(--ui-radius-md);
@@ -871,8 +871,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 4px 12px;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-sm) var(--ui-space-md) var(--ui-space-xs) var(--ui-space-md);
   border-bottom: 0;
   background: transparent;
   flex-wrap: wrap;
@@ -880,8 +880,8 @@
 .canvas-block-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
+  gap: var(--ui-space-1-5);
+  padding: var(--ui-space-xxs) var(--ui-space-1-5);
   border-radius: var(--ui-radius-pill);
   background: transparent;
   border: 0;
@@ -912,7 +912,7 @@
 }
 .canvas-block-actions {
   display: flex;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -920,15 +920,15 @@
   border: 0;
   background: transparent;
   color: var(--ui-text-secondary);
-  padding: 4px 8px;
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border-radius: var(--ui-radius-xs);
   font-size: var(--ui-font-size-xs);
   line-height: 1.4;
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.14s ease,
-    color 0.14s ease;
+    background-color var(--ui-duration-panel) ease,
+    color var(--ui-duration-panel) ease;
 }
 .canvas-btn:hover,
 .canvas-btn:focus-visible {
@@ -944,7 +944,7 @@
   color: var(--ui-text-primary);
 }
 .canvas-block-body {
-  padding: 8px 14px 14px 14px;
+  padding: var(--ui-space-sm) var(--ui-space-3-5) var(--ui-space-3-5) var(--ui-space-3-5);
   outline: none;
   min-height: 48px;
   word-break: break-word;
@@ -957,7 +957,7 @@
 }
 .canvas-block-original {
   margin: 0;
-  padding: 12px 14px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   font-family: var(--font-mono);
   font-size: var(--ui-font-size-xs);
   color: var(--ui-text-secondary);
@@ -969,8 +969,8 @@
 }
 .canvas-block-edited-badge {
   display: inline-block;
-  margin: 0 12px 6px;
-  padding: 2px 8px;
+  margin: 0 var(--ui-space-md) var(--ui-space-1-5);
+  padding: var(--ui-space-xxs) var(--ui-space-sm);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-selected);
   color: var(--ui-text-primary);
@@ -980,7 +980,7 @@
 }
 .canvas-block.is-fullscreen {
   position: fixed;
-  inset: 24px;
+  inset: var(--ui-space-xl);
   z-index: var(--ui-z-modal);
   background: var(--ui-bg-surface);
   border: 1px solid var(--ui-border-subtle);

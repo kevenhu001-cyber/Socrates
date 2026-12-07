@@ -138,7 +138,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page .settings-nav-item {
   position: relative;
   min-height: var(--ui-control-desktop);
-  padding: 6px var(--ui-space-sm);
+  padding: var(--ui-space-1-5) var(--ui-space-sm);
   gap: var(--ui-space-sm);
   border-radius: var(--ui-radius-row);
 }
@@ -336,7 +336,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-info-badge {
   flex: none;
-  padding: 3px 8px;
+  padding: 3px var(--ui-space-sm);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-control);
   color: var(--ui-text-secondary);
@@ -485,7 +485,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page .settings-bg-picker input[type='color'] {
   inline-size: var(--ui-control-desktop);
   block-size: var(--ui-control-desktop);
-  padding: 2px;
+  padding: var(--ui-space-xxs);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-control);
   background: var(--ui-bg-surface);
@@ -560,7 +560,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-memory-key {
   flex-shrink: 0;
-  padding: 2px 6px;
+  padding: var(--ui-space-xxs) var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   background: var(--ui-bg-chip);
   color: var(--ui-text-tertiary);

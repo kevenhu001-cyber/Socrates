@@ -19,7 +19,7 @@
   --app-width-scale: 1;
   --keyboard-inset: 0px;
   --chat-motion-duration: 0.22s;
-  --chat-motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --chat-motion-ease: var(--ui-ease-out);
   --composer-motion-duration: var(--chat-motion-duration);
   --composer-motion-ease: var(--chat-motion-ease);
   --app-sidebar-width: 16.25rem; /* Default until sidebarResize.ts restores the stored width. */
@@ -39,6 +39,10 @@
   --ui-space-lg: var(--ui-foundation-space-base);
   --ui-space-xl: var(--ui-foundation-space-lg);
   --ui-space-xxl: var(--ui-foundation-space-xl);
+  /* Half steps ChatGPT's Tailwind grid uses (1.5 / 2.5 / 3.5 → 6 / 10 / 14px). */
+  --ui-space-1-5: 6px;
+  --ui-space-2-5: 10px;
+  --ui-space-3-5: 14px;
 
   --ui-heading-leading: 1.25;
   --ui-heading-tracking: -0.025em;
@@ -84,19 +88,19 @@
   /* ChatGPT measures 18px. The product keeps one rounder step so the
      composer and bubble still share a rounded language without the bubble
      reading as a button. */
-  --ui-radius-bubble: 20px;
+  --ui-radius-bubble: 22px; /* ChatGPT user bubble (reference screenshot) */
   /* Library grid tiles keep the 28px reference card corner. */
   --ui-radius-tile: var(--ui-radius-composer);
   --ui-radius-pill: 999px;
   /* Menus take the reference's 12px corner; dialogs keep the 24px sheet. */
-  --ui-radius-popover: var(--ui-radius-md);
-  --ui-radius-dialog: var(--ui-radius-2xl);
+  --ui-radius-popover: var(--ui-radius-panel); /* ChatGPT menus 16px */
+  --ui-radius-dialog: var(--ui-radius-sheet); /* ChatGPT dialog 24px */
   /* Chat Demo menu geometry; covered by composer-tools visual snapshots. */
   --ui-radius-tools-card: var(--ui-radius-popover);
   --ui-radius-tools-row: var(--ui-radius-row);
   /* Apps SDK UI control geometry, adapted to the existing theme contract. */
   /* Grouped-inset grammar: one rounded-rectangle ladder for controls. */
-  --ui-button-radius: var(--ui-radius-control);
+  --ui-button-radius: var(--ui-radius-pill); /* ChatGPT buttons are pills */
   --ui-input-radius: var(--ui-radius-control);
   --ui-select-radius: var(--ui-radius-control);
   --ui-segment-radius: var(--ui-radius-control);
@@ -210,6 +214,15 @@
   --ui-line-height-tight: 1.2;
   --ui-line-height-normal: 1.5;
   --ui-line-height-relaxed: 1.7;
+  /* Fixed line boxes (px) — the ChatGPT ladder: 12/16, 14/20, 16/24, prose 28. */
+  --ui-line-micro: 14px;
+  --ui-line-caption: 16px;
+  --ui-line-label: 18px;
+  --ui-line-ui: 20px;
+  --ui-line-compact: 22px;
+  --ui-line-body: 24px;
+  --ui-line-relaxed: 26px;
+  --ui-line-prose: 28px;
 
   /* Breakpoints (documented; CSS @media is the consumer, not this file —
      JS-side spacing/rhythm lookups read the full Lobe ladder from
@@ -217,7 +230,7 @@
 
   /* Default easing curves — product motion plus explicit Lobe foundation
      durations/easings above. */
-  --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-ease-out: var(--ui-motion-ease-out); /* ChatGPT cubic-bezier(0.2, 0.8, 0.2, 1) */
   --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ui-ease-emphasis: cubic-bezier(0.3, 0, 0.2, 1);
   /* Legacy short name. It used to exist only under [data-theme] in
@@ -238,7 +251,7 @@
   --ui-duration-fast: 150ms;
   --ui-duration-normal: 220ms;
   --ui-duration-page: var(--ui-duration-normal);
-  --ui-duration-drawer: 250ms;
+  --ui-duration-drawer: 240ms; /* ChatGPT 0.24s */
   --ui-duration-transcript: 90ms;
   --ui-duration-hover: var(--ui-duration-fast);
   --ui-duration-overlay: 180ms;
@@ -247,8 +260,35 @@
   /* Spatial shell movement is a separate semantic clock from overlays.
      Keep the measured desktop sidebar FLIP on one shared token pair. */
   --ui-duration-spatial: 200ms;
-  --ui-ease-spatial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-ease-spatial: var(--ui-ease-out);
   --ui-ease-standard: ease;
+  /* Material standard curve, kept for opacity/position cross-fades. */
+  --ui-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Breathing halo on the live microphone. */
+  --ui-ease-halo: cubic-bezier(0.2, 0.6, 0.4, 1);
+  --ui-duration-crossfade: 180ms;
+  --ui-duration-slide: 260ms;
+  --ui-duration-instant: 100ms;
+  --ui-duration-quick: 120ms;
+  --ui-duration-medium-slow: 300ms;
+  --ui-duration-slow: 800ms;
+  --ui-duration-reveal: 350ms;
+  --ui-duration-breathe: 1400ms;
+  /* Scrims over images and media: the colour is always black ink at an
+     opacity, whatever the theme, so it reads over any photo. */
+  --ui-scrim-soft: rgb(0 0 0 / 32%);
+  --ui-scrim-caption: rgb(0 0 0 / 40%);
+  --ui-scrim: rgb(0 0 0 / 56%);
+  --ui-scrim-strong: rgb(0 0 0 / 62%);
+  --ui-scrim-toast: rgb(0 0 0 / 78%);
+  --ui-scrim-hover: rgb(0 0 0 / 80%);
+  --ui-scrim-lightbox: rgb(0 0 0 / 85%);
+  --ui-on-scrim: rgb(255 255 255 / 85%);
+  --ui-on-scrim-track: rgb(255 255 255 / 40%);
+  /* Session mode badges (sidebar): three neutral inks, light mode. */
+  --ui-mode-badge-tutor: hsl(0 0% 40%);
+  --ui-mode-badge-chat: hsl(0 0% 20%);
+  --ui-mode-badge-exam: hsl(0 0% 55%);
   --ui-overlay-enter-scale: 0.985;
   --ui-duration-pulse: 1200ms;
   --ui-duration-pulse-slow: 1600ms;

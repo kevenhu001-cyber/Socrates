@@ -57,7 +57,7 @@
 
 /* ── More popover ── */
 .app-shell .sidebar-more-popover {
-  padding: 4px;
+  padding: var(--ui-space-xs);
 }
 .app-shell .sidebar-more-item {
   border-radius: var(--ui-radius-row);
@@ -131,7 +131,7 @@
   align-items: center;
   justify-content: center;
   min-height: 42px;
-  padding: 7px 12px 14px;
+  padding: 7px var(--ui-space-md) var(--ui-space-3-5);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
 }
@@ -142,7 +142,7 @@
   color: var(--ui-text-secondary);
   cursor: pointer;
   font: inherit;
-  padding: 8px 12px;
+  padding: var(--ui-space-sm) var(--ui-space-md);
 }
 .app-shell .recents-page-status button:hover,
 .app-shell .recents-page-status button:focus-visible {

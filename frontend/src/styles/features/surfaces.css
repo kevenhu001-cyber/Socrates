@@ -72,10 +72,10 @@
 .app-shell .scheduled-task-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
 }
 .app-shell .scheduled-task-list .scheduled-section-heading {
-  margin: 0 0 4px;
+  margin: 0 0 var(--ui-space-xs);
 }
 .app-shell .scheduled-task-list .task-row {
   border: 1px solid var(--ui-border-default);
@@ -147,9 +147,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 12px;
+  gap: var(--ui-space-1-5) var(--ui-space-md);
   min-height: 48px;
-  padding: 6px 14px;
+  padding: var(--ui-space-1-5) var(--ui-space-3-5);
   border-bottom: 1px solid var(--ui-border-default);
   background: var(--ui-bg-panel);
 }
@@ -174,7 +174,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   margin-left: auto;
 }
 .app-shell .visualization-actions > button {
@@ -192,7 +192,7 @@
   }
   .app-shell .workspace-surface,
   .app-shell .main-page {
-    padding-inline: 16px;
+    padding-inline: var(--ui-space-lg);
   }
   /* mobile-parity.css pins the reference 42px pill search; mirror it here so
      the two layers agree instead of relying on the override. */

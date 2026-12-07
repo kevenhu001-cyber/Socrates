@@ -49,7 +49,7 @@
 .thinking-ring::before {
   border-top-color: var(--ui-ink);
   border-right-color: color-mix(in srgb, var(--ui-ink) 60%, transparent);
-  animation: ringSpin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: ringSpin var(--ui-duration-pulse) var(--ui-ease-in-out) infinite;
 }
 .thinking-ring::after {
   inset: 3px;
@@ -79,7 +79,7 @@
   border-width: 1.5px;
 }
 .thinking-ring-sm::after {
-  inset: 2px;
+  inset: var(--ui-space-xxs);
   border-width: 1.5px;
 }
 
@@ -122,11 +122,11 @@
 .msg-error {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--ui-space-md);
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 14px 16px;
+  padding: var(--ui-space-3-5) var(--ui-space-lg);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-raised);
@@ -146,7 +146,7 @@
   flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 4px;
+  gap: var(--ui-space-xs);
 }
 .msg-status-title {
   font-size: var(--ui-font-size-sm);
@@ -166,7 +166,7 @@
   align-items: center;
   background: transparent;
   border: 0;
-  padding: 4px 0;
+  padding: var(--ui-space-xs) 0;
 }
 .msg-resend .msg-status-icon {
   color: var(--ui-text-secondary);
@@ -177,10 +177,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
   flex-shrink: 0;
   min-height: var(--ui-control-sm);
-  padding: 0 12px;
+  padding: 0 var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-page);
@@ -211,8 +211,8 @@
   .msg-error:not(.msg-resend) {
     display: grid;
     grid-template-columns: 20px minmax(0, 1fr);
-    gap: 10px;
-    padding: 12px;
+    gap: var(--ui-space-2-5);
+    padding: var(--ui-space-md);
   }
   .msg-error:not(.msg-resend) > .msg-error-text:only-child {
     grid-column: 1 / -1;
@@ -266,7 +266,7 @@
 :is(.rn-turn-activity, .tool-run-trigger) .tool-site-marks {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
 }
 
 :is(.rn-turn-activity, .tool-run-trigger) .tool-site-mark {
@@ -470,22 +470,22 @@
 .activity-inline-timeline > :is(.activity-summary-step, .activity-current-step) > svg {
   align-self: start;
   justify-self: center;
-  margin-block-start: max(0px, calc((1lh - 16px) / 2));
+  margin-block-start: max(0px, calc((1lh - var(--ui-space-lg)) / 2));
 }
 .activity-inline-timeline
   > :is(.rn-tool-row, .tool-run-group)
   > .tool-run-trigger
   > svg.activity-step-glyph {
   align-self: start;
-  margin-inline: 2px;
-  margin-block-start: max(0px, calc((1lh - 16px) / 2));
+  margin-inline: var(--ui-space-xxs);
+  margin-block-start: max(0px, calc((1lh - var(--ui-space-lg)) / 2));
 }
 .activity-inline-timeline
   > :is(.rn-tool-row, .tool-run-group)
   > .tool-run-trigger
   > :first-child:not(svg) {
   align-self: start;
-  margin-block-start: max(0px, calc((1lh - 16px) / 2));
+  margin-block-start: max(0px, calc((1lh - var(--ui-space-lg)) / 2));
 }
 .activity-inline-timeline > .rn-tool-row > .tool-run-disclosure .tool-run-detail-body {
   margin-inline-start: calc(var(--activity-glyph-size) + var(--ui-space-sm));
@@ -536,7 +536,7 @@
   border-radius: var(--ui-radius-pill);
   background: var(--ui-text-secondary);
   justify-self: center;
-  margin-block-start: calc((1lh - 4px) / 2);
+  margin-block-start: calc((1lh - var(--ui-space-xs)) / 2);
 }
 .activity-step-glyph {
   flex: none;
@@ -610,7 +610,7 @@
 }
 .inline-public-summary > .activity-step-glyph {
   align-self: start;
-  margin-block-start: max(0px, calc((1lh - 16px) / 2));
+  margin-block-start: max(0px, calc((1lh - var(--ui-space-lg)) / 2));
 }
 .inline-public-summary + .tool-run-prose {
   margin-block-start: var(--ui-space-sm);

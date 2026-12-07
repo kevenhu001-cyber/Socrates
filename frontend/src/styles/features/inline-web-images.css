@@ -4,7 +4,7 @@
   width: 100%;
   min-width: 0;
   margin: var(--ui-space-md) 0;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   overflow: hidden;
   border-radius: var(--ui-radius-2xl);
   background: var(--ui-bg-control);

@@ -282,7 +282,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 }
 
 .app-shell .project-card .workspace-row-copy {
-  gap: 4px;
+  gap: var(--ui-space-xs);
 }
 
 .app-shell .project-card .workspace-row-copy strong {
@@ -1055,28 +1055,28 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   .app-shell .plugins-panel {
     width: calc(100% - 16px);
     max-width: none;
-    margin-inline: 8px;
-    padding-top: 16px;
+    margin-inline: var(--ui-space-sm);
+    padding-top: var(--ui-space-lg);
     background: transparent;
   }
   body.workspace-active .app-shell .scheduled-panel {
     position: relative;
     width: calc(100% - 16px);
-    margin-inline: 8px;
+    margin-inline: var(--ui-space-sm);
     background: transparent;
     z-index: var(--ui-z-panel);
   }
   .app-shell .scheduled-panel .scheduled-directory {
     width: 100%;
     margin: 0;
-    padding: 14px 0 72px;
+    padding: var(--ui-space-3-5) 0 72px;
   }
 }
 
 /* Library row affordances: selection and row actions appear on hover,
    selection or keyboard focus. Migrated from restore/chatgpt-ui.css. */
 .app-shell .library-checkbox-label {
-  padding-left: 4px;
+  padding-left: var(--ui-space-xs);
   opacity: 0;
   transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
 }
@@ -1142,7 +1142,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
     overflow: hidden;
     font-size: var(--ui-font-size-xl);
     font-weight: var(--ui-font-weight-semibold);
-    line-height: 28px;
+    line-height: var(--ui-line-prose);
     letter-spacing: 0;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1363,7 +1363,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 32px 0 0;
+  padding: var(--ui-space-xxl) 0 0;
   border-radius: var(--ui-radius-bubble);
   background: var(--ui-bg-selected);
 }
@@ -1375,7 +1375,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   gap: var(--ui-space-md);
   align-self: stretch;
   width: 62%;
-  padding: 24px var(--ui-space-lg) var(--ui-space-xl);
+  padding: var(--ui-space-xl) var(--ui-space-lg) var(--ui-space-xl);
   border-radius: var(--ui-radius-2xl) var(--ui-radius-2xl) 0 0;
   background: color-mix(in srgb, var(--ui-text-primary) 7%, var(--ui-bg-selected));
 }
@@ -1395,7 +1395,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   align-items: center;
   gap: var(--ui-space-sm);
   width: 100%;
-  padding: 9px 10px;
+  padding: 9px var(--ui-space-2-5);
   border: 1px solid color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
   border-radius: var(--ui-radius-sm);
   background: color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
@@ -1411,7 +1411,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ui-space-1-5);
 }
 
 .app-shell .library-empty-doc-copy i {
@@ -1430,7 +1430,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   height: var(--ui-control-desktop);
   min-height: var(--ui-control-desktop);
   margin-top: auto;
-  padding: 0 20px;
+  padding: 0 var(--ui-foundation-space-md);
   border: 0;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-text-primary);

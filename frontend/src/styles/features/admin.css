@@ -7,18 +7,18 @@
   padding: 0 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--ui-foundation-space-md);
 }
 .admin-section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 20px;
+  gap: var(--ui-space-md);
+  padding-top: var(--ui-foundation-space-md);
   border-top: 0.5px solid color-mix(in srgb, var(--ui-border-default) 15%, transparent);
 }
 .admin-section:first-child {
   border-top: 0;
-  padding-top: 14px;
+  padding-top: var(--ui-space-3-5);
 }
 .admin-section h3 {
   font-size: var(--ui-font-size-base-medium);
@@ -29,8 +29,8 @@
 .admin-section form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin: 4px 0 0;
+  gap: var(--ui-space-md);
+  margin: var(--ui-space-xs) 0 0;
 }
 .admin-hint {
   font-size: var(--ui-font-size-xxs);
@@ -45,13 +45,13 @@
   line-height: 1.6;
 }
 .admin-loading {
-  padding: 20px 18px;
+  padding: var(--ui-foundation-space-md) 18px;
   font-size: var(--ui-font-size-sm);
   color: var(--ui-text-secondary);
 }
 .admin-error {
-  margin: 14px 18px;
-  padding: 12px 14px;
+  margin: var(--ui-space-3-5) 18px;
+  padding: var(--ui-space-md) var(--ui-space-3-5);
   border-radius: var(--ui-radius-row);
   background: color-mix(in srgb, var(--ui-danger) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--ui-danger) 36%, transparent);
@@ -66,16 +66,16 @@
 }
 .admin-actions {
   display: flex;
-  gap: 10px;
+  gap: var(--ui-space-2-5);
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: var(--ui-space-xs);
 }
 
 /* Admin console page (/admin) — a main-content page like the other
    workspace panels, styled with the same form controls as the modal
    variant so the two surfaces stay visually consistent. */
 .admin-panel {
-  padding: var(--ui-space-xl) var(--ui-space-lg) 48px;
+  padding: var(--ui-space-xl) var(--ui-space-lg) var(--ui-foundation-space-xxl);
   overflow-y: auto;
 }
 .admin-panel > * {
@@ -91,10 +91,10 @@
 .admin-console {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--ui-space-xl);
 }
 @media (max-width: 640px) {
   .admin-panel {
-    padding: 20px 16px 40px;
+    padding: var(--ui-foundation-space-md) var(--ui-space-lg) 40px;
   }
 }

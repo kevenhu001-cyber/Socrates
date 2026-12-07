@@ -275,7 +275,7 @@
    Only the compact learning-mode trigger stays beside the composer. */
 .learning-mode-bar {
   display: block;
-  padding: 0 0 8px;
+  padding: 0 0 var(--ui-space-sm);
 }
 
 /* Shared learning-mode track: the selected segment is the white capsule and
@@ -290,7 +290,7 @@
   align-self: center;
 }
 .learning-mode-option {
-  padding-inline: 12px;
+  padding-inline: var(--ui-space-md);
 }
 @media (max-width: 768px) {
   .learning-mode-track,

@@ -8,23 +8,23 @@
   gap: 5px;
   vertical-align: baseline;
   max-width: min(100%, 220px);
-  padding: 1px 4px 1px 6px;
+  padding: 1px var(--ui-space-xs) 1px var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   color: var(--ui-ink);
-  font: var(--ui-font-weight-medium) calc(12px * var(--app-font-scale, 1))/1.4 var(--font-sans);
+  font: var(--ui-font-weight-medium) var(--ui-font-size-xxs)/1.4 var(--font-sans);
   white-space: nowrap;
   -webkit-user-select: none;
   user-select: none;
-  animation: composer-extension-token-in 0.24s var(--ease-out) both;
+  animation: composer-extension-token-in var(--ui-duration-drawer) var(--ease-out) both;
 }
 .composer-extension-inline {
   display: inline-flex;
   align-items: baseline;
   max-width: 100%;
-  margin: 0 4px 1px 0;
+  margin: 0 var(--ui-space-xs) 1px 0;
   vertical-align: baseline;
   white-space: nowrap;
-  animation: composer-extension-token-in 0.24s var(--ease-out) both;
+  animation: composer-extension-token-in var(--ui-duration-drawer) var(--ease-out) both;
 }
 .composer-extension-token-icon {
   display: inline-flex;
@@ -87,15 +87,15 @@
    hides itself. Sits over the bottom-right of the message list. */
 .new-reply-pill {
   position: absolute;
-  right: 20px;
+  right: var(--ui-foundation-space-md);
   /* `--chat-input-bar-height` no longer exists; the
      composer is now in the flex flow and JS no longer reports its
      height. Use a generous constant above the (typical ~70-90px) bar
      plus the keyboard inset, so the pill always floats above the bar
      on both desktop and mobile. The bar's own padding-bottom
      contributes the remaining ~30px (18px padding-top + 12px gap). */
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px) + 16px);
-  padding: 6px 12px;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px) + var(--ui-space-lg));
+  padding: var(--ui-space-1-5) var(--ui-space-md);
   /* UI-align: neutral floating surface (open-webui scroll-down chip)
      instead of a loud accent pill. */
   background: var(--ui-bg-page);
@@ -123,11 +123,11 @@
      legacy/keyboard/index.ts already eases — a second easing on top would make
      the pill trail the composer for the whole lift. */
   transition:
-    opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    filter 0.2s ease,
-    visibility 0s linear 0.26s;
+    opacity var(--ui-duration-normal) var(--ui-ease-in-out),
+    transform var(--ui-duration-slide) var(--ui-ease-out),
+    box-shadow var(--ui-duration-spatial) var(--ui-ease-in-out),
+    filter var(--ui-duration-spatial) ease,
+    visibility 0s linear var(--ui-duration-slide);
   z-index: var(--ui-z-panel);
 }
 .new-reply-pill.visible {
@@ -159,8 +159,8 @@
    own row) keeps the pill tracking focus expansion and keyboard inset
    without depending on find-bar visibility. */
 .chat-input-bar > .new-reply-pill {
-  right: 20px;
-  bottom: calc(100% + 12px);
+  right: var(--ui-foundation-space-md);
+  bottom: calc(100% + var(--ui-space-md));
 }
 
 /* chat-view is a direct child of .main-content (lifted out of
@@ -181,10 +181,10 @@
      top of it via padding-bottom): collapsing it as --keyboard-inset rose
      stole 6px of travel in the first frame and read as a snap. */
   margin: 0 auto;
-  margin-bottom: 6px;
+  margin-bottom: var(--ui-space-1-5);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--ui-space-xs);
   flex: 0 0 auto;
   order: 2;
   position: relative;
@@ -234,7 +234,7 @@
 .chat-input-bar.drag-over-doc::after {
   content: '';
   position: absolute;
-  inset: 4px;
+  inset: var(--ui-space-xs);
   border: 2px dashed color-mix(in srgb, var(--ui-ink) 40%, transparent);
   border-radius: var(--ui-radius-lg);
   pointer-events: none;
@@ -243,7 +243,7 @@
 
 @media (max-width: 768px) {
   .chat-input-bar {
-    padding-top: 6px;
+    padding-top: var(--ui-space-1-5);
   }
 }
 
@@ -316,7 +316,7 @@
   /* Desktop landing composer keeps the reference's 20px breathing room
      below the capsule. Migrated from restore/chat-surface.css. */
   .app-shell #chatInputBar {
-    padding-bottom: 20px;
+    padding-bottom: var(--ui-foundation-space-md);
   }
 }
 
@@ -324,10 +324,10 @@
 .rich-composer-toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   width: 100%;
   min-height: 35px;
-  padding: 4px 6px;
+  padding: var(--ui-space-xs) var(--ui-space-1-5);
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   border-bottom: 1px solid var(--ui-border-subtle);
@@ -345,7 +345,7 @@
   flex: 0 0 auto;
   min-width: 27px;
   height: 27px;
-  padding: 0 6px;
+  padding: 0 var(--ui-space-1-5);
   border: 0;
   border-radius: var(--ui-radius-xs);
   display: inline-flex;
@@ -356,9 +356,9 @@
   font: var(--ui-font-weight-medium) var(--ui-font-size-xxs) var(--font-sans);
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s,
-    transform 0.12s;
+    background var(--ui-duration-fast),
+    color var(--ui-duration-fast),
+    transform var(--ui-duration-quick);
 }
 .rich-composer-tool:hover {
   background: var(--ui-bg-hover);
@@ -415,13 +415,13 @@
 }
 .rich-composer .tiptap blockquote {
   margin: 0.35em 0;
-  padding-left: 10px;
+  padding-left: var(--ui-space-2-5);
   border-left: 2px solid var(--ui-border-subtle);
   color: var(--ui-text-secondary);
 }
 .rich-composer .tiptap pre {
   margin: 0.4em 0;
-  padding: 8px 10px;
+  padding: var(--ui-space-sm) var(--ui-space-2-5);
   border-radius: var(--ui-radius-row);
   background: var(--ui-bg-control);
   font: var(--ui-font-weight-regular) 0.86em/1.5 var(--font-mono);

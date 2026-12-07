@@ -9,11 +9,11 @@
    transparent box — users get "no feedback" for action confirmations. */
 .msg-toast {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: var(--ui-space-xl);
+  right: var(--ui-space-xl);
   z-index: calc(var(--ui-z-sheet) - 1);
   max-width: 400px;
-  padding: 11px 14px;
+  padding: 11px var(--ui-space-3-5);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-surface);

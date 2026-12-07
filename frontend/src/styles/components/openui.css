@@ -239,7 +239,7 @@
   flex-wrap: wrap;
   height: auto;
   max-width: 100%;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   padding: 3px;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-segment);
@@ -247,7 +247,7 @@
 .intui-openui .iui-view-options [data-slot='tabs-trigger'] {
   min-height: var(--ui-control-sm);
   height: auto;
-  padding: 6px 12px;
+  padding: var(--ui-space-1-5) var(--ui-space-md);
   border-radius: var(--ui-radius-pill);
   white-space: normal;
   box-shadow: none;
@@ -548,7 +548,7 @@
 .intui-openui .iui-chart-pending {
   display: grid;
   align-content: space-between;
-  padding: 10px 4px 26px 0;
+  padding: var(--ui-space-2-5) var(--ui-space-xs) 26px 0;
 }
 .intui-openui .iui-chart-pending span {
   display: block;
