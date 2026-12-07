@@ -37,7 +37,6 @@ html[data-mode] {
 
 @media (max-width: 768px) {
   html[data-theme='socrates'][data-mode='dark'][data-topic-setup-open='true'] {
-    --ui-bg-page: #0e0e0e;
     --ui-bg-ask: var(--ui-composer-tools-mobile-bg);
   }
   html[data-theme='socrates'][data-mode='dark'][data-main-view='settingsPage'] {
@@ -79,7 +78,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --foreground: var(--geist-gray-1000);
   --card: var(--geist-gray-200);
   --card-foreground: var(--foreground);
-  --popover: var(--geist-gray-300);
+  --popover: var(--geist-gray-200); /* ChatGPT menu sheet #212121 */
   --popover-foreground: var(--foreground);
   --primary: var(--geist-gray-1000);
   --primary-foreground: rgb(0 0 0);
@@ -117,21 +116,21 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * a surface whose colour is not known in advance.
    * ------------------------------------------------------------------- */
   --geist-background-100: #0a0a0a;
-  --geist-background-200: #161616;
-  --geist-gray-100: #1c1c1c;
-  --geist-gray-200: #232323;
-  --geist-gray-300: #2d2d2d;
+  --geist-background-200: #0d0d0d; /* ChatGPT signed-in canvas (ref. screenshot #0e0e0e; palette #0d0d0d) */
+  --geist-gray-100: #171717; /* ChatGPT sidebar rail */
+  --geist-gray-200: #212121; /* ChatGPT composer / menus #212121 */
+  --geist-gray-300: #2a2a2a;
   --geist-gray-400: #303030;
   --geist-gray-500: #454545;
   --geist-gray-600: #878787;
   --geist-gray-700: #8f8f8f;
   --geist-gray-800: #7d7d7d;
-  --geist-gray-900: #a1a1a1;
+  --geist-gray-900: #afafaf; /* ChatGPT secondary text */
   --geist-gray-1000: #ffffff;
   --geist-gray-alpha-100: rgb(255 255 255 / 6%);
-  --geist-gray-alpha-200: rgb(255 255 255 / 9%);
+  --geist-gray-alpha-200: rgb(255 255 255 / 10%); /* ChatGPT hairline */
   --geist-gray-alpha-300: rgb(255 255 255 / 13%);
-  --geist-gray-alpha-400: rgb(255 255 255 / 14%);
+  --geist-gray-alpha-400: rgb(255 255 255 / 15%); /* ChatGPT control / composer edge */
   --geist-gray-alpha-500: rgb(255 255 255 / 24%);
   --geist-gray-alpha-600: rgb(255 255 255 / 51%);
   --geist-gray-alpha-700: rgb(255 255 255 / 54%);
@@ -166,9 +165,9 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-bg-raised: var(--ui-bg-panel);
   --ui-bg-surface: var(--ui-bg-elevated);
   --ui-bg-overlay: var(--popover);
-  --ui-bg-composer: var(--ui-bg-elevated);
+  --ui-bg-composer: var(--ui-bg-ask);
   /* The question box sits just above the panel and below the overlay. */
-  --ui-bg-ask: rgb(36 36 36);
+  --ui-bg-ask: var(--geist-gray-200); /* ChatGPT composer #212121 */
   --ui-bg-control: var(--secondary);
   --ui-bg-hover: var(--accent);
   --ui-bg-selected: var(--ui-bg-control);
@@ -177,7 +176,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
      shadow. */
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
   /* A neutral reading surface, independent of semantic action colours. */
-  --ui-bg-bubble: rgb(38 38 38);
+  --ui-bg-bubble: rgb(23 62 117); /* ChatGPT user bubble, blue accent (ref. screenshot #173e75) */
   --ui-bg-pill-selected: var(--geist-gray-500);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline: the rail's edge is the default border (gray-400), the
@@ -254,8 +253,11 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --ui-shadow-control: 0 1px 2px rgb(0 0 0 / 24%);
   --ui-shadow-popover: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --ui-shadow-dialog: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --ui-composer-border: var(--geist-gray-alpha-200);
-  --ui-composer-shadow: none;
+  --ui-composer-border: var(--geist-gray-alpha-400);
+  --ui-composer-shadow: inset 0 0 1px rgb(255 255 255 / 20%); /* ChatGPT */
+  --ui-mode-badge-tutor: hsl(0 0% 72%);
+  --ui-mode-badge-chat: hsl(0 0% 88%);
+  --ui-mode-badge-exam: hsl(0 0% 60%);
   --ui-bubble-shadow: none;
   --ui-tool-chip-text: var(--ui-text-secondary);
   --ui-tool-chip-hover-bg: var(--ui-bg-hover);
@@ -301,7 +303,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --accent-foreground: var(--foreground);
   --destructive: var(--ui-danger);
   --destructive-foreground: var(--geist-background-100);
-  --border: var(--geist-gray-400);
+  --border: rgb(0 0 0 / 10%); /* ChatGPT hairline rgba(0,0,0,.1) */
   --input: var(--border);
   --ring: var(--geist-blue-700);
   --sidebar: var(--geist-background-200);
@@ -324,8 +326,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * grays run from the near-white inset tones down to the primary ink.
    * ------------------------------------------------------------------- */
   --geist-background-100: #ffffff;
-  --geist-background-200: #fafafa;
-  --geist-gray-100: #f2f2f2;
+  --geist-background-200: #f9f9f9; /* ChatGPT sidebar rail */
+  --geist-gray-100: #f3f3f3; /* ChatGPT control / bubble fill */
   --geist-gray-200: #ebebeb;
   --geist-gray-300: #e6e6e6;
   --geist-gray-400: #eaeaea;
@@ -333,8 +335,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --geist-gray-600: #a8a8a8;
   --geist-gray-700: #8f8f8f;
   --geist-gray-800: #7d7d7d;
-  --geist-gray-900: #4d4d4d;
-  --geist-gray-1000: #000000;
+  --geist-gray-900: #5d5d5d; /* ChatGPT secondary text */
+  --geist-gray-1000: #0d0d0d; /* ChatGPT primary text */
   --geist-gray-alpha-100: rgb(0 0 0 / 5%);
   --geist-gray-alpha-200: rgb(0 0 0 / 8%);
   --geist-gray-alpha-300: rgb(0 0 0 / 10%);
@@ -456,15 +458,15 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   /* A zero-blur edge keeps floating surfaces visible on near-white paper
      and still composes with the keyboard focus ring. */
   --ui-shadow-control: none;
-  --ui-shadow-popover: 0 2px 6px rgb(0 0 0 / 5%), 0 12px 28px -12px rgb(0 0 0 / 18%);
-  --ui-shadow-dialog: var(--ui-shadow-popover);
+  --ui-shadow-popover: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%); /* ChatGPT menu */
+  --ui-shadow-dialog: 0 18px 48px rgb(0 0 0 / 12%); /* ChatGPT dialog */
   --ui-elevation-raised: var(--ui-elevation-ring);
   /* The composer is a hairline capsule on a near-white page, so its resting
      edge is the default rule. --ui-border-strong is held back for the
      focus-within state: with both states on the same border the capsule
      showed no focus cue at all. */
   --ui-composer-border: var(--ui-border-default);
-  --ui-composer-shadow: none;
+  --ui-composer-shadow: 0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%); /* ChatGPT */
   --ui-bubble-shadow: none;
   --ui-tool-chip-text: var(--ui-text-secondary);
   --ui-tool-chip-hover-bg: var(--ui-bg-hover);

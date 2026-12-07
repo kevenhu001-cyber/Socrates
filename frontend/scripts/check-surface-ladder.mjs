@@ -172,15 +172,20 @@ const GEIST_SURFACES = {
   ],
 };
 
-/* Socrates' softer neutral surfaces preserve the consecutive-step contract. */
+/* Socrates' ChatGPT-aligned surfaces (DESIGN.md §3, measured 2026-12-07)
+ * keep the consecutive-step contract: the steps are renamed values on the
+ * same ramp positions, and every structural rule above still applies. */
 const REFERENCE_SURFACES = {
-  light: GEIST_SURFACES.light,
+  light: GEIST_SURFACES.light.map((entry) => {
+    const chatgptLight = { 'background-200': '#f9f9f9', 'gray-100': '#f3f3f3' };
+    return { ...entry, value: chatgptLight[entry.step] ?? entry.value };
+  }),
   dark: GEIST_SURFACES.dark.map((entry) => {
     const readingRamp = {
-      'background-200': '#161616',
-      'gray-100': '#1c1c1c',
-      'gray-200': '#232323',
-      'gray-300': '#2d2d2d',
+      'background-200': '#0d0d0d',
+      'gray-100': '#171717',
+      'gray-200': '#212121',
+      'gray-300': '#2a2a2a',
       'gray-400': '#303030',
     };
     return { ...entry, value: readingRamp[entry.step] ?? entry.value };

@@ -188,7 +188,7 @@ export const breakpoints = {
 export type BreakpointToken = keyof typeof breakpoints;
 
 export const easing = {
-  out: [0.16, 1, 0.3, 1] as const,
+  out: [0.2, 0.8, 0.2, 1] as const, // ChatGPT curve (Dembrandt 2026-12-07)
   spring: [0.34, 1.3, 0.64, 1] as const,
 };
 
@@ -204,17 +204,17 @@ export const darkPalette: ThemePalette = {
   },
   bg: {
     /* Four-step ladder, projected from four consecutive steps of the Geist
-     * surface ramp: the reference canvas (#161616) →
+     * surface ramp: the ChatGPT canvas (#0d0d0d) →
      * gray-100 → gray-200 → gray-300. */
-    page: '0 0% 8.63%', // #161616  L1 — reference canvas
-    raised: '0 0% 13.73%', // #232323  L3 — cards on the canvas
-    overlay: '0 0% 17.65%', // #2d2d2d  L4 — floating bars, menus
+    page: '0 0% 5.1%', // #0d0d0d  L1 — ChatGPT canvas
+    raised: '0 0% 12.94%', // #212121  L3 — cards on the canvas
+    overlay: '0 0% 16.47%', // #2a2a2a  L4 — floating bars, menus
     hover: '0 0% 21.18%', // #363636  selected/hover tint (off-ladder)
-    sunken: '0 0% 8.63%', // #161616  L1 — inset wells ride the canvas
+    sunken: '0 0% 5.1%', // #0d0d0d  L1 — inset wells ride the canvas
   },
   text: {
     primary: '0 0% 92.94%',
-    secondary: '0 0% 63.14%',
+    secondary: '0 0% 68.63%',
     tertiary: '0 0% 60%',
     muted: '0 0% 60%',
     disabled: '0 0% 60%',
@@ -246,11 +246,11 @@ export const lightPalette: ThemePalette = {
     raised: '0 0% 100%', // #ffffff  cards on the canvas
     overlay: '0 0% 100%', // #ffffff  floating bars, menus
     hover: '0 0% 87.84%', // #e0e0e0  selected/hover tint (off-ladder)
-    sunken: '0 0% 94.9%', // #f2f2f2  inset wells
+    sunken: '0 0% 95.29%', // #f3f3f3  inset wells
   },
   text: {
-    primary: '0 0% 9.02%',
-    secondary: '0 0% 30.2%',
+    primary: '0 0% 5.1%',
+    secondary: '0 0% 36.47%',
     tertiary: '0 0% 40%',
     muted: '0 0% 40%',
     disabled: '0 0% 56.08%',
@@ -281,5 +281,5 @@ export function getThemePalette(mode: ThemeMode): ThemePalette {
 
 /** Background color used for first paint by each theme mode. */
 export function resolveBackground(mode: ThemeMode): string {
-  return mode === 'light' ? '#ffffff' : '#161616';
+  return mode === 'light' ? '#ffffff' : '#0d0d0d';
 }

@@ -149,8 +149,8 @@ test('mobile conversation home matches the compact dark reference layout', async
   expect(geometry.topicFontSize).toBeLessThanOrEqual(18);
   expect(geometry.composer?.y).toBeGreaterThan(550);
   /* The mobile canvas shares the sampled November page token with desktop. */
-  expect(geometry.background).toBe('rgb(22, 22, 22)');
-  expect(geometry.pageToken).toBe('#161616');
+  expect(geometry.background).toBe('rgb(13, 13, 13)');
+  expect(geometry.pageToken).toBe('#0d0d0d');
 
   /* Center the greeting in the live space above the bottom composer. */
   const centering = await page.evaluate(() => {

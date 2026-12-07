@@ -45,8 +45,8 @@ test('download-first UI fonts preload one variable face without duplicate transf
   expect(result.count).toBe(1);
   expect(result.initiator).toBe('link');
   expect(result.preload).toBe(1);
-  /* Self-hosted Inter with native CJK faces and bundled Noto fallback. */
-  expect(result.family).toMatch(/^['"]?Inter['"]?,.*['"]Noto Sans SC['"], sans-serif$/);
+  /* ChatGPT's system stack with native CJK faces and bundled Noto fallback. */
+  expect(result.family).toMatch(/^ui-sans-serif,.*['"]Noto Sans SC['"].*sans-serif/);
   /* Platform CJK faces may satisfy the glyphs entirely; what must never
      happen is a third-party font origin. */
   expect([...new Set(result.cjkFonts)].filter((origin) => origin !== result.appOrigin)).toEqual([]);

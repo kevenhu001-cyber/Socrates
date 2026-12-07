@@ -43,11 +43,11 @@ test('zh UI localizes live with self-hosted Inter and Noto Sans SC fonts', async
   });
   expect(zhState).not.toBeNull();
   expect(zhState.content).toContain('询问 Socrates');
-  expect(zhState.fontFamily.split(',')[0].replace(/["']/g, '').trim()).toBe('Inter');
+  expect(zhState.fontFamily.split(',')[0].replace(/["']/g, '').trim()).toBe('ui-sans-serif');
   expect(zhState.fontFamily).toContain(CJK_FACE);
   expect(zhState.fontFamily).toContain('PingFang SC');
   expect(zhState.fontFamily).toContain('PingFang SC Web');
-  expect(zhState.fontFamily).toContain('Inter');
+  expect(zhState.fontFamily).toContain('ui-sans-serif');
   expect(zhState.fontFamily).not.toContain('system-ui');
   expect(zhState.fontFamily).not.toContain('MiSans');
   expect(await cjkFaceLoads(page)).toBe(true);
@@ -69,7 +69,7 @@ test('zh UI localizes live with self-hosted Inter and Noto Sans SC fonts', async
     const p = el.querySelector('p.is-editor-empty:first-child');
     return p ? getComputedStyle(p, '::before').fontFamily : '';
   });
-  expect(enFont).toContain('Inter');
+  expect(enFont).toContain('ui-sans-serif');
 });
 
 test('landing greeting has no leading logo and shares the self-hosted font stack', async ({
@@ -95,9 +95,9 @@ test('landing greeting has no leading logo and shares the self-hosted font stack
     paddingLeft: getComputedStyle(el).paddingLeft,
     beforeContent: getComputedStyle(el, '::before').content,
   }));
-  expect(zhStyle.fontFamily.split(',')[0].replace(/["']/g, '').trim()).toBe('Inter');
+  expect(zhStyle.fontFamily.split(',')[0].replace(/["']/g, '').trim()).toBe('ui-sans-serif');
   expect(zhStyle.fontFamily).toContain(CJK_FACE);
-  expect(zhStyle.fontFamily).toContain('Inter');
+  expect(zhStyle.fontFamily).toContain('ui-sans-serif');
   expect(zhStyle.fontFamily).not.toContain('system-ui');
   expect(zhStyle.fontFamily).not.toContain('MiSans');
   expect(await cjkFaceLoads(page)).toBe(true);
@@ -106,5 +106,5 @@ test('landing greeting has no leading logo and shares the self-hosted font stack
 
   await page.evaluate(() => window.__socratesLegacy.profile.setLang('en'));
   const enFont = await greeting.evaluate((el) => getComputedStyle(el).fontFamily);
-  expect(enFont.split(',')[0].replace(/["']/g, '').trim()).toBe('Inter');
+  expect(enFont.split(',')[0].replace(/["']/g, '').trim()).toBe('ui-sans-serif');
 });

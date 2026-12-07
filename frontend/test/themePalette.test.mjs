@@ -189,7 +189,7 @@ test('the background ladder follows the white-paper and Socrates charcoal canvas
     assert.equal(new Set(banded).size, mode === 'light' ? 3 : 4, `${mode} unique surface count`);
     // The softer charcoal canvas retains the neutral ladder.
     if (mode === 'dark')
-      assert.equal(rungs[0], '#161616', 'dark canvas matches the reading palette');
+      assert.equal(rungs[0], '#0d0d0d', 'dark canvas matches the ChatGPT canvas');
     assert.ok(
       !rungs.slice(mode === 'dark' ? 1 : 0).includes('#000000'),
       `${mode} raised rungs must not use pure black`,

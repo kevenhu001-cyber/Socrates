@@ -7,8 +7,8 @@
  */
 
 :root {
-  --ui-font-ui: "Inter", "PingFang SC Web", "PingFang SC", "Noto Sans SC", sans-serif;
-  --ui-font-ui-mono: "Geist Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace;
+  --ui-font-ui: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC Web", "PingFang SC", "Noto Sans SC", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+  --ui-font-ui-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace;
   --ui-foundation-space-xxs: 4px;
   --ui-foundation-space-xs: 8px;
   --ui-foundation-space-sm: 12px;
@@ -62,14 +62,14 @@
   --ui-type-display-compact-line: 40px;
   --ui-type-display-compact-weight: 500;
   --ui-type-display-compact-tracking: -0.85px;
-  --ui-type-greeting-size: 28px;
-  --ui-type-greeting-line: 36px;
+  --ui-type-greeting-size: 24px;
+  --ui-type-greeting-line: 28px;
   --ui-type-greeting-weight: 400;
-  --ui-type-greeting-tracking: -0.56px;
+  --ui-type-greeting-tracking: 0.07px;
   --ui-type-greeting-compact-size: 24px;
-  --ui-type-greeting-compact-line: 32px;
+  --ui-type-greeting-compact-line: 28px;
   --ui-type-greeting-compact-weight: 400;
-  --ui-type-greeting-compact-tracking: -0.36px;
+  --ui-type-greeting-compact-tracking: 0.07px;
   --ui-type-title-size: 20px;
   --ui-type-title-line: 28px;
   --ui-type-title-weight: 500;
@@ -83,9 +83,9 @@
   --ui-type-body-weight: 400;
   --ui-type-body-tracking: -0.1px;
   --ui-type-body-sm-size: 14px;
-  --ui-type-body-sm-line: 22px;
+  --ui-type-body-sm-line: 20px;
   --ui-type-body-sm-weight: 400;
-  --ui-type-body-sm-tracking: -0.06px;
+  --ui-type-body-sm-tracking: 0;
   --ui-type-label-size: 15px;
   --ui-type-label-line: 22px;
   --ui-type-label-weight: 500;
@@ -137,10 +137,10 @@
   --ui-ctl-pad-button: 16px;
   --ui-ctl-pad-chip: 14px;
   --ui-motion-fast: 150ms;
-  --ui-motion-medium: 200ms;
+  --ui-motion-medium: 220ms;
   --ui-motion-slow: 400ms;
   --ui-motion-enter: 500ms;
-  --ui-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-mode="light"] {
