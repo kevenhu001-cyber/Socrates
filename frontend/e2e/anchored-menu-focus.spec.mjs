@@ -12,31 +12,41 @@ test('account menu uses the shared overlay entrance anchored to its trigger edge
   const menu = page.locator('.sidebar-account-menu');
   await expect(menu).toBeVisible();
 
-  const motion = await menu.evaluate((node) => {
+  const motion = await menu.evaluate(async (node) => {
+    await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
     const style = getComputedStyle(node);
-    const [rawX = '0', rawY = '0'] = style.transformOrigin.split(' ');
-    const px = (raw, size) =>
-      raw.endsWith('%') ? (Number.parseFloat(raw) / 100) * size : Number.parseFloat(raw);
+    const [originX, originY] = style.transformOrigin.split(' ').map(parseFloat);
+    const ms = (raw) => Number.parseFloat(raw) * (raw.trim().endsWith('ms') ? 1 : 1000);
+    const rect = node.getBoundingClientRect();
+    const trigger = document
+      .querySelector('#sidebarFooter .sidebar-account-trigger')
+      .getBoundingClientRect();
     return {
-      animationName: style.animationName,
-      transitionProperty: style.transitionProperty,
-      transitionDuration: style.transitionDuration,
+      animation: style.animationName,
+      properties: style.transitionProperty,
+      durations: style.transitionDuration.split(',').map(ms),
+      overlayTime: ms(style.getPropertyValue('--ui-duration-overlay')),
       placement: node.dataset.placement,
       align: node.dataset.align,
-      originX: px(rawX, node.offsetWidth),
-      originY: px(rawY, node.offsetHeight),
-      width: node.offsetWidth,
-      height: node.offsetHeight,
+      x: rect.left + originX,
+      y: rect.top + originY,
+      triggerTop: trigger.top,
+      triggerLeft: trigger.left,
+      triggerRight: trigger.right,
     };
   });
 
-  expect(motion.animationName).toBe('none');
-  expect(motion.transitionProperty).toBe('opacity, transform');
-  expect(motion.transitionDuration).toBe('0.2s, 0.22s');
+  expect(motion.animation).toBe('none');
+  expect(motion.properties).toBe('opacity, transform');
+  expect(motion.overlayTime).toBeGreaterThan(0);
+  expect(motion.durations).toEqual([motion.overlayTime, motion.overlayTime]);
   expect(motion.placement).toBe('above');
   expect(motion.align).toBe('end');
-  expect(motion.originX).toBeCloseTo(motion.width, 0);
-  expect(motion.originY).toBeCloseTo(motion.height, 0);
+  // When this wider menu is shifted away from the viewport edge, the
+  // origin must still land on the actual button, not the popup's corner.
+  expect(motion.x).toBeGreaterThanOrEqual(motion.triggerLeft - 1);
+  expect(motion.x).toBeLessThanOrEqual(motion.triggerRight + 1);
+  expect(Math.abs(motion.y - motion.triggerTop)).toBeLessThanOrEqual(1);
 });
 
 test('Escape restores account trigger focus across repeated open and close', async ({ page }) => {

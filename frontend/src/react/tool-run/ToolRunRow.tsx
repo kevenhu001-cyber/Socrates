@@ -29,6 +29,7 @@ interface ToolRunRowProps {
   /** The most recent active call owns animation; other running calls stay readable. */
   active?: boolean;
   allowSourcePreview?: boolean;
+  onSourceReadingChange?: (reading: boolean) => void;
 }
 
 /** The same sentence-safe position owns the trigger, its detail and its actions. */
@@ -38,6 +39,7 @@ export const ToolRunRow = memo(function ToolRunRow({
   inlineActive,
   active,
   allowSourcePreview,
+  onSourceReadingChange,
 }: ToolRunRowProps) {
   useLocaleRefresh();
   const state = toolRunStateOf(call);
@@ -101,6 +103,14 @@ export const ToolRunRow = memo(function ToolRunRow({
   return (
     <div
       className={`rn-tool-row${running ? ' is-live' : ''}${inline ? ' inline-live-tool' : ''}`}
+      onBlur={
+        onSourceReadingChange
+          ? (event) => {
+              // Moving between a chip and its disclosure does not end inspection.
+              if (!event.currentTarget.contains(event.relatedTarget)) onSourceReadingChange(false);
+            }
+          : undefined
+      }
       data-tcid={call.id}
       data-tool={call.name}
       data-state={state}
@@ -124,7 +134,10 @@ export const ToolRunRow = memo(function ToolRunRow({
               <ToolRunDetail
                 detail={detail}
                 inlineSources={domainPreview}
-                onSourceFocus={autoPreview ? () => disclosure.setOpen(true) : undefined}
+                onSourceFocus={() => {
+                  if (autoPreview) disclosure.setOpen(true);
+                  onSourceReadingChange?.(true);
+                }}
               />
             </div>
           </ToolRunDisclosureBody>

@@ -325,7 +325,9 @@ test("a popover opened by a pressed trigger is placed from the trigger's resting
   const geo = await page.evaluate(() => {
     const trigger = document.getElementById('composerToolsBtn');
     const menu = document.getElementById('composerToolsMenu');
-    const bounds = trigger.getBoundingClientRect();
+    // The resting anchor is the entire composer, not the smaller + glyph.
+    const frame = trigger.closest('[data-composer-frame]') ?? trigger.closest('.composer-shell');
+    const bounds = (frame ?? trigger).getBoundingClientRect();
     const menuHeight = menu.offsetHeight;
     const anchor =
       menu.dataset.menuSide === 'above' ? bounds.top - menuHeight - 8 : bounds.bottom + 8;

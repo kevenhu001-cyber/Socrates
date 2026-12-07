@@ -557,31 +557,45 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 .settings-page .settings-memory-content {
-  display: flex;
+  display: grid;
   flex: 1;
-  align-items: baseline;
+  min-inline-size: 0;
   gap: var(--ui-space-xs);
-  overflow: hidden;
 }
 
 .settings-page .settings-memory-key {
-  flex-shrink: 0;
+  justify-self: start;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   padding: var(--ui-space-xxs) var(--ui-space-1-5);
   border-radius: var(--ui-radius-xs);
   background: var(--ui-bg-chip);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .settings-page .settings-memory-val {
-  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-text-ui-line);
+}
+
+.settings-page .settings-memory-del-btn {
+  flex: none;
+  align-self: start;
+  inline-size: var(--ui-control-desktop);
+  min-block-size: var(--ui-control-desktop);
+  color: var(--ui-text-secondary);
+}
+
+@media (max-width: 768px) {
+  .settings-page .settings-memory-del-btn {
+    inline-size: var(--ui-control-touch);
+    min-block-size: var(--ui-control-touch);
+  }
 }
 
 .settings-page .settings-memory-add-form {

@@ -1,5 +1,6 @@
 import { Button } from '../ui/v3/button';
-import { XIcon } from 'lucide-react';
+import { TrashIcon } from 'lucide-react';
+import { useId } from 'react';
 import type { SettingsLabel, SettingsMemory } from './settings.types';
 
 export function PersonalizationMemoryList({
@@ -11,6 +12,7 @@ export function PersonalizationMemoryList({
   label: SettingsLabel;
   onDelete: (id: string) => void;
 }) {
+  const listId = useId();
   if (!memories.length) {
     return (
       <div className="settings-memory-list">
@@ -26,22 +28,27 @@ export function PersonalizationMemoryList({
 
   return (
     <div className="settings-memory-list">
-      {memories.map((memory) => (
+      {memories.map((memory, index) => (
         <div key={memory.id} className="settings-memory-item">
           <div className="settings-memory-content">
-            <span className="settings-memory-key">{memory.key}</span>
-            <span className="settings-memory-val">{memory.value}</span>
+            <span id={`${listId}-key-${index}`} className="settings-memory-key">
+              {memory.key}
+            </span>
+            <span id={`${listId}-value-${index}`} className="settings-memory-val">
+              {memory.value}
+            </span>
           </div>
           <Button
-            variant="destructive"
+            variant="ghost"
             size="icon-sm"
             type="button"
             className="settings-memory-del-btn"
             aria-label={label('删除记忆', 'Delete memory')}
+            aria-describedby={`${listId}-key-${index} ${listId}-value-${index}`}
             title={label('删除记忆', 'Delete memory')}
             onClick={() => onDelete(memory.id)}
           >
-            <XIcon data-icon="inline-start" aria-hidden />
+            <TrashIcon size={16} strokeWidth={1.5} aria-hidden />
           </Button>
         </div>
       ))}

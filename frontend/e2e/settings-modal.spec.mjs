@@ -1669,3 +1669,81 @@ test('settings search resets only the newly selected detail pane scroll position
   );
   await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBe(0);
 });
+
+for (const width of [390, 1280]) {
+  test(`provider save reveals the first invalid field in a hidden draft at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const overlay = await openModelsPane(page);
+    await addPreset(overlay, 'deepseek');
+    const draft = overlay.locator('.provider-row[data-id^="new-"]').first();
+    await draft.locator('[data-field="label"]').fill('Incomplete connection');
+    const key = draft.locator('input[data-field="key"]');
+    const model = draft.locator('input[data-field="model"]');
+    await key.fill('short');
+    await addPreset(overlay, 'openai');
+    const current = overlay.locator('.provider-editor:visible');
+    const save = overlay.getByRole('button', { name: 'Save providers' });
+    // Both are incomplete: fix the one already open before switching editors.
+    await save.click();
+    await expect(current.locator('input[data-field="key"]')).toBeFocused();
+    await expect(current.locator('input[data-field="label"]')).toHaveValue('OpenAI');
+    await current.locator('input[data-field="model"]').fill('test-model');
+    await current.locator('input[data-field="key"]').fill('example-only');
+    let writes = 0;
+    page.on('request', (request) => {
+      if (/\/api\/(v2\/)?api-key/.test(request.url()) && request.method() !== 'GET') writes++;
+    });
+
+    await save.click();
+    await expect(key).toBeFocused({ timeout: 3000 });
+    await expect(key).toBeInViewport();
+    await expect(key).toHaveAccessibleDescription('Enter an API key of at least 8 characters.');
+    await key.fill('sample-only');
+    await expect(key).toBeFocused();
+    await expect(key).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(model).toBeFocused();
+    await expect(model).toHaveAccessibleDescription('Enter a model ID.');
+    await overlay.getByRole('button', { name: 'Back to providers' }).click();
+    await expect(
+      overlay.locator('.provider-nav-item').filter({ hasText: 'Incomplete connection' }),
+    ).toBeFocused();
+    expect(writes).toBe(0);
+  });
+
+  test(`saved memory remains readable before deletion at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+    const panel = page.locator('#settingsPage');
+    await panel.locator('.settings-nav [data-section="personalization"]').click();
+    const key = 'My study preference';
+    const value =
+      'I prefer to work through an example before reading the solution. ' +
+      'When I am stuck, show just the next step, not the final answer. ' +
+      'a'.repeat(74);
+    await panel.locator('.settings-memory-key-input input').fill(key);
+    await panel.locator('.settings-memory-val-input input').fill(value);
+    await panel.locator('.settings-memory-add-form button[type="submit"]').click();
+    const row = panel.locator('.settings-memory-item').filter({ hasText: key });
+    const text = row.locator('.settings-memory-val');
+    const remove = row.getByRole('button', { name: 'Delete memory' });
+    const geometry = await text.evaluate((el) => ({
+      textWidth: el.scrollWidth,
+      visibleWidth: el.clientWidth,
+      lines: el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(geometry.textWidth).toBeLessThanOrEqual(geometry.visibleWidth + 1);
+    expect(geometry.lines).toBeGreaterThan(1.5);
+    const target = await remove.boundingBox();
+    if (width < 769) {
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+    }
+    await expect(remove).toHaveAccessibleDescription(key + ' ' + value);
+    expect(
+      await panel.locator('.settings-body').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  });
+}

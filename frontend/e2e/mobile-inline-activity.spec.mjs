@@ -53,6 +53,8 @@ test('one archived search reveals real sources with one disclosure', async ({ pa
   await expect(details.getByRole('link', { name: /Second finding.*example.net/ })).toBeVisible();
   await expect(details.getByTestId('tool-source')).toHaveCount(2);
   await expect(details.getByText('A useful summary.')).toBeVisible();
+  const firstSource = details.getByRole('link', { name: 'First finding example.com', exact: true });
+  await expect(firstSource).toHaveAccessibleDescription('A useful summary.');
   await expect(details.getByText('Checked the public findings.')).toBeVisible();
   await expect(details.getByTestId('tool-source').first().locator('img')).toBeVisible();
   await expect(answer).not.toContainText('INTERNAL_DIAGNOSTIC_DO_NOT_RENDER');
@@ -269,5 +271,47 @@ test('latest search previews only returned sources and respects the reader’s c
   await second.press('Enter');
   await expect(preview).toHaveCount(0);
   await expect(second).toBeFocused();
+  await expectNoGlobalError(page);
+});
+
+test('finishing does not take a mobile reader off a focused search result', async ({ page }) => {
+  await prepareChatWorkbench(page, { viewport: { width: 390, height: 844 } });
+  await page.evaluate(async () => {
+    const ctl = await window.addStreamingMessage({ userPrompt: 'Check the evidence.' });
+    window.__readingSourceTurn = ctl;
+    ctl.append('Checking the source.\n\n');
+  });
+  const answer = page.locator('.msg.assistant .msg-body').last();
+  await expect(answer.getByText('Checking the source.')).toBeVisible();
+  await page.evaluate(() => {
+    const ctl = window.__readingSourceTurn;
+    ctl.recordToolUse({ id: 'reading', name: 'web_search', input: { query: 'evidence' } });
+    ctl.recordToolResult({
+      id: 'reading',
+      name: 'web_search',
+      ok: true,
+      status: 'completed',
+      results: [{ title: 'Guide', url: 'https://example.com/guide' }],
+    });
+  });
+  const link = answer.getByRole('link', { name: 'example.com', exact: true });
+  await expect(link).toBeVisible();
+  await link.focus();
+  await page.evaluate(() => {
+    const ctl = window.__readingSourceTurn;
+    ctl.append('The verified answer.');
+    ctl.finish();
+  });
+  await expect(answer.getByText('The verified answer.')).toBeVisible();
+  await expect(link).toBeFocused();
+  await expect(answer.getByTestId('turn-activity-toggle')).toHaveCount(0);
+  const composer = page.locator('#composerRoot [contenteditable="true"]');
+  await composer.focus();
+  await expect(composer).toBeFocused();
+  await expect(answer.getByTestId('turn-activity-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(link).toHaveCount(0);
   await expectNoGlobalError(page);
 });

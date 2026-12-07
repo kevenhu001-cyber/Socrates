@@ -85,7 +85,10 @@ function useComposerToolsDismissalEffect(
 ) {
   useEffect(() => {
     if (!isOpen) return undefined;
-    const handleDocumentClick = (event: MouseEvent) => {
+    const dismissFromOutside = (event: MouseEvent | FocusEvent) => {
+      // Editing on a phone can intentionally keep the keyboard and composer
+      // focus while the tools are open. Pointer dismissal still works there.
+      if (event.type === 'focusin' && hasMobileComposerFocus()) return;
       const target =
         event.target instanceof Element
           ? event.target
@@ -116,11 +119,18 @@ function useComposerToolsDismissalEffect(
       )
         return;
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-      const items = Array.from(
-        menu.querySelectorAll<HTMLButtonElement>(
-          '.composer-tools-item:not(:disabled), .composer-tools-plugin-item:not(:disabled)',
-        ),
-      ).filter((item) => item.getClientRects().length > 0);
+      const commands: HTMLButtonElement[] = [];
+      const navigation: HTMLButtonElement[] = [];
+      for (const item of menu.querySelectorAll<HTMLButtonElement>(
+        ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])' +
+          ':not(:disabled, [aria-disabled="true"])',
+      )) {
+        if (!item.getClientRects().length) continue;
+        // Landing on a tool is the common path. Back and Close stay in the
+        // same keyboard cycle, after the commands, rather than unreachable.
+        (item.closest('.composer-tools-header') ? navigation : commands).push(item);
+      }
+      const items = [...commands, ...navigation];
       if (!items.length) return;
       event.preventDefault();
       const index = items.indexOf(document.activeElement as HTMLButtonElement);
@@ -134,10 +144,12 @@ function useComposerToolsDismissalEffect(
               : (index <= 0 ? items.length : index) - 1;
       items[next].focus();
     };
-    document.addEventListener('click', handleDocumentClick);
+    document.addEventListener('click', dismissFromOutside);
+    document.addEventListener('focusin', dismissFromOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('click', handleDocumentClick);
+      document.removeEventListener('click', dismissFromOutside);
+      document.removeEventListener('focusin', dismissFromOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [back, isOpen, triggerId, menuRef]);

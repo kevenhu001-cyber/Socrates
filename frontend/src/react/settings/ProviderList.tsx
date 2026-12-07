@@ -22,8 +22,10 @@ export function ProviderList({
   onRemove,
   addProvider,
   providerRequest,
+  validationAttempt,
 }: ProviderListProps & {
   addProvider?: ReactNode;
+  validationAttempt?: readonly string[] | null;
   providerRequest?: ProviderSearchRequest | null;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -34,6 +36,7 @@ export function ProviderList({
   const detail = useRef<HTMLDivElement>(null);
   const restoringList = useRef(false);
   const focusingEditor = useRef(false);
+  const handledAttempt = useRef<readonly string[] | null>(null);
   const detailId = `${id}-detail`;
   const customProviders = providers.filter((provider) => !provider.isBuiltIn);
   const activeId = providers.find((provider) => provider.isActive)?.id;
@@ -80,6 +83,28 @@ export function ProviderList({
     );
     return () => cancelAnimationFrame(frame);
   }, [providerRequest]);
+
+  useLayoutEffect(() => {
+    if (!validationAttempt?.length || validationAttempt === handledAttempt.current) return;
+    // Stay in the current editor when it also needs correction; otherwise
+    // reveal the first invalid provider before asking the browser to focus it.
+    const target =
+      selectedId && validationAttempt.includes(selectedId) ? selectedId : validationAttempt[0];
+    if (selectedId !== target) {
+      focusingEditor.current = false;
+      restoringList.current = false;
+      setSelectedId(target);
+      return;
+    }
+    handledAttempt.current = validationAttempt;
+    opener.current =
+      list.current?.querySelector<HTMLButtonElement>(
+        `[data-provider-id="${CSS.escape(target)}"]`,
+      ) ?? null;
+    detail.current
+      ?.querySelector<HTMLInputElement>('.provider-editor:not([hidden]) input[aria-invalid="true"]')
+      ?.focus();
+  }, [validationAttempt, selectedId]);
 
   const selectProvider = (id: string, trigger: HTMLButtonElement) => {
     opener.current = trigger;

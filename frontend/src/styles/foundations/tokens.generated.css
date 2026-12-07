@@ -176,8 +176,8 @@
 }
 
 [data-mode="dark"] {
-  --ui-canvas: #161616;
-  --ui-card: #232323;
+  --ui-canvas: #0d0d0d;
+  --ui-card: #212121;
   --ui-fill: rgba(255, 255, 255, 0.06);
   --ui-fill-hover: rgba(255, 255, 255, 0.10);
   --ui-fill-pressed: rgba(255, 255, 255, 0.14);

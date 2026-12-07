@@ -35,6 +35,9 @@ export function ModelsProviderSection({
     setCatalogueOpen(providerRequest.target.kind !== 'saved');
     setCatalogueEntry(providerRequest);
   }, [providerRequest]);
+  useLayoutEffect(() => {
+    if (providerState.validationAttempt) setCatalogueOpen(false);
+  }, [providerState.validationAttempt]);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <SettingsSection
@@ -56,6 +59,7 @@ export function ModelsProviderSection({
       ) : null}
       <ProviderList
         providerRequest={providerRequest}
+        validationAttempt={providerState.validationAttempt}
         id={PROVIDER_LIST_ID}
         providers={providers}
         providerErrors={providerErrors}

@@ -419,7 +419,7 @@ a.tool-source-chip:focus-visible {
 .msg-body a.tool-source-result {
   display: flex;
   align-items: flex-start;
-  gap: var(--ui-space-xs);
+  gap: var(--ui-space-sm);
   min-inline-size: 0;
   min-block-size: var(--ui-control-touch);
   padding: var(--ui-space-xs);
@@ -429,7 +429,11 @@ a.tool-source-chip:focus-visible {
   line-height: 1.4;
 }
 .tool-source-result .tool-source-avatar {
-  margin-block-start: var(--ui-step-25);
+  /* Center the favicon against the first title line, not the whole excerpt. */
+  margin-block-start: max(
+    0rem,
+    calc((1.4 * var(--ui-font-size-sm) - var(--ui-icon-affordance)) / 2)
+  );
   line-height: 1;
 }
 .tool-source-result:is(:hover, :focus-visible) {
@@ -441,6 +445,7 @@ a.tool-source-chip:focus-visible {
 .tool-source-result-copy {
   display: grid;
   min-inline-size: 0;
+  row-gap: var(--ui-space-xxs);
 }
 .tool-source-result-title,
 .tool-source-result-snippet {

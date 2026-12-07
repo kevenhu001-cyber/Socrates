@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { ProviderPresetId } from '@socrates/contracts';
 
 import {
   addProvider as addProviderConfig,
+  getProviderConfigSnapshot,
   removeProvider as removeProviderConfig,
   saveProviderConfig,
   setActiveProvider,
@@ -18,9 +19,11 @@ interface ProviderListState {
   onRemove: (id: string) => void;
   addProvider: (providerId: ProviderPresetId) => boolean;
   saveProviders: () => Promise<void>;
+  validationAttempt: readonly string[] | null;
 }
 
 export function useProviderListState(): ProviderListState {
+  const [validationAttempt, setValidationAttempt] = useState<readonly string[] | null>(null);
   const labelRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const keyRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -45,10 +48,24 @@ export function useProviderListState(): ProviderListState {
   };
   const saveProviders = async () => {
     const result = await saveProviderConfig();
+    // Only explicit client-validation failures should move focus. A transport
+    // failure or ordinary editing must never reopen a different editor.
+    const errors = getProviderConfigSnapshot().errors;
+    const invalidIds = result.failedIds.filter((id) => Object.keys(errors[id] ?? {}).length);
+    if (invalidIds.length) setValidationAttempt(invalidIds);
     result.savedIds.forEach((id) => {
       if (keyRefs.current[id]) keyRefs.current[id]!.value = '';
     });
   };
 
-  return { onFieldChange, onLabelRef, onKeyRef, onSetActive, onRemove, addProvider, saveProviders };
+  return {
+    onFieldChange,
+    onLabelRef,
+    onKeyRef,
+    onSetActive,
+    onRemove,
+    addProvider,
+    saveProviders,
+    validationAttempt,
+  };
 }
