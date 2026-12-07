@@ -19,6 +19,7 @@ import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
 import { MorePopover } from '../morePopover';
 
+const DESKTOP_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>(['images', 'assistants', 'exam']);
 const MOBILE_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>([
   'scheduled',
   'plugins',
@@ -33,6 +34,7 @@ export function SidebarNav() {
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
   const mobile = useMobileViewport();
+  const secondary = mobile ? MOBILE_MORE_DESTINATIONS : DESKTOP_MORE_DESTINATIONS;
 
   useEffect(() => {
     if (mobile && !sidebarOpen && moreOpen) setMorePopoverOpen(false);
@@ -46,10 +48,7 @@ export function SidebarNav() {
         item={button}
         active={
           active === button.key ||
-          (mobile &&
-            button.key === 'more' &&
-            active !== null &&
-            MOBILE_MORE_DESTINATIONS.has(active))
+          (button.key === 'more' && active !== null && secondary.has(active))
         }
         expanded={button.key === 'more' ? moreOpen : undefined}
         onClick={() => {
@@ -71,7 +70,14 @@ export function SidebarNav() {
       />
     );
     if (button.key === 'more') {
-      return <MorePopover open={moreOpen} onOpenChange={setMorePopoverOpen} trigger={navigation} />;
+      return (
+        <MorePopover
+          open={moreOpen}
+          onOpenChange={setMorePopoverOpen}
+          trigger={navigation}
+          current={active !== null && secondary.has(active) ? active : null}
+        />
+      );
     }
     if (button.key !== 'projects') return navigation;
     return (

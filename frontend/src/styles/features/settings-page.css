@@ -96,6 +96,12 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   --page-search-shadow: none;
 }
 
+/* Search is a primary way into a deep preference: its hint must read on
+   the filled field, not just against the page canvas. */
+.settings-page .ui-page-search input::placeholder {
+  color: var(--ui-text-secondary);
+}
+
 .settings-page .settings-category-list {
   display: flex;
   flex: 1;

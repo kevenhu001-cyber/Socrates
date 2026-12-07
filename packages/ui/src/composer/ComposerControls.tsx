@@ -187,6 +187,7 @@ export function ComposerControls({
   const voiceDisc = !stop && !primary.ready && primary.voice ? primary.voice : null;
   const enabled = stop || primary.ready || voiceDisc !== null;
   const primaryDisabled = !enabled;
+  const primaryHidden = primaryDisabled && primary.hideWhenDisabled;
   const micFilled = mic.phase === 'recording' || Boolean(mic.emphasized && !mic.disabled);
   const micColor = micFilled ? colors.onAction : mic.disabled ? colors.inkTertiary : colors.ink;
   const leading = part !== 'trailing';
@@ -347,7 +348,10 @@ export function ComposerControls({
               voice: voiceDisc ? 'true' : 'false',
             })}
             style={{
-              display: primaryDisabled && primary.hideWhenDisabled ? 'none' : 'flex',
+              // Keep the empty landing's send slot out of focus and hit testing
+              // without moving the neighbouring microphone on the first letter.
+              display: 'flex',
+              visibility: primaryHidden ? 'hidden' : undefined,
               width: 'var(--ui-composer-disc, 36px)',
               height: 'var(--ui-composer-disc, 36px)',
               /* No margin shorthand here: the phone rail widens the gap
@@ -365,7 +369,9 @@ export function ComposerControls({
               color: 'inherit',
               cursor: enabled ? 'pointer' : 'default',
               opacity: primaryDisabled
-                ? 1
+                ? primaryHidden
+                  ? 0
+                  : 1
                 : primaryPress.pressed || primary.sending
                   ? 0.78
                   : primaryPress.hovered

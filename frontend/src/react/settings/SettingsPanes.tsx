@@ -4,7 +4,10 @@ import { isImportLoadError, retryImport } from '../../util/retryImport.ts';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import type { SaveSettingsPreference, SettingsLabel, SettingsSection } from './settings.types';
 
+import type { ProviderSearchRequest } from './settingsProviderSearch';
+
 interface SettingsPanesProps {
+  providerRequest?: ProviderSearchRequest | null;
   section: SettingsSection;
   hideAll?: boolean;
   language: 'zh' | 'en';

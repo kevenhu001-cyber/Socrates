@@ -35,6 +35,7 @@ export type { CreationName } from './creationModel.ts';
 function CreationHeader({
   name,
   hasItems,
+  showHeaderAction,
   query,
   siteView,
   onQueryChange,
@@ -43,6 +44,7 @@ function CreationHeader({
 }: Readonly<{
   name: CreationName;
   hasItems: boolean;
+  showHeaderAction: boolean;
   query: string;
   siteView: 'grid' | 'list';
   onQueryChange: (value: string) => void;
@@ -50,6 +52,19 @@ function CreationHeader({
   onSiteViewChange: (value: 'grid' | 'list') => void;
 }>) {
   const text = currentCopy();
+  const createLabel = name === 'sites' ? text.createSite : text.createAssistant;
+  const newAction = showHeaderAction ? (
+    <Button
+      className={
+        name === 'sites' ? 'creation-sites-new ui-page-primary-action' : 'ui-page-primary-action'
+      }
+      aria-label={createLabel}
+      onClick={onNew}
+    >
+      <Icon name="plus" size={18} />
+      <span>{createLabel}</span>
+    </Button>
+  ) : undefined;
   if (name === 'sites') {
     return (
       <>
@@ -57,16 +72,7 @@ function CreationHeader({
           titleId="creation-sites-title"
           title={text.sites}
           description={text.sitesDesc}
-          actions={
-            <Button
-              className="creation-sites-new ui-page-primary-action"
-              aria-label={text.createSite}
-              onClick={onNew}
-            >
-              <Icon name="plus" size={18} />
-              <span>{text.createSite}</span>
-            </Button>
-          }
+          actions={newAction}
         />
         {hasItems ? (
           <PageToolbar>
@@ -90,19 +96,13 @@ function CreationHeader({
     );
   }
 
-  const createLabel = name === 'images' ? text.createImage : text.createAssistant;
   return (
     <>
       <PageHeader
         titleId={`creation-${name}-title`}
         title={text[name]}
         description={name === 'images' ? text.imagesDesc : text.assistantsDesc}
-        actions={
-          <Button className="ui-page-primary-action" aria-label={createLabel} onClick={onNew}>
-            <Icon name="plus" size={18} />
-            <span>{createLabel}</span>
-          </Button>
-        }
+        actions={newAction}
       />
       {hasItems ? (
         <PageToolbar>
@@ -124,7 +124,11 @@ const EMPTY_MESSAGE_KEY: Record<CreationName, 'emptyImages' | 'emptyAssistants' 
   sites: 'emptySites',
 };
 
-function CreationEmpty({ name, searching }: Readonly<{ name: CreationName; searching: boolean }>) {
+function CreationEmpty({
+  name,
+  searching,
+  onNew,
+}: Readonly<{ name: CreationName; searching: boolean; onNew: () => void }>) {
   const text = currentCopy();
   const message = searching ? text.noMatches : text[EMPTY_MESSAGE_KEY[name]];
   /* The image page already has a composer above the list; its empty line is
@@ -136,8 +140,26 @@ function CreationEmpty({ name, searching }: Readonly<{ name: CreationName; searc
       </p>
     );
   }
-  const description = name === 'sites' && !searching ? text.siteBannerBody : undefined;
-  return <PageEmptyState className="creation-empty" title={message} description={description} />;
+  const description = searching
+    ? undefined
+    : name === 'sites'
+      ? text.siteBannerBody
+      : text.assistantsDesc;
+  const actionLabel = name === 'sites' ? text.createSite : text.createAssistant;
+  return (
+    <PageEmptyState
+      className="creation-empty"
+      title={message}
+      description={description}
+      action={
+        searching ? undefined : (
+          <Button className={name === 'sites' ? 'creation-sites-new' : undefined} onClick={onNew}>
+            {actionLabel}
+          </Button>
+        )
+      }
+    />
+  );
 }
 
 function assistantDescription(item: CreationItem) {
@@ -361,7 +383,13 @@ function CreationList({
     (item.title || item.name || '').toLocaleLowerCase().includes(normalizedQuery),
   );
   if (!visibleItems.length)
-    return <CreationEmpty name={name} searching={Boolean(normalizedQuery)} />;
+    return (
+      <CreationEmpty
+        name={name}
+        searching={Boolean(normalizedQuery)}
+        onNew={() => onAction('new')}
+      />
+    );
 
   if (name === 'images') {
     return <CreationImageGallery items={visibleItems} onAction={onAction} text={text} />;
@@ -678,6 +706,7 @@ function CreationSurfaceContent({
       <CreationHeader
         name={name}
         hasItems={controller.items.length > 0}
+        showHeaderAction={name !== 'images' && (controller.error || controller.items.length > 0)}
         query={controller.query}
         siteView={controller.siteView}
         onQueryChange={controller.setQuery}

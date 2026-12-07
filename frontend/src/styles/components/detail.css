@@ -178,8 +178,16 @@
 }
 /* File chrome stays distinct from the document paper. The title has room
    for two lines without pushing the preview actions off a narrow viewport. */
+html[data-detail-file-preview] {
+  --detail-paper-max: 860px;
+  --ui-detail-width: var(--detail-paper-max);
+}
+html[data-detail-file-preview][data-detail-layout='docked'] {
+  /* Leave a usable reading column beside the paper. At the existing 1060px
+     docking threshold the document still has 500px; a wide screen can use 860px. */
+  --ui-detail-width: min(var(--detail-paper-max), calc(var(--detail-workspace-width) - 560px));
+}
 .detail-surface[data-detail-file-preview] {
-  width: min(860px, 100vw);
   background: var(--ui-bg-sunken);
   animation: none;
 }
@@ -213,6 +221,15 @@
   text-overflow: ellipsis;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  /* Fade the whole outgoing layer, not the content engine. An interrupted
+     entrance keeps its current opacity; the trigger is interactive at once. */
+  .detail-root[data-exiting='true'] {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ui-z-drawer);
+    pointer-events: none;
+    animation: ui-scrim-in var(--ui-duration-exit) var(--ui-ease-out) reverse both;
+  }
   html[data-detail-open='true'] .detail-surface[data-detail-file-preview] {
     --detail-enter-opacity: 0.72;
     --detail-enter-offset: 16px;

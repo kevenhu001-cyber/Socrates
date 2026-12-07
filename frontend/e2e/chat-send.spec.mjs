@@ -8,7 +8,9 @@ import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { readHistory } from './_history-reader.mjs';
 import { completeFrame, prepareChatWorkbench, textFrame } from './_chat-workbench.mjs';
 
-test('composer model and tool menus preserve their controls and return focus', async ({ page }) => {
+test('desktop model picker and composer tools preserve their controls and return focus', async ({
+  page,
+}) => {
   await mockAuthedApp(page, {
     lang: 'en',
     apiKeys: {
@@ -27,7 +29,7 @@ test('composer model and tool menus preserve their controls and return focus', a
   });
   await page.goto('/');
   await waitForAppShell(page);
-  const trigger = page.locator('#effortTrigger');
+  const trigger = page.locator('#topModelSwitcher');
   await expect(trigger).toBeVisible();
   await trigger.click();
   const menu = page.locator('.chat-config-pop');

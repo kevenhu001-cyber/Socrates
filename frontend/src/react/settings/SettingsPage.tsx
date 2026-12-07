@@ -1,5 +1,5 @@
 import { shellHost } from '../../ui/shellHosts.ts';
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import { useNavigationStore } from '../../sidebar/navigation.store';
 import { WebUiTheme } from '../rn/WebUiTheme';
@@ -15,6 +15,13 @@ import { SettingsPanes } from './SettingsPanes';
 import { getSettingsNavigation } from './settingsNavigation';
 import type { SettingsSection } from './settings.types';
 import { useSettingsPreferences } from './useSettingsPreferences';
+
+import { useProviderConfigStore } from '../../config/providerConfig.store';
+import {
+  searchProviderSettings,
+  type ProviderSearchRequest,
+  type ProviderSearchTarget,
+} from './settingsProviderSearch';
 
 const MOBILE_SETTINGS_QUERY = '(max-width: 768px)';
 
@@ -34,6 +41,10 @@ function SettingsPage() {
   const mobile = useSyncExternalStore(subscribeMobileLayout, isMobileLayout);
   const preferences = useSettingsPreferences();
   const navigation = getSettingsNavigation(preferences.label, section, query);
+  const providers = useProviderConfigStore((state) => state.providers);
+  const providerResults = searchProviderSettings(query, providers, preferences.label);
+  const [providerRequest, setProviderRequest] = useState<ProviderSearchRequest | null>(null);
+  const resultOpener = useRef<HTMLButtonElement | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const categoryList = useRef<HTMLDivElement>(null);
   const indexScroll = useRef(0);
@@ -70,12 +81,19 @@ function SettingsPage() {
       if (!list) return;
       list.scrollTop = indexScroll.current;
       const category = list.querySelector<HTMLElement>(`[data-section="${targetSection}"]`);
-      (category ?? shellHost('settingsSearchInput'))?.focus({ preventScroll: true });
+      (resultOpener.current?.isConnected
+        ? resultOpener.current
+        : (category ?? shellHost('settingsSearchInput'))
+      )?.focus({ preventScroll: true });
     });
   };
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setProviderRequest(null);
+      resultOpener.current = null;
+      return;
+    }
     indexScroll.current = 0;
     if (categoryList.current) categoryList.current.scrollTop = 0;
     const mobileBack = isMobileLayout() ? shellHost('settingsMobileBack') : null;
@@ -85,6 +103,8 @@ function SettingsPage() {
   }, [active]);
 
   const selectSection = (next: SettingsSection) => {
+    resultOpener.current = null;
+    setProviderRequest(null);
     if (mobile) {
       indexScroll.current = categoryList.current?.scrollTop ?? 0;
     }
@@ -92,16 +112,34 @@ function SettingsPage() {
     if (mobile) scheduleMobileFocus(true, next);
   };
 
+  const selectProviderResult = (target: ProviderSearchTarget, opener: HTMLButtonElement) => {
+    indexScroll.current = categoryList.current?.scrollTop ?? 0;
+    resultOpener.current = opener;
+    setProviderRequest({ target });
+    updateSettingsNavigation({ section: 'models', mobileDetail: true });
+  };
+
   const backToIndex = () => {
+    setProviderRequest(null);
     updateSettingsNavigation({ mobileDetail: false });
     scheduleMobileFocus(false, section);
   };
 
   const changeQuery = (next: string) => {
+    resultOpener.current = null;
+    setProviderRequest(null);
     if (mobile && categoryList.current) categoryList.current.scrollTop = 0;
+    // A provider-only query can preview the Models pane on desktop, without
+    // opening a catalogue, creating a draft, or moving focus away from search.
+    const matches = getSettingsNavigation(preferences.label, section, next);
+    const nextSection =
+      matches.hasNoSearchResults &&
+      searchProviderSettings(next, providers, preferences.label).length
+        ? 'models'
+        : matches.sectionForQuery(next);
     updateSettingsNavigation({
       query: next,
-      section: mobile && !mobileDetail ? section : navigation.sectionForQuery(next),
+      section: mobile && !mobileDetail ? section : nextSection,
     });
   };
 
@@ -143,6 +181,8 @@ function SettingsPage() {
             categories={navigation.categories}
             label={preferences.label}
             query={query}
+            providerResults={providerResults}
+            onProviderResult={selectProviderResult}
             section={section}
             mobile={mobile}
             categoryListRef={categoryList}
@@ -158,7 +198,10 @@ function SettingsPage() {
             <SettingsPanes
               open={active}
               section={section}
-              hideAll={navigation.hasNoSearchResults}
+              hideAll={navigation.hasNoSearchResults && !providerResults.length}
+              providerRequest={
+                active && section === 'models' && !mobileIndex ? providerRequest : null
+              }
               language={preferences.language}
               label={preferences.label}
               savePreference={preferences.savePreference}

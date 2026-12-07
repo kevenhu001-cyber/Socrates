@@ -8,6 +8,8 @@ import { ProviderMark } from '../providers/ProviderMark';
 import { GroupRow } from '../ui/page/GroupRow';
 import type { ProviderListProps } from './types';
 
+import type { ProviderSearchRequest } from './settingsProviderSearch';
+
 export function ProviderList({
   id,
   providers,
@@ -19,7 +21,11 @@ export function ProviderList({
   onSetActive,
   onRemove,
   addProvider,
-}: ProviderListProps & { addProvider?: ReactNode }) {
+  providerRequest,
+}: ProviderListProps & {
+  addProvider?: ReactNode;
+  providerRequest?: ProviderSearchRequest | null;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const previousIds = useRef(new Set(providers.map((provider) => provider.id)));
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -55,6 +61,22 @@ export function ProviderList({
       focusedRow?.focus();
     }
   }, [editing]);
+
+  useLayoutEffect(() => {
+    if (!providerRequest) return;
+    focusingEditor.current = false;
+    restoringList.current = false;
+    const target = providerRequest.target;
+    if (target.kind !== 'saved') {
+      setSelectedId(null);
+      return;
+    }
+    setSelectedId(target.id);
+    const frame = requestAnimationFrame(() =>
+      document.getElementById('provider-' + target.id + '-key')?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [providerRequest]);
 
   const selectProvider = (id: string, trigger: HTMLButtonElement) => {
     opener.current = trigger;

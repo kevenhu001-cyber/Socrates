@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { PROVIDER_PRESETS, type ProviderPresetId } from '@socrates/contracts';
 import { ProviderMark } from '../providers/ProviderMark';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { Button } from '../ui/v3/button';
 import type { SettingsLabel } from './settings.types';
 
+import type { ProviderSearchRequest } from './settingsProviderSearch';
+
 export const PROVIDER_CATALOGUE_ID = 'settings-provider-catalogue';
 
 export function ProviderCatalogue({
+  entry,
   label,
   onPick,
   onClose,
 }: {
+  entry?: ProviderSearchRequest | null;
   label: SettingsLabel;
   onPick: (id: ProviderPresetId) => void;
   onClose: () => void;
@@ -22,7 +26,16 @@ export function ProviderCatalogue({
   const matches = PROVIDER_PRESETS.filter(({ id, label: name }) =>
     `${id} ${name}`.toLowerCase().includes(normalizedQuery),
   );
-  useEffect(() => search.current?.focus({ preventScroll: true }), []);
+  const targetButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const id = entry?.target.kind === 'preset' ? entry.target.id : '';
+    setQuery(id);
+    // Wait until the controlled filter commits before focusing its button.
+    const frame = requestAnimationFrame(() =>
+      (id ? (targetButton.current ?? search.current) : search.current)?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [entry]);
   return (
     <section
       id={PROVIDER_CATALOGUE_ID}
@@ -47,6 +60,11 @@ export function ProviderCatalogue({
             type="button"
             variant="ghost"
             size="surface"
+            ref={
+              entry?.target.kind === 'preset' && entry.target.id === preset.id
+                ? targetButton
+                : undefined
+            }
             data-preset={preset.id}
             className="flex min-h-11 min-w-0 justify-start gap-3 px-3 text-start"
             onClick={() => onPick(preset.id)}

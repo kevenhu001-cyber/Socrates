@@ -214,7 +214,7 @@ export const darkPalette: ThemePalette = {
   },
   text: {
     primary: '0 0% 92.94%',
-    secondary: '0 0% 68.63%',
+    secondary: '0 0% 80.39%',
     tertiary: '0 0% 60%',
     muted: '0 0% 60%',
     disabled: '0 0% 60%',

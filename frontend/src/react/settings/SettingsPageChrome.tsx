@@ -7,6 +7,8 @@ import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import type { SettingsLabel, SettingsSection } from './settings.types';
 import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './settingsNavigation';
+import { ProviderMark } from '../providers/ProviderMark';
+import type { ProviderSearchResult, ProviderSearchTarget } from './settingsProviderSearch';
 import { Avatar } from '../ui/page/Avatar';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
@@ -71,6 +73,8 @@ export function SettingsMobileBack({
 
 export function SettingsNavigation({
   categories,
+  providerResults,
+  onProviderResult,
   label,
   query,
   section,
@@ -80,6 +84,8 @@ export function SettingsNavigation({
   onSectionChange,
 }: Readonly<{
   categories: SettingsCategory[];
+  providerResults: ProviderSearchResult[];
+  onProviderResult: (target: ProviderSearchTarget, opener: HTMLButtonElement) => void;
   label: SettingsLabel;
   query: string;
   section: SettingsSection;
@@ -102,7 +108,9 @@ export function SettingsNavigation({
     )
       return;
     const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-section]'),
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[data-section], [data-provider-result]',
+      ),
     );
     if (!items.length) return;
     const current = items.findIndex((item) => item === document.activeElement);
@@ -116,7 +124,8 @@ export function SettingsNavigation({
           ? items.length - 1
           : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
     items[next]?.focus();
-    items[next]?.click();
+    // Arrowing through search hits previews the label, never opens an editor.
+    if (!providerResults.length) items[next]?.click();
   };
 
   const renderCategory = ({ key, name, description }: SettingsCategory) => {
@@ -171,6 +180,27 @@ export function SettingsNavigation({
           aria-label={label('设置类别', 'Settings categories')}
           onKeyDown={mobile ? undefined : onCategoryKeyDown}
         >
+          {providerResults.length ? (
+            <GroupCard className="settings-index-group">
+              {providerResults.map((result) => (
+                <GroupRow
+                  key={result.key}
+                  className="settings-nav-item"
+                  data-provider-result={result.key}
+                  title={result.title}
+                  description={result.description}
+                  leading={
+                    result.presetId ? (
+                      <ProviderMark providerId={result.presetId} size={20} />
+                    ) : (
+                      <Icon name="chromeModel" size={20} />
+                    )
+                  }
+                  onClick={(event) => onProviderResult(result.target, event.currentTarget)}
+                />
+              ))}
+            </GroupCard>
+          ) : null}
           {groups.map((group, index) =>
             group.length ? (
               <div className="settings-index-section" key={SETTINGS_GROUPS[index].key}>
@@ -183,7 +213,7 @@ export function SettingsNavigation({
               </div>
             ) : null,
           )}
-          {categories.length === 0 ? (
+          {categories.length === 0 && !providerResults.length ? (
             <p className="settings-nav-empty" role="status">
               {label('没有匹配的设置。', 'No matching settings.')}
             </p>

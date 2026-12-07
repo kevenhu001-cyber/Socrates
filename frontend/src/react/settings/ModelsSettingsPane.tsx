@@ -13,7 +13,10 @@ import {
 } from './ModelsPreferenceSections';
 import type { SettingsLabel, SaveSettingsPreference } from './settings.types';
 
+import type { ProviderSearchRequest } from './settingsProviderSearch';
+
 interface ModelsSettingsPaneProps {
+  providerRequest?: ProviderSearchRequest | null;
   hidden: boolean;
   language: 'zh' | 'en';
   label: SettingsLabel;
@@ -25,6 +28,7 @@ export function ModelsSettingsPane({
   language,
   label,
   savePreference,
+  providerRequest,
 }: ModelsSettingsPaneProps) {
   const providerConfig = useProviderConfigStore((state) => state);
   const providerState = useProviderListState();
@@ -77,6 +81,7 @@ export function ModelsSettingsPane({
         </SettingsSection>
       ) : null}
       <ModelsProviderSection
+        providerRequest={providerRequest}
         language={language}
         providers={providers}
         providerErrors={providerConfig.errors}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { getAvailablePresets } from '../../config/tonePresets.ts';
 import type { SettingsLabel } from './settings.types';
 import { GroupRow } from '../ui/page/GroupRow';
@@ -29,6 +29,39 @@ function ToneRadio({ checked }: { checked: boolean }) {
   );
 }
 
+/** The list behaves as one native-style radio group: Tab enters the selected
+ * tone; arrows move both selection and focus, leaving native Space/Enter alone. */
+function moveTone(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+  const options = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+  );
+  const index = options.indexOf(document.activeElement as HTMLButtonElement);
+  if (index < 0) return;
+  let next: number;
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'ArrowRight':
+      next = (index + 1) % options.length;
+      break;
+    case 'ArrowUp':
+    case 'ArrowLeft':
+      next = (index + options.length - 1) % options.length;
+      break;
+    case 'Home':
+      next = 0;
+      break;
+    case 'End':
+      next = options.length - 1;
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  options[next].focus();
+  if (next !== index) options[next].click();
+}
+
 /**
  * PersonalizationToneSection — the assistant's voice, as a radio list.
  *
@@ -55,6 +88,7 @@ export function PersonalizationToneSection({
     >
       <div
         role="radiogroup"
+        onKeyDown={moveTone}
         className="tone-preset-options"
         id="tonePresetOptions"
         aria-label={label('助手语调风格', 'Tone & voice')}
@@ -69,6 +103,7 @@ export function PersonalizationToneSection({
               key={preset.id}
               role="radio"
               aria-checked={active}
+              tabIndex={active ? 0 : -1}
               data-tone={preset.id}
               interactive
               selected={active}

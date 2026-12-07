@@ -35,12 +35,12 @@ test('run-affected-tests: dry-run on server file parser maps to server fileParse
 test('run-affected-tests: dry-run on shared UI file maps to shared packages/ui test', () => {
   const result = spawnSync(
     process.execPath,
-    ['scripts/run-affected-tests.mjs', 'packages/ui/src/artifactDocument.ts', '--dry-run'],
+    ['scripts/run-affected-tests.mjs', 'packages/ui/src/learn/model.ts', '--dry-run'],
     { cwd: rootDir, encoding: 'utf8' },
   );
 
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /Shared\s+\(\d+\):.*packages\/ui\/src\/artifacts\.test\.ts/);
+  assert.match(result.stdout, /Shared\s+\(\d+\):.*packages\/ui\/src\/reviewModel\.test\.ts/);
 });
 
 test('run-affected-tests: dry-run on documentation file reports no test execution needed', () => {

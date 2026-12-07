@@ -147,7 +147,6 @@ test('Instant is not offered for a model that cannot switch thinking off', async
   await waitForAppShell(page);
   await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /Reasoning effort/ }).click();
   const slider = pop.getByRole('slider', { name: 'Reasoning effort' });
   await expect(slider).toHaveAttribute('max', '2');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Low');

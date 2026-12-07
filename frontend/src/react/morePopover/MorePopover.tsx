@@ -8,6 +8,8 @@ import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { sidebarIcons } from '../../sidebar/sidebarIcons';
 import { useMorePopoverDispatch } from './morePopover.store';
 import type { MorePopoverAction } from './types';
+import type { SidebarNavKey } from '../sidebar/types';
+import { Icon } from '../icons/Icon';
 
 const POPOVER_ID = 'moreNavPopover';
 
@@ -102,7 +104,13 @@ function i18n(key: string, fallback: string): string {
   return value !== key ? value : fallback;
 }
 
-function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem }) {
+function MoreMenuItems({
+  FoundationMenuItem,
+  current,
+}: {
+  FoundationMenuItem: MenuItem;
+  current: SidebarNavKey;
+}) {
   const mobile = useMobileViewport();
   const user = useUserInfo();
   const incognito = useIncognito();
@@ -127,6 +135,7 @@ function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem })
             className={className}
             role={item.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
             aria-checked={item.action === 'incognito' ? incognito : undefined}
+            aria-current={item.action === current ? 'page' : undefined}
             variant={item.danger ? 'destructive' : 'default'}
             onPointerEnter={preloadSettings}
             onPointerDown={preloadSettings}
@@ -135,6 +144,9 @@ function MoreMenuItems({ FoundationMenuItem }: { FoundationMenuItem: MenuItem })
           >
             <span dangerouslySetInnerHTML={{ __html: item.icon }} />
             <span>{label}</span>
+            {item.action === current ? (
+              <Icon name="check" size={16} className="sidebar-more-check" />
+            ) : null}
           </FoundationMenuItem>
         );
       })}
@@ -148,11 +160,13 @@ export function MorePopover({
   onOpenChange,
   trigger,
   spill = false,
+  current = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
   spill?: boolean;
+  current?: SidebarNavKey;
 }) {
   return (
     <DeferredMenu
@@ -167,7 +181,9 @@ export function MorePopover({
       label={i18n('sidebar.nav.more', 'More')}
       trigger={trigger}
     >
-      {({ FoundationMenuItem }) => <MoreMenuItems FoundationMenuItem={FoundationMenuItem} />}
+      {({ FoundationMenuItem }) => (
+        <MoreMenuItems FoundationMenuItem={FoundationMenuItem} current={current} />
+      )}
     </DeferredMenu>
   );
 }

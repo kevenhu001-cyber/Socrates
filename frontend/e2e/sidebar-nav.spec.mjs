@@ -415,6 +415,26 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   await page.screenshot({ path: 'test-results/socrates-reference-mobile-account-390x769.png' });
 });
 
+test('More identifies the current secondary destination without hiding direct navigation', async ({
+  page,
+}) => {
+  const more = page.locator('#navMore');
+  const menu = page.locator('#moreNavPopover');
+  await more.click();
+  const images = menu.getByRole('menuitem', { name: 'Images', exact: true });
+  await images.click();
+  await expect(page.locator('#imagesPanel')).toBeVisible();
+  await expect(more).toHaveClass(NAV_ACTIVE);
+  await more.click();
+  await expect(images).toHaveAttribute('aria-current', 'page');
+  await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.locator('#navLibrary').click();
+  await expect(more).not.toHaveClass(NAV_ACTIVE);
+  await more.click();
+  await expect(menu.locator('[aria-current="page"]')).toHaveCount(0);
+});
+
 test('Admin console is a standalone /admin page with no sidebar entry', async ({ page }) => {
   // The operator console is deliberately not advertised in the nav —
   // it is reached only through the standalone route.

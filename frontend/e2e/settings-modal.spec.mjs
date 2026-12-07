@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }, testInfo) => {
   const catalogueMarks = testInfo.title.includes('displays real brand marks');
   const apiKeys =
     catalogueMarks ||
+    testInfo.title.includes('search reaches an existing key') ||
     testInfo.title.includes('provider activation failure') ||
     testInfo.title.includes('explicit built-in model selection') ||
     testInfo.title.includes('retired provider') ||
@@ -85,6 +86,116 @@ async function openModelsPane(page) {
   await overlay.locator('.settings-nav [data-section="models"]').click();
   return overlay;
 }
+
+test('settings search placeholder stays legible on the filled phone field in both themes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() =>
+    window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+  );
+  const settings = page.locator('#settingsPage');
+  for (const mode of ['Light', 'Dark']) {
+    await settings.locator('.settings-nav [data-section="general"]').click();
+    await settings.getByRole('button', { name: 'Theme', exact: true }).click();
+    await page.getByRole('option', { name: mode, exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
+    await settings.locator('#settingsMobileBack').click();
+    const ratio = await settings
+      .getByRole('searchbox', { name: 'Search settings' })
+      .evaluate((input) => {
+        const ctx = document.createElement('canvas').getContext('2d');
+        const color = (css) => {
+          ctx.fillStyle = css;
+          ctx.fillRect(0, 0, 1, 1);
+          return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const lum = (RGB) => {
+          const [r, g, b] = RGB.map((v) => {
+            const n = v / 255;
+            return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const surface = lum(
+          color(getComputedStyle(input.closest('.ui-page-search')).backgroundColor),
+        );
+        const hint = lum(color(getComputedStyle(input, '::placeholder').color));
+        return (Math.max(surface, hint) + 0.05) / (Math.min(surface, hint) + 0.05);
+      });
+    expect(ratio, mode + ' placeholder on its field').toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('tone radios have one tab stop and arrow keys change the selected voice', async ({ page }) => {
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  await page.locator('#settingsPage .settings-nav [data-section="personalization"]').click();
+  const tones = page.locator('#tonePresetOptions');
+  const selected = tones.locator('[role="radio"][tabindex="0"]');
+  await expect(selected).toHaveCount(1);
+  await selected.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(selected).toHaveAttribute('data-tone', 'friendly');
+  await expect(selected).toHaveAttribute('aria-checked', 'true');
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(selected).toHaveAttribute('data-tone', 'candid');
+  await page.keyboard.press('ArrowRight');
+  await expect(selected).toHaveAttribute('data-tone', 'default');
+  await page.keyboard.press('Tab');
+  await expect(selected).not.toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(selected).toBeFocused();
+});
+
+test('mobile settings search opens a matching preset without creating it and restores the result', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() =>
+    window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+  );
+  const settings = page.locator('#settingsPage');
+  const search = settings.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('openrouter');
+  const hit = settings.getByRole('button', { name: /OpenRouter.*Add provider/i });
+  await expect(hit).toBeVisible();
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await hit.click();
+  const preset = settings.locator('#settings-provider-catalogue [data-preset="openrouter"]');
+  await expect(preset).toBeFocused();
+  await expect(settings.locator('#settings-provider-catalogue [data-preset]')).toHaveCount(1);
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await settings.locator('#settingsMobileBack').click();
+  await expect(hit).toBeFocused();
+  await expect(search).toHaveValue('openrouter');
+  await hit.click();
+  await expect(preset).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(settings.locator('.provider-row[data-id^="new-"] [data-field="key"]')).toBeFocused();
+});
+
+test('settings search reaches an existing key without activating or duplicating its provider', async ({
+  page,
+}) => {
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const settings = page.locator('#settingsPage');
+  const search = settings.getByRole('searchbox', { name: 'Search settings' });
+  await search.fill('DeepSeek');
+  const hit = settings.getByRole('button', { name: /First provider.*DeepSeek.*Edit API key/i });
+  await expect(hit).toBeVisible();
+  await hit.press('Enter');
+  await expect(settings.locator('#provider-provider-one-key')).toBeFocused();
+  await expect(settings.locator('.provider-row[data-id^="new-"]')).toHaveCount(0);
+  await search.fill('api key');
+  await settings.getByRole('button', { name: /Second provider.*Edit API key/i }).click();
+  await expect(settings.locator('#provider-provider-two-key')).toBeFocused();
+  await expect(settings.locator('.provider-row.is-active')).toHaveAttribute(
+    'data-id',
+    'provider-one',
+  );
+  await expect(settings.locator('#provider-provider-two-key')).toHaveValue('');
+});
 
 test('tone choices have separate readable labels and expose the selected state', async ({
   page,

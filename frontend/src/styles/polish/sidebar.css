@@ -64,6 +64,10 @@
   min-height: 34px;
 }
 
+.sidebar-more-item .sidebar-more-check {
+  margin-inline-start: auto;
+}
+
 /* ── Theme toggle: one icon changing meaning ───────────────────────────── */
 .theme-toggle {
   position: relative;
