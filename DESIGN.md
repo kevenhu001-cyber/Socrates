@@ -140,6 +140,23 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 3. 只写 `var(--ui-…)`；`npm run lint:design-tokens` 会拒绝新增的原始颜色、字面时长 / 曲线 / 阴影 / 行高 / 字号 / 间距。
 4. 在 393 px 与 1440 px、深浅两色下自查，再跑视觉回归（第 6 节）。
 
+### 5.1 改之前先量：三种证据的优先级
+
+「看起来偏了」不是证据。按下面的顺序取证，**前面的能回答就不要用后面的**：
+
+| 顺序 | 手段 | 能回答什么 | 不能回答什么 |
+| --- | --- | --- | --- |
+| 1 | `node frontend/scripts/css-war-audit.mjs --match='<选择器>' --sel='^<完整选择器>$' --prop=<属性>` | **哪一条规则真正胜出**、在 desktop / tablet / mobile 各是什么。这是改样式表前唯一该看的表。 | 运行期由 JS 内联的样式、`packages/ui` 里的 RN 风格 `style={}` |
+| 2 | `npm run parity:audit`（需先 `node e2e/dist-server.mjs`）或第 6 节视觉基线 | 真实几何与计算样式，含内联样式 | 像素级形状（内联 `border`/`box-shadow` 可能在 CSS 胜出表里看不到） |
+| 3 | 对已提交的基线 PNG 取色 | 表面颜色、**是否有 1px 描边**（像素扫描比读规则可靠） | 字号：CJK 与抗锯齿会让墨迹高度有 ±2 px 误差，**不要用它判断 font-size** |
+
+两个已知的坑（都是实测踩过的）：
+
+- **`--match` 是子串匹配。** `--match='.recent-item'` 会把 `.recent-item-text`、`.recent-item-glyph`、`.recent-item-menu .recent-item-action-text` 一起卷进来，于是"胜出规则"是别人的。查某个元素必须同时给 `--sel='^<完整选择器>$'`。
+- **像素取色只看表面，不看字号。** 曾经用 11 月的对照截图取色，得出"深色画布 `#000`、输入框 `#303030`，都偏了"的结论；而当时仓库里的 Linux 视觉基线已经是 `#0d0d0d` / `#212121`。**取色前先确认那张图是不是当前基线的图**，路径是 `frontend/e2e/design-system-visual.spec.mjs-snapshots/`，不是 `docs/design/assets/`（后者是带日期的历史快照）。
+
+改完之后，能防回归的就不要只靠文档：问候池这类"数据重复会让随机化静默失效"的问题，写成 `frontend/test/*.test.mjs` 的断言（见 `test/greetingPool.test.mjs`），比写在注释里有效。
+
 ## 6. 验证
 
 1. `cd frontend && npm run lint && npm run build`。`lint` 包含 `check-design-tokens`（只降不升，`--report` 看分布、`--list <counter>` 看位置、`--update` 只能下调基线）、`check-surface-ladder`、`check-css-debt`、`check-button-sizes`、`check-focus-ring`、`check-font-weight`、`check-cjk-punctuation-fonts`、`check-i18n-locales` 等。

@@ -533,7 +533,6 @@ export const en = {
   'topic.model': 'Model',
   'topic.extensions': 'Extensions',
   /* ChatGPT-style main page (2026-07-20) */
-  'home.mobilePrompt': 'What’s on your mind today?',
   'greeting.chat': "What's the plan for today?",
   'greeting.tutor': "Let's explore.",
   /* Rotating landing greeting — renderGreeting picks one entry per open. */

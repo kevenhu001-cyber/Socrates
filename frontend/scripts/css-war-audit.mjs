@@ -43,16 +43,29 @@ if (!MATCH && !EL) {
 }
 
 /* ---------- cascade order: follow @import from index.css ---------- */
+
+/* Bare-specifier imports (`tailwindcss/theme.css`, `@openai/apps-sdk-ui/css`)
+ * are build-time expansions resolved by Vite from node_modules, so they carry
+ * no readable source here. They are kept in the order for their position, but
+ * skipped instead of aborting the audit: an ENOENT on a package stylesheet
+ * used to kill the run before it printed a single winner. */
+function resolveImportTarget(from, spec) {
+  if (!spec.startsWith('.')) return null;
+  const target = join(dirname(from), spec);
+  return existsSync(target) ? target : null;
+}
+
 function importOrder(entry) {
   const out = [];
   const seen = new Set();
   const visit = (file) => {
     if (seen.has(file)) return;
+    if (!existsSync(file)) return;
     seen.add(file);
     const text = readFileSync(file, 'utf8');
     for (const m of text.matchAll(/@import\s+'([^']+)'/g)) {
-      const target = join(dirname(file), m[1]);
-      visit(target);
+      const target = resolveImportTarget(file, m[1]);
+      if (target) visit(target);
     }
     out.push(file);
   };

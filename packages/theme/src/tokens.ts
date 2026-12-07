@@ -214,7 +214,13 @@ export const darkPalette: ThemePalette = {
   },
   text: {
     primary: '0 0% 92.94%',
-    secondary: '0 0% 68.63%',
+    /* #cdcdcd — the Dembrandt-measured dark secondary text (DESIGN.md §3.1),
+     * and already what the native hex projection (rn.ts) and the Web palette
+     * (themes.css) paint. This HSL source sat a step behind at 68.63%
+     * (#afafaf), which is exactly the drift themePalette.test.mjs exists to
+     * catch: the shared projection and the Web shell showed two different
+     * "secondary" greys. */
+    secondary: '0 0% 80.39%',
     tertiary: '0 0% 60%',
     muted: '0 0% 60%',
     disabled: '0 0% 60%',

@@ -88,13 +88,26 @@ html:is([data-main-view='profilePage'], [data-main-view='settingsPage']) .app-sh
 }
 
 @media (min-width: 769px) {
+  /* The desktop lockup draws no resting frame. chatgpt.com's header control
+     ("ChatGPT ▾") is bare text on the page colour and only paints a wash on
+     hover/open; the shared TopBarModelSwitcher already supplies that wash
+     from `colors.fillHover`. A keyline here made the one control in the
+     header read as a form field — measured as an `#1b1b1b` 1px ring on the
+     `#0d0d0d` bar, where the reference has none. Removing it leaves the
+     locked visual baseline
+     (e2e/design-system-visual.spec.mjs-snapshots) carrying the ring until it
+     is re-rendered on Linux; that drift is advisory in CI
+     (`.github/workflows/ci.yml` runs the visual project with
+     continue-on-error), so it is regenerated deliberately, not to make a
+     check pass. */
   .app-shell .top-bar-left [data-topbar-model='lockup'] {
-    --topbar-model-keyline: inset 0 0 0 1px var(--ui-border-subtle);
-    box-shadow: var(--topbar-model-keyline);
+    box-shadow: none;
   }
 
+  /* Keyboard focus still owes the user a ring; it is the only frame this
+     control ever shows. */
   .app-shell .top-bar-left [data-topbar-model='lockup']:focus-visible {
-    box-shadow: var(--topbar-model-keyline), var(--ui-focus-shadow);
+    box-shadow: var(--ui-focus-shadow);
   }
 
   .app-shell .top-bar {

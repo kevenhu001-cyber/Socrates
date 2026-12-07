@@ -495,18 +495,23 @@ export const zh = {
   /* These four (greeting.chat, sidebar.nav.new / .library / .more) were
        left holding the English strings when the landing was redesigned, so
        the zh locale rendered a half-English sidebar. */
-  'home.mobilePrompt': '今天想聊点什么？',
   'greeting.chat': '随时可以开始。',
   'greeting.tutor': '我们从哪里开始？',
-  /* Rotating landing greeting — renderGreeting picks one entry per open. */
+  /* Rotating landing greeting — renderGreeting() picks one entry per open.
+     Every slot has to be a DIFFERENT line, otherwise the rotation is a lie:
+     five of these eight used to hold 「随时可以开始。」 verbatim, so a Chinese
+     landing page drew the same sentence on almost every open. Keep the voice
+     short and calm (one clause, no name, no time of day) and keep the set
+     disjoint. e2e/home-customization.spec.mjs pins the English pool; this is
+     its Chinese counterpart. */
   'greeting.chat.0': '随时可以开始。',
-  'greeting.chat.1': '随时可以开始。',
+  'greeting.chat.1': '今天想做点什么？',
   'greeting.chat.2': '今天想聊点什么？',
-  'greeting.chat.3': '随时可以开始。',
-  'greeting.chat.4': '随时可以开始。',
-  'greeting.chat.5': '我们从哪里开始？',
-  'greeting.chat.6': '随时可以开始。',
-  'greeting.chat.7': '随时可以开始。',
+  'greeting.chat.3': '我们从哪里开始？',
+  'greeting.chat.4': '有什么想问的？',
+  'greeting.chat.5': '想一起弄明白什么？',
+  'greeting.chat.6': '需要我帮你什么？',
+  'greeting.chat.7': '说吧，我在听。',
   'greeting.tutor.0': '来一起探索吧',
   'greeting.tutor.1': '今天想弄明白什么？',
   'greeting.tutor.2': '对什么好奇？',
