@@ -8,12 +8,14 @@ import { Select } from '@openai/apps-sdk-ui/components/Select';
 export function PreferenceSelect({
   id,
   label,
+  description,
   value,
   options,
   onValueChange,
 }: {
   id: string;
   label: string;
+  description?: string;
   value: string;
   options: Array<{ value: string; label: string }>;
   onValueChange: (value: string) => void;
@@ -52,6 +54,7 @@ export function PreferenceSelect({
     <SettingsRow
       htmlFor={id}
       label={label}
+      description={description}
       className="settings-choice"
       control={
         <Select

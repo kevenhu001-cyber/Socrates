@@ -168,7 +168,7 @@ test('idle quick panel meets its chip and uses the licensed interface glyphs', a
   );
   await expect(pop.getByRole('button', { name: 'Medium · Models' }).locator('svg')).toHaveAttribute(
     'stroke-width',
-    '1.25',
+    '1.5',
   );
   await expect
     .poll(async () => {

@@ -43,12 +43,12 @@ export function SettingsSection({
           {actions ? <div className="settings-section-actions">{actions}</div> : null}
         </div>
       ) : null}
-      <GroupCard className="settings-section-body">{children}</GroupCard>
       {description ? (
-        <p id={descriptionId} className="ui-group-hint">
+        <p id={descriptionId} className="ui-group-hint settings-section-description">
           {description}
         </p>
       ) : null}
+      <GroupCard className="settings-section-body">{children}</GroupCard>
     </section>
   );
 }

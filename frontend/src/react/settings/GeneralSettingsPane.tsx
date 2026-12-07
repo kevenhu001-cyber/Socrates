@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Switch } from '../ui/v3/switch';
+import { Icon } from '../icons/Icon';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
@@ -44,6 +45,12 @@ export function GeneralSettingsPane({
           '选择界面外观、语言和公式显示方式。',
           'Choose how the interface looks, the language, and how formulas appear.',
         )}
+        actions={
+          <span className="settings-save-hint" role="status">
+            <Icon name="check" size={14} aria-hidden />
+            {label('自动保存', 'Saved automatically')}
+          </span>
+        }
       />
       <SettingsSection
         title={label('外观与语言', 'Appearance & language')}
@@ -56,6 +63,10 @@ export function GeneralSettingsPane({
           <PreferenceSelect
             id="settings-appearance"
             label={label('主题', 'Theme')}
+            description={label(
+              '选择界面使用的明暗配色。',
+              'Choose the light or dark palette used across the interface.',
+            )}
             value={appearance}
             options={[
               { value: 'system', label: label('系统', 'System') },
@@ -70,6 +81,10 @@ export function GeneralSettingsPane({
           <PreferenceSelect
             id="settings-language"
             label={label('语言', 'Language')}
+            description={label(
+              '更改菜单、标签和提示所用的语言。',
+              'Changes the language used by menus, labels, and hints.',
+            )}
             value={language}
             options={[
               { value: 'zh', label: '中文' },
@@ -80,6 +95,10 @@ export function GeneralSettingsPane({
           <SettingsRow
             htmlFor="settings-show-math"
             label={mathLabel}
+            description={label(
+              '使用 KaTeX 渲染对话中的数学表达式。',
+              'Render mathematical expressions in the conversation with KaTeX.',
+            )}
             className="settings-choice settings-choice--switch"
             control={
               <Switch

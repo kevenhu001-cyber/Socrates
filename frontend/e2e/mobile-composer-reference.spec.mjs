@@ -161,7 +161,7 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(composer).toHaveClass(/composer-focused/);
   await expect(composer.locator('[data-composer-control=effort]')).toBeVisible();
 
-  await expect(effort).toContainText('中');
+  await expect(effort).toHaveAccessibleName(/思考强度[:：]\s*中/);
   await effort.click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();

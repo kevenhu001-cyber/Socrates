@@ -43,7 +43,7 @@ function popoverStyle(
   const { left: x, top: y, width: w, height: h, mobile } = viewport;
   const gap = 8;
   const edge = mobile ? 12 : gap;
-  const width = Math.max(0, Math.min(compactPresentation ? 248 : 304, w - 2 * edge));
+  const width = Math.max(0, Math.min(compactPresentation ? 248 : 344, w - 2 * edge));
   const anchorTop = Math.max(y, Math.min(anchor.top, y + h));
   const anchorBottom = Math.max(y, Math.min(anchor.bottom, y + h));
   const above = Math.max(0, anchorTop - y - 2 * gap);
@@ -53,7 +53,7 @@ function popoverStyle(
   // Short menus belong beneath the trigger whenever they fit; the maximum
   // scroll height must not be mistaken for the menu's actual needed space.
   const preferredSpace =
-    view === 'main' ? (compactPresentation ? 176 : 256) : compactPresentation ? 108 : 160;
+    view === 'main' ? (compactPresentation ? 176 : 300) : compactPresentation ? 108 : 160;
   const opensAbove = below < preferredSpace && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
@@ -302,13 +302,18 @@ function ConfigurationPopover({
               compact={quickModels}
             />
             {quickModels ? null : (
-              <PreferenceLinks
-                effort={effort}
-                speed={speed}
-                supportsEffort={activeCapabilities?.supportsEffort !== false}
-                onEffort={() => setView('effort')}
-                onSpeed={() => setView('speed')}
-              />
+              <>
+                <p className="chat-config-section-label">
+                  {i18n('chatconfig.responseSettings', 'Response settings')}
+                </p>
+                <PreferenceLinks
+                  effort={effort}
+                  speed={speed}
+                  supportsEffort={activeCapabilities?.supportsEffort !== false}
+                  onEffort={() => setView('effort')}
+                  onSpeed={() => setView('speed')}
+                />
+              </>
             )}
           </div>
           {quickModels ? null : <ManageModelsButton onClick={openModelSettings} />}

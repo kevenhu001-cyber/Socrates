@@ -418,7 +418,14 @@ export function SidebarNavRow({
       ])}
     >
       <div aria-hidden style={domStyle([styles.glyph])} {...dataAttributes({ part: 'nav-glyph' })}>
-        <UiIcon name={icon} size={20} color={colors.ink} />
+        {/* Quiet at rest, ink on the current row or while it is being
+            pressed/hovered: the reference sidebar keeps glyphs one step
+            lighter than labels so the list reads as one calm column. */}
+        <UiIcon
+          name={icon}
+          size={20}
+          color={active || hovered || focused || menu?.expanded ? colors.ink : colors.inkSecondary}
+        />
       </div>
       <div style={domStyle([styles.labelWrap])} {...dataAttributes({ part: 'nav-label' })}>
         <UiText

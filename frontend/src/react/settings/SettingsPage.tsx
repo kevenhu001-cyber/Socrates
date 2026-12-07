@@ -147,6 +147,10 @@ function SettingsPage() {
   const mobileSectionTitle = getSettingsNavigation(preferences.label, section, '').categories.find(
     (category) => category.key === section,
   )?.name;
+  const desktopSectionTitle =
+    getSettingsNavigation(preferences.label, section, '').categories.find(
+      (category) => category.key === section,
+    )?.name ?? preferences.label('设置', 'Settings');
   const saveError = preferences.saveError ? (
     <p className="settings-save-error" role="status">
       {preferences.saveError}
@@ -159,9 +163,11 @@ function SettingsPage() {
         <AccountPageHeader
           titleId="settingsTitle"
           title={
-            mobile && mobileDetail
-              ? (mobileSectionTitle ?? preferences.label('设置', 'Settings'))
-              : preferences.label('设置', 'Settings')
+            mobile
+              ? mobileDetail
+                ? (mobileSectionTitle ?? preferences.label('设置', 'Settings'))
+                : preferences.label('设置', 'Settings')
+              : desktopSectionTitle
           }
           backLabel={
             mobile

@@ -1,5 +1,6 @@
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import { Icon } from '../icons/Icon';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
 import { GroupRow } from '../ui/page/GroupRow';
@@ -47,6 +48,7 @@ export function ModelsSettingsPane({
     <div className="settings-pane settings-pane--models" hidden={hidden}>
       <SettingsPaneHeader
         title={label('模型与语音', 'Models & voice')}
+        eyebrow={settingsGroupLabel('models', label)}
         description={label(
           '选择当前模型，管理服务商密钥和语音偏好。',
           'Choose your active model, manage provider credentials and voice preferences.',

@@ -1414,6 +1414,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   content: none;
 }
 
+/* The shortcut hint is a desktop affordance: the phone drawer has no
+   physical keyboard and the folded rail has no room for it. */
+.sidebar-nav-kbd {
+  display: none;
+}
+
 /* Desktop nav row: the shared shell row keeps the 36px density, 10px corner
    and 6px glyph-to-label gap the shadcn button recipe used before the DOM
    migration. The phone drawer overrides display/height/padding below 768px. */
@@ -1490,10 +1496,37 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
   .app-shell .sidebar-nav .sidebar-nav-btn:hover {
     background: var(--ui-fill);
   }
-  /* The primary action is distinguished by its glyph and label weight,
-     not by a persistent selected-looking background. */
+  /* Search is the second action row; the shortcut hint stays quiet on the
+     right like the reference's command hint, and disappears when the rail
+     folds. */
+  .app-shell .sidebar-nav .sidebar-nav-kbd {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    margin-inline-start: auto;
+    padding: 0 var(--ui-space-1-5);
+    min-block-size: var(--ui-space-lg);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-xs);
+    background: var(--ui-bg-page);
+    color: var(--ui-text-tertiary);
+    font-family: var(--font-sans);
+    font-size: var(--ui-font-size-micro);
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+  /* The primary action reads as a soft filled button rather than another
+     ghost destination: LobeHub-style "New" affordance, one tone step above
+     the list without competing with the current destination's wash. */
   .app-shell .sidebar .sidebar-nav-btn[data-nav='new'] {
     margin-bottom: var(--ui-space-xxs);
+    --sidebar-row-bg: var(--ui-fill);
+  }
+  .app-shell .sidebar .sidebar-nav-btn[data-nav='new']:is(:hover, :focus-visible) {
+    --sidebar-row-bg: var(--ui-fill-hover);
+  }
+  .app-shell .sidebar .sidebar-nav-btn[data-nav='new']:active {
+    --sidebar-row-bg: var(--ui-fill-pressed);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn:active {
     --sidebar-row-bg: var(--ui-fill-pressed);

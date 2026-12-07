@@ -8,7 +8,8 @@ import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
-import { ModelMark } from '../providers/ProviderMark';
+import { ModelMark, ProviderMark } from '../providers/ProviderMark';
+import { getProviderPreset } from '@socrates/contracts';
 import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ProviderConfig } from '../../config/providerConfig.types';
@@ -16,6 +17,33 @@ import { activeModelLabel } from './useChatConfigurationLabels';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
+
+/** Short capability words shown beside a model row, closest to LobeHub's
+ * model metadata line without importing a second vocabulary. */
+function modelCapabilityTags(provider: ProviderConfig): string[] {
+  const tags: string[] = [];
+  const capabilities = provider.capabilities;
+  if (capabilities?.supportsEffort) {
+    tags.push(i18n('chatconfig.capability.effort', 'Effort'));
+  } else if (capabilities?.isReasoning) {
+    tags.push(
+      capabilities.supportsInstant
+        ? i18n('chatconfig.capability.instant', 'Instant')
+        : i18n('chatconfig.capability.reasoning', 'Reasoning'),
+    );
+  }
+  if (provider.vision) tags.push(i18n('chatconfig.capability.vision', 'Vision'));
+  return tags.slice(0, 2);
+}
+
+function providerGroupLabel(provider: ProviderConfig): string {
+  if (provider.isBuiltIn) return provider.label;
+  return (
+    getProviderPreset(provider.providerId)?.label ||
+    provider.label ||
+    i18n('chatconfig.customProvider', 'Custom')
+  );
+}
 
 function speedLabel(value: ResponseSpeed): string {
   return i18n(`chatconfig.speed.${value}`, value === 'fast' ? 'Fast' : 'Standard');
@@ -49,22 +77,48 @@ export function ModelPickerPanel({
 }: ModelPickerPanelProps) {
   const [query, setQuery] = useState('');
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [pickedProvider, setPickedProvider] = useState<string | null>(() => {
+    const active = providers.find((provider) => provider.id === activeId);
+    if (!active) return null;
+    return active.isBuiltIn ? 'built-in' : (active.providerId ?? active.id);
+  });
   const search = query.trim().toLocaleLowerCase();
+  const providerKeyOf = (provider: ProviderConfig) =>
+    provider.isBuiltIn ? 'built-in' : (provider.providerId ?? provider.id);
   // Pin the current model on open. This is a derived view only; provider
   // configuration order and persisted IDs remain unchanged.
   const ordered = [
     ...providers.filter((provider) => provider.id === activeId),
     ...providers.filter((provider) => provider.id !== activeId),
   ];
+  // One icon per provider, like LobeHub's model-panel rail. A query spans
+  // every provider, so the rail highlight clears while searching.
+  const railTabs = ordered.reduce<Array<{ key: string; label: string; provider: ProviderConfig }>>(
+    (accumulator, provider) => {
+      const key = providerKeyOf(provider);
+      if (accumulator.some((tab) => tab.key === key)) return accumulator;
+      accumulator.push({ key, label: providerGroupLabel(provider), provider });
+      return accumulator;
+    },
+    [],
+  );
+  const showRail = !compact && railTabs.length > 1;
+  const scopingKey =
+    !search && showRail && ordered.some((provider) => providerKeyOf(provider) === pickedProvider)
+      ? pickedProvider
+      : null;
+  const scoped = scopingKey
+    ? ordered.filter((provider) => providerKeyOf(provider) === scopingKey)
+    : ordered;
   const matches = search
-    ? ordered.filter((provider) =>
+    ? scoped.filter((provider) =>
         [
           activeModelLabel(provider) || i18n('chatconfig.model', 'Model'),
           provider.model,
           provider.providerId,
         ].some((value) => value?.toLocaleLowerCase().includes(search)),
       )
-    : ordered;
+    : scoped;
   const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
   const tabStop =
     matches.find((provider) => provider.id === focusedId)?.id ??
@@ -95,96 +149,200 @@ export function ModelPickerPanel({
     options[next]?.focus();
   };
 
-  return (
-    <section className="chat-config-models" aria-label={title}>
-      {compact ? null : <h2 className="chat-config-heading">{title}</h2>}
-      <GroupCard className="chat-config-model-card">
-        {providers.length > (compact ? 4 : 3) ? (
-          <div
-            className="chat-config-search-row"
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter' && matches.length === 1) {
-                event.preventDefault();
-                onPickModel(matches[0].id);
-              }
-              if (event.key === 'ArrowDown' && matches.length) {
-                event.preventDefault();
-                const option =
-                  event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="option"]');
-                option?.focus();
-              }
+  const currentModel = ordered.find((provider) => provider.id === activeId);
+  const restModels = ordered.filter((provider) => provider.id !== activeId);
+  const groups: Array<{ key: string; label: string; items: ProviderConfig[] }> | null =
+    !compact && !search && !showRail && currentModel && restModels.length
+      ? [
+          {
+            key: 'current',
+            label: i18n('chatconfig.currentModel', 'Current model'),
+            items: [currentModel],
+          },
+          {
+            key: 'other',
+            label: i18n('chatconfig.otherModels', 'Other models'),
+            items: restModels,
+          },
+        ]
+      : null;
+
+  const renderModel = (provider: ProviderConfig) => {
+    const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
+    const selected = activeId === provider.id;
+    // Show the configured model identifier only when it adds information.
+    const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
+    const tags = modelCapabilityTags(provider);
+    return (
+      <GroupRow
+        key={provider.id}
+        role="option"
+        aria-selected={selected}
+        aria-label={name}
+        aria-description={modelId || undefined}
+        tabIndex={provider.id === tabStop ? 0 : -1}
+        data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
+        onFocus={() => setFocusedId(provider.id)}
+        onClick={() => onPickModel(provider.id)}
+        className="chat-config-model-row"
+        selected={selected}
+        leading={
+          <ModelMark
+            model={provider.model}
+            label={provider.label}
+            size={20}
+            isBuiltIn={provider.isBuiltIn}
+          />
+        }
+        title={
+          <span className="chat-config-model-line">
+            <span className="chat-config-model-name">{name}</span>
+            {modelId ? <span className="chat-config-model-id">{modelId}</span> : null}
+            {tags.map((tag) => (
+              <span className="chat-config-model-tag" key={tag}>
+                {tag}
+              </span>
+            ))}
+          </span>
+        }
+        trailing={
+          <span className="chat-config-selection-mark" aria-hidden="true">
+            {selected ? (
+              <Check
+                size={18}
+                strokeWidth={INTERFACE_ICON_STROKE}
+                aria-hidden
+                className="ui-group-row-check"
+              />
+            ) : null}
+          </span>
+        }
+      />
+    );
+  };
+
+  const rail = showRail ? (
+    <div
+      className="chat-config-rail"
+      role="group"
+      aria-label={i18n('chatconfig.providers', 'Providers')}
+    >
+      {railTabs.map((tab) => {
+        const selected = !search && pickedProvider === tab.key;
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            className="chat-config-rail-item"
+            aria-label={tab.label}
+            aria-pressed={selected}
+            title={tab.label}
+            onClick={() => {
+              setQuery('');
+              setPickedProvider(tab.key);
+              setFocusedId(null);
             }}
           >
-            <PageSearchField
-              className="chat-config-search"
-              label={searchLabel}
-              query={query}
-              onQuery={(value) => {
-                setQuery(value);
-                setFocusedId(null);
-              }}
+            <ProviderMark
+              providerId={tab.provider.providerId}
+              size={18}
+              isBuiltIn={tab.provider.isBuiltIn}
             />
-          </div>
-        ) : null}
-        <div
-          className="chat-config-model-list"
-          role="listbox"
-          aria-label={title}
-          onKeyDown={navigateModels}
-        >
-          {matches.map((provider) => {
-            const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
-            const selected = activeId === provider.id;
-            // Show the configured model identifier only when it adds information.
-            const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
-            return (
-              <GroupRow
-                key={provider.id}
-                role="option"
-                aria-selected={selected}
-                aria-label={name}
-                aria-description={modelId || undefined}
-                tabIndex={provider.id === tabStop ? 0 : -1}
-                data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
-                onFocus={() => setFocusedId(provider.id)}
-                onClick={() => onPickModel(provider.id)}
-                className="chat-config-model-row"
-                selected={selected}
-                leading={
-                  <ModelMark
-                    model={provider.model}
-                    label={provider.label}
-                    size={20}
-                    isBuiltIn={provider.isBuiltIn}
-                  />
-                }
-                title={name}
-                description={modelId || undefined}
-                trailing={
-                  <span className="chat-config-selection-mark" aria-hidden="true">
-                    {selected ? (
-                      <Check
-                        size={18}
-                        strokeWidth={INTERFACE_ICON_STROKE}
-                        aria-hidden
-                        className="ui-group-row-check"
-                      />
-                    ) : null}
-                  </span>
-                }
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter' && matches.length === 1) {
+      event.preventDefault();
+      onPickModel(matches[0].id);
+    }
+    if (event.key === 'ArrowDown' && matches.length) {
+      event.preventDefault();
+      const option = event.currentTarget
+        .closest('.chat-config-models')
+        ?.querySelector<HTMLElement>('[role="option"]');
+      option?.focus();
+    }
+  };
+
+  return (
+    <section className="chat-config-models" aria-label={title}>
+      <div className="chat-config-models-layout">
+        {rail}
+        <div className="chat-config-models-main">
+          {compact ? (
+            providers.length > 4 ? (
+              <div className="chat-config-search-row" onKeyDown={onSearchKeyDown}>
+                <PageSearchField
+                  className="chat-config-search"
+                  label={searchLabel}
+                  query={query}
+                  onQuery={(value) => {
+                    setQuery(value);
+                    setFocusedId(null);
+                  }}
+                />
+              </div>
+            ) : null
+          ) : (
+            <div className="chat-config-toolbar" onKeyDown={onSearchKeyDown}>
+              <h2 className="chat-config-sr-only">{title}</h2>
+              <PageSearchField
+                className="chat-config-search"
+                label={searchLabel}
+                query={query}
+                onQuery={(value) => {
+                  setQuery(value);
+                  setFocusedId(null);
+                }}
               />
-            );
-          })}
+              <span
+                className="chat-config-head-count"
+                title={i18n('chatconfig.availableModels', 'Available models')}
+                aria-hidden="true"
+              >
+                {matches.length}
+              </span>
+            </div>
+          )}
+          <GroupCard className="chat-config-model-card">
+            <div
+              className="chat-config-model-list"
+              role="listbox"
+              aria-label={title}
+              onKeyDown={navigateModels}
+            >
+              {groups
+                ? groups.map((group) => (
+                    <div
+                      className="chat-config-model-group"
+                      role="group"
+                      aria-label={group.label}
+                      key={group.key}
+                    >
+                      <div className="chat-config-model-group-label" aria-hidden="true">
+                        <span>{group.label}</span>
+                        <span className="chat-config-model-group-count">{group.items.length}</span>
+                      </div>
+                      {group.items.map(renderModel)}
+                    </div>
+                  ))
+                : matches.map(renderModel)}
+            </div>
+            {!matches.length ? (
+              <div className="chat-config-empty" role="status">
+                {providers.length
+                  ? i18n('chatconfig.noMatchingModels', 'No matching models.')
+                  : i18n('chatconfig.noModels', 'No models yet.')}
+              </div>
+            ) : null}
+          </GroupCard>
         </div>
-        {!matches.length ? (
-          <div className="chat-config-empty" role="status">
-            {providers.length
-              ? i18n('chatconfig.noMatchingModels', 'No matching models.')
-              : i18n('chatconfig.noModels', 'No models yet.')}
-          </div>
-        ) : null}
-      </GroupCard>
+      </div>
     </section>
   );
 }

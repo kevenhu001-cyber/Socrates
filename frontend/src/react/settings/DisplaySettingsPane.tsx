@@ -3,9 +3,11 @@ import { Switch } from '../ui/v3/switch';
 import { Label as ShadcnLabel } from '../ui/v3/form';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
+import { Icon } from '../icons/Icon';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
+import { settingsGroupLabel } from './settingsNavigation';
 import {
   DISPLAY_FONT_STEPS,
   DISPLAY_WIDTH_STEPS,
@@ -70,15 +72,26 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
     <section className="settings-pane settings-pane--display" hidden={hidden}>
       <SettingsPaneHeader
         title={label('显示', 'Display')}
+        eyebrow={settingsGroupLabel('display', label)}
         description={label(
           '控制对话的阅读密度、内容宽度与背景。',
           'Control reading density, content width, and the conversation background.',
         )}
+        actions={
+          <span className="settings-save-hint" role="status">
+            <Icon name="check" size={14} aria-hidden />
+            {label('自动保存', 'Saved automatically')}
+          </span>
+        }
       />
       <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
         <SettingsRow
           labelId="settings-font-size-label"
           label={label('文字大小', 'Text size')}
+          description={label(
+            '统一调整对话与页面中的基础字号。',
+            'Adjust the base reading size across chat and pages.',
+          )}
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={
@@ -96,6 +109,10 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
         <SettingsRow
           labelId="settings-content-width-label"
           label={label('内容宽度', 'Content width')}
+          description={label(
+            '设置对话内容可以占用的最大宽度。',
+            'Set how wide the conversation column may grow.',
+          )}
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={
@@ -115,6 +132,10 @@ export function DisplaySettingsPane({ hidden, label }: SettingsPaneProps) {
         <SettingsRow
           htmlFor="settings-conversation-grid"
           label={gridLabel}
+          description={label(
+            '在对话背景上显示一层淡淡的网格。',
+            'Show a subtle grid behind the conversation.',
+          )}
           className="settings-choice settings-choice--switch"
           control={
             <Switch

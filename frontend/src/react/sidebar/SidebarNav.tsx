@@ -52,6 +52,13 @@ export function SidebarNav() {
           (button.key === 'more' && active !== null && secondary.has(active))
         }
         expanded={button.key === 'more' ? moreOpen : undefined}
+        trailing={
+          button.key === 'search' ? (
+            <kbd className="sidebar-nav-kbd" aria-hidden="true">
+              {i18n('sidebar.nav.kbd', '⌘K')}
+            </kbd>
+          ) : undefined
+        }
         onClick={() => {
           if (button.key === 'new') {
             void getLegacyActions()

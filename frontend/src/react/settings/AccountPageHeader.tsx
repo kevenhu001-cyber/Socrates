@@ -7,6 +7,8 @@ import { PageHeader } from '../ui/page/PageHeader';
 export function AccountPageHeader({
   title,
   titleId,
+  eyebrow,
+  description,
   backLabel,
   backId,
   backIcon = 'chevronLeft',
@@ -15,6 +17,8 @@ export function AccountPageHeader({
 }: Readonly<{
   title: string;
   titleId: string;
+  eyebrow?: string;
+  description?: ReactNode;
   backLabel: string;
   backId: string;
   backIcon?: IconProps['name'];
@@ -26,6 +30,8 @@ export function AccountPageHeader({
       variant="account"
       title={title}
       titleId={titleId}
+      eyebrow={eyebrow}
+      description={description}
       titleTabIndex={-1}
       leading={
         <Button variant="ghost" size="icon-lg" id={backId} aria-label={backLabel} onClick={onBack}>

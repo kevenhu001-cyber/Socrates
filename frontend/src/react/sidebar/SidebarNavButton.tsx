@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, Ref } from 'react';
+import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 import { t as translate } from '../../ui/legacyI18n.ts';
 import { SidebarNavRow } from '@socrates/ui/shell';
 import type { UiGlyphName, TextStyle } from '@socrates/ui/primitives';
@@ -46,6 +46,7 @@ type SidebarNavButtonProps = {
   item: NavButtonSpec;
   active: boolean;
   expanded?: boolean;
+  trailing?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 } & Pick<
   ComponentPropsWithoutRef<'button'>,
@@ -70,6 +71,7 @@ export function SidebarNavButton({
   item,
   active,
   expanded,
+  trailing,
   ref,
   onClick,
   onMouseDown,
@@ -109,6 +111,7 @@ export function SidebarNavButton({
           : 'destination'
       }
       active={active}
+      trailing={trailing}
       menu={
         item.key === 'more'
           ? { expanded: Boolean(expanded), controls: 'moreNavPopover' }

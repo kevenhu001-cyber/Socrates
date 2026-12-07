@@ -50,6 +50,41 @@ function SettingsIdentity({
   );
 }
 
+/**
+ * Desktop rail footer: who these settings belong to. Deliberately not a
+ * `data-section` row — the account category remains the single navigable
+ * entry, so the rail still reports eight categories.
+ */
+function SettingsAccountFooter({
+  label,
+  onOpen,
+}: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
+  const user = useUserInfo();
+  const free = user.tier === 'diophantus' || user.tier === 'free';
+  const name = user.displayName || user.email || label('访客', 'Guest');
+  return (
+    <button
+      type="button"
+      className="settings-nav-account"
+      aria-label={label('打开账户设置', 'Open account settings')}
+      onClick={onOpen}
+    >
+      <Avatar
+        className="settings-nav-avatar"
+        initials={user.isSignedIn ? user.initials : null}
+        fallback={<Icon name="user" size={18} />}
+      />
+      <span className="settings-nav-account-copy">
+        <span className="settings-nav-account-name">{name}</span>
+        <span className="settings-nav-account-plan">
+          {free ? label('免费版', 'Free') : user.tierLabel}
+        </span>
+      </span>
+      <Icon name="chevronRight" size={16} className="settings-nav-account-chevron" />
+    </button>
+  );
+}
+
 export function SettingsMobileBack({
   label,
   onBack,
@@ -169,6 +204,17 @@ export function SettingsNavigation({
 
   return (
     <nav className="settings-nav" aria-label={label('设置分类', 'Settings categories')}>
+      {mobile ? null : (
+        <div className="settings-nav-head">
+          <span className="settings-nav-heading">
+            <Icon name="gear" size={16} aria-hidden />
+            {label('设置', 'Settings')}
+          </span>
+          <span className="settings-nav-heading-hint">
+            {label('偏好、模型与账户', 'Preferences, models, and account')}
+          </span>
+        </div>
+      )}
       {search}
       <div className="settings-category-list" ref={categoryListRef}>
         {showOverview ? (
@@ -220,6 +266,9 @@ export function SettingsNavigation({
           ) : null}
         </div>
       </div>
+      {mobile ? null : (
+        <SettingsAccountFooter label={label} onOpen={() => onSectionChange('account')} />
+      )}
     </nav>
   );
 }

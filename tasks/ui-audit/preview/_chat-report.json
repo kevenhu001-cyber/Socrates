@@ -1,0 +1,14 @@
+{
+  "shots": [
+    "chat-light-desktop.png",
+    "model-popover-light-desktop.png",
+    "chat-dark-desktop.png",
+    "model-popover-dark-desktop.png",
+    "chat-light-mobile.png",
+    "model-popover-light-mobile.png",
+    "chat-dark-mobile.png",
+    "model-popover-dark-mobile.png"
+  ],
+  "failures": [],
+  "pageErrors": []
+}

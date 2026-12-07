@@ -1,0 +1,22 @@
+{
+  "shots": [
+    "settings-general-light-desktop.png",
+    "settings-display-light-desktop.png",
+    "settings-personalization-light-desktop.png",
+    "settings-notifications-light-desktop.png",
+    "settings-models-light-desktop.png",
+    "settings-apps-light-desktop.png",
+    "settings-data-light-desktop.png",
+    "settings-account-light-desktop.png",
+    "settings-general-dark-desktop.png",
+    "settings-display-dark-desktop.png",
+    "settings-personalization-dark-desktop.png",
+    "settings-notifications-dark-desktop.png",
+    "settings-models-dark-desktop.png",
+    "settings-apps-dark-desktop.png",
+    "settings-data-dark-desktop.png",
+    "settings-account-dark-desktop.png"
+  ],
+  "failures": [],
+  "pageErrors": []
+}
