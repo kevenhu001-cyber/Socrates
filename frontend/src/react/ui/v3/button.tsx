@@ -41,6 +41,7 @@ type ButtonProps = ComponentProps<'button'> & {
   variant?: keyof typeof VARIANT_MAP | 'surface';
   size?: keyof typeof SIZE_MAP | 'surface';
   loading?: boolean;
+  selected?: boolean;
 };
 
 export function Button({
@@ -50,6 +51,7 @@ export function Button({
   type = 'button',
   children,
   loading,
+  selected,
   disabled,
   'aria-busy': ariaBusy,
   color: _htmlColor,
@@ -88,6 +90,7 @@ export function Button({
       uniform={mappedSize.uniform}
       disabled={disabled}
       loading={loading}
+      selected={selected}
       aria-busy={loading || ariaBusy}
       data-slot="button"
       data-ui-variant={variant}

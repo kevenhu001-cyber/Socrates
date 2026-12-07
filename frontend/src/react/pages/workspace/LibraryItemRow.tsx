@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { getFileExtension } from '../../attachments/FileCard';
-import { Input as ShadcnInput } from '../../ui/v3/input';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Image } from '@openai/apps-sdk-ui/components/Image';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
 import { PageIconButton } from '../../ui/page/PageIconAction';
-import { Download } from 'lucide-react';
 import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { useWorkspaceDispatch } from './workspace.hooks';
@@ -29,10 +29,13 @@ function LibraryItemName({
 }>) {
   if (isRenaming) {
     return (
-      <ShadcnInput
-        variant="plain"
+      <Input
+        variant="outline"
+        size="sm"
         className="library-rename-input"
+        aria-label={i18n('library.rename', 'Rename')}
         type="text"
+        autoSelect
         defaultValue={name}
         maxLength={255}
         autoFocus
@@ -96,7 +99,7 @@ function LibraryRowActions({
               href={'/api/v2/files/' + encodeURIComponent(item.id) + '/raw'}
               download={name}
             >
-              <Download size={16} aria-hidden="true" />
+              <Icon name="download" size={16} />
               {i18n('library.download', 'Download original')}
             </Menu.Link>
             <Menu.Item
@@ -165,7 +168,8 @@ function LibraryItemRow({
         onClick={() => dispatch.openItem(item.id, item.kind || 'file', itemKey)}
       >
         {showThumbnail ? (
-          <img
+          <Image
+            key={thumbnailUrl}
             className="library-image-thumbnail"
             src={thumbnailUrl}
             alt=""

@@ -11,6 +11,9 @@ import { Button } from '../ui/v3/button';
 import { TOOL_BUTTON, ToolButton } from './ToolButton';
 import { Tooltip } from '../ui/Tooltip';
 import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
+import type { useMessageFeedback } from './useMessageFeedback';
+
+type MessageFeedback = ReturnType<typeof useMessageFeedback>;
 
 const ShareIcon: IconName = 'share';
 const ThumbsUpIcon: IconName = 'thumbsUp';
@@ -82,6 +85,7 @@ function MessageBranchSwitcher({
 
 interface MessageToolbarProps {
   message: ChatMessage;
+  feedback: MessageFeedback;
   role: 'user' | 'assistant';
   onEdit?: () => void;
   pending?: boolean;
@@ -96,9 +100,8 @@ interface MessageToolbarActionsProps {
   role: 'user' | 'assistant';
   callbacks: MessageToolbarCallbacks;
   copyState: CopyFeedback;
-  liked: boolean;
+  feedback: MessageFeedback;
   onCopy: () => void;
-  onThumbsUp: () => void;
   /** Historical rows and compact phone prompts use the overflow menu. */
   compact: boolean;
   contextMenu?: MessageContextMenu;
@@ -110,7 +113,7 @@ function buildOverflowActions(
   copyLabel: string,
   copied: boolean,
   onCopy: () => void,
-  onThumbsUp: () => void,
+  feedback: MessageFeedback,
 ): { primaryActions: OverflowAction[]; secondaryActions: OverflowAction[] } {
   const primaryActions: OverflowAction[] =
     role === 'user'
@@ -129,11 +132,15 @@ function buildOverflowActions(
             icon: RegenerateIcon,
             onClick: () => callbacks.onRegenerate?.(),
           },
-          { label: i18n('message.helpful', 'Helpful'), icon: ThumbsUpIcon, onClick: onThumbsUp },
+          {
+            label: i18n('message.helpful', 'Helpful'),
+            icon: feedback.rating === 'up' ? 'thumbsUpFilled' : ThumbsUpIcon,
+            onClick: () => void feedback.vote('up'),
+          },
           {
             label: i18n('message.notHelpful', 'Not helpful'),
-            icon: ThumbsDownIcon,
-            onClick: () => callbacks.onThumbsDown?.(),
+            icon: feedback.rating === 'down' ? 'thumbsDownFilled' : ThumbsDownIcon,
+            onClick: () => void feedback.vote('down'),
           },
         ];
 
@@ -172,9 +179,8 @@ function MessageToolbarActions({
   role,
   callbacks,
   copyState,
-  liked,
+  feedback,
   onCopy,
-  onThumbsUp,
   compact,
   contextMenu,
 }: MessageToolbarActionsProps): React.ReactElement {
@@ -190,7 +196,7 @@ function MessageToolbarActions({
     copyLabel,
     copied,
     onCopy,
-    onThumbsUp,
+    feedback,
   );
 
   if (compact)
@@ -252,20 +258,22 @@ function MessageToolbarActions({
           >
             {toolbarIcon('speaker')}
           </ToolButton>
-          <span className="msg-toolbar-feedback">
+          <span className="msg-toolbar-feedback" aria-busy={feedback.pending || undefined}>
             <ToolButton
               label={i18n('message.helpful', 'Helpful')}
-              aria-pressed={liked}
-              onClick={onThumbsUp}
-              className={liked ? 'active' : undefined}
+              aria-pressed={feedback.rating === 'up'}
+              selected={feedback.rating === 'up'}
+              onClick={() => void feedback.vote('up')}
             >
-              {toolbarIcon(liked ? 'thumbsUpFilled' : ThumbsUpIcon)}
+              {toolbarIcon(feedback.rating === 'up' ? 'thumbsUpFilled' : ThumbsUpIcon)}
             </ToolButton>
             <ToolButton
               label={i18n('message.notHelpful', 'Not helpful')}
-              onClick={() => callbacks.onThumbsDown?.()}
+              aria-pressed={feedback.rating === 'down'}
+              selected={feedback.rating === 'down'}
+              onClick={() => void feedback.vote('down')}
             >
-              {toolbarIcon('thumbsDown')}
+              {toolbarIcon(feedback.rating === 'down' ? 'thumbsDownFilled' : ThumbsDownIcon)}
             </ToolButton>
           </span>
           <ToolButton
@@ -285,6 +293,7 @@ function MessageToolbarActions({
 
 function MessageToolbar({
   message,
+  feedback,
   role,
   onEdit,
   pending = false,
@@ -295,7 +304,6 @@ function MessageToolbar({
   const legacyCallbacks = useMessageToolbarCallbacks(message);
   const callbacks = onEdit ? { ...legacyCallbacks, onEdit } : legacyCallbacks;
   const { state: copyState, copy: handleCopy } = useCopyFeedback(callbacks.onCopy);
-  const [liked, setLiked] = React.useState(false);
   const [, refreshLanguage] = React.useReducer((revision: number) => revision + 1, 0);
   React.useEffect(() => {
     document.addEventListener('socrates:langchange', refreshLanguage);
@@ -307,11 +315,6 @@ function MessageToolbar({
       : typeof message.clientId === 'string'
         ? message.clientId
         : '';
-
-  const handleThumbsUp = () => {
-    callbacks.onThumbsUp?.();
-    setLiked((prev) => !prev);
-  };
 
   // Reserve the same toolbar geometry during playback without mounting any
   // actionable controls. Completion reveals actions without growing the row.
@@ -356,9 +359,8 @@ function MessageToolbar({
         role={role}
         callbacks={callbacks}
         copyState={copyState}
-        liked={liked}
+        feedback={feedback}
         onCopy={handleCopy}
-        onThumbsUp={handleThumbsUp}
         compact={compact}
         contextMenu={contextMenu}
       />

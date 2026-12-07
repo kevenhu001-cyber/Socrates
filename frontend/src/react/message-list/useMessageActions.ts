@@ -95,26 +95,12 @@ function assistantMessageCallbacks(
   legacy: ReturnType<typeof getLegacyActions> | null,
 ): Pick<
   MessageToolbarCallbacks,
-  | 'onShare'
-  | 'onRegenerate'
-  | 'onThumbsUp'
-  | 'onThumbsDown'
-  | 'onBranch'
-  | 'onReExplain'
-  | 'onReadAloud'
-  | 'onSwitchBranch'
+  'onShare' | 'onRegenerate' | 'onBranch' | 'onReExplain' | 'onReadAloud' | 'onSwitchBranch'
 > {
   if (role !== 'assistant') return {};
   const callbacks: Pick<
     MessageToolbarCallbacks,
-    | 'onShare'
-    | 'onRegenerate'
-    | 'onThumbsUp'
-    | 'onThumbsDown'
-    | 'onBranch'
-    | 'onReExplain'
-    | 'onReadAloud'
-    | 'onSwitchBranch'
+    'onShare' | 'onRegenerate' | 'onBranch' | 'onReExplain' | 'onReadAloud' | 'onSwitchBranch'
   > = {
     onShare: () => getLegacyActions().messages.openShareModal(),
   };
@@ -122,8 +108,6 @@ function assistantMessageCallbacks(
   return {
     ...callbacks,
     onRegenerate: () => legacy.messages.regenerateAssistantMessage(id),
-    onThumbsUp: () => legacy.messages.sendFeedback(id, 'up'),
-    onThumbsDown: () => legacy.messages.sendFeedback(id, 'down'),
     onBranch: () => legacy.messages.branchFromMessage(id),
     onReExplain: () => legacy.messages.branchFromMessage(id, { reExplain: true }),
     onReadAloud: (event) => doReadAloud(message, event),

@@ -1726,6 +1726,7 @@ export const en = {
   'toast.authOffline': "Couldn't reach the server. Check your connection and retry.",
   'message.feedbackThanks': 'Thanks for the feedback',
   'message.feedbackNoted': "Got it — we'll improve",
+  'message.feedbackFailed': 'Could not save feedback. Try again.',
   'session.loadFailed': 'Failed to load session: {msg}. Please try again.',
   'session.notFound': 'Session not found or could not be loaded.',
   'session.deleteFailedRefresh': 'Delete failed: {msg} - refreshing.',

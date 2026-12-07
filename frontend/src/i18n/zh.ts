@@ -1644,6 +1644,7 @@ export const zh = {
   'toast.authOffline': '无法连接服务器，请检查网络后重试。',
   'message.feedbackThanks': '感谢你的反馈',
   'message.feedbackNoted': '收到，我们会改进',
+  'message.feedbackFailed': '反馈未保存，请重试。',
   'session.loadFailed': '加载会话失败：{msg}。请重试。',
   'session.notFound': '会话不存在或无法加载。',
   'session.deleteFailedRefresh': '删除失败：{msg} — 正在刷新。',

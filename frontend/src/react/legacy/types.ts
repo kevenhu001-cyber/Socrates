@@ -13,7 +13,7 @@ export interface LegacyMessages {
   switchMessageBranch(messageId: string, targetIndex: number): void;
   deleteUserMessage(messageId: string): Promise<void> | void;
   branchFromMessage(messageId: string, options?: { reExplain?: boolean }): Promise<void> | void;
-  sendFeedback(messageId: string, value: 'up' | 'down'): void;
+  sendFeedback(messageId: string, value: 'up' | 'down' | 'none'): Promise<boolean>;
   /* optional messageId is forwarded to /api/tts so
      the synthesized audio can be persisted in tts_results and
      replayed for free on subsequent reads of the same message. */

@@ -19,8 +19,6 @@ export interface MessageToolbarCallbacks {
   onDelete?: () => void;
   onShare?: () => void;
   onRegenerate?: () => void;
-  onThumbsUp?: () => void;
-  onThumbsDown?: () => void;
   onBranch?: () => void;
   onReExplain?: () => void;
   onReadAloud?: (ev: React.MouseEvent<HTMLButtonElement>) => void;

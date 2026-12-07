@@ -196,6 +196,7 @@ function SessionRowBase({
       title={session.title || session.topic || '(untitled)'}
       active={isActive}
       pinned={Boolean(session.pinned)}
+      pinnedIcon={<Icon name="pinFilled" size={12} />}
       pinnedLabel={t('session.pinned')}
       pinnedI18nKey="session.pinned"
       mode={{ label: t(mode.key), i18nKey: mode.key }}

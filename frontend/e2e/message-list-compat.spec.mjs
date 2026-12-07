@@ -183,8 +183,9 @@ test('React owns message editing while remaining toolbar actions dispatch throug
     const branchMock = (id) => {
       window.__msgSpecEditCalls.push('branch:' + id);
     };
-    const feedbackMock = (id, rating) => {
+    const feedbackMock = async (id, rating) => {
       window.__msgSpecFeedbackCalls.push([id, rating]);
+      return true;
     };
     if (window.__socratesLegacy?.messages) {
       window.__socratesLegacy.messages.deleteUserMessage = deleteMock;

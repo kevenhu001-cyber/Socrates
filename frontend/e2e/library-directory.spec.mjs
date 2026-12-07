@@ -272,30 +272,26 @@ test('selection checkbox only appears on hover, selection or focus', async ({ pa
   await expect(label).toHaveCSS('opacity', '1');
 });
 
-test('thumbnail box renders a file-type glyph', async ({ page }) => {
-  const shapes = (name) =>
-    row(page, name)
-      .locator('.library-file-icon svg')
-      .evaluate((svg) => ({
-        rect: svg.querySelectorAll('rect').length,
-        circle: svg.querySelectorAll('circle').length,
-        path: svg.querySelectorAll('path').length,
-      }));
+test('thumbnail box uses distinct official glyphs for files and pictures', async ({ page }) => {
+  async function shapes(name) {
+    const icon = row(page, name).locator('.library-file-icon svg');
+    await expect(icon).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+    return icon
+      .locator('path[d]')
+      .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+  }
 
-  // Spreadsheet/CSV → grid: outer rect + grid lines, no circle.
   const csv = await shapes('country_risk_data.csv');
-  expect(csv).toEqual({ rect: 1, circle: 0, path: 1 });
-
-  // Image → the single compound picture-frame path from the icon registry.
   const png = await shapes('grid_mapping.png');
-  expect(png.path).toBe(1);
-  expect(png.circle).toBe(0);
-
-  // Documents → page outline with fold + text lines.
   const pdf = await shapes('lecture_notes.pdf');
-  expect(pdf).toEqual({ rect: 0, circle: 0, path: 3 });
   const docx = await shapes('lab_report.docx');
-  expect(docx).toEqual({ rect: 0, circle: 0, path: 3 });
+  expect(csv.length).toBeGreaterThan(0);
+  expect(png.length).toBeGreaterThan(0);
+  expect(pdf.length).toBeGreaterThan(0);
+  expect(csv).not.toEqual(png);
+  expect(csv).not.toEqual(pdf);
+  expect(png).not.toEqual(pdf);
+  expect(docx).toEqual(pdf);
 });
 
 test('partial selection exposes a mixed Checkbox and keyboard select-all is reversible', async ({
@@ -481,13 +477,31 @@ test('editing a file name does not open the preview', async ({ page }) => {
   );
   await file.locator('.library-row-more-btn').click();
   await page.getByRole('menuitem', { name: /Rename/ }).click();
-  const editor = file.locator('.library-rename-input');
+  const editor = file.getByRole('textbox', { name: 'Rename', exact: true });
   await expect(editor).toBeVisible();
-  await editor.click();
   await expect(editor).toBeFocused();
+  await expect
+    .poll(() => editor.evaluate((input) => input.selectionEnd - input.selectionStart))
+    .toBe('country_risk_data.csv'.length);
   await expect(page.locator('.detail-surface')).not.toBeVisible();
   await editor.press('Escape');
   await expect(file.locator('.library-open-item')).toBeVisible();
+});
+
+test('grid thumbnails use the SDK Image readiness state', async ({ page }) => {
+  await page.route('**/api/v2/files/f2/raw?inline=1', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.locator('.library-view-switcher [data-slot="toggle-group-item"]').first().click();
+  const image = row(page, 'grid_mapping.png');
+  await expect(image.locator('img.library-image-thumbnail')).toHaveAttribute('data-loaded', '');
+  await expect(image.locator('.library-file-icon svg')).toHaveCount(0);
 });
 
 test('grid previews real images and falls back to a file glyph on failure', async ({ page }) => {
