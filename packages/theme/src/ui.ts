@@ -44,7 +44,7 @@ export interface UiColors {
   /** Foreground on an `ink` fill (primary button label). */
   readonly onInk: string;
   /** Primary composer action; independent from neutral text ink. The phone
-   *  reference's send / stop disc is a muted blue (#3d66c0), not a bright one. */
+   *  measured CTA blue is #3a83f7 (Dembrandt, chatgpt.com filled 新聊天). */
   readonly action: string;
   readonly onAction: string;
   /** RN-7 (site `--site-color-copy`): long-form body copy, one step under ink. */
@@ -71,7 +71,7 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     inkTertiary: '#767676',
     inkHover: '#303030',
     onInk: '#ffffff',
-    action: '#3d66c0',
+    action: '#3a83f7',
     onAction: '#ffffff',
     copy: '#303030',
     subtle: '#f9f9f9',
@@ -87,11 +87,11 @@ export const uiColors: Readonly<Record<ThemeMode, UiColors>> = {
     hairline: 'rgba(255, 255, 255, 0.10)',
     hairlineStrong: 'rgba(255, 255, 255, 0.16)',
     ink: '#ededed',
-    inkSecondary: '#afafaf',
+    inkSecondary: '#cdcdcd',
     inkTertiary: '#8f8f8f',
     inkHover: '#ffffff',
     onInk: '#0a0a0a',
-    action: '#3d66c0',
+    action: '#3a83f7',
     onAction: '#ffffff',
     copy: '#d6d6d6',
     subtle: '#141414',

@@ -116,7 +116,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * a surface whose colour is not known in advance.
    * ------------------------------------------------------------------- */
   --geist-background-100: #0a0a0a;
-  --geist-background-200: #0d0d0d; /* ChatGPT signed-in canvas (ref. screenshot #0e0e0e; palette #0d0d0d) */
+  --geist-background-200: #0d0d0d; /* Dembrandt: chatgpt.com palette surface #0d0d0d */
   --geist-gray-100: #171717; /* ChatGPT sidebar rail */
   --geist-gray-200: #212121; /* ChatGPT composer / menus #212121 */
   --geist-gray-300: #2a2a2a;
@@ -125,7 +125,7 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   --geist-gray-600: #878787;
   --geist-gray-700: #8f8f8f;
   --geist-gray-800: #7d7d7d;
-  --geist-gray-900: #afafaf; /* ChatGPT secondary text */
+  --geist-gray-900: #cdcdcd; /* Dembrandt: dark secondary text rgb(205,205,205) */
   --geist-gray-1000: #ffffff;
   --geist-gray-alpha-100: rgb(255 255 255 / 6%);
   --geist-gray-alpha-200: rgb(255 255 255 / 10%); /* ChatGPT hairline */
@@ -176,7 +176,9 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
      shadow. */
   --ui-bg-row-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
   /* A neutral reading surface, independent of semantic action colours. */
-  --ui-bg-bubble: rgb(23 62 117); /* ChatGPT user bubble, blue accent (ref. screenshot #173e75) */
+  /* Dembrandt cannot reach the signed-in transcript; the bubble takes the
+     nearest measured fill, the round control rgb(48,48,48) (gray-400). */
+  --ui-bg-bubble: var(--geist-gray-400);
   --ui-bg-pill-selected: var(--geist-gray-500);
   --ui-bg-hover-ghost: var(--ui-bg-hover);
   /* Geist hairline: the rail's edge is the default border (gray-400), the
@@ -221,8 +223,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
   /* Geist's monochrome primary + semantic status colors. */
   --ui-on-accent: var(--primary-foreground);
   --ui-accent-strong: var(--primary);
-  /* Sampled dark action blue from the November phone reference. */
-  --ui-accent-action: rgb(59 111 214);
+  /* Dembrandt: filled call-to-action blue rgb(58,131,247) (#3a83f7). */
+  --ui-accent-action: rgb(58 131 247);
   --ui-on-action: rgb(255 255 255);
   /* The danger tone is a *text* colour, so it has to clear AA on the
      lightest dark rung as well as on the canvas. The old Lobe value
@@ -426,7 +428,10 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
    * The thinking accent stays a vivid chart/accent colour and is never used
    * as body text; warning no longer aliases it. */
   --ui-on-accent: var(--primary-foreground);
-  --ui-accent-action: rgb(61 102 192);
+  /* Dembrandt: filled call-to-action blue rgb(58,131,247) (#3a83f7). It is a
+     fill, not text: links keep AA through Dembrandt's deeper #2451da. */
+  --ui-accent-action: rgb(58 131 247);
+  --ui-link-text: rgb(36 81 218);
   --ui-on-action: rgb(255 255 255);
   --ui-accent-strong: var(--primary);
   --ui-danger: rgb(176 45 28);
@@ -719,15 +724,14 @@ html[data-theme='philosophy'][data-mode='dark'] {
   --ui-brand-accent: rgb(212 130 85);
 }
 
-/* Phone drawer. ChatGPT's signed-in phone drawer is the canvas itself (user
- * screenshot 2026-11-29: drawer and page both #0e0e0e, separated only by a
- * 1px divider). Light follows the measured light rail (#f9f9f9, Dembrandt);
- * no light phone screenshot exists yet. */
+/* Phone drawer (Dembrandt, chatgpt.com mobile probe): the drawer <aside> is
+ * rgb(33,33,33) in dark — the panel rung — and rgb(255,255,255) in light —
+ * the white paper. */
 :root {
-  --ui-sidebar-drawer: var(--ui-bg-rail);
+  --ui-sidebar-drawer: var(--ui-bg-elevated);
 }
 [data-mode='dark'] {
-  --ui-sidebar-drawer: var(--ui-bg-page);
+  --ui-sidebar-drawer: var(--ui-bg-panel);
 }
 
 /* Apps SDK UI is the reference component library, not a second product
@@ -913,8 +917,8 @@ html[data-mode] body {
   --switch-thumb-color-disabled: var(--ui-bg-raised);
   --slider-track-color: var(--ui-bg-control);
   --slider-range-color: var(--ui-accent-strong);
-  --link-primary-text-color: var(--ui-accent-action);
-  --link-primary-text-color-hover: var(--ui-accent-action);
+  --link-primary-text-color: var(--ui-link-text, var(--ui-accent-action));
+  --link-primary-text-color-hover: var(--ui-link-text, var(--ui-accent-action));
   --scrollbar-color: var(--ui-scrollbar-thumb);
 
   --font-sans: var(--ui-font-ui);

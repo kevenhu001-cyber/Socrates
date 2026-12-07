@@ -88,7 +88,7 @@
   /* ChatGPT measures 18px. The product keeps one rounder step so the
      composer and bubble still share a rounded language without the bubble
      reading as a button. */
-  --ui-radius-bubble: 22px; /* ChatGPT user bubble (reference screenshot) */
+  --ui-radius-bubble: 24px; /* Dembrandt radius ladder: cards / large buttons 24 */
   /* Library grid tiles keep the 28px reference card corner. */
   --ui-radius-tile: var(--ui-radius-composer);
   --ui-radius-pill: 999px;

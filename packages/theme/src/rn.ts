@@ -60,7 +60,7 @@ const darkHex: ThemePaletteHex = {
   },
   text: {
     primary: '#ededed',
-    secondary: '#afafaf',
+    secondary: '#cdcdcd',
     tertiary: '#999999',
     muted: '#999999',
     disabled: '#999999',
@@ -142,7 +142,7 @@ export interface UiSurfaceHex {
 
 const darkSurfaces: UiSurfaceHex = {
   sidebar: '#171717',
-  bubble: '#173e75',
+  bubble: '#303030',
   bubbleStrong: '#454545',
   composer: '#212121',
   composerBorder: '#2e2e2e',

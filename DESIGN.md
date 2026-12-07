@@ -6,7 +6,7 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 
 ## 1. 原则
 
-1. **高度对齐 ChatGPT。** 同一个角色，ChatGPT 是什么值，Socrates 就是什么值。证据优先级：用户提供的已登录 ChatGPT 截图 > Dembrandt / Playwright 对 chatgpt.com 的实测 > 推断。冲突时截图赢，并在表里写明。
+1. **高度对齐 ChatGPT。** 同一个角色，ChatGPT 是什么值，Socrates 就是什么值。**Dembrandt 为唯一依据**：数值只取 Dembrandt / Playwright 计算样式探针对 chatgpt.com 的实测（原始数据在 `docs/design/dembrandt/`）。Dembrandt 只能访问未登录页面；已登录才有的界面（对话气泡、模型菜单、设置等）不看截图，而是从最近的 Dembrandt Token 推导——同一条颜色阶梯、同一组圆角、同一套字号与动效——并在表里标注“推导”。
 2. **品牌只在名称、标志和文案。** 不引入 OpenAI 的商标、字体文件或图片资源；字体用 ChatGPT 同款的**系统字体栈**，不下载 OpenAI 私有字体。
 3. **ChatGPT 没有的功能，用 ChatGPT 的语言画。** 导师、测验、诊断、知识图谱等界面只用本文的 Token 和第 5 节的组件；不为它们发明新的颜色、阴影或圆角。
 4. **一处只设一个主要动作。** 与 ChatGPT 一样：输入框里只有发送 / 停止是实心圆盘；列表页的“新建”是白色（浅色为墨色）圆形 “+”；其余动作默认透明，悬停才有底色。
@@ -24,33 +24,33 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 
 ## 3. Token 表（含 ChatGPT 来源值）
 
-来源缩写：**D** = Dembrandt 0.45.0 / Playwright 计算样式探针，chatgpt.com 公开首页，2026-12-07（原始数据在 [docs/design/dembrandt](docs/design/dembrandt)）；**S** = 用户提供的已登录 ChatGPT 手机截图（深色，2026-11-26 / 11-29，JPEG 取色有 ±2 误差）。
+来源缩写：**D** = Dembrandt 0.45.0 / Playwright 计算样式探针，chatgpt.com 公开首页，2026-12-07（原始数据在 [docs/design/dembrandt](docs/design/dembrandt)）；**推导** = Dembrandt 采不到（已登录界面），取最近的 Dembrandt Token。不使用截图取色。
 
 ### 3.1 颜色 · 深色（`[data-mode='dark']`）
 
 | Token | 值 | ChatGPT 来源 | 备注 |
 | --- | --- | --- | --- |
-| `--ui-bg-page` | `#0d0d0d` | S 画布 `#0e0e0e`；D 调色变量 `#0d0d0d`（未登录页为 `#000`） | 原 `#161616` |
-| `--ui-bg-rail` | `#171717` | D 侧栏一级；S 抽屉与画布同色 | 阶梯守卫要求四级不同 |
-| `--ui-bg-panel` / `--ui-bg-ask` / `--ui-bg-composer` / `--popover` | `#212121` | D 输入框 `rgb(33,33,33)`、菜单 `#212121 @94%`；S 输入框 `#202020` | 原 `#232323` / `rgb(36,36,36)` / `#2d2d2d` |
+| `--ui-bg-page` | `#0d0d0d` | D 调色变量 `#0d0d0d`（出现 20 次，最高置信；未登录页 body 为 `#000`） | 原 `#161616` |
+| `--ui-bg-rail` | `#171717` | 推导：D 画布 `#0d0d0d` 与面板 `#212121` 之间一级（桌面 `aside` 与画布同为 `#000`） | 阶梯守卫要求四级不同 |
+| `--ui-bg-panel` / `--ui-bg-ask` / `--ui-bg-composer` / `--popover` | `#212121` | D 输入框 `rgb(33,33,33)`、菜单 `#212121 @94%`、手机抽屉 `aside` `rgb(33,33,33)` | 原 `#232323` / `rgb(36,36,36)` / `#2d2d2d` |
 | `--ui-bg-elevated` | `#2a2a2a` | 阶梯第四级（ChatGPT 抬起表面在 `#212121`–`#303030` 之间） | |
 | `--ui-bg-control` | `#303030` | D 手机圆形按钮 `rgb(48,48,48)` | 未变 |
-| `--ui-bg-bubble` | `rgb(23 62 117)` `#173e75` | S 用户气泡（用户账号的蓝色强调色） | 原中性 `#262626`；**按截图改** |
-| `--ui-text-primary` | `#ffffff` | D `rgb(255,255,255)`；S `#ececec` | |
-| `--ui-text-secondary` | `#afafaf` | S `#9b9b9b`–`#afafaf`；D 页脚 `#cdcdcd` | 原 `#a1a1a1` |
+| `--ui-bg-bubble` | `#303030` | 推导：D 手机圆形控件填充 `rgb(48,48,48)`（气泡只在已登录页） | 原 `#262626`；上一轮按截图用过 `#173e75`，已撤回 |
+| `--ui-text-primary` | `#ffffff` | D `rgb(255,255,255)` | |
+| `--ui-text-secondary` | `#cdcdcd` | D 深色次要文字 `rgb(205,205,205)` | 原 `#a1a1a1` |
 | `--ui-text-tertiary` | `#999999` | ChatGPT `#8f8f8f` 在 `#2a2a2a` 上 <4.5:1 | 保留合规值 |
 | `--ui-border-default` | `rgb(255 255 255 / 10%)` | D 侧栏 / 卡片边 `rgba(255,255,255,.1)` | 原 9% |
 | `--ui-border-strong` / `--ui-composer-border` | `rgb(255 255 255 / 15%)` | D 输入框 / 控件边 `rgba(255,255,255,.15)` | |
 | `--ui-composer-shadow` | `inset 0 0 1px rgb(255 255 255 / 20%)` | D 输入框 | 原 none |
-| `--ui-accent-action` | `rgb(59 111 214)` | S 发送圆盘 `#2f67c8`–`#3b6fd6`；D 蓝 `#3a83f7` | 截图优先，保留 |
+| `--ui-accent-action` | `rgb(58 131 247)` `#3a83f7` | D 实心 CTA（手机“新聊天”）`rgb(58,131,247)`，字色 `#f6f9ff` | 浅色同值；浅色链接文字用 D `#2451da`（`--ui-link-text`，保 AA） |
 
 ### 3.2 颜色 · 浅色（`[data-mode='light']`）
 
 | Token | 值 | ChatGPT 来源 | 备注 |
 | --- | --- | --- | --- |
-| `--ui-bg-page` / `--ui-bg-elevated` | `#ffffff` | ChatGPT 已登录白色画布；D 输入框 `#fff`（未登录画布 `#fcfcfc`） | |
+| `--ui-bg-page` / `--ui-bg-elevated` | `#ffffff` | D 输入框 / 手机抽屉 `#fff`；D 未登录 body `#fcfcfc` | 画布暂留 `#fff`：白纸阶梯策略（`themePalette.test`、`surface-ladder` 守卫）要求画布 = 抬起表面；改 `#fcfcfc` 需先改策略 |
 | `--ui-bg-rail` | `#f9f9f9` | D 调色变量 `#f9f9f9` | 原 `#fafafa` |
-| `--ui-bg-panel` / `--ui-bg-control` / `--ui-bg-bubble` | `#f3f3f3` | D 调色变量 `#f3f3f3`、侧栏登录按钮 `rgb(243,243,243)` | 原 `#f2f2f2`；浅色气泡无截图，暂用中性 |
+| `--ui-bg-panel` / `--ui-bg-control` / `--ui-bg-bubble` | `#f3f3f3` | D 调色变量 `#f3f3f3`、侧栏登录按钮 `rgb(243,243,243)`；气泡为推导 | 原 `#f2f2f2` |
 | `--ui-text-primary` | `#0d0d0d` | D 正文 `rgb(13,13,13)` | 原纯黑 |
 | `--ui-text-secondary` | `#5d5d5d` | D 次要 `rgb(93,93,93)` | 原 `#4d4d4d` |
 | `--ui-text-placeholder` | `#8f8f8f` | D `rgb(143,143,143)` | |
@@ -88,7 +88,7 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 | `--ui-radius-md` | 12 | D 手机抽屉行 12 |
 | `--ui-radius-popover` | 16 | D 菜单 / 附件菜单 16（原 12） |
 | `--ui-radius-dialog` / `--ui-radius-sheet` | 24 | D 登录对话框、卡片 24（原 16） |
-| `--ui-radius-bubble` | 22 | S 单行气泡为全圆角（原 20） |
+| `--ui-radius-bubble` | 24 | 推导：D 圆角阶梯 16 / 24 / 28 / 999 中卡片与大按钮的 24（原 20） |
 | `--ui-radius-composer` | 28 | D 输入框 `form` 28 |
 | `--ui-button-radius` / `--ui-radius-pill` | 999 | D 所有按钮 999（原 10） |
 
