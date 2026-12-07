@@ -80,11 +80,11 @@
 | Input / Search | `v3/input.tsx`、`page/PageSearchField.tsx` | 桌面 42 搜索胶囊；手机由 `mobile-directories.css` 钉在 36 |
 | Textarea / Composer | `v3/textarea.tsx`；输入框由 `parity/composer-unified.css` 唯一拥有 | 健康（有 `check-composer-css`） |
 | Dialog / Sheet | `react/dialog/FoundationDialog.tsx`（7 处使用） | **9 个组件自建 `role="dialog"`**：ChatConfiguration、TurnEvidence、CommandPalette、DetailSurfaceView、ImageLightbox、workspace.dialogs、TagEditorPopover、SourcesPanel、TutorExplorationDialog |
-| Menu | `react/menu/FoundationMenu.tsx`、`DeferredMenu.tsx` | ComposerToolsMenu 与消息右键菜单另有实现 |
+| Menu | `react/menu/FoundationMenu.tsx`、`DeferredMenu.tsx` | ComposerToolsMenu 另有实现（消息右键菜单经核实已走 FoundationMenu） |
 | Tabs / Segmented | `page/PageTabs.tsx`、`page/QuietSegmented.tsx`、`v3` 无 | 两套 |
 | Chip / Pill | `page/PageFilterChip.tsx`、`UiPill` | — |
 | ListRow / Card | `page/GroupRow.tsx`、`GroupCard.tsx`、`SectionCard.tsx`、`UiCard` | — |
-| Tooltip | 无共享组件；`--ui-tooltip-*` Token 存在 | 缺口 |
+| Tooltip | 无共享组件；`--ui-tooltip-*` Token 存在 | 缺口（侧栏图标栏与消息工具栏各自复制一份 `::after` 气泡） |
 | Avatar | 无共享组件；`--ui-avatar-bg` 角色 | 缺口 |
 
 交互状态由守卫保护：`check-focus-ring`（双环、≥3:1）、`check-button-sizes`（32/40/44 阶梯）、`check-font-weight`、`design-system-contract.spec`（悬停透明、键盘焦点、Esc 归还焦点、减少动态）。禁用态统一 `--ui-opacity-disabled: .45`；加载态 `--ui-loading-feedback-delay: 240ms`。
@@ -121,8 +121,8 @@
 
 ## 6. 未完成 / 建议后续
 
-1. 9 个自建对话框迁到 `FoundationDialog`；ComposerToolsMenu 与右键菜单迁到 `FoundationMenu`。
-2. 新增共享 `Tooltip`、`Avatar`；`PageTabs` 与 `QuietSegmented` 合并为一个 SegmentedControl。
+1. 9 个自建对话框迁到 `FoundationDialog`；ComposerToolsMenu 迁到 `FoundationMenu`（复核：右键菜单已在 FoundationMenu 上；ComposerToolsMenu 的手机底部面板 / 两级页面 / 键盘焦点行为 Base UI 不支持，暂不迁移，见 DESIGN.md §4）。
+2. 新增共享 `Tooltip`（已完成：`react/ui/Tooltip`）、`Avatar`（已完成）；`PageTabs` 与 `QuietSegmented` 合并为一个 SegmentedControl。
 3. `packages/ui/src/study|exam` 的 386 处内联样式改为类名 + Token。
 4. 剩余 144 处非阶梯间距逐个判断：并入阶梯或登记为几何常量。
 5. 浅色模式用户气泡：ChatGPT 蓝色强调色下的浅色气泡没有截图，本分支保留中性 `#f3f3f3`；需要一张浅色已登录截图确认。

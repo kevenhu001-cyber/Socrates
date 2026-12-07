@@ -122,10 +122,10 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 | Input / SearchInput | `v3/input.tsx`、`PageSearchField` | 描边胶囊（手机 36，桌面 42） | 占位 `--ui-text-placeholder`；清空不清筛选 |
 | Composer | `parity/composer-unified.css`（唯一拥有者） | `#212121` / 白，圆角 28，`+` 左、麦克风与蓝色发送圆盘右 | 空时圆盘弱化，有字时实心 |
 | Dialog / Sheet | `react/dialog/FoundationDialog`（共享框架 `.ui-dialog-surface`） | 圆角 24，`--ui-shadow-dialog` | Esc 关闭并归还焦点；危险操作用文字 + `--ui-danger`。**所有模态框都用它**：确认、存储、提示词模板、研究报告、快捷键、导师探索（`TutorExplorationDialog`，2026-12-07 迁入）。尚未迁移的模态：`CommandPalette`（旧的 hydration 垫片依赖常驻的 `#cmdKOverlay`）、`ImageLightbox`（缩放 / 键盘翻页自管）。`role="dialog"` 的**非模态**浮层不走 FoundationDialog：`ChatConfiguration` 弹出面板、`TurnEvidence` 来源悬停预览、`TagEditorPopover` 内容、`DetailSurfaceView` 侧边抽屉。 |
-| Menu | `react/menu/FoundationMenu` | 圆角 16，行高 36–46，图标在左 | 从触发点打开；点击外部 / Esc 关闭 |
+| Menu | `react/menu/FoundationMenu`（经 `DeferredMenu` 懒加载） | 圆角 16，行高 36–46，图标在左 | 从触发点打开；点击外部 / Esc 关闭。消息右键 / 长按菜单也走它（`useMessageContextMenu` 只提供 `anchor`）。**唯一例外：`ComposerToolsMenu`（输入框 `+`）**——手机上是带遮罩的底部面板、两级页面横滑、Esc 先返回上一级、手机键盘聚焦时不抢焦点、由旧 DOM 触发器按 id 驱动并按模式自定位；Base UI Menu 不提供这些，迁移会改变行为，因此保留，视觉 Token 与 `.anchored-menu` 相同。 |
 | Tabs / Segmented | `PageTabs`（`role="tablist"`，切换面板）、`QuietSegmented`（单选值） | 药丸选中（深色 `#262626`–`#303030`） | 选中有填充 + 文字。两者外观一致、语义不同（tab 控制面板，segmented 设置一个值），因此保留两个组件，不合并成一个 ARIA 角色。 |
 | Avatar | `react/ui/page/Avatar`（`.ui-avatar`，零优先级底盘） | 实心圆 + 首字母；侧栏 / 设置为强调色，个人资料头为中性 `--ui-bg-control` | 尺寸由宿主类决定（`user-avatar` 32、`settings-account-avatar` 44…）；有名字相邻时 `aria-hidden` |
-| Tooltip | 暂无共享组件（`--ui-tooltip-*` Token 已有） | ChatGPT：深色小胶囊，12/16 | 待补：目前各处用原生 `title` |
+| Tooltip | `react/ui/Tooltip`（`<Tooltip label side>` 或 `tooltipClass(side)`；样式 `components/tooltip.css` 的 `.ui-tooltip`） | 小胶囊，`--ui-tooltip-*` Token，读宿主 `aria-label` | 悬停等 `--ui-tooltip-delay`，键盘焦点立即；触屏不显示；禁用 / 菜单展开时隐藏。已用于收起侧栏图标栏（右侧）与消息工具栏 / 版本切换（上方）。其余图标按钮仍用原生 `title`（`chrome-i18n.spec` 锁定其文案），留待逐个迁移。 |
 | Chip / Pill | `PageFilterChip`、`UiPill` | 来源胶囊 `#414141`（深） | |
 | ListRow | `GroupRow`、侧栏 `.recent-item` | 无背景、无分隔（插件页）或 1px 分隔（资料库列表） | 当前行 8% 墨色 |
 | Card | `GroupCard`、`SectionCard`、`UiCard` | 圆角 24–28，`#262626` 平面 | 不嵌套卡片 |

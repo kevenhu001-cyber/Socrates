@@ -552,75 +552,9 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
    already covers keyboard users who tab into it. */
 /* The button box itself is the shadcn primitive's (src/react/message-list/
  * ToolButton.tsx): 32px square, --ui-radius-md, ghost hover — all from
- * --ui-* tokens. What stays here is the affordance layer: the ::after
- * tooltip, the state skins, the light-theme tint and the glyph rung. */
-.msg-toolbar-btn::after {
-  content: attr(aria-label);
-  position: absolute;
-  bottom: calc(100% + var(--ui-space-1-5));
-  left: 50%;
-  transform: translateX(-50%) translateY(3px);
-  background: var(--ui-bg-overlay);
-  color: var(--ui-text-primary);
-  font-family: var(--font-sans);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: var(--ui-tooltip-line-height);
-  padding: var(--ui-tooltip-padding);
-  border-radius: var(--ui-tooltip-radius);
-  border: 1px solid var(--ui-border-subtle);
-  box-shadow: var(--ui-shadow-popover);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--ui-duration-exit) var(--ui-ease-out),
-    transform var(--ui-duration-exit) var(--ui-ease-out),
-    visibility 0s linear var(--ui-duration-exit);
-  z-index: var(--ui-z-menu);
-}
-/* Hover waits for intent, keyboard focus does not. Keep the pseudo-element
-   painted during dismissal so a short pointer reversal continues naturally. */
-@media (hover: hover) and (pointer: fine) {
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover::after {
-    --ui-tooltip-show-delay: var(--ui-tooltip-delay);
-  }
-}
-.msg-toolbar-btn:not(
-    :disabled,
-    [aria-disabled='true'],
-    [aria-expanded='true']
-  ):focus-visible::after {
-  --ui-tooltip-show-delay: 0s;
-}
-.msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
-    :focus-visible,
-    :hover
-  )::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-  transition:
-    opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-    transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-    visibility 0s linear var(--ui-tooltip-show-delay, 0s);
-}
-@media (hover: none), (pointer: coarse) {
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover:not(
-      :focus-visible
-    )::after {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
-  }
-}
-/* A tooltip must never linger above its own menu or a now-disabled action. */
-.msg-toolbar-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
-  opacity: 0;
-  visibility: hidden;
-  transition: none;
-}
+ * --ui-* tokens. The ::after tooltip is the shared .ui-tooltip
+ * (components/tooltip.css). What stays here is the affordance layer: the
+ * state skins, the light-theme tint and the glyph rung. */
 .msg-toolbar-btn.active {
   color: var(--ui-text-primary);
   background: var(--ui-bg-hover);
@@ -755,12 +689,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .msg-toolbar,
-  .msg-toolbar-btn::after,
-  .msg-toolbar-btn:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
-      :focus-visible,
-      :hover
-    )::after {
+  .msg-toolbar {
     transition: none;
   }
   .app-shell .msg-toolbar-btn.is-copied svg,

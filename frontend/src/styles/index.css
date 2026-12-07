@@ -20,6 +20,7 @@
 @import './components/research-jobs.css';
 @import './components/input.css';
 @import './components/menu.css';
+@import './components/tooltip.css';
 @import './components/detail.css';
 @import './components/sources-panel.css';
 @import './components/docPreview.css';

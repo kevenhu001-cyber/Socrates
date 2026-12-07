@@ -1112,68 +1112,13 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* Rail tooltip — each icon button surfaces its label on hover/focus.
-     Pulls text from `aria-label`, which the shared RN row always writes
-     (localized) for the accessibility tree. Reading the same attribute
-     keeps the visual tooltip and the screen-reader name in sync; the
-     older `attr(title)` lookup rendered an empty bubble because the RN
-     row does not emit a `title`. */
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after {
+  /* Rail tooltip — the shared .ui-tooltip (components/tooltip.css), placed
+     right of each icon button. It reads `aria-label`, which the shared RN
+     row always writes (localized), so the visual tooltip and the
+     screen-reader name stay in sync. Only the collapsed desktop rail shows
+     it; the open sidebar and the phone drawer print the label in the row. */
+  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn.ui-tooltip::after {
     content: attr(aria-label);
-    position: absolute;
-    left: calc(100% + var(--ui-space-2-5));
-    top: 50%;
-    transform: translate(-4px, -50%);
-    background: var(--ui-bg-overlay);
-    color: var(--ui-text-primary);
-    padding: var(--ui-tooltip-padding);
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-tooltip-radius);
-    font-size: var(--ui-font-size-xxs);
-    font-weight: var(--ui-font-weight-medium);
-    line-height: var(--ui-tooltip-line-height);
-    white-space: nowrap;
-    box-shadow: var(--ui-shadow-popover);
-    pointer-events: none;
-    z-index: var(--ui-z-popover);
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity var(--ui-duration-exit) var(--ui-ease-out),
-      transform var(--ui-duration-exit) var(--ui-ease-out),
-      visibility 0s linear var(--ui-duration-exit);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover::after {
-      --ui-tooltip-show-delay: var(--ui-tooltip-delay);
-    }
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:focus-visible::after {
-    --ui-tooltip-show-delay: 0s;
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translate(0, -50%);
-    transition:
-      opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-      transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
-      visibility 0s linear var(--ui-tooltip-show-delay, 0s);
-  }
-  @media (hover: none), (pointer: coarse) {
-    .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:hover:not(:focus-visible)::after {
-      opacity: 0;
-      visibility: hidden;
-      transition: none;
-    }
-  }
-  .app-shell
-    .sidebar.collapsed
-    .sidebar-nav
-    .sidebar-nav-btn:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
   }
   .app-shell .sidebar.collapsed .sidebar-footer {
     justify-content: center;
@@ -1195,10 +1140,6 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   (min-width: 769px) and (forced-colors: active) {
   .app-shell .sidebar,
   .app-shell .sidebar ~ .main {
-    transition: none;
-  }
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn::after,
-  .app-shell .sidebar.collapsed .sidebar-nav .sidebar-nav-btn:is(:hover, :focus-visible)::after {
     transition: none;
   }
 }
@@ -1466,6 +1407,11 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
    whose single track would otherwise sit at the top of the 48px row. */
 .app-shell .sidebar-nav .sidebar-nav-btn {
   align-content: center;
+}
+/* The rail tooltip (.ui-tooltip) is off wherever the row prints its own
+   label; the collapsed desktop rail turns it back on (min-width: 769px). */
+.app-shell .sidebar-nav .sidebar-nav-btn.ui-tooltip::after {
+  content: none;
 }
 
 /* Desktop nav row: the shared shell row keeps the 36px density, 10px corner

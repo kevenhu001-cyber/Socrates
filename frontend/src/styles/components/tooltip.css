@@ -1,0 +1,95 @@
+/* Tooltip — the one shared hover/focus label (src/react/ui/Tooltip.tsx).
+ *
+ * Before this file the collapsed sidebar rail (parity/sidebar.css) and the
+ * message toolbar (components/chat.css) each painted their own `::after`
+ * bubble with copied declarations. Both now carry `.ui-tooltip` plus a side
+ * modifier and read the label from `aria-label`, so the visible tooltip and
+ * the accessible name can never drift apart. The host positions itself; the
+ * bubble is absolutely placed against it.
+ *
+ * Hover waits for intent (--ui-tooltip-delay), keyboard focus does not.
+ * The pseudo-element stays painted while dismissing so a short pointer
+ * reversal continues naturally. Touch input never shows it. */
+.ui-tooltip::after {
+  content: attr(aria-label);
+  position: absolute;
+  background: var(--ui-bg-overlay);
+  color: var(--ui-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--ui-font-size-xxs);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-tooltip-line-height);
+  padding: var(--ui-tooltip-padding);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-tooltip-radius);
+  box-shadow: var(--ui-shadow-popover);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: var(--ui-z-popover);
+  opacity: 0;
+  visibility: hidden;
+  transform: var(--ui-tooltip-from);
+  transition:
+    opacity var(--ui-duration-exit) var(--ui-ease-out),
+    transform var(--ui-duration-exit) var(--ui-ease-out),
+    visibility 0s linear var(--ui-duration-exit);
+}
+/* Above the host, centred (message toolbar). */
+.ui-tooltip-top::after {
+  --ui-tooltip-from: translateX(-50%) translateY(3px);
+  --ui-tooltip-to: translateX(-50%) translateY(0);
+  bottom: calc(100% + var(--ui-space-1-5));
+  left: 50%;
+  z-index: var(--ui-z-menu);
+}
+/* Right of the host, vertically centred (collapsed sidebar rail). */
+.ui-tooltip-right::after {
+  --ui-tooltip-from: translate(-4px, -50%);
+  --ui-tooltip-to: translate(0, -50%);
+  left: calc(100% + var(--ui-space-2-5));
+  top: 50%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-tooltip:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover::after {
+    --ui-tooltip-show-delay: var(--ui-tooltip-delay);
+  }
+}
+.ui-tooltip:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):focus-visible::after {
+  --ui-tooltip-show-delay: 0s;
+}
+.ui-tooltip:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
+    :focus-visible,
+    :hover
+  )::after {
+  opacity: 1;
+  visibility: visible;
+  transform: var(--ui-tooltip-to);
+  transition:
+    opacity var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+    transform var(--ui-duration-fast) var(--ui-ease-out) var(--ui-tooltip-show-delay, 0s),
+    visibility 0s linear var(--ui-tooltip-show-delay, 0s);
+}
+@media (hover: none), (pointer: coarse) {
+  .ui-tooltip:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):hover:not(
+      :focus-visible
+    )::after {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+}
+/* A tooltip must never linger above its own menu or a now-disabled action. */
+.ui-tooltip:is(:disabled, [aria-disabled='true'], [aria-expanded='true'])::after {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .ui-tooltip::after,
+  .ui-tooltip:not(:disabled, [aria-disabled='true'], [aria-expanded='true']):is(
+      :focus-visible,
+      :hover
+    )::after {
+    transition: none;
+  }
+}
