@@ -5,9 +5,79 @@ import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderRow } from './ProviderRow';
 import { ProviderMark } from '../providers/ProviderMark';
-import type { ProviderListProps } from './types';
+import type { ProviderListProps, SettingsProviderSnapshot } from './types';
 
 import type { ProviderSearchRequest } from './settingsProviderSearch';
+
+function providerCardState(failed: boolean, active: boolean): 'error' | 'active' | 'idle' {
+  if (failed) return 'error';
+  return active ? 'active' : 'idle';
+}
+
+/* The card's status line states the one thing the row cannot show twice:
+ * whether this endpoint needs attention, is in use, or merely has a key. */
+function providerStatusLabel({
+  failed,
+  active,
+  hasKey,
+  language,
+}: Readonly<{
+  failed: boolean;
+  active: boolean;
+  hasKey: boolean;
+  language: 'zh' | 'en';
+}>): string {
+  const zh = language === 'zh';
+  if (failed) return zh ? '需要修正' : 'Needs attention';
+  if (active) return i18n('settings.activeModel', 'Active model');
+  if (hasKey) return zh ? '已保存密钥' : 'Key saved';
+  return zh ? '未配置密钥' : 'Key not configured';
+}
+
+function ProviderCard({
+  provider,
+  active,
+  failed,
+  detailId,
+  language,
+  onOpen,
+}: Readonly<{
+  provider: SettingsProviderSnapshot;
+  active: boolean;
+  failed: boolean;
+  detailId: string;
+  language: 'zh' | 'en';
+  onOpen: (providerId: string, trigger: HTMLButtonElement) => void;
+}>) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="surface"
+      className="provider-card"
+      data-provider-id={provider.id}
+      aria-controls={detailId}
+      onClick={(event) => onOpen(provider.id, event.currentTarget)}
+    >
+      <span className="provider-card-mark">
+        <ProviderMark providerId={provider.providerId} size={24} />
+      </span>
+      <span className="provider-card-copy">
+        <span className="provider-card-name">
+          {provider.label || provider.model || i18n('provider.label', 'Display name')}
+        </span>
+        <span className="provider-card-model">
+          {provider.model || i18n('provider.model', 'Model ID')}
+        </span>
+        <span className="provider-card-status" data-state={providerCardState(failed, active)}>
+          <span className="provider-status-dot" aria-hidden="true" />
+          {providerStatusLabel({ failed, active, hasKey: provider.hasKey, language })}
+        </span>
+      </span>
+      <Icon name="chevronRight" size={16} className="provider-card-chevron" />
+    </Button>
+  );
+}
 
 export function ProviderList({
   id,
@@ -22,11 +92,13 @@ export function ProviderList({
   addProvider,
   providerRequest,
   validationAttempt,
-}: ProviderListProps & {
-  addProvider?: ReactNode;
-  validationAttempt?: readonly string[] | null;
-  providerRequest?: ProviderSearchRequest | null;
-}) {
+}: Readonly<
+  ProviderListProps & {
+    addProvider?: ReactNode;
+    validationAttempt?: readonly string[] | null;
+    providerRequest?: ProviderSearchRequest | null;
+  }
+>) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const previousIds = useRef(new Set(providers.map((provider) => provider.id)));
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -121,51 +193,17 @@ export function ProviderList({
       >
         {customProviders.length ? (
           <div className="provider-card-grid">
-            {customProviders.map((provider) => {
-              const failed = Object.keys(providerErrors[provider.id] || {}).length > 0;
-              const state = failed ? 'error' : provider.id === activeId ? 'active' : 'idle';
-              return (
-                <Button
-                  key={provider.id}
-                  type="button"
-                  variant="ghost"
-                  size="surface"
-                  className="provider-card"
-                  data-provider-id={provider.id}
-                  aria-controls={detailId}
-                  onClick={(event) => selectProvider(provider.id, event.currentTarget)}
-                >
-                  <span className="provider-card-mark">
-                    <ProviderMark providerId={provider.providerId} size={24} />
-                  </span>
-                  <span className="provider-card-copy">
-                    <span className="provider-card-name">
-                      {provider.label || provider.model || i18n('provider.label', 'Display name')}
-                    </span>
-                    <span className="provider-card-model">
-                      {provider.model || i18n('provider.model', 'Model ID')}
-                    </span>
-                    <span className="provider-card-status" data-state={state}>
-                      <span className="provider-status-dot" aria-hidden="true" />
-                      {failed
-                        ? language === 'zh'
-                          ? '需要修正'
-                          : 'Needs attention'
-                        : provider.id === activeId
-                          ? i18n('settings.activeModel', 'Active model')
-                          : provider.hasKey
-                            ? language === 'zh'
-                              ? '已保存密钥'
-                              : 'Key saved'
-                            : language === 'zh'
-                              ? '未配置密钥'
-                              : 'Key not configured'}
-                    </span>
-                  </span>
-                  <Icon name="chevronRight" size={16} className="provider-card-chevron" />
-                </Button>
-              );
-            })}
+            {customProviders.map((provider) => (
+              <ProviderCard
+                key={provider.id}
+                provider={provider}
+                active={provider.id === activeId}
+                failed={Object.keys(providerErrors[provider.id] || {}).length > 0}
+                detailId={detailId}
+                language={language}
+                onOpen={selectProvider}
+              />
+            ))}
           </div>
         ) : (
           <p className="provider-empty">

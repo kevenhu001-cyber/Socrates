@@ -11,6 +11,18 @@
 /* RN-1 — new UI vocabulary generated from packages/theme/src/ui.ts. */
 @import './foundations/tokens.generated.css';
 
+/* SDK surface aliases — `@openai/apps-sdk-ui` components read the `--gray-*`
+ * primitive ramp directly. Point the four surface steps at the product roles
+ * so a segmented control, menu or alert sits on exactly the same neutral as
+ * the chrome around it instead of OpenAI's own copy of the same ramp. Text and
+ * alpha steps keep the upstream values: both ramps are the same Geist scale. */
+html[data-theme] {
+  --gray-0: var(--ui-bg-page);
+  --gray-100: var(--ui-bg-rail);
+  --gray-200: var(--ui-bg-panel);
+  --gray-300: var(--ui-bg-control);
+}
+
 /* Shared RN action role follows the active web theme's canonical accent. */
 html[data-mode] {
   --ui-action: var(--ui-accent-action);

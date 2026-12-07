@@ -25,6 +25,8 @@ import React from 'react';
 import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
 
 import { type IconName } from './iconRegistry';
+
+export type { IconName } from './iconRegistry';
 import { getIconDescriptor } from './iconRegistry';
 
 export interface IconProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'name' | 'children'> {

@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { PlusIcon, XIcon } from 'lucide-react';
+import { Icon } from '../icons/Icon';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PROVIDER_PRESETS, type ProviderPresetId } from '@socrates/contracts';
 import { ProviderMark } from '../providers/ProviderMark';
 import { PageSearchField } from '../ui/page/PageSearchField';
@@ -15,18 +15,32 @@ export function ProviderCatalogue({
   label,
   onPick,
   onClose,
-}: {
+}: Readonly<{
   entry?: ProviderSearchRequest | null;
   label: SettingsLabel;
   onPick: (id: ProviderPresetId) => void;
   onClose: () => void;
-}) {
+}>) {
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
+  const section = useRef<HTMLElement>(null);
   const normalizedQuery = query.trim().toLowerCase();
   const matches = PROVIDER_PRESETS.filter(({ id, label: name }) =>
     `${id} ${name}`.toLowerCase().includes(normalizedQuery),
   );
+  // Escape dismisses the catalogue while focus is inside it. A listener on
+  // the section itself would sit on a non-interactive element, so the panel
+  // owns the key at document level and stops it from reaching the page.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (!section.current?.contains(document.activeElement)) return;
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
   const targetButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const id = entry?.target.kind === 'preset' ? entry.target.id : '';
@@ -39,14 +53,10 @@ export function ProviderCatalogue({
   }, [entry]);
   return (
     <section
+      ref={section}
       id={PROVIDER_CATALOGUE_ID}
       aria-label={label('预置模型服务商', 'Preset model providers')}
       className="settings-provider-catalogue"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        onClose();
-      }}
     >
       <header className="settings-catalogue-head">
         <div className="settings-catalogue-heading">
@@ -66,7 +76,7 @@ export function ProviderCatalogue({
           aria-label={label('关闭服务商目录', 'Close provider catalogue')}
           onClick={onClose}
         >
-          <XIcon size={18} aria-hidden />
+          <Icon name="close" size={18} aria-hidden />
         </Button>
       </header>
       <PageSearchField
@@ -95,14 +105,14 @@ export function ProviderCatalogue({
               <ProviderMark providerId={preset.id} size={22} />
             </span>
             <span className="settings-catalogue-name">{preset.label}</span>
-            <PlusIcon size={16} className="settings-catalogue-add" aria-hidden />
+            <Icon name="plus" size={16} className="settings-catalogue-add" aria-hidden />
           </Button>
         ))}
       </div>
       {!matches.length ? (
-        <p className="settings-catalogue-empty" role="status">
+        <output className="settings-catalogue-empty">
           {label('找不到匹配的服务商。', 'No matching providers.')}
-        </p>
+        </output>
       ) : null}
     </section>
   );

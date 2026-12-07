@@ -1,5 +1,4 @@
 import { SurfaceButton } from '../ui/v3/button';
-import { CircleCheck, Image as ImageIcon, Info, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { MathText } from '../rn/useInlineMath';
 import { LazyLearningNode } from './LazyLearningNode';
 import { NativeVisualization } from './NativeVisualization';
@@ -260,21 +259,21 @@ function UiProgress({ node, context }: { node: IntelligentUiNode; context: Rende
 /* The tone is carried by one small glyph, the way Manus marks a note: the
    block itself stays a quiet fill and the heading keeps the ink colour. */
 const CALLOUT_ICONS = {
-  info: Info,
-  success: CircleCheck,
-  warning: TriangleAlert,
-  danger: OctagonAlert,
+  info: 'info',
+  success: 'checkCircle',
+  warning: 'warning',
+  danger: 'warning',
 } as const;
 function UiCallout({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const title = asProse(resolve(node.title, context));
   const text = asProse(resolve(node.text, context));
   const tone = normalizeIntelligentUiTone(resolve(node.tone, context));
-  const ToneIcon = tone === 'neutral' ? null : CALLOUT_ICONS[tone];
+  const toneIcon = tone === 'neutral' ? null : CALLOUT_ICONS[tone];
   return (
     <aside className="intui-callout" data-intui-id={node.id} data-tone={tone} role="note">
       {title ? (
         <div className="intui-callout-title">
-          {ToneIcon ? <ToneIcon aria-hidden="true" size={14} strokeWidth={2} /> : null}
+          {toneIcon ? <Icon name={toneIcon} aria-hidden="true" size={14} /> : null}
           <MathText text={title} />
         </div>
       ) : null}
@@ -876,7 +875,7 @@ function GalleryTile({
             {...imageProps}
           />
           {status === 'pending' && (
-            <ImageIcon className="intui-image-placeholder" size={20} aria-hidden="true" />
+            <Icon name="image" className="intui-image-placeholder" size={20} aria-hidden="true" />
           )}
         </SurfaceButton>
       )}

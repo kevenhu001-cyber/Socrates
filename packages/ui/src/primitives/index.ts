@@ -19,11 +19,9 @@ export { UiPill, type UiPillProps } from './UiPill';
 export { UiCard, UiPressableCard, type UiCardTone, type UiPressableCardProps } from './UiCard';
 export {
   UiIcon,
-  UI_GLYPHS,
-  UI_ICON_STROKE,
+  UI_GLYPH_NAMES,
   type UiIconProps,
   type UiGlyphName,
-  type UiGlyphShape,
   type UiIconRenderer,
   type UiIconRendererProps,
 } from './UiIcon';

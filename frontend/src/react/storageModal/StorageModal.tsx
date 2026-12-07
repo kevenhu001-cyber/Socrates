@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { Button as UiButton } from '../ui/Button';
 import { useRef } from 'react';
@@ -45,7 +45,7 @@ function StorageModal() {
           onClick={() => dispatch.close()}
           aria-label="Close"
         >
-          <X aria-hidden="true" />
+          <Icon name="close" aria-hidden="true" />
         </FoundationDialogClose>
       </div>
       <div className="storage-modal-body">

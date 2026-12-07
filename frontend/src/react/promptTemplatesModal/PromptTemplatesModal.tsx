@@ -1,14 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { useRef, type MouseEvent, type ReactNode } from 'react';
-import {
-  Bug,
-  CircleHelp,
-  Code2,
-  Languages,
-  ListChecks,
-  MessageCircleQuestion,
-  Sparkles,
-  X,
-} from 'lucide-react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
 import { Button } from '../ui/v3/button';
@@ -30,17 +21,17 @@ import type { PromptTemplateData } from './types';
 
 function PromptIcon({ template }: { template: PromptTemplateData }) {
   const icons: Record<string, ReactNode> = {
-    'tpl-summarize': <ListChecks aria-hidden="true" />,
-    'tpl-translate': <Languages aria-hidden="true" />,
-    'tpl-explain-code': <Code2 aria-hidden="true" />,
-    'tpl-debug': <Bug aria-hidden="true" />,
-    'tpl-quiz': <CircleHelp aria-hidden="true" />,
-    'tpl-socratic': <MessageCircleQuestion aria-hidden="true" />,
+    'tpl-summarize': <Icon name="tasks" aria-hidden="true" />,
+    'tpl-translate': <Icon name="languages" aria-hidden="true" />,
+    'tpl-explain-code': <Icon name="code" aria-hidden="true" />,
+    'tpl-debug': <Icon name="bug" aria-hidden="true" />,
+    'tpl-quiz': <Icon name="question" aria-hidden="true" />,
+    'tpl-socratic': <Icon name="question" aria-hidden="true" />,
   };
   return (
     <span className="prompt-row-icon">
       {icons[template.id] ||
-        (template.isBuiltin ? <Sparkles aria-hidden="true" /> : template.icon || 'pg')}
+        (template.isBuiltin ? <Icon name="sparkles" aria-hidden="true" /> : template.icon || 'pg')}
     </span>
   );
 }
@@ -102,7 +93,7 @@ function PromptTemplateList({
           aria-label="Close"
           title="Close"
         >
-          <X aria-hidden="true" />
+          <Icon name="close" aria-hidden="true" />
         </Button>
       </div>
       <div className="prompt-templates-body">
@@ -128,7 +119,7 @@ function PromptTemplateList({
           className="prompt-templates-new"
           data-prompt-command="create"
         >
-          <Sparkles aria-hidden="true" /> Create skill
+          <Icon name="sparkles" aria-hidden="true" /> Create skill
         </Button>
       </div>
     </>
@@ -248,7 +239,7 @@ function PromptTemplateEditor({
           aria-label="Back to skills"
           title="Back to skills"
         >
-          <X aria-hidden="true" />
+          <Icon name="close" aria-hidden="true" />
         </Button>
       </div>
       <PromptEditorFormFields template={template} categories={categories} />

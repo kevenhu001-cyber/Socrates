@@ -1,5 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { useState } from 'react';
-import { Expand, FileCode2, Play, RefreshCw, SquareTerminal } from 'lucide-react';
 import { Button } from '../ui/v3/button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 
@@ -53,7 +53,7 @@ export function VizCardControls({
               data-viz-view-opt="code"
               title="Code"
             >
-              <SquareTerminal aria-hidden="true" size={14} />
+              <Icon name="terminal" aria-hidden="true" size={14} />
             </span>
           </SegmentedControl.Option>
           <SegmentedControl.Option value="preview" aria-label="Preview">
@@ -63,7 +63,7 @@ export function VizCardControls({
               data-viz-view-opt="preview"
               title="Preview"
             >
-              <Play aria-hidden="true" size={14} />
+              <Icon name="play" aria-hidden="true" size={14} />
             </span>
           </SegmentedControl.Option>
         </SegmentedControl>
@@ -82,7 +82,7 @@ export function VizCardControls({
           aria-label="View source"
           onClick={onSource}
         >
-          <FileCode2 aria-hidden="true" />
+          <Icon name="fileCode" aria-hidden="true" />
         </Button>
       )}
       {!diagram && (
@@ -95,7 +95,7 @@ export function VizCardControls({
           aria-label="Reload"
           onClick={onReload}
         >
-          <RefreshCw aria-hidden="true" />
+          <Icon name="refresh" aria-hidden="true" />
         </Button>
       )}
       {!diagram && (
@@ -108,7 +108,7 @@ export function VizCardControls({
           aria-label="Expand"
           onClick={onExpand}
         >
-          <Expand aria-hidden="true" />
+          <Icon name="expand" aria-hidden="true" />
         </Button>
       )}
     </>

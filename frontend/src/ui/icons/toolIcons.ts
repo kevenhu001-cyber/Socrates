@@ -70,7 +70,7 @@ export function toolIcon(name: string): string {
   return cachedIcon(role);
 }
 
-/** Mixed runs have no single activity; label them with the neutral list glyph. */
+/** Mixed runs have no single activity; label them with the neutral tools glyph. */
 export function categoryIcon(category: string): string {
-  return cachedIcon(categoryRoles.get(category) ?? 'list');
+  return cachedIcon(categoryRoles.get(category) ?? 'activityTools');
 }

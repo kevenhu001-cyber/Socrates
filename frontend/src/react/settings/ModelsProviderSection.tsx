@@ -1,9 +1,9 @@
+import { Icon } from '../icons/Icon';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ProviderList } from './ProviderList';
 import { ProviderCatalogue, PROVIDER_CATALOGUE_ID } from './ProviderCatalogue';
 import { useProviderListState } from './useProviderListState';
 import type { SettingsLabel } from './settings.types';
-import { PlusIcon } from 'lucide-react';
 import { SettingsSection } from './SettingsSection';
 import { GroupRow } from '../ui/page/GroupRow';
 
@@ -75,7 +75,7 @@ export function ModelsProviderSection({
             ref={trigger}
             className="provider-add-row"
             title={label('添加服务商', 'Add provider')}
-            leading={<PlusIcon size={20} strokeWidth={1.5} aria-hidden />}
+            leading={<Icon name="plus" size={20} aria-hidden />}
             aria-expanded={catalogueOpen}
             aria-controls={catalogueOpen ? PROVIDER_CATALOGUE_ID : undefined}
             disabled={saving}

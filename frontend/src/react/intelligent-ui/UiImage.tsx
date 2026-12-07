@@ -1,3 +1,4 @@
+import { Icon } from '../icons/Icon';
 import { SurfaceButton } from '../ui/v3/button';
 import { useState } from 'react';
 import { normalizeIntelligentUiImageUrl, type IntelligentUiNode } from '@socrates/core';
@@ -6,7 +7,6 @@ import { Button as BaseButton } from '../ui/Button';
 import { useRemoteImages, type SearchImageResult } from './openui/remoteImages';
 import { useImageLoadState } from './useImageLoadState';
 import { i18n } from '../../ui/legacyI18n';
-import { Image as ImageIcon, ZoomIn } from 'lucide-react';
 import { SourceAvatar } from '../sources/SourceAvatar';
 import { webUrl } from './openui/style';
 import { ImageLightbox } from './ImageLightbox';
@@ -164,10 +164,10 @@ function ImageContent({
           {...imageProps}
         />
         {status === 'pending' ? (
-          <ImageIcon className="intui-image-placeholder" size={24} aria-hidden="true" />
+          <Icon name="image" className="intui-image-placeholder" size={24} aria-hidden="true" />
         ) : (
           <span className="intui-image-zoom-hint" aria-hidden="true">
-            <ZoomIn size={16} />
+            <Icon name="zoomIn" size={16} />
           </span>
         )}
       </SurfaceButton>

@@ -1,5 +1,4 @@
 import { useState, type Ref, type SyntheticEvent } from 'react';
-import { Trash2, X } from 'lucide-react';
 import { Icon } from '../icons/Icon';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
 import { Badge } from '../ui/v3/badge';
@@ -344,7 +343,7 @@ function CreationStandardTable({
               onClick={() => onAction('delete', item.id)}
               aria-label={text.delete}
             >
-              <Trash2 data-icon="inline-start" />
+              <Icon name="trash" data-icon="inline-start" />
             </Button>
           </div>
         </div>
@@ -444,7 +443,7 @@ function ImageComposer({
             onClick={onClose}
             aria-label={text.cancel}
           >
-            <X data-icon="inline-start" />
+            <Icon name="close" data-icon="inline-start" />
           </Button>
         </div>
       )}
@@ -488,7 +487,7 @@ function EditorHeader({
     <header>
       <h2>{title}</h2>
       <Button variant="ghost" size="icon-sm" type="button" aria-label={cancel} onClick={onClose}>
-        <X data-icon="inline-start" />
+        <Icon name="close" data-icon="inline-start" />
       </Button>
     </header>
   );

@@ -1,5 +1,5 @@
+import { Icon } from '../../icons/Icon';
 import { Button as UiButton } from '../../ui/Button';
-import { ArrowUpRight, Bot, Inbox, Laptop, Search, Sun } from 'lucide-react';
 import { scheduledText } from './scheduled.copy';
 
 interface ScheduledRecommendationsProps {
@@ -9,7 +9,7 @@ interface ScheduledRecommendationsProps {
 
 const RECOMMENDATIONS = [
   {
-    Icon: Sun,
+    icon: 'sun',
     titleKey: 'scheduled.template.daily',
     titleFallback: 'Daily briefing',
     descriptionKey: 'scheduled.template.dailyDesc',
@@ -17,7 +17,7 @@ const RECOMMENDATIONS = [
     prompt: 'Schedule a brief daily planning prompt based on the goals I provide.',
   },
   {
-    Icon: Inbox,
+    icon: 'archive',
     titleKey: 'scheduled.template.inbox',
     titleFallback: 'Review reminder',
     descriptionKey: 'scheduled.template.inboxDesc',
@@ -25,7 +25,7 @@ const RECOMMENDATIONS = [
     prompt: 'Schedule a reminder to review my unfinished work.',
   },
   {
-    Icon: Search,
+    icon: 'search',
     titleKey: 'scheduled.template.research',
     titleFallback: 'Weekly research pulse',
     descriptionKey: 'scheduled.template.researchDesc',
@@ -33,7 +33,7 @@ const RECOMMENDATIONS = [
     prompt: 'Schedule a weekly checklist to review my research progress and plan next steps.',
   },
   {
-    Icon: Bot,
+    icon: 'robot',
     titleKey: 'scheduled.template.digest',
     titleFallback: 'AI concept of the week',
     descriptionKey: 'scheduled.template.digestDesc',
@@ -41,7 +41,7 @@ const RECOMMENDATIONS = [
     prompt: 'Schedule a weekly explanation of an AI concept with a short example.',
   },
   {
-    Icon: Laptop,
+    icon: 'display',
     titleKey: 'scheduled.template.project',
     titleFallback: 'Project review',
     descriptionKey: 'scheduled.template.projectDesc',
@@ -64,19 +64,23 @@ export function ScheduledRecommendations({
       ) : null}
       <div className="scheduled-recommendations">
         {RECOMMENDATIONS.map(
-          ({ Icon, titleKey, titleFallback, descriptionKey, descriptionFallback, prompt }) => (
+          ({ icon, titleKey, titleFallback, descriptionKey, descriptionFallback, prompt }) => (
             <UiButton
               type="button"
               className="scheduled-recommendation"
               key={titleKey}
               onClick={() => onSelect(scheduledText(`${titleKey}Prompt`, prompt))}
             >
-              <Icon className="scheduled-recommendation-icon" aria-hidden="true" />
+              <Icon name={icon} className="scheduled-recommendation-icon" aria-hidden="true" />
               <span className="scheduled-recommendation-copy">
                 <strong>{scheduledText(titleKey, titleFallback)}</strong>
                 <small>{scheduledText(descriptionKey, descriptionFallback)}</small>
               </span>
-              <ArrowUpRight className="scheduled-recommendation-arrow" aria-hidden="true" />
+              <Icon
+                name="arrowUpRight"
+                className="scheduled-recommendation-arrow"
+                aria-hidden="true"
+              />
             </UiButton>
           ),
         )}

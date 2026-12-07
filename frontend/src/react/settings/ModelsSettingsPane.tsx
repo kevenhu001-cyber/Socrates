@@ -1,7 +1,7 @@
+import { Icon } from '../icons/Icon';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { settingsGroupLabel } from './settingsNavigation';
-import { Check } from 'lucide-react';
 import { getProviderPreset } from '@socrates/contracts';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
 import { GroupRow } from '../ui/page/GroupRow';
@@ -18,24 +18,31 @@ import type { ProviderConfig } from '../../config/providerConfig.types';
 
 import type { ProviderSearchRequest } from './settingsProviderSearch';
 
+/** The chips that state what the model can do, in the picker's vocabulary. */
+function activeCapabilityTags(active: ProviderConfig, label: SettingsLabel): string[] {
+  const capabilities = active.capabilities;
+  let primary: string | null = null;
+  if (capabilities?.supportsEffort) {
+    primary = label('思考强度', 'Effort');
+  } else if (capabilities?.isReasoning) {
+    primary = capabilities.supportsInstant ? label('即时', 'Instant') : label('推理', 'Reasoning');
+  }
+  return [primary, active.vision ? label('视觉', 'Vision') : null].filter((tag): tag is string =>
+    Boolean(tag),
+  );
+}
+
 /** The active model, stated once as identity plus the metadata the picker
  * shows: provider, model id, and capability chips. */
-function ActiveModelHero({ active, label }: { active: ProviderConfig; label: SettingsLabel }) {
+function ActiveModelHero({
+  active,
+  label,
+}: Readonly<{ active: ProviderConfig; label: SettingsLabel }>) {
   const name = active.label || active.model;
   const providerName = active.isBuiltIn
     ? label('内置模型', 'Built-in')
     : getProviderPreset(active.providerId)?.label || label('自定义服务商', 'Custom provider');
-  const capabilities = active.capabilities;
-  const tags = [
-    capabilities?.supportsEffort
-      ? label('思考强度', 'Effort')
-      : capabilities?.isReasoning
-        ? capabilities.supportsInstant
-          ? label('即时', 'Instant')
-          : label('推理', 'Reasoning')
-        : null,
-    active.vision ? label('视觉', 'Vision') : null,
-  ].filter((tag): tag is string => Boolean(tag));
+  const tags = activeCapabilityTags(active, label);
   return (
     <div className="settings-model-hero">
       <span className="settings-model-hero-mark">
@@ -50,7 +57,7 @@ function ActiveModelHero({ active, label }: { active: ProviderConfig; label: Set
         <div className="settings-model-hero-name-row">
           <span className="settings-model-hero-name">{name}</span>
           <span className="settings-model-hero-badge">
-            <Check size={13} aria-hidden />
+            <Icon name="check" size={13} aria-hidden />
             {label('使用中', 'In use')}
           </span>
         </div>

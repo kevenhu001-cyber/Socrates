@@ -212,9 +212,8 @@ export function SettingsNavigation({
         <Icon name="display" size={16} aria-hidden />
         {label('外观', 'Appearance')}
       </span>
-      <div
+      <fieldset
         className="settings-appearance-quick-options"
-        role="group"
         aria-label={label('颜色模式', 'Color mode')}
       >
         {[
@@ -235,7 +234,7 @@ export function SettingsNavigation({
             {label(option.zh, option.en)}
           </Button>
         ))}
-      </div>
+      </fieldset>
     </div>
   ) : null;
 

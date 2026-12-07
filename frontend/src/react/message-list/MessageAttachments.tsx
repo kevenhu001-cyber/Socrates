@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../icons/Icon';
 import { FileCard, getFileExtension, formatFileSize } from '../attachments/FileCard';
 import { t } from '../../ui/legacyI18n.ts';
 import { canPreviewDocument, openDocumentPreview } from './docPreview.ts';
@@ -6,24 +7,7 @@ import type { ChatMessage } from '../types/domain';
 
 type MessageAttachment = NonNullable<ChatMessage['attachments']>[number];
 
-const PHOTO_ERROR_ICON = (
-  <svg
-    viewBox="0 0 24 24"
-    width="36"
-    height="36"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <rect x="3" y="4" width="18" height="16" rx="3" />
-    <circle cx="8.5" cy="9.5" r="1.5" />
-    <path d="m4 17 4.5-4.5 3 3L15 12l5 5" />
-    <path d="M17 7v3.5M17 13.2v.3" />
-  </svg>
-);
+const PHOTO_ERROR_ICON = <Icon name="image" size={36} />;
 
 function isImageAttachment(attachment: MessageAttachment): boolean {
   return attachment.kind === 'image' || Boolean(attachment.dataUrl?.startsWith('data:image/'));

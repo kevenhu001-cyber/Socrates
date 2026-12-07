@@ -1,4 +1,3 @@
-import { ArrowUpRight, MessageSquare, ShieldCheck } from 'lucide-react';
 import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { i18n } from './workspaceUi';
@@ -121,7 +120,7 @@ export function PluginDetailSections({
             {scenarios.map((scenario) => {
               const copy = (
                 <>
-                  <MessageSquare size={18} aria-hidden="true" />
+                  <Icon name="comment" size={18} aria-hidden="true" />
                   <span className="plugin-detail-prompt-copy">
                     <strong>{scenario.title}</strong>
                     <span className="plugin-detail-prompt-text">{scenario.prompt}</span>
@@ -139,11 +138,10 @@ export function PluginDetailSections({
                       onClick={() => onUseExample(scenario.prompt)}
                     >
                       {copy}
-                      <ArrowUpRight
+                      <Icon name="arrowUpRight"
                         size={16}
                         className="plugin-detail-prompt-arrow"
-                        aria-hidden="true"
-                      />
+                        aria-hidden="true" />
                     </Button>
                   ) : (
                     <div className="plugin-detail-prompt-card">{copy}</div>
@@ -201,7 +199,7 @@ export function PluginDetailSections({
           {detailText('Privacy and permissions', '隐私与权限')}
         </h2>
         <p className="plugin-detail-permissions">
-          <ShieldCheck size={18} aria-hidden="true" />
+          <Icon name="shield" size={18} aria-hidden="true" />
           {detailText(
             'Access depends on the permissions you grant.',
             '访问范围取决于账户授权权限。',

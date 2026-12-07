@@ -126,7 +126,7 @@ export const Button = defineComponent({
     disabled: z.boolean().optional(),
     block: z.boolean().optional(),
   }),
-  description: 'icon is a lucide name.',
+  description: 'icon is a registry glyph name.',
   component: function ButtonView({ props }) {
     const run = useRunAction();
     const streaming = useIsStreaming();

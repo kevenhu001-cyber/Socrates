@@ -1,5 +1,4 @@
 import { Icon } from '../../icons/Icon';
-import { Info } from 'lucide-react';
 import { Button } from '../../ui/v3/button';
 import { i18n, MoreIcon, PlusIcon } from './workspaceUi';
 import { ConnectorMark } from './ConnectorMark';
@@ -87,7 +86,7 @@ function PluginConnectionAction({
       ) : connectable ? (
         <PlusIcon />
       ) : (
-        <Info size={16} aria-hidden="true" />
+        <Icon name="info" size={16} aria-hidden="true" />
       )}
       <span className="plugin-directory-action-label">{label}</span>
     </Button>

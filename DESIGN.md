@@ -22,6 +22,19 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 | 原生投影 | [rn.ts](packages/theme/src/rn.ts) | 共享包的十六进制投影；`check-surface-ladder` 保证三处一致。 |
 | 组件 | [src/react/ui](frontend/src/react/ui)、[page-kit.css](frontend/src/styles/features/page-kit.css)、[packages/ui primitives](packages/ui/src/primitives) | 组件结构、尺寸和状态。不新建替代库。 |
 
+### 2.1 图标只有一个来源
+
+| 项 | 规则 |
+| --- | --- |
+| 字形 | 全部来自 OpenAI Apps SDK UI（`@openai/apps-sdk-ui/components/Icon`）的 24px 实心字形。由 [sync-apps-sdk-icons.mjs](frontend/scripts/sync-apps-sdk-icons.mjs) 的 `roles` 表按需拷入 `frontend/src/ui/icons/*.generated.ts`，路径数据与上游逐字一致（含 `0 0 18 18` / `0 0 20 20` 两个非标准网格）。 |
+| 渲染 | 只有一处渲染器：React 用 `<Icon name>`（[Icon.tsx](frontend/src/react/icons/Icon.tsx)），壳层与 HTML 用 [interfaceIcons.ts](frontend/src/ui/icons/interfaceIcons.ts) 的 `interfaceIcon()`。两者读同一张表，默认 16px。 |
+| 名字 | 业务只写角色名（`search`、`folder`、`close`…），不写 SDK 组件名，也不写像素几何。 |
+| 例外 1：品牌 | 厂商商标（connector 目录、ProviderMark、GitHub 登录、微信文件）保留原始品牌 SVG，属否定性使用，不进字形表。微信是唯一在内联处的品牌字形（`iconRegistry.tsx` 的 `BRAND_MARKS`）。 |
+| 例外 2：绘图 | 图表、Mermaid、数学与命令式渲染器（`src/render/**`、`intelligent-ui` 的演示与图表）自己输出 `<svg>`，那不是 UI 图标。 |
+| 守卫 | `check-icon-provenance.mjs`（`lint:icons`）拒绝第二个图标库、白名单外的内联 `<svg>`、白名单外读生成表，并把品牌例外钉死为 1 项。 |
+
+新增一个图标 = 在 `roles` 表加一行 → `node frontend/scripts/sync-apps-sdk-icons.mjs` → 用角色名。SDK 有 755 个字形，够用，不要再手绘。
+
 ## 3. Token 表（含 ChatGPT 来源值）
 
 来源缩写：**D** = Dembrandt 0.45.0 / Playwright 计算样式探针，chatgpt.com 公开首页，2026-12-07（原始数据在 [docs/design/dembrandt](docs/design/dembrandt)）；**推导** = Dembrandt 采不到（已登录界面），取最近的 Dembrandt Token。不使用截图取色。

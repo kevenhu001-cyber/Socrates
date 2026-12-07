@@ -1,5 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { useState } from 'react';
-import { Check, Copy, X } from 'lucide-react';
 import { Button } from '../ui/v3/button';
 
 export interface VizModalActionsProps {
@@ -28,7 +28,11 @@ export function VizModalActions({ onClose, onCopy }: VizModalActionsProps) {
     <>
       {onCopy && (
         <Button variant="outline" size="sm" className="viz-source-copy" onClick={copySource}>
-          {copyState === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          {copyState === 'copied' ? (
+            <Icon name="check" aria-hidden="true" />
+          ) : (
+            <Icon name="copy" aria-hidden="true" />
+          )}
           {copyLabel}
         </Button>
       )}
@@ -40,7 +44,7 @@ export function VizModalActions({ onClose, onCopy }: VizModalActionsProps) {
         title="Close"
         onClick={onClose}
       >
-        <X aria-hidden="true" />
+        <Icon name="close" aria-hidden="true" />
       </Button>
     </>
   );

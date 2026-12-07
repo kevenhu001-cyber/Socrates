@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { useEffect, useReducer, useRef } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
@@ -124,7 +124,7 @@ function Cheatsheet() {
           onClick={() => dispatch.close()}
           aria-label={zh ? '关闭' : 'Close'}
         >
-          <X aria-hidden="true" />
+          <Icon name="close" aria-hidden="true" />
         </FoundationDialogClose>
       </div>
       <div className="cheatsheet-body">

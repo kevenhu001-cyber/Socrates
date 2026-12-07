@@ -1,10 +1,10 @@
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { settingsGroupLabel } from './settingsNavigation';
 import { getLegacyActions } from '../legacy/gateway.ts';
-import { BellIcon, DatabaseIcon, PlugZapIcon } from 'lucide-react';
 import type { SettingsPaneProps } from './settings.types';
 
 export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) {
@@ -27,7 +27,7 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
         )}
       >
         <SettingsRow
-          leading={<BellIcon size={18} aria-hidden />}
+          leading={<Icon name="bell" size={18} aria-hidden />}
           label={label('系统通知权限', 'Notification permissions')}
           description={label(
             '在浏览器或设备系统设置中管理 Socrates 的推送与通知权限。',
@@ -61,7 +61,7 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
         )}
       >
         <SettingsRow
-          leading={<PlugZapIcon size={18} aria-hidden />}
+          leading={<Icon name="plug" size={18} aria-hidden />}
           label={label('插件与服务', 'Plugins & services')}
           description={label(
             '查看可用连接，并管理已配置的插件。',
@@ -119,7 +119,7 @@ export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
           }
         />
         <SettingsRow
-          leading={<DatabaseIcon size={18} aria-hidden />}
+          leading={<Icon name="storage" size={18} aria-hidden />}
           label={label('文件与作品', 'Files & artifacts')}
           description={label(
             '在资料库中查看、整理或删除已保存的内容。',

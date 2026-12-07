@@ -61,8 +61,12 @@ test('every SDK glyph has identical geometry in the HTML and React renderers, wi
   }
   assert.equal(getInterfaceIconViewBox('folder'), '0 0 20 20');
   assert.equal(getInterfaceIconViewBox('bookmark'), '0 0 18 18');
-  for (const role of ['wechat', 'composerImageArtwork', 'list']) {
-    assert.equal(isOpenAIGlyph(role), false);
+  /* The registry is SDK-only now: the retired hand-drawn marks are gone
+     (list became the SDK bullet list), and the single brand exception lives in
+     the React registry instead of the glyph table. */
+  assert.equal(isOpenAIGlyph('list'), true);
+  for (const role of ['composerImageArtwork', 'wechat']) {
+    assert.equal(isOpenAIGlyph(role), false, role);
   }
 });
 
@@ -79,7 +83,7 @@ test('tool activity keeps the intended icon for each verb, mixed runs and unknow
     ['plan', 'tasks'],
     ['spec', 'notebookCheck'],
     ['connector', 'link'],
-    ['mixed', 'list'],
+    ['mixed', 'activityTools'],
   ])
     assert.equal(categoryIcon(category), interfaceIcon(role), category);
 });

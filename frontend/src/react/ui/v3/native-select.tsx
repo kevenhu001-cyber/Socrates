@@ -1,5 +1,5 @@
+import { Icon } from '../../icons/Icon';
 import type { ComponentPropsWithRef } from 'react';
-import { ChevronDownIcon } from 'lucide-react';
 import { cn } from 'cn';
 
 export type NativeSelectProps = Omit<ComponentPropsWithRef<'select'>, 'size'> & {
@@ -22,7 +22,8 @@ export function NativeSelect({ className, size = 'default', ...props }: NativeSe
         )}
         {...props}
       />
-      <ChevronDownIcon
+      <Icon
+        name="chevronDown"
         className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground select-none"
         aria-hidden="true"
         data-slot="native-select-icon"

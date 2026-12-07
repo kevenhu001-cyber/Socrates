@@ -1,6 +1,6 @@
+import { Icon } from '../icons/Icon';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Button } from '../ui/v3/button';
-import { Image as ImageIcon, Images } from 'lucide-react';
 import { SourceAvatar } from '../sources/SourceAvatar';
 import { useImageLoadState } from '../intelligent-ui/useImageLoadState';
 import { i18n } from '../../ui/legacyI18n';
@@ -120,11 +120,16 @@ function ImageTile({
             {...imageProps}
           />
           {status === 'pending' && (
-            <ImageIcon className="inline-web-image-placeholder" size={24} aria-hidden="true" />
+            <Icon
+              name="image"
+              className="inline-web-image-placeholder"
+              size={24}
+              aria-hidden="true"
+            />
           )}
           {additional > 0 && (
             <span className="inline-web-image-more" aria-hidden="true">
-              <Images size={14} aria-hidden="true" /> +{additional}
+              <Icon name="images" size={14} aria-hidden="true" /> +{additional}
             </span>
           )}
         </Button>

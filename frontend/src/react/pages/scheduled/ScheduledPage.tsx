@@ -1,5 +1,5 @@
+import { Icon } from '../../icons/Icon';
 import { shellHost } from '../../../ui/shellHosts.ts';
-import { CalendarCheck, Plus } from 'lucide-react';
 import { PageErrorState } from '../../ui/page/PageErrorState';
 import { Button } from '../../ui/v3/button';
 import { createRootSlot } from '../../lib/boot/ownedRoot';
@@ -54,7 +54,7 @@ function ScheduledDiscoveryView({
 }>) {
   const create = (
     <Button type="button" className="scheduled-discovery-create" onClick={onCreate}>
-      <Plus aria-hidden="true" />
+      <Icon name="plus" aria-hidden="true" />
       {scheduledText('scheduled.createInChat', 'Schedule in chat')}
     </Button>
   );
@@ -72,7 +72,7 @@ function ScheduledDiscoveryView({
       ) : null}
       {phone ? (
         <div className="scheduled-hero">
-          <CalendarCheck className="scheduled-hero-icon" size={40} aria-hidden />
+          <Icon name="calendar" className="scheduled-hero-icon" size={40} aria-hidden />
           <h1 id="scheduled-directory-title" data-page-title="">
             {title}
           </h1>
@@ -160,7 +160,7 @@ export function ScheduledPage() {
           aria-label={scheduledText('scheduled.createInChat', 'Schedule in chat')}
           onClick={() => createTask()}
         >
-          <Plus aria-hidden="true" />
+          <Icon name="plus" aria-hidden="true" />
           <span>{scheduledText('scheduled.createInChat', 'Schedule in chat')}</span>
         </Button>
       }

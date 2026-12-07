@@ -1,8 +1,8 @@
+import { Icon } from '../icons/Icon';
 import { Checkbox } from '../ui/v3/checkbox';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { Button } from '../ui/v3/button';
-import { ChevronDownIcon, TrashIcon } from 'lucide-react';
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { ProviderTextField } from './ProviderTextField';
@@ -23,7 +23,9 @@ interface ProviderRowProps {
   onRemove: ProviderListProps['onRemove'];
 }
 
-function ProviderActiveButton({ active, id }: { active: boolean; id: string }) {
+type ProviderPreset = ReturnType<typeof getProviderPreset>;
+
+function ProviderActiveButton({ active, id }: Readonly<{ active: boolean; id: string }>) {
   const label = active
     ? i18n('settings.activeModel', 'Active model')
     : i18n('settings.setActiveModel', 'Set as active');
@@ -40,6 +42,127 @@ function providerKeyPlaceholder(provider: SettingsProviderSnapshot): string {
     : i18n('provider.placeholderKey', 'sk-...');
 }
 
+function keyStatusLabel(hasKey: boolean, language: 'zh' | 'en'): string {
+  if (hasKey) return language === 'zh' ? '已保存密钥' : 'Key saved';
+  return language === 'zh' ? '未配置密钥' : 'Key not configured';
+}
+
+function providerTitle(provider: SettingsProviderSnapshot, preset: ProviderPreset): string {
+  return provider.label || preset?.label || i18n('provider.label', 'Display name');
+}
+
+function ProviderHead({
+  provider,
+  preset,
+  language,
+}: Readonly<{
+  provider: SettingsProviderSnapshot;
+  preset: ProviderPreset;
+  language: 'zh' | 'en';
+}>) {
+  return (
+    <div className="provider-row-head">
+      <span className="settings-model-mark">
+        <ProviderMark providerId={provider.providerId} size={22} />
+      </span>
+      <div className="provider-row-copy">
+        <strong>{providerTitle(provider, preset)}</strong>
+        <span className="provider-row-meta">
+          {preset && provider.label !== preset.label ? <>{preset.label} · </> : null}
+          {preset ? (
+            <span className="provider-row-status" data-state={provider.hasKey ? 'ready' : 'empty'}>
+              <span className="provider-status-dot" aria-hidden="true" />
+              {keyStatusLabel(provider.hasKey, language)}
+            </span>
+          ) : null}
+        </span>
+      </div>
+      {isProviderSelectable(provider) ? (
+        <ProviderActiveButton active={provider.isActive} id={provider.id} />
+      ) : null}
+    </div>
+  );
+}
+
+/* The per-provider statement of how this endpoint encodes "no thinking".
+ * "Automatic" leaves the decision to the server's capability registry; the
+ * other values are the four encodings the server accepts. */
+function ProviderAdvancedFields({
+  provider,
+  language,
+  onFieldChange,
+}: Readonly<{
+  provider: SettingsProviderSnapshot;
+  language: 'zh' | 'en';
+  onFieldChange: ProviderListProps['onFieldChange'];
+}>) {
+  return (
+    <details className="provider-advanced">
+      <summary>
+        {language === 'zh' ? '高级设置' : 'Advanced settings'}
+        <Icon name="chevronDown" size={16} aria-hidden />
+      </summary>
+      <div className="provider-advanced-fields">
+        <Field
+          orientation="horizontal"
+          className="provider-multimodal"
+          title={i18n('provider.multimodalHint', 'Multimodal (vision-capable)')}
+        >
+          <Checkbox
+            id={`provider-${provider.id}-vision`}
+            data-field="vision"
+            checked={provider.vision}
+            onCheckedChange={(checked) => onFieldChange(provider.id, 'vision', checked)}
+          />
+          <FieldLabel htmlFor={`provider-${provider.id}-vision`}>
+            {i18n('provider.multimodal', 'Multimodal (vision-capable)')}
+          </FieldLabel>
+        </Field>
+        <PreferenceSelect
+          id={`provider-${provider.id}-instant`}
+          label={i18n('provider.instantEncoding', 'Instant encoding')}
+          value={provider.instantEncoding ?? 'auto'}
+          options={[
+            { value: 'auto', label: i18n('provider.instantEncodingAuto', 'Automatic') },
+            ...INSTANT_ENCODING_OPTIONS.map((encoding) => ({
+              value: encoding,
+              label: encoding,
+            })),
+          ]}
+          onValueChange={(value) =>
+            onFieldChange(provider.id, 'instantEncoding', value === 'auto' ? '' : value)
+          }
+        />
+      </div>
+    </details>
+  );
+}
+
+function RemoveProviderButton({
+  id,
+  language,
+  onRemove,
+}: Readonly<{
+  id: string;
+  language: 'zh' | 'en';
+  onRemove: ProviderListProps['onRemove'];
+}>) {
+  const removeLabel = language === 'zh' ? '移除' : 'Remove';
+  return (
+    <Button
+      variant="ghost"
+      type="button"
+      className="provider-del settings-danger-text"
+      title={removeLabel}
+      aria-label={removeLabel}
+      onClick={() => onRemove(id)}
+    >
+      <Icon name="trash" data-icon="inline-start" aria-hidden />
+      {removeLabel}
+    </Button>
+  );
+}
+
 export function ProviderRow({
   provider,
   errors,
@@ -48,41 +171,11 @@ export function ProviderRow({
   onKeyRef,
   onLabelRef,
   onRemove,
-}: ProviderRowProps) {
+}: Readonly<ProviderRowProps>) {
   const preset = getProviderPreset(provider.providerId);
   return (
     <div className={`provider-row${provider.isActive ? ' is-active' : ''}`} data-id={provider.id}>
-      <div className="provider-row-head">
-        <span className="settings-model-mark">
-          <ProviderMark providerId={provider.providerId} size={22} />
-        </span>
-        <div className="provider-row-copy">
-          <strong>
-            {provider.label || preset?.label || i18n('provider.label', 'Display name')}
-          </strong>
-          <span className="provider-row-meta">
-            {preset && provider.label !== preset.label ? <>{preset.label} · </> : null}
-            {preset ? (
-              <span
-                className="provider-row-status"
-                data-state={provider.hasKey ? 'ready' : 'empty'}
-              >
-                <span className="provider-status-dot" aria-hidden="true" />
-                {provider.hasKey
-                  ? language === 'zh'
-                    ? '已保存密钥'
-                    : 'Key saved'
-                  : language === 'zh'
-                    ? '未配置密钥'
-                    : 'Key not configured'}
-              </span>
-            ) : null}
-          </span>
-        </div>
-        {isProviderSelectable(provider) ? (
-          <ProviderActiveButton active={provider.isActive} id={provider.id} />
-        ) : null}
-      </div>
+      <ProviderHead provider={provider} preset={preset} language={language} />
       {preset ? (
         <FieldGroup className="provider-fields">
           <ProviderTextField
@@ -119,48 +212,11 @@ export function ProviderRow({
             error={errors.model}
             onChange={(value) => onFieldChange(provider.id, 'model', value)}
           />
-          <details className="provider-advanced">
-            <summary>
-              {language === 'zh' ? '高级设置' : 'Advanced settings'}
-              <ChevronDownIcon size={16} aria-hidden />
-            </summary>
-            <div className="provider-advanced-fields">
-              <Field
-                orientation="horizontal"
-                className="provider-multimodal"
-                title={i18n('provider.multimodalHint', 'Multimodal (vision-capable)')}
-              >
-                <Checkbox
-                  id={`provider-${provider.id}-vision`}
-                  data-field="vision"
-                  checked={provider.vision}
-                  onCheckedChange={(checked) => onFieldChange(provider.id, 'vision', checked)}
-                />
-                <FieldLabel htmlFor={`provider-${provider.id}-vision`}>
-                  {i18n('provider.multimodal', 'Multimodal (vision-capable)')}
-                </FieldLabel>
-              </Field>
-              {/* the per-provider statement of
-                how this endpoint encodes "no thinking". "Automatic" leaves the
-                decision to the server's capability registry; the other values
-                are the four encodings the server accepts. */}
-              <PreferenceSelect
-                id={`provider-${provider.id}-instant`}
-                label={i18n('provider.instantEncoding', 'Instant encoding')}
-                value={provider.instantEncoding ?? 'auto'}
-                options={[
-                  { value: 'auto', label: i18n('provider.instantEncodingAuto', 'Automatic') },
-                  ...INSTANT_ENCODING_OPTIONS.map((encoding) => ({
-                    value: encoding,
-                    label: encoding,
-                  })),
-                ]}
-                onValueChange={(value) =>
-                  onFieldChange(provider.id, 'instantEncoding', value === 'auto' ? '' : value)
-                }
-              />
-            </div>
-          </details>
+          <ProviderAdvancedFields
+            provider={provider}
+            language={language}
+            onFieldChange={onFieldChange}
+          />
         </FieldGroup>
       ) : (
         <p className="provider-empty">
@@ -171,17 +227,7 @@ export function ProviderRow({
         </p>
       )}
       <div className="provider-row-actions">
-        <Button
-          variant="ghost"
-          type="button"
-          className="provider-del settings-danger-text"
-          title={language === 'zh' ? '移除' : 'Remove'}
-          aria-label={language === 'zh' ? '移除' : 'Remove'}
-          onClick={() => onRemove(provider.id)}
-        >
-          <TrashIcon data-icon="inline-start" aria-hidden />
-          {language === 'zh' ? '移除' : 'Remove'}
-        </Button>
+        <RemoveProviderButton id={provider.id} language={language} onRemove={onRemove} />
       </div>
     </div>
   );

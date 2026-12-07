@@ -1,7 +1,18 @@
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
-import { useSettingsSaveStore } from './settings.store';
+import { useSettingsSaveStore, type SettingsSaveStatus as SaveStatus } from './settings.store';
 import type { SettingsLabel } from './settings.types';
+
+function saveStatusLabel(status: SaveStatus, label: SettingsLabel): string {
+  switch (status) {
+    case 'saving':
+      return label('保存中…', 'Saving…');
+    case 'saved':
+      return label('已保存', 'Saved');
+    default:
+      return label('自动保存', 'Saved automatically');
+  }
+}
 
 /**
  * SettingsSaveStatus — the pane header's account of the current save.
@@ -10,7 +21,7 @@ import type { SettingsLabel } from './settings.types';
  * account copy followed. It replaces the permanent "saved automatically"
  * note, which could not distinguish a pending write from a failed one.
  */
-export function SettingsSaveStatus({ label }: { label: SettingsLabel }) {
+export function SettingsSaveStatus({ label }: Readonly<{ label: SettingsLabel }>) {
   const { message, retry, status } = useSettingsSaveStore();
 
   if (status === 'error') {
@@ -30,11 +41,7 @@ export function SettingsSaveStatus({ label }: { label: SettingsLabel }) {
   return (
     <output className="settings-save-hint" data-state={status} aria-live="polite">
       {status === 'saving' ? null : <Icon name="check" size={14} aria-hidden />}
-      {status === 'saving'
-        ? label('保存中…', 'Saving…')
-        : status === 'saved'
-          ? label('已保存', 'Saved')
-          : label('自动保存', 'Saved automatically')}
+      {saveStatusLabel(status, label)}
     </output>
   );
 }

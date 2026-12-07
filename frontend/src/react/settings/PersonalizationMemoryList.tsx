@@ -1,5 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { Button } from '../ui/v3/button';
-import { TrashIcon } from 'lucide-react';
 import { useId } from 'react';
 import type { SettingsLabel, SettingsMemory } from './settings.types';
 
@@ -48,7 +48,7 @@ export function PersonalizationMemoryList({
             title={label('删除记忆', 'Delete memory')}
             onClick={() => onDelete(memory.id)}
           >
-            <TrashIcon size={16} strokeWidth={1.5} aria-hidden />
+            <Icon name="trash" size={16} aria-hidden />
           </Button>
         </div>
       ))}

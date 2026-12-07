@@ -1,7 +1,7 @@
+import { Icon } from '../icons/Icon';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { PreferenceSelect } from './PreferenceSelect';
 import { Button } from '../ui/v3/button';
-import { RefreshCwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { getCurrentUser } from '../legacy/gateway.ts';
 import { confirmClearSettings } from '../../ui/dangerConfirms.ts';
@@ -87,7 +87,7 @@ export function ImageVoiceSettingsSection({
               title={label('同步图片模型', 'Sync image model')}
               onClick={() => void savePreference({ imageModel })}
             >
-              <RefreshCwIcon size={16} strokeWidth={1.5} aria-hidden />
+              <Icon name="refresh" size={16} aria-hidden />
             </Button>
           </div>
         }

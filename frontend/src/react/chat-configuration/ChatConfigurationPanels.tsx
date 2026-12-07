@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Icon } from '../icons/Icon';
-import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
-import { Brain, Check, ChevronLeft, ChevronRight, Eye, Zap } from 'lucide-react';
+import { Icon, type IconProps } from '../icons/Icon';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
 import { Button } from '../ui/v3/button';
@@ -10,7 +8,7 @@ import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
 import { copyText } from '../ui/clipboard';
-import { useCopyFeedback } from '../ui/useCopyFeedback';
+import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 import { getProviderPreset } from '@socrates/contracts';
 import { activeModelLabel, effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
@@ -23,14 +21,14 @@ const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
  * model metadata line without importing a second vocabulary. */
 function modelCapabilityTags(
   provider: ProviderConfig,
-): Array<{ key: string; label: string; icon: typeof Brain }> {
-  const tags: Array<{ key: string; label: string; icon: typeof Brain }> = [];
+): Array<{ key: string; label: string; icon: IconProps['name'] }> {
+  const tags: Array<{ key: string; label: string; icon: IconProps['name'] }> = [];
   const capabilities = provider.capabilities;
   if (capabilities?.supportsEffort) {
     tags.push({
       key: 'effort',
       label: i18n('chatconfig.capability.effort', 'Effort'),
-      icon: Brain,
+      icon: 'brain',
     });
   } else if (capabilities?.isReasoning) {
     tags.push({
@@ -38,11 +36,11 @@ function modelCapabilityTags(
       label: capabilities.supportsInstant
         ? i18n('chatconfig.capability.instant', 'Instant')
         : i18n('chatconfig.capability.reasoning', 'Reasoning'),
-      icon: capabilities.supportsInstant ? Zap : Brain,
+      icon: capabilities.supportsInstant ? 'flash' : 'brain',
     });
   }
   if (provider.vision) {
-    tags.push({ key: 'vision', label: i18n('chatconfig.capability.vision', 'Vision'), icon: Eye });
+    tags.push({ key: 'vision', label: i18n('chatconfig.capability.vision', 'Vision'), icon: 'eye' });
   }
   return tags.slice(0, 2);
 }
@@ -230,10 +228,9 @@ export function ModelPickerPanel({
             <span className="chat-config-model-sub">
               {secondary ? <span className="chat-config-model-meta">{secondary}</span> : null}
               {tags.map((tag) => {
-                const TagIcon = tag.icon;
                 return (
                   <span className="chat-config-model-tag" key={tag.key}>
-                    <TagIcon size={11} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+                    <Icon name={tag.icon} size={11} aria-hidden />
                     {tag.label}
                   </span>
                 );
@@ -244,12 +241,10 @@ export function ModelPickerPanel({
         trailing={
           <span className="chat-config-selection-mark" aria-hidden="true">
             {selected ? (
-              <Check
+              <Icon name="check"
                 size={18}
-                strokeWidth={INTERFACE_ICON_STROKE}
                 aria-hidden
-                className="ui-group-row-check"
-              />
+                className="ui-group-row-check" />
             ) : null}
           </span>
         }
@@ -337,9 +332,9 @@ export function ModelPickerPanel({
             </div>
           )}
           <GroupCard className="chat-config-model-card">
-            <div
-              /* NOSONAR (S6819): rich option rows with roving focus are the
-                 ARIA listbox pattern; a native select control cannot host them. */
+            {/* Rich option rows with roving focus are the ARIA listbox
+                pattern; a native select element cannot host them. */}
+            <div /* NOSONAR (S6819) */
               className="chat-config-model-list"
               role="listbox"
               aria-label={title}
@@ -426,6 +421,17 @@ export function PreferenceLinks({
   );
 }
 
+function copyModelLabel(state: CopyFeedback): string {
+  switch (state) {
+    case 'copied':
+      return i18n('chatconfig.copied', 'Copied');
+    case 'failed':
+      return i18n('chatconfig.copyFailed', 'Copy failed');
+    default:
+      return i18n('chatconfig.copyModelId', 'Copy model ID');
+  }
+}
+
 /** The active model's server-published facts. Values are read-only: the
  * picker is a chooser, not an editor. */
 export function ModelInfoPanel({
@@ -454,7 +460,7 @@ export function ModelInfoPanel({
         aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
         onClick={onBack}
       >
-        <ChevronLeft size={18} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+        <Icon name="chevronLeft" size={18} aria-hidden />
       </Button>
       <div className="chat-config-detail-heading">
         <span>{title}</span>
@@ -500,11 +506,7 @@ export function ModelInfoPanel({
       </div>
       <div className="chat-config-info-actions">
         <Button variant="outline" size="sm" disabled={!provider.model} onClick={() => void copy()}>
-          {state === 'copied'
-            ? i18n('chatconfig.copied', 'Copied')
-            : state === 'failed'
-              ? i18n('chatconfig.copyFailed', 'Copy failed')
-              : i18n('chatconfig.copyModelId', 'Copy model ID')}
+          {copyModelLabel(state)}
         </Button>
       </div>
     </section>
@@ -550,7 +552,7 @@ export function PreferencePanel({
           onClick={onBack}
         >
           {effortLabel(effort)}
-          <ChevronRight size={14} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+          <Icon name="chevronRight" size={14} aria-hidden />
         </Button>
       ) : (
         <>
@@ -561,7 +563,7 @@ export function PreferencePanel({
             aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
             onClick={onBack}
           >
-            <ChevronLeft size={18} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+            <Icon name="chevronLeft" size={18} aria-hidden />
           </Button>
           <div className="chat-config-detail-heading">
             <span>{title}</span>
@@ -637,7 +639,7 @@ export function QuickModelHeader({
           aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
           onClick={onBack}
         >
-          <ChevronLeft size={16} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+          <Icon name="chevronLeft" size={16} aria-hidden />
         </Button>
       ) : null}
       <h2>{i18n('chatconfig.models', 'Models')}</h2>

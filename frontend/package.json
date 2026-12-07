@@ -14,7 +14,7 @@
     "build": "node scripts/build.mjs",
     "audit:entry": "node scripts/entry-graph.mjs",
     "benchmark:simulation": "node scripts/benchmark-simulation.mjs",
-    "lint": "tsc --noEmit && node ../scripts/check-explicit-any.mjs && eslint src && node scripts/check-react-globals.mjs && node scripts/check-react-roots.mjs && node scripts/check-css-debt.mjs && node scripts/check-design-tokens.mjs && node scripts/check-css-dependencies.mjs && node scripts/check-attribute-liveness.mjs && node scripts/check-button-sizes.mjs && node scripts/check-shell-inline-geometry.mjs && node scripts/check-z-index.mjs && node ../scripts/check-empty-catch.mjs && node scripts/check-composer-css.mjs && node scripts/check-surface-ownership.mjs && node scripts/check-surface-ladder.mjs && node scripts/check-focus-ring.mjs && node scripts/check-font-weight.mjs && node scripts/check-cjk-punctuation-fonts.mjs && node scripts/check-mobile-css.mjs && node scripts/check-i18n-locales.mjs && node scripts/check-i18n-callsites.mjs && node scripts/check-e2e-artifacts.mjs && node scripts/check-chat-layering.mjs && node scripts/check-prompt-dashes.mjs && node scripts/check-external-hosts.mjs && node scripts/check-orphans.mjs && node ../scripts/check-import-cycles.mjs && node scripts/check-dual-stack.mjs && node scripts/check-state-ownership.mjs && node scripts/check-button-primitive.mjs && node ../scripts/gen-csp-hashes.mjs && node ../scripts/check-packages-dom.mjs && node --experimental-strip-types --no-warnings ../scripts/gen-ui-tokens.mjs --check && node ../scripts/check-doc-paths.mjs && node ../scripts/check-forwarding-shims.mjs && node scripts/check-shadcn-adoption.mjs && node scripts/check-shadcn-retirement.mjs && node scripts/check-ui-entry.mjs && node scripts/check-retired-architecture.mjs",
+    "lint": "tsc --noEmit && node ../scripts/check-explicit-any.mjs && eslint src && node scripts/check-react-globals.mjs && node scripts/check-react-roots.mjs && node scripts/check-css-debt.mjs && node scripts/check-design-tokens.mjs && node scripts/check-css-dependencies.mjs && node scripts/check-attribute-liveness.mjs && node scripts/check-button-sizes.mjs && node scripts/check-shell-inline-geometry.mjs && node scripts/check-z-index.mjs && node ../scripts/check-empty-catch.mjs && node scripts/check-composer-css.mjs && node scripts/check-surface-ownership.mjs && node scripts/check-surface-ladder.mjs && node scripts/check-focus-ring.mjs && node scripts/check-font-weight.mjs && node scripts/check-cjk-punctuation-fonts.mjs && node scripts/check-mobile-css.mjs && node scripts/check-i18n-locales.mjs && node scripts/check-i18n-callsites.mjs && node scripts/check-e2e-artifacts.mjs && node scripts/check-chat-layering.mjs && node scripts/check-prompt-dashes.mjs && node scripts/check-external-hosts.mjs && node scripts/check-orphans.mjs && node ../scripts/check-import-cycles.mjs && node scripts/check-dual-stack.mjs && node scripts/check-state-ownership.mjs && node scripts/check-button-primitive.mjs && node ../scripts/gen-csp-hashes.mjs && node ../scripts/check-packages-dom.mjs && node --experimental-strip-types --no-warnings ../scripts/gen-ui-tokens.mjs --check && node ../scripts/check-doc-paths.mjs && node ../scripts/check-forwarding-shims.mjs && node scripts/check-shadcn-adoption.mjs && node scripts/check-shadcn-retirement.mjs && node scripts/check-ui-entry.mjs && node scripts/check-icon-provenance.mjs && node scripts/check-retired-architecture.mjs",
     "lint:explicit-any": "node ../scripts/check-explicit-any.mjs",
     "lint:eslint": "eslint src",
     "lint:css-debt": "node scripts/check-css-debt.mjs",
@@ -81,7 +81,8 @@
     "generate:openui": "tsx scripts/generate-openui-prompt.mts",
     "lint:shadcn": "node scripts/check-shadcn-adoption.mjs",
     "test:fast": "node ../scripts/run-affected-tests.mjs",
-    "test:one": "tsx --tsconfig tsconfig.test.json --import ./test/sdk-css-loader.mjs --test"
+    "test:one": "tsx --tsconfig tsconfig.test.json --import ./test/sdk-css-loader.mjs --test",
+    "lint:icons": "node scripts/check-icon-provenance.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -133,7 +134,6 @@
     "fflate": "^0.8.3",
     "fuse.js": "^7.5.0",
     "highlight.js": "^11.12.0",
-    "lucide-react": "^1.83.0",
     "luxon": "3.7.1",
     "mammoth": "^1.13.0",
     "maplibre-gl": "6.20.0",

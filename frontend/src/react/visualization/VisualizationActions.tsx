@@ -1,5 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { useState, type MouseEvent } from 'react';
-import { Download, Expand, RotateCcw, Table2 } from 'lucide-react';
 import { Button } from '../ui/v3/button';
 
 export interface VisualizationActionsProps {
@@ -52,7 +52,7 @@ export function VisualizationActions({
         title={labels.table}
         onClick={toggleTable}
       >
-        <Table2 aria-hidden="true" />
+        <Icon name="table" aria-hidden="true" />
         <span>{labels.table}</span>
       </Button>
       <Button
@@ -65,7 +65,7 @@ export function VisualizationActions({
         title={labels.reset}
         onClick={onReset}
       >
-        <RotateCcw aria-hidden="true" />
+        <Icon name="rotateCcw" aria-hidden="true" />
       </Button>
       <Button
         variant="ghost"
@@ -76,7 +76,7 @@ export function VisualizationActions({
         title={labels.download}
         onClick={onDownload}
       >
-        <Download aria-hidden="true" />
+        <Icon name="download" aria-hidden="true" />
       </Button>
       <Button
         variant="ghost"
@@ -87,7 +87,7 @@ export function VisualizationActions({
         title={labels.fullscreen}
         onClick={onFullscreen}
       >
-        <Expand aria-hidden="true" />
+        <Icon name="expand" aria-hidden="true" />
       </Button>
     </div>
   );

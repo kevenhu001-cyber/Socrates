@@ -1,5 +1,5 @@
+import { Icon } from '../icons/Icon';
 import { useState, useSyncExternalStore } from 'react';
-import { Sparkles } from 'lucide-react';
 import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
 import { getProviderPreset } from '@socrates/contracts';
 import { resolveModelFamily } from './modelFamily';
@@ -15,12 +15,10 @@ function isDarkMode() {
 
 function GenericProviderMark({ size }: { size: number }) {
   return (
-    <Sparkles
+    <Icon name="sparkles"
       size={size}
-      strokeWidth={INTERFACE_ICON_STROKE}
       aria-hidden="true"
-      className="shrink-0"
-    />
+      className="shrink-0" />
   );
 }
 
