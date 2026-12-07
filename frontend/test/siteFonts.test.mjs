@@ -64,3 +64,39 @@ test('font sync refuses a missing family or a third-party asset', () => {
     /local marketing font/,
   );
 });
+
+test('preferred Noto face claims Chinese glyphs but never Latin or code ASCII', () => {
+  const css = ['fonts-cjk.css', 'fonts.css']
+    .map((file) =>
+      readFileSync(new URL(`../src/styles/foundations/${file}`, import.meta.url), 'utf8'),
+    )
+    .join('\n');
+  const faces = [...css.matchAll(/@font-face\s*\{[^}]+\}/g)]
+    .map(([face]) => face)
+    .filter((face) => /font-family:\s*'Noto Sans SC';/.test(face));
+  const intervals = faces.flatMap((face) =>
+    face
+      .match(/unicode-range:\s*([^;]+);/)[1]
+      .split(',')
+      .map((part) => {
+        const [, start, end] = part.trim().match(/^U\+([0-9a-f]+)(?:-([0-9a-f]+))?$/i);
+        return [parseInt(start, 16), parseInt(end ?? start, 16)];
+      }),
+  );
+  for (const code of [0x4e2d, 0x6587, 0x4f60, 0x597d, 0xff0c, 0x3002]) {
+    assert.ok(
+      intervals.some(([lo, hi]) => lo <= code && code <= hi),
+      `U+${code.toString(16)}`,
+    );
+  }
+  assert.ok(
+    intervals.every(([lo]) => lo >= 0x2e80),
+    'no Latin or ASCII in the priority family',
+  );
+  const tokens = readFileSync(
+    new URL('../src/styles/foundations/tokens.generated.css', import.meta.url),
+    'utf8',
+  );
+  assert.match(tokens, /--ui-font-ui: "Noto Sans SC", ui-sans-serif/);
+  assert.match(tokens, /--ui-font-ui-mono: "Noto Sans SC", ui-monospace/);
+});

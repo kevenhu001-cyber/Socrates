@@ -1,12 +1,13 @@
 import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
-import { ProviderMark } from '../providers/ProviderMark';
+import { ModelMark } from '../providers/ProviderMark';
 import { effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
 import type { ProviderConfig } from '../../config/providerConfig.types';
@@ -150,8 +151,9 @@ export function ModelPickerPanel({
                 className="chat-config-model-row"
                 selected={selected}
                 leading={
-                  <ProviderMark
-                    providerId={provider.providerId}
+                  <ModelMark
+                    model={provider.model}
+                    label={provider.label}
                     size={20}
                     isBuiltIn={provider.isBuiltIn}
                   />
@@ -161,7 +163,12 @@ export function ModelPickerPanel({
                 trailing={
                   <span className="chat-config-selection-mark" aria-hidden="true">
                     {selected ? (
-                      <Icon name="check" size={18} className="ui-group-row-check" />
+                      <Check
+                        size={18}
+                        strokeWidth={1.25}
+                        aria-hidden
+                        className="ui-group-row-check"
+                      />
                     ) : null}
                   </span>
                 }
@@ -259,7 +266,7 @@ export function PreferencePanel({
           onClick={onBack}
         >
           {effortLabel(effort)}
-          <Icon name="chevronRight" size={14} />
+          <ChevronRight size={14} strokeWidth={1.25} aria-hidden />
         </Button>
       ) : (
         <>
@@ -270,7 +277,7 @@ export function PreferencePanel({
             aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
             onClick={onBack}
           >
-            <Icon name="chevronRight" size={18} />
+            <ChevronLeft size={18} strokeWidth={1.25} aria-hidden />
           </Button>
           <div className="chat-config-detail-heading">
             <span>{title}</span>
@@ -291,7 +298,7 @@ export function PreferencePanel({
             value={index}
             style={
               {
-                '--chat-config-slider-progress': `${(index / (options.length - 1)) * 100}%`,
+                '--chat-config-slider-progress': `calc(${(index / (options.length - 1)) * 100}% + ${0.5 - index / (options.length - 1)} * var(--chat-config-thumb-size))`,
               } as CSSProperties
             }
             aria-label={title}
@@ -333,7 +340,7 @@ export function QuickModelHeader({
           aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
           onClick={onBack}
         >
-          <Icon name="chevronLeft" size={16} />
+          <ChevronLeft size={16} strokeWidth={1.25} aria-hidden />
         </Button>
       ) : null}
       <h2>{i18n('chatconfig.models', 'Models')}</h2>

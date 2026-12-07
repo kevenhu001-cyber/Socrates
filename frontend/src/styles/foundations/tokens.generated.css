@@ -7,8 +7,8 @@
  */
 
 :root {
-  --ui-font-ui: ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC Web", "PingFang SC", "Noto Sans SC", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
-  --ui-font-ui-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace;
+  --ui-font-ui: "Noto Sans SC", ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+  --ui-font-ui-mono: "Noto Sans SC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", monospace;
   --ui-foundation-space-xxs: 4px;
   --ui-foundation-space-xs: 8px;
   --ui-foundation-space-sm: 12px;

@@ -67,8 +67,8 @@ test('capture composer and tool UI at desktop and mobile breakpoints', async ({ 
   /* The empty desktop composer has a single voice action. Model and
      reasoning stay one click away in the existing top-bar configuration
      trigger rather than occupying a permanent composer slot. */
-  await expect(chatComposer.locator('[data-composer-control=effort]')).toBeHidden();
-  await expect(page.locator('#topModelSwitcher')).toBeVisible();
+  await expect(chatComposer.locator('[data-composer-control=effort]')).toBeVisible();
+  await expect(page.locator('#topModelSwitcher')).toBeHidden();
   const desktopControlBoxes = await page.evaluate(() => {
     const box = (selector) => {
       const element = document.querySelector(selector);
@@ -86,7 +86,7 @@ test('capture composer and tool UI at desktop and mobile breakpoints', async ({ 
       send: box('#composerPrimaryBtn'),
     };
   });
-  expect(desktopControlBoxes.effort).toBeNull();
+  expect(desktopControlBoxes.effort).not.toBeNull();
   expect(desktopControlBoxes.mic).toBeNull();
   expect(desktopControlBoxes.attach?.right ?? 0).toBeLessThanOrEqual(
     (desktopControlBoxes.editor?.left ?? 0) + 1,

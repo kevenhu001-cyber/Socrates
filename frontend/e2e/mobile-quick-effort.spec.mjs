@@ -130,20 +130,22 @@ test('phone does not offer a fake slider for a model that ignores effort', async
   await expect(pop.getByRole('button', { name: /Reasoning effort/ })).toHaveCount(0);
 });
 
-test('desktop model header and composer effort shortcut have distinct entry points', async ({
-  page,
-}) => {
+test('desktop composer is the only model and effort entry point', async ({ page }) => {
   await home(page, { width: 1440, height: 900 });
-  await page.locator('#topModelSwitcher').click();
+  await expect(page.locator('#topModelSwitcher')).toBeHidden();
+  await page.locator('#effortTrigger').click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop.getByRole('option', { name: /Reasoning model/ })).toBeVisible();
   await expect(pop.getByRole('slider')).toHaveCount(0);
   await page.keyboard.press('Escape');
   const effort = page.locator('#effortTrigger');
-  await expect(effort).toHaveText('Thinking: Medium');
+  await expect(effort).toContainText('Reasoning model');
+  await expect(effort).toContainText('Medium');
   await effort.focus();
   await effort.press('Enter');
+  await pop.getByRole('button', { name: /Reasoning effort/ }).click();
   await expect(pop.getByRole('slider', { name: 'Reasoning effort' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(effort).toBeFocused();
 });
@@ -165,8 +167,8 @@ test('idle quick panel meets its chip and uses the licensed interface glyphs', a
     'openai-apps-sdk',
   );
   await expect(pop.getByRole('button', { name: 'Medium · Models' }).locator('svg')).toHaveAttribute(
-    'data-icon-source',
-    'openai-apps-sdk',
+    'stroke-width',
+    '1.25',
   );
   await expect
     .poll(async () => {

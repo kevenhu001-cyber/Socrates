@@ -188,15 +188,17 @@ test('desktop configuration reuses the same content in an anchored popover', asy
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 
-  const trigger = page.locator('#topModelSwitcher');
+  const trigger = page.locator('#effortTrigger');
   await trigger.click();
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const geometry = await pop.boundingBox();
   expect(geometry?.width).toBeLessThanOrEqual(344);
-  /* Desktop configuration is anchored below the top-bar model switcher. */
+  /* Desktop configuration clears the composer on either side. */
   const triggerBox = await trigger.boundingBox();
-  expect(geometry?.y ?? 0).toBeGreaterThanOrEqual((triggerBox?.y ?? 0) + (triggerBox?.height ?? 0));
+  expect(
+    geometry.y + geometry.height <= triggerBox.y || geometry.y >= triggerBox.y + triggerBox.height,
+  ).toBe(true);
 
   await pop.getByRole('radiogroup', { name: '速度' }).getByRole('radio', { name: '快速' }).click();
   await expect

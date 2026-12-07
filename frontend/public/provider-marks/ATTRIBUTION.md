@@ -21,3 +21,5 @@ does not license third-party trademarks.
 
 The SVGs are local, static, and non-interactive. They need no external
 fonts, code, or requests.
+
+Model-only marks (Claude, Gemma, Meta, Doubao, Cohere, Perplexity, Hunyuan, StepFun and Yi) use the pinned Lobe Icons dependency; original geometry retained, currentColor resolved per theme.

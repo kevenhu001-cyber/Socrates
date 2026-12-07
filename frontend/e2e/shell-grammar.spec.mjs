@@ -58,7 +58,7 @@ test('desktop shell shares one row, icon and control ladder', async ({ page }) =
     const svg = document.querySelector('#navLibrary [data-part="nav-glyph"] svg');
     return svg ? getComputedStyle(svg).strokeWidth : null;
   });
-  expect(glyphStroke).toBe('1.5px');
+  expect(glyphStroke).toBe('1.25px');
 
   const footer = await page.evaluate(() =>
     [...document.querySelectorAll('#sidebarFooterActions > button')].map((el) => {
@@ -72,7 +72,7 @@ test('desktop shell shares one row, icon and control ladder', async ({ page }) =
     expect(button.h).toBe(32);
   }
 
-  const model = await page.locator('#topModelSwitcher').boundingBox();
+  const model = await page.locator('#effortTrigger').boundingBox();
   expect(model?.height).toBe(36);
   const mode = await page.locator('#topModeSwitch').boundingBox();
   expect(mode?.height).toBe(32);

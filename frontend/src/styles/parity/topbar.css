@@ -236,13 +236,13 @@ html[data-main-view$='Panel'] .app-shell .mobile-newchat-btn {
 /* RN-7 — one line weight for every outline glyph on this surface. The
    icons come from several sources (viewBox 16/20/24, stroke 1.6–2.2), so the
    width is set in screen pixels with a non-scaling stroke: every glyph draws
-   the same 1.5px line whatever its viewBox or rendered size. */
+   the same 1.25px line whatever its viewBox or rendered size. */
 .app-shell
   #topBar
   svg[stroke='currentColor']
   :is(path, line, polyline, polygon, rect, circle, ellipse) {
   vector-effect: non-scaling-stroke;
-  stroke-width: 1.5px;
+  stroke-width: var(--ui-icon-stroke);
 }
 
 /* Shared header control paint and phone interaction states. */

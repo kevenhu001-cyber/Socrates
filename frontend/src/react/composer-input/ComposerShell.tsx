@@ -251,17 +251,21 @@ function useComposerEffortControl(landing: boolean, phone: boolean) {
   const caption = i18n('chatconfig.effort', 'Reasoning effort');
   const configuration = useChatConfigurationSnapshot();
   const status = active && active.capabilities?.supportsEffort !== false ? effortLabel(effort) : '';
-  const openEffortFirst = landing && Boolean(status);
+  const openEffortFirst = phone && landing && Boolean(status);
   const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
   const chipValue = i18n('chatconfig.effortChipValue', '{level}').replace('{level}', status);
   const openChipLabel = i18n('chatconfig.effortChipOpen', 'Thinking');
-  // The header already names the desktop model. Label the lower shortcut by
-  // what it changes; a bare translated level (e.g. “Medium”) needs context.
-  const shortcut = !phone && chipValue === status ? `${openChipLabel}: ${status}` : chipValue;
+  const shortcut = chipValue;
   return {
     visible: true,
     caption: '',
-    value: openEffortFirst ? (expanded ? openChipLabel : shortcut) : model,
+    value: openEffortFirst
+      ? expanded
+        ? openChipLabel
+        : shortcut
+      : !phone && status
+        ? `${model} · ${status}`
+        : model,
     quick: openEffortFirst,
     level: effort,
     accessibilityLabel: status

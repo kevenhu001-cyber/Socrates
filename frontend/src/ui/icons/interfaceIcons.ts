@@ -5,7 +5,7 @@ import { renderFilledGlyph, shapeMarkup, type IconShape } from './iconShape';
 
 export { isOpenAIGlyph } from './openaiGlyphs.generated';
 export type { IconShape, ShapeTag } from './iconShape';
-export const INTERFACE_ICON_STROKE = 1.5;
+export const INTERFACE_ICON_STROKE = 1.25;
 
 const path = (d: string, attrs: Record<string, string | number> = {}): IconShape => [
   'path',

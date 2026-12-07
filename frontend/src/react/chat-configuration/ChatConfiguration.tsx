@@ -137,8 +137,7 @@ function ConfigurationPopover({
       const triggerRect = trigger?.getClientRects().length
         ? restingRect(trigger)
         : snapshot.anchorRect;
-      const composerRect =
-        viewport.mobile && composer?.getClientRects().length ? restingRect(composer) : null;
+      const composerRect = composer?.getClientRects().length ? restingRect(composer) : null;
       // At rest, float immediately above the quick chip. Clear the entire
       // composer while editing or if the soft keyboard compresses the view.
       const imeLikely =

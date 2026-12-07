@@ -60,3 +60,33 @@ test('every provider preset ships self-contained light and dark vector marks', a
     dom.window.close();
   }
 });
+
+test('model identity is selected from the actual model name, independent of API provider', async () => {
+  const { resolveModelFamily } = await import('../src/react/providers/modelFamily.ts');
+  const fixtures = [
+    ['openrouter/deepseek/deepseek-v4', 'OpenRouter', 'deepseek'],
+    ['anthropic/claude-sonnet', 'Custom alias', 'claude'],
+    ['openai/gpt-6.2-sol', 'Socrates', 'openai'],
+    ['google/gemma-3', 'Gemini gateway', 'gemma'],
+    ['google/gemini-3-pro', '', 'gemini'],
+    ['z-ai/glm-5.3', '', 'zai'],
+    ['moonshotai/kimi-k3', '', 'kimi'],
+    ['qwen/qwen3', '', 'qwen'],
+    ['x-ai/grok-4', '', 'xai'],
+    ['meta-llama/llama-4', '', 'meta'],
+    ['mistralai/devstral', '', 'mistral'],
+    ['unknown/model-123', 'Claude custom', 'claude'],
+    ['unknown/model-123', 'Custom model', null],
+  ];
+  for (const [model, label, expected] of fixtures) {
+    assert.equal(resolveModelFamily(model, label), expected, model);
+    if (expected)
+      for (const suffix of ['', '-dark']) {
+        const raw = await readFile(
+          new URL(`../public/provider-marks/${expected}${suffix}.svg`, import.meta.url),
+          'utf8',
+        );
+        assert.match(raw, /<svg\b/);
+      }
+  }
+});

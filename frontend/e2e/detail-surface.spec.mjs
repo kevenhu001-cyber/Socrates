@@ -54,7 +54,7 @@ test('navigation clears detail and workspace hides chat-specific chrome', async 
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   await page.screenshot({ path: 'test-results/detail-surface-workspace.png' });
   await page.locator('#navNew').click();
-  await expect(page.locator('#topModelSwitcher')).toBeVisible();
+  await expect(page.locator('#effortTrigger')).toBeVisible();
 });
 
 test('mobile detail fills one viewport and traps focus until dismissed', async ({ page }) => {

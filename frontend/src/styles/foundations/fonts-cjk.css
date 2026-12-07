@@ -1,5 +1,5 @@
 /* Generated from site/fonts.css by npm run sync:site-fonts.
- * Keep the marketing site glyphs, weights and unicode ranges identical.
+ * Keep the marketing site glyphs, weights and unicode ranges identical; isolate Latin in its own family.
  * The browser downloads only the subsets needed by the visible text. */
 
 @font-face {
@@ -105,7 +105,7 @@
 }
 
 @font-face {
-  font-family: 'Noto Sans SC';
+  font-family: 'Noto Sans SC Symbols';
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;

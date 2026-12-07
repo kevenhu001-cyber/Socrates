@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Sparkles } from 'lucide-react';
 import { getProviderPreset } from '@socrates/contracts';
+import { resolveModelFamily } from './modelFamily';
 import { DISPLAY_PREFS_CHANGE_EVENT } from '../../displayPrefs';
 
 function subscribeTheme(listener: () => void) {
@@ -12,7 +13,7 @@ function isDarkMode() {
 }
 
 function GenericProviderMark({ size }: { size: number }) {
-  return <Sparkles size={size} aria-hidden="true" className="shrink-0" />;
+  return <Sparkles size={size} strokeWidth={1.25} aria-hidden="true" className="shrink-0" />;
 }
 
 /** Beagle is a first-party model, not an unknown provider. Give it a stable
@@ -25,7 +26,7 @@ function BeagleProviderMark({ size }: { size: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.25"
       strokeLinecap="round"
       strokeLinejoin="round"
       className="shrink-0"
@@ -77,4 +78,24 @@ export function ProviderMark({
   const src = `/provider-marks/${brand}${dark ? '-dark' : ''}.svg`;
   // A different provider or theme gets a fresh chance if an asset failed.
   return <ProviderImage key={src} id={preset.id} size={size} src={src} />;
+}
+
+/** The model picker uses model identity; provider settings retain endpoint marks. */
+export function ModelMark({
+  model,
+  label,
+  size = 18,
+  isBuiltIn = false,
+}: {
+  model?: string | null;
+  label?: string | null;
+  size?: number;
+  isBuiltIn?: boolean;
+}) {
+  const dark = useSyncExternalStore(subscribeTheme, isDarkMode, () => false);
+  if (isBuiltIn) return <BeagleProviderMark size={size} />;
+  const family = resolveModelFamily(model, label);
+  if (!family) return <GenericProviderMark size={size} />;
+  const src = `/provider-marks/${family}${dark ? '-dark' : ''}.svg`;
+  return <ProviderImage key={src} id={family} size={size} src={src} />;
 }

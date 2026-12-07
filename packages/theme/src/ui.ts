@@ -142,14 +142,14 @@ export const uiColorsCssVars: UiColors = Object.freeze(
  * Font stacks — ChatGPT's own system stack (chatgpt.com computed
  * `font-family`, Dembrandt 2026-12-07: `-apple-system-body, ui-sans-serif,
  * -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji",
- * Arial, sans-serif`). No web font is downloaded for Latin text; CJK falls
- * through to the deployable PingFang SC face, then local PingFang and the
- * bundled Noto Sans SC, so Chinese keeps one consistent face on every OS.
+ * Arial, sans-serif`). No web font is downloaded for Latin UI text; CJK
+ * uses bundled Noto Sans SC first, with CJK-only unicode ranges; PingFang
+ * and YaHei remain fallbacks. Latin glyphs still use the system UI stack.
  * Code uses ChatGPT's `ui-monospace` stack.
  */
 export const uiFont = {
-  sans: 'ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC Web", "PingFang SC", "Noto Sans SC", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
-  mono: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC Web", "PingFang SC", "Noto Sans SC", monospace',
+  sans: '"Noto Sans SC", ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol"',
+  mono: '"Noto Sans SC", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", monospace',
 } as const;
 
 export interface UiTypeStep {

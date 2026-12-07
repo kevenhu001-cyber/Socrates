@@ -1,7 +1,7 @@
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { Icon } from '../icons/Icon';
-import { ProviderMark } from '../providers/ProviderMark';
+import { ModelMark, ProviderMark } from '../providers/ProviderMark';
 import { GroupRow } from '../ui/page/GroupRow';
 import { useProviderListState } from './useProviderListState';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
@@ -58,8 +58,9 @@ export function ModelsSettingsPane({
             className="settings-model-summary"
             leading={
               <span className="settings-model-mark">
-                <ProviderMark
-                  providerId={active.providerId}
+                <ModelMark
+                  model={active.model}
+                  label={active.label}
                   size={20}
                   isBuiltIn={active.isBuiltIn}
                 />

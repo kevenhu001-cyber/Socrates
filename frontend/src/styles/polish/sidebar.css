@@ -204,7 +204,7 @@
 /* One stroke inside the drawer and its menus. Legacy `Icon` carries a 1.75
    presentation attribute; the transcript keeps that weight, the chrome does
    not. CSS beats the attribute without touching the icon registry. */
-.app-shell .sidebar svg,
-.app-shell .anchored-menu svg {
+.app-shell .sidebar svg[stroke='currentColor'],
+.app-shell .anchored-menu svg[stroke='currentColor'] {
   stroke-width: var(--ui-icon-stroke);
 }

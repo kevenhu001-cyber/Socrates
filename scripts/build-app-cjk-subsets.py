@@ -113,8 +113,20 @@ def subset(source: str, cps: list[int], out: str) -> int:
     return os.path.getsize(out)
 
 
-def format_unicode_range(path: str, exclude: set[int]) -> tuple[str, set[int]]:
-    cps = sorted(font_cmap(path) - exclude)
+CJK_RANGES = (
+    (0x2E80, 0x303F), (0x3040, 0x30FF), (0x3100, 0x312F),
+    (0x31A0, 0x31BF), (0x31C0, 0x31EF), (0x3200, 0x33FF),
+    (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF),
+    (0xFE10, 0xFE6F), (0xFF00, 0xFFEF), (0x20000, 0x323AF),
+)
+
+
+def is_cjk(cp: int) -> bool:
+    return any(lo <= cp <= hi for lo, hi in CJK_RANGES)
+
+
+def format_unicode_range(points: set[int]) -> str:
+    cps = sorted(points)
     runs = []
     for cp in cps:
         if runs and cp == runs[-1][1] + 1:
@@ -132,7 +144,7 @@ def format_unicode_range(path: str, exclude: set[int]) -> tuple[str, set[int]]:
             current = candidate
     if current:
         lines.append(current)
-    return "\n    ".join(lines), set(cps)
+    return "\n    ".join(lines)
 
 
 def main():
@@ -198,19 +210,26 @@ def main():
             continue
         out_path = os.path.join(APP_FONTS_DIR, filename)
         size = subset(args.source, unique_cps, out_path)
-        ur_css, used_cps = format_unicode_range(out_path, claimed)
+        used_cps = font_cmap(out_path) - claimed
         claimed |= used_cps
         print(f"{filename}: {len(unique_cps)} chars -> {size / 1024:.1f} KB")
-        blocks.append(
-            f"@font-face {{\n"
-            f"  font-family: 'Noto Sans SC';\n"
-            f"  font-style: normal;\n"
-            f"  font-weight: 100 900;\n"
-            f"  font-display: swap;\n"
-            f"  src: url('../../assets/fonts/{filename}') format('woff2');\n"
-            f"  unicode-range: {ur_css};\n"
-            f"}}"
-        )
+        for family, points in (
+            ("Noto Sans SC", {cp for cp in used_cps if is_cjk(cp)}),
+            ("Noto Sans SC Symbols", {cp for cp in used_cps if not is_cjk(cp)}),
+        ):
+            if not points:
+                continue
+            ur_css = format_unicode_range(points)
+            blocks.append(
+                f"@font-face {{\n"
+                f"  font-family: '{family}';\n"
+                f"  font-style: normal;\n"
+                f"  font-weight: 100 900;\n"
+                f"  font-display: swap;\n"
+                f"  src: url('../../assets/fonts/{filename}') format('woff2');\n"
+                f"  unicode-range: {ur_css};\n"
+                f"}}"
+            )
 
     with open(APP_FONTS_CSS, encoding="utf-8") as handle:
         css = handle.read()

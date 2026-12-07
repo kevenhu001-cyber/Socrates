@@ -283,7 +283,7 @@ body .composer-tools-menu {
   white-space: nowrap;
 }
 
-.chat-config-pop .chat-config-action-row .ui-group-row-leading {
+.chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) .ui-group-row-leading {
   display: grid;
   place-items: center;
   flex: none;
@@ -344,11 +344,12 @@ body .composer-tools-menu {
 }
 
 .chat-config-back svg {
-  transform: rotate(180deg);
+  display: block;
 }
 
 .chat-config-detail-heading {
   grid-column: 2;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -371,7 +372,12 @@ body .composer-tools-menu {
 }
 
 .chat-config-slider {
+  --chat-config-track-height: var(--ui-space-xs);
+  --chat-config-thumb-size: var(--ui-space-lg);
   display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  box-shadow: none;
   width: 100%;
   height: var(--ui-control-touch);
   margin: 0;
@@ -469,6 +475,7 @@ body .composer-tools-menu {
   }
 
   .chat-config-pop .chat-config-effort-model-link {
+    grid-column: 1 / -1;
     justify-self: center;
     justify-content: center;
     gap: var(--ui-space-xs);
@@ -480,11 +487,6 @@ body .composer-tools-menu {
 
   .chat-config-effort-model-link svg {
     color: var(--ui-text-secondary);
-  }
-
-  .chat-config-pop[data-effort-quick='true'] .chat-config-slider {
-    --chat-config-track-height: var(--ui-space-xl);
-    --chat-config-thumb-size: calc(var(--ui-space-xl) + var(--ui-space-xs));
   }
 
   .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {

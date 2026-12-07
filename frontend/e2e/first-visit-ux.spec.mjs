@@ -19,7 +19,7 @@ test('sign-in centers the form with consent above it on desktop and phones', asy
   await expect(card.getByRole('heading', { name: 'Sign in to Socrates' })).toBeVisible();
   await expect(card.locator('#authSigninEmail')).toHaveCSS(
     'font-family',
-    /^ui-sans-serif,.*['"]Noto Sans SC['"]/,
+    /^["']?Noto Sans SC["']?,\s*ui-sans-serif,/,
   );
   await expect(gate).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await expect(gate).toHaveCSS('background-image', 'none');

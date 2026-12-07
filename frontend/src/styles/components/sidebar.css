@@ -375,6 +375,6 @@
 
 /* The More popover is portaled outside #sidebar; normalise its legacy glyph
    stroke with the same chrome weight as the drawer. */
-.sidebar-more-popover svg {
+.sidebar-more-popover svg[stroke='currentColor'] {
   stroke-width: var(--ui-icon-stroke);
 }

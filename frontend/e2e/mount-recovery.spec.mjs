@@ -60,7 +60,7 @@ for (const fixture of [
     const retryButton = notice.getByRole('button', { name: fixture.retry, exact: true });
     await expect(retryButton).toHaveAttribute('type', 'button');
     await expect(page.locator('#sidebarNav')).toBeAttached();
-    const topBarControl = fixture.lang === 'zh' ? '#sidebarOpenBtn' : '#topModelSwitcher';
+    const topBarControl = fixture.lang === 'zh' ? '#sidebarOpenBtn' : '#topModeChat';
     await expect(page.locator(topBarControl)).toBeVisible();
     expect(failures).toBeGreaterThan(0);
     await retryButton.focus();
@@ -199,7 +199,7 @@ test('a failed top bar dependency recovers before mounting its controls', async 
   });
   await page.goto('/');
   await waitForAppShell(page);
-  await expect(page.locator('#topBar #topModelSwitcher')).toBeVisible();
+  await expect(page.locator('#topBar #topModeChat')).toBeVisible();
   await expect(page.locator('[data-mount-recovery="top-bar"]')).toHaveCount(0);
   expect(checks.length).toBeGreaterThan(1);
   await expectNoGlobalError(page);

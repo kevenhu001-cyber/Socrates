@@ -85,7 +85,7 @@ test('narrow home keeps its switches within view and desktop restores the model 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
   await page.setViewportSize({ width: 1200, height: 850 });
-  await expect(page.locator('#topModelSwitcher')).toBeVisible();
+  await expect(page.locator('#effortTrigger')).toBeVisible();
   await expect(page.locator('#topModeSwitch')).toBeVisible();
 });
 

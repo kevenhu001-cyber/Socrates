@@ -21,7 +21,7 @@ export const FONT_FAMILY = {
   bold: 'Inter_700Bold',
 } as const;
 
-/** CJK face — Noto Sans SC, second entry of the SPA's `--font-sans`. */
+/** CJK face — Noto Sans SC, preferred CJK entry of the SPA's `--font-sans`. */
 export const CJK_FONT_FAMILY = {
   regular: 'NotoSansSC_400Regular',
   medium: 'NotoSansSC_500Medium',
@@ -33,7 +33,7 @@ export type FontWeight = keyof typeof FONT_FAMILY;
 
 /** The web adapter registers the bundled faces with their real weights. */
 export const WEB_FONT_FAMILY =
-  '"Inter", "PingFang SC Web", "PingFang SC", "Noto Sans SC", sans-serif';
+  '"Noto Sans SC", "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans SC Symbols", sans-serif';
 const WEB_FONT_WEIGHT: Readonly<Record<FontWeight, '400' | '500' | '600' | '700'>> = {
   regular: '400',
   medium: '500',

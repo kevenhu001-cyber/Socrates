@@ -7,7 +7,7 @@
  * hands in the renderer through `UiThemeProvider`. The web shell draws an
  * inline `<svg>`; a native client can draw the same data with
  * react-native-svg. Every glyph is rendered with ONE line weight
- * (`UI_ICON_STROKE`, a non-scaling 1.5px on the web), so icons from
+ * (`UI_ICON_STROKE`, a non-scaling 1.25px on the web), so icons from
  * different sources never mix 1.6 / 1.75 / 2 / 2.2 strokes again.
  *
  * Shape tuples: p=path, c=circle(cx,cy,r), r=rect(x,y,w,h,rx), l=line.
@@ -22,7 +22,7 @@ export type UiGlyphShape =
   | readonly ['r', number, number, number, number, number]
   | readonly ['l', number, number, number, number];
 
-export const UI_ICON_STROKE = 1.5;
+export const UI_ICON_STROKE = 1.25;
 
 export const UI_GLYPHS = {
   plus: [['p', 'M12 5v14M5 12h14']],

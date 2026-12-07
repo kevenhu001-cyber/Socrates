@@ -29,7 +29,7 @@ test('desktop model picker and composer tools preserve their controls and return
   });
   await page.goto('/');
   await waitForAppShell(page);
-  const trigger = page.locator('#topModelSwitcher');
+  const trigger = page.locator('#effortTrigger');
   await expect(trigger).toBeVisible();
   await trigger.click();
   const menu = page.locator('.chat-config-pop');

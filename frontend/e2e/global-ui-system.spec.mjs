@@ -87,15 +87,15 @@ test('a long model name does not overlap mode controls when the sidebar narrows 
   page,
 }) => {
   await openApp(page, 'light', 1010);
-  await page.locator('#topModelSwitcher [data-part="model-name"]').evaluate((node) => {
+  await page.locator('#effortTrigger [data-effort-value]').evaluate((node) => {
     node.textContent = 'A model with a deliberately long name for comparison';
   });
   for (const width of [1010, 820]) {
     await page.setViewportSize({ width, height: 900 });
-    const model = page.locator('#topModelSwitcher');
+    const model = page.locator('#effortTrigger');
     const modes = page.locator('#topModeSwitch');
     const [left, right] = await Promise.all([model.boundingBox(), modes.boundingBox()]);
-    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+    expect(left.y).toBeGreaterThan(right.y + right.height);
     const bar = await page.locator('.top-bar').boundingBox();
     expect(Math.abs(right.x + right.width / 2 - (bar.x + bar.width / 2))).toBeLessThanOrEqual(1);
     await model.click();

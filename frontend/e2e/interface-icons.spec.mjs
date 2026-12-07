@@ -30,7 +30,7 @@ async function expectNavIconAlignment(page, size = 20) {
     expect(Math.abs(x - geometry[0].x)).toBeLessThan(0.5);
     expect(Math.abs(offsetY)).toBeLessThan(0.5);
   }
-  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 20 20');
+  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 24 24');
 }
 
 async function expectCenteredIcon(icon, size) {
@@ -65,9 +65,13 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     /* RN 侧栏：每行的图标放在 data-part="nav-glyph" 槽里。 */
     const icon = page.locator(`#${id} [data-part="nav-glyph"] svg`);
     await expect(icon, id).toBeVisible();
-    await expect(icon, id).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
-    await expect(icon, id).toHaveAttribute('fill', 'currentColor');
-    await expect(icon, id).toHaveAttribute('stroke', 'none');
+    const filled = id === 'navMore';
+    await expect(icon, id).toHaveAttribute(
+      'data-icon-source',
+      filled ? 'openai-apps-sdk' : 'socrates-outline',
+    );
+    await expect(icon, id).toHaveAttribute('fill', filled ? 'currentColor' : 'none');
+    await expect(icon, id).toHaveAttribute('stroke', filled ? 'none' : 'currentColor');
     expect(
       await icon.locator('path, circle, rect, line, polyline, polygon').count(),
       id,
@@ -140,8 +144,11 @@ for (const theme of ['light', 'dark']) {
     else expect(r + g + b).toBeGreaterThan(3 * 192);
     for (const id of phoneNav) {
       const glyph = page.locator(`#${id} [data-part="nav-glyph"] svg`);
-      await expect(glyph).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
-      await expect(glyph).toHaveAttribute('stroke', 'none');
+      await expect(glyph).toHaveAttribute(
+        'data-icon-source',
+        id === 'navMore' ? 'openai-apps-sdk' : 'socrates-outline',
+      );
+      await expect(glyph).toHaveAttribute('stroke', id === 'navMore' ? 'none' : 'currentColor');
     }
     await expectNavIconAlignment(page, 22);
     await expectCenteredIcon(page.locator('#sidebarSearchBtn svg'), 20);
@@ -156,7 +163,7 @@ for (const theme of ['light', 'dark']) {
             const box = svg.getBBox();
             const viewBox = svg.viewBox.baseVal;
             return {
-              official: svg.getAttribute('data-icon-source') === 'openai-apps-sdk',
+              source: svg.getAttribute('data-icon-source'),
               fill: style.fill,
               color: style.stroke,
               decorative: svg.getAttribute('aria-hidden'),
@@ -171,9 +178,9 @@ for (const theme of ['light', 'dark']) {
       );
     expect(icons.length).toBeGreaterThanOrEqual(5);
     for (const icon of icons) {
-      expect(icon.official).toBe(true);
-      expect(icon.color).toBe('none');
-      expect(icon.fill).toBe(ink);
+      expect(['socrates-outline', 'openai-apps-sdk']).toContain(icon.source);
+      expect(icon.color).toBe(icon.source === 'socrates-outline' ? ink : 'none');
+      expect(icon.fill).toBe(icon.source === 'socrates-outline' ? 'none' : ink);
       expect(icon.decorative).toBe('true');
       expect(icon.focusable).toBe('false');
       expect(icon.fits).toBe(true);

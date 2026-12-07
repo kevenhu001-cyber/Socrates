@@ -253,7 +253,7 @@ export function SidebarIconAction({
         },
       ])}
     >
-      <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.5} />
+      <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.25} />
     </button>
   );
 }
@@ -418,7 +418,7 @@ export function SidebarNavRow({
       ])}
     >
       <div aria-hidden style={domStyle([styles.glyph])} {...dataAttributes({ part: 'nav-glyph' })}>
-        <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.5} />
+        <UiIcon name={icon} size={20} color={colors.ink} strokeWidth={1.25} />
       </div>
       <div style={domStyle([styles.labelWrap])} {...dataAttributes({ part: 'nav-label' })}>
         <UiText
