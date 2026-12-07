@@ -1,74 +1,156 @@
 # Socrates Web 设计系统
 
-Socrates 是帮助学生理解、推导和验证问题的工作台。它应该像一本摊开的笔记本：正文是最安静、最清楚的一层；只有需要操作、选择或留意时，界面才变得醒目。以下尺寸均为 CSS px，指默认字体缩放下的 **Socrates** 规则，不是 ChatGPT 内部规范。
+Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师。**界面原则只有一条：与 ChatGPT 的 UI 高度对齐。** 颜色、字体、间距、圆角、阴影、动效、组件形状与状态都从 ChatGPT 的实测值推导；Socrates 只在名称、标志、文案（把 “ChatGPT” 换成 “Socrates”）和 ChatGPT 没有的功能（导师模式、测验、知识图谱、可视化卡片……）上保留自己，而这些功能也用 ChatGPT 的视觉语言来画。
 
-## 1. 品牌与设计原则
+以下尺寸均为 CSS px，默认字体缩放。每个 Token 都记录了它的 ChatGPT 来源值；改值之前先找到新的来源。
 
-1. **先读，再操作。** 解释、公式、代码、来源图片留在正文；工具执行和思考摘要默认在原位折叠。信息层级靠字号、字重和留白，不靠给每一段加卡片。
-2. **一处只设一个主要动作。** 输入框里是发送或停止；表单里是提交；资料库里是新建。下载、过滤、关闭等默认不画外框；同一行并列时，先保证各自的实际命中区。
-3. **颜色有含义。** 用墨色与纸面做底，保留 Socrates 的书签标志。现有青绿色品牌角色用于身份等小面积辨识；作答用产品动作色；成功、等待与错误应同时有形状或文字，不能只靠颜色。
-4. **界面不抢走读者的位置。** 菜单从触发点打开，关闭时归还焦点；正文中展开内容不把触发处推走。减少动态效果下取消非必要过渡，不拿动画掩盖加载状态。
-5. **借思路，不借品牌文件。** OpenAI 公开的 [UI 指南](https://developers.openai.com/plugins/concepts/ui-guidelines) 提供会话与控件层级的参考，不代表 ChatGPT 宿主网页的内部 CSS；[Apple 按钮指南](https://developer.apple.com/design/human-interface-guidelines/buttons) 用来区分用途与热区；[LobeHub ActionIcon](https://ui.lobehub.com/components/action-icon) 用来参考轻量操作与明确状态。Socrates 不引入第三方私有字体、商标或页面资源。
+## 1. 原则
+
+1. **高度对齐 ChatGPT。** 同一个角色，ChatGPT 是什么值，Socrates 就是什么值。证据优先级：用户提供的已登录 ChatGPT 截图 > Dembrandt / Playwright 对 chatgpt.com 的实测 > 推断。冲突时截图赢，并在表里写明。
+2. **品牌只在名称、标志和文案。** 不引入 OpenAI 的商标、字体文件或图片资源；字体用 ChatGPT 同款的**系统字体栈**，不下载 OpenAI 私有字体。
+3. **ChatGPT 没有的功能，用 ChatGPT 的语言画。** 导师、测验、诊断、知识图谱等界面只用本文的 Token 和第 5 节的组件；不为它们发明新的颜色、阴影或圆角。
+4. **一处只设一个主要动作。** 与 ChatGPT 一样：输入框里只有发送 / 停止是实心圆盘；列表页的“新建”是白色（浅色为墨色）圆形 “+”；其余动作默认透明，悬停才有底色。
+5. **可访问性不让步。** 对齐 ChatGPT 的同时保留既有守卫：对比度测试、焦点双环（≥3:1）、44 px 触控热区、`prefers-reduced-motion`、强制颜色模式。ChatGPT 实测值若低于 AA（例如浅色三级文字 `#8f8f8f` 用作正文），只用于占位符，正文改用最近的合规值，并在表里注明。
 
 ## 2. Token 的唯一来源
 
 | 层 | 修改位置 | 职责 |
 | --- | --- | --- |
-| 基础 | [packages/theme/src/ui.ts](packages/theme/src/ui.ts) 和 [fonts.ts](packages/theme/src/fonts.ts) | 跨组件基础字号、间距、字族与曲线；由 [生成脚本](scripts/gen-ui-tokens.mjs) 写入 Web 基础变量，不手改生成文件。 |
-| 产品语义和尺寸 | [tokens.css](frontend/src/styles/tokens.css) | 将基础值映射到正文、热区、短动效等产品角色；相同角色使用别名，不在页面内再定义一套。 |
-| 实际 Web 配色 | [themes.css](frontend/src/styles/themes.css) | 浅色、深色和暖色方案，以及 Apps SDK 的颜色映射。业务 CSS 使用 `--ui-*` 语义色，不直接引用 RGB 或另建供应商主题。 |
-| 组件 | [page-kit.css](frontend/src/styles/features/page-kit.css) 和 [shared UI](frontend/src/react/ui/page) | 组件结构、尺寸和状态；页面只掌管布局、数据和行为。不要新建替代库。 |
+| 基础 | [packages/theme/src/ui.ts](packages/theme/src/ui.ts)、[tokens.ts](packages/theme/src/tokens.ts) | 字族、字阶、间距、圆角、阴影、动效。由 [生成脚本](scripts/gen-ui-tokens.mjs) 写成 `frontend/src/styles/foundations/tokens.generated.css`，不手改生成文件。 |
+| 产品语义 | [tokens.css](frontend/src/styles/tokens.css) | 把基础值映射成产品角色（热区、行高、时长、遮罩、z-index…）。 |
+| 配色 | [themes.css](frontend/src/styles/themes.css) | 浅 / 深色（及暖色 philosophy 方案）的唯一调色板。业务 CSS 只读 `--ui-*` 角色。 |
+| 原生投影 | [rn.ts](packages/theme/src/rn.ts) | 共享包的十六进制投影；`check-surface-ladder` 保证三处一致。 |
+| 组件 | [src/react/ui](frontend/src/react/ui)、[page-kit.css](frontend/src/styles/features/page-kit.css)、[packages/ui primitives](packages/ui/src/primitives) | 组件结构、尺寸和状态。不新建替代库。 |
 
-### 字体与阅读
+## 3. Token 表（含 ChatGPT 来源值）
 
-- 拉丁文字用 Inter，中文依次尝试可部署的苹方、系统苹方及 Noto Sans SC；代码走 Geist Mono。不要下载第三方产品的字体包。保留用户的字体缩放。
-- 辅助信息以 12 / 18 起步，界面正文以 14 / 22，阅读正文 16 / 28（手机为 16 / 26）。字重以正文 400、强调 500/600 为基准；深色允许较轻的界面强调字重，使用主题值而非在组件中写死。标题、引用和代码分别沿现有的语义比例，不共享一个 H1 样式。
-- 公式、长代码行、表格在其容器内滚动；整个页面不因长文件名或网址水平溢出。中英混排应在 320 px 和正常缩放下核对。
+来源缩写：**D** = Dembrandt 0.45.0 / Playwright 计算样式探针，chatgpt.com 公开首页，2026-12-07（原始数据在 [docs/design/dembrandt](docs/design/dembrandt)）；**S** = 用户提供的已登录 ChatGPT 手机截图（深色，2026-11-26 / 11-29，JPEG 取色有 ±2 误差）。
 
-### 颜色、空间与分层
+### 3.1 颜色 · 深色（`[data-mode='dark']`）
 
-- 表面语义为 canvas → rail → panel → elevated。浅色以纸面和细线区分，深色要看得出层级而不靠高光；同一个动作在两套主题引用同一个角色。调色改 `themes.css`，不在组件里单独反色。
-- 间距从 4 / 8 / 12 / 16 / 24 / 32 取值，2 是细节对齐，不是新的页面边距。侧栏行角 10，菜单角 12，抬起的面板角 16，输入框角 28。圆胶囊只用于筛选、分段或圆形图标，不用于普通列表行。
-- 静态平面靠一条细边或背景层级区分；阴影留给有遮挡关系的菜单和弹窗。避免卡片逐层嵌套。焦点用主题焦点环，强制颜色模式需有可见轮廓。
+| Token | 值 | ChatGPT 来源 | 备注 |
+| --- | --- | --- | --- |
+| `--ui-bg-page` | `#0d0d0d` | S 画布 `#0e0e0e`；D 调色变量 `#0d0d0d`（未登录页为 `#000`） | 原 `#161616` |
+| `--ui-bg-rail` | `#171717` | D 侧栏一级；S 抽屉与画布同色 | 阶梯守卫要求四级不同 |
+| `--ui-bg-panel` / `--ui-bg-ask` / `--ui-bg-composer` / `--popover` | `#212121` | D 输入框 `rgb(33,33,33)`、菜单 `#212121 @94%`；S 输入框 `#202020` | 原 `#232323` / `rgb(36,36,36)` / `#2d2d2d` |
+| `--ui-bg-elevated` | `#2a2a2a` | 阶梯第四级（ChatGPT 抬起表面在 `#212121`–`#303030` 之间） | |
+| `--ui-bg-control` | `#303030` | D 手机圆形按钮 `rgb(48,48,48)` | 未变 |
+| `--ui-bg-bubble` | `rgb(23 62 117)` `#173e75` | S 用户气泡（用户账号的蓝色强调色） | 原中性 `#262626`；**按截图改** |
+| `--ui-text-primary` | `#ffffff` | D `rgb(255,255,255)`；S `#ececec` | |
+| `--ui-text-secondary` | `#afafaf` | S `#9b9b9b`–`#afafaf`；D 页脚 `#cdcdcd` | 原 `#a1a1a1` |
+| `--ui-text-tertiary` | `#999999` | ChatGPT `#8f8f8f` 在 `#2a2a2a` 上 <4.5:1 | 保留合规值 |
+| `--ui-border-default` | `rgb(255 255 255 / 10%)` | D 侧栏 / 卡片边 `rgba(255,255,255,.1)` | 原 9% |
+| `--ui-border-strong` / `--ui-composer-border` | `rgb(255 255 255 / 15%)` | D 输入框 / 控件边 `rgba(255,255,255,.15)` | |
+| `--ui-composer-shadow` | `inset 0 0 1px rgb(255 255 255 / 20%)` | D 输入框 | 原 none |
+| `--ui-accent-action` | `rgb(59 111 214)` | S 发送圆盘 `#2f67c8`–`#3b6fd6`；D 蓝 `#3a83f7` | 截图优先，保留 |
 
-### 状态与动效
+### 3.2 颜色 · 浅色（`[data-mode='light']`）
 
-| 状态或层级 | 动作 |
-| --- | --- |
-| 辅助动作 | 默认为透明；悬停出现细底色；按下更深；展开或已应用筛选有稳定标记；Tab 焦点不能等同于鼠标悬停。 |
-| 按钮、输入框 | 桌面紧凑工具按钮 36、常规搜索 42、手机独立常用按钮热区 44；看起来可小于热区。输入必须有稳定可读名称，清空搜索与清除筛选不互相清除。 |
-| 锚定菜单和确认 | 菜单点击外部或 Esc 可收起并恢复焦点；确认使用已有对话框，危险动作以文字和语义色明确，不通过换色代替确认。 |
-| 短反馈 | `--ui-duration-hover` 150 ms，`--ui-ease-out` = `cubic-bezier(0.16, 1, 0.3, 1)`；不要把非布局反馈写成 `transition: all`。 |
-| 面板/弹层 | 紧凑面板 140 ms、退出 135 ms、文件预览层 180 ms、页面 220 ms。按用途择一；装饰性动画遵守 `prefers-reduced-motion`。 |
-| 响应式 | 768/769 为侧栏和目录的主断点，桌面侧栏与宽阅读列、手机抽屉与双行输入框各有密度。窄屏先保搜索、发送和关闭热区；工具菜单不因此变成底部弹层。 |
+| Token | 值 | ChatGPT 来源 | 备注 |
+| --- | --- | --- | --- |
+| `--ui-bg-page` / `--ui-bg-elevated` | `#ffffff` | ChatGPT 已登录白色画布；D 输入框 `#fff`（未登录画布 `#fcfcfc`） | |
+| `--ui-bg-rail` | `#f9f9f9` | D 调色变量 `#f9f9f9` | 原 `#fafafa` |
+| `--ui-bg-panel` / `--ui-bg-control` / `--ui-bg-bubble` | `#f3f3f3` | D 调色变量 `#f3f3f3`、侧栏登录按钮 `rgb(243,243,243)` | 原 `#f2f2f2`；浅色气泡无截图，暂用中性 |
+| `--ui-text-primary` | `#0d0d0d` | D 正文 `rgb(13,13,13)` | 原纯黑 |
+| `--ui-text-secondary` | `#5d5d5d` | D 次要 `rgb(93,93,93)` | 原 `#4d4d4d` |
+| `--ui-text-placeholder` | `#8f8f8f` | D `rgb(143,143,143)` | |
+| `--ui-text-tertiary` | `#666666` | ChatGPT `#8f8f8f` 在白底 3.3:1 | 保留合规值 |
+| `--ui-border-default` | `rgb(0 0 0 / 10%)` | D 输入框 / 侧栏边 `rgba(0,0,0,.1)` | 原 `#eaeaea` |
+| `--ui-composer-shadow` | `0 0 0 1px rgb(0 0 0/4%), 0 2px 8px rgb(0 0 0/4%), 0 4px 80px 8px rgb(0 0 0/2.4%)` | D 输入框 | 原 none |
+| `--ui-shadow-popover` | `0 8px 12px rgb(0 0 0/8%), 0 0 1px rgb(0 0 0/18%)` | D 菜单 `0 8px 12px rgba(0,0,0,.08)` + `0 0 1px` 描边 | |
+| `--ui-shadow-dialog` | `0 18px 48px rgb(0 0 0/12%)` | D 对话框 | |
 
-## 3. 页面审计与收敛状态
+语义色（`--ui-danger/success/warning/info`）沿用既有 AA 调校值；ChatGPT 实测红 `#dd312e`/`#ba2623`、绿 `#318542`、黄 `#fcc600` 记录在 Dembrandt 原始 JSON 中，作为后续调校参考。
 
-审计基线是 Web main `89c2b07`。区分「跑过浏览器入口」和「业务流程已测试」。用合成帐号检查了首页及导航定义的 11 个 Web 入口，1440 浅色、390 暗色共 24 个状态均渲染，没发现整页水平溢出。管理仅验证密码门，未登录后台。开源指南、自动提取和产品规范不能混为一谈。Dembrandt 0.45.0 在 Socrates 本地生产构建与合成帐号上运行；遵守 [OpenAI 使用条款](https://openai.com/policies/terms-of-use/)，不对 chatgpt.com 做程序化提取。本轮未读取真实对话或私有文件。
+### 3.3 字体
 
-| 页面/层 | 审计结果与决定 |
-| --- | --- |
-| 首页、聊天、辅导 | 同一输入框的 28px 外形不需要两套数字。保留手机双行输入、原位折叠、现有滚动与发送逻辑。在浏览器核对首页输入框；正文、公式与流式布局由 `visual-system-convergence` 现有用例保护。辅导与测验流程不因样式迁移而改动。 |
-| 侧栏与模型选择 | 44px 是触控面积，不是图标尺寸。保留折叠状态、思考强度默认纯文字和模型菜单既定位置。不把导航、独立动作、当前选项用同一种填充表示。 |
-| 资料库和预览 | 重复的辅助按钮胶水改为 `PageIconButton` / `PageIconLink`；移除筛选标签专属的双重样式所有权，改为 `PageFilterChip`。下载保留原生链接及文件名，关闭保留现有焦点恢复。筛选与删文件请求逻辑独立；旧的批量选择范围问题不是视觉修复。 |
-| 插件目录 | 设置入口复用 `PageIconButton`。连接状态已有文字加状态点；错误仍可恢复，不用统一成色块。表格或列表操作同名时优先用同一 affordance。 |
-| 设置、资料、登录 | 设置保留整行可点、标题与说明层级。设置与资料入口在浏览器核对；登录只审代码，不改认证流程，也不把设置改成底部弹层。 |
-| 项目、计划任务、站点、图像、助手 | 核对浏览器入口与空态、审查框架与卡片所有权；应渐进复用 `PageHeader`、`PageToolbar` 和 `PageEmptyState`，避免覆盖功能需要的专用组件。本次不重写页面。 |
-| 测验、诊断、管理 | 浏览器看过测验入口与管理密码门，诊断流程仅代码侧查看。按独立工作区保留表单、权限及特殊状态；迁移前补业务流程测试。营销站与 Android 原生不是该 Web 规范的验证范围。 |
-
-### 参考数据：观察不等于规范
-
-| 观察来源 | 实测/可见现象 | 对 Socrates 的决策 |
+| Token | 值 | ChatGPT 来源 |
 | --- | --- | --- |
-| [ChatGPT 公开首页](https://chatgpt.com/)（2026-12-07，未登录桌面，浏览器目视） | 约 1363px 宽的截图里，左栏约 260px，输入框约 768×52px，加号菜单约 222px 宽。菜单项一列、图标在左，不可用命令以弱化样式和「需登录」分隔；右端语音独立显色。尺寸是从可见截图估读，不是 CSS 值。 | 保留安静的画布及清晰的主次；不复刻未登录占位或不存在的功能。ChatGPT 所见的蓝色聚焦反馈不搬过去，Socrates 保留中性焦点环。未登录观察未验证聊天内部、深色、字号精确值和动效曲线。 |
-| Dembrandt，Socrates 浅色 1920 × 1080 | 自动选出白色背景、黑色文字、青绿 `#0f7f6b`；观察到 20 组文字样式、9 个 CSS 断点。标题含 24/30 @600 和 28/35 @500。 | 中立表面和已有品牌色分工，不把常见颜色自动提升为按钮主色；合并确实等价的圆角，保留各页面的语义标题。 |
-| Dembrandt，Socrates 暗色（暗色存储状态，并运行 `--dark-mode --mobile`） | 合并摘要背景 `#161616`、白色文字、青绿 `#1fc7a8`；22 组文字样式。暗色 28px 标题读到 450 字重。两次摘要中都出现 135/140/150/200/250 ms。另用 Chromium 确认桌面多数目录标题 24/30 @600；手机多数 20/28，设置标题更紧。 | 保留主题字重差异与常用反馈节奏。期间 `/library` 被工具记为 `/`，不是已提取到的目录样本；主合并结果的视口也仍标 1920×1080，因此手机尺寸和资料库状态以 Playwright 独立测量为准。 |
+| `--ui-font-ui` / `--font-sans` | `ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "PingFang SC Web", "PingFang SC", "Noto Sans SC", "Apple Color Emoji", Arial, sans-serif, …` | D `-apple-system-body, ui-sans-serif, -apple-system, system-ui, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif`；中文插入自托管 PingFang SC Web / Noto Sans SC，保证各平台一致 |
+| `--ui-font-ui-mono` | `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", …` | ChatGPT 代码字体栈 |
+| `--ui-type-greeting-*` | 24 / 28 @400，+0.07px | D 首页问候（桌面与手机相同） |
+| `--ui-type-body-*` | 16 / 28 @400 | ChatGPT 对话正文 |
+| `--ui-type-body-sm-*` | 14 / 20 @400 | D 侧栏行、按钮 |
+| `--ui-type-title-*` | 20 / 28 @500 | D 对话框标题 20/25 @600（待统一） |
+| `--ui-line-micro … --ui-line-prose` | 14 / 16 / 18 / 20 / 22 / 24 / 26 / 28 | ChatGPT 行高阶：12/16、14/20、16/24、正文 28 |
 
-Dembrandt 的色彩、文字和动画计数是当前渲染状态的采样，不能替代禁用、焦点、按下、真实滚动和弹层退出的交互断言。通过 Playwright 检查主功能页面，不把采样出来的所有数值写回 Token。
+字重只读 Token（`check-font-weight`）；深色界面把 500/700 降到 450/600。
 
-### 可重复验证
+### 3.4 间距
 
-1. 运行 `cd frontend && npm run lint && npm run build`。Token 生成、CSS 归属、对比度和尺寸守卫不绕过；新增角色先从现有 Token 别名开始。
-2. 运行 `npm run test:e2e:required -- e2e/design-system-contract.spec.mjs`。这是必须通过的 Playwright 视觉契约：在 320、390、1440 px、深浅色和中英环境检查真实页面尺寸、聚焦、菜单、下载与减少动态；失败附截图，不随手更新预期。
-3. 涉及组件外观时另外运行 `npm run test:e2e:visual`。已有 `composer-tools-visual-baseline` 的像素差分继续保留；与 Web 工程约定一致，像素比较是审阅项，不卡合并。新契约是计算样式和交互断言，不是文件截图对比。截图和报告保存在 Playwright 产物中，不提交临时截图。
-4. 在测试与合成帐号通过前，不宣称生产可用或安卓实机已通过。全量回归与已有失败分开统计。
+`--ui-space-xxs 2 · xs 4 · 1-5 6 · sm 8 · 2-5 10 · md 12 · 3-5 14 · lg 16 · (foundation-md 20) · xl 24 · xxl 32 · (foundation-xxl 48)`。半步（6/10/14）对应 ChatGPT 所用 Tailwind 的 1.5 / 2.5 / 3.5。实测：侧栏行内边距 8/10（D），手机抽屉行 8/12（D），胶囊按钮水平 12–16（D），输入框两侧外边距 12（D 手机）。
+
+### 3.5 圆角
+
+| Token | 值 | ChatGPT 来源 |
+| --- | --- | --- |
+| `--ui-radius-sidebar-row` / `--ui-radius-control` | 10 | D 侧栏行 10 |
+| `--ui-radius-md` | 12 | D 手机抽屉行 12 |
+| `--ui-radius-popover` | 16 | D 菜单 / 附件菜单 16（原 12） |
+| `--ui-radius-dialog` / `--ui-radius-sheet` | 24 | D 登录对话框、卡片 24（原 16） |
+| `--ui-radius-bubble` | 22 | S 单行气泡为全圆角（原 20） |
+| `--ui-radius-composer` | 28 | D 输入框 `form` 28 |
+| `--ui-button-radius` / `--ui-radius-pill` | 999 | D 所有按钮 999（原 10） |
+
+### 3.6 阴影 / 层级
+
+静态平面只靠一条细线或背景层级；阴影只给输入框、菜单和对话框（数值见 3.1 / 3.2）。ChatGPT 的实心按钮是**扁平**的：`.btn-primary` 不再带内高光和投影。`--ui-z-*` 阶梯：header 20 · panel 30 · menu 40 · backdrop 80 · drawer 90 · popover 200 · modal 400 · sheet 1600（`check-z-index`）。
+
+### 3.7 动效
+
+| Token | 值 | ChatGPT 来源 |
+| --- | --- | --- |
+| `--ui-ease-out` / `--ui-motion-ease-out` | `cubic-bezier(0.2, 0.8, 0.2, 1)` | D 自定义曲线（原 `(0.16, 1, 0.3, 1)`） |
+| `--ui-ease-standard` | `ease` | D 最常用曲线 |
+| `--ui-duration-fast` / `-hover` | 150 ms | D 0.15s |
+| `--ui-duration-normal` / `--chat-motion-duration` / `--ui-motion-medium` | 220 ms | D 0.22s |
+| `--ui-duration-drawer` | 240 ms | D 0.24s（原 250） |
+| 其余 `--ui-duration-*` | instant 100 · quick 120 · panel 140 · segment 160 · crossfade 180 · spatial 200 · slide 260 · medium-slow 300 · reveal 350 · slow 800 · pulse 1200 · breathe 1400 · pulse-slow 1600 | 既有节奏，统一成 Token |
+
+减少动态时一律降到 0；不写 `transition: all`。
+
+### 3.8 断点
+
+主断点 768 / 769（侧栏 ↔ 抽屉，与 ChatGPT 一致）。共享 Token：`breakpoints` = 480 / 768 / 1200（`packages/theme/src/tokens.ts`）。手机密度是单独钉住的参考（`mobile-directories.css`、`docs/ref/mobile-reference-*.md`），不向桌面对齐。
+
+## 4. 组件规范与状态
+
+| 组件 | 实现 | ChatGPT 形状 | 状态 |
+| --- | --- | --- | --- |
+| Button | `react/ui/v3/button.tsx`、`UiButton` | 胶囊，14/20 @600，高 36–44；实心为墨色（浅）/ 白色（深），扁平；描边版 1px `rgba(…,.2)` | hover 底色加深；focus-visible 双环；active 不缩放超过 0.975；disabled 0.45 |
+| IconButton | `PageIconButton` / `PageIconLink` | 圆形透明，桌面 36、手机 44，图标 20 | 静止透明，悬停 `--ui-bg-hover` |
+| Input / SearchInput | `v3/input.tsx`、`PageSearchField` | 描边胶囊（手机 36，桌面 42） | 占位 `--ui-text-placeholder`；清空不清筛选 |
+| Composer | `parity/composer-unified.css`（唯一拥有者） | `#212121` / 白，圆角 28，`+` 左、麦克风与蓝色发送圆盘右 | 空时圆盘弱化，有字时实心 |
+| Dialog / Sheet | `react/dialog/FoundationDialog` | 圆角 24，`--ui-shadow-dialog` | Esc 关闭并归还焦点；危险操作用文字 + `--ui-danger` |
+| Menu | `react/menu/FoundationMenu` | 圆角 16，行高 36–46，图标在左 | 从触发点打开；点击外部 / Esc 关闭 |
+| Tabs / Segmented | `PageTabs`、`QuietSegmented` | 药丸选中（深色 `#262626`–`#303030`） | 选中有填充 + 文字 |
+| Chip / Pill | `PageFilterChip`、`UiPill` | 来源胶囊 `#414141`（深） | |
+| ListRow | `GroupRow`、侧栏 `.recent-item` | 无背景、无分隔（插件页）或 1px 分隔（资料库列表） | 当前行 8% 墨色 |
+| Card | `GroupCard`、`SectionCard`、`UiCard` | 圆角 24–28，`#262626` 平面 | 不嵌套卡片 |
+
+**Do**：读 `--ui-*` 角色；新角色先在 `tokens.css` 用别名起步；交互状态四件套（hover / focus-visible / active / disabled）都要有。
+**Don't**：在组件里写十六进制或 `rgb()`；写 px 时长、曲线、阴影；为单个页面新建主题色；复制 OpenAI 商标或字体文件。
+
+## 5. 新增 UI 的步骤
+
+1. 先在本文第 3 节找到 ChatGPT 的对应角色；找不到时，在 ChatGPT 里找最接近的界面，量出值，写进对应 Token 表（来源一栏必填）。
+2. 优先复用第 4 节组件；确需新组件，放进 `src/react/ui/` 并接入现有守卫。
+3. 只写 `var(--ui-…)`；`npm run lint:design-tokens` 会拒绝新增的原始颜色、字面时长 / 曲线 / 阴影 / 行高 / 字号 / 间距。
+4. 在 393 px 与 1440 px、深浅两色下自查，再跑视觉回归（第 6 节）。
+
+## 6. 验证
+
+1. `cd frontend && npm run lint && npm run build`。`lint` 包含 `check-design-tokens`（只降不升，`--report` 看分布、`--list <counter>` 看位置、`--update` 只能下调基线）、`check-surface-ladder`、`check-css-debt`、`check-button-sizes`、`check-focus-ring`、`check-font-weight`、`check-cjk-punctuation-fonts`、`check-i18n-locales` 等。
+2. `npm run test:e2e:required -- e2e/design-system-contract.spec.mjs`：计算样式与交互契约（必须通过）。
+3. **视觉回归**：`npm run test:visual`（`e2e/design-system-visual.spec.mjs`）锁定首页、富内容对话、侧栏 / 抽屉、资料库、插件、设置、`+` 菜单、确认对话框 × 深 / 浅 × 393 / 1440，共 32 张基线（`e2e/design-system-visual.spec.mjs-snapshots/*-chromium-linux.png`）。接口全部 mock，时钟冻结在 2026-12-07 09:00 +08:00，禁用动画与光标，等待字体，屏蔽相对时间；阈值 `maxDiffPixelRatio 0.01`。
+   - 有意改动外观后：`npm run test:visual:update`，并在 PR 里附上新旧对比。
+   - 基线按平台区分。当前基线在 Linux（aarch64 沙箱、Playwright Chromium）生成；CI 的 `visual` 项目是建议性的（不阻塞合并）。如在其他系统上更新，请用与 CI 相同的 `mcr.microsoft.com/playwright` 镜像生成，避免字体渲染差异。
+   - 系统字体栈在不同 OS 上会解析成不同字体，所以像素基线只在同一 OS 内可比；跨平台一致性靠第 2 步的计算样式契约。
+4. 全量回归与 main 已有的失败分开统计；不随手更新别人的预期。
+
+## 7. 参考数据
+
+- Dembrandt 原始输出：[docs/design/dembrandt](docs/design/dembrandt)（桌面 / 手机 × 浅 / 深，DTCG Token，计算样式探针）。
+- 审计与前后计数：[docs/audits/2026-12-07-design-system-audit.md](docs/audits/2026-12-07-design-system-audit.md)。
+- 截图参考说明：`docs/ref/` 与 `docs/design/chatgpt-*.md`（带日期的快照）。
+- 采样方式：一次性、只读、未登录的公开首页样式采样，不登录、不提取对话内容；不引入 OpenAI 的字体、图标或图片文件。
