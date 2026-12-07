@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent, Ref } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
@@ -10,6 +10,21 @@ import { SETTINGS_GROUPS, settingsGroupLabel, type SettingsCategory } from './se
 import { ProviderMark } from '../providers/ProviderMark';
 import type { ProviderSearchResult, ProviderSearchTarget } from './settingsProviderSearch';
 import { Avatar } from '../ui/page/Avatar';
+
+/** Mark only the first hit. React text, never HTML, so the query is inert. */
+function highlightMatch(text: string, query: string): ReactNode {
+  const needle = query.trim();
+  if (!needle) return text;
+  const index = text.toLocaleLowerCase().indexOf(needle.toLocaleLowerCase());
+  if (index < 0) return text;
+  return (
+    <>
+      {text.slice(0, index)}
+      <mark className="settings-search-hit">{text.slice(index, index + needle.length)}</mark>
+      {text.slice(index + needle.length)}
+    </>
+  );
+}
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
   general: 'sliders',
@@ -114,6 +129,8 @@ export function SettingsNavigation({
   query,
   section,
   mobile,
+  theme,
+  onThemeChange,
   categoryListRef,
   onQueryChange,
   onSectionChange,
@@ -125,6 +142,9 @@ export function SettingsNavigation({
   query: string;
   section: SettingsSection;
   mobile: boolean;
+  /** Current color-mode preference, for the phone index shortcut. */
+  theme: string;
+  onThemeChange: (theme: string) => void;
   categoryListRef: Ref<HTMLDivElement>;
   onQueryChange: (query: string) => void;
   onSectionChange: (section: SettingsSection) => void;
@@ -162,7 +182,7 @@ export function SettingsNavigation({
     if (!providerResults.length) items[next]?.click();
   };
 
-  const renderCategory = ({ key, name, description }: SettingsCategory) => {
+  const renderCategory = ({ key, name }: SettingsCategory) => {
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
@@ -177,12 +197,47 @@ export function SettingsNavigation({
             <Icon name={categoryIcon} size={20} />
           </span>
         }
-        title={<span className="settings-category-name">{name}</span>}
-        description={query.trim() ? description : undefined}
+        title={<span className="settings-category-name">{highlightMatch(name, query)}</span>}
+        description={query.trim() ? settingsGroupLabel(key, label) : undefined}
         trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
       />
     );
   };
+
+  const searching = Boolean(query.trim());
+  const resultCount = categories.length + providerResults.length;
+  const appearanceQuick = mobile ? (
+    <div className="settings-appearance-quick">
+      <span className="settings-appearance-quick-label">
+        <Icon name="display" size={16} aria-hidden />
+        {label('外观', 'Appearance')}
+      </span>
+      <div
+        className="settings-appearance-quick-options"
+        role="group"
+        aria-label={label('颜色模式', 'Color mode')}
+      >
+        {[
+          { value: 'light', icon: 'sun' as const, zh: '浅色', en: 'Light' },
+          { value: 'dark', icon: 'moon' as const, zh: '深色', en: 'Dark' },
+          { value: 'system', icon: 'display' as const, zh: '系统', en: 'System' },
+        ].map((option) => (
+          <Button
+            key={option.value}
+            type="button"
+            variant="ghost"
+            size="surface"
+            className="settings-appearance-quick-item"
+            aria-pressed={theme === option.value}
+            onClick={() => onThemeChange(option.value)}
+          >
+            <Icon name={option.icon} size={16} aria-hidden />
+            {label(option.zh, option.en)}
+          </Button>
+        ))}
+      </div>
+    </div>
+  ) : null;
 
   const showOverview = mobile && !query.trim();
   const groups = SETTINGS_GROUPS.map(({ sections }) =>
@@ -217,7 +272,18 @@ export function SettingsNavigation({
       {search}
       <div className="settings-category-list" ref={categoryListRef}>
         {showOverview ? (
-          <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
+          <>
+            <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
+            {appearanceQuick}
+          </>
+        ) : null}
+        {searching ? (
+          <output className="settings-nav-result-count">
+            {label(
+              `找到 ${resultCount} 项结果`,
+              `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`,
+            )}
+          </output>
         ) : null}
         <fieldset
           className="settings-nav-categories"
@@ -231,7 +297,7 @@ export function SettingsNavigation({
                   key={result.key}
                   className="settings-nav-item"
                   data-provider-result={result.key}
-                  title={result.title}
+                  title={highlightMatch(result.title, query)}
                   description={result.description}
                   leading={
                     result.presetId ? (

@@ -12,6 +12,7 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('通知', 'Notifications')}
+        icon="bell"
         eyebrow={settingsGroupLabel('notifications', label)}
         description={label(
           'Socrates 只在浏览器或系统允许时发送通知。',
@@ -45,6 +46,7 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('应用与连接', 'Apps & connections')}
+        icon="apps"
         eyebrow={settingsGroupLabel('apps', label)}
         description={label(
           '连接外部服务，让 Socrates 在对话中使用它们。',
@@ -89,6 +91,7 @@ export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('数据管理', 'Data controls')}
+        icon="dataControls"
         eyebrow={settingsGroupLabel('data', label)}
         description={label(
           '管理归档对话和资料库中的文件。',

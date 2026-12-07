@@ -92,6 +92,7 @@ export function PersonalizationSettingsPane({
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('个性化', 'Personalization')}
+        icon="personalization"
         eyebrow={settingsGroupLabel('personalization', label)}
         description={label(
           '设定回答语气、自定义指令和跨会话记忆。',

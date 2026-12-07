@@ -60,21 +60,23 @@ export function ProviderRow({
           <strong>
             {provider.label || preset?.label || i18n('provider.label', 'Display name')}
           </strong>
-          <span>
-            {[
-              preset && provider.label !== preset.label ? preset.label : null,
-              !preset
-                ? null
-                : provider.hasKey
+          <span className="provider-row-meta">
+            {preset && provider.label !== preset.label ? <>{preset.label} · </> : null}
+            {preset ? (
+              <span
+                className="provider-row-status"
+                data-state={provider.hasKey ? 'ready' : 'empty'}
+              >
+                <span className="provider-status-dot" aria-hidden="true" />
+                {provider.hasKey
                   ? language === 'zh'
                     ? '已保存密钥'
                     : 'Key saved'
                   : language === 'zh'
                     ? '未配置密钥'
-                    : 'Key not configured',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+                    : 'Key not configured'}
+              </span>
+            ) : null}
           </span>
         </div>
         {isProviderSelectable(provider) ? (

@@ -221,6 +221,63 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   font-size: var(--ui-font-size-sm);
 }
 
+.settings-page .settings-nav-result-count {
+  margin: 0;
+  padding-inline: var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .settings-search-hit {
+  padding-inline: var(--ui-space-xxs);
+  border-radius: var(--ui-radius-xs);
+  background: color-mix(in srgb, var(--ui-accent-action) 45%, transparent);
+  color: var(--ui-text-primary);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+/* Phone settings index: the same three modes as the General pane, one tap
+   away, instead of buried behind the category. */
+.settings-page .settings-appearance-quick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-xs);
+  margin-inline: var(--ui-space-xs);
+  padding: var(--ui-space-md);
+  border-radius: var(--ui-radius-group-mobile);
+  background: var(--ui-group-bg);
+}
+
+.settings-page .settings-appearance-quick-label {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .settings-appearance-quick-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-xxs);
+}
+
+.settings-page .settings-appearance-quick-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-xs);
+  min-block-size: var(--ui-control-desktop);
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .settings-appearance-quick-item[aria-pressed='true'] {
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-primary);
+}
+
 .settings-page .settings-body {
   display: block;
   min-width: 0;
@@ -244,7 +301,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex-direction: column;
   gap: calc(var(--ui-space-xl) + var(--ui-space-sm));
   width: 100%;
-  max-width: 840px;
+  max-width: 880px;
   margin-inline: auto;
   padding-block-end: calc(var(--ui-space-xl) * 2);
 }
@@ -264,8 +321,35 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 .settings-page .settings-pane-heading {
   display: flex;
   flex-direction: column;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
+
+/* Title block: the category glyph anchors the page the same way the rail
+   does on the index, so a subpage never opens without its identity. */
+.settings-page .settings-pane-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
+
+.settings-page .settings-pane-title-copy {
+  display: flex;
+  flex-direction: column;
   gap: var(--ui-space-xs);
   min-width: 0;
+}
+
+.settings-page .settings-pane-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-touch);
+  block-size: var(--ui-control-touch);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+  color: var(--ui-text-primary);
 }
 
 .settings-page .settings-pane-eyebrow {
@@ -387,6 +471,220 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-bg-control);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
+}
+
+/* ── Appearance: theme mode previews and style swatches ──────────────── */
+
+.settings-page .settings-appearance-block {
+  display: grid;
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-md);
+}
+
+.settings-page .settings-appearance-label {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.settings-page .settings-theme-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ui-space-sm);
+}
+
+/* The SDK label becomes the card: the indicator is replaced by the check on
+   the label line, so the miniature keeps the whole surface clickable. */
+.settings-page .settings-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ui-space-xs);
+  inline-size: 100%;
+  padding: var(--ui-space-xs);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--ui-duration-fast) var(--ui-ease-out),
+    border-color var(--ui-duration-fast) var(--ui-ease-out);
+}
+
+.settings-page .settings-theme-card > div:first-child,
+.settings-page .settings-style-card > div:first-child {
+  display: none;
+}
+
+.settings-page .settings-theme-card:is(:hover, :focus-within),
+.settings-page .settings-style-card:is(:hover, :focus-within) {
+  background: var(--ui-fill);
+  border-color: var(--ui-border-default);
+}
+
+.settings-page .settings-theme-card:has([role='radio']:focus-visible),
+.settings-page .settings-style-card:has([role='radio']:focus-visible) {
+  border-color: transparent;
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.settings-page .settings-theme-card:has(.settings-theme-check),
+.settings-page .settings-style-card:has(.settings-theme-check) {
+  background: var(--ui-group-selected);
+  border-color: var(--ui-border-default);
+}
+
+.settings-page .settings-theme-preview {
+  --preview-ink: black;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 28% minmax(0, 1fr);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-xs);
+  background: color-mix(in srgb, var(--ui-bg-page) 40%, white);
+}
+
+.settings-page .settings-theme-cards [data-preview='dark'] .settings-theme-preview {
+  --preview-ink: white;
+
+  background: color-mix(in srgb, var(--ui-bg-page) 30%, black);
+}
+
+.settings-page .settings-theme-cards [data-preview='system'] .settings-theme-preview {
+  --preview-ink: gray;
+
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ui-bg-page) 40%, white) 49.6%,
+    color-mix(in srgb, var(--ui-bg-page) 30%, black) 50.4%
+  );
+}
+
+.settings-page .settings-theme-preview-rail {
+  border-inline-end: 1px solid color-mix(in srgb, var(--preview-ink) 40%, transparent);
+  background: color-mix(in srgb, var(--preview-ink) 14%, transparent);
+}
+
+.settings-page .settings-theme-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-xs);
+}
+
+.settings-page .settings-theme-preview-bar {
+  inline-size: 82%;
+  block-size: var(--ui-space-xxs);
+  border-radius: var(--ui-radius-pill);
+  background: color-mix(in srgb, var(--preview-ink) 42%, transparent);
+}
+
+.settings-page .settings-theme-preview-bar.is-short {
+  inline-size: 54%;
+}
+
+.settings-page .settings-theme-preview-action {
+  align-self: flex-end;
+  margin-block-start: auto;
+  inline-size: 34%;
+  block-size: var(--ui-space-1-5);
+  border-radius: var(--ui-radius-pill);
+  background: color-mix(in srgb, var(--preview-ink) 68%, transparent);
+}
+
+.settings-page .settings-theme-card-label {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  line-height: 1.3;
+}
+
+.settings-page .settings-theme-card:has(.settings-theme-check) .settings-theme-card-label {
+  color: var(--ui-text-primary);
+}
+
+.settings-page .settings-theme-check {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ui-accent-action);
+}
+
+.settings-page .settings-style-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-sm);
+}
+
+.settings-page .settings-style-card {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-inline-size: 0;
+  padding: var(--ui-space-sm) var(--ui-space-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-control);
+  cursor: pointer;
+  transition:
+    background-color var(--ui-duration-fast) var(--ui-ease-out),
+    border-color var(--ui-duration-fast) var(--ui-ease-out);
+}
+
+.settings-page .settings-style-swatch {
+  display: flex;
+  flex: none;
+  gap: var(--ui-space-xxs);
+  padding: var(--ui-space-xxs);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-xs);
+  background: var(--ui-bg-control);
+}
+
+.settings-page .settings-style-rung {
+  inline-size: var(--ui-space-sm);
+  block-size: var(--ui-control-sm);
+  border-radius: var(--ui-radius-xs);
+  background: color-mix(in srgb, var(--ui-text-primary) 18%, transparent);
+}
+
+.settings-page .settings-style-rung:nth-child(2) {
+  background: color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+}
+
+.settings-page .settings-style-rung:nth-child(3) {
+  background: color-mix(in srgb, var(--ui-text-primary) 5%, transparent);
+}
+
+.settings-page .settings-style-rung.is-accent {
+  background: var(--ui-accent-action);
+}
+
+.settings-page .settings-style-copy {
+  display: grid;
+  flex: 1;
+  gap: var(--ui-space-xxs);
+  min-inline-size: 0;
+}
+
+.settings-page .settings-style-name {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.settings-page .settings-style-desc {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  line-height: 1.4;
 }
 
 .settings-page .settings-choice--segmented .ui-group-row-copy {
@@ -698,10 +996,133 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
    bordered card: it inherits the card edge and separates with one hairline. */
 .settings-page .settings-provider-catalogue {
   display: grid;
-  gap: var(--ui-space-sm);
+  gap: var(--ui-space-md);
   padding: var(--ui-space-md);
   border-block-end: 1px solid var(--ui-group-divider);
   background: var(--ui-bg-control);
+}
+
+.settings-page .settings-catalogue-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-md);
+  min-width: 0;
+}
+
+.settings-page .settings-catalogue-heading {
+  display: grid;
+  flex: 1;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+
+.settings-page .settings-catalogue-heading h3 {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+}
+
+.settings-page .settings-catalogue-heading p {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  line-height: 1.5;
+}
+
+.settings-page .settings-catalogue-close {
+  flex: none;
+  color: var(--ui-text-secondary);
+}
+
+.settings-page .settings-catalogue-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-xs);
+  max-block-size: 18rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* One preset per tile: logo, name, and the add affordance on the trailing
+   edge, so the catalogue reads as a picker instead of a text list. */
+.settings-page .settings-catalogue-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+  min-block-size: var(--ui-control-touch);
+  padding-inline: var(--ui-space-sm);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-surface);
+  text-align: start;
+}
+
+.settings-page .settings-catalogue-tile:is(:hover, :focus-visible) {
+  background: var(--ui-fill);
+}
+
+.settings-page .settings-catalogue-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-desktop);
+  block-size: var(--ui-control-desktop);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+}
+
+.settings-page .settings-catalogue-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-page .settings-catalogue-add {
+  flex: none;
+  color: var(--ui-text-tertiary);
+}
+
+.settings-page .settings-catalogue-empty {
+  margin: 0;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+}
+
+@media (max-width: 768px) {
+  .settings-page .settings-catalogue-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-page .settings-style-cards,
+  .settings-page .provider-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-page .settings-theme-cards {
+    gap: var(--ui-space-xs);
+  }
+
+  .settings-page .settings-theme-card {
+    padding: var(--ui-space-xxs);
+  }
+
+  .settings-page .settings-theme-card-label {
+    justify-content: center;
+    font-size: var(--ui-font-size-xs);
+  }
+
+  .settings-page .settings-theme-card-label svg:first-child {
+    display: none;
+  }
+
+  .settings-page .settings-theme-check {
+    margin-inline-start: 0;
+  }
 }
 
 .settings-page .provider-workbench-nav[hidden],
@@ -711,9 +1132,143 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 /* The provider list is a plain GroupRow stack; the add row closes the card. */
-.settings-page .provider-nav-active {
+.settings-page .provider-nav-item .ui-group-row-leading {
+  inline-size: var(--ui-control-desktop);
+  block-size: var(--ui-control-desktop);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+}
+
+/* Saved connections are cards, not rows: the workbench's first screen shows
+   identity, model, and state together. */
+.settings-page .provider-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-sm);
+  padding: var(--ui-space-sm);
+}
+
+.settings-page .provider-card {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  min-inline-size: 0;
+  padding: var(--ui-space-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-group);
+  background: var(--ui-bg-surface);
+  text-align: start;
+}
+
+.settings-page .provider-card:is(:hover, :focus-visible) {
+  border-color: var(--ui-border-default);
+  background: var(--ui-fill);
+}
+
+.settings-page .provider-card-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-touch);
+  block-size: var(--ui-control-touch);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+}
+
+.settings-page .provider-card-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ui-space-xxs);
+  min-inline-size: 0;
+}
+
+.settings-page .provider-card-name {
+  overflow: hidden;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-page .provider-card-model {
+  overflow: hidden;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-page .provider-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .provider-card-status[data-state='active'] {
+  color: var(--ui-text-primary);
+}
+
+.settings-page .provider-card-status[data-state='error'] {
+  color: var(--ui-danger);
+}
+
+.settings-page .provider-card-status[data-state='error'] .provider-status-dot {
+  background: var(--ui-danger);
+}
+
+.settings-page .provider-card-chevron {
+  flex: none;
+  color: var(--ui-text-tertiary);
+}
+
+@media (max-width: 768px) {
+  .settings-page .provider-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.settings-page .provider-nav-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.settings-page .provider-nav-active {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.settings-page .provider-status-dot {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--ui-space-1-5);
+  block-size: var(--ui-space-1-5);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-text-muted);
+}
+
+.settings-page .provider-nav-active .provider-status-dot,
+.settings-page .provider-row-status[data-state='ready'] .provider-status-dot {
+  background: var(--ui-accent-action);
+}
+
+.settings-page .provider-row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+}
+
+.settings-page .provider-row-status[data-state='empty'] .provider-status-dot {
+  background: var(--ui-text-tertiary);
 }
 
 .settings-page .provider-nav-error {
@@ -742,6 +1297,97 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 .settings-page .settings-model-summary {
   min-height: var(--ui-group-row-height);
+}
+
+/* ── Active model hero ───────────────────────────────────────────────── */
+
+.settings-page .settings-model-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-md);
+  padding: var(--ui-space-md);
+  border-radius: var(--ui-radius-group);
+  background: var(--ui-bg-control);
+}
+
+.settings-page .settings-model-hero-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-touch);
+  block-size: var(--ui-control-touch);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-surface);
+}
+
+.settings-page .settings-model-hero-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+
+.settings-page .settings-model-hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-sm);
+  min-width: 0;
+}
+
+.settings-page .settings-model-hero-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: 1.35;
+}
+
+.settings-page .settings-model-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--ui-space-xxs);
+  padding-inline: var(--ui-space-xs);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-group-selected);
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-xxs);
+  line-height: 1.8;
+}
+
+.settings-page .settings-model-hero-meta {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.settings-page .settings-model-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xs);
+  margin-block-start: var(--ui-space-xxs);
+}
+
+.settings-page .settings-model-hero-tag {
+  padding-inline: var(--ui-space-xs);
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-surface);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xxs);
+  line-height: 1.8;
+}
+
+@media (max-width: 768px) {
+  .settings-page .settings-model-hero {
+    align-items: flex-start;
+  }
+
+  .settings-page .settings-model-hero-mark {
+    inline-size: var(--ui-control-desktop);
+    block-size: var(--ui-control-desktop);
+  }
 }
 
 .settings-page .settings-model-mark {
@@ -827,6 +1473,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ui-space-md);
+  /* A credentials form is read line by line; a field as wide as the pane
+     reads as a text area instead of an input. */
+  max-width: 620px;
   padding: var(--ui-space-md);
 }
 
@@ -1572,11 +2221,44 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
    sentence under the card (LobeHub's autosave hint). */
 .settings-page .settings-save-hint {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ui-space-xxs);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-xs);
-  white-space: nowrap;
+}
+
+.settings-page .settings-save-hint[data-state='saved'] {
+  color: var(--ui-text-secondary);
+}
+
+.settings-page .settings-save-hint[data-state='error'] {
+  color: var(--ui-danger);
+}
+
+.settings-page .settings-save-retry {
+  padding-inline: var(--ui-space-xs);
+  color: var(--ui-danger);
+  font-size: var(--ui-font-size-xs);
+}
+
+@media (max-width: 768px) {
+  /* The chrome title already labels the pane; a wrapped status line only
+     crowds it. A failure still speaks, because it carries the retry. */
+  .settings-page .settings-save-hint:not([data-state='error']) {
+    display: none;
+  }
+
+  /* The phone chrome names the section, so the body lead is the description.
+     Kept for assistive tech, like the desktop treatment. */
+  .settings-page .settings-pane-header h2 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Every switch shares one checked track. The math switch keeps only its

@@ -56,6 +56,28 @@ export const useSettingsPreferencesStore = create<SettingsPreferencesState>(() =
   readPreferences(),
 );
 
+export type SettingsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+export interface SettingsSaveState {
+  status: SettingsSaveStatus;
+  savedAt: number | null;
+  message: string;
+  retry: (() => void) | null;
+}
+
+/** One save lifecycle for every preference row, so the pane header can state
+ * what actually happened instead of a permanent "saved automatically". */
+export const useSettingsSaveStore = create<SettingsSaveState>(() => ({
+  status: 'idle',
+  savedAt: null,
+  message: '',
+  retry: null,
+}));
+
+export function publishSettingsSave(patch: Partial<SettingsSaveState>): void {
+  useSettingsSaveStore.setState(patch);
+}
+
 function sync(): void {
   useSettingsPreferencesStore.setState(readPreferences());
 }

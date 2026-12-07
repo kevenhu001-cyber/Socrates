@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { PROVIDER_PRESETS, type ProviderPresetId } from '@socrates/contracts';
 import { ProviderMark } from '../providers/ProviderMark';
 import { PageSearchField } from '../ui/page/PageSearchField';
@@ -47,13 +48,34 @@ export function ProviderCatalogue({
         onClose();
       }}
     >
+      <header className="settings-catalogue-head">
+        <div className="settings-catalogue-heading">
+          <h3>{label('添加模型服务商', 'Add model provider')}</h3>
+          <p>
+            {label(
+              '选择官方预置服务商，然后填写密钥与模型 ID。',
+              'Choose a preset provider, then add its key and model ID.',
+            )}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="settings-catalogue-close"
+          aria-label={label('关闭服务商目录', 'Close provider catalogue')}
+          onClick={onClose}
+        >
+          <XIcon size={18} aria-hidden />
+        </Button>
+      </header>
       <PageSearchField
         label={label('搜索服务商', 'Search providers')}
         query={query}
         onQuery={setQuery}
         inputRef={search}
       />
-      <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+      <div className="settings-catalogue-grid">
         {matches.map((preset) => (
           <Button
             key={preset.id}
@@ -66,16 +88,19 @@ export function ProviderCatalogue({
                 : undefined
             }
             data-preset={preset.id}
-            className="flex min-h-11 min-w-0 justify-start gap-3 px-3 text-start"
+            className="settings-catalogue-tile"
             onClick={() => onPick(preset.id)}
           >
-            <ProviderMark providerId={preset.id} />
-            {preset.label}
+            <span className="settings-catalogue-mark">
+              <ProviderMark providerId={preset.id} size={22} />
+            </span>
+            <span className="settings-catalogue-name">{preset.label}</span>
+            <PlusIcon size={16} className="settings-catalogue-add" aria-hidden />
           </Button>
         ))}
       </div>
       {!matches.length ? (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="settings-catalogue-empty" role="status">
           {label('找不到匹配的服务商。', 'No matching providers.')}
         </p>
       ) : null}

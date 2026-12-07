@@ -15,6 +15,7 @@ import { SettingsPanes } from './SettingsPanes';
 import { getSettingsNavigation } from './settingsNavigation';
 import type { SettingsSection } from './settings.types';
 import { useSettingsPreferences } from './useSettingsPreferences';
+import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 import {
@@ -40,6 +41,7 @@ function SettingsPage() {
   const { section, query, mobileDetail } = useSettingsNavigationStore();
   const mobile = useSyncExternalStore(subscribeMobileLayout, isMobileLayout);
   const preferences = useSettingsPreferences();
+  const theme = useSettingsPreferencesStore((state) => state.theme);
   const navigation = getSettingsNavigation(preferences.label, section, query);
   const providers = useProviderConfigStore((state) => state.providers);
   const providerResults = searchProviderSettings(query, providers, preferences.label);
@@ -125,6 +127,11 @@ function SettingsPage() {
     scheduleMobileFocus(false, section);
   };
 
+  const changeTheme = (next: string) => {
+    settingsPreferenceActions.setTheme(next);
+    void preferences.savePreference({ theme: next });
+  };
+
   const changeQuery = (next: string) => {
     resultOpener.current = null;
     setProviderRequest(null);
@@ -183,6 +190,8 @@ function SettingsPage() {
             onProviderResult={selectProviderResult}
             section={section}
             mobile={mobile}
+            theme={theme}
+            onThemeChange={changeTheme}
             categoryListRef={categoryList}
             onQueryChange={changeQuery}
             onSectionChange={selectSection}
@@ -205,7 +214,9 @@ function SettingsPage() {
               reportSaveError={preferences.reportSaveError}
               onLanguageChange={preferences.changeLanguage}
             />
-            {!mobileIndex ? saveError : null}
+            {/* General and Display state the save outcome in their pane header;
+                the other panes still report it beside the body. */}
+            {!mobileIndex && section !== 'general' && section !== 'display' ? saveError : null}
           </section>
         </div>
         {mobileIndex ? saveError : null}

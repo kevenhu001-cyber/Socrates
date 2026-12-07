@@ -3,9 +3,9 @@ import { Switch } from '../ui/v3/switch';
 import { Label as ShadcnLabel } from '../ui/v3/form';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
-import { Icon } from '../icons/Icon';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
 import { settingsGroupLabel } from './settingsNavigation';
 import {
@@ -72,17 +72,13 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
     <section className="settings-pane settings-pane--display" hidden={hidden}>
       <SettingsPaneHeader
         title={label('显示', 'Display')}
+        icon="display"
         eyebrow={settingsGroupLabel('display', label)}
         description={label(
           '控制对话的阅读密度、内容宽度与背景。',
           'Control reading density, content width, and the conversation background.',
         )}
-        actions={
-          <output className="settings-save-hint">
-            <Icon name="check" size={14} aria-hidden />
-            {label('自动保存', 'Saved automatically')}
-          </output>
-        }
+        actions={<SettingsSaveStatus label={label} />}
       />
       <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
         <SettingsRow

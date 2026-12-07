@@ -58,6 +58,7 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('账户', 'Account')}
+        icon="user"
         eyebrow={settingsGroupLabel('account', label)}
         description={label(
           '管理个人资料、用量与会话安全。',

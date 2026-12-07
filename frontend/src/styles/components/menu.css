@@ -388,7 +388,7 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-list {
-  max-block-size: min(12rem, 30dvh);
+  max-block-size: min(21rem, 46dvh);
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
@@ -457,6 +457,7 @@ body .composer-tools-menu {
   display: inline-flex;
   flex: none;
   align-items: center;
+  gap: var(--ui-space-xxs);
   max-width: 72px;
   padding: 1px var(--ui-space-xs);
   overflow: hidden;
@@ -467,6 +468,26 @@ body .composer-tools-menu {
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-config-model-tag svg {
+  flex: none;
+}
+
+/* The selected model's reasoning effort, read in place instead of only on
+   the trigger — the reference panel's secondary text. */
+.chat-config-model-meta {
+  flex: none;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.chat-config-model-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xs);
+  min-width: 0;
 }
 
 .chat-config-pop[data-models-quick='true'] .chat-config-model-tag {
@@ -486,6 +507,12 @@ body .composer-tools-menu {
   border-radius: var(--ui-radius-row);
 }
 
+/* A model row carries an identity tile and a metadata line; preference rows
+   keep a bare glyph and one line. */
+.chat-config-pop .chat-config-model-row {
+  min-height: var(--ui-control-touch);
+}
+
 .chat-config-pop :is(.ui-group-row-title, .ui-group-row-value) {
   font-size: var(--ui-text-row-desc);
 }
@@ -497,10 +524,14 @@ body .composer-tools-menu {
   font-weight: var(--ui-font-weight-medium);
 }
 
-.chat-config-model-row .ui-group-row-description {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.chat-config-pop .chat-config-model-row .ui-group-row-copy {
+  gap: var(--ui-space-xxs);
+}
+
+.chat-config-pop .chat-config-model-row .ui-group-row-description {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) .ui-group-row-leading {
@@ -512,6 +543,13 @@ body .composer-tools-menu {
   border-radius: 0;
   background: transparent;
   color: var(--ui-text-primary);
+}
+
+.chat-config-pop .chat-config-model-row .ui-group-row-leading {
+  inline-size: calc(var(--ui-control-desktop) - var(--ui-space-sm));
+  block-size: calc(var(--ui-control-desktop) - var(--ui-space-sm));
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
 }
 
 .chat-config-selection-mark {
@@ -602,6 +640,24 @@ body .composer-tools-menu {
   min-width: 0;
 }
 
+.chat-config-slider-wrap {
+  display: grid;
+  gap: var(--ui-space-xxs);
+}
+
+.chat-config-slider-scale {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: var(--ui-space-xxs);
+  color: var(--ui-text-tertiary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.chat-config-slider-scale-stop[data-active='true'] {
+  color: var(--ui-text-primary);
+  font-weight: var(--ui-font-weight-medium);
+}
+
 .chat-config-slider {
   --chat-config-track-height: var(--ui-space-xs);
   --chat-config-thumb-size: var(--ui-space-lg);
@@ -678,6 +734,88 @@ body .composer-tools-menu {
   text-align: center;
 }
 
+/* ── Model info sub-page ─────────────────────────────────────────────── */
+
+.chat-config-model-info .chat-config-detail-heading strong {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-config-info-body {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-md);
+  min-width: 0;
+  padding: var(--ui-space-sm);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+}
+
+.chat-config-info-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--ui-control-touch);
+  block-size: var(--ui-control-touch);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-surface);
+}
+
+.chat-config-info-list {
+  display: grid;
+  flex: 1;
+  gap: var(--ui-space-xs);
+  min-width: 0;
+  margin: 0;
+}
+
+.chat-config-info-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ui-space-sm);
+}
+
+.chat-config-info-row dt {
+  flex: none;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.chat-config-info-row dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-xs);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.chat-config-info-mono {
+  font-family: var(--font-mono);
+}
+
+.chat-config-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ui-space-xs);
+}
+
+.chat-config-info-muted {
+  color: var(--ui-text-tertiary);
+}
+
+.chat-config-info-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: var(--ui-space-xxs);
+}
+
 @media (forced-colors: active) {
   .ui-quiet-segmented [data-slot='toggle-group-item'][data-state='on'] {
     text-decoration: underline;
@@ -705,6 +843,12 @@ body .composer-tools-menu {
     padding: 0;
   }
 
+  .chat-config-pop[data-effort-quick='true'] .chat-config-model-info {
+    grid-template-columns: var(--ui-control-sm) minmax(0, 1fr) var(--ui-control-sm);
+    gap: var(--ui-space-sm);
+    padding: var(--ui-space-xs);
+  }
+
   .chat-config-pop .chat-config-effort-model-link {
     grid-column: 1 / -1;
     justify-self: center;
@@ -725,7 +869,7 @@ body .composer-tools-menu {
   }
 
   .chat-config-model-list {
-    max-block-size: min(16rem, 34dvh);
+    max-block-size: min(19rem, 42dvh);
   }
 
   .chat-config-preference.ui-group-row {

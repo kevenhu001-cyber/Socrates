@@ -1,7 +1,7 @@
-import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
 import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Brain, Check, ChevronLeft, ChevronRight, Eye, Zap } from 'lucide-react';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
 import { Button } from '../ui/v3/button';
@@ -9,6 +9,8 @@ import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
+import { copyText } from '../ui/clipboard';
+import { useCopyFeedback } from '../ui/useCopyFeedback';
 import { getProviderPreset } from '@socrates/contracts';
 import { activeModelLabel, effortLabel } from './useChatConfigurationLabels';
 import type { ReasoningEffort, ResponseSpeed } from '../../config/chatPreferences';
@@ -17,21 +19,31 @@ import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
 
-/** Short capability words shown beside a model row, closest to LobeHub's
+/** Short capability chips shown beside a model row, closest to LobeHub's
  * model metadata line without importing a second vocabulary. */
-function modelCapabilityTags(provider: ProviderConfig): string[] {
-  const tags: string[] = [];
+function modelCapabilityTags(
+  provider: ProviderConfig,
+): Array<{ key: string; label: string; icon: typeof Brain }> {
+  const tags: Array<{ key: string; label: string; icon: typeof Brain }> = [];
   const capabilities = provider.capabilities;
   if (capabilities?.supportsEffort) {
-    tags.push(i18n('chatconfig.capability.effort', 'Effort'));
+    tags.push({
+      key: 'effort',
+      label: i18n('chatconfig.capability.effort', 'Effort'),
+      icon: Brain,
+    });
   } else if (capabilities?.isReasoning) {
-    tags.push(
-      capabilities.supportsInstant
+    tags.push({
+      key: 'reasoning',
+      label: capabilities.supportsInstant
         ? i18n('chatconfig.capability.instant', 'Instant')
         : i18n('chatconfig.capability.reasoning', 'Reasoning'),
-    );
+      icon: capabilities.supportsInstant ? Zap : Brain,
+    });
   }
-  if (provider.vision) tags.push(i18n('chatconfig.capability.vision', 'Vision'));
+  if (provider.vision) {
+    tags.push({ key: 'vision', label: i18n('chatconfig.capability.vision', 'Vision'), icon: Eye });
+  }
   return tags.slice(0, 2);
 }
 
@@ -65,16 +77,27 @@ interface ModelPickerPanelProps {
   compact?: boolean;
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
+  /** The active model's reasoning effort, shown beside its name like LobeHub's
+   * `activeSecondaryText`. */
+  activeMeta?: string;
   onPickModel: (id: string) => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
+  activeMeta,
   onPickModel,
   compact = false,
 }: Readonly<ModelPickerPanelProps>) {
   const [query, setQuery] = useState('');
+  const activeRow = useRef<HTMLButtonElement | null>(null);
+  // Open on the current model, centred in the list like the reference panel.
+  useEffect(() => {
+    const row = activeRow.current;
+    if (!row) return;
+    row.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }, []);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [pickedProvider, setPickedProvider] = useState<string | null>(() => {
     const active = providers.find((provider) => provider.id === activeId);
@@ -167,10 +190,16 @@ export function ModelPickerPanel({
     const selected = activeId === provider.id;
     // Show the configured model identifier only when it adds information.
     const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
-    const tags = modelCapabilityTags(provider);
+    const secondary = selected && activeMeta ? activeMeta : '';
+    // The current model already states its effort on the metadata line; the
+    // chip would repeat it beside the value.
+    const tags = modelCapabilityTags(provider).filter(
+      (tag) => !(secondary && tag.key === 'effort'),
+    );
     return (
       <GroupRow
         key={provider.id}
+        ref={selected ? activeRow : undefined}
         role="option"
         aria-selected={selected}
         aria-label={modelId ? `${name} (${modelId})` : name}
@@ -181,23 +210,36 @@ export function ModelPickerPanel({
         className="chat-config-model-row"
         selected={selected}
         leading={
-          <ModelMark
-            model={provider.model}
-            label={provider.label}
-            size={20}
-            isBuiltIn={provider.isBuiltIn}
-          />
+          <span className="chat-config-model-mark">
+            <ModelMark
+              model={provider.model}
+              label={provider.label}
+              size={20}
+              isBuiltIn={provider.isBuiltIn}
+            />
+          </span>
         }
         title={
           <span className="chat-config-model-line">
             <span className="chat-config-model-name">{name}</span>
             {modelId ? <span className="chat-config-model-id">{modelId}</span> : null}
-            {tags.map((tag) => (
-              <span className="chat-config-model-tag" key={tag}>
-                {tag}
-              </span>
-            ))}
           </span>
+        }
+        description={
+          secondary || tags.length ? (
+            <span className="chat-config-model-sub">
+              {secondary ? <span className="chat-config-model-meta">{secondary}</span> : null}
+              {tags.map((tag) => {
+                const TagIcon = tag.icon;
+                return (
+                  <span className="chat-config-model-tag" key={tag.key}>
+                    <TagIcon size={11} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+                    {tag.label}
+                  </span>
+                );
+              })}
+            </span>
+          ) : undefined
         }
         trailing={
           <span className="chat-config-selection-mark" aria-hidden="true">
@@ -342,12 +384,14 @@ export function PreferenceLinks({
   supportsEffort,
   onEffort,
   onSpeed,
+  onInfo,
 }: Readonly<{
   effort: ReasoningEffort;
   speed: ResponseSpeed;
   supportsEffort: boolean;
   onEffort: () => void;
   onSpeed: () => void;
+  onInfo?: () => void;
 }>) {
   return (
     <GroupCard className="chat-config-actions">
@@ -369,7 +413,101 @@ export function PreferenceLinks({
         value={speedLabel(speed)}
         onClick={onSpeed}
       />
+      {onInfo ? (
+        <GroupRow
+          className="chat-config-action-row"
+          data-chat-config-focus="info-link"
+          leading={<Icon name="model" size={18} />}
+          title={i18n('chatconfig.modelInfo', 'Model info')}
+          onClick={onInfo}
+        />
+      ) : null}
     </GroupCard>
+  );
+}
+
+/** The active model's server-published facts. Values are read-only: the
+ * picker is a chooser, not an editor. */
+export function ModelInfoPanel({
+  provider,
+  onBack,
+}: Readonly<{ provider: ProviderConfig; onBack: () => void }>) {
+  const title = i18n('chatconfig.modelInfo', 'Model info');
+  const name = activeModelLabel(provider) || provider.model || i18n('chatconfig.model', 'Model');
+  const capabilities = [
+    provider.capabilities?.supportsEffort ? i18n('chatconfig.capability.effort', 'Effort') : null,
+    provider.capabilities?.supportsInstant
+      ? i18n('chatconfig.capability.instant', 'Instant')
+      : null,
+    provider.capabilities?.isReasoning
+      ? i18n('chatconfig.capability.reasoning', 'Reasoning')
+      : null,
+    provider.vision ? i18n('chatconfig.capability.vision', 'Vision') : null,
+  ].filter((value): value is string => Boolean(value));
+  const { copy, state } = useCopyFeedback(() => copyText(provider.model), provider.id);
+  return (
+    <section className="chat-config-detail chat-config-model-info" aria-label={title}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="chat-config-back"
+        aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
+        onClick={onBack}
+      >
+        <ChevronLeft size={18} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
+      </Button>
+      <div className="chat-config-detail-heading">
+        <span>{title}</span>
+        <strong>{name}</strong>
+      </div>
+      <div className="chat-config-info-body">
+        <span className="chat-config-info-mark">
+          <ModelMark
+            model={provider.model}
+            label={provider.label}
+            size={28}
+            isBuiltIn={provider.isBuiltIn}
+          />
+        </span>
+        <dl className="chat-config-info-list">
+          <div className="chat-config-info-row">
+            <dt>{i18n('chatconfig.provider', 'Provider')}</dt>
+            <dd>{providerGroupLabel(provider)}</dd>
+          </div>
+          <div className="chat-config-info-row">
+            <dt>{i18n('chatconfig.modelId', 'Model ID')}</dt>
+            <dd className="chat-config-info-mono">{provider.model || '—'}</dd>
+          </div>
+          <div className="chat-config-info-row">
+            <dt>{i18n('chatconfig.capabilities', 'Capabilities')}</dt>
+            <dd>
+              {capabilities.length ? (
+                <span className="chat-config-info-tags">
+                  {capabilities.map((capability) => (
+                    <span className="chat-config-model-tag" key={capability}>
+                      {capability}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span className="chat-config-info-muted">
+                  {i18n('chatconfig.capabilitiesUnknown', 'Not published yet')}
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div className="chat-config-info-actions">
+        <Button variant="outline" size="sm" disabled={!provider.model} onClick={() => void copy()}>
+          {state === 'copied'
+            ? i18n('chatconfig.copied', 'Copied')
+            : state === 'failed'
+              ? i18n('chatconfig.copyFailed', 'Copy failed')
+              : i18n('chatconfig.copyModelId', 'Copy model ID')}
+        </Button>
+      </div>
+    </section>
   );
 }
 
@@ -456,9 +594,22 @@ export function PreferencePanel({
             }}
           />
           {quickEffort ? null : (
-            <p id={hintId} className="chat-config-detail-hint">
-              {effortHint(effort)}
-            </p>
+            <>
+              <div className="chat-config-slider-scale" aria-hidden="true">
+                {options.map((option) => (
+                  <span
+                    key={option}
+                    className="chat-config-slider-scale-stop"
+                    data-active={option === effort ? 'true' : undefined}
+                  >
+                    {effortLabel(option)}
+                  </span>
+                ))}
+              </div>
+              <p id={hintId} className="chat-config-detail-hint">
+                {effortHint(effort)}
+              </p>
+            </>
           )}
         </div>
       ) : (

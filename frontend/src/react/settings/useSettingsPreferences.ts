@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getCurrentUser, getLegacyActions } from '../legacy/gateway.ts';
 import { apiFetch } from '../../util/api/index.ts';
 import { getLocaleSnapshot, subscribeLocale } from '../../i18n/localeRevision';
@@ -9,6 +9,7 @@ import type {
   SettingsLabel,
   SettingsPreferencePatch,
 } from './settings.types';
+import { publishSettingsSave } from './settings.store';
 
 type SettingsAccountPreferences = Record<string, unknown>;
 
@@ -39,6 +40,8 @@ export function useSettingsPreferences() {
   const { lang: language } = useSyncExternalStore(subscribeLocale, getLocaleSnapshot);
   const [saveError, setSaveError] = useState('');
   const label = useCallback<SettingsLabel>((zh, en) => (language === 'zh' ? zh : en), [language]);
+  const lastPatch = useRef<SettingsPreferencePatch | null>(null);
+  const saveRef = useRef<SaveSettingsPreference | null>(null);
 
   useEffect(() => {
     const preferences = readAccountPreferences();
@@ -60,6 +63,8 @@ export function useSettingsPreferences() {
 
   const savePreference = useCallback<SaveSettingsPreference>(
     async (patch: SettingsPreferencePatch) => {
+      lastPatch.current = patch;
+      publishSettingsSave({ status: 'saving', message: '', retry: null });
       try {
         const savesCustomInstructions = Object.prototype.hasOwnProperty.call(
           patch,
@@ -79,17 +84,27 @@ export function useSettingsPreferences() {
           else user.preferences = result.preferences;
         }
         setSaveError('');
+        publishSettingsSave({ status: 'saved', savedAt: Date.now(), message: '', retry: null });
       } catch {
-        setSaveError(
-          label(
-            '偏好已保存在此设备；账户同步暂不可用。',
-            'Saved on this device; account sync is unavailable.',
-          ),
+        const message = label(
+          '保存失败，已暂存在此设备。',
+          'Could not sync; saved on this device.',
         );
+        setSaveError(message);
+        publishSettingsSave({
+          status: 'error',
+          message,
+          retry: () => {
+            const previous = lastPatch.current;
+            if (previous) void saveRef.current?.(previous);
+          },
+        });
       }
     },
     [label],
   );
+
+  saveRef.current = savePreference;
 
   const changeLanguage = useCallback(
     (nextLanguage: string) => {
@@ -109,12 +124,17 @@ export function useSettingsPreferences() {
     [savePreference],
   );
 
+  const reportSaveError = useCallback((message: string) => {
+    setSaveError(message);
+    publishSettingsSave({ status: 'error', message, retry: null });
+  }, []);
+
   return {
     language,
     label,
     saveError,
     savePreference,
     changeLanguage,
-    reportSaveError: setSaveError,
+    reportSaveError,
   };
 }

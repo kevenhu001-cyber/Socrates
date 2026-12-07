@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { Switch } from '../ui/v3/switch';
 import { Icon } from '../icons/Icon';
 import { PreferenceSelect } from './PreferenceSelect';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
 import { settingsGroupLabel } from './settingsNavigation';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
@@ -13,6 +15,130 @@ import {
   type ReplyLanguage,
 } from '../../chat/replyLanguage.ts';
 import type { SettingsPaneProps, SaveSettingsPreference, SettingsLanguage } from './settings.types';
+
+const THEME_MODES = [
+  { value: 'light', icon: 'sun', zh: '浅色', en: 'Light' },
+  { value: 'dark', icon: 'moon', zh: '深色', en: 'Dark' },
+  { value: 'system', icon: 'display', zh: '跟随系统', en: 'System' },
+] as const;
+
+const THEME_STYLES = [
+  {
+    value: 'socrates',
+    icon: 'personalization',
+    zh: '现代科技',
+    en: 'Modern',
+    zhDesc: '中性灰阶，冷色强调。',
+    enDesc: 'Neutral greys with a cool accent.',
+  },
+  {
+    value: 'philosophy',
+    icon: 'library',
+    zh: '古典哲学',
+    en: 'Philosophy',
+    zhDesc: '暖色纸面，古典衬线气质。',
+    enDesc: 'Warm paper tones and a classical voice.',
+  },
+] as const;
+
+/** Three miniature app windows, the LobeHub theme picker's visual grammar. */
+function ThemeModeCards({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: (zh: string, en: string) => string;
+}) {
+  return (
+    <RadioGroup
+      className="settings-theme-cards"
+      direction="row"
+      aria-label={label('颜色模式', 'Color mode')}
+      value={value}
+      onChange={(next) => {
+        if (typeof next === 'string') onChange(next);
+      }}
+    >
+      {THEME_MODES.map((mode) => (
+        <RadioGroup.Item
+          key={mode.value}
+          block
+          className="settings-theme-card"
+          data-preview={mode.value}
+          value={mode.value}
+        >
+          <span className="settings-theme-preview" aria-hidden="true">
+            <span className="settings-theme-preview-rail" />
+            <span className="settings-theme-preview-main">
+              <span className="settings-theme-preview-bar" />
+              <span className="settings-theme-preview-bar is-short" />
+              <span className="settings-theme-preview-action" />
+            </span>
+          </span>
+          <span className="settings-theme-card-label">
+            <Icon name={mode.icon} size={16} aria-hidden />
+            {label(mode.zh, mode.en)}
+            {value === mode.value ? (
+              <Icon name="check" size={14} className="settings-theme-check" aria-hidden />
+            ) : null}
+          </span>
+        </RadioGroup.Item>
+      ))}
+    </RadioGroup>
+  );
+}
+
+/** The two palettes as tonal swatches plus their character, not a dropdown. */
+function ThemeStyleCards({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: (zh: string, en: string) => string;
+}) {
+  return (
+    <RadioGroup
+      className="settings-style-cards"
+      direction="row"
+      aria-label={label('主题风格', 'Theme style')}
+      value={value}
+      onChange={(next) => {
+        if (typeof next === 'string') onChange(next);
+      }}
+    >
+      {THEME_STYLES.map((style) => (
+        <RadioGroup.Item
+          key={style.value}
+          block
+          className="settings-style-card"
+          data-active={value === style.value ? 'true' : undefined}
+          value={style.value}
+        >
+          <span className="settings-style-swatch" aria-hidden="true">
+            <span className="settings-style-rung" />
+            <span className="settings-style-rung" />
+            <span className="settings-style-rung" />
+            <span className="settings-style-rung is-accent" />
+          </span>
+          <span className="settings-style-copy">
+            <span className="settings-style-name">
+              <Icon name={style.icon} size={15} aria-hidden />
+              {label(style.zh, style.en)}
+            </span>
+            <span className="settings-style-desc">{label(style.zhDesc, style.enDesc)}</span>
+          </span>
+          {value === style.value ? (
+            <Icon name="check" size={14} className="settings-theme-check" aria-hidden />
+          ) : null}
+        </RadioGroup.Item>
+      ))}
+    </RadioGroup>
+  );
+}
 
 /**
  * General: theme, theme style, interface language, and the answer-language
@@ -42,17 +168,13 @@ export function GeneralSettingsPane({
     <section className="settings-pane settings-general" hidden={hidden}>
       <SettingsPaneHeader
         title={label('常规', 'General')}
+        icon="sliders"
         eyebrow={settingsGroupLabel('general', label)}
         description={label(
           '选择界面外观、语言和公式显示方式。',
           'Choose how the interface looks, the language, and how formulas appear.',
         )}
-        actions={
-          <output className="settings-save-hint">
-            <Icon name="check" size={14} aria-hidden />
-            {label('自动保存', 'Saved automatically')}
-          </output>
-        }
+        actions={<SettingsSaveStatus label={label} />}
       />
       <SettingsSection
         title={label('外观与语言', 'Appearance & language')}
@@ -61,25 +183,18 @@ export function GeneralSettingsPane({
           'These preferences apply immediately and sync to your account.',
         )}
       >
-        <div className="settings-preference-fields" data-settings-group="">
-          <PreferenceSelect
-            id="settings-appearance"
-            label={label('主题', 'Theme')}
-            description={label(
-              '选择界面使用的明暗配色。',
-              'Choose the light or dark palette used across the interface.',
-            )}
+        <div className="settings-appearance-block">
+          <p className="settings-appearance-label">{label('颜色模式', 'Color mode')}</p>
+          <ThemeModeCards
             value={appearance}
-            options={[
-              { value: 'system', label: label('系统', 'System') },
-              { value: 'light', label: label('浅色', 'Light') },
-              { value: 'dark', label: label('深色', 'Dark') },
-            ]}
-            onValueChange={(theme) => {
+            onChange={(theme) => {
               settingsPreferenceActions.setTheme(theme);
               void savePreference({ theme });
             }}
+            label={label}
           />
+        </div>
+        <div className="settings-preference-fields" data-settings-group="">
           <PreferenceSelect
             id="settings-language"
             label={label('语言', 'Language')}
@@ -116,16 +231,14 @@ export function GeneralSettingsPane({
         <details className="settings-general-more">
           <summary>{label('更多外观与语言选项', 'More appearance and language options')}</summary>
           <div className="settings-preference-fields" data-settings-group="">
-            <PreferenceSelect
-              id="settings-theme-style"
-              label={label('主题风格', 'Theme style')}
-              value={style}
-              options={[
-                { value: 'socrates', label: label('现代科技', 'Modern') },
-                { value: 'philosophy', label: label('古典哲学', 'Philosophy') },
-              ]}
-              onValueChange={settingsPreferenceActions.setThemeStyle}
-            />
+            <div className="settings-appearance-block">
+              <p className="settings-appearance-label">{label('主题风格', 'Theme style')}</p>
+              <ThemeStyleCards
+                value={style}
+                onChange={settingsPreferenceActions.setThemeStyle}
+                label={label}
+              />
+            </div>
             <PreferenceSelect
               id="settings-reply-language"
               label={label('回答语言', 'Answer language')}

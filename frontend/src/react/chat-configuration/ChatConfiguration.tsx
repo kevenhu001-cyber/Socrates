@@ -10,7 +10,11 @@ import {
 import { resolveEffectiveEffort } from '../../config/effectiveEffort';
 import { isProviderSelectable, setActiveProvider } from '../../config/providerConfig.service.ts';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
-import { useStoredReasoningEffort, useStoredResponseSpeed } from './useChatConfigurationLabels';
+import {
+  effortLabel,
+  useStoredReasoningEffort,
+  useStoredResponseSpeed,
+} from './useChatConfigurationLabels';
 import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
@@ -20,6 +24,7 @@ import { closeChatConfiguration, useChatConfigurationSnapshot } from './chatConf
 import {
   QuickModelHeader,
   ManageModelsButton,
+  ModelInfoPanel,
   ModelPickerPanel,
   PreferenceLinks,
   PreferencePanel,
@@ -31,14 +36,14 @@ import { prefersMinimalSurfaceMotion } from '../../ui/motion/index';
 import { composerLifecycleStore } from '../../composer/lifecycle.store';
 import { readMenuViewport } from '../lib/menuViewport';
 
-type PopoverView = 'main' | 'effort' | 'speed';
+type PopoverView = 'main' | 'effort' | 'speed' | 'info';
 type PreferenceView = 'effort' | 'speed';
 
 const POPOVER_GAP = 8;
 const POPOVER_EDGE_PHONE = 12;
 
 function popoverWidth(compact: boolean, viewportWidth: number, edge: number): number {
-  const widest = compact ? 248 : 344;
+  const widest = compact ? 256 : 396;
   return Math.max(0, Math.min(widest, viewportWidth - 2 * edge));
 }
 
@@ -46,7 +51,9 @@ function popoverWidth(compact: boolean, viewportWidth: number, edge: number): nu
  * scroll height must not be mistaken for the menu's actual needed space. */
 function preferredSpace(view: PopoverView, compact: boolean): number {
   if (view !== 'main') return compact ? 108 : 160;
-  return compact ? 176 : 300;
+  /* The model list is the body of this panel: it should claim the space a
+     desktop viewport can spare instead of opening as a short menu. */
+  return compact ? 230 : 390;
 }
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
@@ -89,7 +96,7 @@ function popoverStyle(
   const above = Math.max(0, anchorTop - viewportTop - 2 * POPOVER_GAP);
   const below = Math.max(0, viewportTop + height - anchorBottom - 2 * POPOVER_GAP);
   const composerAnchored = triggerId === 'composerToolsBtn' || triggerId === 'effortTrigger';
-  const cap = Math.min(520, height * (mobile ? 0.68 : 0.72));
+  const cap = Math.min(560, height * (mobile ? 0.68 : 0.72));
   const opensAbove = below < preferredSpace(view, compactPresentation) && above > below;
   const space = opensAbove ? above : below;
   const overlay = space < Math.min(cap, 120);
@@ -219,6 +226,7 @@ function resolveInitialFocus(
     const checked = menu.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
     if (checked) return checked;
   }
+  if (view === 'info') return menu.querySelector<HTMLElement>('.chat-config-back');
   if (view === 'main' && returnPreference) {
     const link = menu.querySelector<HTMLElement>(
       `[data-chat-config-focus="${returnPreference}-link"]`,
@@ -331,7 +339,7 @@ function ConfigurationPopover({
   const returnPreference = useRef<PreferenceView | null>(null);
   const position = usePopoverPosition(snapshot, view, compactPresentation, closing);
   const backToModels = useCallback(() => {
-    if (view !== 'main' && !quickEffort) returnPreference.current = view;
+    if ((view === 'effort' || view === 'speed') && !quickEffort) returnPreference.current = view;
     setView('main');
   }, [view, quickEffort]);
   usePopoverFocus(popRef, position !== null, view, closing, returnPreference);
@@ -339,6 +347,7 @@ function ConfigurationPopover({
   useLocaleRefresh();
   const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
   const activeId = useProviderConfigStore((state) => state.activeId) ?? '';
+  const activeProvider = providers.find((provider) => provider.id === activeId) ?? null;
   const activeCapabilities = providers.find((provider) => provider.id === activeId)?.capabilities;
   const storedEffort = useStoredReasoningEffort();
   const effort = resolveEffectiveEffort(storedEffort, activeCapabilities);
@@ -393,6 +402,11 @@ function ConfigurationPopover({
             <ModelPickerPanel
               providers={providers}
               activeId={activeId}
+              activeMeta={
+                activeCapabilities?.supportsEffort !== false
+                  ? effortLabel(resolveEffectiveEffort(storedEffort, activeCapabilities))
+                  : undefined
+              }
               onPickModel={pickModel}
               compact={quickModels}
             />
@@ -407,12 +421,17 @@ function ConfigurationPopover({
                   supportsEffort={activeCapabilities?.supportsEffort !== false}
                   onEffort={() => setView('effort')}
                   onSpeed={() => setView('speed')}
+                  onInfo={activeProvider ? () => setView('info') : undefined}
                 />
               </>
             )}
           </div>
           {quickModels ? null : <ManageModelsButton onClick={openModelSettings} />}
         </>
+      ) : view === 'info' ? (
+        activeProvider ? (
+          <ModelInfoPanel provider={activeProvider} onBack={backToModels} />
+        ) : null
       ) : (
         <PreferencePanel
           view={view}
