@@ -8,7 +8,7 @@
 
 import { shellHost } from '../../../ui/shellHosts.ts';
 import { StrictMode } from 'react';
-import { hydrateOwnedRoot, mountOwnedRoot } from './ownedRoot';
+import { mountOwnedRoot } from './ownedRoot';
 
 import { ErrorBoundary } from '../../ErrorBoundary';
 import type { MountSpec } from './registry';
@@ -211,7 +211,7 @@ export function mountRegistryList(): MountSpec[] {
       hostId: 'newReplyPill',
       label: 'new-reply-pill',
       mount: (host) => {
-        hydrateOwnedRoot(
+        mountOwnedRoot(
           host,
           'new-reply-pill',
           <StrictMode>
