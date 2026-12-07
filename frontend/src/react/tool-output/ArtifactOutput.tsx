@@ -192,12 +192,7 @@ export function ArtifactOutput({ output }: Readonly<ArtifactOutputProps>) {
         extension={extension}
         description={extension || i18n('artifact.title', 'Artifact')}
       />
-      <Download
-        className="exec-artifact-download-icon"
-        width={18}
-        height={18}
-        aria-hidden="true"
-      />
+      <Download className="exec-artifact-download-icon" width={18} height={18} aria-hidden="true" />
     </a>
   );
 }

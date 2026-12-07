@@ -1,4 +1,10 @@
-import { Check, Email, ExclamationMarkCircle, Key, Lock } from '@openai/apps-sdk-ui/components/Icon';
+import {
+  Check,
+  Email,
+  ExclamationMarkCircle,
+  Key,
+  Lock,
+} from '@openai/apps-sdk-ui/components/Icon';
 import { shellHost } from '../../ui/shellHosts.ts';
 import {
   useEffect,

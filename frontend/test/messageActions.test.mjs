@@ -8,8 +8,7 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.localStorage = dom.window.localStorage;
 
-const { messageApiPath, sendFeedback } =
-  await import('../src/chat/turn/messageActions.ts');
+const { messageApiPath, sendFeedback } = await import('../src/chat/turn/messageActions.ts');
 const { dispatchSession, sessionStore } = await import('../src/store/index.ts');
 
 test('messageApiPath leaves client ids unscoped without a uuid session', () => {

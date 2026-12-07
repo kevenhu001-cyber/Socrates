@@ -220,9 +220,11 @@ export function ModelPickerPanel({
       {railTabs.map((tab) => {
         const selected = !search && pickedProvider === tab.key;
         return (
-          <button
+          <Button
             key={tab.key}
             type="button"
+            variant="surface"
+            size="surface"
             className="chat-config-rail-item"
             aria-label={tab.label}
             aria-pressed={selected}
@@ -238,7 +240,7 @@ export function ModelPickerPanel({
               size={18}
               isBuiltIn={tab.provider.isBuiltIn}
             />
-          </button>
+          </Button>
         );
       })}
     </fieldset>
@@ -295,7 +297,7 @@ export function ModelPickerPanel({
           <GroupCard className="chat-config-model-card">
             <div
               /* NOSONAR (S6819): rich option rows with roving focus are the
-                 ARIA listbox pattern; a native <select> cannot host them. */
+                 ARIA listbox pattern; a native select control cannot host them. */
               className="chat-config-model-list"
               role="listbox"
               aria-label={title}

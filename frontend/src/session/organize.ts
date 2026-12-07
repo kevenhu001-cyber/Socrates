@@ -105,8 +105,11 @@ export function openTagEditor(id: string, event?: TagEditorEvent | null): void {
 
   const session = serverCache.sessions[idx];
   const tags = Array.isArray(session.tags) ? session.tags.slice() : [];
-  const row = event?.currentTarget?.closest<HTMLElement>('.recent-item') ??
-    document.querySelector<HTMLElement>('.recent-item[data-recent-actual="' + CSS.escape(id) + '"]');
+  const row =
+    event?.currentTarget?.closest<HTMLElement>('.recent-item') ??
+    document.querySelector<HTMLElement>(
+      '.recent-item[data-recent-actual="' + CSS.escape(id) + '"]',
+    );
   const pop = document.createElement('div');
   pop.id = 'tagEditorPopover';
   pop.className = 'tag-editor-popover';
@@ -120,44 +123,48 @@ export function openTagEditor(id: string, event?: TagEditorEvent | null): void {
       closeEditor({ restoreFocus: false });
     }
   };
-  const root = mountOwnedRoot(pop, 'session-tag-editor', createElement(TagEditorPopover, {
-    tags,
-    knownTags: getKnownTags(),
-    labels: {
-      title: _t('tag.title', 'Tags for this session'),
-      field: _t('tag.field', 'Tags'),
-      placeholder: _t('tag.placeholder', 'Add a tag and press Enter'),
-      suggested: _t('tag.suggested', 'Suggested'),
-      cancel: _t('common.cancel', 'Cancel'),
-      save: _t('common.save', 'Save'),
-      saving: _t('common.saving', 'Saving…'),
-      saveFailed: _t('tag.saveFailed', 'Could not save tags. Try again.'),
-      remove: _t('tag.remove', 'Remove'),
-    },
-    onClose: () => {
-      if (editor?.host === pop) closeTagEditor();
-    },
-    onSave: async (next) => {
-      const active = editor;
-      if (!active || active.host !== pop) return;
-      if (tags.length === next.length && tags.every((tag, index) => tag === next[index])) return;
-      active.saving = true;
-      try {
-        await apiFetch('/api/sessions/' + encodeURIComponent(id) + '/tags', {
-          method: 'PUT',
-          body: { tags: next },
-        });
-        const current = findServerSessionIndex(id);
-        if (current >= 0) serverCache.sessions[current].tags = next;
-        _renderRecents();
-      } catch (error) {
-        reportSwallow(error, 'session/organize.saveTags');
-        throw error;
-      } finally {
-        active.saving = false;
-      }
-    },
-  }));
+  const root = mountOwnedRoot(
+    pop,
+    'session-tag-editor',
+    createElement(TagEditorPopover, {
+      tags,
+      knownTags: getKnownTags(),
+      labels: {
+        title: _t('tag.title', 'Tags for this session'),
+        field: _t('tag.field', 'Tags'),
+        placeholder: _t('tag.placeholder', 'Add a tag and press Enter'),
+        suggested: _t('tag.suggested', 'Suggested'),
+        cancel: _t('common.cancel', 'Cancel'),
+        save: _t('common.save', 'Save'),
+        saving: _t('common.saving', 'Saving…'),
+        saveFailed: _t('tag.saveFailed', 'Could not save tags. Try again.'),
+        remove: _t('tag.remove', 'Remove'),
+      },
+      onClose: () => {
+        if (editor?.host === pop) closeTagEditor();
+      },
+      onSave: async (next) => {
+        const active = editor;
+        if (!active || active.host !== pop) return;
+        if (tags.length === next.length && tags.every((tag, index) => tag === next[index])) return;
+        active.saving = true;
+        try {
+          await apiFetch('/api/sessions/' + encodeURIComponent(id) + '/tags', {
+            method: 'PUT',
+            body: { tags: next },
+          });
+          const current = findServerSessionIndex(id);
+          if (current >= 0) serverCache.sessions[current].tags = next;
+          _renderRecents();
+        } catch (error) {
+          reportSwallow(error, 'session/organize.saveTags');
+          throw error;
+        } finally {
+          active.saving = false;
+        }
+      },
+    }),
+  );
   editor = {
     host: pop,
     restoreFocus: row?.querySelector('.recent-item-overflow') ?? row,

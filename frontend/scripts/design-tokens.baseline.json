@@ -1,7 +1,7 @@
 {
   "totals": {
     "rawColor": 0,
-    "literalSpacing": 144,
+    "literalSpacing": 143,
     "literalRadius": 0,
     "literalFontSize": 1,
     "literalLineHeight": 3,
@@ -10,8 +10,8 @@
     "literalEasing": 0,
     "transitionAll": 0,
     "important": 22,
-    "tsRawColor": 178,
-    "inlineStyle": 386
+    "tsRawColor": 167,
+    "inlineStyle": 384
   },
   "generatedBy": "check-design-tokens.mjs --update"
 }

@@ -1,5 +1,9 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { ExclamationMarkCircle, Regenerate, StopOutline } from '@openai/apps-sdk-ui/components/Icon';
+import {
+  ExclamationMarkCircle,
+  Regenerate,
+  StopOutline,
+} from '@openai/apps-sdk-ui/components/Icon';
 import { Button } from '../ui/Button';
 import { i18n } from '../../ui/legacyI18n.ts';
 import type { LiveTurnStatus } from '../types/domain';

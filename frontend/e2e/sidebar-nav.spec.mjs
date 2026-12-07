@@ -447,7 +447,9 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   await page.screenshot({ path: 'test-results/socrates-reference-mobile-account-390x769.png' });
 });
 
-test('phone More opens the visible theme settings instead of the hidden footer panel', async ({ page }) => {
+test('phone More opens the visible theme settings instead of the hidden footer panel', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.reload();
   await waitForAppShell(page);

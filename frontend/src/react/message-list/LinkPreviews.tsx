@@ -15,7 +15,8 @@ export function LinkPreviews({
         <div className="link-card err no-url-hint">
           <div className="link-card-head">
             <div className="link-card-host">
-              <Link className="icon-inline" width={14} height={14} aria-hidden="true" /> No URL detected
+              <Link className="icon-inline" width={14} height={14} aria-hidden="true" /> No URL
+              detected
             </div>
             <div className="link-card-status err">awaiting full link</div>
           </div>
@@ -30,10 +31,13 @@ export function LinkPreviews({
           <div className={`link-card ${item.failed ? 'err' : 'ok'}`} key={`${item.url}-${index}`}>
             <div className="link-card-head">
               <div className="link-card-host">
-                <Link className="icon-inline" width={14} height={14} aria-hidden="true" /> {item.host}
+                <Link className="icon-inline" width={14} height={14} aria-hidden="true" />{' '}
+                {item.host}
               </div>
               <div className={`link-card-status${item.failed ? ' err' : ''}`}>
-                {item.failed ? <X className="icon-inline" width={14} height={14} aria-hidden="true" /> : null}{' '}
+                {item.failed ? (
+                  <X className="icon-inline" width={14} height={14} aria-hidden="true" />
+                ) : null}{' '}
                 {item.status}
               </div>
             </div>

@@ -3,7 +3,9 @@ import type { MorePopoverAction } from './types';
 import { openSettings } from '../settings/settings.service';
 import { shellHost } from '../../ui/shellHosts';
 
-export function useMorePopoverDispatch(mobile: boolean): { pick: (action: MorePopoverAction) => void } {
+export function useMorePopoverDispatch(mobile: boolean): {
+  pick: (action: MorePopoverAction) => void;
+} {
   const nav = getLegacyActions().navigation;
   return {
     pick: (action: MorePopoverAction) => {

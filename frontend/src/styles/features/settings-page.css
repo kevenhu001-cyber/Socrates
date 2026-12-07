@@ -1475,7 +1475,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex: none;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: var(--ui-space-xxs);
   min-height: var(--ui-desktop-header);
   padding: 0 var(--ui-space-sm);
 }
@@ -1527,6 +1527,16 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: var(--ui-fill);
 }
 
+.settings-page .settings-nav-account > .ui-group-row-leading {
+  inline-size: var(--ui-control-sm);
+  block-size: var(--ui-control-sm);
+}
+
+.settings-page .settings-nav-account > .ui-group-row-leading svg {
+  inline-size: auto;
+  block-size: auto;
+}
+
 .settings-page .settings-nav-avatar {
   flex: 0 0 var(--ui-control-sm);
   inline-size: var(--ui-control-sm);
@@ -1534,12 +1544,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   font-weight: var(--ui-font-weight-semibold);
 }
 
-.settings-page .settings-nav-account-copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
+.settings-page .settings-nav-account > .ui-group-row-copy {
   gap: 1px;
-  min-width: 0;
 }
 
 .settings-page .settings-nav-account-name {

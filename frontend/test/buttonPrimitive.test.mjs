@@ -95,7 +95,9 @@ test('shared cards and buttons cannot be activated when accessibility state disa
 test('page actions use an official uniform ghost and downloads stay native links', () => {
   const label = 'Download original';
   const button = renderButton(PageIconButton, {
-    'aria-label': label, selected: true, disabled: true,
+    'aria-label': label,
+    selected: true,
+    disabled: true,
   });
   assert.equal(button.dataset.variant, 'ghost');
   assert.ok(button.hasAttribute('data-uniform') && button.hasAttribute('data-pill'));

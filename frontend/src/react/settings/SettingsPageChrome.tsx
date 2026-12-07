@@ -63,25 +63,25 @@ function SettingsAccountFooter({
   const free = user.tier === 'diophantus' || user.tier === 'free';
   const name = user.displayName || user.email || label('访客', 'Guest');
   return (
-    <button
-      type="button"
+    <GroupRow
       className="settings-nav-account"
       aria-label={label('打开账户设置', 'Open account settings')}
       onClick={onOpen}
-    >
-      <Avatar
-        className="settings-nav-avatar"
-        initials={user.isSignedIn ? user.initials : null}
-        fallback={<Icon name="user" size={18} />}
-      />
-      <span className="settings-nav-account-copy">
-        <span className="settings-nav-account-name">{name}</span>
+      leading={
+        <Avatar
+          className="settings-nav-avatar"
+          initials={user.isSignedIn ? user.initials : null}
+          fallback={<Icon name="user" size={18} />}
+        />
+      }
+      title={<span className="settings-nav-account-name">{name}</span>}
+      description={
         <span className="settings-nav-account-plan">
           {free ? label('免费版', 'Free') : user.tierLabel}
         </span>
-      </span>
-      <Icon name="chevronRight" size={16} className="settings-nav-account-chevron" />
-    </button>
+      }
+      trailing={<Icon name="chevronRight" size={16} className="settings-nav-account-chevron" />}
+    />
   );
 }
 

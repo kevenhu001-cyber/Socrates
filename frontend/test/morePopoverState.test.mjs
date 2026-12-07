@@ -5,7 +5,11 @@ import { createRoot } from 'react-dom/client';
 import { JSDOM } from 'jsdom';
 import { DeferredMenu } from '../src/react/menu/DeferredMenu.tsx';
 import { useMorePopoverStore } from '../src/sidebar/morePopover.store.ts';
-import { closeMorePopover, openMorePopover, setMorePopoverOpen } from '../src/sidebar/morePopover.ts';
+import {
+  closeMorePopover,
+  openMorePopover,
+  setMorePopoverOpen,
+} from '../src/sidebar/morePopover.ts';
 
 test('More popover owner shares open state and notifies React subscribers', () => {
   useMorePopoverStore.getState().setOpen(false);

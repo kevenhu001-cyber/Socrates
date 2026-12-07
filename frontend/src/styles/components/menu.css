@@ -334,8 +334,8 @@ body .composer-tools-menu {
 .chat-config-rail-item[aria-pressed='true']::after {
   content: '';
   position: absolute;
-  inset-block: 7px;
-  inset-inline-end: -6px;
+  inset-block: calc(var(--ui-space-1-5) + 1px);
+  inset-inline-end: calc(-1 * var(--ui-space-1-5));
   inline-size: 3px;
   border-radius: var(--ui-radius-pill);
   background: var(--ui-link);

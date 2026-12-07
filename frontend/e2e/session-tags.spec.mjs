@@ -24,7 +24,10 @@ function session(id, title, tags, updatedAt) {
   };
 }
 
-async function setup(page, { width = 1280, theme = 'light', tags = ['philosophy'], lang = 'en', failFirst = false } = {}) {
+async function setup(
+  page,
+  { width = 1280, theme = 'light', tags = ['philosophy'], lang = 'en', failFirst = false } = {},
+) {
   await mockAuthedApp(page, { lang });
   await page.setViewportSize({ width, height: 860 });
   await page.emulateMedia({ colorScheme: theme });
@@ -55,7 +58,9 @@ async function setup(page, { width = 1280, theme = 'light', tags = ['philosophy'
   await expect(page.locator('link[href*="organize-"]')).toHaveCount(0);
   if (width < 769) await page.locator('#sidebarOpenBtn').click();
 
-  const editor = page.getByRole('dialog', { name: lang === 'zh' ? '本会话的标签' : 'Tags for this session' });
+  const editor = page.getByRole('dialog', {
+    name: lang === 'zh' ? '本会话的标签' : 'Tags for this session',
+  });
   const input = editor.getByRole('textbox', { name: lang === 'zh' ? '标签' : 'Tags' });
   const row = (id = SESSION_ID) => page.locator(`[data-recent-actual="${id}"]`);
   const overflow = (id = SESSION_ID) => row(id).locator('[data-i18n-title="session.moreActions"]');
@@ -70,7 +75,9 @@ async function setup(page, { width = 1280, theme = 'light', tags = ['philosophy'
   return { row, overflow, open, editor, input, chips: editor.locator('[data-tag]'), writes };
 }
 
-test('official TagInput stages live labels, supports keyboard removal, and saves once', async ({ page }) => {
+test('official TagInput stages live labels, supports keyboard removal, and saves once', async ({
+  page,
+}) => {
   const { row, overflow, open, editor, input, chips, writes } = await setup(page);
   await open();
   await expect(chips).toHaveCount(1);
@@ -106,9 +113,14 @@ test('official TagInput stages live labels, supports keyboard removal, and saves
   await expect(chips).toHaveCount(3);
 });
 
-test('CJK composition is not intercepted; fullwidth comma and bulk paste respect the tag cap', async ({ page }) => {
+test('CJK composition is not intercepted; fullwidth comma and bulk paste respect the tag cap', async ({
+  page,
+}) => {
   const { open, editor, input, chips, writes } = await setup(page, {
-    width: 320, theme: 'dark', lang: 'zh', tags: [],
+    width: 320,
+    theme: 'dark',
+    lang: 'zh',
+    tags: [],
   });
   await open();
   const pop = page.locator('#tagEditorPopover');
@@ -136,20 +148,26 @@ test('CJK composition is not intercepted; fullwidth comma and bulk paste respect
   await input.evaluate((node, text) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', text);
-    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    node.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    );
   }, bulk);
   await expect(chips).toHaveCount(12);
   await expect(input).toHaveCount(0);
   expect(writes).toEqual([]);
   await editor.getByRole('button', { name: '保存', exact: true }).click();
   await expect(editor).toHaveCount(0);
-  expect(writes).toEqual([{
-    id: SESSION_ID,
-    tags: ['哲学', long.slice(0, 30), ...Array.from({ length: 10 }, (_, i) => `tag ${i}`)],
-  }]);
+  expect(writes).toEqual([
+    {
+      id: SESSION_ID,
+      tags: ['哲学', long.slice(0, 30), ...Array.from({ length: 10 }, (_, i) => `tag ${i}`)],
+    },
+  ]);
 });
 
-test('Escape, Cancel and outside clicks never write or carry a draft to another conversation', async ({ page }) => {
+test('Escape, Cancel and outside clicks never write or carry a draft to another conversation', async ({
+  page,
+}) => {
   const { open, editor, input, chips, overflow, writes } = await setup(page);
   await open();
   await input.fill('not a committed tag');
@@ -173,11 +191,16 @@ test('Escape, Cancel and outside clicks never write or carry a draft to another 
   expect(writes).toEqual([]);
 });
 
-test('literal punctuation tags stay operable and a failed Save retains the draft for retry', async ({ page }) => {
+test('literal punctuation tags stay operable and a failed Save retains the draft for retry', async ({
+  page,
+}) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const quoted = 'Socrates "Apology"';
-  const { open, editor, input, chips, writes } = await setup(page, { tags: [quoted], failFirst: true });
+  const { open, editor, input, chips, writes } = await setup(page, {
+    tags: [quoted],
+    failFirst: true,
+  });
   await open();
   await input.press('ArrowUp');
   const remove = editor.getByRole('button', { name: `Remove: ${quoted}` });

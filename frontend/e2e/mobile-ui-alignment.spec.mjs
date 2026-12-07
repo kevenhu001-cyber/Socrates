@@ -124,7 +124,9 @@ for (const theme of ['light', 'dark']) {
     await expect(account).toBeFocused();
     const organize = page.locator('.recents-head-btn');
     await organize.click();
-    const organizeMenu = page.getByRole('menu', { name: await organize.getAttribute('aria-label') });
+    const organizeMenu = page.getByRole('menu', {
+      name: await organize.getAttribute('aria-label'),
+    });
     await expect(organizeMenu).toBeInViewport();
     await expect(organizeMenu).toHaveCSS('opacity', '1');
     // Geometry alone would pass for a body portal painted underneath the drawer.
