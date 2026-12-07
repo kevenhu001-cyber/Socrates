@@ -10,6 +10,7 @@ import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { LibraryDisplayItem } from './library.types';
+import { librarySelectionKey } from './librarySelection';
 import { getFileTypeCategory, fileTypeGlyph } from './libraryFileTypes';
 import { fileSize, i18n, libraryDate, MoreIcon } from './workspaceUi';
 
@@ -130,7 +131,7 @@ function LibraryItemRow({
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
 }>) {
   const name = item.name || item.title || i18n('library.untitled', 'Untitled');
-  const isSelected = !!selection[item.id];
+  const isSelected = !!selection[librarySelectionKey(item)];
   const isRenaming = renameItem === item.id;
   const category = getFileTypeCategory(item);
   const ext = getFileExtension(name);
@@ -149,7 +150,7 @@ function LibraryItemRow({
         <Checkbox
           className="library-checkbox"
           checked={isSelected}
-          onCheckedChange={(checked) => dispatch.toggleSelect(item.id, checked)}
+          onCheckedChange={(checked) => dispatch.toggleSelect(item, checked)}
           aria-label={'Select ' + name}
         />
       </ShadcnLabel>

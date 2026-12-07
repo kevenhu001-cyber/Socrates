@@ -655,8 +655,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.locator('#sidebarOpenBtn').click();
     const create = page.locator('.sidebar-project-create');
-    const projects = page.locator('#navProjects');
-    const organize = page.locator('#recentsMoreBtn');
+    const organize = page.locator('.recents-head-btn');
     for (const control of [create, organize]) {
       await expect(control).toHaveCSS('width', '44px');
       await expect(control).toHaveCSS('height', '44px');
@@ -676,9 +675,13 @@ for (const width of [320, 390]) {
         )
         .toBe(true);
     }
-    const createBox = await create.boundingBox();
-    const projectBox = await projects.boundingBox();
-    expect(projectBox.x + projectBox.width).toBeLessThanOrEqual(createBox.x + 1);
+    // Compare the two edges in the same frame while the drawer is moving.
+    const overlap = await page.locator('.sidebar-project-nav').evaluate((row) => {
+      const project = row.querySelector('#navProjects').getBoundingClientRect();
+      const create = row.querySelector('.sidebar-project-create').getBoundingClientRect();
+      return project.right - create.left;
+    });
+    expect(overlap).toBeLessThanOrEqual(1);
     await organize.click({ position: { x: 5, y: 22 } });
     await expect(organize).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');

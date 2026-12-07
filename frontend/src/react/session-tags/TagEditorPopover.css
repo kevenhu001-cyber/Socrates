@@ -1,0 +1,50 @@
+/* The SDK owns the field and chip visuals. This frame anchors the editor
+   to the conversation row and keeps it scrollable above a phone keyboard. */
+.tag-editor-popover {
+  position: fixed;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-popover);
+  background: var(--ui-bg-overlay);
+  box-shadow: var(--ui-shadow-menu);
+  color: var(--ui-text-primary);
+  font: var(--ui-text-ui)/var(--ui-text-ui-line) var(--font-sans);
+  z-index: var(--ui-z-popover);
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  padding: var(--ui-space-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: tagEditorIn var(--ui-duration-fast) var(--ui-ease-out) both;
+  transform-origin: top left;
+}
+
+.tag-editor-field [data-tag] {
+  min-width: 0;
+  border-radius: var(--radius-full);
+}
+
+.tag-editor-field [data-tag] [role='button'] {
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--tag-input-height);
+  height: var(--tag-input-height);
+  border-radius: var(--radius-full);
+}
+
+@keyframes tagEditorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag-editor-popover,
+  .tag-editor-field [data-tag] {
+    animation: none;
+  }
+}

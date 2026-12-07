@@ -18,6 +18,7 @@ import {
   useWorkspaceStore,
 } from './workspace.store';
 import type { LibraryItem, PluginItem } from './types';
+import { librarySelectionKey, type LibrarySelectionTarget } from './librarySelection';
 import type { WorkspacePage } from '../../../sidebar/navigation.destinations';
 
 type ApiResponse<T> = T & { error?: string };
@@ -105,21 +106,16 @@ export async function loadPluginsData(): Promise<void> {
   }
 }
 
-export function updateLibrarySelection(id: string, checked: boolean): void {
+export function updateLibrarySelections(
+  items: ReadonlyArray<LibrarySelectionTarget>,
+  checked: boolean,
+): void {
   const selection = { ...useWorkspaceStore.getState().libraryData.selection };
-  if (checked) selection[id] = true;
-  else delete selection[id];
-  patchLibraryData({ selection });
-}
-
-export function toggleLibrarySelectionForCurrentTab(checked: boolean): void {
-  const { libraryData } = useWorkspaceStore.getState();
-  const items = libraryData[libraryData.tab];
-  const selection = { ...libraryData.selection };
-  items.forEach((item) => {
-    if (checked) selection[item.id] = true;
-    else delete selection[item.id];
-  });
+  for (const item of items) {
+    const key = librarySelectionKey(item);
+    if (checked) selection[key] = true;
+    else delete selection[key];
+  }
   patchLibraryData({ selection });
 }
 

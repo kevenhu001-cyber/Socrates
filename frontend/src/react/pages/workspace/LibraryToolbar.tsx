@@ -1,6 +1,10 @@
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { DateRangePicker, type DateRange } from '@openai/apps-sdk-ui/components/DateRangePicker';
+import { X } from '@openai/apps-sdk-ui/components/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { useRef, type Ref } from 'react';
 import { MENU_ANCHOR_GAP } from '../../menu/menuPrimitive';
+import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport';
 import { Button } from '../../ui/v3/button';
 import { PageIconButton } from '../../ui/page/PageIconAction';
 import { PageFilterChip } from '../../ui/page/PageFilterChip';
@@ -45,6 +49,52 @@ export function LibraryActiveFilter({
         )}
         onRemove={onClear}
       />
+    </div>
+  );
+}
+
+export function LibraryDateFilter({
+  value,
+  onChange,
+}: Readonly<{ value: DateRange | null; onChange: (value: DateRange | null) => void }>) {
+  const group = useRef<HTMLDivElement>(null);
+  const size = useMobileViewport() ? '2xl' : 'lg';
+  const label = i18n('library.filterByDate', 'File date');
+  const clearLabel = i18n('library.clearDateFilter', 'Clear file date filter');
+  return (
+    <div ref={group} className="library-date-filter" role="group" aria-label={label}>
+      <DateRangePicker
+        value={value}
+        onChange={onChange}
+        placeholder={label}
+        align="start"
+        alignOffset={0}
+        triggerClassName="library-date-trigger"
+        triggerDateFormat="yyyy-LL-dd"
+        dropdownIconType="none"
+        size={size}
+        pill
+      />
+      {value ? (
+        <SdkButton
+          type="button"
+          color="secondary"
+          variant="ghost"
+          size={size}
+          uniform
+          pill
+          aria-label={clearLabel}
+          title={clearLabel}
+          onClick={() => {
+            onChange(null);
+            group.current
+              ?.querySelector<HTMLElement>('.library-date-trigger')
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          <X aria-hidden="true" />
+        </SdkButton>
+      ) : null}
     </div>
   );
 }

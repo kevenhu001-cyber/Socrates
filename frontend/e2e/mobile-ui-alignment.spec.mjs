@@ -122,14 +122,25 @@ for (const theme of ['light', 'dark']) {
     });
     await page.keyboard.press('Escape');
     await expect(account).toBeFocused();
-    await page.locator('#recentsMoreBtn').click();
-    await expect(page.locator('.recents-organize-menu')).toBeInViewport();
-    await expect(page.locator('.recents-organize-menu')).toHaveCSS('opacity', '1');
+    const organize = page.locator('.recents-head-btn');
+    await organize.click();
+    const organizeMenu = page.getByRole('menu', { name: await organize.getAttribute('aria-label') });
+    await expect(organizeMenu).toBeInViewport();
+    await expect(organizeMenu).toHaveCSS('opacity', '1');
+    // Geometry alone would pass for a body portal painted underneath the drawer.
+    await expect
+      .poll(() =>
+        organizeMenu.evaluate((element) => {
+          const { left, top, width, height } = element.getBoundingClientRect();
+          return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }),
+      )
+      .toBe(true);
     await page.screenshot({
       path: `test-results/ui-alignment-${encodeURIComponent(theme)}-organize.png`,
     });
     await page.keyboard.press('Escape');
-    await expect(page.locator('#recentsMoreBtn')).toBeFocused();
+    await expect(page.locator('.recents-head-btn')).toBeFocused();
     await page.locator('.sidebar-project-create').click();
     await expect(page.locator('#projectForm')).toBeVisible();
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
@@ -150,8 +161,12 @@ test('project organization survives reload, respects search and retains the arch
   await boot(page, { sessions });
   await page.locator('#sidebarOpenBtn').click();
   await expect(page.locator('.recent-item')).toHaveCount(3);
-  await page.locator('#recentsMoreBtn').click();
-  const menu = page.locator('.recents-organize-menu');
+  const organize = page.locator('.recents-head-btn');
+  const drawer = page.locator('#sidebar');
+  await organize.focus();
+  await page.keyboard.press('ArrowDown');
+  const menu = page.getByRole('menu');
+  await expect(menu).toHaveAccessibleName(await organize.getAttribute('aria-label'));
   await expect(menu.getByRole('menuitemradio', { name: '按列表' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitemradio', { name: '分项目显示' })).toBeFocused();
@@ -161,7 +176,7 @@ test('project organization survives reload, respects search and retains the arch
     '写作计划',
     '其他聊天',
   ]);
-  await expect(page.locator('#recentsMoreBtn')).toBeFocused();
+  await expect(page.locator('.recents-head-btn')).toBeFocused();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForAppShell(page);
   if (await page.locator('#sidebar').evaluate((node) => node.classList.contains('collapsed'))) {
@@ -183,24 +198,41 @@ test('project organization survives reload, respects search and retains the arch
   await expect(page.locator('.recent-item')).toHaveCount(1);
   await expect(page.locator('.recents-project-label')).toHaveText(['数学学习']);
   await page.locator('#sidebarSearch').fill('');
-  await page.locator('#recentsMoreBtn').click();
+  await page.locator('.recents-head-btn').click();
   const selected = menu.getByRole('menuitemradio').nth(1);
   await expect(selected).toHaveAttribute('aria-checked', 'true');
-  await expect(selected).toBeFocused();
   await menu.getByRole('menuitemradio', { name: 'As a list' }).click();
+  await expect(drawer).not.toHaveClass(/collapsed/);
   await expect(page.locator('.recents-project-label')).toHaveCount(0);
   await expect(page.locator('.recent-item')).toHaveCount(3);
-  await page.locator('#recentsMoreBtn').click();
+  await page.locator('.recents-head-btn').click();
   await menu.getByRole('menuitem', { name: 'Archived sessions' }).click();
-  await expect(page.locator('#storageModalOverlay')).toBeVisible();
+  const archive = page.getByRole('dialog', { name: /Archived sessions/ });
+  await expect(archive).toBeVisible();
+  await expect(archive.locator('.modal-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(archive).not.toBeVisible();
+  await expect(organize).toBeFocused();
+  await expect(drawer).not.toHaveClass(/collapsed/);
 });
 
 test('compact phone menus and enlarged text stay inside the viewport', async ({ page }) => {
   await boot(page, { width: 320, height: 568 });
   await page.locator('#sidebarOpenBtn').click();
-  await page.locator('#recentsMoreBtn').click();
-  await expect(page.locator('.recents-organize-menu')).toBeInViewport();
+  const organize = page.locator('.recents-head-btn');
+  await organize.click();
+  const menu = page.getByRole('menu', { name: await organize.getAttribute('aria-label') });
+  await expect(menu).toBeInViewport();
+  const menuBox = await menu.boundingBox();
+  expect(menuBox.x).toBeGreaterThanOrEqual(0);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(320);
+  expect(menuBox.y).toBeGreaterThanOrEqual(0);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(568);
+  for (const item of await menu.getByRole('menuitemradio').all()) {
+    expect((await item.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
   await page.keyboard.press('Escape');
+  await expect(organize).toBeFocused();
   await page.locator('#sidebarFooter .sidebar-account-trigger').click();
   await expect(page.locator('.sidebar-account-menu')).toBeInViewport();
   await page.keyboard.press('Escape');
@@ -209,6 +241,32 @@ test('compact phone menus and enlarged text stay inside the viewport', async ({ 
   await expect(page.locator('#topModeSwitch')).toBeInViewport();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test.describe('phone touch organization', () => {
+  test.use({ hasTouch: true });
+
+  test('tapping a choice updates the history without dismissing the drawer', async ({ page }) => {
+    await boot(page, {
+      sessions: [
+        {
+          id: 'touch-project-chat',
+          title: '触控测试',
+          projectId: 'math',
+          mode: 'chat',
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    });
+    await page.locator('#sidebarOpenBtn').tap();
+    const organize = page.locator('.recents-head-btn');
+    await organize.tap();
+    const menu = page.getByRole('menu', { name: await organize.getAttribute('aria-label') });
+    await menu.getByRole('menuitemradio', { name: '分项目显示' }).tap();
+    await expect(menu).not.toBeVisible();
+    await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
+    await expect(page.locator('.recents-project-label')).toHaveText('数学学习');
+  });
 });
 
 test('short phone drawer keeps account and new chat reachable', async ({ page }) => {

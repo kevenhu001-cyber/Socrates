@@ -146,19 +146,16 @@
   color: var(--ui-text-secondary);
 }
 
-/* Sidebar quick appearance preferences. */
-.display-prefs-popover {
-  position: fixed;
-  min-width: 240px;
-  max-width: 280px;
-  padding: var(--ui-space-2-5) var(--ui-space-md);
+/* SDK owns the floating shell; this only lays out Socrates settings. */
+.sdk-display-prefs-popover {
   z-index: var(--ui-z-backdrop);
+}
+
+.display-prefs-fields {
+  padding: var(--ui-space-2-5) var(--ui-space-md);
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-2-5);
-}
-.display-prefs-popover.hidden {
-  display: none;
 }
 
 .display-prefs-row {
@@ -516,9 +513,7 @@ body > span:has(> [data-radix-popper-content-wrapper]) {
  */
 
 /* ── Menus & popovers ── */
-.sidebar-more-popover,
-.display-prefs-popover,
-.tag-editor-popover {
+.sidebar-more-popover {
   font-family: var(--font-sans);
   font-size: var(--ui-text-ui);
   line-height: var(--ui-text-ui-line);
@@ -623,8 +618,7 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
    Browsers without discrete transitions keep the old instant toggle. */
 .cmd-k-modal:not([data-ui-motion]),
 .usage-modal:not([data-ui-motion]),
-.share-modal:not([data-ui-motion]),
-.display-prefs-popover {
+.share-modal:not([data-ui-motion]) {
   opacity: 1;
   transform: none;
   transform-origin: center;
@@ -635,27 +629,18 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 }
 .cmd-k-modal:not([data-ui-motion]).hidden,
 .usage-modal:not([data-ui-motion]).hidden,
-.share-modal:not([data-ui-motion]).hidden,
-.display-prefs-popover.hidden {
+.share-modal:not([data-ui-motion]).hidden {
   opacity: 0;
   transform: scale(var(--ui-overlay-enter-scale));
 }
 @starting-style {
   .cmd-k-modal:not([data-ui-motion]):not(.hidden),
   .usage-modal:not([data-ui-motion]):not(.hidden),
-  .share-modal:not([data-ui-motion]):not(.hidden),
-  .display-prefs-popover:not(.hidden) {
+  .share-modal:not([data-ui-motion]):not(.hidden) {
     opacity: 0;
     transform: scale(var(--ui-overlay-enter-scale));
   }
 }
-.display-prefs-popover {
-  transform-origin: bottom right;
-}
-.display-prefs-popover.hidden {
-  pointer-events: none;
-}
-
 /* Their scrims share the clock: the dim holds while the card leaves, then
    both flip to `display: none` together. */
 .cmd-k-overlay:not([data-ui-motion]),
@@ -707,7 +692,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
 .cmd-k-modal:not([data-ui-motion])[data-state='closing'],
 .usage-modal:not([data-ui-motion])[data-state='closing'],
 .share-modal:not([data-ui-motion])[data-state='closing'],
-.display-prefs-popover[data-state='closing'],
 .confirm-dialog:not([data-ui-motion])[data-state='closing'],
 .usage-overlay:not([data-ui-motion])[data-state='closing'],
 .share-overlay:not([data-ui-motion])[data-state='closing'],
@@ -721,7 +705,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   .cmd-k-modal,
   .usage-modal,
   .share-modal,
-  .display-prefs-popover,
   .cmd-k-overlay,
   .usage-overlay,
   .share-overlay {
@@ -984,14 +967,7 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   gap: var(--ui-space-md);
 }
 .profile-avatar {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: calc(var(--ui-control-sm) + var(--ui-space-lg));
-  aspect-ratio: 1;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-control);
-  color: var(--ui-text-primary);
+  --avatar-size: calc(var(--ui-control-sm) + var(--ui-space-lg));
   font-weight: var(--ui-font-weight-semibold);
 }
 .profile-identity-copy {

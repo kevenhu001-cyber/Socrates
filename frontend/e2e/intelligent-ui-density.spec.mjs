@@ -30,16 +30,18 @@ for (const mode of ['light', 'dark', 'mobile']) {
     for (const card of await ui.locator('.iui-card').all())
       await expect(card).toHaveCSS('border-top-width', '0px');
     const sliders = ui.getByRole('slider');
-    await expect(sliders.first()).toHaveValue('2');
-    await expect(sliders.nth(1)).toHaveValue('4');
+    await expect(sliders.first()).toHaveAttribute('aria-valuenow', '2');
+    await expect(sliders.nth(1)).toHaveAttribute('aria-valuenow', '4');
     await sliders.first().focus();
     await sliders.first().press('ArrowRight');
-    await expect(sliders.first()).toHaveValue('3');
+    await expect(sliders.first()).toHaveAttribute('aria-valuenow', '3');
     for (const slider of await ui.locator('.iui-slider').all()) {
       const rect = await slider.boundingBox();
       expect(rect.height).toBeLessThanOrEqual(48);
       expect(
-        await slider.getByRole('slider').evaluate((el) => el.getBoundingClientRect().height),
+        await slider
+          .locator('[data-iui-slider-track]')
+          .evaluate((el) => el.getBoundingClientRect().height),
       ).toBeGreaterThanOrEqual(44);
     }
     expect(

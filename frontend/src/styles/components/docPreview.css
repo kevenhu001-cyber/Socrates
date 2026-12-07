@@ -518,14 +518,11 @@
   display: grid;
   place-items: center;
   align-content: center;
-  gap: var(--ui-space-md);
   padding: var(--ui-space-xl);
-  text-align: center;
-  color: var(--ui-text-secondary);
   background: var(--ui-bg-sunken);
 }
 
-library-file-preview-media {
+.library-file-preview-media {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -643,4 +640,16 @@ library-file-preview-media {
   position: absolute;
   inset: 0;
   background-color: var(--ui-bg-raised);
+}
+
+.library-preview-loading-label {
+  --shimmer-highlight: var(--ui-text-primary);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .library-preview-loading-label {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }

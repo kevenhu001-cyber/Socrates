@@ -61,7 +61,7 @@ test('every SDK glyph has identical geometry in the HTML and React renderers, wi
   }
   assert.equal(getInterfaceIconViewBox('folder'), '0 0 20 20');
   assert.equal(getInterfaceIconViewBox('bookmark'), '0 0 18 18');
-  for (const role of ['wechat', 'composerImageArtwork', 'list', 'activitySpinner']) {
+  for (const role of ['wechat', 'composerImageArtwork', 'list']) {
     assert.equal(isOpenAIGlyph(role), false);
   }
 });

@@ -1,12 +1,11 @@
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { shellHost } from '../../ui/shellHosts.ts';
+import { Popover } from '@openai/apps-sdk-ui/components/Popover';
 import { Button } from '../ui/v3/button';
 import { Icon } from '../icons/Icon';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { openSettings } from '../settings/settings.service.ts';
 import { preloadSettingsPage } from '../settings/settings.preload.ts';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { restingRect } from '../lib/restingRect';
+import { useCallback, useEffect, useState } from 'react';
 import {
   DISPLAY_PREFS_CHANGE_EVENT,
   DISPLAY_PREFS_TOGGLE_EVENT,
@@ -91,8 +90,13 @@ function DisplaySegments<T extends string>({
   );
 }
 
-function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const popoverRef = useRef<HTMLDivElement>(null);
+function labelDisplayDialog(node: HTMLDivElement | null) {
+  // v0.2.2 does not forward aria-* to its underlying Radix dialog.
+  // Name that existing surface by its visible trigger; do not nest dialogs.
+  node?.closest('[role="dialog"]')?.setAttribute('aria-labelledby', 'displayPrefsBtn');
+}
+
+function DisplayPreferences({ onClose }: { onClose: () => void }) {
   const [theme, setTheme] = useState(() => getThemePreference());
   const [themeStyle, setThemeStyleValue] = useState(() => getThemeStyle());
 
@@ -106,54 +110,8 @@ function DisplayPreferences({ open, onClose }: { open: boolean; onClose: () => v
     return () => window.removeEventListener(DISPLAY_PREFS_CHANGE_EVENT, refresh);
   }, [refresh]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocumentClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (popoverRef.current?.contains(target) || shellHost('displayPrefsBtn')?.contains(target))
-        return;
-      onClose();
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
-      event.preventDefault();
-      // Restore focus before the panel becomes inert, but don't steal it
-      // from a reader who already moved to another control.
-      if (popoverRef.current?.contains(document.activeElement)) {
-        shellHost('displayPrefsBtn')?.focus({ preventScroll: true });
-      }
-      onClose();
-    };
-    document.addEventListener('click', onDocumentClick, true);
-    document.addEventListener('keydown', onEscape);
-    return () => {
-      document.removeEventListener('click', onDocumentClick, true);
-      document.removeEventListener('keydown', onEscape);
-    };
-  }, [open, onClose]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const popover = popoverRef.current;
-    const trigger = shellHost('displayPrefsBtn');
-    if (!popover || !(trigger instanceof HTMLElement)) return;
-
-    const rect = restingRect(trigger);
-    popover.style.left = `${Math.max(8, rect.right - 240)}px`;
-    popover.style.bottom = `${window.innerHeight - rect.top + 8}px`;
-    popover.style.right = 'auto';
-    popover.style.top = 'auto';
-  }, [open]);
-
   return (
-    <div
-      ref={popoverRef}
-      className={`display-prefs-popover${open ? '' : ' hidden'}`}
-      id="displayPrefsPopover"
-      aria-hidden={!open}
-      inert={!open}
-    >
+    <div ref={labelDisplayDialog} className="display-prefs-fields" id="displayPrefsPopover">
       <DisplaySegments
         kind="theme"
         labelKey="display.theme"
@@ -215,21 +173,33 @@ export function SidebarFooterActions() {
       >
         <ThemeToggleIcon />
       </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        type="button"
-        id="displayPrefsBtn"
-        title={t('chrome.displaySettings', 'Display settings')}
-        aria-label={t('chrome.displaySettings', 'Display settings')}
-        data-i18n-title="chrome.displaySettings"
-        data-i18n-aria="chrome.displaySettings"
-        aria-expanded={displayPrefsOpen}
-        aria-controls="displayPrefsPopover"
-        onClick={() => setDisplayPrefsOpen((open) => !open)}
-      >
-        <Icon name="sliders" />
-      </Button>
+      <Popover open={displayPrefsOpen} onOpenChange={setDisplayPrefsOpen}>
+        <Popover.Trigger>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            type="button"
+            id="displayPrefsBtn"
+            title={t('chrome.displaySettings', 'Display settings')}
+            aria-label={t('chrome.displaySettings', 'Display settings')}
+            data-i18n-title="chrome.displaySettings"
+            data-i18n-aria="chrome.displaySettings"
+          >
+            <Icon name="sliders" />
+          </Button>
+        </Popover.Trigger>
+        <Popover.Content
+          className="sdk-display-prefs-popover"
+          minWidth={240}
+          maxWidth={280}
+          side="top"
+          sideOffset={8}
+          align="end"
+          alignOffset={0}
+        >
+          <DisplayPreferences onClose={closeDisplayPrefs} />
+        </Popover.Content>
+      </Popover>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -248,7 +218,6 @@ export function SidebarFooterActions() {
       >
         <Icon name="gear" />
       </Button>
-      <DisplayPreferences open={displayPrefsOpen} onClose={closeDisplayPrefs} />
     </>
   );
 }

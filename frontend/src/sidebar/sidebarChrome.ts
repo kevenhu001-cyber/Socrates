@@ -62,6 +62,13 @@ export function initSidebarChrome() {
       ? target
       : ((e.target as Node | null)?.parentElement as Element | null);
     if (!node?.closest || isInteractiveControl(node)) return;
+    // A portaled menu belongs to the drawer interaction. Use the original
+    // click path because a selection can already have unmounted the menu.
+    if (
+      e.composedPath().some((part) => part instanceof Element && part.getAttribute('role') === 'menu')
+    ) {
+      return;
+    }
     dismissSidebarOnMobile();
   });
 

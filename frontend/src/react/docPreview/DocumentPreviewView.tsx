@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { apiFetch } from '../../util/api/index.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/Button';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import {
   ChevronLeft,
   ChevronRight,
@@ -9,7 +10,6 @@ import {
   LockKeyHole,
   Minus,
   Plus,
-  Warning,
 } from '@openai/apps-sdk-ui/components/Icon';
 import type {
   DocumentPreviewSource,
@@ -135,23 +135,20 @@ function PreviewStatus({
       : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
     <div className="doc-preview-status">
-      {phase === 'password' ? (
-        <LockKeyHole width={28} height={28} aria-hidden="true" />
-      ) : (
-        <Warning width={28} height={28} aria-hidden="true" />
-      )}
-      <span
-        role={
-          phase === 'error' || phase === 'password' || phase === 'unavailable' ? 'alert' : undefined
+      <Alert
+        color="danger"
+        variant="outline"
+        description={message}
+        indicator={phase === 'password' ? <LockKeyHole aria-hidden="true" /> : undefined}
+        actionsPlacement="bottom"
+        actions={
+          onRetry ? (
+            <Button type="button" variant="outline" onClick={onRetry}>
+              {i18n('common.retry', 'Retry')}
+            </Button>
+          ) : null
         }
-      >
-        {message}
-      </span>
-      {onRetry ? (
-        <Button type="button" variant="outline" onClick={onRetry}>
-          {i18n('common.retry', 'Retry')}
-        </Button>
-      ) : null}
+      />
     </div>
   );
 }

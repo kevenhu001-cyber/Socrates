@@ -1019,14 +1019,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-identity-avatar {
-    display: grid;
-    place-items: center;
     flex: 0 0 var(--ui-control-sm);
     inline-size: var(--ui-control-sm);
     block-size: var(--ui-control-sm);
-    border-radius: var(--ui-radius-pill);
-    background: var(--ui-avatar-bg);
-    color: var(--ui-on-accent);
+    font-weight: var(--ui-font-weight-semibold);
   }
 
   .settings-page .settings-nav-item {

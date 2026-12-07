@@ -110,6 +110,12 @@ test('clicking copy on a code block writes the code content to the clipboard', a
   const copyBtn = assistant.locator('.code-block-header .code-block-copy');
   await expect(copyBtn).toHaveCount(1);
   await expect(assistant.locator('.code-block-copy-label')).toHaveCount(1);
+  const expand = assistant.getByRole('button', { name: 'Expand', exact: true });
+  for (const button of [expand, copyBtn]) {
+    await expect(button.locator('svg')).toHaveAttribute('fill', 'currentColor');
+    await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
+  }
 
   await page.keyboard.press('Tab');
   await copyBtn.focus();
@@ -133,10 +139,30 @@ test('clicking copy on a code block writes the code content to the clipboard', a
 
   // Fallback signal: the button toggles its success state after copy.
   await expect(copyBtn).toHaveClass(/copied/);
+  await expect(copyBtn.locator('svg')).toHaveAttribute('fill', 'currentColor');
+  await expect(assistant.locator('.code-block-header').getByRole('status')).toHaveText('Copied');
   const after = await copyBtn.boundingBox();
   expect(after).not.toBeNull();
   expect(Math.abs(after.width - before.width)).toBeLessThan(1);
   expect(Math.abs(after.x - before.x)).toBeLessThan(1);
+});
+
+test('a denied clipboard write announces failure and leaves Copy focused', async ({ page }) => {
+  await bootChatWithCodeBlock(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('Clipboard unavailable', 'NotAllowedError')),
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => false });
+  });
+  const header = page.locator('.msg.assistant .code-block-header').last();
+  const copy = header.locator('.code-block-copy');
+  await copy.click();
+  await expect(copy).toHaveAccessibleName('Copy failed');
+  await expect(copy).toBeFocused();
+  await expect(copy.locator('svg')).toHaveAttribute('fill', 'currentColor');
+  await expect(header.getByRole('status')).toHaveText('Copy failed');
 });
 
 test('user/assistant messages carry the revamped classes; capture a visual screenshot', async ({

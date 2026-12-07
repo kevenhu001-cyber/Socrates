@@ -9,14 +9,16 @@ interface LibraryEmptyStateProps {
   query: string;
   chip: 'recommend' | 'favorite' | 'folder' | 'images' | 'all';
   canUpload: boolean;
-  hasTypeFilter: boolean;
+  hasFilters: boolean;
+  hasDateFilter: boolean;
 }
 
 export function LibraryEmptyState({
   query,
   chip,
   canUpload,
-  hasTypeFilter,
+  hasFilters,
+  hasDateFilter,
 }: LibraryEmptyStateProps) {
   if (query) {
     return (
@@ -26,7 +28,7 @@ export function LibraryEmptyState({
       />
     );
   }
-  if (chip === 'images' && !hasTypeFilter) {
+  if (chip === 'images' && !hasFilters) {
     return (
       <PageEmptyState
         title={i18n('library.emptyImages', 'No images yet')}
@@ -38,7 +40,14 @@ export function LibraryEmptyState({
     return (
       <PageEmptyState
         title={i18n('library.noMatch', 'No matching items')}
-        description={i18n('library.emptyFilteredDesc', 'Choose another category or file type.')}
+        description={
+          hasDateFilter
+            ? i18n(
+                'library.emptyDateFilteredDesc',
+                'Try another date range or clear the date filter.',
+              )
+            : i18n('library.emptyFilteredDesc', 'Choose another category or file type.')
+        }
       />
     );
   }

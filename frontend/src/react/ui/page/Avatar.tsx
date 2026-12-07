@@ -1,13 +1,9 @@
-import type { ReactNode } from 'react';
+import { Avatar as SdkAvatar } from '@openai/apps-sdk-ui/components/Avatar';
+import { useCallback, type ReactNode } from 'react';
 import { cn } from 'cn';
 
-/**
- * The shared avatar disc (DESIGN.md §4). ChatGPT shows the account as a
- * filled circle with initials: the accent tone in the sidebar, settings and
- * account card, a neutral control tone on the profile header. Geometry comes
- * from the host class (`user-avatar`, `profile-avatar`, …) because each place
- * pins its own size; `.ui-avatar` only supplies the zero-specificity disc.
- */
+/** Use the SDK avatar disc without replacing Socrates' two-letter identity
+ * marks with the SDK's single-letter name fallback or fetching user photos. */
 export function Avatar({
   initials,
   fallback,
@@ -16,20 +12,19 @@ export function Avatar({
   className,
 }: {
   initials?: string | null;
-  /** Shown when there are no initials (an icon or "?"). */
   fallback?: ReactNode;
   tone?: 'accent' | 'neutral';
   /** Hidden from assistive tech when the name is already next to it. */
   decorative?: boolean;
   className?: string;
 }) {
+  const Glyph = useCallback(() => initials || fallback, [initials, fallback]);
   return (
-    <span
+    <SdkAvatar
       className={cn('ui-avatar', className)}
       data-tone={tone}
       aria-hidden={decorative || undefined}
-    >
-      {initials || fallback}
-    </span>
+      Icon={Glyph}
+    />
   );
 }

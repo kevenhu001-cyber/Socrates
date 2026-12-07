@@ -129,7 +129,16 @@ test('the declarative tool row runs and settles without exposing raw output', as
 
   // Running: the row carries the running state, a spinner, and nothing else.
   await expect(row).toHaveAttribute('data-state', 'running');
-  await expect(row.getByTestId('thinking-step-spinner')).toHaveCount(1);
+  const spinner = row.getByTestId('thinking-step-spinner');
+  await expect(spinner).toHaveCount(1);
+  await expect(spinner).toHaveAttribute('fill', 'currentColor');
+  await expect(spinner).toHaveAttribute('aria-hidden', 'true');
+  await expect(spinner).toHaveAttribute('focusable', 'false');
+  await expect(spinner).toHaveCSS('width', '16px');
+  await expect(spinner).toHaveCSS('animation-play-state', 'running');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(spinner).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(row.getByTestId('thinking-step-title')).toContainText('Executing code');
 
   // The terminal frame settles the row in place.

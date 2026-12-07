@@ -3,23 +3,19 @@ import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { LibraryDisplayItem } from './library.types';
+import { librarySelectionKey } from './librarySelection';
 import { i18n } from './workspaceUi';
 
 interface LibrarySelectionBarProps {
   items: ReadonlyArray<LibraryDisplayItem>;
-  chip: 'recommend' | 'favorite' | 'folder' | 'images' | 'all';
   selection: Record<string, boolean>;
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
 }
 
-export function LibrarySelectionBar({
-  items,
-  chip,
-  selection,
-  dispatch,
-}: LibrarySelectionBarProps) {
-  const allSelected = items.length > 0 && items.every((item) => !!selection[item.id]);
-  const selectedCount = items.filter((item) => !!selection[item.id]).length;
+export function LibrarySelectionBar({ items, selection, dispatch }: LibrarySelectionBarProps) {
+  const selected = items.filter((item) => !!selection[librarySelectionKey(item)]);
+  const selectedCount = selected.length;
+  const allSelected = items.length > 0 && selectedCount === items.length;
 
   return (
     <div className="library-selection-bar visible">
@@ -28,10 +24,7 @@ export function LibrarySelectionBar({
           className="library-checkbox"
           checked={allSelected}
           indeterminate={selectedCount > 0 && !allSelected}
-          onCheckedChange={(checked) => {
-            if (chip === 'images') items.forEach((item) => dispatch.toggleSelect(item.id, checked));
-            else dispatch.toggleSelectAll(checked);
-          }}
+          onCheckedChange={(checked) => dispatch.toggleVisibleSelection(items, checked)}
           aria-label={i18n('library.selectAll', 'Select all')}
         />
         <span>
@@ -41,7 +34,7 @@ export function LibrarySelectionBar({
       <UiButton
         type="submit"
         className="workspace-row-action library-bulk-delete"
-        onClick={() => dispatch.deleteSelected()}
+        onClick={() => dispatch.deleteSelected(selected)}
         disabled={selectedCount === 0}
       >
         {i18n('library.deleteSelected', 'Delete selected')}

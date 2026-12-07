@@ -1,7 +1,11 @@
+import { DatePicker as SdkDatePicker } from '@openai/apps-sdk-ui/components/DatePicker';
+import { Slider as SdkSlider } from '@openai/apps-sdk-ui/components/Slider';
+import { DateTime } from 'luxon';
 import { MathText } from '../../rn/useInlineMath';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Input as ShadcnInput } from '../../ui/v3/input';
 import { Checkbox as UiCheckbox } from '../../ui/v3/checkbox';
+import { formatCalendarDate, parseCalendarDate } from '../../ui/v3/calendarDate';
 import { Textarea as ShadcnTextarea } from '../../ui/v3/textarea';
 import { NativeSelect as ShadcnNativeSelect } from '../../ui/v3/native-select';
 import { NativeControl as ShadcnNativeControl } from '../../ui/NativeControl';
@@ -20,9 +24,9 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -86,8 +90,7 @@ function sliderDisplay(props: SliderDisplayProps, fieldValue: unknown) {
   const marks = (props.marks ?? []).filter(
     (mark) => mark && Number.isFinite(mark.value) && mark.value >= min && mark.value <= max,
   );
-  const progress = max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
-  return { min, max, step, value, readout, marks, progress };
+  return { min, max, step, value, readout, marks };
 }
 
 function Field({ label, children: content }: Readonly<{ label?: string; children: ReactNode }>) {
@@ -459,44 +462,45 @@ export const Slider = defineComponent({
   description: 'Shows label and value; unit like "%" or "$" formats the value.',
   component: function SliderView({ props, statementId }) {
     const field = useStateField(useFieldName(props.label, statementId), props.value);
-    const { min, max, step, value, readout, marks, progress } = sliderDisplay(props, field.value);
-    const id = useId();
-    /* The visible rail and knob are drawn from the position the control
-       publishes, so the native input can stay transparent: it keeps the
-       keyboard contract and the pointer target without painting a box around
-       a track, and the focus ring lands on the knob instead of the frame. */
+    const { min, max, step, value, readout, marks } = sliderDisplay(props, field.value);
+    const labelId = useId();
+    const railRef = useRef<HTMLSpanElement>(null);
+    useLayoutEffect(() => {
+      const rail = railRef.current;
+      const thumb = rail?.querySelector('[role="slider"]');
+      rail?.setAttribute('data-iui-slider-track', '');
+      // The pinned SDK forwards the root ref, not ARIA props to the thumb.
+      if (props.label) {
+        thumb?.setAttribute('aria-labelledby', labelId);
+        thumb?.removeAttribute('aria-label');
+      } else {
+        thumb?.removeAttribute('aria-labelledby');
+        thumb?.setAttribute('aria-label', displayLanguage() === 'zh-CN' ? '数值' : 'Value');
+      }
+      thumb?.setAttribute('aria-valuetext', readout);
+    }, [labelId, props.label, readout]);
+
     return (
       <div className="iui-slider">
         {(props.label || props.unit) && (
           <div className="iui-slider-head">
-            <ShadcnLabel htmlFor={id}>
+            <span id={labelId} className="iui-label">
               <MathText text={props.label} />
-            </ShadcnLabel>
-            <output htmlFor={id}>{readout}</output>
+            </span>
+            <output>{readout}</output>
           </div>
         )}
-        <div className="iui-slider-rail">
-          <div
-            className="iui-slider-track"
-            aria-hidden="true"
-            style={{ '--iui-range-progress': String(progress) } as CSSProperties}
-          >
-            <span className="iui-slider-fill" />
-            <span className="iui-slider-thumb" />
-          </div>
-          <ShadcnNativeControl
-            id={id}
-            className="iui-range"
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            value={value}
-            aria-label={props.label ? undefined : 'Value'}
-            aria-valuetext={readout}
-            onChange={(event) => field.setValue(Number(event.target.value))}
-          />
-        </div>
+        <SdkSlider
+          ref={railRef}
+          className="iui-slider-rail"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          trackColor="var(--ui-bg-control)"
+          rangeColor="var(--ui-text-secondary)"
+          onChange={(next) => field.setValue(next)}
+        />
         {marks.length > 0 && (
           <div className="iui-slider-marks" aria-hidden>
             {marks.map((m, i) => {
@@ -612,7 +616,49 @@ export const RadioGroup = defineComponent({
   },
 });
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+function displayLanguage() {
+  return globalThis.document?.documentElement.lang.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+}
+
+const ENGLISH_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const CHINESE_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+function translateCalendarWeekdays(calendar: Element) {
+  const weekdays = calendar.querySelector(':scope > div:first-of-type');
+  for (const day of weekdays?.children ?? []) {
+    const index = ENGLISH_WEEKDAYS.indexOf(day.textContent ?? '');
+    if (index !== -1) day.textContent = CHINESE_WEEKDAYS[index];
+  }
+}
+
+function nameCalendarDays(calendar: Element, language: string) {
+  const monthLabel = calendar.querySelector('p')?.textContent ?? '';
+  const month = [language, 'en', DateTime.local().locale]
+    .map((locale) => DateTime.fromFormat(monthLabel, 'LLLL yyyy', { locale }))
+    .find((date) => date.isValid);
+  for (const day of calendar.querySelectorAll('button')) {
+    const date = month?.set({ day: Number(day.textContent) }).setLocale(language);
+    const name = date?.isValid ? date.toLocaleString(DateTime.DATE_FULL) : (day.textContent ?? '');
+    day.setAttribute('aria-label', name);
+    day.setAttribute('aria-pressed', String(Boolean(day.closest('[data-is-selected]'))));
+  }
+}
+
+/** The pinned SDK doesn't expose slots for names or localized weekday headers.
+ * Add them to the one calendar that belongs to this trigger, not other portals. */
+function nameCalendar(dialog: HTMLElement, language: 'zh-CN' | 'en') {
+  const zh = language === 'zh-CN';
+  dialog.setAttribute('aria-label', zh ? '选择日期' : 'Choose date');
+  const [previous, next] = Array.from(dialog.querySelectorAll('button')).filter(
+    (button) => !button.closest('[data-calendar]'),
+  );
+  previous?.setAttribute('aria-label', zh ? '上一月' : 'Previous month');
+  next?.setAttribute('aria-label', zh ? '下一月' : 'Next month');
+  for (const calendar of dialog.querySelectorAll('[data-calendar]')) {
+    if (zh) translateCalendarWeekdays(calendar);
+    nameCalendarDays(calendar, language);
+  }
+}
 
 export const DatePicker = defineComponent({
   name: 'DatePicker',
@@ -625,20 +671,92 @@ export const DatePicker = defineComponent({
   description: 'Dates are "YYYY-MM-DD".',
   component: function DatePickerView({ props, statementId }) {
     const field = useStateField(useFieldName(props.label, statementId), props.value);
-    const value = typeof field.value === 'string' && DATE.test(field.value) ? field.value : '';
+    const language = displayLanguage();
+    const zh = language === 'zh-CN';
+    const id = useId();
+    const labelId = useId();
+    const root = useRef<HTMLDivElement>(null);
+    const value = parseCalendarDate(field.value, language);
+    const dateLabel = formatCalendarDate(value);
+    const min = parseCalendarDate(props.min, language);
+    const max = parseCalendarDate(props.max, language)?.endOf('day');
+    const invalidRange = min && max && min.toMillis() > max.toMillis();
+
+    useLayoutEffect(() => {
+      const trigger = root.current?.querySelector<HTMLElement>('[role="button"]');
+      if (!trigger) return;
+      trigger.setAttribute('aria-labelledby', labelId);
+      trigger.setAttribute(
+        'aria-description',
+        dateLabel || (zh ? '未选择日期' : 'No date selected'),
+      );
+      trigger.querySelector('button')?.setAttribute('aria-label', zh ? '清除日期' : 'Clear date');
+
+      let dialog: HTMLElement | null = null;
+      const calendarObserver = new MutationObserver(() => {
+        if (dialog) nameCalendar(dialog, language);
+      });
+      const update = () => {
+        const controls = trigger.getAttribute('aria-controls');
+        const panel =
+          trigger.getAttribute('aria-expanded') === 'true' && controls
+            ? trigger.ownerDocument.querySelector<HTMLElement>(
+                `[role="dialog"]#${CSS.escape(controls)}`,
+              )
+            : null;
+        if (dialog === panel) return;
+        calendarObserver.disconnect();
+        dialog = panel;
+        if (panel) {
+          nameCalendar(panel, language);
+          calendarObserver.observe(panel, { childList: true, subtree: true });
+        }
+      };
+      let measure = 0;
+      const triggerObserver = new MutationObserver(() => {
+        cancelAnimationFrame(measure);
+        measure = requestAnimationFrame(update);
+      });
+      triggerObserver.observe(trigger, { attributeFilter: ['aria-expanded', 'aria-controls'] });
+      update();
+      return () => {
+        cancelAnimationFrame(measure);
+        triggerObserver.disconnect();
+        calendarObserver.disconnect();
+      };
+    }, [dateLabel, labelId, language, zh]);
+
     return (
-      <Field label={props.label}>
-        <ShadcnInput
-          variant="plain"
-          className="iui-input iui-date"
-          type="date"
+      <div className="iui-field" ref={root}>
+        <span id={labelId} className={props.label ? 'iui-label' : 'sr-only'}>
+          <MathText text={props.label || (zh ? '日期' : 'Date')} />
+        </span>
+        <SdkDatePicker
+          id={id}
           value={value}
-          min={props.min && DATE.test(props.min) ? props.min : undefined}
-          max={props.max && DATE.test(props.max) ? props.max : undefined}
-          aria-label={props.label ? undefined : 'Date'}
-          onChange={(event) => field.setValue(event.target.value)}
+          min={invalidRange ? undefined : (min ?? undefined)}
+          max={invalidRange ? undefined : (max ?? undefined)}
+          disabled={Boolean(invalidRange)}
+          onChange={(date) => {
+            field.setValue(formatCalendarDate(date));
+            // The SDK does not always return focus after choosing a day with
+            // a pointer (including reselecting the current value).
+            requestAnimationFrame(() =>
+              root.current
+                ?.querySelector<HTMLElement>('[role="button"]')
+                ?.focus({ preventScroll: true }),
+            );
+          }}
+          align="start"
+          size="2xl"
+          pill={false}
+          block
+          clearable
+          triggerDateFormat="yyyy-MM-dd"
+          dropdownIconType="chevronDown"
+          placeholder={zh ? '请选择日期' : 'Choose a date'}
         />
-      </Field>
+      </div>
     );
   },
 });

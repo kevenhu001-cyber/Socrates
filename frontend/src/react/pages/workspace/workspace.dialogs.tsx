@@ -155,7 +155,7 @@ function libraryFilePreviewBody(
   return kind ? (
     <LibraryMediaPreview key={fileId} kind={kind} url={rawUrl} name={name} />
   ) : (
-    <LibraryFilePreview key={fileId} fileId={fileId} />
+    <LibraryFilePreview key={fileId} fileId={fileId} name={name} mime={mime} />
   );
 }
 

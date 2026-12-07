@@ -115,6 +115,8 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 
 ## 4. 组件规范与状态
 
+Web 基础控件、通用图标与交互状态优先使用 OpenAI Apps SDK UI，沿用 Socrates 的单一主题 Token。已有官方等价项的控件只留一个实现，不加备用渲染；专用的消息流、移动抽屉和文件渲染保留其行为，内部仍复用官方通用控件。实际使用入口见 [SDK 组件覆盖表](docs/design/apps-sdk-ui-coverage.md)。
+
 | 组件 | 实现 | ChatGPT 形状 | 状态 |
 | --- | --- | --- | --- |
 | Button | `react/ui/v3/button.tsx`、`UiButton` | 胶囊，14/20 @600，高 36–44；实心为墨色（浅）/ 白色（深），扁平；描边版 1px `rgba(…,.2)` | hover 底色加深；focus-visible 双环；active 不缩放超过 0.975；disabled 0.45 |

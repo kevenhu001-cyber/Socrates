@@ -13,6 +13,7 @@ import {
 } from '../../chat/toolPresentation/toolPresentationModel';
 import { ToolRunTrigger } from './ToolRunTrigger';
 import { Icon } from '../icons/Icon';
+import { ActivitySpinner } from './ActivitySpinner';
 import { isInlineSearchTool, toolCategory } from '../../render/toolCategory';
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { isConnectorActivity, ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
@@ -69,14 +70,7 @@ export const ToolRunRow = memo(function ToolRunRow({
   const rowContent = (
     <>
       <span className="tool-run-leading" aria-hidden="true">
-        {running ? (
-          <Icon
-            name="activitySpinner"
-            size={16}
-            className="activity-step-glyph socrates-step-spinner"
-            data-testid="thinking-step-spinner"
-          />
-        ) : null}
+        {running ? <ActivitySpinner testId="thinking-step-spinner" /> : null}
         {sites.length || !running || isConnectorActivity(call.name) ? (
           search && !sites.length ? (
             <Icon name="search" size={16} className="activity-step-glyph" />

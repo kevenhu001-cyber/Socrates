@@ -339,8 +339,7 @@
   min-height: var(--ui-control-sm);
 }
 
-/* The 12px running-step arc. It lives in the host CSS so the shared component
-   stays DOM-free and every live row shares one compositor animation. */
+/* Animate only the current step; the control glyph comes from the SDK. */
 .socrates-step-spinner {
   animation: socrates-step-spin var(--ui-duration-pulse-slow) linear infinite;
 }

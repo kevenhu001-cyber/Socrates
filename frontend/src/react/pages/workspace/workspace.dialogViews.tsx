@@ -1,4 +1,15 @@
-import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { Image } from '@openai/apps-sdk-ui/components/Image';
+import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import { getCachedProjects } from '../../../projects/projectCache.ts';
 import { apiFetch } from '../../../util/api/index.ts';
@@ -349,7 +360,7 @@ export function LibraryMediaPreview({
       {status !== 'error' && (
         <div key={attempt} className="library-media-content" data-ready={status === 'ready'}>
           {kind === 'image' ? (
-            <img src={url} alt={name} onLoad={ready} onError={error} />
+            <Image src={url} alt={name} onLoad={ready} onError={error} />
           ) : kind === 'video' ? (
             <video
               controls
@@ -367,13 +378,17 @@ export function LibraryMediaPreview({
       {status === 'loading' ? (
         <div className="library-media-status" role="status">
           <span className="doc-preview-loading skeleton-shimmer" aria-hidden="true" />
-          {i18n('docPreview.loading', 'Loading preview…')}
+          <ShimmerText as="span" className="library-preview-loading-label">
+            {i18n('docPreview.loading', 'Loading preview…')}
+          </ShimmerText>
         </div>
       ) : status === 'error' ? (
         <div className="library-media-status">
-          <p role="alert">
-            {i18n('docPreview.loadFailed', 'Could not load this file for preview.')}
-          </p>
+          <Alert
+            color="danger"
+            variant="soft"
+            description={i18n('docPreview.loadFailed', 'Could not load this file for preview.')}
+          />
           <Button
             type="button"
             variant="outline"
@@ -397,7 +412,44 @@ type FileContentState =
 
 /** Text previews fetch their own body; media previews are plain elements, so
  * only the text kinds mount this component. */
-export function LibraryFilePreview({ fileId }: { fileId: string }) {
+// These language identifiers are supported by the pinned SDK grammar.
+const fileCodeLanguage = new Map([
+  ['js', 'javascript'],
+  ['jsx', 'jsx'],
+  ['ts', 'typescript'],
+  ['tsx', 'tsx'],
+  ['py', 'python'],
+  ['json', 'json'],
+  ['css', 'css'],
+  ['sh', 'bash'],
+  ['sql', 'sql'],
+  ['yaml', 'yaml'],
+  ['yml', 'yaml'],
+  ['toml', 'toml'],
+  ['go', 'go'],
+  ['java', 'java'],
+  ['kt', 'kotlin'],
+  ['c', 'c'],
+  ['rb', 'ruby'],
+]);
+
+const RichLibraryText = lazy(() => import('./LibraryRichText'));
+
+function LibraryTextLoading() {
+  return (
+    <div className="library-file-preview-loading" role="status">
+      <ShimmerText as="span" className="library-preview-loading-label">
+        {i18n('library.preview.loading', 'Loading file content…')}
+      </ShimmerText>
+    </div>
+  );
+}
+
+export function LibraryFilePreview({
+  fileId,
+  name,
+  mime,
+}: Readonly<{ fileId: string; name: string; mime: string }>) {
   const [state, setState] = useState<FileContentState>({ status: 'loading' });
 
   useEffect(() => {
@@ -430,22 +482,38 @@ export function LibraryFilePreview({ fileId }: { fileId: string }) {
     };
   }, [fileId]);
 
-  if (state.status === 'loading')
-    return (
-      <div className="library-file-preview-loading">
-        {i18n('library.preview.loading', 'Loading file content…')}
-      </div>
-    );
+  if (state.status === 'loading') return <LibraryTextLoading />;
   if (state.status === 'error')
     return (
       <div className="workspace-empty library-file-preview-error">
-        <strong>{i18n('library.preview.failed', 'Could not load this file.')}</strong>
-        <span>{state.message}</span>
+        <Alert
+          color="danger"
+          variant="outline"
+          title={i18n('library.preview.failed', 'Could not load this file.')}
+          description={state.message || undefined}
+        />
       </div>
     );
+  const extension = name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+  const format = mime.split(';', 1)[0];
+  const codeLanguage = extension ? fileCodeLanguage.get(extension) : undefined;
+  const language =
+    format === 'text/markdown' || extension === 'md' || extension === 'markdown'
+      ? 'markdown'
+      : codeLanguage;
   return (
     <>
-      <pre className="library-file-preview-text">{state.text}</pre>
+      {language ? (
+        <Suspense fallback={<LibraryTextLoading />}>
+          <RichLibraryText
+            mode={language === 'markdown' ? 'markdown' : 'code'}
+            language={language}
+            value={state.text}
+          />
+        </Suspense>
+      ) : (
+        <pre className="library-file-preview-text">{state.text}</pre>
+      )}
       {state.truncated ? (
         <p className="workspace-note library-file-preview-note">
           {i18n('library.preview.truncated', 'Only the first part of this file is shown.')}

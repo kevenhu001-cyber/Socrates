@@ -414,14 +414,15 @@ test('artifact preview, download and retry use one stylesheet owner', async () =
   }
 });
 
-test('legacy button utilities use paint-only press feedback and tag editor has one input owner', async () => {
+test('native recovery buttons use paint-only feedback; the SDK owns tag input paint', async () => {
   const [buttons, menu, overlays] = await Promise.all([
     read('src/styles/polish/buttons.css'),
     read('src/styles/components/menu.css'),
     read('src/styles/polish/overlays.css'),
   ]);
   assert.doesNotMatch(buttons, /(?:^|\n)\s*(?:transform|scale):/);
-  assert.match(menu, /\.tag-editor-popover input\s*\{/);
+  assert.match(menu, /\.tag-editor-field \[data-tag\] \[role='button'\]\s*\{/);
+  assert.doesNotMatch(menu, /\.tag-editor-popover input\s*\{/);
   assert.doesNotMatch(overlays, /\.tag-editor-popover input\s*\{/);
 });
 

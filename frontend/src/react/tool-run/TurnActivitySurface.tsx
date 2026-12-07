@@ -22,6 +22,7 @@ import {
 import { useLocaleRefresh, WebUiTheme } from '../rn/WebUiTheme';
 import { MathText } from '../rn/useInlineMath';
 import { Icon } from '../icons/Icon';
+import { ActivitySpinner } from './ActivitySpinner';
 import { useLoadingFeedbackDelay } from '../ui/page/useLoadingFeedbackDelay';
 import { ThinkingSpark } from './ThinkingSpark';
 import { ToolActivityIcon, toolActivitySites } from './ToolActivityIcon';
@@ -392,11 +393,7 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
         {history}
         {working && !liveToolPhase ? (
           <div className="activity-current-step" data-testid="activity-current-step">
-            <Icon
-              name="activitySpinner"
-              size={16}
-              className="activity-step-glyph socrates-step-spinner"
-            />
+            <ActivitySpinner />
             <span>{label}</span>
           </div>
         ) : null}

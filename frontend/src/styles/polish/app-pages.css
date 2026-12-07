@@ -1702,10 +1702,26 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   font-weight: var(--ui-font-weight-medium);
 }
 
-/* Show the applied filter separately from the anchored menu. Only this
-   removable chip appears when filtering, so search does not lose its width. */
+/* The second filter row leaves the search and existing tools their space. */
+.app-shell .library-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  min-inline-size: 0;
+  margin-block-start: var(--ui-space-xs);
+}
+.app-shell .library-date-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
+  max-inline-size: 100%;
+}
+.app-shell .library-date-trigger {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .app-shell .library-active-filters {
   display: flex;
-  min-width: 0;
-  margin-top: var(--ui-space-xs);
+  min-inline-size: 0;
 }

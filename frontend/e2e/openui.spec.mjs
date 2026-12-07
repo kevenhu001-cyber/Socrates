@@ -412,31 +412,99 @@ test('OpenUI inputs update the native visualization in place', async ({ page }) 
   await page.screenshot({ path: 'test-results/openui-linked-visual.png', fullPage: true });
 });
 
-test('the slider draws its own rail and keeps the knob on the value', async ({ page }) => {
+test('the SDK rail keeps the OpenUI thumb on the active value', async ({ page }) => {
   await prepareChatWorkbench(page, {
     messages: [
       message('root = Col([Slider($n, 1, 8, 1, "Amount"), Text("Amount: " + $n)])\n$n = 2'),
     ],
   });
   const ui = page.locator('.intui-openui');
-  const track = ui.locator('.iui-slider-track');
-  const knob = ui.locator('.iui-slider-thumb');
+  const track = ui.locator('[data-iui-slider-track]');
+  const knob = ui.getByRole('slider', { name: 'Amount' });
+  await expect(knob).toHaveAttribute('aria-valuenow', '2');
   const rail = await track.boundingBox();
   const offset = async () => {
     const box = await knob.boundingBox();
-    return (box.x + box.width / 2 - rail.x) / rail.width;
+    return (box.x - rail.x) / (rail.width - box.width);
   };
-  // 2 of 1..8 is one seventh of the rail.
   expect(await offset()).toBeCloseTo(1 / 7, 2);
-  // Clicking the rail sets the value, and the knob follows it.
+
   await page.mouse.click(rail.x + rail.width * 0.75, rail.y + rail.height / 2);
   await expect(ui.getByText('Amount: 6', { exact: true })).toBeVisible();
-  expect(await offset()).toBeCloseTo(5 / 7, 2);
-  // The native input stays transparent, so the app-wide focus frame cannot
-  // draw a box around the rail; the focus ring belongs to the knob.
-  expect(await ui.locator('.iui-range').evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
-  await ui.getByRole('slider', { name: 'Amount' }).focus();
-  await expect.poll(() => knob.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
+  await expect.poll(offset).toBeCloseTo(5 / 7, 2);
+  await expect(ui.locator('.iui-slider').getByRole('textbox')).toHaveCount(0);
+  await knob.press('ArrowRight');
+  await expect(knob).toHaveAttribute('aria-valuenow', '7');
+  await expect(knob).toBeFocused();
+  await expect(knob).not.toHaveCSS('box-shadow', 'none');
+});
+
+test('the SDK rail keeps signed values and scientific step precision', async ({ page }) => {
+  const source =
+    'root = Col([Slider($i,-0.00000002,0.00000002,0.00000001,"Current"," A"), Text("Current: " + $i)])\n$i = -0.00000001';
+  await prepareChatWorkbench(page, { messages: [message(source)] });
+  const slider = page.locator('.intui-openui').getByRole('slider', { name: 'Current' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '-0.00000001 A');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', '0 A');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', '-0.00000001 A');
+});
+
+test.describe('OpenUI SDK date picker', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('localizes the calendar and keeps an ISO day selected on mobile', async ({ page }) => {
+    const source =
+      'root = Col([DatePicker($day,"练习日期","2026-12-10","2027-01-20"), Text("日期: " + $day)])\n$day = "2026-12-12"';
+    await prepareChatWorkbench(page, {
+      lang: 'zh',
+      messages: [message(source)],
+      viewport: WORKBENCH_VIEWPORTS.mobile,
+    });
+    const ui = page.locator('.intui-openui');
+    const trigger = ui.getByRole('button', { name: '练习日期', exact: true });
+    await expect(trigger).toContainText('2026-12-12');
+    await trigger.press('Space');
+
+    const calendar = page.getByRole('dialog', { name: '选择日期' });
+    await expect(calendar.getByRole('button', { name: '上一月' })).toBeDisabled();
+    await expect(calendar.getByRole('button', { name: '2026年12月12日' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(calendar.getByText('三', { exact: true })).toBeVisible();
+    await calendar.getByRole('button', { name: '下一月' }).press('Enter');
+    const end = calendar.getByRole('button', { name: '2027年1月20日' });
+    await expect(end).toBeEnabled();
+    await expect(calendar.getByRole('button', { name: '2027年1月21日' })).toBeDisabled();
+    await end.press('Enter');
+
+    await expect(ui.getByText('日期: 2027-01-20', { exact: true })).toBeVisible();
+    await expect(trigger).toBeFocused();
+    await trigger.press('Space');
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(calendar).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('accepts one-day bounds and exposes an English clear action', async ({ page }) => {
+    const source =
+      'root = Col([DatePicker($day,"Practice day","2026-12-12","2026-12-12"), Text("Date: " + $day)])\n$day = "2026-12-12"';
+    await prepareChatWorkbench(page, { messages: [message(source)] });
+    const ui = page.locator('.intui-openui');
+    const trigger = ui.getByRole('button', { name: 'Practice day', exact: true });
+    await trigger.click();
+    const calendar = page.getByRole('dialog', { name: 'Choose date' });
+    await expect(calendar.getByRole('button', { name: 'December 12, 2026' })).toBeEnabled();
+    await expect(calendar.getByRole('button', { name: 'December 13, 2026' })).toBeDisabled();
+    await calendar.getByRole('button', { name: 'December 12, 2026' }).click();
+    await expect(trigger).toBeFocused();
+    await ui.getByRole('button', { name: 'Clear date' }).click();
+    await expect(trigger).toContainText('Choose a date');
+    await expect(trigger).toBeFocused();
+  });
 });
 
 test('buttons without actions cannot accidentally send chat and offer explicit repair', async ({

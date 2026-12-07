@@ -151,29 +151,26 @@ test('quick display preferences stop accepting input immediately and restore foc
 
   const trigger = page.locator('#displayPrefsBtn');
   const panel = page.locator('#displayPrefsPopover');
-  await expect(panel).toHaveAttribute('inert', '');
+  await expect(panel).toHaveCount(0);
   await trigger.click();
-  await expect(panel).not.toHaveAttribute('inert', '');
+  const floating = page.getByRole('dialog', { name: 'Display settings', exact: true });
+  await expect(floating).toBeVisible();
   const choice = panel.locator('[data-theme-option="system"]');
   await choice.focus();
   await expect(choice).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel).toHaveAttribute('inert', '');
-  await expect(panel).toHaveCSS('pointer-events', 'none');
+  await expect(panel).toHaveCount(0);
 
-  // Reopen from the closing state without a second delayed callback hiding it.
+  // A reopen uses the one official floating surface, not a delayed legacy copy.
   await trigger.click();
-  await expect(panel).not.toHaveAttribute('inert', '');
-  await expect(panel).toHaveCSS('opacity', '1');
+  await expect(floating).toHaveCount(1);
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(panel).toHaveCSS('transition-duration', /^(?:0|1e-05)s$/);
   await trigger.click();
-  await expect(panel).toBeHidden();
-  await expect(panel).toHaveAttribute('inert', '');
+  await expect(panel).toHaveCount(0);
 });
 
 test('slow session navigation keeps the old transcript laid out beneath an independent status', async ({
