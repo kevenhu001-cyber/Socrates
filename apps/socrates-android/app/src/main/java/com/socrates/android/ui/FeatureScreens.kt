@@ -1,24 +1,22 @@
 package com.socrates.android.ui
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -32,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
@@ -54,7 +50,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.socrates.android.data.FeatureItem
-import com.socrates.android.data.LibraryResourceKey
 import com.socrates.android.data.LibrarySelectionState
 import org.json.JSONObject
 
@@ -71,7 +66,9 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
     var editing by remember(kind) { mutableStateOf(false) }
     var query by remember(kind) { mutableStateOf("") }
     var taskFilter by remember(kind) { mutableStateOf("已开启") }
+    val libraryListState = rememberLazyListState()
     var libraryFilter by remember(kind) { mutableStateOf("推荐") }
+    LaunchedEffect(query, libraryFilter, kind) { if (kind == "资料库") libraryListState.scrollToItem(0) }
     var projectFilter by remember(kind) { mutableStateOf("全部") }
     var credentialConnector by remember { mutableStateOf<FeatureItem?>(null) }
     var disconnectConnector by remember { mutableStateOf<FeatureItem?>(null) }
@@ -164,10 +161,12 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                     )
                 }
                 when {
+                    kind == "资料库" && state.selected == null && state.loading && state.items.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) { LibraryListSkeleton() }
+                    kind == "资料库" && state.selected == null && state.items.isEmpty() && state.error != null -> Spacer(Modifier.weight(1f)) // The retryable error above is the only feedback; do not also claim the library is empty.
                     state.loading && state.items.isEmpty() -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { SocratesSpinner() }
                     editing -> if (kind == "图像") ImagePromptForm(state.prompt, vm::setPrompt, state.busy, vm::createImage) { editing = false }
                         else FeatureForm(kind, state.selected != null, state.name, state.description, state.prompt, state.frequency, state.taskAt, state.systemPrompt, state.busy, vm::setName, vm::setDescription, vm::setPrompt, vm::setFrequency, vm::setTaskAt, vm::setSystemPrompt, { vm.save() }, { editing = false }, state.assistantDescription, vm::setAssistantDescription, state.assistantStarter, vm::setAssistantStarter)
-                    state.selected != null -> FeatureDetail(kind, state.selected!!, vm, state.busy, state.connectorConfigured, onUseFile, onUseProject, onUseAssistant, onOpenSession, state.imageBytes, state.imageLoading,
+                    state.selected != null -> FeatureDetail(kind, state.selected!!, vm, state.busy, state.connectorConfigured, onUseFile, onUseProject, onUseAssistant, onOpenSession, state.imageBytes, state.imageLoading, state.imageError,
                         documentPreview = state.documentPreview,
                         onConnectConnector = { item ->
                             if (item.raw.optJSONObject("credentialInput")?.optJSONArray("fields")?.length()?.let { it > 0 } == true) credentialConnector = item
@@ -179,6 +178,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                             if (item.raw.optJSONObject("credentialInput")?.optJSONArray("fields")?.length()?.let { it > 0 } == true) credentialConnector = item
                             else vm.connectConnector(item.id) { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         }, onLegacyPluginToggle = vm::toggle, onLegacyPluginDelete = vm::requestDelete,
+                        libraryListState = libraryListState, onResetLibraryFilter = { query = ""; libraryFilter = "全部" },
                         selectingLibrary = selectingLibrary, librarySelection = librarySelection, onLibraryToggle = vm.librarySelection::toggle)
                 }
                 if (state.selected == null && !editing && kind in setOf("资料库", "项目", "图像", "插件", "记忆")) {
@@ -232,7 +232,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
 }
 
 @Composable
-private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, legacyPluginItems: List<FeatureItem>, connectorConfigured: Boolean, openConnectorAvailable: Boolean, loading: Boolean, busy: Boolean, vm: FeatureViewModel, query: String, taskFilter: String, libraryFilter: String, projectFilter: String, onStartChat: (String) -> Unit, onScheduledTemplate: (ScheduledTemplate) -> Unit, onCreate: () -> Unit, onSelect: (FeatureItem) -> Unit, onConnectConnector: (FeatureItem) -> Unit, onLegacyPluginToggle: (FeatureItem) -> Unit, onLegacyPluginDelete: (FeatureItem) -> Unit, selectingLibrary: Boolean = false, librarySelection: LibrarySelectionState = LibrarySelectionState(), onLibraryToggle: (FeatureItem) -> Unit = {}) {
+private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, legacyPluginItems: List<FeatureItem>, connectorConfigured: Boolean, openConnectorAvailable: Boolean, loading: Boolean, busy: Boolean, vm: FeatureViewModel, query: String, taskFilter: String, libraryFilter: String, projectFilter: String, onStartChat: (String) -> Unit, onScheduledTemplate: (ScheduledTemplate) -> Unit, onCreate: () -> Unit, onSelect: (FeatureItem) -> Unit, onConnectConnector: (FeatureItem) -> Unit, onLegacyPluginToggle: (FeatureItem) -> Unit, onLegacyPluginDelete: (FeatureItem) -> Unit, libraryListState: LazyListState, onResetLibraryFilter: () -> Unit, selectingLibrary: Boolean = false, librarySelection: LibrarySelectionState = LibrarySelectionState(), onLibraryToggle: (FeatureItem) -> Unit = {}) {
     val directoryState by vm.state.collectAsStateWithLifecycle()
     val filtered = FeatureDirectoryModels.filter(items, query, kind, taskFilter, libraryFilter, projectFilter)
     if (kind == "插件") {
@@ -266,42 +266,30 @@ private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, lega
         return
     }
     if (filtered.isEmpty() && !loading) {
-        Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { Text("没有符合条件的$kind", color = SocratesDesign.Muted, textAlign = TextAlign.Center) }
+        Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("没有符合条件的$kind", color = SocratesDesign.Muted, textAlign = TextAlign.Center)
+                if (kind == "资料库") SocratesTextButton(onClick = onResetLibraryFilter) { Text("查看全部资料") }
+            }
+        }
         // Filtering the currently loaded page must not hide the memory pagination control.
         if (kind == "记忆" && directoryState.memoryCursor != null) SocratesTextButton(onClick = vm::loadMoreMemories, modifier = Modifier.align(Alignment.CenterHorizontally), enabled = !busy) { Text("加载更多记忆") }
         return
     }
-    if (kind == "资料库" || kind == "图像") {
+    if (kind == "资料库") {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = libraryListState, contentPadding = PaddingValues(horizontal = SocratesDesign.PageGutter, vertical = 8.dp)) {
+            items(filtered, key = { "${it.raw.optString("_collection").ifBlank { "files" }}/${it.id}" }) { item ->
+                LibraryFileRow(item, selectingLibrary, librarySelection, !busy && !loading, { onSelect(item) }, { onLibraryToggle(item) })
+                SocratesDivider()
+            }
+        }
+    } else if (kind == "图像") {
         LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Fixed(2), modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalItemSpacing = 14.dp) {
-            staggeredItems(filtered, key = { "${it.raw.optString("_collection").ifBlank { "files" }}/${it.id}" }) { item ->
-                val mime = item.raw.optString("mimeType").ifBlank { item.raw.optString("mime") }
-                val resourceKey = LibraryResourceKey.from(item)
-                val imageFile = kind == "图像" || (resourceKey?.collection == "files" && mime.startsWith("image/"))
-                val bitmap by produceState<Bitmap?>(null, resourceKey, imageFile, item.raw.optString("url")) { value = if (imageFile) runCatching { vm.thumbnail(item.id, item.raw.optString("url")) }.getOrNull() else null }
-                val tileHeight = if (kind == "图像") 214.dp else if (imageFile) 116.dp else 172.dp
-                SocratesCard(Modifier.fillMaxWidth().then(if (imageFile) Modifier.height(tileHeight) else Modifier.heightIn(min = tileHeight))) {
-                    val selected = resourceKey in librarySelection.selection
-                    val action = if (kind == "资料库" && selectingLibrary) Modifier.toggleable(value = selected, enabled = !busy && !loading && resourceKey != null, role = Role.Checkbox, onValueChange = { onLibraryToggle(item) })
-                        else Modifier.clickable(enabled = !busy, role = Role.Button) { onSelect(item) }
-                    Box(Modifier.fillMaxSize().then(action)) {
-                        if (imageFile) {
-                            if (bitmap != null) Image(bitmap!!.asImageBitmap(), contentDescription = item.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            else Column(Modifier.align(Alignment.Center).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                ReferenceIcon(ReferenceGlyph.Image, description = item.title, modifier = Modifier.size(28.dp), tint = Color.LightGray)
-                                Text("预览不可用", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
-                            }
-                            if (kind == "图像") Text(item.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x77000000)))).padding(horizontal = 12.dp, vertical = 14.dp), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        } else {
-                            Text(item.title, Modifier.align(Alignment.TopStart).padding(16.dp), style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            val web = mime.contains("html", true) || mime.contains("xml", true)
-                            ReferenceIcon(if (web) ReferenceGlyph.Globe else ReferenceGlyph.Document, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).size(22.dp), tint = SocratesDesign.Muted)
-                        }
-                        if (kind == "资料库" && selectingLibrary) {
-                            Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).background(if (selected) SocratesDesign.Accent else Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                                if (selected) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(18.dp), tint = Color.White)
-                                else Text("○", color = SocratesDesign.Muted)
-                            }
-                        }
+            staggeredItems(filtered, key = { it.id }) { item ->
+                SocratesCard(Modifier.fillMaxWidth().height(214.dp)) {
+                    Box(Modifier.fillMaxSize().clickable(enabled = !busy, role = Role.Button) { onSelect(item) }) {
+                        GalleryThumbnail(item, vm, Modifier.fillMaxSize())
+                        Text(item.title, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x77000000)))).padding(horizontal = 12.dp, vertical = 14.dp), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -489,31 +477,14 @@ private fun FeatureResourceRow(kind: String, item: FeatureItem, busy: Boolean, o
 }
 
 @Composable
-private fun ColumnScope.FeatureDetail(kind: String, item: FeatureItem, vm: FeatureViewModel, busy: Boolean, connectorConfigured: Boolean, onUseFile: (String, String, String) -> Unit, onUseProject: (String, String) -> Unit, onUseAssistant: (String, String, String?) -> Unit, onOpenSession: (String) -> Unit, imageBytes: ByteArray?, imageLoading: Boolean, documentPreview: DocumentPreviewState, onConnectConnector: (FeatureItem) -> Unit, onRefreshConnector: (String) -> Unit, onDisconnectConnector: (FeatureItem) -> Unit, onEdit: () -> Unit) {
+private fun ColumnScope.FeatureDetail(kind: String, item: FeatureItem, vm: FeatureViewModel, busy: Boolean, connectorConfigured: Boolean, onUseFile: (String, String, String) -> Unit, onUseProject: (String, String) -> Unit, onUseAssistant: (String, String, String?) -> Unit, onOpenSession: (String) -> Unit, imageBytes: ByteArray?, imageLoading: Boolean, imageError: String?, documentPreview: DocumentPreviewState, onConnectConnector: (FeatureItem) -> Unit, onRefreshConnector: (String) -> Unit, onDisconnectConnector: (FeatureItem) -> Unit, onEdit: () -> Unit) {
     var projectResources by remember(item.id) { mutableStateOf(false) }
     if (projectResources) ProjectResourcesSheet(item.id, onDismiss = { projectResources = false }, onOpenSession = onOpenSession)
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-        val imageBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, imageBytes) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                imageBytes?.let { bytes ->
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                    var sample = 1
-                    while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                }
-            }
-        }
-        val preview = imageBitmap
-        if (kind == "图像") {
-            when {
-                imageLoading -> Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) { SocratesSpinner() }
-                preview != null -> Image(preview, contentDescription = item.title, modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Fit)
-                else -> Text("图片预览暂不可用；仍可尝试在对话中附加原文件。", color = SocratesDesign.Muted)
-            }
-        }
-        if (kind == "资料库") DocumentPreview(item, documentPreview, vm::loadDocumentText, vm::loadDocumentPdf)
+        if (kind == "图像" || (kind == "资料库" && isLibraryImage(item))) {
+            FileImageReader(item.title, imageBytes, imageLoading, imageError) { vm.select(item) }
+        } else if (kind == "资料库") DocumentPreview(item, documentPreview, vm::loadDocumentText, vm::loadDocumentPdf)
         if (kind == "资料库" && item.raw.optString("_collection") == "artifacts") {
             SocratesOutlinedButton(onClick = { vm.openArtifactReader(item) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text("阅读完整原文与历史版本")

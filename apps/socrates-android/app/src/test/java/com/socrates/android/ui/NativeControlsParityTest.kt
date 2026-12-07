@@ -92,7 +92,7 @@ class NativeControlsParityTest {
     }
 
     @Test fun sidebarChromeUsesTheFrontendRowAndAvatarRoles() {
-        val app = uiSource("SocratesApp.kt")
+        val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
         assertTrue(app.contains("containerColor = SocratesDesign.Accent"))
         assertTrue(app.contains("SocratesDesign.Avatar"))

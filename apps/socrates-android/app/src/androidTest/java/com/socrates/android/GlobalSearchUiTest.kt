@@ -26,8 +26,23 @@ class GlobalSearchUiTest {
         compose.onNodeWithText("消息全文").performClick()
         assertEquals(SearchScope.MESSAGES, filter)
         assertEquals("query", edited)
-        compose.onNodeWithText("搜索", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("搜索").performClick()
         assertEquals(1, submitted)
+    }
+
+    @Test fun invalidQueryCannotSubmitUsingButtonOrIme() {
+        val query = "q".repeat(GlobalSearchRepository.MAX_QUERY + 1)
+        var submitted = 0
+        compose.setContent {
+            MaterialTheme {
+                GlobalSearchSheet(GlobalSearchState(query = query), emptyList(), false, true, null,
+                    { _, _ -> }, { submitted++ }, {}, {})
+            }
+        }
+        compose.onNodeWithText("搜索").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.onNodeWithText("最多输入", substring = true).assertExists()
+        compose.runOnIdle { assertEquals(0, submitted) }
     }
 
     @Test fun messageHitUsesKnownSessionTitleAndLiteralSnippet() {

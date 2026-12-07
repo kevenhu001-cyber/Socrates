@@ -4,7 +4,16 @@
 
 本轮对照仓库 HEAD：`8c8e0059b9c18f721ae2cbacd6e68b00cb0166b9`；已执行 `git fetch origin --prune` 并快进到该提交，开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 抽屉/安全区、三轮 UI 审计与前端组件 token 对齐涉及的界面接线、相关测试与本说明，不改 Web/后端/Expo，不部署、不提交或推送；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
-## 最新：与前端 UI 组件 token 对齐
+## 原生入口与核心流程对齐（2026-12-07）
+
+- 正常启动进入 Compose。只有显式请求且 APK 中有 Web 首页时，才使用混合 WebView。正常启动、已置顶到桌面的会话和浏览器登录返回不需要调试参数；Chromium 网页登录与原生凭据仍独立。
+- 对话优先保护阅读位置：用户上翻后，新内容不会将其拉回底部。听写放进可修改的草稿，不自动发送；原来重复触发同一听写入口的图标收为一个，不假装支持实时双向语音。
+- 原生读取 Web 保存的公开思考摘要及其真实区间，不显示原始推理、不把整轮工具与输出耗时当成思考时间。历史来源展示网页标题/域名，点按才交给外部浏览器处理，不在会话里打开任意 URL。
+- 侧栏区分打开会话和管理会话，找不到本地对话时可携带同一关键词进入全文搜索。资料库强化列表浏览、真实图片和文件的加载/失败处理。设置索引按用途分组，搜索直接到已有控制，不在 Android 增加无后端的占位项。
+
+对照 [ChatGPT 移动端界面说明](https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app) 与 [Android Compose 无障碍规范](https://developer.android.com/develop/ui/compose/accessibility/api-defaults)。本批次尚不声称已实现全局深色、每轮模型切换、全部 Web 交互卡、真机登录和键盘/掉帧指标；验证以对应 CI 和设备结果为准。
+
+## 上一轮：与前端 UI 组件 token 对齐
 - 对照 `frontend/src/styles/themes.css`（唯一 Web 浅色色板）、`tokens.css` 与 `polish/buttons.css`，把 `SocratesDesign` 从各自的近似值收敛为同一角色：`Ink #1F1F1F`、`Muted #6B6B6B`、`Accent #222222`、`Page #F8F8F8`、`Selected #F5F5F5`、`PillSelected/LineSubtle #EEEEEE`、`Line #E3E3E3`、`LineStrong #DDDDDD`、`Placeholder #8F8F8F`、`Avatar #6B6B6B`、`Link #0060CC`、`Danger #B02D1C`，并新增 8/10/16/28dp 的 control/row/dialog/composer 圆角角色。移除原生自造的蓝 `#3865EF`、淡紫气泡 `#F0F1FB`、绿色头像 `#21B99F` 与 `#929292` 工具栏灰。
 - 共享控件改为 Web 的按钮/输入语法：文字与描边按钮 8dp 圆角、14px 常规字重、44dp 触控高度；输入框 8dp 圆角、44dp 最小高度、12/10 内边距、1dp 状态边框与 `#8F8F8F` 占位；筛选 chip 使用 `#EEEEEE` 选中底与 14px 常规字重；输入 chip 改为胶囊。卡片/菜单/提示框/底部面板统一 16dp（提示框最大 400dp、20dp 内边距；底部面板不再绘制拖拽条），开关改为 36×20 轨道 + 16dp 滑块，单选改为 18dp 直径/2dp 描边，进度条改用 accent，分隔线使用 `#EEEEEE`。
 - 对话面：composer 固定 28dp 圆角并始终绘制 `rgb(0 0 0 / 12%)` 的 1dp 边框，编辑文字 16/24、光标 ink、占位 `#8F8F8F`，发送键为 36dp accent 圆 + 44dp 触控区、20dp 箭头；用户气泡改为 `#F4F4F4`/18dp；消息操作图标使用 `Muted`，激活反馈/朗读使用 ink。侧栏当前会话点、资料库选中标记与底部“聊天”按钮改为 accent，导航行 10dp 圆角/24dp 图标/16px 常规字，会话标题 16px，头像 24dp `#6B6B6B`；Markdown 链接改用 `#0060CC`，代码面使用 `#F5F5F5` 与 ink。

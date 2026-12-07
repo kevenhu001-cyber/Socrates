@@ -325,7 +325,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false
-        val turnStartedAt = android.os.SystemClock.elapsedRealtime()
         _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考") }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
@@ -339,7 +338,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val chunk = synchronized(lock) {
                     if (revision == publishedRevision) null else {
                         publishedRevision = revision
-                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString()).put("reasoningDurationMs", (android.os.SystemClock.elapsedRealtime() - turnStartedAt).coerceAtLeast(0)))
+                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString()))
                     }
                 } ?: return
                 val (body, reason, toolWire) = chunk

@@ -121,6 +121,38 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("聊天").assertIsDisplayed().assertHasClickAction()
     }
 
+    @Test fun historyMenuAndRowOpenDifferentActionsAndCarryLocalQueryIntoFullTextSearch() {
+        val item = ChatSession(id = "known-session", title = "课程笔记")
+        var managed: String? = null
+        var opened: String? = null
+        var search: String? = null
+        compose.setContent {
+            SocratesTheme {
+                NativeSidebarSurface(ui = ChatUiState(loggedIn = true, sessions = listOf(item)),
+                    onNew = {}, onSelect = { opened = it.id }, onProfile = {}, onRefresh = {},
+                    onSessionMenu = { managed = it.id }, onRestore = {}, onImages = {}, onLibrary = {},
+                    onProjects = {}, onAssistants = {}, onTasks = {}, onPlugins = {}, onCodex = {},
+                    onGlobalSearch = { search = it })
+            }
+        }
+        val list = compose.onNodeWithTag("sidebar-list")
+        list.performScrollToNode(hasContentDescription("管理会话：课程笔记"))
+        compose.onNodeWithContentDescription("管理会话：课程笔记").performClick()
+        compose.runOnIdle { assertEquals(item.id, managed); assertNull(opened) }
+        compose.onNodeWithText("课程笔记").performClick()
+        compose.runOnIdle { assertEquals(item.id, opened) }
+        list.performScrollToNode(hasContentDescription("搜索会话"))
+        compose.onNodeWithContentDescription("搜索会话").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("不同的关键词")
+        list.performScrollToNode(hasText("清除筛选"))
+        compose.onNodeWithText("清除筛选").performClick()
+        list.performScrollToNode(hasSetTextAction())
+        compose.onNode(hasSetTextAction()).performTextInput("课程")
+        list.performScrollToNode(hasText("在服务器搜索消息全文"))
+        compose.onNodeWithText("在服务器搜索消息全文").performClick()
+        compose.runOnIdle { assertEquals("课程", search) }
+    }
+
     @Test fun drawerOverlayCoversTheHostWindowAndKeepsItsFooterOnScreen() {
         val drawer = SocratesDrawerState()
         compose.setContent {
@@ -199,6 +231,6 @@ class NavigationLayoutUiTest {
 
     @Composable
     private fun Sidebar(ui: ChatUiState = ChatUiState(), onNew: () -> Unit = {}, onProfile: () -> Unit = {}) {
-        NativeSidebar(ui, onNew, {}, onProfile, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        NativeSidebarSurface(ui, onNew, {}, onProfile, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }

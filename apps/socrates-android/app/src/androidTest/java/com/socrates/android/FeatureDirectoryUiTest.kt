@@ -26,6 +26,7 @@ class FeatureDirectoryUiTest {
     private lateinit var activity: MainActivity
     private var scenario: ActivityScenario<MainActivity>? = null
     @Volatile private var gmailConnected = true
+    @Volatile private var libraryUnavailable = false
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
 
     @Before fun setup() {
@@ -35,6 +36,15 @@ class FeatureDirectoryUiTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
                 val path = request.requestUrl?.encodedPath.orEmpty()
+                if (libraryUnavailable && path.endsWith("/files")) return MockResponse().setResponseCode(503).setBody("""{"error":"offline"}""")
+                if (path.endsWith("/files/file-image/raw")) {
+                    val bytes = java.io.ByteArrayOutputStream().use { out ->
+                        val bitmap = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888)
+                        try { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) } finally { bitmap.recycle() }
+                        out.toByteArray()
+                    }
+                    return MockResponse().setHeader("Content-Type", "image/png").setBody(okio.Buffer().write(bytes))
+                }
                 val response = when {
                     path.endsWith("/auth/mobile/login") -> """{"accessToken":"directory-access","refreshToken":"directory-refresh","user":{"email":"directory@example.com","displayName":"目录测试"}}"""
                     path.endsWith("/auth/me") -> """{"user":{"email":"directory@example.com","displayName":"目录测试"}}"""
@@ -143,6 +153,29 @@ class FeatureDirectoryUiTest {
         compose.waitUntil(15_000) { requests.any { it.method == "POST" && it.requestUrl?.encodedPath?.endsWith("/project-connectors/gitlab/connect") == true } }
         val credentialRequest = requests.last { it.method == "POST" && it.requestUrl?.encodedPath?.endsWith("/project-connectors/gitlab/connect") == true }
         assertTrue(org.json.JSONObject(credentialRequest.body.clone().readUtf8()).getString("apiKey") == "fixture-token")
+    }
+
+    @Test fun rawLibraryImageIsFetchedOnlyWhenOpenedAndDecodedInPlace() {
+        openDirectory("资料库")
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("课程图.png").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(requests.none { it.requestUrl?.encodedPath?.endsWith("/files/file-image/raw") == true })
+        compose.onNodeWithText("课程图.png").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithContentDescription("课程图.png").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(requests.any { it.requestUrl?.encodedPath?.endsWith("/files/file-image/raw") == true })
+        compose.onNodeWithText("此文件类型暂无原生文档预览，可在对话中附加。").assertDoesNotExist()
+    }
+
+    @Test fun failedListDoesNotMasqueradeAsEmptyAndRetryRecovers() {
+        libraryUnavailable = true
+        openDirectory("资料库")
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("重试").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("这里还没有内容").assertDoesNotExist()
+        libraryUnavailable = false
+        compose.onNodeWithText("重试").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("课程讲义.pdf").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("feature-search-资料库").performTextInput("missing")
+        compose.onNodeWithText("查看全部资料").performClick()
+        compose.onNodeWithText("课程讲义.pdf").assertExists()
     }
 
     private fun openDirectory(title: String) {

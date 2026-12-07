@@ -33,7 +33,7 @@ fun LibrarySelectionToolbar(
         if (!selecting) {
             SocratesTextButton(onClick = onStart, enabled = enabled && items.isNotEmpty()) { Text("选择资料") }
         } else {
-            Text("已选 ${state.selection.size} 项" + if (hidden > 0) "（含当前筛选外 $hidden 项）" else "", style = MaterialTheme.typography.bodySmall)
+            Text("已选 ${state.selection.size} 项" + if (hidden > 0) "（含当前筛选外 $hidden 项）" else "", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SocratesTextButton(onClick = onSelectVisible, enabled = enabled && visibleKeys.isNotEmpty()) { Text(if (allVisibleSelected) "取消选择当前结果" else "全选当前结果") }
                 SocratesTextButton(onClick = onClear, enabled = enabled && state.selection.isNotEmpty()) { Text("清空选择") }

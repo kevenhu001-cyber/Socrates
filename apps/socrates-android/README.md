@@ -1,6 +1,6 @@
 # Socrates 原生 Android 客户端
 
-此目录包含 **Kotlin + Jetpack Compose** 原生界面，也包含当前 APK 默认启动的混合 WebView 界面。原生 Compose 通过 `com.socrates.android.extra.USE_NATIVE_COMPOSE` 的布尔启动参数进入；它独立于 `apps/socrates/` Universal App。本说明的原生界面路径只适用于该 Compose 入口。
+此项目的 APK 从桌面正常启动时默认进入 **Kotlin + Jetpack Compose** 原生界面。混合 WebView 不是原生端的备用渲染：仅在明确传入 `com.socrates.android.extra.USE_NATIVE_COMPOSE=false` 且 APK 实际包含 Web 首页时可进入；未打包 Web 首页时仍打开原生端。会话快捷方式和已验证域名的浏览器登录返回使用原生入口；原有一次性代码与 PKCE 检查继续生效。此项目独立于 Universal App。
 
 ## 界面与交互
 
@@ -37,7 +37,7 @@
 - 学习：真实模型逐题生成测验/诊断、作答、规则评分与解析、历史重开、服务器 examData 保存；诊断题按项目契约保存在按服务器/账号/会话隔离的本机加密草稿，知识节点与教学计划同步服务器。导师聊天接入专用提示与实际阶段枚举，但仍缺少完整五方面知识建模、自适应教学、错题/重做/快照/练习分支。
 - 工具活动：真实调用/结果/进度合并，保留输入、结果、错误、来源与附件信息，提供通用展示；不把通用详情称为 Web 所有专用交互卡片已对齐。
 
-现有会话/消息的未知 wire 字段在读写时保留。`POST /sessions` 的摘要响应合并到完整原始数据，避免丢失消息或学习载荷。详细功能基线、缺口与验收边界见 [PARITY.md](PARITY.md)；当前**尚未完整对齐项目全部功能**。
+原生与 Web 不共享登录 Cookie；已有 Web 登录不会自动变成原生登录。现有会话/消息的未知 wire 字段在读写时保留。`POST /sessions` 的摘要响应合并到完整原始数据，避免丢失消息或学习载荷。详细功能基线、缺口与验收边界见 [PARITY.md](PARITY.md)；当前**尚未完整对齐项目全部功能**。
 
 ## 后端连接
 

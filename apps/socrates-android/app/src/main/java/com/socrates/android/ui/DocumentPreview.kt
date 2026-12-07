@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -99,7 +98,7 @@ fun DocumentPreview(item: FeatureItem, state: DocumentPreviewState, retryText: (
                 when {
                     state.textLoading -> PreviewLoading("正在提取文档文字…")
                     state.textError != null -> PreviewError(state.textError, retryText)
-                    state.text != null -> DocumentTextReader(item.id, state.text)
+                    state.text != null -> PreviewEntrance { DocumentTextReader(item.id, state.text) }
                     else -> SocratesOutlinedButton(onClick = retryText) { Text("加载提取文字") }
                 }
             }
@@ -128,7 +127,7 @@ private fun NativePdfPreview(title: String, bytes: ByteArray) {
     when {
         state.error != null -> PreviewError(state.error!!) { retry++ }
         page == null -> PreviewLoading("正在渲染第 ${index + 1} 页…")
-        else -> PdfPageViewport(page.bitmap, "$title，第 ${index + 1} 页", index)
+        else -> PreviewEntrance { PdfPageViewport(page.bitmap, "$title，第 ${index + 1} 页", index) }
     }
     if (count > 0) {
         Text("第 ${index + 1} / $count 页", color = SocratesDesign.Muted, style = MaterialTheme.typography.labelSmall)
@@ -138,22 +137,14 @@ private fun NativePdfPreview(title: String, bytes: ByteArray) {
 
 @Composable
 private fun PreviewPager(index: Int, count: Int, previous: () -> Unit, next: () -> Unit, unit: String, enabled: Boolean = true) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SocratesOutlinedButton(onClick = previous, enabled = enabled && index > 0, modifier = Modifier.fillMaxWidth()) { Text("上一$unit") }
-        SocratesOutlinedButton(onClick = next, enabled = enabled && index + 1 < count, modifier = Modifier.fillMaxWidth()) { Text("下一$unit") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SocratesOutlinedButton(onClick = previous, enabled = enabled && index > 0, modifier = Modifier.weight(1f)) { Text("上一$unit") }
+        SocratesOutlinedButton(onClick = next, enabled = enabled && index + 1 < count, modifier = Modifier.weight(1f)) { Text("下一$unit") }
     }
 }
 
 @Composable
-private fun PreviewLoading(label: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SocratesSpinner(Modifier.size(20.dp))
-        Text(label, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun PreviewError(message: String, retry: () -> Unit) {
+internal fun PreviewError(message: String, retry: () -> Unit) {
     Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     SocratesOutlinedButton(onClick = retry, modifier = Modifier.fillMaxWidth()) { Text("重试预览") }
 }
