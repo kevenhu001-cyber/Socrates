@@ -11,7 +11,7 @@ const smoke =
   /(?:^|[/\\])(?:boot|storage-bootstrap|auth-direct-handlers|chat-send|chat-stop-resend|mount-recovery|sidebar-nav|share-view)\.spec\.mjs$/;
 const visual = /(?:^|[/\\])(?:[^/\\]*-)?(?:visual|reference|palette)(?:-[^/\\]+)?\.spec\.mjs$/;
 const theme =
-  /(?:^|[/\\])(?:theme-system|theme-contrast|sidebar-light-theme|shadcn-theme)\.spec\.mjs$/;
+  /(?:^|[/\\])(?:theme-system|theme-contrast|sidebar-light-theme|shadcn-theme|design-system-contract)\.spec\.mjs$/;
 const desktop = devices['Desktop Chrome'];
 const ignoredSpecs = [
   '**/rn-web-smoke.spec.mjs',

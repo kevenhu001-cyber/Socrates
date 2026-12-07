@@ -1,6 +1,8 @@
 import { useRef, useState, type Ref } from 'react';
 import { DeferredMenu } from '../../menu/DeferredMenu';
-import { Button, SurfaceButton } from '../../ui/v3/button';
+import { Button } from '../../ui/v3/button';
+import { PageIconButton } from '../../ui/page/PageIconAction';
+import { PageFilterChip } from '../../ui/page/PageFilterChip';
 import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { PageViewToggle } from '../../ui/page/PageTabs';
@@ -35,17 +37,14 @@ export function LibraryActiveFilter({
   const label = i18n(filter.labelKey, filter.fallback);
   return (
     <div className="library-active-filters">
-      <SurfaceButton
-        className="library-filter-chip"
-        aria-label={i18n('library.clearTypeFilter', 'Clear file type filter: {type}').replace(
+      <PageFilterChip
+        label={label}
+        removeLabel={i18n('library.clearTypeFilter', 'Clear file type filter: {type}').replace(
           '{type}',
           label,
         )}
-        onClick={onClear}
-      >
-        <span>{label}</span>
-        <Icon name="close" size={14} aria-hidden="true" />
-      </SurfaceButton>
+        onRemove={onClear}
+      />
     </div>
   );
 }
@@ -104,15 +103,15 @@ function LibraryTypeFilter({
       className="library-type-menu"
       label={filterLabel}
       trigger={
-        <SurfaceButton
+        <PageIconButton
           ref={filterRef}
-          className="btn-icon utility library-tool-btn"
+          className="library-tool-btn"
           data-active={typeFilter === 'all' ? undefined : 'true'}
           aria-label={triggerLabel}
           title={triggerLabel}
         >
           <FilterIcon />
-        </SurfaceButton>
+        </PageIconButton>
       }
     >
       {({ FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (

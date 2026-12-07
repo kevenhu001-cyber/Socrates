@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '../icons/Icon';
-import { Button, SurfaceButton } from '../ui/v3/button';
+import { Button } from '../ui/v3/button';
+import { PageIconButton } from '../ui/page/PageIconAction';
 
 export interface DetailSurfaceOptions {
   owner: string;
@@ -57,13 +58,13 @@ export function DetailSurfaceView({
           <div className="detail-actions">
             {actions}
             {isFilePreview ? (
-              <SurfaceButton
-                className="btn-icon utility detail-close artifact-preview-close"
+              <PageIconButton
+                className="detail-close artifact-preview-close"
                 aria-label={closeLabel}
                 onClick={onClose}
               >
                 <Icon name="close" size={20} />
-              </SurfaceButton>
+              </PageIconButton>
             ) : (
               <Button
                 type="button"

@@ -4,7 +4,7 @@ import { Input as ShadcnInput } from '../../ui/v3/input';
 import { Label as ShadcnLabel } from '../../ui/v3/form';
 import { Checkbox } from '../../ui/v3/checkbox';
 import { Button as UiButton } from '../../ui/Button';
-import { SurfaceButton } from '../../ui/v3/button';
+import { PageIconButton } from '../../ui/page/PageIconAction';
 import { Download } from 'lucide-react';
 import { Icon } from '../../icons/Icon';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
@@ -76,9 +76,9 @@ function LibraryRowActions({
   return (
     <Menu modal={false}>
       <Menu.Trigger>
-        <SurfaceButton className="btn-icon utility library-row-more-btn" aria-label={label}>
+        <PageIconButton className="library-row-more-btn" aria-label={label}>
           <MoreIcon />
-        </SurfaceButton>
+        </PageIconButton>
       </Menu.Trigger>
       <Menu.Content align="end" minWidth={176}>
         <Menu.Item
