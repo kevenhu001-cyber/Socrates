@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Sparkles } from 'lucide-react';
+import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
 import { getProviderPreset } from '@socrates/contracts';
 import { resolveModelFamily } from './modelFamily';
 import { DISPLAY_PREFS_CHANGE_EVENT } from '../../displayPrefs';
@@ -13,7 +14,14 @@ function isDarkMode() {
 }
 
 function GenericProviderMark({ size }: { size: number }) {
-  return <Sparkles size={size} strokeWidth={1.25} aria-hidden="true" className="shrink-0" />;
+  return (
+    <Sparkles
+      size={size}
+      strokeWidth={INTERFACE_ICON_STROKE}
+      aria-hidden="true"
+      className="shrink-0"
+    />
+  );
 }
 
 /** Beagle is a first-party model, not an unknown provider. Give it a stable
@@ -26,7 +34,7 @@ function BeagleProviderMark({ size }: { size: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.25"
+      strokeWidth={INTERFACE_ICON_STROKE}
       strokeLinecap="round"
       strokeLinejoin="round"
       className="shrink-0"

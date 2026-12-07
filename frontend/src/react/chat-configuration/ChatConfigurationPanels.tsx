@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/Icon';
+import { INTERFACE_ICON_STROKE } from '../../ui/icons/interfaceIcons';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
@@ -165,7 +166,7 @@ export function ModelPickerPanel({
                     {selected ? (
                       <Check
                         size={18}
-                        strokeWidth={1.25}
+                        strokeWidth={INTERFACE_ICON_STROKE}
                         aria-hidden
                         className="ui-group-row-check"
                       />
@@ -266,7 +267,7 @@ export function PreferencePanel({
           onClick={onBack}
         >
           {effortLabel(effort)}
-          <ChevronRight size={14} strokeWidth={1.25} aria-hidden />
+          <ChevronRight size={14} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
         </Button>
       ) : (
         <>
@@ -277,7 +278,7 @@ export function PreferencePanel({
             aria-label={i18n('chatconfig.backToModels', 'Back to model list')}
             onClick={onBack}
           >
-            <ChevronLeft size={18} strokeWidth={1.25} aria-hidden />
+            <ChevronLeft size={18} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
           </Button>
           <div className="chat-config-detail-heading">
             <span>{title}</span>
@@ -340,7 +341,7 @@ export function QuickModelHeader({
           aria-label={i18n('chatconfig.effort', 'Reasoning effort')}
           onClick={onBack}
         >
-          <ChevronLeft size={16} strokeWidth={1.25} aria-hidden />
+          <ChevronLeft size={16} strokeWidth={INTERFACE_ICON_STROKE} aria-hidden />
         </Button>
       ) : null}
       <h2>{i18n('chatconfig.models', 'Models')}</h2>

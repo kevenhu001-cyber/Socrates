@@ -58,7 +58,7 @@ test('desktop shell shares one row, icon and control ladder', async ({ page }) =
     const svg = document.querySelector('#navLibrary [data-part="nav-glyph"] svg');
     return svg ? getComputedStyle(svg).strokeWidth : null;
   });
-  expect(glyphStroke).toBe('1.25px');
+  expect(glyphStroke).toBe('1.5px');
 
   const footer = await page.evaluate(() =>
     [...document.querySelectorAll('#sidebarFooterActions > button')].map((el) => {

@@ -72,6 +72,13 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     );
     await expect(icon, id).toHaveAttribute('fill', filled ? 'currentColor' : 'none');
     await expect(icon, id).toHaveAttribute('stroke', filled ? 'none' : 'currentColor');
+    if (!filled) {
+      await expect(icon, id).toHaveCSS('stroke-width', '1.5px');
+      const shapes = icon.locator('path, circle, rect, line');
+      for (const shape of await shapes.all()) {
+        await expect(shape).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+      }
+    }
     expect(
       await icon.locator('path, circle, rect, line, polyline, polygon').count(),
       id,
@@ -149,6 +156,7 @@ for (const theme of ['light', 'dark']) {
         id === 'navMore' ? 'openai-apps-sdk' : 'socrates-outline',
       );
       await expect(glyph).toHaveAttribute('stroke', id === 'navMore' ? 'none' : 'currentColor');
+      if (id !== 'navMore') await expect(glyph).toHaveCSS('stroke-width', '1.5px');
     }
     await expectNavIconAlignment(page, 22);
     await expectCenteredIcon(page.locator('#sidebarSearchBtn svg'), 20);
