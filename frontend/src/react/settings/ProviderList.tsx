@@ -31,6 +31,7 @@ export function ProviderList({
   const opener = useRef<HTMLButtonElement | null>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const restoringList = useRef(false);
   const focusingEditor = useRef(false);
   const detailId = `${id}-detail`;
@@ -73,7 +74,9 @@ export function ProviderList({
     }
     setSelectedId(target.id);
     const frame = requestAnimationFrame(() =>
-      document.getElementById('provider-' + target.id + '-key')?.focus(),
+      detail.current
+        ?.querySelector<HTMLInputElement>('.provider-editor:not([hidden]) [data-field="key"]')
+        ?.focus(),
     );
     return () => cancelAnimationFrame(frame);
   }, [providerRequest]);
@@ -124,7 +127,7 @@ export function ProviderList({
         ) : null}
         {addProvider}
       </nav>
-      <div id={detailId} className="provider-workbench-detail" hidden={!editing}>
+      <div ref={detail} id={detailId} className="provider-workbench-detail" hidden={!editing}>
         <Button
           ref={backButton}
           variant="ghost"
