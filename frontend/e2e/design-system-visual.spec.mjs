@@ -7,8 +7,9 @@
  * dark and light, at a 393px phone and a 1440px desktop.
  *
  * Determinism: every API call is mocked (mockAuthedApp + the routes below),
- * the clock is frozen, animations and the caret are disabled, web fonts are
- * awaited, and anything that renders a relative time is masked.
+ * the clock is frozen, Math.random is seeded (the home greeting is drawn at
+ * random), animations and the caret are disabled, web fonts are awaited, and
+ * anything that renders a relative time is masked.
  *
  * Cross-platform: the product font tokens are ChatGPT's *system* stacks, which
  * resolve to whatever the OS has (DejaVu on one Linux, Liberation on another,
@@ -93,10 +94,26 @@ const FONT_PIN = `:root:root {
   --ui-font-ui-mono: 'Geist Mono', 'Noto Sans SC', monospace;
 }`;
 
-const SHOT = { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.01, threshold: 0.2 };
+/* threshold is the per-pixel YIQ colour distance (0–1). Playwright's default
+ * 0.2 lets a whole dark surface move from #212121 to #0d0d0d (≈0.08) without
+ * a single "different" pixel, so the palette this spec exists to lock would
+ * drift silently. 0.05 catches a ~12/255 surface shift; maxDiffPixelRatio
+ * still absorbs glyph anti-aliasing between linux-arm64 and x64. */
+const SHOT = { animations: 'disabled', caret: 'hide', maxDiffPixelRatio: 0.01, threshold: 0.05 };
 
 async function prepare(page, mode, size) {
   await page.clock.setFixedTime(FROZEN_NOW);
+  // The home greeting is drawn at random from a pool (app/lifecycle/greeting.ts);
+  // a seeded PRNG keeps every run on the same line.
+  await page.addInitScript(() => {
+    let seed = 0x5eed;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
   await page.addInitScript((theme) => localStorage.setItem('socrates-theme', theme), mode);

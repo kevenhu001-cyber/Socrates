@@ -121,9 +121,11 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 | IconButton | `PageIconButton` / `PageIconLink` | 圆形透明，桌面 36、手机 44，图标 20 | 静止透明，悬停 `--ui-bg-hover` |
 | Input / SearchInput | `v3/input.tsx`、`PageSearchField` | 描边胶囊（手机 36，桌面 42） | 占位 `--ui-text-placeholder`；清空不清筛选 |
 | Composer | `parity/composer-unified.css`（唯一拥有者） | `#212121` / 白，圆角 28，`+` 左、麦克风与蓝色发送圆盘右 | 空时圆盘弱化，有字时实心 |
-| Dialog / Sheet | `react/dialog/FoundationDialog` | 圆角 24，`--ui-shadow-dialog` | Esc 关闭并归还焦点；危险操作用文字 + `--ui-danger` |
+| Dialog / Sheet | `react/dialog/FoundationDialog`（共享框架 `.ui-dialog-surface`） | 圆角 24，`--ui-shadow-dialog` | Esc 关闭并归还焦点；危险操作用文字 + `--ui-danger`。**所有模态框都用它**：确认、存储、提示词模板、研究报告、快捷键、导师探索（`TutorExplorationDialog`，2026-12-07 迁入）。尚未迁移的模态：`CommandPalette`（旧的 hydration 垫片依赖常驻的 `#cmdKOverlay`）、`ImageLightbox`（缩放 / 键盘翻页自管）。`role="dialog"` 的**非模态**浮层不走 FoundationDialog：`ChatConfiguration` 弹出面板、`TurnEvidence` 来源悬停预览、`TagEditorPopover` 内容、`DetailSurfaceView` 侧边抽屉。 |
 | Menu | `react/menu/FoundationMenu` | 圆角 16，行高 36–46，图标在左 | 从触发点打开；点击外部 / Esc 关闭 |
-| Tabs / Segmented | `PageTabs`、`QuietSegmented` | 药丸选中（深色 `#262626`–`#303030`） | 选中有填充 + 文字 |
+| Tabs / Segmented | `PageTabs`（`role="tablist"`，切换面板）、`QuietSegmented`（单选值） | 药丸选中（深色 `#262626`–`#303030`） | 选中有填充 + 文字。两者外观一致、语义不同（tab 控制面板，segmented 设置一个值），因此保留两个组件，不合并成一个 ARIA 角色。 |
+| Avatar | `react/ui/page/Avatar`（`.ui-avatar`，零优先级底盘） | 实心圆 + 首字母；侧栏 / 设置为强调色，个人资料头为中性 `--ui-bg-control` | 尺寸由宿主类决定（`user-avatar` 32、`settings-account-avatar` 44…）；有名字相邻时 `aria-hidden` |
+| Tooltip | 暂无共享组件（`--ui-tooltip-*` Token 已有） | ChatGPT：深色小胶囊，12/16 | 待补：目前各处用原生 `title` |
 | Chip / Pill | `PageFilterChip`、`UiPill` | 来源胶囊 `#414141`（深） | |
 | ListRow | `GroupRow`、侧栏 `.recent-item` | 无背景、无分隔（插件页）或 1px 分隔（资料库列表） | 当前行 8% 墨色 |
 | Card | `GroupCard`、`SectionCard`、`UiCard` | 圆角 24–28，`#262626` 平面 | 不嵌套卡片 |
@@ -144,7 +146,7 @@ Socrates 是帮学生理解、推导和验证问题的苏格拉底式 AI 导师�
 2. `npm run test:e2e:required -- e2e/design-system-contract.spec.mjs`：计算样式与交互契约（必须通过）。
 3. **视觉回归**：`npm run test:visual`（`e2e/design-system-visual.spec.mjs`）锁定首页、富内容对话、侧栏 / 抽屉、资料库、插件、设置、`+` 菜单、确认对话框 × 深 / 浅 × 393 / 1440，共 32 张基线（`e2e/design-system-visual.spec.mjs-snapshots/*-chromium-linux.png`）。接口全部 mock，时钟冻结在 2026-12-07 09:00 +08:00，禁用动画与光标，等待字体，屏蔽相对时间；阈值 `maxDiffPixelRatio 0.01`。
    - 有意改动外观后：`npm run test:visual:update`，并在 PR 里附上新旧对比。
-   - 基线文件名只含操作系统（`-chromium-linux.png`），不含 CPU 架构，同一组文件用于 linux-arm64 沙箱与 CI 的 ubuntu x64。产品字体是 ChatGPT 的系统字体栈，会随机器解析成不同字体，所以**只在像素测试里**把 `--ui-font-ui` / `--ui-font-ui-mono` 指向自托管的 Inter / Geist Mono / Noto Sans SC（`FONT_PIN`），并在每次截图前按当前文字逐字重加载字体子集（沙箱和 CI 镜像都没有系统中文字体，子集未到会出现豆腐块）。剩余的抗锯齿差异由 `maxDiffPixelRatio 0.01` + 像素阈值 0.2 吸收。真实字体栈由第 2 步的计算样式契约覆盖。CI 的 `visual` 项目是建议性的（`continue-on-error`，重试 1 次）。
+   - 基线文件名只含操作系统（`-chromium-linux.png`），不含 CPU 架构，同一组文件用于 linux-arm64 沙箱与 CI 的 ubuntu x64。产品字体是 ChatGPT 的系统字体栈，会随机器解析成不同字体，所以**只在像素测试里**把 `--ui-font-ui` / `--ui-font-ui-mono` 指向自托管的 Inter / Geist Mono / Noto Sans SC（`FONT_PIN`），并在每次截图前按当前文字逐字重加载字体子集（沙箱和 CI 镜像都没有系统中文字体，子集未到会出现豆腐块）。剩余的抗锯齿差异由 `maxDiffPixelRatio 0.01` + 像素阈值 0.05（Playwright 默认 0.2 会让 `#212121`→`#0d0d0d` 这种整块深色表面变化完全不被计为差异） 吸收。真实字体栈由第 2 步的计算样式契约覆盖。CI 的 `visual` 项目是建议性的（`continue-on-error`，重试 1 次）。
    - 如需与 CI 逐像素一致（例如在 macOS / Windows / arm64 上更新），用 `npm run test:visual:update:docker`（`mcr.microsoft.com/playwright:v1.61.1-noble`，`--platform linux/amd64`，node_modules 放在 Docker 卷里，不污染本机），或直接取 CI `playwright-report` 构件里的 `*-actual.png` 替换基线。
 4. 全量回归与 main 已有的失败分开统计；不随手更新别人的预期。
 
