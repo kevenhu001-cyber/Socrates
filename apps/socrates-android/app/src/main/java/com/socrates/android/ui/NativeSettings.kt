@@ -50,7 +50,7 @@ private data class SettingsPaint(
         val Dark = SettingsPaint(Color.Black, Color(0xFF303030), Color(0xFF454545),
             Color(0xFFF5F5F5), Color(0xFFB5B5B5), Color(0xFFFF9C95))
         val Light = SettingsPaint(Color.White, Color(0xFFF3F3F3), Color(0xFFDEDEDE),
-            Color(0xFF1F1F1F), Color(0xFF5F5F5), Color(0xFFB02D1C))
+            Color(0xFF1F1F1F), SocratesDesign.Muted, Color(0xFFB02D1C))
     }
 }
 

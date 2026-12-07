@@ -38,8 +38,8 @@ class NativeControlsParityTest {
 
     @Test fun unlabeledGlyphIsDecorativeAndLabeledGlyphHasDescription() {
         val glyph = uiSource("ReferenceGlyph.kt")
-        assertTrue(glyph.contains("clearAndSetSemantics {}"))
-        assertTrue(glyph.contains("contentDescription = description"))
+        assertFalse(glyph.contains("Canvas("))
+        assertTrue(glyph.contains("Icon(painterResource(glyph.resource), contentDescription = description"))
     }
 
     @Test fun accentAndRadiusRolesComeFromTheFrontendTokenContract() {

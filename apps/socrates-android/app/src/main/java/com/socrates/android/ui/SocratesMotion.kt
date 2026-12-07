@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 internal object SocratesMotion {
     const val FastMillis = 150
     const val MediumMillis = 220
+    private const val DrawerMillis = 240
     private const val EnterX1 = .2f
     private const val EnterY1 = .8f
     private const val EnterX2 = .2f
@@ -28,6 +29,9 @@ internal object SocratesMotion {
 
     private val easeOut = CubicBezierEasing(EnterX1, EnterY1, EnterX2, EnterY2)
     private val easeExit = CubicBezierEasing(.4f, 0f, 1f, 1f)
+
+    private val drawerEasing = CubicBezierEasing(.3f, 0f, .2f, 1f)
+    fun <T> drawer(): FiniteAnimationSpec<T> = tween(DrawerMillis, easing = drawerEasing)
 
     fun platformEaseOut() = PathInterpolator(EnterX1, EnterY1, EnterX2, EnterY2)
     fun <T> enter(duration: Int = MediumMillis): FiniteAnimationSpec<T> = tween(duration, easing = easeOut)

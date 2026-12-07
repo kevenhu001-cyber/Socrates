@@ -45,6 +45,23 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("打开对话导航").assertIsDisplayed().assertHasClickAction()
     }
 
+    @Test fun blankDrawerSpaceDoesNotCloseAndOutsideTapDoes() {
+        val drawer = SocratesDrawerState()
+        compose.setContent {
+            Box(Modifier.requiredSize(300.dp, 300.dp).testTag("drawer-host")) {
+                SocratesNavigationDrawer(drawer, drawerContent = {
+                    SocratesDrawerSheet(Modifier.fillMaxWidth(.8f)) { Text("导航") }
+                }) { Text("对话") }
+            }
+        }
+        compose.runOnIdle { drawer.open() }
+        val host = compose.onNodeWithTag("drawer-host")
+        host.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .6f, height * .5f)) }
+        compose.runOnIdle { org.junit.Assert.assertTrue(drawer.isOpen) }
+        host.performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .95f, height * .5f)) }
+        compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
+    }
+
     @Test fun modesExposeSelectionAndDoNotRepeatTheSelectedAction() {
         var changes = 0
         compose.setContent {

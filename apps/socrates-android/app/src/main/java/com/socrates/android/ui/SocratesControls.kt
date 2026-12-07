@@ -4,7 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -304,8 +307,10 @@ fun SocratesRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier 
 
 @Composable
 fun SocratesSpinner(modifier: Modifier = Modifier, color: Color = SocratesDesign.Muted, strokeWidth: Dp = 2.dp) {
-    val transition = rememberInfiniteTransition(label = "loading")
-    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin")
+    val angle = if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        val transition = rememberInfiniteTransition(label = "loading")
+        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spin").value
+    } else 0f
     Canvas(modifier.size(24.dp).semantics { contentDescription = "正在加载"; progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
         drawArc(color.copy(alpha = .15f), 0f, 360f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
         drawArc(color, angle, 90f, false, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
@@ -334,41 +339,63 @@ fun rememberSocratesDrawerState(): SocratesDrawerState = remember { SocratesDraw
 
 @Composable
 fun SocratesNavigationDrawer(drawerState: SocratesDrawerState, gesturesEnabled: Boolean = true,
-    scrimColor: Color = Color.Black.copy(alpha = .48f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
+    scrimColor: Color = Color.Black.copy(alpha = .44f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     val motion = updateTransition(drawerState.isOpen, label = "sidebar")
     val progress = motion.animateFloat(
-        transitionSpec = { if (targetState) SocratesMotion.enter() else SocratesMotion.exit() },
+        transitionSpec = { SocratesMotion.drawer() },
         label = "sidebar progress",
     ) { if (it) 1f else 0f }
-    val overlayVisible = motion.currentState || motion.targetState
-    Box(Modifier.fillMaxSize()) {
-        // Stay in the activity window so status/gesture insets and the scrim align.
+    val overlayVisible = motion.currentState || motion.targetState || motion.isRunning
+    val swipe = if (!gesturesEnabled || (overlayVisible && !drawerState.isOpen)) Modifier
+    else Modifier.pointerInput(drawerState, drawerState.isOpen, direction) {
+        val wasOpen = drawerState.isOpen
+        detectDrawerSwipe(wasOpen, direction) { if (wasOpen) drawerState.close() else drawerState.open() }
+    }
+    Box(Modifier.fillMaxSize().then(swipe)) {
         Box(Modifier.fillMaxSize().then(if (overlayVisible) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
-        if (gesturesEnabled && !overlayVisible) Box(Modifier.align(Alignment.CenterStart).width(16.dp).fillMaxHeight().pointerInput(drawerState, direction) {
-            var distance = 0f
-            detectHorizontalDragGestures(onDragStart = { distance = 0f }, onHorizontalDrag = { change, amount ->
-                distance += amount * direction
-                if (distance > 48.dp.toPx()) { change.consume(); drawerState.open() }
-            })
-        })
         if (overlayVisible) {
             BackHandler { drawerState.close() }
-            val gesture = if (!gesturesEnabled) Modifier else Modifier.pointerInput(drawerState, direction) {
-                var distance = 0f
-                detectHorizontalDragGestures(onDragStart = { distance = 0f }, onHorizontalDrag = { change, amount ->
-                    distance += amount * direction
-                    if (distance < -64.dp.toPx()) { change.consume(); drawerState.close() }
-                })
-            }
-            Box(Modifier.testTag("drawer-overlay").fillMaxSize().then(gesture)) {
+            Box(Modifier.testTag("drawer-overlay").fillMaxSize()
+                .then(if (drawerState.isOpen) Modifier else Modifier.clearAndSetSemantics {})) {
                 Box(Modifier.testTag("drawer-scrim").matchParentSize()
                     .graphicsLayer { alpha = progress.value }
                     .background(scrimColor)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = drawerState::close))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = drawerState::close)
+                    .semantics { contentDescription = "关闭侧边栏" })
                 Box(Modifier.align(Alignment.CenterStart).graphicsLayer {
                     translationX = -direction * size.width * (1f - progress.value)
-                }) { drawerContent() }
+                }.blockPointerFallthrough().semantics { paneTitle = "侧边栏" }) { drawerContent() }
+                if (!drawerState.isOpen) Box(Modifier.matchParentSize().blockPointerFallthrough())
+            }
+        }
+    }
+}
+
+// Claim otherwise empty panel space without turning it into a clickable/accessible element.
+private fun Modifier.blockPointerFallthrough() = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent() }
+}
+
+// Observe edge gestures from the parent rather than placing an invisible sibling above buttons.
+private suspend fun PointerInputScope.detectDrawerSwipe(open: Boolean, direction: Float, toggle: () -> Unit) {
+    val edge = 16.dp.toPx()
+    val threshold = (if (open) 64 else 48).dp.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val start = if (direction > 0f) down.position.x else size.width - down.position.x
+        if (!open && start > edge) return@awaitEachGesture
+        while (true) {
+            val pointer = awaitPointerEvent().changes.singleOrNull() ?: break
+            if (pointer.id != down.id || !pointer.pressed || pointer.isConsumed) break
+            val delta = pointer.position - down.position
+            val x = delta.x * direction * if (open) -1f else 1f
+            val y = kotlin.math.abs(delta.y)
+            if ((y > viewConfiguration.touchSlop && y > x) || x < -viewConfiguration.touchSlop) break
+            if (x > threshold && pointer.positionChange() != Offset.Zero) {
+                pointer.consume()
+                toggle()
+                break
             }
         }
     }
