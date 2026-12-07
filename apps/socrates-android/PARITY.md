@@ -4,6 +4,13 @@
 
 本轮对照仓库 HEAD：`8c8e0059b9c18f721ae2cbacd6e68b00cb0166b9`；已执行 `git fetch origin --prune` 并快进到该提交，开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 抽屉/安全区、三轮 UI 审计与前端组件 token 对齐涉及的界面接线、相关测试与本说明，不改 Web/后端/Expo，不部署、不提交或推送；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
+## 原生品牌、图标和过渡（2026-12-07）
+
+- 启动图标沿用 Web `frontend/public/logo.png` 的金色三条与炭灰底；同一个前景向量用于自适应桌面图标、Android 13+ 主题图标遮罩及系统开屏。使用 AndroidX SplashScreen，正常启动等首帧、不等网络；启用系统动画时按 Web 的 150ms 快速动效淡出。
+- 通用控件符号来自 Web 同版 `@openai/apps-sdk-ui`，生成原生 VectorDrawable，SDK 路径、视口、填充规则保持不变，Compose 负责颜色、触控和无障碍。图标可用 `node apps/socrates-android/tools/sync-sdk-icons.mjs` 重建，`--check` 校验；生成流程只在开发/CI 读取 npm，运行时没有 React、WebView 或 CDN 依赖。品牌标志不使用 OpenAI 商标。
+- 抽屉保持单窗口，开合共用 220ms 入场/150ms 退场；二级页面、菜单、文件预览和编辑器使用短位移/淡入；入场贝塞尔沿用 Web 生成的 `(0.2, 0.8, 0.2, 1)`。开屏和独立淡入遵循 Android 动画开关，抽屉及交互动画由 Compose 遵循系统时长比例。页面窗口、输入焦点、IME 和数据生命周期不随装饰动效改变。
+- 没有把 Web React 组件移植进 Android；原生实现对齐可移植的图形和时序，全局深色仍需整套阅读/主题颜色迁移。
+
 ## 原生入口与核心流程对齐（2026-12-07）
 
 - 正常启动进入 Compose。只有显式请求且 APK 中有 Web 首页时，才使用混合 WebView。正常启动、已置顶到桌面的会话和浏览器登录返回不需要调试参数；Chromium 网页登录与原生凭据仍独立。

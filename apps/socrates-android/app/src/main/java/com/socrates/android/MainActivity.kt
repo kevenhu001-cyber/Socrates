@@ -1,11 +1,13 @@
 package com.socrates.android
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -15,6 +17,7 @@ import com.socrates.android.ui.ChatViewModel
 import com.socrates.android.ui.HybridWorkspace
 import com.socrates.android.ui.SocratesApp
 import com.socrates.android.ui.SocratesTheme
+import com.socrates.android.ui.SocratesMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,7 +27,18 @@ class MainActivity : ComponentActivity() {
     private var nativeWorkspace = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            // The first ready frame is the only gate; never wait for login, network or a timer.
+            splash.setOnExitAnimationListener { screen ->
+                screen.view.animate().alpha(0f)
+                    .setDuration(SocratesMotion.FastMillis.toLong())
+                    .setInterpolator(SocratesMotion.platformEaseOut())
+                    .withEndAction { screen.remove() }
+                    .start()
+            }
+        }
         nativeWorkspace = chooseWorkspace(
             intent,
             savedInstanceState?.takeIf { it.containsKey(STATE_NATIVE_WORKSPACE) }

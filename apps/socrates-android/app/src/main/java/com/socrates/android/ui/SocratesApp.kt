@@ -274,7 +274,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }
                 }, onMenu = { focus.clearFocus(); keyboard?.hide(); scope.launch { drawer.open() } }, onMode = { work = it; focus.clearFocus(); keyboard?.hide() }, onNew = { vm.newChat(); work = false })
-                if (work) WorkSpace(onOpenChat = { work = false }, onAttach = { work = false; attach() }, onSettings = { settings = true }, onFeature = { title -> openResource(title, "", "") })
+                if (work) NativeSurfaceEntrance(Modifier.weight(1f).fillMaxWidth()) {
+                    WorkSpace(onOpenChat = { work = false }, onAttach = { work = false; attach() }, onSettings = { settings = true }, onFeature = { title -> openResource(title, "", "") })
+                }
                 else {
                     Transcript(ui, Modifier.weight(1f), jumpId, speech, followRequest) { action, message ->
                         when (action) {
@@ -459,7 +461,7 @@ internal fun ChatHeader(work: Boolean, recording: Boolean, hasMessages: Boolean,
                     fun action(key: String) { menu = false; onConversationAction(key) }
                     SocratesMenuItem({ Text("分享会话链接") }, { action("link") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Share) })
                     if (session != null) {
-                        SocratesMenuItem({ Text(if (com.socrates.android.data.SessionActions.isPinned(session)) "取消置顶" else "置顶") }, { action("pin") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Pin) })
+                        SocratesMenuItem({ Text(if (com.socrates.android.data.SessionActions.isPinned(session)) "取消置顶" else "置顶") }, { action("pin") }, leadingIcon = { ReferenceIcon(if (com.socrates.android.data.SessionActions.isPinned(session)) ReferenceGlyph.PinFilled else ReferenceGlyph.Pin) })
                         SocratesMenuItem({ Text("添加到项目") }, { action("project") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Folder) })
                     }
                     SocratesMenuItem({ Text("插件") }, { action("plugins") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Plugin) })
@@ -553,14 +555,14 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             if (ui.messages.isNotEmpty()) item(key = 0) { Spacer(Modifier.fillMaxWidth().height(1.dp).testTag("chat-transcript-end")) }
         }
         // Paint only the viewport boundaries, leaving the list's text and touch targets intact.
-        AnimatedVisibility(list.canScrollBackward, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(list.canScrollBackward, Modifier.align(Alignment.TopCenter), enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)), exit = fadeOut(SocratesMotion.exit())) {
             Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(edgeColor, Color.Transparent))))
         }
-        AnimatedVisibility(list.canScrollBackward || list.canScrollForward, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(list.canScrollBackward || list.canScrollForward, Modifier.align(Alignment.BottomCenter), enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)), exit = fadeOut(SocratesMotion.exit())) {
             Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(Color.Transparent, edgeColor))))
         }
         if (ui.busy) SocratesSpinner(Modifier.align(Alignment.TopCenter).padding(12.dp).size(20.dp), strokeWidth = 2.dp)
-        AnimatedVisibility(list.canScrollForward && (follow != TranscriptFollow.Pinned || !ui.streaming) && ui.messages.isNotEmpty(), Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut()) {
+        AnimatedVisibility(list.canScrollForward && (follow != TranscriptFollow.Pinned || !ui.streaming) && ui.messages.isNotEmpty(), Modifier.align(Alignment.BottomCenter), enter = fadeIn(SocratesMotion.enter()) + slideInVertically(SocratesMotion.enter()) { it / 4 }, exit = fadeOut(SocratesMotion.exit())) {
             CircleAction("滚动到底部", {
                 scope.launch {
                     list.animateScrollToItem(ui.messages.size)
@@ -615,7 +617,11 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                 var menu by remember { mutableStateOf(false) }
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     SocratesIconButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }, modifier = Modifier.size(36.dp, 44.dp)) { ReferenceIcon(ReferenceGlyph.Copy, "复制回复", Modifier.size(19.dp), SocratesDesign.Muted) }
-                    listOf("up" to ReferenceGlyph.ThumbUp, "down" to ReferenceGlyph.ThumbDown).forEach { (value, glyph) ->
+                    listOf("up", "down").forEach { value ->
+                        val glyph = when (value) {
+                            "up" -> if (feedback == value) ReferenceGlyph.ThumbUpFilled else ReferenceGlyph.ThumbUp
+                            else -> if (feedback == value) ReferenceGlyph.ThumbDownFilled else ReferenceGlyph.ThumbDown
+                        }
                         SocratesIconButton(onClick = { val next = if (feedback == value) "none" else value; onAction(next, message) }, enabled = actionsEnabled, modifier = Modifier.size(36.dp, 44.dp)) { ReferenceIcon(glyph, if (value == "up") "有帮助" else "没有帮助", Modifier.size(19.dp), if (feedback == value) Ink else SocratesDesign.Muted) }
                     }
                     SocratesIconButton(onClick = { speech.toggle(message.id, message.content) }, modifier = Modifier.size(36.dp, 44.dp)) { ReferenceIcon(ReferenceGlyph.Speaker, if (speech.playingId == message.id) "停止朗读" else "朗读回复", Modifier.size(19.dp), if (speech.playingId == message.id) Ink else SocratesDesign.Muted) }
@@ -668,10 +674,10 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             val editor = measurable.measure(constraints)
             layout(editor.width, if (recording) 0 else editor.height) { editor.placeRelative(0, 0) }
         }.clip(shape).background(SocratesDesign.ComposerSurface).border(1.dp, SocratesDesign.ComposerBorder, shape)
-            .animateContentSize(tween(160, easing = FastOutSlowInEasing))
+            .animateContentSize(SocratesMotion.enter())
             .padding(horizontal = 8.dp, vertical = 2.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                AnimatedVisibility(!expanded) {
+                AnimatedVisibility(!expanded, enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)), exit = ExitTransition.None) {
                     SocratesIconButton(onClick = onAttach, enabled = !recording && !ui.busy && !ui.streaming, modifier = Modifier.size(44.dp)) { ReferenceIcon(ReferenceGlyph.Plus, "添加附件", Modifier.size(26.dp), tint = Ink) }
                 }
                 DraftField(draft, { if (!recording) onDraftChange(it) }, { focused = it }, if (ui.messages.isEmpty()) "询问 Socrates" else "回复 Socrates",
@@ -680,7 +686,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                         .heightIn(min = 24.dp, max = 150.dp))
                 if (!expanded) ComposerActions(draft, ui, onRecord, onStop) { if (onSend(draft)) onDraftChange("") }
             }
-            AnimatedVisibility(expanded) {
+            AnimatedVisibility(expanded, enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)), exit = ExitTransition.None) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SocratesIconButton(onClick = onAttach, enabled = !recording && !ui.busy && !ui.streaming) { ReferenceIcon(ReferenceGlyph.Plus, "添加附件", Modifier.size(27.dp), tint = Ink) }
                     Spacer(Modifier.weight(1f))
@@ -750,7 +756,7 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
         ComposerAction.Busy -> ({})
     }, accent = true, enabled = action != ComposerAction.Busy) {
         when (action) {
-            ComposerAction.Stop -> Box(Modifier.size(12.dp).background(SocratesDesign.OnAccent, RoundedCornerShape(3.dp)))
+            ComposerAction.Stop -> ReferenceIcon(ReferenceGlyph.Stop, modifier = Modifier.size(20.dp), tint = SocratesDesign.OnAccent)
             ComposerAction.Send -> ReferenceIcon(ReferenceGlyph.ArrowUp, null, Modifier.size(20.dp), tint = SocratesDesign.OnAccent)
             ComposerAction.Record -> ReferenceIcon(ReferenceGlyph.Mic, null, Modifier.size(20.dp), tint = SocratesDesign.OnAccent)
             ComposerAction.Busy -> SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.OnAccent, strokeWidth = 2.dp)

@@ -193,7 +193,7 @@ private fun SidebarSession(session: ChatSession, selected: Boolean, showPreview:
             verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (SessionActions.isPinned(session)) {
-                    ReferenceIcon(ReferenceGlyph.Pin, "已置顶", Modifier.size(14.dp), SocratesDesign.Muted)
+                    ReferenceIcon(ReferenceGlyph.PinFilled, "已置顶", Modifier.size(14.dp), SocratesDesign.Muted)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,

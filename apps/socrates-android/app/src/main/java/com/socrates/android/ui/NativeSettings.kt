@@ -113,31 +113,33 @@ internal fun NativeSettingsDialog(
         val focus = LocalFocusManager.current
         Box(Modifier.fillMaxSize().background(paint.page).windowInsetsPadding(AppSafeInsets).imePadding(),
             contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxSize()
-                .semantics { paneTitle = if (general) "常规" else "设置" }
-                .testTag(if (general) "native-settings-general" else "native-settings-index")) {
-                SettingsHeader(if (general) "常规" else "设置", paint) { focus.clearFocus(); back() }
-                val details = generalSections(baseUrl) { focus.clearFocus(); onConnection() }
-                val index = indexSections(
-                    signedIn, accountName, onAccount, onProviders, onMemory, onVoice, onAuth,
-                    onGeneral = { focus.clearFocus(); general = true },
-                )
-                val visible = when {
-                    general -> details
-                    query.isBlank() -> index
-                    else -> (index + details).mapNotNull { section ->
-                        val matches = section.rows.filter {
-                            settingsQueryMatches(query, section.heading.orEmpty(), it.title, it.value.orEmpty(), it.keywords)
+            NativeSurfaceEntrance(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                Column(Modifier.fillMaxSize()
+                    .semantics { paneTitle = if (general) "常规" else "设置" }
+                    .testTag(if (general) "native-settings-general" else "native-settings-index")) {
+                    SettingsHeader(if (general) "常规" else "设置", paint) { focus.clearFocus(); back() }
+                    val details = generalSections(baseUrl) { focus.clearFocus(); onConnection() }
+                    val index = indexSections(
+                        signedIn, accountName, onAccount, onProviders, onMemory, onVoice, onAuth,
+                        onGeneral = { focus.clearFocus(); general = true },
+                    )
+                    val visible = when {
+                        general -> details
+                        query.isBlank() -> index
+                        else -> (index + details).mapNotNull { section ->
+                            val matches = section.rows.filter {
+                                settingsQueryMatches(query, section.heading.orEmpty(), it.title, it.value.orEmpty(), it.keywords)
+                            }
+                            if (matches.isEmpty()) null else section.copy(
+                                heading = if (section in details) "常规 · ${section.heading}" else section.heading,
+                                rows = matches, note = null,
+                            )
                         }
-                        if (matches.isEmpty()) null else section.copy(
-                            heading = if (section in details) "常规 · ${section.heading}" else section.heading,
-                            rows = matches, note = null,
-                        )
                     }
+                    // Keep the index scroll and search query when a user returns from General.
+                    SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
+                    if (!general) SettingsSearch(query, { query = it }, paint)
                 }
-                // Keep the index scroll and search query when a user returns from General.
-                SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
-                if (!general) SettingsSearch(query, { query = it }, paint)
             }
         }
     }

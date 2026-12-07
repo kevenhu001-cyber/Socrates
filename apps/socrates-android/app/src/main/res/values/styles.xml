@@ -1,10 +1,21 @@
 <resources>
     <style name="Theme.Socrates" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#3865EF</item>
+        <item name="android:colorAccent">@color/socrates_window_accent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#F7F7F7</item>
-        <item name="android:navigationBarColor">#F0F0F0</item>
-        <item name="android:windowBackground">#FCFCFC</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/socrates_window_surface</item>
+        <item name="android:navigationBarColor">@color/socrates_window_surface</item>
+        <item name="android:windowBackground">@color/socrates_window_surface</item>
+    </style>
+    <style name="Theme.Socrates.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">@color/socrates_window_surface</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_socrates_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/socrates_launcher_background</item>
+        <item name="postSplashScreenTheme">@style/Theme.Socrates</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/socrates_window_surface</item>
+        <item name="android:navigationBarColor">@color/socrates_window_surface</item>
     </style>
 </resources>

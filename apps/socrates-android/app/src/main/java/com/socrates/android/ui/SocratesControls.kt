@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
@@ -228,8 +229,10 @@ private object MenuPosition : PopupPositionProvider {
 fun SocratesMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(SocratesDesign.DialogRadius), containerColor: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
     if (expanded) Popup(popupPositionProvider = MenuPosition, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
-        Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp).shadow(18.dp, shape).clip(shape)
-            .background(containerColor).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), content = content)
+        NativeSurfaceEntrance(distance = 4.dp, duration = SocratesMotion.FastMillis) {
+            Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp).shadow(18.dp, shape).clip(shape)
+                .background(containerColor).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), content = content)
+        }
     }
 }
 
@@ -332,30 +335,40 @@ fun rememberSocratesDrawerState(): SocratesDrawerState = remember { SocratesDraw
 @Composable
 fun SocratesNavigationDrawer(drawerState: SocratesDrawerState, gesturesEnabled: Boolean = true,
     scrimColor: Color = Color.Black.copy(alpha = .48f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+    val motion = updateTransition(drawerState.isOpen, label = "sidebar")
+    val progress = motion.animateFloat(
+        transitionSpec = { if (targetState) SocratesMotion.enter() else SocratesMotion.exit() },
+        label = "sidebar progress",
+    ) { if (it) 1f else 0f }
+    val overlayVisible = motion.currentState || motion.targetState
     Box(Modifier.fillMaxSize()) {
-        // The drawer stays in the activity window. A Dialog window is inset by the status
-        // bar on some OEMs while still sizing itself to the full display, which shifted the
-        // whole sheet down and cut its footer off below the screen edge.
-        Box(Modifier.fillMaxSize().then(if (drawerState.isOpen) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
-        if (gesturesEnabled && !drawerState.isOpen) Box(Modifier.align(Alignment.CenterStart).width(16.dp).fillMaxHeight().pointerInput(drawerState) {
+        // Stay in the activity window so status/gesture insets and the scrim align.
+        Box(Modifier.fillMaxSize().then(if (overlayVisible) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
+        if (gesturesEnabled && !overlayVisible) Box(Modifier.align(Alignment.CenterStart).width(16.dp).fillMaxHeight().pointerInput(drawerState, direction) {
             var distance = 0f
             detectHorizontalDragGestures(onDragStart = { distance = 0f }, onHorizontalDrag = { change, amount ->
-                distance += amount
+                distance += amount * direction
                 if (distance > 48.dp.toPx()) { change.consume(); drawerState.open() }
             })
         })
-        if (drawerState.isOpen) {
+        if (overlayVisible) {
             BackHandler { drawerState.close() }
-            val gesture = if (!gesturesEnabled) Modifier else Modifier.pointerInput(drawerState) {
+            val gesture = if (!gesturesEnabled) Modifier else Modifier.pointerInput(drawerState, direction) {
                 var distance = 0f
                 detectHorizontalDragGestures(onDragStart = { distance = 0f }, onHorizontalDrag = { change, amount ->
-                    distance += amount
+                    distance += amount * direction
                     if (distance < -64.dp.toPx()) { change.consume(); drawerState.close() }
                 })
             }
             Box(Modifier.testTag("drawer-overlay").fillMaxSize().then(gesture)) {
-                Box(Modifier.testTag("drawer-scrim").matchParentSize().background(scrimColor).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = drawerState::close))
-                drawerContent()
+                Box(Modifier.testTag("drawer-scrim").matchParentSize()
+                    .graphicsLayer { alpha = progress.value }
+                    .background(scrimColor)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = drawerState::close))
+                Box(Modifier.align(Alignment.CenterStart).graphicsLayer {
+                    translationX = -direction * size.width * (1f - progress.value)
+                }) { drawerContent() }
             }
         }
     }

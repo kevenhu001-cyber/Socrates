@@ -25,6 +25,26 @@ import org.junit.Test
 class NavigationLayoutUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun animatedDrawerReleasesUnderlyingActionsOnlyAfterItCloses() {
+        lateinit var drawer: SocratesDrawerState
+        compose.setContent {
+            drawer = rememberSocratesDrawerState()
+            SocratesTheme {
+                SocratesNavigationDrawer(drawer, drawerContent = {
+                    SocratesDrawerSheet(Modifier.fillMaxWidth(.8f)) { Text("会话导航") }
+                }) {
+                    SocratesButton(onClick = drawer::open) { Text("打开对话导航") }
+                }
+            }
+        }
+        compose.onNodeWithText("打开对话导航").performClick()
+        compose.onNodeWithText("会话导航").assertIsDisplayed()
+        compose.onNodeWithText("打开对话导航").assertDoesNotExist()
+        compose.onNodeWithTag("drawer-scrim").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .9f, centerY)) }
+        compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
+        compose.onNodeWithText("打开对话导航").assertIsDisplayed().assertHasClickAction()
+    }
+
     @Test fun modesExposeSelectionAndDoNotRepeatTheSelectedAction() {
         var changes = 0
         compose.setContent {
@@ -179,7 +199,7 @@ class NavigationLayoutUiTest {
         val footer = compose.onNodeWithTag("drawer-footer").fetchSemanticsNode().boundsInRoot
         assertTrue("footer must stay inside the window", footer.bottom <= host.bottom + 1f)
         assertEquals(host.bottom, footer.bottom, 1f)
-        compose.onNodeWithTag("drawer-scrim").performClick()
+        compose.onNodeWithTag("drawer-scrim").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .9f, centerY)) }
         compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
         compose.onNodeWithTag("drawer-content").assertIsDisplayed()
     }

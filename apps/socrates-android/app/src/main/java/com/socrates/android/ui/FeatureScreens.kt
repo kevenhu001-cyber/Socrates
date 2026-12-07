@@ -101,7 +101,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
     LaunchedEffect(state.unauthorized) { if (state.unauthorized) { onAuthLost(); onDismiss() } }
     BackHandler(onBack = goBack)
     Dialog(onDismissRequest = goBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(SocratesDesign.Page)) {
+        NativeSurfaceEntrance(Modifier.fillMaxSize(), background = SocratesDesign.Page) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = SocratesDesign.HeaderHeight).padding(horizontal = SocratesDesign.PageGutter), verticalAlignment = Alignment.CenterVertically) {
                     SocratesIconButton(goBack, Modifier.background(Color.White, CircleShape), enabled = !busy) {

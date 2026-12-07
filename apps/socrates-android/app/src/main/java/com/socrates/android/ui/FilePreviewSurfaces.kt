@@ -1,7 +1,6 @@
 package com.socrates.android.ui
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -19,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -82,11 +80,5 @@ internal fun PreviewLoading(label: String) {
 
 @Composable
 internal fun PreviewEntrance(content: @Composable () -> Unit) {
-    val motion = ValueAnimator.areAnimatorsEnabled()
-    val fraction = remember(motion) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(motion) { if (motion) fraction.animateTo(1f, tween(160)) }
-    Box(Modifier.fillMaxWidth().graphicsLayer {
-        alpha = fraction.value
-        translationY = 5.dp.toPx() * (1f - fraction.value)
-    }) { content() }
+    NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 5.dp, duration = SocratesMotion.FastMillis, content = content)
 }
