@@ -1,9 +1,4 @@
-/**
- * Bounded live-output buffer tests (TS fallback path).
- *
- * The expected values here mirror the socrates-format LiveBuffer cargo
- * tests; the WASM-vs-fallback equality is asserted in wasmParity.test.mjs.
- */
+/** Contract tests for the live tool-output preview. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -86,29 +81,7 @@ test('defaults mirror Codex LiveCommandOutput (50 lines / 1 MiB)', () => {
   assert.equal(DEFAULT_MAX_BYTES, 1024 * 1024);
 });
 
-/* ---------------------------------------------------------------------------
- * Characterized: the byte cap applies to COMPLETED lines only.
- *
- * `pending` — the unterminated line still being assembled — is not capped, so
- * a tool that streams one long line without a newline grows it without bound.
- * That is a deliberate characterization, not an endorsement:
- *
- *   - measured 0.0020 ms/push for typical newline-terminated stdout
- *   - measured 3.07 ms/push and 13 MiB `pending` for 4 KiB chunks with no
- *     newline, because V8 flattens the cons-string on every indexed access
- *   - the 1 MiB byte cap therefore only bounds completed lines, never the
- *     partial one
- *
- * Capping it changes what the user sees for a long unterminated line (a
- * truncated tail instead of the whole thing) and must be done in BOTH
- * socrates-format/src/live_buffer.rs and the TS fallback, with
- * wasmParity.test.mjs updated — the two implementations currently agree on
- * the unbounded behavior. Do not change one side alone.
- *
- * These assertions pin the current contract so a change to either side is a
- * deliberate, reviewed act.
- * ------------------------------------------------------------------------ */
-
+// The byte limit applies to completed lines, not a partial line.
 test('the byte cap bounds completed lines, not the pending partial line', () => {
   const b = createLiveOutputBuffer(50, 1024);
   b.push('x'.repeat(512) + '\n'); // one completed line, within the cap
@@ -127,4 +100,13 @@ test('a long unterminated line is never truncated by the caps', () => {
   assert.equal(p.totalLines, 0);
   assert.equal(p.omittedLines, 0);
   assert.equal(p.omittedBytes, 0);
+});
+
+test('fragmented CRLF and non-ASCII lines produce the same bounded preview', () => {
+  const whole = createLiveOutputBuffer(1, 64);
+  whole.push('第一行\r\n第二行\n第三行\n尾部');
+  const fragmented = createLiveOutputBuffer(1, 64);
+  for (const chunk of ['第', '一行\r', '\n第二', '行\n第三行\n尾', '部']) fragmented.push(chunk);
+  assert.deepEqual(fragmented.preview(), whole.preview());
+  assert.equal(fragmented.preview().omittedBytes, 9);
 });

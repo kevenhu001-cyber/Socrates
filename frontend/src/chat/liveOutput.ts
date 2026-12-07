@@ -1,16 +1,4 @@
-/**
- * chat/liveOutput.ts — bounded live output for running tool streams.
- *
- * Each running tool's streamed chunks flow through a bounded buffer backed
- * by the Rust mechanism library (socrates-format::LiveBuffer, compiled to
- * WASM) when loaded: head + tail windows with byte/line caps, counting
- * everything dropped as omitted. The TS fallback below mirrors the Rust
- * semantics exactly so both paths render identically (verified in
- * test/wasmParity.test.mjs).
- */
-
-import { getSocratesWasm } from '../util/socratesWasm.ts';
-
+/** Bounded head/tail preview for completed tool-output lines. */
 export interface LivePreview {
   head: string[];
   tail: string[];
@@ -33,21 +21,16 @@ export interface LiveOutputBufferHandle {
 export const DEFAULT_MAX_LINES = 50;
 export const DEFAULT_MAX_BYTES = 1024 * 1024;
 
+const encoder = new TextEncoder();
+
 function byteLength(text: string): number {
-  try {
-    return new TextEncoder().encode(text).length;
-  } catch (_) {
-    return text.length;
-  }
+  return encoder.encode(text).length;
 }
 
-/**
- * TS fallback with the same semantics as socrates-format::LiveBuffer:
- * chunks split on '\n' (CRLF normalized), head fills first, then a rolling
- * tail ring; when the tail ring is full its oldest line is evicted to
- * omitted; lines that would exceed the byte cap are omitted wholesale.
- */
-function createTsLiveOutputBuffer(maxLines: number, maxBytes: number): LiveOutputBufferHandle {
+export function createLiveOutputBuffer(
+  maxLines: number = DEFAULT_MAX_LINES,
+  maxBytes: number = DEFAULT_MAX_BYTES,
+): LiveOutputBufferHandle {
   const head: string[] = [];
   const tail: string[] = [];
   let pending = '';
@@ -86,15 +69,19 @@ function createTsLiveOutputBuffer(maxLines: number, maxBytes: number): LiveOutpu
   return {
     push(chunk: string): void {
       totalBytes += byteLength(chunk);
-      pending += chunk;
-      let nl = pending.indexOf('\n');
-      while (nl !== -1) {
-        let line = pending.slice(0, nl);
+      // Pending cannot contain a newline. Search only the newly received
+      // chunk, so a long partial line does not get rescanned on every push.
+      let start = 0;
+      let newline = chunk.indexOf('\n');
+      while (newline !== -1) {
+        let line = pending + chunk.slice(start, newline);
         if (line.endsWith('\r')) line = line.slice(0, -1);
-        pending = pending.slice(nl + 1);
         completeLine(line);
-        nl = pending.indexOf('\n');
+        pending = '';
+        start = newline + 1;
+        newline = chunk.indexOf('\n', start);
       }
+      pending += chunk.slice(start);
     },
     preview(): LivePreview {
       return {
@@ -108,16 +95,6 @@ function createTsLiveOutputBuffer(maxLines: number, maxBytes: number): LiveOutpu
       };
     },
   };
-}
-
-/** Bounded buffer for one running tool's streamed output. */
-export function createLiveOutputBuffer(
-  maxLines: number = DEFAULT_MAX_LINES,
-  maxBytes: number = DEFAULT_MAX_BYTES,
-): LiveOutputBufferHandle {
-  const w = getSocratesWasm();
-  if (w) return new w.LiveOutputBuffer(maxLines, maxBytes);
-  return createTsLiveOutputBuffer(maxLines, maxBytes);
 }
 
 /**

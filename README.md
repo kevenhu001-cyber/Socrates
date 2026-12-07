@@ -133,7 +133,7 @@ Socrates uses SSE for streaming chat. The server prepares each turn, orchestrate
 | Data | PostgreSQL, Drizzle ORM, optional pgvector retrieval |
 | Android | Kotlin, Jetpack Compose |
 | Shared code | `@socrates/core`, `@socrates/contracts`, `@socrates/theme`, `@socrates/ui` |
-| Additional tooling | Rust crates, Playwright, GitHub Actions |
+| Additional tooling | Playwright, GitHub Actions |
 
 ### Repository guide
 
@@ -145,7 +145,6 @@ packages/                Shared contracts, core, theme, UI
 prompts/                 Teaching and learning modes
 site/                    Product website
 docs/                    Architecture, API, decisions, operations
-tools-rust/              Native and WASM helpers
 ```
 
 ## Working on the project

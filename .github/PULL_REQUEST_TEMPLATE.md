@@ -65,7 +65,7 @@ Conventions in this repo:
 - [ ] Focused Playwright spec: `npx playwright test --config=playwright.config.mjs e2e/<spec>.spec.mjs --workers=1` (spec name: _____)
 - [ ] `cd mobile && npm run typecheck`
 - [ ] `cd mobile && npm test`
-- [ ] `cargo test -p socrates-protocol` (only if `tools-rust/` was touched)
+- [ ] `node --experimental-strip-types --test packages/core/src/toolRunConformance.test.ts` (if tool-run phases changed)
 
 ## Hard constraints (any unchecked box blocks merge)
 

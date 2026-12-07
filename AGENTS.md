@@ -51,9 +51,10 @@ to verify a change.
   only shells, toolbars and tool rows are migrated.
 - `site/` is the static marketing and docs site on its own vhost (EN + `site/zh/`). It is not part of
   the SPA build and has its own tests (`npm run test:site`).
-- `tools-rust/` owns the Rust crates (`protocol`, `format`, `stream`, `fetch`, `wasm`). The WASM
-  output is consumed by the frontend through `npm run build:wasm`; TypeScript fallbacks must keep
-  working when no artifact is built.
+- Tool runs use one shared TypeScript lifecycle in `packages/core/src/toolRun.ts`.
+  The web client (including Hybrid WebView) consumes it directly. Run its fixture-based
+  conformance tests when changing the phase model; do not reintroduce alternate runtime engines.
+
 - `prompts/` owns server-injected prompt text (`teacher-mode.md`, `learning-modes.md`,
   `code-interpreter.md`, `beagle.md`, `research.md`). One file per feature, loaded through
   `server/src/lib/prompts.ts`; a prompt string inside a service or route module is a bug because it
@@ -221,7 +222,7 @@ and prints what it dropped, so a shrinking ratchet is an explicit act.
 **Formatting** is Prettier (`.prettierrc.json`, `.prettierignore`) and is part of `npm run lint` via
 `lint:format`; `npm run format` writes it. Generated artifacts (`*.generated.*`,
 `tokens.generated.css`, `fonts-cjk.css`, `server/src/generated`), HTML/CSP-bearing files, and
-non-code surfaces (`site/`, `docs/`, `apps/`, `tools-rust/`, Markdown) are excluded so a format pass
+non-code surfaces (`site/`, `docs/`, `apps/`, Markdown) are excluded so a format pass
 cannot invalidate a byte-identical generator or a CSP hash.
 
 ## Verification budget (hard ceiling)

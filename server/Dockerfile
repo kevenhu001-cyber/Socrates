@@ -9,7 +9,7 @@
 # the 2026-09-25 review called out:
 #
 #   * the production machine carries the whole build toolchain (devDependencies,
-#     TypeScript, and — for the frontend — Vite and a Rust target);
+#     TypeScript, and — for the frontend — Vite);
 #   * there is no immutable artifact, so "which commit is live" is only
 #     knowable from .deploy-state.json;
 #   * rollback depth is one (`dist.previous`), because nothing older is kept.
@@ -63,7 +63,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 FROM node:22-bookworm-slim AS runtime
 
 # tini reaps zombies and forwards signals: the server spawns worker processes
-# (pyodideWorker, contentExtractorWorker, the optional Rust fetch binary), and
+# (pyodideWorker and contentExtractorWorker), and
 # PID 1 in a container does not reap children by default.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini ca-certificates bubblewrap \

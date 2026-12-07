@@ -71,7 +71,6 @@ socr-shots-*/
 codegraph.db
 openai-codex-*.tgz
 codex/
-tools-rust/target/
 .vite/
 server.log.bak.*
 

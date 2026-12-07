@@ -133,7 +133,7 @@ Socrates 使用 SSE 实时传输对话。后端负责组装上下文、执行模
 | 数据 | PostgreSQL、Drizzle ORM、可选 pgvector 检索 |
 | Android | Kotlin、Jetpack Compose |
 | 共享模块 | `@socrates/core`、`@socrates/contracts`、`@socrates/theme`、`@socrates/ui` |
-| 辅助工程 | Rust crate、Playwright、GitHub Actions |
+| 辅助工程 | Playwright、GitHub Actions |
 
 ### 仓库结构
 
@@ -145,7 +145,6 @@ packages/                共享协议、核心逻辑、主题与 UI
 prompts/                 教学与学习模式
 site/                    产品官网
 docs/                    架构、API、决策与运维文档
-tools-rust/              原生与 WASM 辅助模块
 ```
 
 ## 开发与测试

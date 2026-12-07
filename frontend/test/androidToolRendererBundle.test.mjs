@@ -27,10 +27,6 @@ test('Android tool renderer bundles with frontend web resolution and leaves opti
     externals.includes('./visualizationWhiteboard.ts'),
     'gradle keeps the whiteboard module external',
   );
-  assert.ok(
-    externals.includes('../../wasm/socrates_wasm.js'),
-    'gradle intentionally uses the pure-TS WASM fallback on Android',
-  );
   assert.match(
     gradle,
     /environment\("NODE_PATH", repositoryRoot\.resolve\("frontend\/node_modules"\)/,
@@ -86,6 +82,11 @@ test('Android tool renderer bundles with frontend web resolution and leaves opti
 
     const metadata = JSON.parse(readFileSync(metafile, 'utf8'));
     const inputs = Object.keys(metadata.inputs);
+    assert.doesNotMatch(
+      readFileSync(outfile, 'utf8'),
+      /socrates_wasm|wasm-bindgen/,
+      'Android does not carry a dangling Rust module import',
+    );
     assert.deepEqual(
       inputs.filter((path) => /tldraw/.test(path)),
       [],

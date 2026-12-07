@@ -43,7 +43,6 @@ assert_case "shared package source expands to every consumer" "packages/core/src
 assert_case "contracts are consumed by both product lanes" "packages/contracts/src/index.ts" "$shared_source"
 assert_case "UI package only wakes Frontend and shared tests" "packages/ui/src/settings/index.tsx" "$frontend_shared"
 assert_case "theme package only wakes Frontend and shared tests" "packages/theme/src/ui.ts" "$frontend_shared"
-assert_case "Rust source wakes SPA WASM and shared protocol" "tools-rust/crates/protocol/src/lib.rs" "$frontend_shared"
 assert_case "coverage guard wakes both covered products" "scripts/coverage-ratchet.mjs" "$frontend_server"
 assert_case "main workflow change is self-tested without full rebuild" ".github/workflows/ci.yml" "$none"
 assert_case "multiple independent paths compose scopes" $'server/src/index.ts\nfrontend/src/main.tsx' "$frontend_server"
