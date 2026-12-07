@@ -315,6 +315,65 @@ test('streaming table keeps rows and DOM through completion', async ({ page }) =
   await expectNoGlobalError(page);
 });
 
+test('a live interactive result copies its visible text directly and can retry on denial', async ({
+  page,
+}) => {
+  await prepareChatWorkbench(page, { lang: 'en', viewport: { width: 390, height: 844 } });
+  await page.evaluate(async () => {
+    window.__resultClipboard = { allowed: false, values: [] };
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      configurable: true,
+      value: async (value) => {
+        if (!window.__resultClipboard.allowed) throw new DOMException('Denied', 'NotAllowedError');
+        window.__resultClipboard.values.push(value);
+      },
+    });
+    document.execCommand = () => false;
+    const turn = await window.addStreamingMessage({ userPrompt: 'Summarize the comparison' });
+    window.__copyResultTurn = turn;
+    const records = [
+      { id: 'comparison', type: 'panel', title: 'Compare study plans' },
+      { id: 'tip', type: 'text', parent: 'comparison', text: 'Try one shorter daily block.' },
+    ];
+    turn.append(
+      'The result:\n\n```socrates-ui\n' +
+        records.map((row) => JSON.stringify(row)).join('\n') +
+        '\n',
+    );
+  });
+  const result = page.locator('.intui[data-intui-streaming="true"]');
+  const actions = result.locator('.intui-surface-actions');
+  const copy = actions.getByRole('button', { name: 'Copy content', exact: true });
+  const status = actions.getByRole('status');
+  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(copy).toHaveCSS('width', '44px');
+  await expect(copy).toHaveCSS('height', '44px');
+  await expect(copy).toHaveAttribute('data-variant', 'ghost');
+  await expect(copy).not.toHaveAttribute('aria-haspopup', /.+/);
+
+  await copy.focus();
+  await copy.press('Enter');
+  await expect(status).toHaveText('Copy failed');
+  await expect(copy).toBeFocused();
+  await page.evaluate(() => {
+    window.__resultClipboard.allowed = true;
+  });
+  await copy.press('Space');
+  await expect(status).toHaveText('Copied');
+  await expect(copy).toBeFocused();
+  expect(await page.evaluate(() => window.__resultClipboard.values)).toEqual([
+    'Compare study plans\n\nTry one shorter daily block.',
+  ]);
+
+  await page.evaluate(() => {
+    window.__copyResultTurn.append('```\n\nDone.');
+    window.__copyResultTurn.finish();
+  });
+  await expect(page.locator('.intui[data-intui-streaming="false"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copy content', exact: true })).toBeFocused();
+  await expectNoGlobalError(page);
+});
+
 test('native formula choices stay readable when selected', async ({ page }) => {
   await prepareChatWorkbench(page, {
     lang: 'en',

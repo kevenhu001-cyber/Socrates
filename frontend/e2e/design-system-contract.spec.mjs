@@ -19,7 +19,7 @@ function metric(node) {
     corner: css.borderRadius,
     icon: icon && [parseFloat(icon.width), parseFloat(icon.height)],
     basePaint: css.backgroundColor,
-    platePaint: plate.backgroundColor,
+    platePaint: Number(plate.opacity) > 0 ? plate.backgroundColor : 'transparent',
     timing: plate.transitionDuration,
     easing: plate.transitionTimingFunction,
   };
@@ -88,10 +88,10 @@ for (const { width, mode, lang } of cases) {
     const size = width < 769 ? 44 : 36;
     const expected = {
       size: [size, size],
-      corner: '999px',
+      corner: '9999px',
       icon: [20, 20],
       basePaint: 'rgba(0, 0, 0, 0)',
-      platePaint: 'rgba(0, 0, 0, 0)',
+      platePaint: 'transparent',
       timing: '0.15s',
       easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
     };

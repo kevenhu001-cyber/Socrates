@@ -1,7 +1,7 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 import type { ExtensionDefinition } from '../types';
 
-const icon = interfaceIcon('document', 18);
+const icon = extensionIcon('document', 18);
 const STUDY_OUTLINE_PROMPT =
   'Create an exam-review outline for the material the user identifies in this chat or attaches. ' +
   'Match the language and course level. Organize it into core concepts, important formulas ' +

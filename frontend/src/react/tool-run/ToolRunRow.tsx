@@ -79,7 +79,7 @@ export const ToolRunRow = memo(function ToolRunRow({
         ) : null}
         {sites.length || !running || isConnectorActivity(call.name) ? (
           search && !sites.length ? (
-            <Icon name="chromeSearch" size={16} className="activity-step-glyph" />
+            <Icon name="search" size={16} className="activity-step-glyph" />
           ) : (
             <ToolActivityIcon name={call.name} sites={sites} />
           )

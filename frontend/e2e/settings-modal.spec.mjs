@@ -127,26 +127,101 @@ test('settings search placeholder stays legible on the filled phone field in bot
   }
 });
 
-test('tone radios have one tab stop and arrow keys change the selected voice', async ({ page }) => {
-  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  await page.locator('#settingsPage .settings-nav [data-section="personalization"]').click();
-  const tones = page.locator('#tonePresetOptions');
-  const selected = tones.locator('[role="radio"][tabindex="0"]');
-  await expect(selected).toHaveCount(1);
-  await selected.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(selected).toHaveAttribute('data-tone', 'friendly');
-  await expect(selected).toHaveAttribute('aria-checked', 'true');
-  await expect(selected).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(selected).toHaveAttribute('data-tone', 'candid');
-  await page.keyboard.press('ArrowRight');
-  await expect(selected).toHaveAttribute('data-tone', 'default');
-  await page.keyboard.press('Tab');
-  await expect(selected).not.toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(selected).toBeFocused();
-});
+for (const width of [390, 1440]) {
+  test('tone radios preserve keyboard and one write per choice at ' + width + 'px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() =>
+      window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
+    );
+    const settings = page.locator('#settingsPage');
+    const entry = settings.locator('.settings-nav [data-section="personalization"]');
+    await entry.click();
+
+    const tones = settings.getByRole('radiogroup', { name: 'Tone & voice' });
+    const radio = (id) => tones.locator('[data-tone="' + id + '"]').getByRole('radio');
+    const selected = tones.getByRole('radio', { checked: true });
+    const tabStop = tones.locator('[role="radio"][tabindex="0"]');
+    const pressed = [];
+    await page.exposeFunction('recordTestToneWrite', (tone) => pressed.push(tone));
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        write.call(this, key, value);
+        if (key === 'socrates-tone') void window.recordTestToneWrite(value);
+      };
+    });
+
+    await radio('default').focus();
+    for (const [key, tone] of [
+      ['ArrowDown', 'friendly'],
+      ['ArrowRight', 'efficient'],
+      ['ArrowUp', 'friendly'],
+      ['ArrowLeft', 'default'],
+      ['End', 'candid'],
+      ['Home', 'default'],
+    ]) {
+      // Exercise both a quick keypress and the SDK's normal key-held path.
+      if (key === 'ArrowRight') {
+        await page.keyboard.down(key);
+      } else {
+        await page.keyboard.press(key);
+      }
+      try {
+        await expect(radio(tone)).toHaveAttribute('aria-checked', 'true');
+        await expect(radio(tone)).toBeFocused();
+        await expect(tabStop).toHaveCount(1);
+      } finally {
+        if (key === 'ArrowRight') await page.keyboard.up(key);
+      }
+    }
+
+    // These are the initial-focus behavior and activation contracts; do not
+    // count duplicate writes for confirming the already-selected option.
+    await radio('professional').focus();
+    await page.keyboard.press('Enter');
+    await expect(radio('professional')).toHaveAttribute('aria-checked', 'true');
+    await radio('friendly').focus();
+    await page.keyboard.press('Space');
+    await expect(radio('friendly')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(selected).not.toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(selected).toBeFocused();
+
+    // The empty far side of the label is clickable, not only the indicator.
+    const candidRow = tones.locator('[data-tone="candid"] label');
+    const rect = await candidRow.boundingBox();
+    expect(rect?.height).toBeGreaterThanOrEqual(44);
+    await candidRow.click({ position: { x: rect.width - 8, y: Math.floor(rect.height / 2) } });
+    await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
+    await expect(radio('candid')).toBeFocused();
+    await expect.poll(() => pressed).toEqual([
+      'friendly',
+      'efficient',
+      'friendly',
+      'default',
+      'candid',
+      'default',
+      'professional',
+      'friendly',
+      'candid',
+    ]);
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('socrates-tone')))
+      .toBe('candid');
+
+    if (width === 390) {
+      await settings.locator('#settingsMobileBack').click();
+      await expect(entry).toBeFocused();
+      await entry.press('Enter');
+      await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
+    }
+  });
+}
 
 test('mobile settings search opens a matching preset without creating it and restores the result', async ({
   page,
@@ -212,11 +287,11 @@ test('tone choices have separate readable labels and expose the selected state',
     expect(description).not.toBeNull();
     expect(description.y).toBeGreaterThanOrEqual(label.y + label.height);
   }
-  const friendly = overlay.locator('.tone-preset-btn[data-tone="friendly"]');
+  const tones = overlay.getByRole('radiogroup', { name: 'Tone & voice' });
+  const friendly = tones.getByRole('radio', { name: /^Friendly\b/ });
   await friendly.click();
   await expect(friendly).toHaveAttribute('aria-checked', 'true');
-  await expect(friendly.locator('svg')).toBeVisible();
-  await expect(overlay.locator('.tone-preset-btn[aria-checked="true"]')).toHaveCount(1);
+  await expect(tones.getByRole('radio', { checked: true })).toHaveCount(1);
 
   await page.setViewportSize({ width: 390, height: 768 });
   const bounds = await overlay.locator('#tonePresetOptions').evaluate((element) => ({
@@ -299,7 +374,7 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   await overlay.locator('.settings-nav [data-section="personalization"]').click();
   const toneOptions = overlay.locator('#tonePresetOptions');
   await expect(toneOptions.locator('.tone-preset-btn')).toHaveCount(5);
-  const friendlyTone = toneOptions.locator('.tone-preset-btn[data-tone="friendly"]');
+  const friendlyTone = toneOptions.getByRole('radio', { name: /^Friendly\b/ });
   await friendlyTone.click();
   await expect(friendlyTone).toHaveAttribute('aria-checked', 'true');
   await expect
@@ -583,7 +658,9 @@ test('display settings persist text size, content width, grid, and background co
       radius: parseFloat(getComputedStyle(element).borderTopLeftRadius),
       height: element.getBoundingClientRect().height,
     }));
-    expect(Math.abs(geometry.radius - 8)).toBeLessThanOrEqual(1);
+    await expect(tabs).toHaveAttribute('data-pill', '');
+    expect(geometry.height).toBeGreaterThan(0);
+    expect(geometry.radius).toBeGreaterThanOrEqual(geometry.height / 2);
     await selected.click();
     await expect(selected).toHaveCount(1);
   }

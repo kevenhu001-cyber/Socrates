@@ -1,6 +1,6 @@
 import { shellHost } from '../../ui/shellHosts.ts';
 import { Fragment, useEffect } from 'react';
-import { Button } from '../ui/v3/button';
+import { PageIconButton } from '../ui/page/PageIconAction';
 import { Icon } from '../icons/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
 import type { Root } from 'react-dom/client';
@@ -83,10 +83,8 @@ export function SidebarNav() {
     return (
       <div className="sidebar-project-nav" key={button.key}>
         {navigation}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="btn-icon utility sidebar-project-create"
+        <PageIconButton
+          className="sidebar-project-create"
           data-i18n-aria="projects.create"
           data-i18n-title="projects.create"
           aria-label={i18n('projects.create', 'Create project')}
@@ -106,7 +104,7 @@ export function SidebarNav() {
           }}
         >
           <Icon name="plus" />
-        </Button>
+        </PageIconButton>
       </div>
     );
   };

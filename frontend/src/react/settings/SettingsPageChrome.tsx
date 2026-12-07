@@ -12,14 +12,14 @@ import type { ProviderSearchResult, ProviderSearchTarget } from './settingsProvi
 import { Avatar } from '../ui/page/Avatar';
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
-  general: 'chromeSliders',
-  display: 'chromeDisplay',
-  notifications: 'chromeBell',
-  personalization: 'chromeSparkle',
-  models: 'chromeModel',
-  apps: 'chromeApps',
-  data: 'chromeData',
-  account: 'chromeUser',
+  general: 'sliders',
+  display: 'display',
+  notifications: 'bell',
+  personalization: 'personalization',
+  models: 'model',
+  apps: 'apps',
+  data: 'dataControls',
+  account: 'user',
 };
 
 function SettingsIdentity({
@@ -193,7 +193,7 @@ export function SettingsNavigation({
                     result.presetId ? (
                       <ProviderMark providerId={result.presetId} size={20} />
                     ) : (
-                      <Icon name="chromeModel" size={20} />
+                      <Icon name="model" size={20} />
                     )
                   }
                   onClick={(event) => onProviderResult(result.target, event.currentTarget)}

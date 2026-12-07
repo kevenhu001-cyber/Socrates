@@ -298,8 +298,9 @@ test('Failed upload shows a retry affordance that re-runs the job', async ({ pag
   const chip = page.locator('#composerAttachmentChips .attachment-chip');
   await expect(chip).toHaveCount(1);
   await expect(chip).toHaveClass(/error/);
-  const retryBtn = page.locator('#composerAttachmentChips .file-card-retry-btn');
+  const retryBtn = chip.getByRole('button', { name: /Retry upload/ });
   await expect(retryBtn).toHaveCount(1);
+  await expect(chip.locator('.file-card-icon svg[aria-hidden="true"]')).toBeVisible();
 
   /* Retry re-uploads the retained File — no re-pick needed — and the
      same chip resolves into a durable fileId. */

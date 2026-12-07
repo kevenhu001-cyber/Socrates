@@ -1,6 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { Download } from 'lucide-react';
-import { STROKE_ICONS } from '../../ui/icons/toolIcons.ts';
+import { Icon } from '../icons/Icon';
 import { openDetailSurface, closeDetailSurface } from '../detailSurface/controller.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 
@@ -59,7 +58,7 @@ export function openArtifactPreview(options?: {
             'aria-label': downloadLabel,
             title: downloadLabel,
           },
-          createElement(Download, { size: 18, 'aria-hidden': true }),
+          createElement(Icon, { name: 'download', size: 18 }),
         )
       : undefined;
   let content: ReactNode;
@@ -91,10 +90,7 @@ export function openArtifactPreview(options?: {
       createElement(
         'div',
         { className: 'artifact-preview-fallback' },
-        createElement('span', {
-          'aria-hidden': true,
-          dangerouslySetInnerHTML: { __html: STROKE_ICONS.read },
-        }),
+        createElement('span', { 'aria-hidden': true }, createElement(Icon, { name: 'read' })),
         createElement(
           'p',
           null,

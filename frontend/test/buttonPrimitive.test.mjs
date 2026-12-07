@@ -6,6 +6,7 @@ globalThis.React = React;
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { Button } from '../src/react/ui/Button.tsx';
+import { PageIconButton, PageIconLink } from '../src/react/ui/page/PageIconAction.tsx';
 import { Input } from '../src/react/ui/v3/input.tsx';
 import { Textarea } from '../src/react/ui/v3/textarea.tsx';
 import { UiButton, UiPressableCard } from '../../packages/ui/src/primitives/index.ts';
@@ -56,7 +57,7 @@ test('semantic button sizes map to the SDK 32/36/40/44px ladder', () => {
   ]) {
     const button = renderButton(Button, { variant: 'default', size }, 'Continue');
     assert.equal(button.getAttribute('data-size'), sdkSize);
-    assert.equal(button.hasAttribute('data-pill'), false);
+    assert.equal(button.hasAttribute('data-pill'), true);
   }
 });
 
@@ -89,4 +90,24 @@ test('shared cards and buttons cannot be activated when accessibility state disa
     assert.equal(button.disabled, true);
     assert.equal(button.getAttribute('aria-disabled'), 'true');
   }
+});
+
+test('page actions use an official uniform ghost and downloads stay native links', () => {
+  const label = 'Download original';
+  const button = renderButton(PageIconButton, {
+    'aria-label': label, selected: true, disabled: true,
+  });
+  assert.equal(button.dataset.variant, 'ghost');
+  assert.ok(button.hasAttribute('data-uniform') && button.hasAttribute('data-pill'));
+  assert.ok(button.hasAttribute('data-selected') && button.disabled);
+  const href = 'https://example.test/original.pdf';
+  const markup = renderToStaticMarkup(
+    React.createElement(PageIconLink, { href, download: 'lesson.pdf', 'aria-label': label }),
+  );
+  const anchor = new JSDOM(markup).window.document.querySelector('a');
+  assert.equal(anchor.getAttribute('href'), href);
+  assert.equal(anchor.getAttribute('download'), 'lesson.pdf');
+  assert.equal(anchor.getAttribute('aria-label'), label);
+  assert.ok(anchor.hasAttribute('data-pill'));
+  assert.equal(anchor.hasAttribute('target'), false);
 });

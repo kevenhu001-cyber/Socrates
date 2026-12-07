@@ -1,3 +1,4 @@
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { PageEmptyState } from './PageEmptyState';
 import { Button } from '../v3/button';
 
@@ -29,12 +30,8 @@ export function PageErrorState({
 
   if (compact) {
     return (
-      <div className="ui-page-error-compact" data-page-error="refresh">
-        <div role="alert" className="ui-page-error-copy">
-          <p className="ui-page-error-title">{title}</p>
-          {description ? <p className="ui-page-error-description">{description}</p> : null}
-        </div>
-        {action}
+      <div data-page-error="refresh" role="alert">
+        <Alert color="warning" variant="soft" title={title} description={description} actions={action} />
       </div>
     );
   }

@@ -29,7 +29,6 @@ export function QuietSegmented<T extends string>({
       data-slot="toggle-group"
       value={value}
       size="sm"
-      pill={false}
       aria-label={ariaLabel}
       onChange={(next) => {
         if (next) onChange(next as T);

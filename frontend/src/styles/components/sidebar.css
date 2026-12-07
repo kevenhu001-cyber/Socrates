@@ -104,17 +104,6 @@
 .sidebar-more-item:hover svg {
   color: var(--ui-text-secondary);
 }
-.sidebar-more-item-danger {
-  color: var(--ui-text-secondary);
-}
-.sidebar-more-item-danger:hover {
-  background: var(--ui-bg-danger-subtle);
-  color: var(--ui-danger);
-}
-.sidebar-more-item-danger:hover svg {
-  color: var(--ui-danger);
-}
-
 .sidebar-backdrop {
   display: none;
   position: fixed;

@@ -424,7 +424,6 @@
       .code-block-copy,
       .tool-run-trigger,
       .rn-turn-activity-toggle,
-      .intui-surface-more,
       .intui-panel-more,
       [data-slot]
     ):not(:where(.intui *, .intui-openui *, .visualization-card *, .viz *, .code-block-actions *)) {
@@ -452,7 +451,6 @@
       .code-block-copy,
       .tool-run-trigger,
       .rn-turn-activity-toggle,
-      .intui-surface-more,
       .intui-panel-more,
       [data-slot]
     ):not(
@@ -467,7 +465,6 @@
       .code-block-copy,
       .tool-run-trigger,
       .rn-turn-activity-toggle,
-      .intui-surface-more,
       .intui-panel-more,
       [data-slot]
     ):not(
@@ -482,7 +479,6 @@
       .code-block-copy,
       .tool-run-trigger,
       .rn-turn-activity-toggle,
-      .intui-surface-more,
       .intui-panel-more,
       [data-slot]
     ):not(

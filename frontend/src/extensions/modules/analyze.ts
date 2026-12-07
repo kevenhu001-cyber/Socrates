@@ -1,9 +1,9 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/analyze.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const ANALYZE_ICON = interfaceIcon('analyze', 18);
+export const ANALYZE_ICON = extensionIcon('analyze', 18);
 
 export const DATA_ANALYSIS_SYSTEM_PROMPT =
   'You are in data-analysis mode. Treat attached files and pasted data as the working dataset.\n\n' +

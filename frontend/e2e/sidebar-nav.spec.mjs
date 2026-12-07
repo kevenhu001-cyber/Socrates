@@ -185,7 +185,9 @@ test('Projects has one keyboard action and keeps creation in its directory', asy
   await page.keyboard.press('Enter');
 
   await expect(page.locator('.projects-directory')).toBeVisible();
-  const createProject = page.locator('.projects-directory .projects-create-button');
+  const createProject = page
+    .locator('.projects-directory')
+    .getByRole('button', { name: 'Create project', exact: true });
   await expect(createProject).toBeVisible();
   await page.screenshot({ path: 'test-results/visual-qa/projects-directory-entry.png' });
 
@@ -249,7 +251,9 @@ test('More keeps secondary settings and Skills reachable', async ({ page }) => {
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('#moreNavPopover')).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /Skills|技能/ })).toBeVisible();
+  const skills = page.getByRole('menuitem', { name: /Skills|技能/ });
+  await expect(skills).toBeVisible();
+  await expect(skills.locator(':scope > svg[aria-hidden="true"]')).toBeVisible();
   await page.getByRole('menuitem', { name: /Keyboard shortcuts|键盘快捷键/ }).click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#cheatsheetOverlay')).toBeVisible();
@@ -413,6 +417,20 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   await sites.click();
   await expect(page.locator('#sitesPanel')).toBeVisible();
   await page.screenshot({ path: 'test-results/socrates-reference-mobile-account-390x769.png' });
+});
+
+test('phone More opens the visible theme settings instead of the hidden footer panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.reload();
+  await waitForAppShell(page);
+  await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar?.classList.contains('collapsed'))
+      window.__socratesTestState.actions.toggleSidebar?.();
+  });
+  await page.locator('#navMore').click();
+  await page.getByRole('menuitem', { name: /Display & theme|显示与主题/ }).click();
+  await expect(page.locator('#settingsPage .settings-general #settings-appearance')).toBeVisible();
 });
 
 test('More identifies the current secondary destination without hiding direct navigation', async ({

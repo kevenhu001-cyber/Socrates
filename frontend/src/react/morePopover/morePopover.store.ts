@@ -1,7 +1,9 @@
 import { getLegacyActions } from '../legacy/gateway.ts';
 import type { MorePopoverAction } from './types';
+import { openSettings } from '../settings/settings.service';
+import { shellHost } from '../../ui/shellHosts';
 
-export function useMorePopoverDispatch(): { pick: (action: MorePopoverAction) => void } {
+export function useMorePopoverDispatch(mobile: boolean): { pick: (action: MorePopoverAction) => void } {
   const nav = getLegacyActions().navigation;
   return {
     pick: (action: MorePopoverAction) => {
@@ -35,7 +37,12 @@ export function useMorePopoverDispatch(): { pick: (action: MorePopoverAction) =>
           nav.openSettings();
           return;
         case 'display':
-          nav.toggleDisplayPrefs();
+          // The quick panel lives in the desktop footer, hidden on phones.
+          if (mobile) {
+            openSettings({ section: 'general', returnFocus: shellHost('navMore') });
+          } else {
+            nav.toggleDisplayPrefs();
+          }
           return;
         case 'shortcuts':
           nav.openCheatsheet();

@@ -40,7 +40,6 @@ function ProfilePage() {
         >
           <Button
             variant="ghost"
-            pill
             className="profile-settings-action"
             aria-label={label('账户设置', 'Account settings')}
             onClick={() => openSettings({ section: 'account' })}

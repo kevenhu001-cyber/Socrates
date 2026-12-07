@@ -1,4 +1,4 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/extensiveThinking.ts
 
 import type { ExtensionDefinition } from '../types';
@@ -6,7 +6,7 @@ import { reportSwallow } from '../../util/reportSwallow.ts';
 import { setExtensiveThinkingOn } from '../../config/providers.ts';
 import { getActiveTemplate } from '../../chat/templateSystemPrompt.ts';
 
-export const EXTENSIVE_THINKING_ICON = interfaceIcon('thinking', 18);
+export const EXTENSIVE_THINKING_ICON = extensionIcon('thinking', 18);
 
 const STORAGE_KEY = 'socrates-extensive-thinking';
 

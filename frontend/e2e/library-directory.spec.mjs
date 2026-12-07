@@ -523,7 +523,7 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   ]) {
     await page.setViewportSize({ width, height: 844 });
     for (const control of await utility.all())
-      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '999px']);
+      expect(await control.evaluate(geometry)).toEqual([size, size, 20, 20, '9999px']);
   }
 
   // Re-enter at desktop width so menu behavior is independent of drawer/viewport changes.
@@ -537,12 +537,12 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
   await filter.press('ArrowDown');
   await expect(filter).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('menuitemradio', { name: 'Images', exact: true }).click();
-  await expect(filter).toHaveAttribute('data-active', 'true');
+  await expect(filter).toHaveAttribute('data-selected', '');
   await expect(filter).toBeFocused();
   await page.mouse.move(0, 0);
   await expect
-    .poll(() => filter.evaluate((node) => getComputedStyle(node, '::before').backgroundColor))
-    .not.toBe('rgba(0, 0, 0, 0)');
+    .poll(() => filter.evaluate((node) => parseFloat(getComputedStyle(node, '::before').opacity)))
+    .toBeGreaterThan(0);
 
   const file = row(page, 'grid_mapping.png').locator('.library-open-item');
   await file.click();
@@ -553,14 +553,14 @@ test('library utility buttons share geometry, active paint, and keyboard focus',
     36,
     20,
     20,
-    '999px',
+    '9999px',
   ]);
   expect(await preview.locator('.detail-download').evaluate(geometry)).toEqual([
     36,
     36,
     20,
     20,
-    '999px',
+    '9999px',
   ]);
   await expect(preview.locator('.detail-download')).toHaveAttribute('href', '/api/v2/files/f2/raw');
   await preview.locator('.detail-close').click();

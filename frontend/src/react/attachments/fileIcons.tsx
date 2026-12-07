@@ -8,49 +8,32 @@ import type { AttachmentEntry } from '../../attachments/attachmentsState';
    (optional id, ReadonlyArray rows) can drive it. */
 export type IconSource = Pick<AttachmentEntry, 'kind' | 'docKind' | 'mime' | 'name'>;
 
-const DOC_PATH = interfaceIconInnerHtml('document');
-const OFFICE_BADGE = (color: string, letter: string) =>
-  `<rect x="3" y="10" width="10" height="9" rx="2.5" fill="${color}" stroke="none"/>` +
-  `<text x="8" y="17" text-anchor="middle" font-size="7" font-weight="800" font-family="'Inter',sans-serif" fill="#ffffff" stroke="none">${letter}</text>`;
+// Office badge letters and media play affordance belong to Socrates; their
+// document shell uses the unmodified, filled SDK path (never stroked twice).
+const officeIcon = (color: string, letter: string) =>
+  `<svg viewBox="0 0 24 24" fill="${color}" stroke="none" aria-hidden="true" focusable="false">` +
+  interfaceIconInnerHtml('document') +
+  `<rect x="3" y="10" width="10" height="9" rx="2.5" fill="${color}"/>` +
+  `<text x="8" y="17" text-anchor="middle" font-size="7" font-weight="800" font-family="'Inter',sans-serif" fill="#fff">${letter}</text></svg>`;
 
-const WORD_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DOC_PATH}${OFFICE_BADGE('#2563eb', 'W')}</svg>`;
-const EXCEL_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DOC_PATH}${OFFICE_BADGE('#16a34a', 'X')}</svg>`;
-const POWERPOINT_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DOC_PATH}${OFFICE_BADGE('#ea580c', 'P')}</svg>`;
-const PDF_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DOC_PATH}${OFFICE_BADGE('#dc2626', 'P')}</svg>`;
-
-const TEXT_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  DOC_PATH +
-  '<line x1="8" y1="13" x2="16" y2="13"/>' +
-  '<line x1="8" y1="17" x2="13" y2="17"/>' +
-  '</svg>';
-
-const EPUB_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 0.5 8 2 2-1.5 5-2 8-2V4c-3 0-6 0.5-8 2z"/>' +
-  '<line x1="12" y1="6" x2="12" y2="20"/>' +
-  '</svg>';
+const WORD_ICON = officeIcon('#2563eb', 'W');
+const EXCEL_ICON = officeIcon('#16a34a', 'X');
+const POWERPOINT_ICON = officeIcon('#ea580c', 'P');
+const PDF_ICON = officeIcon('#dc2626', 'P');
 const RTF_ICON = WORD_ICON;
-
-const CODE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  DOC_PATH +
-  '<polyline points="8 13 6 15 8 17" stroke-width="1.8"/>' +
-  '<polyline points="12 13 14 15 12 17" stroke-width="1.8"/>' +
-  '</svg>';
-
+const TEXT_ICON = interfaceIcon('read');
 const IMAGE_ICON = interfaceIcon('image');
+const FILE_ICON = interfaceIcon('document');
 
-const FILE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  DOC_PATH +
-  '</svg>';
-
+function coloredIcon(role: 'library' | 'code', color: string) {
+  return `<svg viewBox="0 0 24 24" color="${color}" fill="currentColor" stroke="none" data-icon-source="openai-apps-sdk" aria-hidden="true" focusable="false">${interfaceIconInnerHtml(role)}</svg>`;
+}
+const EPUB_ICON = coloredIcon('library', '#8b5cf6');
+const CODE_ICON = coloredIcon('code', '#6366f1');
 const MEDIA_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  DOC_PATH +
-  '<polygon points="9 12 14 15 9 18 9 12" fill="#8b5cf6" stroke="none"/>' +
-  '</svg>';
+  '<svg viewBox="0 0 24 24" fill="#8b5cf6" stroke="none" aria-hidden="true" focusable="false">' +
+  interfaceIconInnerHtml('document') +
+  '<polygon points="9 12 14 15 9 18"/></svg>';
 
 /* File-extension → category lookup. Lower-cased, dotted forms only.
  * Order doesn't matter: the first matcher in FILE_ICON_PICKER that

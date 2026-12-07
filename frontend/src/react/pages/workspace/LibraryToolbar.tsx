@@ -106,7 +106,7 @@ function LibraryTypeFilter({
         <PageIconButton
           ref={filterRef}
           className="library-tool-btn"
-          data-active={typeFilter === 'all' ? undefined : 'true'}
+          selected={typeFilter !== 'all'}
           aria-label={triggerLabel}
           title={triggerLabel}
         >

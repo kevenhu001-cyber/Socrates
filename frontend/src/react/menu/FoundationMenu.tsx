@@ -174,10 +174,6 @@ export function FoundationMenuItem({
   );
 }
 
-export function FoundationMenuLink(props: ComponentProps<typeof Menu.LinkItem>) {
-  return <Menu.LinkItem data-slot="dropdown-menu-item" closeOnClick {...props} />;
-}
-
 export function FoundationMenuRadioGroup(props: ComponentProps<typeof Menu.RadioGroup>) {
   return <Menu.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
 }

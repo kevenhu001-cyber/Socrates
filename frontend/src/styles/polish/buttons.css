@@ -1,42 +1,6 @@
-/*
- * polish/buttons.css — single source of truth for the button utility classes.
- *
- * Replaces the eight-or-so scattered `.icon-btn` redefinitions (28 / 32 / 34 /
- * 36 / 40 / 44px, six different radii) with a small, orthogonal grammar:
- *   .btn          text-bearing button (use .btn-ghost / .btn-primary)
- *   .btn-icon     square-or-circle icon button
- *   .btn-{sm,md,touch} size ladder (32 / 40 / 44)
- *
- * Cascade position: this file lives near the end of polish/index.css. It also
- * imports the cross-surface motion policy here so the outer split-CSS manifest
- * stays byte-for-byte stable while motion still lands after the visual owners.
- * Mobile (≤768px) then bumps every `.btn` / `.btn-md` to 44 px touch height.
- *
- * Style language (docs/ref/chatgpt-parity.md):
- *   - text button: capsule (`--ui-button-radius`; every .btn is a pill now)
- *   - square icon: `--ui-radius-control`
- *   - circle icon: pill (`--ui-radius-pill`)
- *   - sidebar row: 12px (`--ui-radius-row`)
- *   - colour feedback: `--ui-duration-hover` (140 ms)
- *   - press feedback: paint only, owned by polish/press.css; no transform
- *
- * Composers stay out of this file: parity/composer-unified.css is the
- * single owner of `.composer-shell` and its controls, enforced by
- * scripts/check-composer-css.mjs.
- */
-
 @import './motion.css';
 
 /* ─────────── Base .btn ─────────── */
-
-/* Apps SDK buttons share the capsule (DESIGN.md §3.5: every button 999). The
-   SDK sets --button-radius per size through .Button:where([data-size]) rules
-   that read the input/select rungs in tokens.css; `button[data-slot='button']`
-   (0,1,1) outranks those (0,1,0) rules in any bundle order, while inputs and
-   selects keep --control-radius-*. */
-button[data-slot='button'] {
-  --button-radius: var(--ui-button-radius);
-}
 
 .btn {
   display: inline-flex;
@@ -93,37 +57,7 @@ button[data-slot='button'] {
   font-size: var(--ui-text-ui);
 }
 
-/* ─────────── Semantic variants ─────────── */
-.btn-primary {
-  background: var(--ui-ink);
-  color: var(--ui-on-ink);
-  border-color: transparent;
-  /* ChatGPT's filled button is flat: no bevel, no drop shadow. */
-  box-shadow: none;
-}
-
-.btn-primary:hover {
-  background: var(--ui-ink-hover);
-  box-shadow: none;
-  color: var(--ui-on-ink);
-}
-
-.btn-primary:active {
-  box-shadow: none;
-}
-
-.btn-secondary {
-  background: var(--ui-surface);
-  color: var(--ui-ink);
-  border-color: var(--ui-border-strong);
-  box-shadow: none;
-}
-
-.btn-secondary:hover {
-  background: var(--ui-fill-hover);
-  border-color: var(--ui-hairline-strong);
-}
-
+/* Native recovery must remain usable if the React/SDK chunk cannot load. */
 .btn-ghost {
   background: transparent;
   color: var(--ui-text-primary);
@@ -137,128 +71,18 @@ button[data-slot='button'] {
   color: var(--ui-text-primary);
 }
 
-/* ─────────── .btn-icon ─────────── */
-.btn-icon {
-  display: inline-grid;
-  place-items: center;
-  width: var(--ui-control-md);
-  height: var(--ui-control-md);
-  min-width: var(--ui-control-md);
-  min-height: var(--ui-control-md);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ui-radius-control);
-  background: transparent;
-  color: var(--ui-text-primary);
-  cursor: pointer;
-  user-select: none;
-  transition:
-    background-color var(--ui-duration-hover) var(--ui-ease-out),
-    color var(--ui-duration-hover) var(--ui-ease-out);
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-.btn-icon:hover {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
-}
-
-.btn-icon:disabled,
-.btn-icon[aria-disabled='true'] {
-  opacity: var(--ui-opacity-disabled, 0.45);
-  cursor: default;
-  pointer-events: none;
-}
-
-.btn-icon svg {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.btn-icon.circle {
-  border-radius: var(--ui-radius-pill);
-}
-.btn-icon.square {
-  border-radius: var(--ui-radius-control);
-}
-.btn-icon.accent {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
-}
-
-.btn-icon.sm {
-  width: var(--ui-control-sm);
-  height: var(--ui-control-sm);
-  min-width: var(--ui-control-sm);
-  min-height: var(--ui-control-sm);
-}
-.btn-icon.sm svg {
-  width: 16px;
-  height: 16px;
-}
-
-.btn-icon.touch {
-  width: var(--ui-hit-area);
-  height: var(--ui-hit-area);
-  min-width: var(--ui-hit-area);
-  min-height: var(--ui-hit-area);
-}
-.btn-icon.touch svg {
-  width: 22px;
-  height: 22px;
-}
-
-/* Compact visual plate on touch, with a full-size interactive circle. */
+/* The SDK paints the action, including its hover, expanded/selected plate and focus.
+   The product only sets responsive hit geometry; ButtonLink has no uniform prop. */
 .btn-icon.utility {
-  position: relative;
-  isolation: isolate;
   width: var(--ui-control-desktop);
   height: var(--ui-control-desktop);
   min-width: var(--ui-control-desktop);
   min-height: var(--ui-control-desktop);
   flex: 0 0 auto;
-  border-radius: var(--ui-radius-pill);
-}
-
-.btn-icon.utility:hover {
+  padding: 0;
+  border: 0;
   background: transparent;
-}
-
-.btn-icon.utility:focus-visible {
-  box-shadow: var(--ui-focus-shadow);
-}
-
-.btn-icon.utility::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: var(--utility-plate-inset, 0);
-  border-radius: inherit;
-  background-color: transparent;
-  pointer-events: none;
-  transition: background-color var(--ui-duration-hover) var(--ui-ease-out);
-}
-
-.btn-icon.utility:is([data-active='true'], [aria-expanded='true'])::before {
-  background-color: var(--ui-bg-selected);
-}
-
-@media (hover: hover) {
-  .btn-icon.utility:not(:disabled, [aria-disabled='true']):hover::before {
-    background-color: var(--ui-bg-hover);
-  }
-}
-
-.btn-icon.utility:not(:disabled, [aria-disabled='true']):active::before {
-  background-color: var(--ui-fill-pressed);
-}
-
-@media (forced-colors: active) {
-  .btn-icon.utility:is([data-active='true'], [aria-expanded='true'])::before {
-    border: 1px solid Highlight;
-  }
+  text-decoration: none;
 }
 
 @media (max-width: 768px) {
@@ -268,6 +92,10 @@ button[data-slot='button'] {
     height: var(--ui-control-touch);
     min-width: var(--ui-control-touch);
     min-height: var(--ui-control-touch);
+  }
+
+  .btn-icon.utility::before {
+    inset: var(--utility-plate-inset);
   }
 
   .btn {
@@ -283,7 +111,8 @@ button[data-slot='button'] {
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .btn-icon,
+  .btn-icon.utility,
+  .btn-icon.utility::after,
   .btn-icon.utility::before {
     transition: none;
   }

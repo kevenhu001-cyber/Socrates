@@ -1,9 +1,9 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/write.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const WRITE_EDIT_ICON = interfaceIcon('edit', 18);
+export const WRITE_EDIT_ICON = extensionIcon('edit', 18);
 
 export const WRITE_EDIT_SYSTEM_PROMPT =
   'You are an expert writing and editing assistant. Help the user compose, rewrite, or polish any text \u2014 essays, emails, posts, reports, documentation, scripts, or creative writing.\n\n' +

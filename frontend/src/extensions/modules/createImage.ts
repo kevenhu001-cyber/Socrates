@@ -1,7 +1,7 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 import type { ExtensionDefinition } from '../types';
 
-export const CREATE_IMAGE_ICON = interfaceIcon('image', 18);
+export const CREATE_IMAGE_ICON = extensionIcon('image', 18);
 
 export const CREATE_IMAGE_SYSTEM_PROMPT = [
   'You are in image creation mode. The user has just submitted an image brief.',

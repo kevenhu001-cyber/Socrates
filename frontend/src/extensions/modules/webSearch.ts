@@ -1,7 +1,7 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 import type { ExtensionDefinition } from '../types';
 
-export const WEB_SEARCH_ICON = interfaceIcon('webSearch', 18);
+export const WEB_SEARCH_ICON = extensionIcon('webSearch', 18);
 
 export const webSearchExtension: ExtensionDefinition = {
   key: 'webSearch',

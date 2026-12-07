@@ -1,3 +1,4 @@
+import { ExternalLink } from '@openai/apps-sdk-ui/components/Icon';
 import { appShellHost, shellHost } from '../../ui/shellHosts.ts';
 import { useEffect, useRef, useState } from 'react';
 import { createRootSlot } from '../lib/boot/ownedRoot';
@@ -64,20 +65,13 @@ function SourceCard({ item }: Readonly<{ item: SourcesPanelItem }>) {
             </span>
           ) : null}
         </span>
-        <svg
+        <ExternalLink
           className="source-card-arrow"
-          viewBox="0 0 16 16"
-          width="12"
-          height="12"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          width={12}
+          height={12}
           aria-hidden="true"
-        >
-          <path d="M6 3h7v7M13 3 5.5 10.5M12 9v4H3V4h4" />
-        </svg>
+          focusable="false"
+        />
       </a>
     </li>
   );

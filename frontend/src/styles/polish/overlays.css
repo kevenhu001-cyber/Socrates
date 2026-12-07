@@ -146,7 +146,7 @@
   color: var(--ui-text-secondary);
 }
 
-/* Display / reading preferences (font size + content width) */
+/* Sidebar quick appearance preferences. */
 .display-prefs-popover {
   position: fixed;
   min-width: 240px;
@@ -167,89 +167,20 @@
   gap: var(--ui-space-xs);
 }
 .display-prefs-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   font-size: calc(var(--ui-font-size-label) * var(--app-font-scale, 1));
   font-weight: var(--ui-font-weight-medium);
   color: var(--ui-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.display-prefs-label .value {
-  color: var(--ui-text-secondary);
-  font-weight: var(--ui-font-weight-semibold);
-  text-transform: none;
-  letter-spacing: 0;
-}
-/* Text-size & content-width segmented controls inside the display
-   prefs popover. Both have N buttons (font: 4, width: 4) and share
-   the same .display-prefs-segs chrome. The active segment is
-   highlighted by a single sliding ::before indicator; JS sets
-   --seg-x / --seg-w on the wrapper after measuring the .on button
-   so the indicator tracks layout changes (gap, padding) without
-   needing fragile calc()-based math here. */
-.display-prefs-segs {
-  position: relative;
-  display: flex;
-  gap: var(--ui-space-xxs);
-  background: var(--ui-bg-control);
-  /* ChatGPT segmented controls are capsules (DESIGN.md §4), like the
-     segment buttons that now share --button-radius. */
-  border-radius: var(--ui-radius-pill);
-  padding: var(--ui-space-xxs);
-  isolation: isolate;
-}
-.display-prefs-segs::before {
-  content: '';
-  position: absolute;
-  top: var(--ui-space-xxs);
-  bottom: var(--ui-space-xxs);
-  left: var(--seg-x, 0px);
-  width: var(--seg-w, 0px);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-segment-active);
-  box-shadow: var(--ui-elevation-ring);
-  transition:
-    left var(--ui-duration-slide) var(--ui-ease-in-out),
-    width var(--ui-duration-slide) var(--ui-ease-in-out),
-    background-color var(--ui-duration-slide) ease;
-  pointer-events: none;
-  z-index: -1;
-}
-.display-prefs-seg {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: var(--ui-space-xs) var(--ui-space-1-5);
-  border-radius: var(--ui-radius-xs);
-  border: 0;
-  background: transparent;
-  color: var(--ui-text-secondary);
-  font-size: calc(var(--ui-font-size-label) * var(--app-font-scale, 1));
-  cursor: pointer;
-  transition: color var(--ui-duration-hover) var(--ui-ease-out);
-  font-family: inherit;
-  white-space: nowrap;
-  text-align: center;
-  position: relative;
-  z-index: 1;
-}
-.display-prefs-seg:hover {
-  color: var(--ui-text-secondary);
-}
-
-.display-prefs-seg.on {
-  color: var(--ui-text-primary);
-}
-/* The theme selector has three options and uses a compact active fill;
-   React renders its checked state, so it does not need the measured
-   sliding indicator used by the font and width sliders. */
-.display-theme-segs::before {
-  display: none;
-}
-.display-theme-segs .display-prefs-seg.on {
-  background: var(--ui-bg-segment-active);
-  box-shadow: var(--ui-elevation-ring);
+/* Use the official segmented control's own rail, thumb and interactions.
+   Only map the surface to the same tonal tokens used in Display settings. */
+.display-prefs-control {
+  --segmented-control-background: var(--ui-segment-track);
+  --segmented-control-thumb-background: var(--ui-segment-thumb);
+  --segmented-control-thumb-shadow: var(--ui-segment-thumb-shadow);
+  --segmented-control-font-size: calc(var(--ui-font-size-label) * var(--app-font-scale, 1));
+  --segmented-control-font-weight: var(--ui-font-weight-regular);
 }
 
 .shared-banner.hidden {
@@ -595,21 +526,6 @@ body > span:has(> [data-radix-popper-content-wrapper]) {
 /* Shared menu row radius. The model picker owns its rows in components/menu.css. */
 .sidebar-more-popover .sidebar-more-item {
   border-radius: var(--ui-radius-row);
-}
-
-/* Display-prefs segmented control + toggles. */
-.display-prefs-popover .display-prefs-segs {
-  background: var(--ui-bg-segment);
-  border-radius: var(--ui-segment-radius);
-}
-.display-prefs-popover .display-prefs-seg {
-  border-radius: var(--ui-segment-radius);
-  color: var(--ui-text-secondary);
-}
-.display-prefs-popover .display-prefs-seg.active,
-.display-prefs-popover .display-prefs-seg[aria-checked='true'] {
-  background: var(--ui-bg-segment-active);
-  color: var(--ui-text-primary);
 }
 
 /* ── Backdrops: one flat dim ──

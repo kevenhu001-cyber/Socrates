@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoAndSettle } from './_lib.mjs';
+import { gotoAndSettle, setLang } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 test('display preferences keep one quick theme entry and defer the rest to Settings', async ({
@@ -52,4 +52,84 @@ test('display preferences keep one quick theme entry and defer the rest to Setti
   await expect(popover).toBeHidden();
   await expect(page.locator('#settingsPage')).toBeVisible();
   await expect(page.locator('#settingsPage')).toContainText('Display');
+});
+
+// The SDK thumb is the first child of its Radix group; compare the browser's
+// painted geometry so resize/keyboard state doesn't get out of sync with it.
+async function thumbEdgeDelta(group) {
+  return group.evaluate((node) => {
+    const active = node.querySelector('[role="radio"][aria-checked="true"]');
+    const thumb = node.firstElementChild;
+    if (!active || !thumb) return Infinity;
+    const selected = active.getBoundingClientRect();
+    const highlight = thumb.getBoundingClientRect();
+    return Math.max(
+      Math.abs(highlight.left - selected.left),
+      Math.abs(highlight.right - selected.right),
+    );
+  });
+}
+
+test('both quick display groups use one rounded, keyboard-operable SDK selection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-theme', 'system');
+    localStorage.setItem('socrates-theme-style', 'socrates');
+  });
+  await mockAuthedApp(page);
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+
+  const trigger = page.locator('#displayPrefsBtn');
+  await trigger.click();
+  const popover = page.locator('#displayPrefsPopover');
+  const theme = popover.getByRole('radiogroup', { name: 'Theme', exact: true });
+  const style = popover.getByRole('radiogroup', { name: 'Theme style', exact: true });
+  const groups = [
+    { group: theme, initial: 'System', next: 'Light', key: 'socrates-theme', saved: 'light' },
+    {
+      group: style,
+      initial: 'Modern',
+      next: 'Philosophy',
+      key: 'socrates-theme-style',
+      saved: 'philosophy',
+    },
+  ];
+  for (const { group, initial, next, key, saved } of groups) {
+    await expect(group).toHaveAttribute('data-pill', '');
+    await expect(group).toHaveAttribute('data-block', '');
+    const selected = group.getByRole('radio', { name: initial, exact: true });
+    const neighbor = group.getByRole('radio', { name: next, exact: true });
+    await expect(selected).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => thumbEdgeDelta(group)).toBeLessThanOrEqual(2);
+    await selected.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(neighbor).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(neighbor).toHaveAttribute('aria-checked', 'true');
+    await expect(selected).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(() => page.evaluate((name) => localStorage.getItem(name), key)).toBe(saved);
+    await expect.poll(() => thumbEdgeDelta(group)).toBeLessThanOrEqual(2);
+  }
+
+  const before = (await theme.boundingBox()).width;
+  await popover.evaluate((node) => node.style.setProperty('width', '270px'));
+  await expect.poll(async () => (await theme.boundingBox()).width).toBeGreaterThan(before);
+  for (const { group } of groups) {
+    await expect.poll(() => thumbEdgeDelta(group)).toBeLessThanOrEqual(2);
+  }
+
+  await setLang(page, 'zh');
+  const localized = popover.getByRole('radiogroup', { name: '主题风格', exact: true });
+  const selectedStyle = localized.getByRole('radio', { name: '古典哲学', exact: true });
+  await expect(selectedStyle).toHaveAttribute('aria-checked', 'true');
+  await expect(selectedStyle).toBeFocused();
+  await expect.poll(() => thumbEdgeDelta(localized)).toBeLessThanOrEqual(2);
+
+  await page.keyboard.press('Escape');
+  await expect(popover).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

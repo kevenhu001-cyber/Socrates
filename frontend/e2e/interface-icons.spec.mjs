@@ -2,17 +2,10 @@ import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
-const outlineNav = [
-  'navNew',
-  'navSearch',
-  'navLibrary',
-  'navProjects',
-  'navScheduled',
-  'navPlugins',
-  'navSites',
-];
+// Scheduled, Sites, and Plugins live under More, rather than taking phone rows.
+const phoneNav = ['navNew', 'navSearch', 'navLibrary', 'navProjects', 'navImages', 'navMore'];
 
-async function expectNavIconAlignment(page) {
+async function expectNavIconAlignment(page, size = 20) {
   const geometry = await page
     .locator('#sidebarNav [data-part="nav-glyph"] svg')
     .evaluateAll((icons) =>
@@ -32,12 +25,12 @@ async function expectNavIconAlignment(page) {
     );
   expect(geometry.length).toBeGreaterThanOrEqual(5);
   for (const { x, offsetY, width, height } of geometry) {
-    expect(width).toBe('20px');
-    expect(height).toBe('20px');
+    expect(width).toBe(`${size}px`);
+    expect(height).toBe(`${size}px`);
     expect(Math.abs(x - geometry[0].x)).toBeLessThan(0.5);
     expect(Math.abs(offsetY)).toBeLessThan(0.5);
   }
-  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 24 24');
+  await expect(page.locator('#navProjects svg')).toHaveAttribute('viewBox', '0 0 20 20');
 }
 
 async function expectCenteredIcon(icon, size) {
@@ -72,14 +65,9 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     /* RN 侧栏：每行的图标放在 data-part="nav-glyph" 槽里。 */
     const icon = page.locator(`#${id} [data-part="nav-glyph"] svg`);
     await expect(icon, id).toBeVisible();
-    if (outlineNav.includes(id)) {
-      await expect(icon, id).toHaveAttribute('stroke', 'currentColor');
-      await expect(icon, id).toHaveAttribute('stroke-width', '1.5');
-      await expect(icon, id).toHaveAttribute('fill', 'none');
-    } else {
-      await expect(icon, id).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
-      await expect(icon, id).toHaveAttribute('stroke', 'none');
-    }
+    await expect(icon, id).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+    await expect(icon, id).toHaveAttribute('fill', 'currentColor');
+    await expect(icon, id).toHaveAttribute('stroke', 'none');
     expect(
       await icon.locator('path, circle, rect, line, polyline, polygon').count(),
       id,
@@ -137,7 +125,7 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
     await page.locator('#sidebarOpenBtn').click();
     await expect(page.locator('#sidebar')).not.toHaveClass(/collapsed/);
-    /* 主题 ink 色：RN 图标的 stroke 读 var(--ui-ink)，随 [data-mode] 切换。 */
+    /* The filled geometry inherits the navigation ink in both themes. */
     const ink = await page.evaluate(() => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--ui-ink)';
@@ -150,12 +138,12 @@ for (const theme of ['light', 'dark']) {
     /* 浅色主题的 ink 接近黑，深色主题接近白：确认颜色确实跟着主题走。 */
     if (theme === 'light') expect(r + g + b).toBeLessThan(3 * 64);
     else expect(r + g + b).toBeGreaterThan(3 * 192);
-    for (const id of outlineNav) {
+    for (const id of phoneNav) {
       const glyph = page.locator(`#${id} [data-part="nav-glyph"] svg`);
-      await expect(glyph).toHaveAttribute('stroke', 'currentColor');
-      await expect(glyph).toHaveAttribute('stroke-width', '1.5');
+      await expect(glyph).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+      await expect(glyph).toHaveAttribute('stroke', 'none');
     }
-    await expectNavIconAlignment(page);
+    await expectNavIconAlignment(page, 22);
     await expectCenteredIcon(page.locator('#sidebarSearchBtn svg'), 20);
     await expectCenteredIcon(page.locator('#sidebarCloseBtn svg'), 20);
     const icons = await page
@@ -170,7 +158,6 @@ for (const theme of ['light', 'dark']) {
             return {
               official: svg.getAttribute('data-icon-source') === 'openai-apps-sdk',
               fill: style.fill,
-              stroke: style.strokeWidth,
               color: style.stroke,
               decorative: svg.getAttribute('aria-hidden'),
               focusable: svg.getAttribute('focusable'),
@@ -184,14 +171,9 @@ for (const theme of ['light', 'dark']) {
       );
     expect(icons.length).toBeGreaterThanOrEqual(5);
     for (const icon of icons) {
-      /* RN-7 图标统一 1.5px 线宽（UI_ICON_STROKE，non-scaling）。 */
-      if (icon.official) {
-        expect(icon.color).toBe('none');
-        expect(icon.fill).toBe(ink);
-      } else {
-        expect(icon.stroke).toBe('1.5px');
-        expect(icon.color).toBe(ink);
-      }
+      expect(icon.official).toBe(true);
+      expect(icon.color).toBe('none');
+      expect(icon.fill).toBe(ink);
       expect(icon.decorative).toBe('true');
       expect(icon.focusable).toBe('false');
       expect(icon.fits).toBe(true);
@@ -215,9 +197,18 @@ for (const theme of ['light', 'dark']) {
       );
       await expect(glyph).toBeVisible();
       await expect(glyph).toHaveAttribute('viewBox', '0 0 24 24');
-      await expect(glyph).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
-      await expect(glyph).toHaveAttribute('fill', 'currentColor');
-      await expect(glyph).toHaveCSS('stroke', 'none');
+      if (action === 'createImage') {
+        // This is Socrates' intentionally colored image-creation artwork.
+        await expect(glyph.locator('circle')).toHaveAttribute(
+          'fill',
+          /--ui-composer-tool-image-sun/,
+        );
+        await expect(glyph.locator('rect')).toHaveAttribute('fill', /--ui-composer-tool-image-sky/);
+      } else {
+        await expect(glyph).toHaveAttribute('data-icon-source', 'openai-apps-sdk');
+        await expect(glyph).toHaveAttribute('fill', 'currentColor');
+        await expect(glyph).toHaveCSS('stroke', 'none');
+      }
       await expect(glyph).toHaveAttribute('aria-hidden', 'true');
       await expect(glyph).toHaveAttribute('focusable', 'false');
       const fits = await glyph.evaluate((svg) => {
@@ -250,6 +241,8 @@ test('desktop workflows use the registered glyph renderer and an 18px footprint'
     'createSite',
     'exam',
     'skills',
+    'analyze',
+    'studyOutline',
   ]) {
     if (action === 'write') await page.locator('#composerToolsMenu .composer-tools-more').click();
     const svg = menu.locator(`[data-composer-action="${action}"] .composer-tools-icon > svg`);
@@ -258,10 +251,5 @@ test('desktop workflows use the registered glyph renderer and an 18px footprint'
     await expect(svg).toHaveAttribute('focusable', 'false');
     await expect(svg).toHaveCSS('width', '18px');
     await expect(svg).toHaveCSS('height', '18px');
-  }
-  for (const action of ['analyze', 'studyOutline']) {
-    const svg = menu.locator(`[data-composer-action="${action}"] .composer-tools-icon > svg`);
-    await expect(svg).toHaveAttribute('fill', 'none');
-    await expect(svg).toHaveAttribute('stroke', 'currentColor');
   }
 });

@@ -1,9 +1,9 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Check, Copy, Warning } from '@openai/apps-sdk-ui/components/Icon';
+import { useId, type ReactNode } from 'react';
 import { MathText } from '../rn/useInlineMath';
-import { Icon } from '../icons/Icon';
-import { DeferredMenu } from '../menu/DeferredMenu';
-import { Button as BaseButton } from '../ui/Button';
 import { copyText } from '../ui/clipboard';
+import { useCopyFeedback } from '../ui/useCopyFeedback';
 import { i18n } from '../../ui/legacyI18n.ts';
 
 export type IntelligentDisplayMode = 'inline' | 'compact' | 'carousel' | 'fullscreen' | 'pip';
@@ -24,19 +24,18 @@ export function IntelligentSurface({
   displayMode?: IntelligentDisplayMode;
 }) {
   const titleId = useId();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-
-  useEffect(() => {
-    setCopyState('idle');
-  }, [copyValue]);
-
-  const copy = async () => {
-    if (!copyValue) return;
-    const copied = await copyText(copyValue);
-    setCopyState(copied ? 'copied' : 'failed');
-    setMenuOpen(false);
-  };
+  const { state: copyState, copy } = useCopyFeedback(
+    async () => (copyValue ? copyText(copyValue) : false),
+    copyValue,
+  );
+  const copyLabel = i18n('intui.copy', 'Copy content');
+  const copyFeedback =
+    copyState === 'copied'
+      ? i18n('intui.copied', 'Copied')
+      : copyState === 'failed'
+        ? i18n('intui.copyFailed', 'Copy failed')
+        : '';
+  const CopyGlyph = copyState === 'copied' ? Check : copyState === 'failed' ? Warning : Copy;
 
   const showHeader = Boolean(title || description || copyValue);
   return (
@@ -70,37 +69,24 @@ export function IntelligentSurface({
           </div>
           {copyValue ? (
             <div className="intui-surface-actions">
-              <DeferredMenu
-                open={menuOpen}
-                onOpenChange={setMenuOpen}
-                className="intui-surface-menu"
-                label={i18n('intui.more', 'More actions')}
-                trigger={
-                  <BaseButton
-                    type="button"
-                    className="intui-surface-more"
-                    aria-label={i18n('intui.more', 'More actions')}
-                  >
-                    <Icon name="more" size={18} />
-                  </BaseButton>
-                }
+              <Button
+                type="button"
+                data-slot="button"
+                className="intui-surface-copy"
+                color={copyState === 'failed' ? 'danger' : 'secondary'}
+                variant="ghost"
+                size="md"
+                iconSize="sm"
+                pill
+                uniform
+                aria-label={copyLabel}
+                title={copyFeedback || copyLabel}
+                onClick={copy}
               >
-                {({ FoundationMenuItem }) => (
-                  <FoundationMenuItem onClick={() => void copy()}>
-                    {copyState === 'copied'
-                      ? i18n('intui.copied', 'Copied')
-                      : copyState === 'failed'
-                        ? i18n('intui.copyFailed', 'Copy failed')
-                        : i18n('intui.copy', 'Copy content')}
-                  </FoundationMenuItem>
-                )}
-              </DeferredMenu>
-              <span className="sr-only" role="status" aria-live="polite">
-                {copyState === 'copied'
-                  ? i18n('intui.copied', 'Copied')
-                  : copyState === 'failed'
-                    ? i18n('intui.copyFailed', 'Copy failed')
-                    : ''}
+                <CopyGlyph aria-hidden="true" focusable="false" />
+              </Button>
+              <span className="sr-only" role="status">
+                {copyFeedback}
               </span>
             </div>
           ) : null}

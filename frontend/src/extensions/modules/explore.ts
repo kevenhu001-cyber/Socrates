@@ -1,9 +1,9 @@
-import { interfaceIcon } from '../../ui/icons/interfaceIcons';
+import { extensionIcon } from '../../ui/icons/extensionIcons';
 // frontend/src/extensions/modules/explore.ts
 
 import type { ExtensionDefinition } from '../types';
 
-export const EXPLORE_ICON = interfaceIcon('compass', 18);
+export const EXPLORE_ICON = extensionIcon('compass', 18);
 
 export const EXPLORE_SYSTEM_PROMPT =
   'You are running the Explore workflow — a staged research system that turns an open question into a polished deliverable.\n\n' +

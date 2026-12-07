@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import postcss from 'postcss';
 import { PageTabs, PageViewToggle } from '../src/react/ui/page/PageTabs.tsx';
-import { INTERFACE_ICON_STROKE } from '../src/ui/icons/interfaceIcons.ts';
+import { interfaceIcon } from '../src/ui/icons/interfaceIcons.ts';
 
 globalThis.React = React;
 
@@ -46,14 +46,21 @@ test('grid and list toggles use named controls with shared decorative SVG glyphs
     ['网格', '列表'],
   );
   assert.equal(controls[0].dataset.state, 'on');
-  for (const control of controls) {
+  for (const [index, control] of controls.entries()) {
     const svg = control.querySelector('svg');
-    assert.equal(svg.getAttribute('stroke-width'), String(INTERFACE_ICON_STROKE));
+    const expected = JSDOM.fragment(interfaceIcon(index === 0 ? 'grid' : 'list')).querySelector(
+      'svg',
+    );
+    assert.equal(svg.getAttribute('stroke'), expected.getAttribute('stroke'));
+    assert.deepEqual(
+      [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d')),
+      [...expected.querySelectorAll('path')].map((path) => path.getAttribute('d')),
+    );
     assert.equal(svg.getAttribute('width'), '18');
     assert.equal(svg.getAttribute('aria-hidden'), 'true');
     assert.equal(svg.getAttribute('focusable'), 'false');
   }
-  assert.equal(controls[0].querySelectorAll('rect').length, 4);
+  assert.equal(controls[0].querySelector('svg').dataset.iconSource, 'openai-apps-sdk');
 });
 
 test('page-tab selection and desktop overrides cannot suppress the shared keyboard ring', async () => {

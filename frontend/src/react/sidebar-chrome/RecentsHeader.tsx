@@ -1,5 +1,5 @@
 import { Separator as ShadcnSeparator } from '../ui/Separator';
-import { Button } from '../ui/v3/button';
+import { PageIconButton } from '../ui/page/PageIconAction';
 import { Icon } from '../icons/Icon';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { getLegacyActions } from '../legacy/gateway';
@@ -36,15 +36,14 @@ export function RecentsHeader() {
           label={i18n('sidebar.organize', 'Organize chats')}
           spill
           trigger={
-            <Button
-              variant="ghost"
-              className="btn-icon utility recents-head-btn active:not-aria-[haspopup]:translate-y-0"
+            <PageIconButton
+              className="recents-head-btn"
               id="recentsMoreBtn"
               aria-label={i18n('sidebar.organize', 'Organize chats')}
               title={i18n('sidebar.organize', 'Organize chats')}
             >
               <Icon name={isMobile ? 'sliders' : 'more'} />
-            </Button>
+            </PageIconButton>
           }
         >
           {({ FoundationMenuItem, FoundationMenuRadioGroup, FoundationMenuRadioItem }) => (

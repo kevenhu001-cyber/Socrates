@@ -12,17 +12,17 @@ import { TOOL_BUTTON, ToolButton } from './ToolButton';
 import { Tooltip } from '../ui/Tooltip';
 import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 
-const ShareIcon: IconName = 'chromeShare';
-const ThumbsUpIcon: IconName = 'chromeThumbUp';
-const ThumbsDownIcon: IconName = 'chromeThumbDown';
+const ShareIcon: IconName = 'share';
+const ThumbsUpIcon: IconName = 'thumbsUp';
+const ThumbsDownIcon: IconName = 'thumbsDown';
 const BranchIcon: IconName = 'branch';
 const ReExplainIcon: IconName = 'bulb';
-const ReadAloudIcon: IconName = 'chromeSpeaker';
-const CopyIcon: IconName = 'chromeCopy';
-const CheckIcon: IconName = 'chromeCopyCheck';
-const EditIcon: IconName = 'chromeEdit';
-const TrashIcon: IconName = 'chromeTrash';
-const RegenerateIcon: IconName = 'chromeRegenerate';
+const ReadAloudIcon: IconName = 'speaker';
+const CopyIcon: IconName = 'copy';
+const CheckIcon: IconName = 'copyCheck';
+const EditIcon: IconName = 'edit';
+const TrashIcon: IconName = 'trash';
+const RegenerateIcon: IconName = 'regenerate';
 
 /* The toolbar glyph: the shared icon set, drawn the way the toolbar's own
  * sheet expects it (18px on the 24px grid, geometric edges). */
@@ -227,20 +227,20 @@ function MessageToolbarActions({
             label={i18n('message.share', 'Share conversation')}
             onClick={() => callbacks.onShare?.()}
           >
-            {toolbarIcon('chromeShare')}
+            {toolbarIcon('share')}
           </ToolButton>
           <ToolButton
             label={i18n('message.edit', 'Edit message')}
             onClick={() => callbacks.onEdit?.()}
           >
-            {toolbarIcon('chromeEdit')}
+            {toolbarIcon('edit')}
           </ToolButton>
           <ToolButton
             label={i18n('message.delete', 'Delete message')}
             onClick={() => callbacks.onDelete?.()}
             className="msg-toolbar-desktop-only"
           >
-            {toolbarIcon('chromeTrash')}
+            {toolbarIcon('trash')}
           </ToolButton>
         </>
       )}
@@ -250,7 +250,7 @@ function MessageToolbarActions({
             label={i18n('message.readAloud', 'Read aloud')}
             onClick={(event: React.MouseEvent<HTMLButtonElement>) => callbacks.onReadAloud?.(event)}
           >
-            {toolbarIcon('chromeSpeaker')}
+            {toolbarIcon('speaker')}
           </ToolButton>
           <span className="msg-toolbar-feedback">
             <ToolButton
@@ -265,14 +265,14 @@ function MessageToolbarActions({
               label={i18n('message.notHelpful', 'Not helpful')}
               onClick={() => callbacks.onThumbsDown?.()}
             >
-              {toolbarIcon('chromeThumbDown')}
+              {toolbarIcon('thumbsDown')}
             </ToolButton>
           </span>
           <ToolButton
             label={i18n('message.regenerate', 'Regenerate response')}
             onClick={() => callbacks.onRegenerate?.()}
           >
-            {toolbarIcon('chromeRegenerate')}
+            {toolbarIcon('regenerate')}
           </ToolButton>
           <MessageOverflow
             actions={secondaryActions.filter((action) => action.icon !== ReadAloudIcon)}
