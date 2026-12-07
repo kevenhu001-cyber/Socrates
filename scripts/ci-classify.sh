@@ -94,12 +94,6 @@ else
         shared=true
         ;;
 
-      # Rust protocol is tested directly and the SPA consumes the WASM build.
-      tools-rust/*)
-        frontend=true
-        shared=true
-        ;;
-
       # Shared root guards with known ownership.
       scripts/check-bundle-size.mjs|scripts/check-explicit-any.mjs|\
       scripts/gen-csp-hashes.mjs|scripts/check-doc-paths.mjs|\

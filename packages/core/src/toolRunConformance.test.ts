@@ -1,13 +1,5 @@
 /**
- * toolRunConformance — the TypeScript half of the twin-implementation test.
- *
- * The ToolRun phase state machine exists twice: here in TypeScript (used by
- * the web SPA's JS fallback and by mobile) and in Rust
- * (tools-rust/crates/socrates-protocol/src/phases.rs, compiled to the WASM
- * the SPA prefers when it loads). Both read
- * packages/contracts/toolRunConformance.fixture.json and assert against the
- * same `expected` values, so a change to one implementation fails the other's
- * test run instead of producing a client-dependent bug.
+ * Shared tool-run behavior against frozen protocol fixtures.
  *
  * Run with:  node --experimental-strip-types --test packages/core/src/toolRunConformance.test.ts
  * (also picked up by the `shared` CI job)
@@ -18,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { pureToolRunApi, TOOL_RUN_PHASES } from './toolRun.ts';
+import * as api from './toolRun.ts';
+import { TOOL_RUN_PHASES } from './toolRun.ts';
 
 interface Fixture {
   phases: Record<string, string>;
@@ -51,12 +44,8 @@ const FIXTURE_PATH =
       );
 const fixture: Fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'));
 
-const api = pureToolRunApi;
-
 describe('toolRun conformance: phase vocabulary', () => {
   test('TOOL_RUN_PHASES matches the fixture exactly', () => {
-    // Both implementations hard-code this list. If they drift, every other
-    // case below becomes untrustworthy, so check it first.
     assert.deepEqual(
       Object.fromEntries(Object.entries(TOOL_RUN_PHASES)),
       fixture.phases,

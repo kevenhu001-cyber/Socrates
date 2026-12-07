@@ -381,7 +381,7 @@ exports。`frontend/scripts/check-ui-entry.mjs` 在 lint 中禁止 SPA 引用根
 
 - `ci.yml` 的 Frontend lane 跑 lint、build、bundle 预算、`test:unit`、根 `npm run test:shared`
   与 `test:e2e:required`（smoke + regression + theme）；截图/视觉参考由 `test:e2e:visual`
-  单独跑，PR 上仅作提示。Shared lane 跑 Rust protocol 与 core 的 TS conformance。
+  单独跑，PR 上仅作提示。Shared lane 校验 core 的 TypeScript 工具状态协议与播放节奏。
 - 共享包测试：`packages/ui/src` 下 24 个 `*.test.ts`，由根 `scripts/run-shared-tests.mjs`
   逐文件起独立进程执行（resolver 从 `frontend/` 解析 react/zustand/marked）。
 - `native-android-build.yml` 手动触发，产出原生 Android 调试 APK 与测试报告，不在合并门禁里。
@@ -398,3 +398,7 @@ exports。`frontend/scripts/check-ui-entry.mjs` 在 lint 中禁止 SPA 引用根
 已建立基于统一原型的页面体系与覆盖层体系（详见 [页面 UI 体系收敛计划](../plans/2026-11-23-page-ui-system-convergence.md)）：
 - **页面框架（PageKit）**：`frontend/src/react/ui/page/` 包含 `PageFrame`、`PageHeader`、`PageToolbar`、`PageSearchField`、`PageTabs`、`PageEmptyState`、`SectionCard` 与 `ActionBar`。页面统一收敛为 **AppPage**（侧栏常驻、1040/1200 max-width、统一 24/36 600 标题）、**FocusedPage**（沉浸式专注、独占视口、清晰退出或返回）与 **Chat**。
 - **覆盖层（DialogFrame）**：`frontend/src/react/dialog/DialogFrame.tsx` 包装 `FoundationDialog`，标准化 sm/md/lg/xl/full 五档尺寸、24px 圆角、20/28 600 标题与右对齐 footer。覆盖层统一管理焦点与 Escape，并通过 `keepMounted` 与 `hidden` 属性保障屏幕阅读器与静态 shell 测试兼容。
+
+### 工具生命周期使用单一 TypeScript 实现
+
+Web（含 Android Hybrid WebView）从 `packages/core/src/toolRun.ts` 读取同一工具状态机，保留首个终态锁定、超时警告不结束运行，以及现有 SSE 和存储结构。工具流预览由 Web 端 TypeScript 缓存提供。生产抓取早已使用 `server/src/services/util/fetchBatch.ts`，移除未连接运行时的本地抓取 worker 不改动现有网络校验或抓取策略。原生 Android 的工具渲染器仍消费已保存的工具数据，不再声明不存在的外部模块。自有编译产物及构建桩均不再生成；PDF.js 与 Python 沙箱的第三方运行时不在此迁移范围内。

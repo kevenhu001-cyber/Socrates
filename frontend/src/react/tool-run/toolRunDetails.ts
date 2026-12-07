@@ -4,12 +4,7 @@ import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
 
 const DETAIL_HEAD_LINES = 5;
 const DETAIL_TAIL_LINES = 5;
-/**
- * Line-aware head/tail truncation. Mirrors the tool-call detail truncation
- * (TOOL_CALL_MAX_LINES) without the WASM hop: the mechanism library path is
- * exercised in test/wasmParity.test.mjs against the ui implementation, and
- * this keeps the model importable in plain Node.
- */
+/** Keep the beginning and end of long tool responses, counting omitted lines. */
 export function truncateLines(
   text: string,
   head: number = DETAIL_HEAD_LINES,

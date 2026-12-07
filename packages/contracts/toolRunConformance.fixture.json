@@ -1,26 +1,8 @@
 {
   "_comment": [
-    "Shared conformance fixture for the ToolRun phase state machine.",
-    "",
-    "The machine is implemented TWICE:",
-    "  packages/core/src/toolRun.ts              (TypeScript, used by mobile + web)",
-    "  tools-rust/crates/socrates-protocol/src/phases.rs  (Rust, compiled to WASM)",
-    "",
-    "Until 2026-09-25 nothing compared them. The Rust tests carried the comment",
-    "'Ported 1:1 from frontend/test/toolRunState.test.mjs', i.e. the only thing",
-    "keeping the two in agreement was a human copying cases between files. A",
-    "divergence would surface as the WASM path and the pure-JS fallback",
-    "disagreeing about whether a tool run had finished — and since WASM is used",
-    "when available and JS otherwise, that shows up as a bug that reproduces on",
-    "some clients and not others.",
-    "",
-    "Both sides read THIS file and assert against `expected`. Adding a case here",
-    "obliges both implementations; changing one implementation alone fails the",
-    "other's test run.",
-    "",
-    "Consumers:",
-    "  packages/core/src/toolRunConformance.test.ts",
-    "  tools-rust/crates/socrates-protocol/src/phases.rs  (mod conformance)"
+    "Conformance fixture for the shared TypeScript tool-run lifecycle.",
+    "Consumer: packages/core/src/toolRunConformance.test.ts.",
+    "These expected values preserve phase vocabulary, terminal-event stickiness, and summary counts."
   ],
 
   "phases": {

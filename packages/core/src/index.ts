@@ -16,8 +16,14 @@ import type { Attachment, JsonValue, Message, Session } from '@socrates/contract
 
 export type { ChatSseHandlers, ChatStreamError, Message, Session } from '@socrates/contracts';
 
-export { createToolRunApi, pureToolRunApi, TOOL_RUN_PHASES } from './toolRun.ts';
-export type { ToolRun, ToolRunApi, ToolRunSummary, ToolRunWasmBinding } from './toolRun.ts';
+export {
+  TOOL_RUN_PHASES,
+  isTerminalToolPhase,
+  phaseFromProgress,
+  transitionToolRun,
+  summarizeToolRuns,
+} from './toolRun.ts';
+export type { ToolRun, ToolRunSummary } from './toolRun.ts';
 
 export { createPlaybackClock, computeCps, DEFAULT_PLAYBACK_CONFIG } from './streamPlayer.ts';
 export type { PlaybackClock, PlaybackConfig, PlaybackState, TickResult } from './streamPlayer.ts';

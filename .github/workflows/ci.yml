@@ -160,30 +160,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Restore Rust WASM cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin/wasm-bindgen
-            ~/.cargo/bin/wasm-bindgen-test-runner
-            ~/.cargo/bin/wasm2es6js
-            tools-rust/target
-          key: ${{ runner.os }}-${{ runner.arch }}-rust-wasm-v1-${{ hashFiles('tools-rust/Cargo.lock') }}-wasm-bindgen-0.2.126
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-rust-wasm-v1-
-
       - run: npm ci --include=dev --prefer-offline --no-audit --no-fund
-
-      - name: Build Rust WASM support
-        run: |
-          rm -f ../tools-rust/.cargo/config.toml
-          rustup target add wasm32-unknown-unknown
-          if ! wasm-bindgen --version 2>/dev/null | grep -qx 'wasm-bindgen 0.2.126'; then
-            cargo install wasm-bindgen-cli --version 0.2.126 --locked
-          fi
-          npm run build:wasm
 
       - name: Lint
         run: npm run lint
@@ -331,30 +308,17 @@ jobs:
         run: node scripts/coverage-ratchet.mjs server
 
   shared:
-    name: Shared packages & Rust protocol
+    name: Shared packages & TypeScript protocol
     needs: changes
     if: needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Restore Rust protocol cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            tools-rust/target
-          key: ${{ runner.os }}-${{ runner.arch }}-rust-protocol-v1-${{ hashFiles('tools-rust/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-rust-protocol-v1-
-      - name: Rust protocol tests
-        run: rm -f .cargo/config.toml && cargo test -p socrates-protocol
-        working-directory: tools-rust
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - name: TypeScript twin conformance
+      - name: Tool-run protocol conformance
         run: node --experimental-strip-types --test packages/core/src/toolRunConformance.test.ts
       - name: Playback clock tests
         run: node --experimental-strip-types --test packages/core/src/streamPlayer.test.ts

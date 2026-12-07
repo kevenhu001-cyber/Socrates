@@ -33,7 +33,6 @@ mobile/dist
 mobile/dist-*
 mobile/android
 mobile/ios
-tools-rust/target
 
 # ── Test / tooling artifacts ──
 **/playwright-report

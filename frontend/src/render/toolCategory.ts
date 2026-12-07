@@ -5,12 +5,6 @@
  * and the runtime merge logic without importing a DOM-manipulating module.
  * This file must stay free of DOM access: it is imported by Node unit tests
  * directly.
- *
- * The classification is deliberately pure TS rather than WASM-backed: the
- * Rust library's `categorize_tool_js` is kept as the parity reference for the
- * branch below (asserted in test/wasmParity.test.mjs), and unlike
- * truncateDetailLines this runs on every merge comparison in the runtime, so
- * it stays a table lookup.
  */
 
 /* Tools whose result is a list of web sources — they get the source-card
