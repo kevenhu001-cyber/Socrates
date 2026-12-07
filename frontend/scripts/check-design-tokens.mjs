@@ -131,7 +131,8 @@ for (const abs of cssFiles) {
     const line = decl.source?.start?.line ?? 0;
     const text = `${decl.prop}: ${decl.value}${decl.important ? ' !important' : ''}`;
     if (decl.important) add('important', file, line, text);
-    if (prop.startsWith('--')) return; /* local custom properties are aliases; their literals are reviewed in place */
+    if (prop.startsWith('--'))
+      return; /* local custom properties are aliases; their literals are reviewed in place */
     const bare = stripVars(decl.value);
     /* A colour function fed only by tokens (`hsl(var(--always-white) / 0.5)`)
      * is a token read, not a raw colour. */
@@ -143,7 +144,9 @@ for (const abs of cssFiles) {
       add('literalRadius', file, line, text);
     /* em steps inside prose are relative by design; `max(16px, …)` is the
      * iOS no-zoom floor on inputs; a pptx-scale multiplier renders a slide. */
-    const sized = bare.replace(/max\(\s*(?:16px|1rem)\s*,/g, 'max(').replace(/calc\(var\(\) \* \d+px\)/g, '');
+    const sized = bare
+      .replace(/max\(\s*(?:16px|1rem)\s*,/g, 'max(')
+      .replace(/calc\(var\(\) \* \d+px\)/g, '');
     if ((prop === 'font-size' || prop === 'font') && /\dpx\b/.test(sized))
       add('literalFontSize', file, line, text);
     if (prop === 'line-height' && /\dpx\b/.test(bare)) add('literalLineHeight', file, line, text);
@@ -164,7 +167,10 @@ for (const abs of cssFiles) {
 /* ------------------------------------------------------------- TS / TSX */
 const tsRoots = [join(FRONTEND, 'src'), join(ROOT, 'packages', 'ui', 'src')];
 const tsFiles = tsRoots.flatMap((d) =>
-  walk(d, (n) => /\.(?:ts|tsx)$/.test(n) && !/\.(?:test|spec)\.tsx?$/.test(n) && !n.endsWith('.d.ts')),
+  walk(
+    d,
+    (n) => /\.(?:ts|tsx)$/.test(n) && !/\.(?:test|spec)\.tsx?$/.test(n) && !n.endsWith('.d.ts'),
+  ),
 );
 const TS_COLOR_RE = /(['"`])(?:#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\([^'"`]*\))\1/g;
 for (const abs of tsFiles) {
@@ -184,14 +190,16 @@ const totals = Object.fromEntries(counters.map((c) => [c, hits[c].length]));
 
 const LIST = process.argv.indexOf('--list');
 if (LIST > 0) {
-  for (const h of hits[process.argv[LIST + 1]] ?? []) console.log(`${h.file}:${h.line}  ${h.text.replace(/\s+/g, ' ')}`);
+  for (const h of hits[process.argv[LIST + 1]] ?? [])
+    console.log(`${h.file}:${h.line}  ${h.text.replace(/\s+/g, ' ')}`);
   process.exit(0);
 }
 
 if (REPORT) {
   const byFile = {};
   for (const c of counters)
-    for (const h of hits[c]) ((byFile[h.file] ??= Object.fromEntries(counters.map((k) => [k, 0])))[c] += 1);
+    for (const h of hits[c])
+      (byFile[h.file] ??= Object.fromEntries(counters.map((k) => [k, 0])))[c] += 1;
   if (JSON_OUT) {
     console.log(JSON.stringify({ totals, byFile }, null, 2));
   } else {
@@ -215,7 +223,9 @@ if (UPDATE) {
   if (baseline) {
     const raised = counters.filter((c) => totals[c] > (baseline[c] ?? Infinity));
     if (raised.length) {
-      console.error(`design-tokens: refusing to raise ${raised.map((c) => `${c} ${baseline[c]}→${totals[c]}`).join(', ')}`);
+      console.error(
+        `design-tokens: refusing to raise ${raised.map((c) => `${c} ${baseline[c]}→${totals[c]}`).join(', ')}`,
+      );
       process.exit(1);
     }
     for (const c of counters)
@@ -238,7 +248,9 @@ let failed = false;
 for (const c of counters) {
   if (totals[c] > baseline[c]) {
     failed = true;
-    console.error(`design-tokens: ${c} ${totals[c]} > baseline ${baseline[c]} — use a token from DESIGN.md instead:`);
+    console.error(
+      `design-tokens: ${c} ${totals[c]} > baseline ${baseline[c]} — use a token from DESIGN.md instead:`,
+    );
     for (const h of hits[c].slice(-Math.min(20, totals[c] - baseline[c] + 5)))
       console.error(`  ${h.file}:${h.line}  ${h.text}`);
   }

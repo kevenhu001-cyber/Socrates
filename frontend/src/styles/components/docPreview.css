@@ -422,7 +422,8 @@
 
 .pptx-table td {
   border: 1px solid var(--ui-border-subtle);
-  padding: calc(var(--pptx-scale) * var(--ui-space-1-5)) calc(var(--pptx-scale) * var(--ui-space-2-5));
+  padding: calc(var(--pptx-scale) * var(--ui-space-1-5))
+    calc(var(--pptx-scale) * var(--ui-space-2-5));
   vertical-align: top;
 }
 

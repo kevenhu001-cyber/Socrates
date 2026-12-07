@@ -466,7 +466,8 @@ html[data-theme='socrates'][data-mode]:lang(zh) {
      focus-within state: with both states on the same border the capsule
      showed no focus cue at all. */
   --ui-composer-border: var(--ui-border-default);
-  --ui-composer-shadow: 0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%); /* ChatGPT */
+  --ui-composer-shadow:
+    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%); /* ChatGPT */
   --ui-bubble-shadow: none;
   --ui-tool-chip-text: var(--ui-text-secondary);
   --ui-tool-chip-hover-bg: var(--ui-bg-hover);

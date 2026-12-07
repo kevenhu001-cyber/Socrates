@@ -239,7 +239,8 @@
     margin-inline: 0;
     /* The transcript already ends above the in-flow composer. Only the
        settled fade needs bottom clearance, not another composer-sized reserve. */
-    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2)) var(--ui-space-xl);
+    padding: 28px max(var(--ui-content-gutter), calc((100% - var(--ui-content-chat)) / 2))
+      var(--ui-space-xl);
     gap: 0;
     scroll-padding-block: 24px;
     font-family: var(--font-sans);

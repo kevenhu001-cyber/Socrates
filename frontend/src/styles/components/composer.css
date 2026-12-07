@@ -94,7 +94,9 @@
      plus the keyboard inset, so the pill always floats above the bar
      on both desktop and mobile. The bar's own padding-bottom
      contributes the remaining ~30px (18px padding-top + 12px gap). */
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px) + var(--ui-space-lg));
+  bottom: calc(
+    96px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px) + var(--ui-space-lg)
+  );
   padding: var(--ui-space-1-5) var(--ui-space-md);
   /* UI-align: neutral floating surface (open-webui scroll-down chip)
      instead of a loud accent pill. */
