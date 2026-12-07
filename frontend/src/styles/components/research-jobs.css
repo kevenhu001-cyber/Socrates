@@ -87,7 +87,7 @@
   min-height: var(--ui-control-sm);
   padding: 0 var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-button-radius);
   background: var(--ui-bg-raised);
   color: var(--ui-text-primary);
   cursor: pointer;

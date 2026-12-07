@@ -21,7 +21,7 @@
   align-items: center;
   gap: var(--ui-space-xs);
   padding: var(--ui-space-xs) var(--ui-space-sm);
-  border-radius: var(--ui-radius-xs);
+  border-radius: var(--ui-radius-pill);
   background: transparent;
   border: 0;
   color: var(--ui-text-secondary);

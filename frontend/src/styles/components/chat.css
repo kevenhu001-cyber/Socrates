@@ -752,7 +752,7 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   min-height: var(--ui-control-sm);
   padding: 0;
   border: 0;
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   background: transparent;
   color: var(--ui-text-secondary);
   cursor: pointer;

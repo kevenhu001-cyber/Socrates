@@ -87,7 +87,7 @@
 .storage-btn-restore,
 .storage-btn-delete {
   padding: var(--ui-space-xs) var(--ui-space-2-5);
-  border-radius: var(--ui-radius-xs);
+  border-radius: var(--ui-button-radius);
   font-size: var(--ui-font-size-xxs);
   cursor: pointer;
   border: 0.5px solid transparent;
@@ -194,7 +194,9 @@
   display: flex;
   gap: var(--ui-space-xxs);
   background: var(--ui-bg-control);
-  border-radius: var(--ui-radius-xs);
+  /* ChatGPT segmented controls are capsules (DESIGN.md §4), like the
+     segment buttons that now share --button-radius. */
+  border-radius: var(--ui-radius-pill);
   padding: var(--ui-space-xxs);
   isolation: isolate;
 }
@@ -205,7 +207,7 @@
   bottom: var(--ui-space-xxs);
   left: var(--seg-x, 0px);
   width: var(--seg-w, 0px);
-  border-radius: var(--ui-radius-xs);
+  border-radius: var(--ui-radius-pill);
   background: var(--ui-bg-segment-active);
   box-shadow: var(--ui-elevation-ring);
   transition:

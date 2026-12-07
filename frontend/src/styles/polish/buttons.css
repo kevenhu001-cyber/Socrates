@@ -3,7 +3,7 @@
  *
  * Replaces the eight-or-so scattered `.icon-btn` redefinitions (28 / 32 / 34 /
  * 36 / 40 / 44px, six different radii) with a small, orthogonal grammar:
- *   .btn          text-bearing button (use .btn-ghost / .btn-primary / .btn-pill)
+ *   .btn          text-bearing button (use .btn-ghost / .btn-primary)
  *   .btn-icon     square-or-circle icon button
  *   .btn-{sm,md,touch} size ladder (32 / 40 / 44)
  *
@@ -13,7 +13,7 @@
  * Mobile (≤768px) then bumps every `.btn` / `.btn-md` to 44 px touch height.
  *
  * Style language (docs/ref/chatgpt-parity.md):
- *   - text button: capsule (`--ui-radius-pill`)
+ *   - text button: capsule (`--ui-button-radius`; every .btn is a pill now)
  *   - square icon: `--ui-radius-control`
  *   - circle icon: pill (`--ui-radius-pill`)
  *   - sidebar row: 12px (`--ui-radius-row`)
@@ -28,6 +28,16 @@
 @import './motion.css';
 
 /* ─────────── Base .btn ─────────── */
+
+/* Apps SDK buttons share the capsule (DESIGN.md §3.5: every button 999). The
+   SDK sets --button-radius per size through .Button:where([data-size]) rules
+   that read the input/select rungs in tokens.css; `button[data-slot='button']`
+   (0,1,1) outranks those (0,1,0) rules in any bundle order, while inputs and
+   selects keep --control-radius-*. */
+button[data-slot='button'] {
+  --button-radius: var(--ui-button-radius);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -37,8 +47,8 @@
   min-width: var(--ui-control-md);
   padding: 0 var(--ui-space-3-5);
   border: 1px solid transparent;
-  /* Refined geometry: standard control radius with optical tracking, opt-in pill via .btn-pill. */
-  border-radius: var(--ui-radius-control);
+  /* ChatGPT text buttons are capsules (DESIGN.md §3.5: --ui-button-radius 999). */
+  border-radius: var(--ui-button-radius);
   background: transparent;
   color: var(--ui-text-primary);
   font: var(--ui-font-weight-regular) var(--ui-text-ui) / var(--ui-text-ui-line) var(--font-sans);
@@ -84,10 +94,6 @@
 }
 
 /* ─────────── Semantic variants ─────────── */
-.btn-pill {
-  border-radius: var(--ui-radius-pill);
-}
-
 .btn-primary {
   background: var(--ui-ink);
   color: var(--ui-on-ink);

@@ -1612,7 +1612,7 @@
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-xxs);
   padding: var(--ui-space-xs) var(--ui-space-sm);
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ui-button-radius);
   text-decoration: none;
   background: var(--ui-bg-control);
   transition: background-color var(--ui-duration-fast) var(--ui-ease-out);

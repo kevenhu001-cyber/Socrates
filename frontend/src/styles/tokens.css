@@ -367,8 +367,9 @@
   --ui-segment-thumb: var(--ui-bg-elevated);
   --ui-segment-thumb-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 
-  /* The SDK derives button/input/select radii from these; point every rung
-     at the product control radius so a pill is an explicit choice. */
+  /* The SDK derives input/select radii from these rungs; its buttons keep the
+     product capsule because polish/buttons.css overrides --button-radius for
+     every button[data-slot='button']. */
   --control-radius-sm: var(--ui-radius-control);
   --control-radius-md: var(--ui-radius-control);
   --control-radius-lg: var(--ui-radius-control);

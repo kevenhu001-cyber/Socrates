@@ -540,7 +540,7 @@ test('composer plugin catalog exposes a retry after a failed request', async ({ 
   );
   const retry = menu.getByRole('menuitem', { name: /Try again|重试/ });
   await expect(retry).toHaveAttribute('data-ui-variant', 'outline');
-  await expect(retry).toHaveCSS('border-radius', '10px');
+  await expect(retry).toHaveCSS('border-radius', '999px');
   await retry.click();
   await expect(menu.locator('[data-composer-plugin="github"]')).toBeVisible();
   expect(requestCount).toBe(2);
