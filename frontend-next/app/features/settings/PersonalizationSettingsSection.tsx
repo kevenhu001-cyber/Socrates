@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Select, Stack, Text, Textarea } from '@mantine/core';
-import { MessageSquare, Sparkles } from 'lucide-react';
+import { MessageSquare, SlidersHorizontal } from 'lucide-react';
 import { useLanguage, type Localized } from '../../lib/language';
 import { MemorySettingsSection } from './MemorySettingsSection';
-import { MutationStatus, QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, useUpdateProfileMutation } from './settings.queries';
 import {
   buildCustomInstructions,
@@ -135,18 +135,18 @@ export function PersonalizationSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Responses', zh: '回答方式' })}
         description={t({
-          en: 'Choose a response tone stored on this device, then add instructions used in future chats.',
-          zh: '选择保存在此设备的回答语气，并添加用于之后对话的指令。',
+          en: 'The selected tone applies on this device.',
+          zh: '回答语气仅对当前设备生效。',
         })}
       >
         <Stack gap="md">
           <Select
             label={t({ en: 'Response tone', zh: '回答语气' })}
             description={t(selectedTone.description)}
-            leftSection={<Sparkles size={16} />}
+            leftSection={<SlidersHorizontal size={16} />}
             value={tone}
             data={TONE_OPTIONS.map((option) => ({
               value: option.value,
@@ -161,9 +161,9 @@ export function PersonalizationSettingsSection() {
             </Text>
           ) : null}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Custom instructions', zh: '自定义指令' })}
         description={t({
           en: 'Used in future conversations. Changes save automatically when you pause or leave the field.',
@@ -217,7 +217,7 @@ export function PersonalizationSettingsSection() {
             </Text>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
 
       <MemorySettingsSection />
     </Stack>

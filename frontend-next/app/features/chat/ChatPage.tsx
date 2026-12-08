@@ -1,14 +1,14 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Group, Image, Loader, Modal, SegmentedControl,
+  ActionIcon, Alert, Anchor, Button, Center, Group, Loader, Modal,
   Menu, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, BookOpen, ChevronDown, Paperclip, Plus, Search, Share2, Square } from 'lucide-react';
+import { ArrowUp, BookOpen, Check, ChevronDown, Paperclip, Plus, Search, Share2, Square } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
-import logo from '../../../../frontend/public/logo.png?url';
+import { createPortal } from 'react-dom';
+import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -32,9 +32,9 @@ export default function ChatPage() {
   });
 
   if (!account.data) {
-    return <div className={styles.home}>
+    return <div className={styles.guestHome}>
       <HomeTitle />
-      <Button component={Link} to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`}>
+      <Button component={Link} to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} radius="xl">
         {t({ en: 'Sign in to start', zh: '登录以开始' })}
       </Button>
     </div>;
@@ -47,13 +47,29 @@ export default function ChatPage() {
 
 function HomeTitle() {
   const t = useLanguage();
-  return <Stack align="center" gap="lg">
-    <Group gap="xs">
-      <Image src={logo} w={33} h={33} alt="" />
-      <Text size="lg" fw={650}>Socrates</Text>
-    </Group>
-    <Title order={1} className={styles.homeTitle}>{t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}</Title>
-  </Stack>;
+  return <Title order={1} className={styles.homeTitle}>
+    {t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
+  </Title>;
+}
+
+function ThreadHeader({ session }: { session: SessionDetail }) {
+  const t = useLanguage();
+  const mobileThreadHeader = useOutletContext<{ mobileThreadHeader: HTMLElement | null } | undefined>()?.mobileThreadHeader;
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const compact = mobile && mobileThreadHeader;
+  const Header = compact ? 'div' : 'header';
+  const content = <Header className={compact ? styles.mobileThreadHeader : styles.threadHeader}>
+    <div className={styles.threadHeading}>
+      <Title order={1} className={styles.threadTitle}>
+        {session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}
+      </Title>
+      {session.branchedFrom?.sessionId && <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
+        {t({ en: 'Original conversation', zh: '原始对话' })}
+      </Anchor>}
+    </div>
+    <ShareConversation id={session.id} />
+  </Header>;
+  return compact ? createPortal(content, compact) : content;
 }
 
 function Conversation({ session, userId, projectId }: {
@@ -61,30 +77,22 @@ function Conversation({ session, userId, projectId }: {
   userId: string;
   projectId?: string;
 }) {
-  const t = useLanguage();
   const viewport = useRef<HTMLDivElement>(null);
   const { model, pending } = useModels();
   const conversation = useConversation({ session, userId, model, projectId });
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
     <ThreadPrimitive.Root className={styles.thread}>
-      {session && <Group className={styles.threadHeader} justify="space-between" wrap="nowrap">
-        <Stack gap={1} miw={0}>
-          <Title order={1} size="h4" lineClamp={1} className={styles.threadTitle}>{session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}</Title>
-          {session.branchedFrom?.sessionId && <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
-            {t({ en: 'Original conversation', zh: '原始对话' })}
-          </Anchor>}
-        </Stack>
-        <ShareConversation id={session.id} />
-      </Group>}
+      {session && <ThreadHeader session={session} />}
       <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport}>
         <AuiIf condition={(state) => state.thread.isEmpty}>
-          <div className={styles.home}>
+          <div className={styles.home} data-empty-session={session ? true : undefined}>
             {!session && <HomeTitle />}
-            <ConversationComposer
-              disabled={!model && !pending} canSwitchMode={!session} mode={conversation.mode}
-              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
-            {conversation.error && <Alert color="red" role="alert">{conversation.error}</Alert>}
+            <div className={styles.homeDock}>
+              {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+              <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} mode={conversation.mode}
+                learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
+            </div>
           </div>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isEmpty}><Transcript viewport={viewport} /></AuiIf>
@@ -110,46 +118,42 @@ function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, set
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
 }) {
   const t = useLanguage();
-  const setMode = useChatOptions((state) => state.setMode);
   const placeholder = t({ en: 'Ask anything', zh: '有什么想问的？' });
-  return <Stack gap="xs" w="100%">
+  return <div className={styles.composeArea}>
     <ComposerPrimitive.Root className={styles.composer}>
-      <Group gap={6}><ComposerPrimitive.Attachments components={composerAttachments} /></Group>
+      <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
+      <div className={styles.addControl}>
+        <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode} />
+      </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
           <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={placeholder} />
         </ComposerPrimitive.Input>
       </div>
-      <div className={styles.composerBar}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} />
-        <div className={styles.composerOptions}>
-          {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
-          <ReasoningMenu />
-          <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
-          <AuiIf condition={(state) => state.thread.isRunning}>
-            <ComposerPrimitive.Cancel asChild>
-              <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-                aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><Square size={15} /></ActionIcon>
-            </ComposerPrimitive.Cancel>
-          </AuiIf>
-          <AuiIf condition={(state) => !state.thread.isRunning}>
-            <ComposerPrimitive.Send asChild>
-              <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-                aria-label={t({ en: 'Send message', zh: '发送消息' })}><ArrowUp size={19} /></ActionIcon>
-            </ComposerPrimitive.Send>
-          </AuiIf>
-        </div>
+      <div className={styles.composerOptions}>
+        {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+        <ReasoningMenu />
+        <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
+      </div>
+      <div className={styles.sendControl}>
+        <AuiIf condition={(state) => state.thread.isRunning}>
+          <ComposerPrimitive.Cancel asChild>
+            <ActionIcon size={32} radius="xl" variant="filled" className={styles.sendButton}
+              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><Square size={13} fill="currentColor" /></ActionIcon>
+          </ComposerPrimitive.Cancel>
+        </AuiIf>
+        <AuiIf condition={(state) => !state.thread.isRunning}>
+          <ComposerPrimitive.Send asChild>
+            <ActionIcon size={32} radius="xl" variant="filled" className={styles.sendButton}
+              aria-label={t({ en: 'Send message', zh: '发送消息' })}><ArrowUp size={19} /></ActionIcon>
+          </ComposerPrimitive.Send>
+        </AuiIf>
       </div>
     </ComposerPrimitive.Root>
-    <Group gap="xs">
-      {canSwitchMode && <SegmentedControl className={styles.desktopMode} size="xs" radius="xl" aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-        value={mode} onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')} data={[
-          { value: 'chat', label: t({ en: 'Chat', zh: '对话' }) },
-          { value: 'tutor', label: t({ en: 'Tutor', zh: '导师' }) },
-        ]} />}
-      {disabled && <Anchor component={Link} to="/settings/models" size="sm">{t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}</Anchor>}
-    </Group>
-  </Stack>;
+    {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
+      {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
+    </Anchor>}
+  </div>;
 }
 
 function LearningModeChip({ value, onChange }: {
@@ -163,13 +167,13 @@ function LearningModeChip({ value, onChange }: {
   ];
   const current = items.find((item) => item.id === value) ?? items[0];
   return <Menu position="top-start" shadow="md" withinPortal>
-    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={styles.learningChip}
+    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.learningChip}`}
       rightSection={<ChevronDown size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
       {t(current.label)}
     </Button></Menu.Target>
     <Menu.Dropdown>
       {items.map((item) => <Menu.Item key={item.id ?? 'default'} aria-current={item.id === value ? 'true' : undefined}
-        onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
+        rightSection={item.id === value && <Check size={14} aria-hidden />} onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
 }
@@ -185,20 +189,26 @@ function ReasoningMenu() {
     { id: 'medium', label: { en: 'Medium', zh: '中' } },
     { id: 'high', label: { en: 'High', zh: '高' } },
   ] as const;
-  return <Menu position="top-end" width={145} shadow="md" withinPortal>
-    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={styles.composerChip}
-      rightSection={<ChevronDown size={13} />}
+  return <Menu position="top-end" width={168} shadow="md" withinPortal>
+    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.reasoningChip}`}
+      rightSection={<ChevronDown size={12} aria-hidden />}
       aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}>
       {t(levels.find((level) => level.id === reasoning)?.label ?? levels[0].label)}
     </Button></Menu.Target>
     <Menu.Dropdown>
+      <Menu.Label>{t({ en: 'Reasoning effort', zh: '推理强度' })}</Menu.Label>
       {levels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
-        onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
+        rightSection={level.id === reasoning && <Check size={14} aria-hidden />} onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
 }
 
-function AttachmentMenu({ addLibraryFile }: { addLibraryFile: (file: StoredAttachment) => Promise<void> }) {
+function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
+  addLibraryFile: (file: StoredAttachment) => Promise<void>;
+  canSwitchMode: boolean;
+  mode: 'chat' | 'tutor';
+}) {
+  const setMode = useChatOptions((state) => state.setMode);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
@@ -211,7 +221,7 @@ function AttachmentMenu({ addLibraryFile }: { addLibraryFile: (file: StoredAttac
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return <>
     <Menu position="top-start" width={240} shadow="md" withinPortal>
-      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" aria-label={t({ en: 'Add to message', zh: '添加到消息' })}>
+      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <Plus size={20} strokeWidth={1.8} />
       </ActionIcon></Menu.Target>
       <Menu.Dropdown>
@@ -221,6 +231,16 @@ function AttachmentMenu({ addLibraryFile }: { addLibraryFile: (file: StoredAttac
         <Menu.Item onClick={show} leftSection={<BookOpen size={17} />}>
           {t({ en: 'Add from library', zh: '从资料库添加' })}
         </Menu.Item>
+        {canSwitchMode && <>
+          <Menu.Divider visibleFrom="sm" />
+          <Menu.Label visibleFrom="sm">{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>
+          {(['chat', 'tutor'] as const).map((value) => <Menu.Item key={value} visibleFrom="sm"
+            aria-current={value === mode ? 'true' : undefined}
+            rightSection={value === mode && <Check size={14} aria-hidden />}
+            onClick={() => setMode(value)}>
+            {value === 'chat' ? t({ en: 'Chat', zh: '对话' }) : t({ en: 'Tutor', zh: '导师' })}
+          </Menu.Item>)}
+        </>}
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>

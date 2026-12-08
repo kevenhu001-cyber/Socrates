@@ -1,0 +1,125 @@
+.page {
+  width: 100%;
+  min-width: 0;
+  max-width: calc(var(--sc-content-width) + 2 * var(--sc-view-gutter));
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5vh, 3.5rem) var(--sc-view-gutter) max(3rem, env(safe-area-inset-bottom));
+}
+.header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-block-end: .45rem;
+}
+.header > :last-child:not(:first-child) { flex-shrink: 0; }
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: clamp(1.55rem, 3vw, 1.875rem);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .55rem;
+  margin-inline: auto;
+  max-width: 25rem;
+  padding-block: clamp(2.5rem, 9vh, 5rem);
+  text-align: center;
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-block-end: .4rem;
+  border-radius: 1rem;
+  background: var(--sc-soft);
+  color: var(--mantine-color-text);
+}
+.emptyTitle { font-size: 1.125rem; font-weight: 550; letter-spacing: -.018em; }
+.emptyHint { color: var(--sc-dimmed); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
+.empty > button { margin-block-start: .45rem; }
+
+.toolbar { align-items: center; gap: .6rem; }
+.search { min-width: 0; flex: 1 1 13rem; }
+.toolbar > :not(.search) { flex-shrink: 0; }
+.row {
+  background: transparent;
+  border-bottom: 1px solid var(--sc-line);
+  border-radius: 0;
+  padding: 1rem .125rem;
+}
+.row:last-child { border-bottom: 0; }
+.interactive {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  border-radius: var(--mantine-radius-xs);
+}
+.interactive:hover { text-decoration: underline; text-underline-offset: .15em; }
+.rowMark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .75rem;
+  background: var(--sc-soft);
+}
+.resultIcon { flex: 0 0 auto; }
+.filterTabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.filterTabs > * { flex-shrink: 0; }
+.filterCount { color: var(--sc-dimmed); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.itemTable { table-layout: fixed; }
+.itemTable th { font-size: .75rem; color: var(--sc-dimmed); font-weight: 500; }
+.itemTable th:first-child, .itemTable td:first-child { padding-inline-start: 0; }
+.itemTable th:nth-child(2) { width: 24%; }
+.itemTable th:nth-child(3) { width: 14%; }
+.itemTable th:last-child { width: 3rem; }
+.itemTable th:last-child, .itemTable td:last-child { padding-inline-end: 0; text-align: end; }
+.itemTable .interactive { width: 100%; }
+.mobileMeta { display: none; }
+.previewBody { min-width: 0; overflow-wrap: anywhere; }
+.previewBody :is(iframe, video, img) { display: block; border-radius: .5rem; }
+.previewCaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; font-size: .8125rem; color: var(--sc-dimmed); }
+.sheet { border-block-start: 1px solid var(--sc-line); background: transparent; border-radius: 0; padding: 1.5rem 0 .25rem; }
+.starter {
+  width: 100%;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--sc-line);
+  padding: .9rem .25rem;
+  cursor: pointer;
+}
+.starter:last-of-type { border-block-end: 0; }
+@media (hover: hover) {
+  .starter:hover, .row:has(.interactive:hover) { background: var(--sc-soft); }
+}
+@media (max-width: 40em) {
+  .page { padding-block-start: 1.35rem; }
+  .toolbar { align-items: stretch; }
+  .itemTable th:nth-child(2), .itemTable td:nth-child(2),
+  .itemTable th:nth-child(3), .itemTable td:nth-child(3) { display: none; }
+  .mobileMeta { display: inline; }
+  .row { padding-block: .875rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row, .starter { transition: background-color var(--sc-motion-fast) var(--sc-ease-out); }
+  .page, .previewBody { animation: directory-enter var(--sc-motion-standard) var(--sc-ease-out) both; }
+  @keyframes directory-enter {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}

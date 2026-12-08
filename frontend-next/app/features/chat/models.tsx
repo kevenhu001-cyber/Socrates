@@ -1,6 +1,6 @@
 import { Avatar, Button, Group, Menu, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, CircleHelp, Cpu } from 'lucide-react';
+import { Check, ChevronDown, CircleHelp, Cpu } from 'lucide-react';
 import { Link } from 'react-router';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -83,15 +83,15 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
   return (
-    <Menu width={280} position={compact ? "top-end" : "bottom-start"} shadow="md" withinPortal={compact}>
+    <Menu width={compact ? 240 : 280} position={compact ? "top-end" : "bottom-start"} shadow="md" withinPortal={compact}>
       <Menu.Target>
         <Button
           variant={compact ? 'subtle' : 'default'}
           color={compact ? 'gray' : undefined}
           size={compact ? 'compact-sm' : 'sm'}
           className={className}
-          leftSection={model && <ModelMark model={model} />}
-          rightSection={<ChevronDown size={13} />}
+          leftSection={!compact && model && <ModelMark model={model} />}
+          rightSection={<ChevronDown size={compact ? 11 : 13} aria-hidden />}
           loading={pending && !model}
           aria-label={compact ? t({ en: 'Model selection', zh: '模型选择' }) : undefined}
         >
@@ -105,6 +105,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
             leftSection={<ModelMark model={item} />}
             onClick={() => select(item.id)}
             aria-current={item.id === model?.id ? 'true' : undefined}
+            rightSection={item.id === model?.id && <Check size={14} aria-hidden />}
           >
             <Group gap="xs" wrap="nowrap">
               <Text size="sm" truncate>

@@ -1,9 +1,11 @@
+import { DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
 import {
   examAnswerValue, examAnswersOf, examProgress, examResults, parseExamQuestions,
   type ExamAnswerValue,
 } from '@socrates/core/examModel';
 import type { ExamData } from '@socrates/contracts';
-import { Alert, Badge, Button, Container, Group, Paper, Progress, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Alert, Badge, Button, Group, Paper, Progress, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
@@ -29,9 +31,9 @@ export function ExamSheet({ exam, onSave, saving, error }: {
     if (answer !== undefined) setAnswers((current) => ({ ...current, [index]: answer }));
   }
 
-  return <Container size="md" py="xl">
+  return <div className={directory.page}>
     <Stack gap="lg">
-      <Title order={1}>{exam.topic || t({ en: 'Exam', zh: '考试' })}</Title>
+      <DirectoryHeader title={exam.topic || t({ en: 'Exam', zh: '考试' })} />
       {error && <Alert color="red" role="alert">{error}</Alert>}
       {!questions.length && <Alert>{t({ en: 'There are no questions in this exam.', zh: '这份考试没有题目。' })}</Alert>}
       {result ? <Badge color="dark" size="lg">{result.correct} / {result.total} {result.correctLabel} · {result.percent}%</Badge>
@@ -41,7 +43,7 @@ export function ExamSheet({ exam, onSave, saving, error }: {
         const row = result?.questions[index];
         const answer = answers[question.index];
         const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
-        return <Paper withBorder p="lg" key={question.index} bg="var(--sc-panel)">
+        return <Paper className={directory.sheet} key={question.index}>
           <Stack gap="sm">
             <Group justify="space-between">
               <Title order={2} size="h5">{heading}</Title>
@@ -82,7 +84,7 @@ export function ExamSheet({ exam, onSave, saving, error }: {
         </Group>
       )}
     </Stack>
-  </Container>;
+  </div>;
 }
 
 const remarkPlugins = [remarkMath];

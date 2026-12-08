@@ -1,9 +1,10 @@
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Alert,
   Badge,
   Button,
-  Container,
   Divider,
   Group,
   Modal,
@@ -14,7 +15,6 @@ import {
   Text,
   TextInput,
   ThemeIcon,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -60,33 +60,6 @@ function connectorInitial(connector: Connector): string {
   return (connector.name || connector.id).trim().slice(0, 1).toUpperCase() || '?';
 }
 
-function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
-  return (
-    <Stack align="center" gap="sm" py="xl">
-      <ThemeIcon size={52} radius="xl" variant="light">
-        {icon}
-      </ThemeIcon>
-      <Text fw={600} ta="center">
-        {title}
-      </Text>
-      <Text size="sm" c="dimmed" ta="center" maw={440}>
-        {description}
-      </Text>
-      {action}
-    </Stack>
-  );
-}
-
 function ConnectorCard({
   connector,
   t,
@@ -108,7 +81,7 @@ function ConnectorCard({
   const actionCount = connector.chatActions?.length ?? 0;
   const account = connectorAccount(connector);
 
-  let action: React.ReactNode;
+  let action: ReactNode;
   if (isConnected(connector)) {
     action = (
       <Button variant="light" size="sm" onClick={onOpen}>
@@ -131,7 +104,8 @@ function ConnectorCard({
     action = (
       <Button
         size="sm"
-        variant={isRecoverableStatus(connector.connection?.status) ? 'light' : 'filled'}
+        variant="default"
+        radius="xl"
         leftSection={<Link2 size={15} />}
         onClick={onConnect}
       >
@@ -149,7 +123,7 @@ function ConnectorCard({
   }
 
   return (
-    <Paper radius="md" p="sm" bg="var(--sc-panel)">
+    <Paper className={directory.row}>
       <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
         <UnstyledButton onClick={onOpen} style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
           <Group align="flex-start" wrap="nowrap" gap="sm">
@@ -172,9 +146,7 @@ function ConnectorCard({
                   t({ en: 'Connect this app to Socrates.', zh: '将此应用连接到 Socrates。' })}
               </Text>
               <Group gap="xs" wrap="wrap">
-                <Badge size="xs" variant="light" color="gray">
-                  {authMethodLabel(connector, t)}
-                </Badge>
+                <Text size="xs" c="dimmed">{authMethodLabel(connector, t)}</Text>
                 {actionCount > 0 ? (
                   <Text size="xs" c="dimmed">
                     {t({ en: `${actionCount} chat actions`, zh: `${actionCount} 项聊天操作` })}
@@ -349,19 +321,9 @@ export default function PluginsPage() {
         : t({ en: 'Waiting for connector authorization', zh: '等待连接器授权' });
 
   return (
-    <Container size="lg" py="xl">
+    <div className={directory.page}>
       <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={4}>
-            <Title order={2}>{t({ en: 'Plugins', zh: '插件' })}</Title>
-            <Text c="dimmed" size="sm">
-              {t({
-                en: 'Connect the apps Socrates can use in a conversation.',
-                zh: '连接 Socrates 可以在对话中使用的应用。',
-              })}
-            </Text>
-          </Stack>
-        </Group>
+        <DirectoryHeader title={t({ en: 'Plugins', zh: '插件' })} />
 
         {data && !configured ? (
           <Alert
@@ -436,19 +398,17 @@ export default function PluginsPage() {
           aria-label={t({ en: 'Search plugins', zh: '搜索插件' })}
           leftSection={<Search size={16} />}
           radius="xl"
-          size="md"
+          type="search"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
 
         <Tabs value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
-          <Tabs.List>
+          <Tabs.List className={directory.filterTabs}>
             <Tabs.Tab
               value="all"
               rightSection={
-                <Badge size="xs" variant="light" color="gray">
-                  {connectors.length}
-                </Badge>
+                <span className={directory.filterCount}>{connectors.length}</span>
               }
             >
               {t({ en: 'All apps', zh: '全部应用' })}
@@ -456,9 +416,7 @@ export default function PluginsPage() {
             <Tabs.Tab
               value="connected"
               rightSection={
-                <Badge size="xs" variant="light" color="gray">
-                  {connectionCount}
-                </Badge>
+                <span className={directory.filterCount}>{connectionCount}</span>
               }
             >
               {t({ en: 'My connections', zh: '我的连接' })}
@@ -487,7 +445,7 @@ export default function PluginsPage() {
             </Stack>
           </Alert>
         ) : connectors.length === 0 ? (
-          <EmptyState
+          <DirectoryEmpty
             icon={<Plug size={24} />}
             title={t({ en: 'No plugins available', zh: '暂无可用插件' })}
             description={t({
@@ -496,7 +454,7 @@ export default function PluginsPage() {
             })}
           />
         ) : visibleConnectors.length === 0 ? (
-          <EmptyState
+          <DirectoryEmpty
             icon={<Search size={24} />}
             title={
               tab === 'connected' && !query.trim()
@@ -527,7 +485,7 @@ export default function PluginsPage() {
             }
           />
         ) : (
-          <Stack gap="sm">
+          <Stack gap={0}>
             {visibleConnectors.map((connector) => (
               <ConnectorCard
                 key={connector.id}
@@ -820,6 +778,6 @@ export default function PluginsPage() {
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </div>
   );
 }

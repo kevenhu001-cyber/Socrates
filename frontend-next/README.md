@@ -34,6 +34,21 @@ phone layout places mode selection in the header and the composer at the bottom.
 attachment menus open beside that composer. The palette, wordmark and visual controls belong to
 Socrates. The favicon and logo use the existing repository assets.
 
+## UI conventions
+
+Use the public [ChatGPT web interface](https://chatgpt.com/) as a composition reference and
+[OpenAI's public UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)
+for hierarchy and control states. Those guidelines cover plugin surfaces; they are not the ChatGPT
+application's internal design system. Keep Socrates branding and use the existing Mantine controls
+rather than adding Apps SDK UI or ChatKit as a second renderer.
+
+The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
+keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
+Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. A control responds
+with the 140ms motion token; layout and panels use the 220ms token. Honor reduced motion and retain
+keyboard focus and native disclosure behavior. Use the existing Noto Sans SC subset for Chinese
+with system fallback for characters beyond the subset.
+
 ## Feature comparison
 
 | Area | Integrated in this directory | Remaining before a production replacement |

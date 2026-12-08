@@ -1,17 +1,16 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   ActionIcon,
   Alert,
-  Badge,
   Button,
   Card,
-  Container,
   FileButton,
   Group,
   Image,
   Menu,
   Modal,
-  Paper,
   SegmentedControl,
   SimpleGrid,
   Skeleton,
@@ -21,7 +20,6 @@ import {
   Text,
   TextInput,
   ThemeIcon,
-  Title,
   UnstyledButton,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -98,48 +96,19 @@ function entryTimestamp(entry: LibraryEntry): number {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
-function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
-  return (
-    <Stack align="center" gap="sm" py="xl">
-      <ThemeIcon size={52} radius="xl" variant="light">
-        {icon}
-      </ThemeIcon>
-      <Text fw={600} ta="center">
-        {title}
-      </Text>
-      <Text size="sm" c="dimmed" ta="center" maw={440}>
-        {description}
-      </Text>
-      {action}
-    </Stack>
-  );
-}
-
 function UploadButton({
   label,
   loading,
-  variant = 'filled',
   onFiles,
 }: {
   label: string;
   loading: boolean;
-  variant?: 'filled' | 'default' | 'light';
   onFiles: (payload: File | File[] | null) => void;
 }) {
   return (
     <FileButton multiple onChange={onFiles}>
       {(props) => (
-        <Button {...props} variant={variant} leftSection={<Upload size={16} />} loading={loading}>
+        <Button {...props} radius="xl" leftSection={<Upload size={16} />} loading={loading}>
           {label}
         </Button>
       )}
@@ -165,6 +134,8 @@ function EntryMenu({
       <Menu.Target>
         <ActionIcon
           variant="subtle"
+          size={44}
+          radius="xl"
           color="gray"
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
@@ -200,7 +171,7 @@ function EntryMenu({
 function EntryIcon({ entry }: { entry: LibraryEntry }) {
   const Icon = libraryEntryIcon(entry);
   return (
-    <ThemeIcon size={38} radius="md" variant="light" color="gray">
+    <ThemeIcon className={directory.resultIcon} size={36} radius="md" variant="light" color="gray">
       <Icon size={18} />
     </ThemeIcon>
   );
@@ -308,106 +279,89 @@ export default function LibraryPage() {
   const showFilters = entries.length > 0 || tab !== 'all' || Boolean(query.trim());
 
   return (
-    <Container size="lg" py="xl">
+    <div className={directory.page}>
       <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-          <Stack gap={4}>
-            <Title order={2}>{t({ en: 'Library', zh: '资料库' })}</Title>
-            <Text c="dimmed" size="sm">
-              {t({
-                en: 'Files you uploaded and artifacts generated in chats, in one place.',
-                zh: '集中管理你上传的文件和对话中生成的产物。',
-              })}
-            </Text>
-          </Stack>
-          <UploadButton
-            label={uploadLabel}
-            loading={uploadMutation.isPending}
-            onFiles={handleFiles}
-          />
-        </Group>
+        <DirectoryHeader
+          title={t({ en: 'Library', zh: '资料库' })}
+          action={<UploadButton label={uploadLabel} loading={uploadMutation.isPending} onFiles={handleFiles} />}
+        />
 
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <TextInput
-            style={{ flex: 1, minWidth: 240 }}
-            placeholder={t({ en: 'Search library', zh: '搜索资料库' })}
-            aria-label={t({ en: 'Search library', zh: '搜索资料库' })}
-            leftSection={<Search size={16} />}
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-          />
-          <SegmentedControl
-            value={view}
-            onChange={(value) => setView(value === 'grid' ? 'grid' : 'list')}
-            data={[
-              {
-                value: 'list',
-                label: (
-                  <Group gap={6} wrap="nowrap">
-                    <List size={15} />
-                    <span>{t({ en: 'List', zh: '列表' })}</span>
-                  </Group>
-                ),
-              },
-              {
-                value: 'grid',
-                label: (
-                  <Group gap={6} wrap="nowrap">
-                    <LayoutGrid size={15} />
-                    <span>{t({ en: 'Grid', zh: '网格' })}</span>
-                  </Group>
-                ),
-              },
-            ]}
-          />
-        </Group>
-
-        {showFilters ? (
-          <Tabs value={tab} onChange={(value) => setTab(isLibraryTab(value) ? value : 'all')}>
-            <Tabs.List>
-              <Tabs.Tab
-                value="all"
-                rightSection={
-                  <Badge size="xs" variant="light" color="gray">
-                    {counts.all}
-                  </Badge>
-                }
-              >
-                {t({ en: 'All', zh: '全部' })}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="files"
-                rightSection={
-                  <Badge size="xs" variant="light" color="gray">
-                    {counts.files}
-                  </Badge>
-                }
-              >
-                {t({ en: 'Files', zh: '文件' })}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="artifacts"
-                rightSection={
-                  <Badge size="xs" variant="light" color="gray">
-                    {counts.artifacts}
-                  </Badge>
-                }
-              >
-                {t({ en: 'Artifacts', zh: '产物' })}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="images"
-                rightSection={
-                  <Badge size="xs" variant="light" color="gray">
-                    {counts.images}
-                  </Badge>
-                }
-              >
-                {t({ en: 'Images', zh: '图片' })}
-              </Tabs.Tab>
-            </Tabs.List>
-          </Tabs>
-        ) : null}
+        {showFilters && (
+          <>
+            <Group className={directory.toolbar}>
+              <TextInput
+                className={directory.search}
+                type="search"
+                radius="xl"
+                placeholder={t({ en: 'Search library', zh: '搜索资料库' })}
+                aria-label={t({ en: 'Search library', zh: '搜索资料库' })}
+                leftSection={<Search size={16} />}
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+              />
+              <SegmentedControl
+                value={view}
+                onChange={(value) => setView(value === 'grid' ? 'grid' : 'list')}
+                data={[
+                  {
+                    value: 'list',
+                    label: (
+                      <Group gap={6} wrap="nowrap">
+                        <List size={15} />
+                        <span>{t({ en: 'List', zh: '列表' })}</span>
+                      </Group>
+                    ),
+                  },
+                  {
+                    value: 'grid',
+                    label: (
+                      <Group gap={6} wrap="nowrap">
+                        <LayoutGrid size={15} />
+                        <span>{t({ en: 'Grid', zh: '网格' })}</span>
+                      </Group>
+                    ),
+                  },
+                ]}
+              />
+            </Group>
+            <Tabs value={tab} onChange={(value) => setTab(isLibraryTab(value) ? value : 'all')}>
+              <Tabs.List className={directory.filterTabs}>
+                <Tabs.Tab
+                  value="all"
+                  rightSection={
+                    <span className={directory.filterCount}>{counts.all}</span>
+                  }
+                >
+                  {t({ en: 'All', zh: '全部' })}
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="files"
+                  rightSection={
+                    <span className={directory.filterCount}>{counts.files}</span>
+                  }
+                >
+                  {t({ en: 'Files', zh: '文件' })}
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="artifacts"
+                  rightSection={
+                    <span className={directory.filterCount}>{counts.artifacts}</span>
+                  }
+                >
+                  {t({ en: 'Artifacts', zh: '产物' })}
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="images"
+                  rightSection={
+                    <span className={directory.filterCount}>{counts.images}</span>
+                  }
+                >
+                  {t({ en: 'Images', zh: '图片' })}
+                </Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+          </>
+        )}
 
         {uploadMutation.isError ? (
           <Alert
@@ -449,23 +403,16 @@ export default function LibraryPage() {
             </Stack>
           </Alert>
         ) : entries.length === 0 ? (
-          <EmptyState
+          <DirectoryEmpty
             icon={<Upload size={24} />}
             title={t({ en: 'Your library is empty', zh: '资料库还是空的' })}
             description={t({
               en: 'Upload a document, image, or dataset. Files and generated artifacts will appear here.',
               zh: '上传文档、图片或数据集。文件和生成的产物都会显示在这里。',
             })}
-            action={
-              <UploadButton
-                label={uploadLabel}
-                loading={uploadMutation.isPending}
-                onFiles={handleFiles}
-              />
-            }
           />
         ) : visibleEntries.length === 0 ? (
-          <EmptyState
+          <DirectoryEmpty
             icon={<Search size={24} />}
             title={t({ en: 'No matching items', zh: '没有匹配的内容' })}
             description={t({
@@ -485,68 +432,65 @@ export default function LibraryPage() {
             }
           />
         ) : view === 'list' ? (
-          <Paper withBorder radius="md">
-            <Table.ScrollContainer minWidth={720}>
-              <Table verticalSpacing="sm" highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>{t({ en: 'Name', zh: '名称' })}</Table.Th>
-                    <Table.Th>{t({ en: 'Date', zh: '日期' })}</Table.Th>
-                    <Table.Th>{t({ en: 'Size', zh: '大小' })}</Table.Th>
-                    <Table.Th style={{ width: 56 }} />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {visibleEntries.map((entry) => (
-                    <Table.Tr key={entry.key}>
-                      <Table.Td>
-                        <Group gap="sm" wrap="nowrap">
-                          <EntryIcon entry={entry} />
-                          <UnstyledButton
-                            onClick={() => setPreviewTarget(entry)}
-                            style={{ textAlign: 'left', minWidth: 0 }}
-                          >
-                            <Text fw={500} lineClamp={1}>
-                              {entry.name}
-                            </Text>
-                            <Text size="xs" c="dimmed" lineClamp={1}>
-                              {entryTypeLabel(entry, t)}
-                            </Text>
-                          </UnstyledButton>
-                        </Group>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
+          <Table className={directory.itemTable} verticalSpacing="sm" highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t({ en: 'Name', zh: '名称' })}</Table.Th>
+                <Table.Th>{t({ en: 'Date', zh: '日期' })}</Table.Th>
+                <Table.Th>{t({ en: 'Size', zh: '大小' })}</Table.Th>
+                <Table.Th aria-label={t({ en: 'Actions', zh: '操作' })} />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {visibleEntries.map((entry) => (
+                <Table.Tr key={entry.key}>
+                  <Table.Td>
+                    <Group gap="sm" wrap="nowrap">
+                      <EntryIcon entry={entry} />
+                      <UnstyledButton className={directory.interactive} onClick={() => setPreviewTarget(entry)}>
+                        <Text fw={500} lineClamp={1}>
+                          {entry.name}
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" c="dimmed">
-                          {entry.source === 'file'
-                            ? formatBytes(entry.size)
-                            : entry.version
-                              ? `v${entry.version}`
-                              : '—'}
+                        <Text size="xs" c="dimmed" lineClamp={1}>
+                          {entryTypeLabel(entry, t)}
+                          <span className={directory.mobileMeta}>
+                            {' · '}{formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
+                            {entry.source === 'file' ? ` · ${formatBytes(entry.size)}` : entry.version ? ` · v${entry.version}` : ''}
+                          </span>
                         </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <EntryMenu
-                          entry={entry}
-                          t={t}
-                          onPreview={() => setPreviewTarget(entry)}
-                          onRename={() => openRename(entry)}
-                          onDelete={() => {
-                            deleteMutation.reset();
-                            setDeleteTarget(entry);
-                          }}
-                        />
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-          </Paper>
+                      </UnstyledButton>
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm" c="dimmed">
+                      {entry.source === 'file'
+                        ? formatBytes(entry.size)
+                        : entry.version
+                          ? `v${entry.version}`
+                          : '—'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <EntryMenu
+                      entry={entry}
+                      t={t}
+                      onPreview={() => setPreviewTarget(entry)}
+                      onRename={() => openRename(entry)}
+                      onDelete={() => {
+                        deleteMutation.reset();
+                        setDeleteTarget(entry);
+                      }}
+                    />
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
         ) : (
           <SimpleGrid cols={{ base: 1, xs: 2, sm: 3, md: 4 }} spacing="sm">
             {visibleEntries.map((entry) => {
@@ -693,6 +637,6 @@ export default function LibraryPage() {
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </div>
   );
 }

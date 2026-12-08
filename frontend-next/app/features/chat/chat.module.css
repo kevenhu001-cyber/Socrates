@@ -1,473 +1,514 @@
 .thread {
   height: 100%;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+}
+
+.threadHeader,
+.mobileThreadHeader {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  min-width: 0;
 }
 
 .threadHeader {
-  position: relative;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  flex: none;
+  min-height: var(--sc-topbar-height);
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  padding-inline: var(--sc-view-gutter);
+}
+
+.threadHeader .threadHeading { grid-column: 2; }
+.mobileThreadHeader { width: 100%; }
+
+.threadHeading {
+  min-width: 0;
+  text-align: center;
 }
 
 .threadTitle {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: min(56%, 34rem);
-  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: -.015em;
+}
+
+.threadHeading a {
+  display: inline-block;
+  color: var(--sc-dimmed);
 }
 
 .viewport {
-  position: relative;
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 1rem 7rem;
+  scrollbar-gutter: stable both-edges;
 }
 
-.home {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(1.5rem, 4vw, 3rem);
-  align-items: center;
-  width: min(100%, 46rem);
+.home, .transcript, .footer {
+  box-sizing: border-box;
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
-  padding: clamp(3rem, 17dvh, 12rem) var(--mantine-spacing-md) var(--mantine-spacing-md);
 }
+
+.home, .guestHome {
+  display: flex;
+  flex: 1 0 auto;
+  min-height: min-content;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding-block: var(--sc-view-gutter) clamp(4rem, 9.83dvh, 7rem);
+}
+
+.guestHome {
+  min-height: 100%;
+  padding-inline: var(--sc-view-gutter);
+}
+
+.homeDock { width: 100%; min-width: 0; }
 
 .homeTitle {
+  margin: 0;
   text-align: center;
-  font-size: clamp(1.85rem, 4vw, 2.85rem);
-  line-height: 1.15;
-  letter-spacing: -0.04em;
-  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  letter-spacing: -.01em;
+  font-weight: 400;
+  text-wrap: balance;
 }
 
-/* --- Composer: pill floating on the canvas --- */
-
-.composer, .edit {
+/* One input tree. On wide screens its tools bookend the text; when space is
+   tight the text takes its own row. Neither layout remounts the editor. */
+.composeArea {
+  container: compose / inline-size;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px 8px;
-  background: var(--sc-panel);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-composer);
-  box-shadow: var(--sc-shadow-composer);
-  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+  min-width: 0;
 }
 
-.edit {
-  border-radius: var(--sc-radius-bubble);
+.composer {
+  display: grid;
+  align-items: end;
+  grid-template-areas: "files files files files" "add input options send";
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 0 4px;
+  width: 100%;
+  padding: 6px 7px 6px 9px;
+  border: 1px solid var(--sc-composer-line, var(--sc-line));
+  border-radius: var(--sc-radius-composer);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-composer);
+  transition: border-color var(--sc-motion-fast) var(--sc-ease-out),
+              box-shadow var(--sc-motion-standard) var(--sc-ease-out);
 }
 
 .composer:focus-within {
-  border-color: var(--sc-line-strong, var(--sc-line));
+  border-color: var(--sc-line-strong);
   box-shadow: var(--sc-shadow-composer-focus);
 }
 
-.input {
-  flex: 1;
+.attachmentList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
-  padding-inline: 8px;
 }
 
+.attachmentList:empty { display: none; }
+.composer > .attachmentList { grid-area: files; padding: 3px 5px 6px; }
+.message > .attachmentList { margin-block-end: .375rem; }
+.message[data-author='user'] > .attachmentList { justify-content: flex-end; }
+
+.input { grid-area: input; min-width: 0; align-self: center; }
+
 .input textarea {
-  line-height: 1.55;
-  padding-block: 6px 2px;
+  display: block;
+  min-height: 36px;
+  padding: 6px 3px 6px 6px;
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
   color: var(--mantine-color-text);
 }
 
-/* The capsule's :focus-within shadow is the focus indicator here; a second
-   outline on the textarea would double it up. */
-.input textarea:focus-visible {
-  outline: none;
-}
+.input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
+.input textarea:focus-visible { outline: none; }
 
-.input textarea::placeholder {
-  color: var(--sc-dimmed);
-}
-
-.composerBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.addControl, .sendControl {
+  display: grid;
+  place-items: center;
   min-height: 36px;
 }
 
+.addControl { grid-area: add; }
+.sendControl { grid-area: send; }
+
 .composerOptions {
+  grid-area: options;
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: flex-end;
+  align-self: end;
   min-width: 0;
-  margin-inline-start: auto;
+  min-height: 36px;
+  gap: 2px;
 }
 
 .composerChip {
-  height: 32px;
-  padding-inline: 10px;
-  border-radius: 16px;
-  flex-shrink: 0;
+  --button-pr: .5rem;
+  --button-pl: .5rem;
+  --button-color: var(--sc-dimmed);
+  min-width: 0;
+  min-height: 32px;
+  border-radius: 999px;
+  font-size: .8125rem;
   font-weight: 500;
-  color: var(--sc-dimmed);
 }
 
-.composerChip:hover {
-  color: var(--mantine-color-text);
+.composerChip :global(.mantine-Button-label) {
+  display: block;
+  height: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modelChip {
-  max-width: 172px;
+  max-width: 8rem;
+  --button-color: var(--mantine-color-text);
 }
 
-.modelChip > :global(.mantine-Button-label) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.modelChip :global(.mantine-Button-section[data-position="right"]) { margin-inline-start: .25rem; }
+.learningChip { max-width: 7rem; }
+
+.reasoningChip {
+  position: relative;
+  --button-pr: 1.15rem;
+  min-width: 3.35rem;
 }
 
-.learningChip {
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 172px;
+.reasoningChip :global(.mantine-Button-section[data-position='right']) {
+  position: absolute;
+  inset-inline-end: 4px;
+  margin: 0;
+  opacity: 0;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out),
+              transform var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.learningChip > :global(.mantine-Button-label) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.reasoningChip[aria-expanded='true'] {
+  color: var(--mantine-color-text);
+  background: var(--sc-soft);
 }
+.reasoningChip[aria-expanded='true'] :global(.mantine-Button-section[data-position='right']) { opacity: 1; transform: rotate(180deg); }
 
 .sendButton {
-  flex-shrink: 0;
+  color: var(--mantine-color-body);
+  background: var(--mantine-color-text);
   box-shadow: none;
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out),
+              background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-/* --- Transcript: flat assistant stream, bubble user turns --- */
-
-.transcript {
-  width: min(100%, 46rem);
-  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md) var(--mantine-spacing-md);
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.message {
-  min-width: 0;
-  content-visibility: auto;
-  contain-intrinsic-block-size: auto 8rem;
-}
-
-/* Mount transition only outside the virtualized rows, where remounts are frequent. */
-.transcript > .message {
-  animation: message-in 180ms ease-out;
-}
-
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.message[data-author='user'] {
-  width: fit-content;
-  max-width: min(78%, 46rem);
-  align-self: flex-end;
-}
-
-.userMessage, .assistantMessage {
-  overflow-wrap: anywhere;
-}
-
-.userMessage {
-  background: var(--sc-soft);
-  padding: 10px 16px;
-  border-radius: var(--sc-radius-bubble);
-}
-
-.assistantMessage {
-  background: transparent;
-  border-radius: 0;
-}
-
-.markdown {
-  line-height: 1.7;
-}
-
-.markdown > :first-child {
-  margin-block-start: 0;
-}
-
-.markdown > :last-child {
-  margin-block-end: 0;
-}
-
-.markdown pre, .markdown table, .markdown .katex-display {
-  max-width: 100%;
-  overflow: auto;
-}
-
-.markdown pre {
-  padding: var(--mantine-spacing-sm);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-md);
-  background: var(--sc-rail);
-}
-
-[data-mantine-color-scheme='dark'] .markdown pre {
-  background: rgb(255 255 255 / 4%);
-}
-
-.verbatim {
-  white-space: pre-wrap;
-}
-
-/* --- Reasoning: quiet collapsible with a breathing state while streaming --- */
-
-.reasoning {
-  margin-block: 2px 4px;
-  font-size: 0.8125rem;
-}
-
-.reasoning summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  color: var(--sc-dimmed);
-  border-radius: 6px;
-  padding: 2px 6px;
-  margin-inline: -6px;
-  list-style: none;
-  user-select: none;
-}
-
-.reasoning summary::-webkit-details-marker {
-  display: none;
-}
-
-.reasoning summary:hover {
-  background: var(--sc-soft);
-  color: var(--mantine-color-text);
-}
-
-.chevron {
-  transition: transform 160ms ease-out;
-}
-
-.reasoning[open] .chevron {
-  transform: rotate(90deg);
-}
-
-.reasoningBody {
-  margin-block-start: 4px;
-  padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--sc-line);
+.sendButton:not(:disabled):active { transform: scale(.94); }
+.sendButton:disabled {
+  background: var(--sc-active);
   color: var(--sc-dimmed);
 }
 
-.reasoning[data-thinking] summary span {
-  animation: breathe 1.8s ease-in-out infinite;
-}
+.configureModel { display: block; text-align: center; margin-top: .5rem; }
 
-@keyframes breathe {
-  0%, 100% {
-    opacity: 1;
+@container compose (max-width: 39rem) {
+  .composer {
+    grid-template-areas: "files files files" "input input input" "add options send";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 7px;
   }
-
-  50% {
-    opacity: 0.45;
-  }
+  .input textarea { padding: 6px 8px 4px; }
+  .composerOptions { justify-content: flex-start; }
+  .reasoningChip { order: -1; }
+  .modelChip { max-width: 8rem; }
 }
 
-/* --- Tools: single compact row that expands --- */
-
-.toolCard {
-  max-width: 100%;
-  margin-block: 4px;
-  border: 1px solid var(--sc-line);
-  border-radius: 10px;
-  background: var(--sc-panel);
-  font-size: 0.8125rem;
-}
-
-.toolCard summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  cursor: pointer;
-  color: var(--sc-dimmed);
-  list-style: none;
-  user-select: none;
-  border-radius: inherit;
-}
-
-.toolCard summary::-webkit-details-marker {
-  display: none;
-}
-
-.toolCard summary:hover {
-  color: var(--mantine-color-text);
-}
-
-.toolName {
-  font-weight: 500;
-  color: var(--mantine-color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.toolStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-inline-start: auto;
-  flex-shrink: 0;
-}
-
-.toolBody {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0 10px 10px;
-  overflow: auto;
-}
-
-.spin {
-  animation: tool-spin 900ms linear infinite;
-}
-
-@keyframes tool-spin {
-  to {
-    transform: rotate(360deg);
-  }
+@container compose (max-width: 25rem) {
+  .composerChip { --button-pr: .375rem; --button-pl: .375rem; }
+  .learningChip { flex: 0 1 auto; max-width: 5.5rem; }
+  .modelChip { flex: 0 1 auto; }
+  .reasoningChip { --button-pr: 1rem; min-width: 3.25rem; }
 }
 
 .chip {
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 9px;
   border: 1px solid var(--sc-line);
   border-radius: var(--mantine-radius-md);
-  padding: var(--mantine-spacing-xxs, 4px) var(--mantine-spacing-xs);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  background: var(--sc-panel);
+  color: var(--sc-dimmed);
 }
 
-/* --- Message action row: ghost buttons surfaced on hover --- */
+.chip > svg { flex: none; }
+.chip > :is(a, p) { min-width: 0; overflow-wrap: anywhere; }
+
+/* The assistant and composer share an edge. Only the author's own text is enclosed. */
+.transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
+}
+
+.message { min-width: 0; }
+.transcript > .message { animation: turn-in var(--sc-motion-standard) var(--sc-ease-out); }
+
+@keyframes turn-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.message[data-author='user'] {
+  align-self: flex-end;
+  width: fit-content;
+  max-width: min(80%, 38rem);
+}
+
+.userMessage, .assistantMessage {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.userMessage {
+  padding: .625rem 1rem;
+  border-radius: var(--sc-radius-bubble);
+  background: var(--sc-soft);
+}
+
+.markdown {
+  font-size: inherit;
+  line-height: 1.68;
+}
+
+.markdown :where(p, ul, ol, blockquote, pre, table) { margin-block: .75em; }
+.markdown :where(h1, h2, h3, h4) { margin-block: 1.3em .45em; line-height: 1.35; letter-spacing: -.02em; font-weight: 600; }
+.markdown h1 { font-size: 1.5em; }
+.markdown h2 { font-size: 1.25em; }
+.markdown h3 { font-size: 1.1em; }
+.markdown :where(ol, ul) { padding-inline-start: 1.5em; }
+.markdown li + li { margin-top: .25em; }
+.markdown blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 3px solid var(--sc-line-strong); color: var(--sc-dimmed); }
+.markdown hr { margin-block: 1.5rem; border: 0; border-top: 1px solid var(--sc-line); }
+.markdown > :first-child { margin-block-start: 0; }
+.markdown > :last-child { margin-block-end: 0; }
+.markdown pre, .markdown table, .markdown :global(.katex-display) { max-width: 100%; overflow: auto; }
+.markdown pre {
+  padding: .875rem 1rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--sc-rail);
+  line-height: 1.5;
+}
+.markdown :not(pre) > code { padding: .12em .34em; border-radius: .35em; background: var(--sc-soft); font-size: .9em; }
+.markdown table { display: block; width: fit-content; border-collapse: collapse; }
+.markdown :where(th, td) { padding: .45em .75em; border-block-end: 1px solid var(--sc-line); text-align: start; }
+.markdown img { max-width: 100%; height: auto; border-radius: var(--mantine-radius-md); vertical-align: middle; }
+.verbatim, .reasoningBody { white-space: pre-wrap; }
+
+.edit {
+  width: 100%;
+  padding: .625rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-bubble);
+  background: var(--sc-panel);
+}
+
+/* A disclosure is part of the turn, not a card. Opening it leaves its summary
+   in place and a light leading rule connects exactly the content it reveals. */
+.activity {
+  min-width: 0;
+  margin-block: .125rem;
+  font-size: .875rem;
+}
+
+.activity + .markdown { margin-top: .625rem; }
+
+.activityToggle {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 30px;
+  align-items: center;
+  gap: .375rem;
+  padding: 2px 5px;
+  margin-inline-start: -5px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--sc-dimmed);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--sc-motion-fast) var(--sc-ease-out),
+              background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.activityToggle > svg { flex-shrink: 0; }
+.activityToggle::-webkit-details-marker { display: none; }
+.activityToggle > span:first-of-type { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) {
+  .activityToggle:hover { color: var(--mantine-color-text); background: var(--sc-soft); }
+}
+
+.chevron {
+  opacity: .75;
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.activity[open] > .activityToggle > .chevron { transform: rotate(90deg); }
+.activityBody {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+  margin: .25rem 0 .75rem .35rem;
+  padding-inline-start: .875rem;
+  border-inline-start: 2px solid var(--sc-line);
+  animation: body-in var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@keyframes body-in { from { opacity: 0; transform: translateY(-2px); } }
+.activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
+.reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
+.toolTarget { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sc-dimmed); }
+.toolStatus { flex: none; font-size: .75rem; }
+.sources { margin: 0; padding: 0; display: grid; gap: .25rem; list-style: none; }
+.sources a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 36px;
+  padding: .25rem .4rem;
+  border-radius: var(--mantine-radius-sm);
+  font-size: .875rem;
+  color: inherit;
+  text-decoration: none;
+}
+.sources a:hover, .sources a:focus-visible { background: var(--sc-soft); }
+.sources a:hover .sourceCopy > span { text-decoration: underline; text-underline-offset: .15em; }
+.sourceCopy {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .1rem .55rem;
+}
+.sourceCopy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sourceCopy > small { color: var(--sc-dimmed); font-size: .75rem; overflow-wrap: anywhere; }
+.siteMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  inline-size: 18px;
+  block-size: 18px;
+  background: var(--sc-panel);
+  border: 1px solid var(--sc-line);
+  border-radius: 50%;
+  color: var(--sc-dimmed);
+  font-size: .625rem;
+  font-weight: 600;
+}
+.siteMark img { display: block; width: 12px; height: 12px; object-fit: contain; }
+.sourceStack { display: inline-flex; align-items: center; }
+.sourceStack .siteMark + .siteMark { margin-inline-start: -4px; }
+.rawOutput > summary { width: fit-content; color: var(--sc-dimmed); cursor: pointer; }
+.rawOutput pre { margin-top: .375rem; }
+
+.spin { animation: tool-spin .9s linear infinite; }
+@keyframes tool-spin { to { transform: rotate(360deg); } }
+.thinking { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .65; } }
 
 .actions {
   display: flex;
+  align-items: center;
   gap: 2px;
-  margin-top: 2px;
-  height: 28px;
-  opacity: 0;
-  transition: opacity 140ms ease-out;
-}
-
-.message:hover .actions,
-.actions:focus-within {
+  margin-block-start: .25rem;
+  color: var(--sc-dimmed);
   opacity: 1;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-
-@media (hover: none) {
-  .actions {
-    opacity: 1;
-  }
-}
-
-.thinking {
-  animation: breathe 1.8s ease-in-out infinite;
+.message[data-author='user'] .actions { justify-content: end; }
+@media (hover: hover) and (pointer: fine) {
+  .message .actions { opacity: 0; }
+  .message:hover .actions,
+  .message:focus-within .actions,
+  .transcript > .message[data-author='assistant']:last-child .actions,
+  .virtualRow[data-last] .message[data-author='assistant'] .actions { opacity: 1; }
 }
 
 .footer {
   position: sticky;
+  z-index: 1;
   bottom: 0;
-  width: min(100%, 46rem);
-  margin: auto auto 0;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--mantine-color-body) 62%, transparent);
+  margin-block-start: auto;
+  padding-block: .5rem max(.875rem, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--mantine-color-body) 66%, transparent);
 }
 
 .scrollToBottom {
   position: absolute;
-  top: -48px;
+  inset-block-start: -.375rem;
   left: 50%;
-  transform: translateX(-50%);
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  box-shadow: var(--sc-shadow-float);
+  transform: translate(-50%, -100%);
   background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-float);
 }
 
-.scrollToBottom:disabled {
-  visibility: hidden;
-}
+.scrollToBottom:disabled { visibility: hidden; }
+.virtualTranscript { position: relative; width: 100%; }
+.virtualRow { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; }
 
 @media (max-width: 47.999em) {
-  .home { padding-top: clamp(2.5rem, 16dvh, 6rem); }
-  .chip { min-height: 34px; }
-}
-
-@media (max-width: 47.999em) {
-  .home {
-    min-height: 100%;
-    gap: var(--mantine-spacing-sm);
-    padding-top: 0;
-    padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
-    justify-content: center;
-  }
-
+  .viewport { scrollbar-gutter: auto; }
   .viewport .home {
+    min-height: 100%;
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    align-content: stretch;
     justify-content: stretch;
     justify-items: center;
+    gap: 1rem;
+    padding-block: 1rem max(.625rem, env(safe-area-inset-bottom));
   }
-
-  .homeTitle {
-    font-size: clamp(1.25rem, 5.4vw, 1.7rem);
-    letter-spacing: -0.025em;
-  }
-
-  .desktopMode {
-    display: none;
-  }
-
-  .composer {
-    border-radius: 24px;
-  }
-
-  .input textarea {
-    font-size: 16px;
-  }
+  .homeDock { grid-row: 2; }
+  .homeTitle { font-size: 1.5rem; }
+  .guestHome { padding-block: 1rem; }
+  .transcript { gap: .875rem; }
+  .message[data-author='user'] { max-width: 88%; }
+  .activity { margin-block: 0; }
+  .activityToggle { min-height: 40px; }
+  .sources a { min-height: 44px; }
+  .addControl, .sendControl, .composerOptions { min-height: 44px; }
+  .addControl button { width: 44px; height: 44px; }
+  .composerChip { min-height: 44px; }
+  .sendControl { position: relative; width: 44px; }
+  .sendButton::after { position: absolute; content: ''; inset: -6px; }
+  .footer { padding-block-end: max(.625rem, env(safe-area-inset-bottom)); }
 }
 
-.virtualTranscript {
-  position: relative;
-  width: 100%;
-}
-
-.virtualRow {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.virtualRow .message {
-  content-visibility: visible;
+@media (prefers-reduced-motion: reduce) {
+  .transcript > .message, .activityBody, .spin, .thinking { animation: none; }
+  .composer, .activityToggle, .chevron, .actions, .sendButton,
+  .reasoningChip :global(.mantine-Button-section[data-position='right']) { transition: none; }
 }

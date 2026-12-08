@@ -1,8 +1,9 @@
+import styles from './settings.module.css';
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Group, Stack, Switch, Text } from '@mantine/core';
 import { Bell, BellOff, BellRing, Info } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
-import { MutationStatus, QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
 
 type BrowserPermission = NotificationPermission | 'unsupported';
@@ -61,13 +62,9 @@ export function NotificationSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Browser permission', zh: '浏览器权限' })}
-        description={t({
-          en: 'Socrates can only show notifications after the browser grants permission.',
-          zh: '只有浏览器授权后，Socrates 才能显示通知。',
-        })}
-        action={<Badge color={permissionColor}>{permissionLabel}</Badge>}
+        action={<Badge variant="light" color={permissionColor}>{permissionLabel}</Badge>}
       >
         <Stack gap="md">
           <Group>
@@ -111,14 +108,10 @@ export function NotificationSettingsSection() {
             </Alert>
           ) : null}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Notification preference', zh: '通知偏好' })}
-        description={t({
-          en: 'Store whether scheduled tasks and account updates may notify you.',
-          zh: '保存是否允许计划任务和账户动态通知你。',
-        })}
       >
         <QueryBoundary
           loading={account.isPending}
@@ -129,10 +122,12 @@ export function NotificationSettingsSection() {
           {account.data ? (
             <Stack gap="md">
               <Switch
+                className={styles.notificationSwitch}
+                labelPosition="left"
                 label={t({ en: 'Allow notifications', zh: '允许通知' })}
                 description={t({
-                  en: 'This account preference is separate from the browser permission above.',
-                  zh: '此账户偏好与上方的浏览器权限相互独立。',
+                  en: 'Updates about your scheduled tasks and account. Browser permission is also required.',
+                  zh: '接收任务和账户通知。还需在浏览器中允许通知。',
                 })}
                 checked={notificationsEnabled}
                 onChange={(event) =>
@@ -156,7 +151,7 @@ export function NotificationSettingsSection() {
             </Text>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
     </Stack>
   );
 }

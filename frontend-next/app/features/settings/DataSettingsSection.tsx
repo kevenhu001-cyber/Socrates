@@ -4,7 +4,7 @@ import { BookOpen, CircleAlert, Download, HardDriveDownload, Puzzle } from 'luci
 import { Link } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
-import { QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery } from './settings.queries';
 import { readErrorMessage } from './settings.utils';
 
@@ -65,7 +65,7 @@ export function DataSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Export your data', zh: '导出你的数据' })}
         description={t({
           en: 'Download a JSON copy of your account, sessions, messages, memories, files metadata, projects, and saved providers.',
@@ -134,15 +134,9 @@ export function DataSettingsSection() {
             </Text>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
-        title={t({ en: 'Saved content and connections', zh: '已保存内容与连接' })}
-        description={t({
-          en: 'The Library and plugin directory are part of the main app navigation, not duplicated here.',
-          zh: '资料库和插件目录属于主导航，不在此设置页重复。',
-        })}
-      >
+      <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
         <Group>
           <Button
             component={Link}
@@ -156,7 +150,7 @@ export function DataSettingsSection() {
             {t({ en: 'Manage connections', zh: '管理连接' })}
           </Button>
         </Group>
-      </SettingsSectionCard>
+      </SettingsSection>
     </Stack>
   );
 }

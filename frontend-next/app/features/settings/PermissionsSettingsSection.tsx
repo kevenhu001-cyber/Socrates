@@ -1,3 +1,4 @@
+import styles from './settings.module.css';
 import { useState } from 'react';
 import {
   ActionIcon,
@@ -16,7 +17,7 @@ import {
 } from '@mantine/core';
 import { Check, CircleAlert, Copy, KeyRound, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useLanguage, type Localized } from '../../lib/language';
-import { QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
   useAgentKeysQuery,
@@ -324,7 +325,7 @@ export function PermissionsSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Agent access', zh: '代理访问' })}
         description={t({
           en: 'Scoped credentials for headless agents. Every key is limited to the scopes you grant and can be revoked at any time.',
@@ -384,12 +385,7 @@ export function PermissionsSettingsSection() {
                         justify="space-between"
                         align="flex-start"
                         wrap="nowrap"
-                        p="sm"
-                        style={{
-                          border: '1px solid var(--mantine-color-default-border)',
-                          borderRadius: 'var(--mantine-radius-sm)',
-                          opacity: status === 'active' ? 1 : 0.6,
-                        }}
+                        className={styles.record}
                       >
                         <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                           <Group gap="xs">
@@ -454,7 +450,7 @@ export function PermissionsSettingsSection() {
             </QueryBoundary>
           )}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
       <MintAgentKeyModal
         opened={mintOpen}

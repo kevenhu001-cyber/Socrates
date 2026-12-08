@@ -1,3 +1,4 @@
+import styles from './settings.module.css';
 import { useState } from 'react';
 import {
   ActionIcon,
@@ -16,7 +17,7 @@ import {
 } from '@mantine/core';
 import { Brain, CircleAlert, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
-import { QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAddMemoryMutation,
   useClearAllMemoriesMutation,
@@ -81,7 +82,7 @@ export function MemorySettingsSection() {
   };
 
   return (
-    <SettingsSectionCard
+    <SettingsSection
       title={t({ en: 'Cross-session memory', zh: '跨会话记忆' })}
       description={t({
         en: 'These notes can be referenced by the assistant in later chats.',
@@ -159,12 +160,7 @@ export function MemorySettingsSection() {
                     align="flex-start"
                     wrap="nowrap"
                     justify="space-between"
-                    p="sm"
-                    style={{
-                      border: '1px solid var(--mantine-color-default-border)',
-                      borderRadius: 'var(--mantine-radius-sm)',
-                      opacity: memory.enabled ? 1 : 0.55,
-                    }}
+                    className={styles.record}
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                       <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
@@ -279,6 +275,6 @@ export function MemorySettingsSection() {
           </Group>
         </Stack>
       </Modal>
-    </SettingsSectionCard>
+    </SettingsSection>
   );
 }

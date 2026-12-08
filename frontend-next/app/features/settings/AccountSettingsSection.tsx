@@ -17,7 +17,7 @@ import {
 import { CalendarDays, CircleAlert, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
-import { QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
   useAccountUsageQuery,
@@ -65,7 +65,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
             leftSection={<UserRound size={16} />}
             value={draft}
             maxLength={50}
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 0 }}
             onChange={(event) => setDraft(event.currentTarget.value)}
           />
           <Button
@@ -101,7 +101,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
   if (!enabled) return null;
 
   return (
-    <SettingsSectionCard
+    <SettingsSection
       title={t({ en: 'Plan & usage', zh: '方案与用量' })}
       description={t({
         en: 'Current plan and this month’s built-in model usage.',
@@ -177,7 +177,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
           </Stack>
         ) : null}
       </QueryBoundary>
-    </SettingsSectionCard>
+    </SettingsSection>
   );
 }
 
@@ -204,7 +204,7 @@ export function AccountSettingsSection() {
 
   if (!account.data) {
     return (
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Account', zh: '账户' })}
         description={t({ en: 'Account status', zh: '账户状态' })}
       >
@@ -224,7 +224,7 @@ export function AccountSettingsSection() {
             </Button>
           </Stack>
         </Alert>
-      </SettingsSectionCard>
+      </SettingsSection>
     );
   }
 
@@ -235,12 +235,8 @@ export function AccountSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Account status', zh: '账户状态' })}
-        description={t({
-          en: 'Your signed-in identity and account facts.',
-          zh: '当前登录身份与账户信息。',
-        })}
         action={
           <Badge color={isGuest ? 'orange' : 'teal'} variant="light">
             {isGuest
@@ -313,11 +309,11 @@ export function AccountSettingsSection() {
             </div>
           </SimpleGrid>
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
       <UsageSection enabled={!isGuest} />
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Account security', zh: '账户安全' })}
         description={t({
           en: 'Password and account deletion are available for signed-in accounts.',
@@ -393,7 +389,7 @@ export function AccountSettingsSection() {
             </Group>
           ) : null}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
       <ChangePasswordModal
         opened={passwordOpen}

@@ -1,10 +1,10 @@
+import { DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Badge,
   Button,
   Center,
-  Container,
   Group,
   Loader,
   Modal,
@@ -151,22 +151,14 @@ export default function TasksPage() {
   };
 
   return (
-    <Container size="lg" py="xl">
+    <div className={directory.page}>
       <Stack gap="lg">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <div>
-            <Title order={1}>{t({ en: 'Scheduled', zh: '计划任务' })}</Title>
-            <Text size="sm" c="dimmed" mt={4}>
-              {t({
-                en: 'Reminders, recurring plans, and checklists that run on your account.',
-                zh: '在账户中运行的提醒、周期计划和清单。',
-              })}
-            </Text>
-          </div>
-          <Button leftSection={<Plus size={16} />} onClick={() => openCreate()}>
+        <DirectoryHeader
+          title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
+          action={<Button radius="xl" leftSection={<Plus size={16} />} onClick={() => openCreate()}>
             {t({ en: 'New task', zh: '新建任务' })}
-          </Button>
-        </Group>
+          </Button>}
+        />
 
         {banner ? (
           <Alert
@@ -181,19 +173,18 @@ export default function TasksPage() {
         ) : null}
 
         {hasTasks ? (
-          <Group justify="space-between" align="center" wrap="wrap">
+          <Group className={directory.toolbar}>
             <TextInput
               aria-label={t({ en: 'Search tasks', zh: '搜索任务' })}
               placeholder={t({ en: 'Search tasks', zh: '搜索任务' })}
               leftSection={<Search size={16} />}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-              style={{ flex: 1, minWidth: 220 }}
+              className={directory.search}
+              type="search"
+              radius="xl"
             />
             <Group gap="sm">
-              <Badge color="gray" variant="light">
-                {t({ en: `${visibleTasks.length} shown`, zh: `显示 ${visibleTasks.length} 个` })}
-              </Badge>
               <SegmentedControl
                 value={scope}
                 data={[
@@ -233,17 +224,17 @@ export default function TasksPage() {
             </Stack>
           </Alert>
         ) : !hasTasks ? (
-          <Stack gap="md" maw={620} w="100%" mx="auto">
-            <Stack align="center" gap="xs" py="lg">
-              <CalendarClock size={36} strokeWidth={1.6} />
-              <Title order={2} size="h3">{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
+          <Stack gap={0} maw={560} w="100%" mx="auto">
+            <div className={directory.empty}>
+              <span className={directory.emptyIcon} aria-hidden="true"><CalendarClock size={24} strokeWidth={1.7} /></span>
+              <Title order={2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
               <Text size="sm" c="dimmed" ta="center">
                 {t({ en: 'Choose a starter or write a task of your own.', zh: '从以下示例开始，或编写自己的任务。' })}
               </Text>
-            </Stack>
+            </div>
             {TASK_TEMPLATES.map((preset) => (
               <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
-                withBorder bg="var(--sc-panel)" p="md" radius="lg" ta="left" style={{ cursor: 'pointer' }}>
+                className={directory.starter} radius={0}>
                 <Group wrap="nowrap">
                   <BookOpen size={20} strokeWidth={1.7} />
                   <Stack gap={3} flex={1}>
@@ -279,7 +270,7 @@ export default function TasksPage() {
             </Stack>
           </Paper>
         ) : (
-          <Stack gap="sm">
+          <Stack gap={0}>
             {visibleTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -334,6 +325,6 @@ export default function TasksPage() {
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </div>
   );
 }

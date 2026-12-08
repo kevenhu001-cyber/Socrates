@@ -1,10 +1,10 @@
+import styles from './auth.module.css';
 import {
   Alert,
   Anchor,
   Button,
-  Center,
+  Divider,
   Group,
-  Paper,
   PasswordInput,
   Stack,
   Text,
@@ -105,16 +105,16 @@ export default function AuthPage() {
   }
 
   return (
-    <Center mih="100dvh" p="md">
-      <Paper component="main" w="100%" maw={440} p="xl" withBorder bg="var(--sc-panel)">
-        <Stack gap="lg">
-          <Group gap="sm">
-            <img src={logo} width={28} height={28} alt="" />
-            <Text fw={600}>Socrates</Text>
-          </Group>
+    <div className={styles.page}>
+      <Link className={styles.brand} to="/" aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}>
+        <img src={logo} width={26} height={26} alt="" />
+        Socrates
+      </Link>
+      <main className={styles.form}>
+        <Stack gap="md">
           {verifyToken ? (
             <>
-              <Title order={1} size="h3">
+              <Title order={1} className={styles.title}>
                 {t({ en: 'Email verification', zh: '邮箱验证' })}
               </Title>
               <Text>
@@ -129,7 +129,7 @@ export default function AuthPage() {
             </>
           ) : (
             <>
-              <Title order={1} size="h2">
+              <Title order={1} className={styles.title}>
                 {headings[mode]}
               </Title>
               {(oauthError || action.error) && (
@@ -140,10 +140,13 @@ export default function AuthPage() {
               {notice && <Alert role="status">{notice}</Alert>}
               <form onSubmit={submit}>
                 <Stack>
-                  {mode !== 'reset' && <TextInput name="email" label={t({ en: 'Email', zh: '邮箱' })} type="email" required autoComplete="email" />}
+                  {mode !== 'reset' && <TextInput size="md" name="email" label={t({ en: 'Email', zh: '邮箱' })} type="email" required autoComplete="email" />}
                   {(mode === 'password' || mode === 'register' || mode === 'reset') && (
-                    <PasswordInput name="password" label={t({ en: 'Password', zh: '密码' })} required autoComplete={mode === 'password' ? 'current-password' : 'new-password'} />
+                    <PasswordInput size="md" name="password" label={t({ en: 'Password', zh: '密码' })} required autoComplete={mode === 'password' ? 'current-password' : 'new-password'} />
                   )}
+                  {mode === 'password' && <Group justify="flex-end" className={styles.recovery}>
+                    <Anchor component="button" type="button" data-auth-link onClick={() => changeMode('forgot')}>{headings.forgot}</Anchor>
+                  </Group>}
                   {mode === 'code' && (
                     <Group align="end" wrap="nowrap">
                       <TextInput flex={1} name="code" label={t({ en: 'Email code', zh: '邮箱验证码' })} required inputMode="numeric" autoComplete="one-time-code" />
@@ -155,29 +158,30 @@ export default function AuthPage() {
                       }}>{t({ en: 'Send code', zh: '发送验证码' })}</Button>
                     </Group>
                   )}
-                  <Button type="submit" loading={action.isPending}>{headings[mode]}</Button>
+                  <Button radius="xl" type="submit" loading={action.isPending}>{headings[mode]}</Button>
                 </Stack>
               </form>
               {mode === 'password' && (
-                <Stack gap="xs">
-                  <Button component="a" href="/api/v2/auth/oauth/github/start" variant="default" leftSection={<ExternalLink size={16} />}>
+                <Stack gap="sm">
+                  <Divider label={t({ en: 'or', zh: '或' })} labelPosition="center" />
+                  <Button component="a" href="/api/v2/auth/oauth/github/start" size="md" radius="xl" variant="default" leftSection={<ExternalLink size={16} />}>
                     {t({ en: 'Continue with GitHub', zh: '使用 GitHub 继续' })}
                   </Button>
-                  <Group gap="sm">
-                    <Anchor component="button" type="button" onClick={() => changeMode('code')}>{headings.code}</Anchor>
-                    <Anchor component="button" type="button" onClick={() => changeMode('register')}>{headings.register}</Anchor>
-                    <Anchor component="button" type="button" onClick={() => changeMode('forgot')}>{headings.forgot}</Anchor>
+                  <Button type="button" size="md" radius="xl" variant="default" onClick={() => changeMode('code')}>{headings.code}</Button>
+                  <Group justify="center" gap={6}>
+                    <Text size="sm" c="dimmed">{t({ en: "Don't have an account?", zh: '还没有账户？' })}</Text>
+                    <Anchor component="button" data-auth-link type="button" onClick={() => changeMode('register')}>{headings.register}</Anchor>
                   </Group>
                 </Stack>
               )}
               {mode !== 'password' && mode !== 'reset' && (
-                <Anchor component="button" type="button" onClick={() => changeMode('password')}>{headings.password}</Anchor>
+                <Anchor component="button" data-auth-link type="button" onClick={() => changeMode('password')}>{headings.password}</Anchor>
               )}
             </>
           )}
         </Stack>
-      </Paper>
-    </Center>
+      </main>
+    </div>
   );
 }
 

@@ -1,0 +1,48 @@
+.readingPage {
+  min-block-size: 100dvh;
+}
+
+.readingBar {
+  display: flex;
+  min-block-size: var(--sc-topbar-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-inline: var(--sc-view-gutter);
+}
+
+.wordmark {
+  color: var(--mantine-color-text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-decoration: none;
+}
+
+.readingHeader {
+  max-inline-size: var(--sc-content-width);
+  margin-inline: auto;
+  padding-block: clamp(1.5rem, 5vw, 3rem) 1.5rem;
+  padding-inline: var(--sc-view-gutter);
+  text-align: center;
+}
+
+.readingHeader h1 {
+  overflow-wrap: anywhere;
+}
+
+.reader {
+  min-inline-size: 0;
+  padding-block-end: max(2rem, env(safe-area-inset-bottom));
+}
+
+.state {
+  min-block-size: 50dvh;
+  padding: var(--sc-view-gutter);
+  text-align: center;
+}
+
+.stateDetails {
+  max-inline-size: 25rem;
+  overflow-wrap: anywhere;
+}

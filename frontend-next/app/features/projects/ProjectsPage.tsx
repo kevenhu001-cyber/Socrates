@@ -1,12 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
+import { useMemo, useState } from 'react';
 import {
   ActionIcon,
   Alert,
   Anchor,
   Badge,
-  Box,
   Button,
-  Container,
   Group,
   Loader,
   Menu,
@@ -20,12 +20,12 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import {
   AlertCircle,
   ArrowLeft,
-  CalendarDays,
+  Folder,
   MessageSquare,
   MoreHorizontal,
   Pencil,
@@ -67,30 +67,27 @@ function memoryLabel(project: Project, t: Translate): string {
     : t({ en: 'Personal and project memory', zh: '个人与项目记忆' });
 }
 
-function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action?: ReactNode;
+function ProjectMenu({ name, t, onEdit, onDelete }: {
+  name: string; t: Translate; onEdit: () => void; onDelete: () => void;
 }) {
   return (
-    <Stack align="center" gap="sm" py="xl">
-      <ThemeIcon size={52} radius="xl" variant="light">
-        {icon}
-      </ThemeIcon>
-      <Text fw={600} ta="center">
-        {title}
-      </Text>
-      <Text size="sm" c="dimmed" ta="center" maw={420}>
-        {description}
-      </Text>
-      {action}
-    </Stack>
+    <Menu position="bottom-end" withinPortal>
+      <Menu.Target>
+        <ActionIcon variant="subtle" color="gray" radius="xl" size={44}
+          aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
+          <MoreHorizontal size={18} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<Pencil size={16} />} onClick={onEdit}>
+          {t({ en: 'Edit project', zh: '编辑项目' })}
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item leftSection={<Trash2 size={16} />} color="red" onClick={onDelete}>
+          {t({ en: 'Delete project', zh: '删除项目' })}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 
@@ -105,102 +102,50 @@ function ProjectCard({
   onEdit: (project: Project) => void;
   onDelete: (project: Project) => void;
 }) {
-  const navigate = useNavigate();
   const color = safeColor(project.color);
   return (
-    <Paper withBorder radius="md" p="md">
+    <Paper className={directory.row}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Group align="flex-start" wrap="nowrap" gap="sm" style={{ minWidth: 0 }}>
-          <ThemeIcon size={40} radius="md" variant="light" color="gray">
-            <Box
-              w={12}
-              h={12}
-              bg={color ?? 'var(--mantine-color-gray-5)'}
-              style={{ borderRadius: '50%' }}
-            />
-          </ThemeIcon>
+          <span className={directory.rowMark} aria-hidden="true">
+            <Folder size={20} color={color ?? undefined} strokeWidth={1.7} />
+          </span>
           <Stack gap={4} style={{ minWidth: 0 }}>
             <Anchor
-              href={`/projects/${encodeURIComponent(project.id)}`}
-              onClick={(event) => {
-                event.preventDefault();
-                navigate(`/projects/${encodeURIComponent(project.id)}`);
-              }}
+              component={Link}
+              to={`/projects/${encodeURIComponent(project.id)}`}
+              className={directory.interactive}
               underline="hover"
               fw={600}
               style={{ color: 'inherit' }}
             >
               {project.name}
             </Anchor>
-            <Text size="sm" c="dimmed" lineClamp={2}>
-              {project.description ||
-                t({
-                  en: 'A focused place for related chats and instructions.',
-                  zh: '集中存放相关对话和指令的地方。',
-                })}
-            </Text>
+            {project.description && <Text size="sm" c="dimmed" lineClamp={2}>{project.description}</Text>}
             <Group gap="xs" mt={2}>
-              <Badge size="sm" variant="light" color="gray">
-                {memoryLabel(project, t)}
-              </Badge>
+              <Text size="xs" c="dimmed">{memoryLabel(project, t)}</Text>
               <Text size="xs" c="dimmed">
-                <Group gap={4} wrap="nowrap" component="span">
-                  <CalendarDays size={12} />
-                  {formatDate(project.createdAt, t)}
-                </Group>
+                {formatDate(project.createdAt, t)}
               </Text>
             </Group>
           </Stack>
         </Group>
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              aria-label={`${project.name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}
-            >
-              <MoreHorizontal size={18} />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<Pencil size={16} />} onClick={() => onEdit(project)}>
-              {t({ en: 'Edit project', zh: '编辑项目' })}
-            </Menu.Item>
-            <Menu.Item
-              leftSection={<Trash2 size={16} />}
-              color="red"
-              onClick={() => onDelete(project)}
-            >
-              {t({ en: 'Delete project', zh: '删除项目' })}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
+        <ProjectMenu name={project.name} t={t} onEdit={() => onEdit(project)} onDelete={() => onDelete(project)} />
       </Group>
     </Paper>
   );
 }
 
-function SessionRow({
-  session,
-  t,
-  onOpen,
-}: {
-  session: SessionSummary;
-  t: Translate;
-  onOpen: (id: string) => void;
-}) {
+function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
   const title =
     session.title?.trim() || session.topic?.trim() || t({ en: 'Untitled chat', zh: '未命名对话' });
   return (
-    <Paper withBorder radius="md" p="sm">
+    <Paper className={directory.row}>
       <Anchor
-        href={`/chat/${encodeURIComponent(session.id)}`}
-        onClick={(event) => {
-          event.preventDefault();
-          onOpen(session.id);
-        }}
+        component={Link}
+        to={`/chat/${encodeURIComponent(session.id)}`}
+        className={directory.interactive}
         underline="never"
-        style={{ color: 'inherit', display: 'block' }}
       >
         <Group wrap="nowrap" align="flex-start" gap="sm">
           <ThemeIcon size={34} radius="md" variant="light" color="gray">
@@ -230,13 +175,11 @@ function ProjectDetail({
   t,
   onEdit,
   onDelete,
-  onBack,
 }: {
   project: Project;
   t: Translate;
   onEdit: () => void;
   onDelete: () => void;
-  onBack: () => void;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -260,12 +203,10 @@ function ProjectDetail({
   return (
     <Stack gap="lg">
       <Anchor
-        href="/projects"
-        onClick={(event) => {
-          event.preventDefault();
-          onBack();
-        }}
+        component={Link}
+        to="/projects"
         underline="never"
+        c="dimmed"
         size="sm"
       >
         <Group gap={4} component="span">
@@ -274,47 +215,21 @@ function ProjectDetail({
         </Group>
       </Anchor>
 
-      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-        <Group align="flex-start" wrap="nowrap" gap="sm">
-          <ThemeIcon size={52} radius="lg" variant="light" color="gray">
-            <Box
-              w={16}
-              h={16}
-              bg={safeColor(project.color) ?? 'var(--mantine-color-gray-5)'}
-              style={{ borderRadius: '50%' }}
-            />
-          </ThemeIcon>
-          <Stack gap={4}>
-            <Title order={2}>{project.name}</Title>
-            <Text c="dimmed">
-              {project.description || t({ en: 'No description yet.', zh: '尚未添加描述。' })}
-            </Text>
-            <Group gap="xs">
-              <Badge variant="light" color="gray">
-                {memoryLabel(project, t)}
-              </Badge>
-              <Text size="xs" c="dimmed">
-                {t({ en: 'Created', zh: '创建于' })} {formatDate(project.createdAt, t)}
-              </Text>
-            </Group>
-          </Stack>
+      <DirectoryHeader title={project.name} action={
+        <Group gap="xs">
+          <Button radius="xl" leftSection={<MessageSquare size={16} />} loading={createChat.isPending}
+            onClick={() => createChat.mutate(project.id)}>
+            {t({ en: 'New chat', zh: '新对话' })}
+          </Button>
+          <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
         </Group>
-        <Group gap="sm" wrap="wrap">
-          <Button
-            leftSection={<MessageSquare size={16} />}
-            loading={createChat.isPending}
-            onClick={() => createChat.mutate(project.id)}
-          >
-            {t({ en: 'New chat in project', zh: '在项目中新建对话' })}
-          </Button>
-          <Button variant="default" leftSection={<Pencil size={16} />} onClick={onEdit}>
-            {t({ en: 'Edit', zh: '编辑' })}
-          </Button>
-          <Button variant="light" color="red" leftSection={<Trash2 size={16} />} onClick={onDelete}>
-            {t({ en: 'Delete', zh: '删除' })}
-          </Button>
-        </Group>
-      </Group>
+      } />
+      <Stack gap={4}>
+        {project.description && <Text>{project.description}</Text>}
+        <Text size="xs" c="dimmed">
+          {memoryLabel(project, t)} · {t({ en: 'Created', zh: '创建于' })} {formatDate(project.createdAt, t)}
+        </Text>
+      </Stack>
 
       {createChat.isError ? (
         <Alert color="red" icon={<AlertCircle size={18} />}>
@@ -342,7 +257,7 @@ function ProjectDetail({
 
       <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={4}>{t({ en: 'Chats in this project', zh: '此项目中的对话' })}</Title>
+          <Title order={2} size="h4">{t({ en: 'Chats in this project', zh: '此项目中的对话' })}</Title>
           {sessionsQuery.isSuccess ? (
             <Badge variant="light" color="gray">
               {sessions.length}
@@ -369,32 +284,21 @@ function ProjectDetail({
             </Stack>
           </Alert>
         ) : sessions.length === 0 ? (
-          <EmptyState
+          <DirectoryEmpty
             icon={<MessageSquare size={24} />}
             title={t({ en: 'No chats yet', zh: '还没有对话' })}
             description={t({
               en: 'Start a conversation and it will stay grouped with this project.',
               zh: '开始一段对话，它会归入此项目。',
             })}
-            action={
-              <Button
-                variant="default"
-                leftSection={<Plus size={16} />}
-                loading={createChat.isPending}
-                onClick={() => createChat.mutate(project.id)}
-              >
-                {t({ en: 'Start a chat', zh: '开始对话' })}
-              </Button>
-            }
           />
         ) : (
-          <Stack gap="sm">
+          <Stack gap={0}>
             {sessions.map((session) => (
               <SessionRow
                 key={session.id}
                 session={session}
                 t={t}
-                onOpen={(id) => navigate(`/chat/${encodeURIComponent(id)}`)}
               />
             ))}
           </Stack>
@@ -470,7 +374,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   }
 
   return (
-    <Container size="lg" py="xl">
+    <div className={directory.page}>
       <Stack gap="lg">
         {projectId ? (
           projectsQuery.isPending ? (
@@ -498,10 +402,9 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               t={t}
               onEdit={() => openEdit(selectedProject)}
               onDelete={() => setDeleteTarget(selectedProject)}
-              onBack={() => navigate('/projects')}
             />
           ) : (
-            <EmptyState
+            <DirectoryEmpty
               icon={<AlertCircle size={24} />}
               title={t({ en: 'Project not found', zh: '未找到项目' })}
               description={t({
@@ -521,28 +424,21 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           )
         ) : (
           <>
-            <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
-              <Stack gap={4}>
-                <Title order={2}>{t({ en: 'Projects', zh: '项目' })}</Title>
-                <Text c="dimmed" size="sm">
-                  {t({
-                    en: 'Keep related chats, files, and instructions together.',
-                    zh: '把相关的对话、文件和指令放在一起。',
-                  })}
-                </Text>
-              </Stack>
-              <Button leftSection={<Plus size={16} />} onClick={openCreate}>
+            <DirectoryHeader
+              title={t({ en: 'Projects', zh: '项目' })}
+              action={<Button radius="xl" leftSection={<Plus size={16} />} onClick={openCreate}>
                 {t({ en: 'Create project', zh: '创建项目' })}
-              </Button>
-            </Group>
-
-            <TextInput
+              </Button>}
+            />
+            {(projects.length > 0 || query) && <TextInput
+              type="search"
+              radius="xl"
               placeholder={t({ en: 'Search projects', zh: '搜索项目' })}
               aria-label={t({ en: 'Search projects', zh: '搜索项目' })}
               leftSection={<Search size={16} />}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
-            />
+            />}
 
             {projectsQuery.isPending ? (
               <Stack gap="sm">
@@ -564,21 +460,16 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 </Stack>
               </Alert>
             ) : projects.length === 0 ? (
-              <EmptyState
+              <DirectoryEmpty
                 icon={<Plus size={24} />}
                 title={t({ en: 'No projects yet', zh: '还没有项目' })}
                 description={t({
                   en: 'Create a project to group related chats and keep instructions in one place.',
                   zh: '创建项目，把相关对话分组，并将指令集中保存。',
                 })}
-                action={
-                  <Button leftSection={<Plus size={16} />} onClick={openCreate}>
-                    {t({ en: 'Create project', zh: '创建项目' })}
-                  </Button>
-                }
               />
             ) : visibleProjects.length === 0 ? (
-              <EmptyState
+              <DirectoryEmpty
                 icon={<Search size={24} />}
                 title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
                 description={t({
@@ -592,7 +483,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 }
               />
             ) : (
-              <Stack gap="sm">
+              <Stack gap={0}>
                 {visibleProjects.map((project) => (
                   <ProjectCard
                     key={project.id}
@@ -663,6 +554,6 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           </Group>
         </Stack>
       </Modal>
-    </Container>
+    </div>
   );
 }
