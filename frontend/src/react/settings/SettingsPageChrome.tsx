@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupRow } from '../ui/page/GroupRow';
@@ -128,6 +128,7 @@ export function SettingsNavigation({
   onQueryChange: (query: string) => void;
   onSectionChange: (section: SettingsSection) => void;
 }>) {
+  const searchInput = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
 
   /* Arrow keys walk the rail like a tab list: the categories are one
@@ -198,6 +199,7 @@ export function SettingsNavigation({
     <div className="settings-search">
       <PageSearchField
         inputId="settingsSearchInput"
+        inputRef={searchInput}
         label={label('搜索设置', 'Search settings')}
         query={query}
         onQuery={onQueryChange}
@@ -205,7 +207,7 @@ export function SettingsNavigation({
           label: label('清除搜索', 'Clear search'),
           onClick: () => {
             onQueryChange('');
-            document.getElementById('settingsSearchInput')?.focus();
+            searchInput.current?.focus();
           },
         }}
       />
@@ -278,7 +280,8 @@ export function SettingsNavigation({
                   <p className="settings-index-group-label">{groupName}</p>
                 ) : (
                   <Button
-                    variant="surface"
+                    variant="ghost"
+                    size="xs"
                     className="settings-index-group-label settings-group-toggle"
                     aria-expanded={expanded}
                     aria-controls={`settings-group-${key}`}

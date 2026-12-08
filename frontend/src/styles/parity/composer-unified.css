@@ -124,7 +124,7 @@
   min-width: 0;
 }
 
-.composer-shell #effortTrigger [data-effort-value] {
+.composer-shell [data-chat-config-trigger] [data-effort-value] {
   max-inline-size: min(9.5rem, 36vw);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -393,7 +393,7 @@
     inline-size: clamp(7rem, 32vw, 8rem);
     justify-content: center;
   }
-  .composer-shell #effortTrigger[data-effort-chip='quick'] [data-effort-value] {
+  .composer-shell [data-effort-chip='quick'] [data-effort-value] {
     max-inline-size: calc(100% - 2 * var(--ui-icon-nav));
     text-align: center;
   }

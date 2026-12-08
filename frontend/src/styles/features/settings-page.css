@@ -456,7 +456,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 }
 
 /* The focused list is a keyboard proxy: the highlighted option shows focus. */
-[role='dialog'] [tabindex='0']:has(.settings-select-option[data-highlight]):focus {
+[role='dialog'] [tabindex='0']:has(.settings-select-option[aria-selected='true']):focus {
   --ui-focus-shadow: none;
 }
 
@@ -1263,7 +1263,7 @@ html[data-show-grid='true'] .settings-reading-preview {
       .provider-active-btn,
       .provider-row-actions button,
       .provider-overview-actions button,
-      #addProviderBtn,
+      .provider-add-button,
       .settings-model-hero button
     ) {
     min-block-size: var(--ui-control-touch);

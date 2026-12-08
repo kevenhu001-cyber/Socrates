@@ -179,6 +179,7 @@ export function ModelsSettingsPane({
               <Button
                 ref={addButton}
                 id="addProviderBtn"
+                className="provider-add-button"
                 size="sm"
                 disabled={saving}
                 onClick={() => setView({ kind: 'catalogue' })}

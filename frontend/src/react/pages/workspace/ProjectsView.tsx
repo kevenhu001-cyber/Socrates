@@ -25,7 +25,8 @@ function ProjectRow({
   return (
     <div className="workspace-row project-row">
       <Button
-        variant="surface"
+        variant="ghost"
+        size="touch"
         type="button"
         className="project-main"
         onClick={() => dispatch.openProject(project.id)}
