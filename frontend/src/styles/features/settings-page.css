@@ -49,6 +49,9 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   --settings-column-width: 64rem;
   --settings-inset: var(--ui-space-lg);
   --settings-bar-height: var(--ui-control-touch);
+  --settings-section-gap: var(--ui-space-xl);
+  --settings-form-row-min: var(--ui-foundation-space-xxl);
+  --settings-form-row-pad: var(--ui-space-sm);
   --settings-form-fill: color-mix(in srgb, var(--ui-bg-panel) 65%, var(--ui-bg-page));
   display: grid;
   grid-template-columns: var(--settings-rail-width) minmax(0, 1fr);
@@ -192,7 +195,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   min-height: var(--ui-control-sm);
   margin: 0;
   border: 0;
-  border-radius: var(--ui-radius-row);
+  border-radius: var(--ui-radius-xs);
   background: transparent;
   text-align: start;
 }
@@ -206,7 +209,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   min-height: var(--ui-control-sm);
   padding: var(--ui-space-xs) var(--ui-space-sm);
   gap: var(--ui-space-sm);
-  border-radius: var(--ui-radius-row);
+  border-radius: var(--ui-radius-xs);
   color: var(--ui-text-secondary);
 }
 
@@ -289,9 +292,8 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 .settings-page .settings-pane {
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-xxl);
+  gap: var(--settings-section-gap);
   width: 100%;
-  padding-block-end: var(--ui-space-xl);
 }
 
 .settings-page .settings-section { min-inline-size: 0; }
@@ -345,12 +347,25 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   background: var(--settings-form-fill);
 }
 
-.settings-page .settings-section-body > .ui-group-row {
+.settings-page :is(.settings-section-body, .settings-provider-results) .ui-group-row {
+  min-block-size: var(--settings-form-row-min);
+  padding-block: var(--settings-form-row-pad);
+}
+
+.settings-page .settings-section-body .ui-group-row {
   padding-inline: 0;
 }
 
-.settings-page .settings-section-body > .ui-group-row + .ui-group-row::before {
+.settings-page .settings-section-body .ui-group-row-description {
+  line-height: 1.5;
+}
+
+.settings-page .settings-section-body .ui-group-row + .ui-group-row::before {
   inset-inline: 0;
+}
+
+.settings-page .settings-section-body .ui-group-row:has(.ui-group-row-leading) + .ui-group-row::before {
+  inset-inline-start: calc(var(--ui-group-icon-size) + var(--ui-space-md));
 }
 
 .settings-page .settings-section-body > .provider-overview-actions {
@@ -537,6 +552,9 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 @media (max-width: 768px) {
   .settings-page {
     --settings-inset: var(--ui-mobile-page-gutter);
+    --settings-section-gap: var(--ui-foundation-space-md);
+    --settings-form-row-min: calc(var(--ui-control-touch) + var(--ui-space-sm));
+    --settings-form-row-pad: var(--ui-space-xs);
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -658,16 +676,16 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
     min-block-size: var(--ui-control-touch);
   }
 
-  .settings-page .settings-pane { gap: var(--ui-space-xl); }
-
-  .settings-page .settings-choice--segmented,
-  .settings-page .settings-choice--color,
-  .settings-page .settings-image-model-row,
-  .settings-page .settings-choice:has(textarea) {
+  .settings-page .settings-section-body :is(
+    .settings-choice--segmented,
+    .settings-choice--color,
+    .settings-image-model-row,
+    .settings-choice:has(textarea)
+  ) {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--ui-space-xs);
-    padding-block: var(--ui-space-md);
+    gap: var(--ui-space-sm);
+    padding-block: var(--ui-space-2-5);
   }
 
   .settings-page .settings-choice--segmented .ui-group-row-copy {
@@ -778,7 +796,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   margin: 0;
   padding: var(--ui-space-lg);
   border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-panel);
+  border-radius: var(--ui-radius-md);
   background-color: var(--ui-bg-page);
 }
 
@@ -833,7 +851,7 @@ html[data-show-grid='true'] .settings-reading-preview {
   block-size: var(--ui-control-md);
   padding: var(--ui-space-xxs);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-row);
   background: var(--ui-bg-control);
   cursor: pointer;
 }
@@ -1043,7 +1061,7 @@ html[data-show-grid='true'] .settings-reading-preview {
 
 .settings-page .provider-workbench-nav:not([hidden]) {
   display: grid;
-  gap: var(--ui-space-xl);
+  gap: var(--settings-section-gap);
 }
 
 .settings-page .settings-model-hero {
@@ -1158,7 +1176,7 @@ html[data-show-grid='true'] .settings-reading-preview {
 }
 
 .settings-provider-results .ui-group-row {
-  border-radius: var(--ui-radius-row);
+  border-radius: var(--ui-radius-xs);
 }
 
 .settings-provider-results .ui-group-row + .ui-group-row::before { display: none; }
