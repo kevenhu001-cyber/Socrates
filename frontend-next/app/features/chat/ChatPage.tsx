@@ -1,0 +1,278 @@
+import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
+import {
+  ActionIcon, Alert, Anchor, Button, Center, Group, Image, Loader, Modal, SegmentedControl,
+  Menu, Stack, Text, TextInput, Textarea, Title,
+} from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowUp, BookOpen, ChevronDown, Paperclip, Plus, Search, Share2, Square } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router';
+import logo from '../../../../frontend/public/logo.png?url';
+import { api } from '../../lib/api';
+import { useLanguage } from '../../lib/language';
+import { useAccount } from '../auth/session';
+import type { SessionDetail, StoredAttachment } from './messages';
+import type { FilesResponse } from '../library/types';
+import { ModelSelector, useChatOptions, useModels } from './models';
+import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
+import { learningModes, useConversation } from './useConversation';
+import styles from './chat.module.css';
+
+export default function ChatPage() {
+  const { chatId } = useParams();
+  const [search] = useSearchParams();
+  const location = useLocation();
+  const account = useAccount();
+  const t = useLanguage();
+  const session = useQuery({
+    queryKey: ['conversation', account.data?.id, chatId],
+    queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId ?? '')}?tail=40`, { signal }),
+    enabled: Boolean(chatId && account.data),
+  });
+
+  if (!account.data) {
+    return <div className={styles.home}>
+      <HomeTitle />
+      <Button component={Link} to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`}>
+        {t({ en: 'Sign in to start', zh: '登录以开始' })}
+      </Button>
+    </div>;
+  }
+  if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
+  if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
+  return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}`}
+    session={session.data} userId={account.data.id} projectId={session.data?.projectId ?? search.get('project') ?? undefined} />;
+}
+
+function HomeTitle() {
+  const t = useLanguage();
+  return <Stack align="center" gap="lg">
+    <Group gap="xs">
+      <Image src={logo} w={33} h={33} alt="" />
+      <Text size="lg" fw={650}>Socrates</Text>
+    </Group>
+    <Title order={1} className={styles.homeTitle}>{t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}</Title>
+  </Stack>;
+}
+
+function Conversation({ session, userId, projectId }: {
+  session?: SessionDetail;
+  userId: string;
+  projectId?: string;
+}) {
+  const t = useLanguage();
+  const viewport = useRef<HTMLDivElement>(null);
+  const { model, pending } = useModels();
+  const conversation = useConversation({ session, userId, model, projectId });
+  if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
+  return <AssistantRuntimeProvider runtime={conversation.runtime}>
+    <ThreadPrimitive.Root className={styles.thread}>
+      {session && <Group className={styles.threadHeader} justify="space-between" wrap="nowrap">
+        <Stack gap={1} miw={0}>
+          <Title order={1} size="h4" lineClamp={1}>{session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}</Title>
+          {session.branchedFrom?.sessionId && <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
+            {t({ en: 'Original conversation', zh: '原始对话' })}
+          </Anchor>}
+        </Stack>
+        <ShareConversation id={session.id} />
+      </Group>}
+      <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport}>
+        <AuiIf condition={(state) => state.thread.isEmpty}>
+          <div className={styles.home}>
+            {!session && <HomeTitle />}
+            <ConversationComposer
+              disabled={!model && !pending} canSwitchMode={!session} mode={conversation.mode}
+              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
+            {conversation.error && <Alert color="red" role="alert">{conversation.error}</Alert>}
+          </div>
+        </AuiIf>
+        <AuiIf condition={(state) => !state.thread.isEmpty}><Transcript viewport={viewport} /></AuiIf>
+        <AuiIf condition={(state) => !state.thread.isEmpty}>
+          <ThreadPrimitive.ViewportFooter className={styles.footer}>
+            <ScrollToBottom />
+            {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+            <ConversationComposer disabled={!model && !pending} canSwitchMode={false} mode={conversation.mode}
+              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
+          </ThreadPrimitive.ViewportFooter>
+        </AuiIf>
+      </ThreadPrimitive.Viewport>
+    </ThreadPrimitive.Root>
+  </AssistantRuntimeProvider>;
+}
+
+function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, setLearningMode, addLibraryFile }: {
+  disabled: boolean;
+  canSwitchMode: boolean;
+  mode: 'chat' | 'tutor';
+  learningMode: string | null;
+  setLearningMode: (value: string | null) => void;
+  addLibraryFile: (file: StoredAttachment) => Promise<void>;
+}) {
+  const t = useLanguage();
+  const setMode = useChatOptions((state) => state.setMode);
+  const placeholder = t({ en: 'Ask anything', zh: '有什么想问的？' });
+  return <Stack gap="xs" w="100%">
+    <ComposerPrimitive.Root className={styles.composer}>
+      <Group gap={6}><ComposerPrimitive.Attachments components={composerAttachments} /></Group>
+      <div className={styles.input}>
+        <ComposerPrimitive.Input asChild>
+          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={placeholder} />
+        </ComposerPrimitive.Input>
+      </div>
+      <div className={styles.composerBar}>
+        <AttachmentMenu addLibraryFile={addLibraryFile} />
+        <div className={styles.composerOptions}>
+          {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+          <ReasoningMenu />
+          <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
+          <AuiIf condition={(state) => state.thread.isRunning}>
+            <ComposerPrimitive.Cancel asChild>
+              <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
+                aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><Square size={15} /></ActionIcon>
+            </ComposerPrimitive.Cancel>
+          </AuiIf>
+          <AuiIf condition={(state) => !state.thread.isRunning}>
+            <ComposerPrimitive.Send asChild>
+              <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
+                aria-label={t({ en: 'Send message', zh: '发送消息' })}><ArrowUp size={19} /></ActionIcon>
+            </ComposerPrimitive.Send>
+          </AuiIf>
+        </div>
+      </div>
+    </ComposerPrimitive.Root>
+    <Group gap="xs">
+      {canSwitchMode && <SegmentedControl className={styles.desktopMode} size="xs" radius="xl" aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
+        value={mode} onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')} data={[
+          { value: 'chat', label: t({ en: 'Chat', zh: '对话' }) },
+          { value: 'tutor', label: t({ en: 'Tutor', zh: '导师' }) },
+        ]} />}
+      {disabled && <Anchor component={Link} to="/settings/models" size="sm">{t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}</Anchor>}
+    </Group>
+  </Stack>;
+}
+
+function LearningModeChip({ value, onChange }: {
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const t = useLanguage();
+  const items = [
+    { id: null, label: { en: 'Learning mode', zh: '学习模式' } },
+    ...learningModes.map((item) => ({ id: item.value, label: item.label })),
+  ];
+  const current = items.find((item) => item.id === value) ?? items[0];
+  return <Menu position="top-start" shadow="md" withinPortal>
+    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={styles.learningChip}
+      rightSection={<ChevronDown size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
+      {t(current.label)}
+    </Button></Menu.Target>
+    <Menu.Dropdown>
+      {items.map((item) => <Menu.Item key={item.id ?? 'default'} aria-current={item.id === value ? 'true' : undefined}
+        onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
+    </Menu.Dropdown>
+  </Menu>;
+}
+
+function ReasoningMenu() {
+  const t = useLanguage();
+  const reasoning = useChatOptions((state) => state.reasoning);
+  const setReasoning = useChatOptions((state) => state.setReasoning);
+  const levels = [
+    { id: 'auto', label: { en: 'Auto', zh: '自动' } },
+    { id: 'none', label: { en: 'Instant', zh: '即时' } },
+    { id: 'low', label: { en: 'Low', zh: '低' } },
+    { id: 'medium', label: { en: 'Medium', zh: '中' } },
+    { id: 'high', label: { en: 'High', zh: '高' } },
+  ] as const;
+  return <Menu position="top-end" width={145} shadow="md" withinPortal>
+    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={styles.composerChip}
+      rightSection={<ChevronDown size={13} />}
+      aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}>
+      {t(levels.find((level) => level.id === reasoning)?.label ?? levels[0].label)}
+    </Button></Menu.Target>
+    <Menu.Dropdown>
+      {levels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
+        onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
+    </Menu.Dropdown>
+  </Menu>;
+}
+
+function AttachmentMenu({ addLibraryFile }: { addLibraryFile: (file: StoredAttachment) => Promise<void> }) {
+  const t = useLanguage();
+  const [open, { open: show, close }] = useDisclosure(false);
+  const [search, setSearch] = useState('');
+  const data = useQuery({
+    queryKey: ['attachment-picker'],
+    queryFn: ({ signal }) => api<FilesResponse>('/api/v2/files?limit=100', { signal }),
+    enabled: open,
+    staleTime: 0,
+  });
+  const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  return <>
+    <Menu position="top-start" width={240} shadow="md" withinPortal>
+      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" aria-label={t({ en: 'Add to message', zh: '添加到消息' })}>
+        <Plus size={20} strokeWidth={1.8} />
+      </ActionIcon></Menu.Target>
+      <Menu.Dropdown>
+        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<Paperclip size={17} />}>
+          {t({ en: 'Upload files', zh: '上传文件' })}
+        </Menu.Item></ComposerPrimitive.AddAttachment>
+        <Menu.Item onClick={show} leftSection={<BookOpen size={17} />}>
+          {t({ en: 'Add from library', zh: '从资料库添加' })}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+    <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>
+      <Stack>
+        <TextInput value={search} onChange={(event) => setSearch(event.currentTarget.value)} autoComplete="off"
+          leftSection={<Search size={16} />} label={t({ en: 'Search files', zh: '搜索文件' })} />
+        {data.isPending && <Loader size="sm" />}
+        {data.error && <Alert color="red">{data.error.message}</Alert>}
+        {data.data && !files.length && <Text c="dimmed">{t({ en: 'No files found', zh: '没有匹配的文件' })}</Text>}
+        {files.map((file) => <Button key={file.id} variant="subtle" justify="start" fullWidth
+          onClick={() => {
+            void addLibraryFile({ id: file.id, fileId: file.id, name: file.name, mime: file.mimeType, size: file.size, kind: file.kind });
+            close();
+          }}>{file.name}</Button>)}
+      </Stack>
+    </Modal>
+  </>;
+}
+
+function ShareConversation({ id }: { id: string }) {
+  const t = useLanguage();
+  const [open, { open: show, close }] = useDisclosure(false);
+  const client = useQueryClient();
+  const route = `/api/v2/sessions/${encodeURIComponent(id)}/share`;
+  const queryKey = ['session-share', id];
+  const share = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api<{ token?: string | null; visibility: string }>(route, { signal }),
+    enabled: open,
+  });
+  const change = useMutation({
+    mutationFn: async (add: boolean) => {
+      if (add) await api(route, { method: 'POST', body: JSON.stringify({ visibility: 'unlisted' }) });
+      else await api(route, { method: 'DELETE' });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey }),
+  });
+  const token = share.data?.token;
+  return <>
+    <ActionIcon onClick={show} size={40} variant="subtle" color="gray" aria-label={t({ en: 'Share', zh: '分享' })}><Share2 size={18} /></ActionIcon>
+    <Modal opened={open} onClose={close} title={t({ en: 'Share conversation', zh: '分享对话' })}>
+      <Stack>
+        {share.isPending && <Loader size="sm" />}
+        {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
+        {token && <Anchor href={`/a/${encodeURIComponent(token)}`} target="_blank" rel="noopener noreferrer">
+          {t({ en: 'Open share link', zh: '打开分享链接' })}
+        </Anchor>}
+        {share.data && <Button color={token ? 'red' : undefined} variant={token ? 'light' : 'filled'}
+          loading={change.isPending} onClick={() => change.mutate(!token)}>
+          {token ? t({ en: 'Revoke link', zh: '撤销链接' }) : t({ en: 'Create link', zh: '创建链接' })}
+        </Button>}
+      </Stack>
+    </Modal>
+  </>;
+}

@@ -1,0 +1,94 @@
+import {
+  examAnswerValue, examAnswersOf, examProgress, examResults, parseExamQuestions,
+  type ExamAnswerValue,
+} from '@socrates/core/examModel';
+import type { ExamData } from '@socrates/contracts';
+import { Alert, Badge, Button, Container, Group, Paper, Progress, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
+import { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
+import remarkMath from 'remark-math';
+import 'katex/dist/katex.min.css';
+import { useLanguage } from '../../lib/language';
+
+export function ExamSheet({ exam, onSave, saving, error }: {
+  exam: ExamData;
+  onSave?: (exam: ExamData) => void;
+  saving?: boolean;
+  error?: string;
+}) {
+  const t = useLanguage();
+  const [answers, setAnswers] = useState(() => examAnswersOf(exam));
+  const submitted = Boolean(exam.submitted);
+  const readOnly = !onSave || submitted;
+  const questions = parseExamQuestions(exam);
+  const progress = examProgress(questions, answers);
+  const result = submitted ? examResults(questions, answers, (en, zh) => t({ en, zh })) : null;
+
+  function put(index: number, answer: ExamAnswerValue | undefined) {
+    if (answer !== undefined) setAnswers((current) => ({ ...current, [index]: answer }));
+  }
+
+  return <Container size="md" py="xl">
+    <Stack gap="lg">
+      <Title order={1}>{exam.topic || t({ en: 'Exam', zh: '考试' })}</Title>
+      {error && <Alert color="red" role="alert">{error}</Alert>}
+      {!questions.length && <Alert>{t({ en: 'There are no questions in this exam.', zh: '这份考试没有题目。' })}</Alert>}
+      {result ? <Badge color="dark" size="lg">{result.correct} / {result.total} {result.correctLabel} · {result.percent}%</Badge>
+        : <Progress value={progress.total ? progress.answered / progress.total * 100 : 0}
+            aria-label={t({ en: 'Questions answered', zh: '答题进度' })} />}
+      {questions.map((question, index) => {
+        const row = result?.questions[index];
+        const answer = answers[question.index];
+        const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
+        return <Paper withBorder p="lg" key={question.index} bg="var(--sc-panel)">
+          <Stack gap="sm">
+            <Group justify="space-between">
+              <Title order={2} size="h5">{heading}</Title>
+              {row && <Badge color={row.isCorrect ? 'teal' : 'red'}>{row.statusLabel}</Badge>}
+            </Group>
+            <ExamText text={question.prompt} />
+            {question.type === 'multiple-choice' ? (
+              <Radio.Group aria-label={heading} value={String(examAnswerValue(question, answer) ?? '')}
+                onChange={(selected) => put(question.index, Number(selected))}>
+                <Stack gap="sm">
+                  {question.options.map((option, i) => <Radio key={option.letter} value={String(i)} disabled={readOnly || saving}
+                    label={<ExamText text={`${option.letter}. ${option.text}`} />} />)}
+                </Stack>
+              </Radio.Group>
+            ) : (
+              <Textarea aria-label={heading} value={String(answer ?? '')} disabled={readOnly || saving}
+                onChange={(event) => put(question.index, event.currentTarget.value)} autosize minRows={2} />
+            )}
+            {row && <Stack gap="xs">
+              {row.expectedAnswer && <>
+                <Text size="sm" fw={600}>{row.expectedLabel}</Text><ExamText text={row.expectedAnswer} />
+              </>}
+              {row.explanationText && <>
+                <Text size="sm" fw={600}>{row.explanationLabel}</Text><ExamText text={row.explanationText} />
+              </>}
+            </Stack>}
+          </Stack>
+        </Paper>;
+      })}
+      {onSave && !submitted && questions.length > 0 && (
+        <Group justify="flex-end">
+          <Button variant="default" loading={saving} onClick={() => onSave({ ...exam, answers })}>
+            {t({ en: 'Save answers', zh: '保存答案' })}
+          </Button>
+          <Button loading={saving} disabled={progress.answered !== progress.total} onClick={() => onSave({ ...exam, answers, submitted: true })}>
+            {t({ en: 'Submit exam', zh: '提交考试' })}
+          </Button>
+        </Group>
+      )}
+    </Stack>
+  </Container>;
+}
+
+const remarkPlugins = [remarkMath];
+const rehypePlugins = [rehypeKatex];
+
+function ExamText({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}
+    components={{ p: ({ children }) => <Text component="span">{children}</Text> }}>{text}</ReactMarkdown>;
+}

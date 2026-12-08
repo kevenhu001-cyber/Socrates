@@ -1,0 +1,17 @@
+import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
+
+export default [
+  route('sign-in', 'features/auth/AuthPage.tsx'),
+  route('a/:token', 'routes/shared.tsx'),
+  layout('routes/workspace.tsx', [
+    index('routes/home.tsx'),
+    route('chat/:chatId', 'features/chat/ChatPage.tsx'),
+    route('library', 'features/library/LibraryPage.tsx'),
+    route('projects/:projectId?', 'features/projects/ProjectsPage.tsx'),
+    route('plugins', 'features/plugins/PluginsPage.tsx'),
+    route('exam/:examId?', 'features/exam/ExamPage.tsx'),
+    route('scheduled/:section?', 'features/tasks/TasksPage.tsx'),
+    route('settings/:section?', 'features/settings/SettingsPage.tsx'),
+    route('*', 'routes/not-found.tsx'),
+  ]),
+] satisfies RouteConfig;

@@ -1,0 +1,78 @@
+import { usePreferences } from './language';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+const csrfEndpoint = '/api/v2/auth/csrf-token';
+let csrfRequest: Promise<void> | undefined;
+
+function csrfToken() {
+  for (const cookie of document.cookie.split(';')) {
+    const [name, ...value] = cookie.trim().split('=');
+    if (name === 'csrf' || name === '__Host-socrates-csrf') return value.join('=');
+  }
+}
+
+function initializeCsrf() {
+  csrfRequest ??= fetch(csrfEndpoint, { credentials: 'include' })
+    .then(async (response) => {
+      if (!response.ok) throw await readError(response);
+    })
+    .finally(() => {
+      csrfRequest = undefined;
+    });
+  return csrfRequest;
+}
+
+async function readError(response: Response): Promise<ApiError> {
+  const body: { error?: string | { message?: string; code?: string }; message?: string; code?: string } =
+    await response.json().catch(() => ({}));
+  const detail = typeof body.error === 'object' ? body.error?.message : body.error;
+  const code = typeof body.error === 'object' ? body.error?.code : body.code;
+  return new ApiError(response.status, detail || body.message || response.statusText, code);
+}
+
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!path.startsWith('/api/v2/')) throw new Error('Expected a same-origin /api/v2/ URL');
+  const method = (init.method ?? 'GET').toUpperCase();
+  const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  const headers = new Headers(init.headers);
+  headers.set('X-Socrates-Locale', usePreferences.getState().language);
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const request = async () => {
+    if (mutating) {
+      const token = csrfToken();
+      if (token) headers.set('X-CSRF-Token', token);
+      else headers.delete('X-CSRF-Token');
+    }
+    return fetch(path, { ...init, headers, credentials: 'include' });
+  };
+
+  if (mutating && !csrfToken()) await initializeCsrf();
+  let response = await request();
+  if (response.status === 403 && mutating) {
+    const error = await readError(response.clone());
+    if (error.code !== 'CSRF_TOKEN_MISMATCH' && error.code !== 'CSRF_TOKEN_PARTIAL') return response;
+    await initializeCsrf();
+    response = await request();
+  }
+  return response;
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiResponse(path, init);
+  if (!response.ok) throw await readError(response);
+  const data: T = response.status === 204 ? (undefined as T) : await response.json();
+  return data;
+}

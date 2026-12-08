@@ -1,0 +1,16 @@
+import { Navigate, useSearchParams } from 'react-router';
+import ChatPage from '../features/chat/ChatPage';
+
+export default function Home() {
+  const [query] = useSearchParams();
+  const share = query.get('share');
+  const session = query.get('chat');
+  const exam = query.get('exam');
+  if (query.has('oauth_error') || query.has('token') || query.has('reset_token') || query.has('error')) {
+    return <Navigate to={`/sign-in?${query}`} replace />;
+  }
+  if (share) return <Navigate to={`/a/${encodeURIComponent(share)}`} replace />;
+  if (exam) return <Navigate to={`/exam/${encodeURIComponent(exam)}`} replace />;
+  if (session) return <Navigate to={`/chat/${encodeURIComponent(session)}`} replace />;
+  return <ChatPage />;
+}

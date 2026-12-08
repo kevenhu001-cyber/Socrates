@@ -1,0 +1,21 @@
+{
+  "include": ["app/**/*.ts", "app/**/*.tsx", "*.ts", "e2e/**/*.ts", ".react-router/types/**/*"],
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "paths": {
+      "@socrates/core/*": ["../packages/core/src/*"],
+      "@socrates/contracts": ["../packages/contracts/src/index.ts"]
+    },
+    "jsx": "react-jsx",
+    "rootDirs": [".", ".react-router/types"],
+    "noEmit": true,
+    "strict": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  }
+}
