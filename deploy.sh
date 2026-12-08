@@ -4,8 +4,9 @@
 #   or:   ./deploy.sh /path/to/index.html  # legacy: deploy a single SPA file
 #
 # Production path: app.topodrive.top is served from
-# /var/www/app.topodrive.top/. The frontend/ project bundles with Vite
-# to frontend/dist/, and we copy the bundle into that web root.
+# /var/www/app.topodrive.top/. The SPA source is selected by SPA_SOURCE:
+# "frontend-next" (React Router, build/client) is the production default
+# since 2026-12-10; "frontend" is the legacy Vite SPA (dist/).
 
 set -Eeuo pipefail
 
@@ -362,7 +363,26 @@ deploy_marketing_site() {
   fi
 }
 
-FRONTEND_DIR="${FRONTEND_DIR:-/home/ubuntu/User/Socrates/frontend}"
+# SPA source switch. "frontend" is the legacy Vite SPA; "frontend-next" is
+# the React Router migration and the production default since 2026-12-10.
+# frontend-next builds with React Router into build/client/ and has not
+# ported the /admin console yet, so the adminPanel gate applies only to
+# the legacy frontend source.
+SPA_SOURCE="${SPA_SOURCE:-frontend-next}"
+case "$SPA_SOURCE" in
+  frontend)
+    FRONTEND_DIR="${FRONTEND_DIR:-/home/ubuntu/User/Socrates/frontend}"
+    SPA_DIST_SUBDIR="dist"
+    ;;
+  frontend-next)
+    FRONTEND_DIR="${FRONTEND_DIR:-/home/ubuntu/User/Socrates/frontend-next}"
+    SPA_DIST_SUBDIR="build/client"
+    ;;
+  *)
+    echo "ERROR: unknown SPA_SOURCE '$SPA_SOURCE' (expected 'frontend' or 'frontend-next')" >&2
+    exit 1
+    ;;
+esac
 SERVER_DIR="${SERVER_DIR:-/home/ubuntu/User/Socrates/server}"
 APP_WEB_ROOT="${APP_WEB_ROOT:-/var/www/app.topodrive.top}"
 SITE_WEB_ROOT="${SITE_WEB_ROOT:-/var/www/topodrive.top}"
@@ -945,7 +965,7 @@ rollback_frontend() {
 #     file-level "is the include present anywhere" guard would leave that
 #     half-applied state stuck forever.
 install_spa_csp() {
-  local repo_root="${FRONTEND_DIR%/frontend}"
+  local repo_root="${FRONTEND_DIR%/frontend*}"
   local src="$repo_root/ops/nginx/csp-spa.conf"
   local awk_script="$repo_root/ops/nginx/insert-csp-include.awk"
   local snippets_dir="$NGINX_SNIPPETS_DIR"
@@ -1026,7 +1046,7 @@ install_spa_csp() {
 #     block that owns the managed SPA fallback, so a file shared by several
 #     vhosts is never edited in the wrong one.
 install_static_root_cache() {
-  local repo_root="${FRONTEND_DIR%/frontend}"
+  local repo_root="${FRONTEND_DIR%/frontend*}"
   local awk_script="$repo_root/ops/nginx/insert-static-cache.awk"
   local conf backup tmp rc=0
 
@@ -1080,7 +1100,7 @@ install_static_root_cache() {
 # every cold navigation. This matters especially when the hostname is behind
 # a CDN whose nearest POP is outside the user's region.
 install_spa_cache_policy() {
-  local repo_root="${FRONTEND_DIR%/frontend}"
+  local repo_root="${FRONTEND_DIR%/frontend*}"
   local awk_script="$repo_root/ops/nginx/insert-spa-cache.awk"
   local conf backup tmp rc=0
 
@@ -1305,9 +1325,9 @@ else
     # Production mode: build the Vite bundle and copy dist/* into the web root.
     echo "Installing frontend dependencies from package-lock.json…"
     (cd "$FRONTEND_DIR" && env -u npm_config_allow_scripts -u NPM_CONFIG_ALLOW_SCRIPTS npm ci --include=dev)
-    echo "Building frontend (Vite)…"
+    echo "Building $SPA_SOURCE…"
     (cd "$FRONTEND_DIR" && NODE_OPTIONS="$FRONTEND_NODE_OPTIONS" npm run build 2>&1 | tail -20)
-    DIST_DIR="$FRONTEND_DIR/dist"
+    DIST_DIR="$FRONTEND_DIR/$SPA_DIST_SUBDIR"
   fi
 
   if [[ ! -f "$DIST_DIR/index.html" ]]; then
@@ -1315,11 +1335,13 @@ else
     exit 1
   fi
 
-  # The /admin operator console ships inside the SPA bundle
+  # The /admin operator console ships inside the legacy frontend SPA bundle
   # (#adminPanel in index.html + the AdminPage island). If the marker
   # is missing, the build predates the admin console or the page was
-  # dropped — abort before the bundle reaches the web root.
-  if ! grep -q "adminPanel" "$DIST_DIR/index.html"; then
+  # dropped — abort before the bundle reaches the web root. frontend-next
+  # (React Router migration) has not ported /admin yet; the gate applies
+  # only to the legacy frontend source.
+  if [[ "$SPA_SOURCE" == "frontend" ]] && ! grep -q "adminPanel" "$DIST_DIR/index.html"; then
     echo "ERROR: built bundle has no admin console entry (#adminPanel missing from dist/index.html)" >&2
     exit 1
   fi
