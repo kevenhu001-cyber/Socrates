@@ -204,7 +204,6 @@ function buildComposerControls(opts: {
   voicePhase: 'idle' | 'recording' | 'transcribing';
   voiceTimerLabel: string;
   voiceUnavailable: string | null;
-  quietEmptyLanding: boolean;
   streaming: boolean;
   primaryLabel: string;
   canSend: boolean;
@@ -237,7 +236,6 @@ function buildComposerControls(opts: {
       label: opts.primaryLabel,
       ready: opts.canSend,
       sending: opts.sending,
-      hideWhenDisabled: opts.quietEmptyLanding,
       onPress: opts.handlePrimaryClick,
     },
   };
@@ -424,7 +422,6 @@ export function ComposerShell({
               voicePhase,
               voiceTimerLabel,
               voiceUnavailable,
-              quietEmptyLanding: phone && surface !== 'chat' && !canSend && !streaming,
               streaming,
               primaryLabel,
               canSend,

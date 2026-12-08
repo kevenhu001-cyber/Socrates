@@ -18,7 +18,9 @@ test('reference home keeps its bottom composer and phone configuration usable', 
   expect(rgbChannels(composerBackground)).toEqual([36, 36, 36]);
   const editor = composer.locator('.rich-composer-editor');
   const send = page.locator('#composerPrimaryBtn');
-  await expect(send).toBeHidden();
+  /* The empty landing keeps the send disc in its slot, disabled and muted. */
+  await expect(send).toBeVisible();
+  await expect(send).toBeDisabled();
   await expect(page.locator('#composerMicBtn')).toBeVisible();
   await expect(page.locator('#effortTrigger')).toBeVisible();
   const idleRect = await composer.boundingBox();
@@ -31,7 +33,8 @@ test('reference home keeps its bottom composer and phone configuration usable', 
   await expect(send).toBeVisible();
   await expect(send).toBeEnabled();
   await editor.fill('');
-  await expect(send).toBeHidden();
+  await expect(send).toBeVisible();
+  await expect(send).toBeDisabled();
   await expect(page.locator('#topicTitle')).toBeInViewport();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   await composer.locator('.rich-composer-editor').focus();
