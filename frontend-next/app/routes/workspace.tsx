@@ -60,7 +60,7 @@ export default function Workspace() {
     <AppShell className={styles.shell} withBorder={false}
       transitionDuration={reduceMotion ? 0 : 220} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: compact ? 60 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      navbar={{ width: compact ? 60 : 261, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <AppShell.Header className={styles.header} hiddenFrom="sm">
         <ActionIcon variant="subtle" color="gray" className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
@@ -133,8 +133,8 @@ function NavigationRail({ account, signIn, compact, mobile, onToggle, onNavigate
       <div className={styles.railScroll}>
         <nav aria-label={t({ en: 'Workspace', zh: '工作区' })} className={styles.links}>
           <Tooltip disabled={!compact} label={newChat} position="right" withArrow={false} events={{ hover: true, focus: true, touch: false }}>
-            <Link to="/" onClick={onNavigate} className={styles.navLink} aria-label={newChat}>
-              <SquarePen size={19} /><span>{newChat}</span>
+            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
+              <SquarePen size={18} /><span>{newChat}</span>
             </Link>
           </Tooltip>
           {navigation.map(({ path, title, Icon }) => (

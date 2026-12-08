@@ -18,16 +18,16 @@
 .threadHeader {
   flex: none;
   min-height: var(--sc-topbar-height);
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
-  padding-inline: var(--sc-view-gutter);
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-inline: 18px;
 }
 
-.threadHeader .threadHeading { grid-column: 2; }
+.threadHeader .threadHeading { grid-column: auto; }
 .mobileThreadHeader { width: 100%; }
 
 .threadHeading {
   min-width: 0;
-  text-align: center;
+  text-align: start;
 }
 
 .threadTitle {
@@ -35,10 +35,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 550;
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.4;
-  letter-spacing: -.015em;
+  letter-spacing: 0;
 }
 
 .threadHeading a {
@@ -71,7 +71,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rem;
+  gap: 21px;
   padding-block: var(--sc-view-gutter) clamp(4rem, 9.83dvh, 7rem);
 }
 
@@ -86,14 +86,19 @@
   margin: 0;
   text-align: center;
   font-size: 1.5rem;
-  line-height: 1.75rem;
-  letter-spacing: -.01em;
-  font-weight: 400;
+  line-height: 2rem;
+  letter-spacing: 0;
+  font-weight: 600;
   text-wrap: balance;
 }
 
-/* One input tree. On wide screens its tools bookend the text; when space is
-   tight the text takes its own row. Neither layout remounts the editor. */
+@media (max-width: 439px) {
+  .homeTitle { font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
+}
+
+/* The shipped frontend composer: a flat 52px capsule. Tools, editor, options
+   and send share one row; the editor grows upward. Light separates the paper
+   with a hairline, dark lets the fill step carry the edge. */
 .composeArea {
   container: compose / inline-size;
   width: 100%;
@@ -102,23 +107,26 @@
 
 .composer {
   display: grid;
-  align-items: end;
-  grid-template-areas: "files files files files" "add input options send";
+  grid-template-areas:
+    "files files files files"
+    "add input options send";
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 0 4px;
+  align-items: end;
+  gap: 2px;
   width: 100%;
-  padding: 6px 7px 6px 9px;
-  border: 1px solid var(--sc-composer-line, var(--sc-line));
+  padding: 8px;
+  border: 1px solid var(--sc-composer-line, transparent);
   border-radius: var(--sc-radius-composer);
-  background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-composer);
+  background: var(--sc-composer-bg, var(--sc-panel));
+  box-shadow: var(--sc-composer-shadow, none);
   transition: border-color var(--sc-motion-fast) var(--sc-ease-out),
-              box-shadow var(--sc-motion-standard) var(--sc-ease-out);
+              box-shadow var(--sc-motion-standard) var(--sc-ease-out),
+              background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .composer:focus-within {
   border-color: var(--sc-line-strong);
-  box-shadow: var(--sc-shadow-composer-focus);
+  box-shadow: var(--sc-composer-shadow-focus, var(--sc-composer-shadow, none));
 }
 
 .attachmentList {
@@ -129,19 +137,21 @@
 }
 
 .attachmentList:empty { display: none; }
-.composer > .attachmentList { grid-area: files; padding: 3px 5px 6px; }
+.composer > .attachmentList { grid-area: files; padding: 0 0 6px; }
 .message > .attachmentList { margin-block-end: .375rem; }
 .message[data-author='user'] > .attachmentList { justify-content: flex-end; }
 
-.input { grid-area: input; min-width: 0; align-self: center; }
+.input { grid-area: input; min-width: 0; align-self: end; }
 
+/* 16 / 26, one line plus 3px breathing room inside the 36px control row. */
 .input textarea {
   display: block;
-  min-height: 36px;
-  padding: 6px 3px 6px 6px;
+  min-height: 26px;
+  padding: 3px 0 3px 4px;
+  border: none;
   font: inherit;
-  font-size: 1.0625rem;
-  line-height: 1.5rem;
+  font-size: 1rem;
+  line-height: 1.625rem;
   color: var(--mantine-color-text);
 }
 
@@ -166,14 +176,17 @@
   min-width: 0;
   min-height: 36px;
   gap: 2px;
+  overflow: hidden;
 }
 
+/* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
   --button-pr: .5rem;
   --button-pl: .5rem;
   --button-color: var(--sc-dimmed);
   min-width: 0;
-  min-height: 32px;
+  min-height: 36px;
+  border: 0;
   border-radius: 999px;
   font-size: .8125rem;
   font-weight: 500;
@@ -212,36 +225,32 @@
 
 .reasoningChip[aria-expanded='true'] {
   color: var(--mantine-color-text);
-  background: var(--sc-soft);
+  background: var(--sc-active);
 }
 .reasoningChip[aria-expanded='true'] :global(.mantine-Button-section[data-position='right']) { opacity: 1; transform: rotate(180deg); }
 
 .sendButton {
-  color: var(--mantine-color-body);
-  background: var(--mantine-color-text);
+  color: #ffffff;
+  background: var(--sc-brand-fill, var(--mantine-color-text));
   box-shadow: none;
   transition: transform var(--sc-motion-fast) var(--sc-ease-out),
               background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
+.sendButton:not(:disabled):hover { background: var(--sc-brand-hover, var(--sc-brand-fill)); }
 .sendButton:not(:disabled):active { transform: scale(.94); }
 .sendButton:disabled {
-  background: var(--sc-active);
+  background: transparent;
   color: var(--sc-dimmed);
+  opacity: .45;
 }
 
 .configureModel { display: block; text-align: center; margin-top: .5rem; }
 
 @container compose (max-width: 39rem) {
-  .composer {
-    grid-template-areas: "files files files" "input input input" "add options send";
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding: 7px;
-  }
-  .input textarea { padding: 6px 8px 4px; }
-  .composerOptions { justify-content: flex-start; }
-  .reasoningChip { order: -1; }
-  .modelChip { max-width: 8rem; }
+  .composerChip { --button-pr: .5rem; --button-pl: .5rem; }
+  .modelChip { max-width: 6.5rem; }
+  .learningChip { max-width: 6rem; }
 }
 
 @container compose (max-width: 25rem) {
@@ -283,7 +292,7 @@
 .message[data-author='user'] {
   align-self: flex-end;
   width: fit-content;
-  max-width: min(80%, 38rem);
+  max-width: calc(100% - 88px);
 }
 
 .userMessage, .assistantMessage {
@@ -295,37 +304,45 @@
 .userMessage {
   padding: .625rem 1rem;
   border-radius: var(--sc-radius-bubble);
-  background: var(--sc-soft);
+  background: var(--sc-bubble, var(--sc-soft));
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
+
+.assistantMessage { line-height: 1.75; }
 
 .markdown {
   font-size: inherit;
-  line-height: 1.68;
+  line-height: 1.75;
 }
 
-.markdown :where(p, ul, ol, blockquote, pre, table) { margin-block: .75em; }
-.markdown :where(h1, h2, h3, h4) { margin-block: 1.3em .45em; line-height: 1.35; letter-spacing: -.02em; font-weight: 600; }
-.markdown h1 { font-size: 1.5em; }
-.markdown h2 { font-size: 1.25em; }
-.markdown h3 { font-size: 1.1em; }
-.markdown :where(ol, ul) { padding-inline-start: 1.5em; }
-.markdown li + li { margin-top: .25em; }
-.markdown blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 3px solid var(--sc-line-strong); color: var(--sc-dimmed); }
-.markdown hr { margin-block: 1.5rem; border: 0; border-top: 1px solid var(--sc-line); }
+.markdown :where(p, ul, ol, blockquote, pre, table) { margin-block: 1em; }
+.markdown :where(h1, h2, h3) { margin-block: 2em 1em; font-weight: 700; letter-spacing: 0; }
+.markdown :where(h4, h5, h6) { margin-block: 1em; font-weight: 600; letter-spacing: 0; }
+.markdown h1 { font-size: 1.5em; line-height: 1.42; }
+.markdown h2 { font-size: 1.375em; line-height: 1.45; }
+.markdown h3 { font-size: 1.25em; line-height: 1.5; }
+.markdown :where(h4, h5, h6) { font-size: 1em; line-height: 1.75; }
+.markdown :where(ol, ul) { padding-inline-start: 18px; }
+.markdown li + li { margin-top: 6px; }
+.markdown li::marker { color: var(--sc-dimmed); }
+.markdown blockquote { margin-inline: 0; padding-inline-start: 14px; border-inline-start: 2px solid var(--sc-faint, var(--sc-dimmed)); color: var(--mantine-color-text); }
+.markdown hr { margin-block: 2rem; border: 0; border-top: 1px solid var(--sc-line); }
 .markdown > :first-child { margin-block-start: 0; }
 .markdown > :last-child { margin-block-end: 0; }
 .markdown pre, .markdown table, .markdown :global(.katex-display) { max-width: 100%; overflow: auto; }
 .markdown pre {
-  padding: .875rem 1rem;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-lg);
+  padding: .75rem 1rem;
+  border: 0;
+  border-radius: 12px;
   background: var(--sc-rail);
   line-height: 1.5;
 }
-.markdown :not(pre) > code { padding: .12em .34em; border-radius: .35em; background: var(--sc-soft); font-size: .9em; }
+.markdown :not(pre) > code { padding: 0 5px; border-radius: 6px; background: var(--sc-code, var(--sc-soft)); font-size: .875em; }
 .markdown table { display: block; width: fit-content; border-collapse: collapse; }
-.markdown :where(th, td) { padding: .45em .75em; border-block-end: 1px solid var(--sc-line); text-align: start; }
-.markdown img { max-width: 100%; height: auto; border-radius: var(--mantine-radius-md); vertical-align: middle; }
+.markdown :where(th, td) { padding: .625em 1em; border-block-end: 1px solid var(--sc-line); text-align: start; }
+.markdown th { border-block-end-color: var(--sc-line-strong); font-weight: 500; }
+.markdown img { max-width: 100%; height: auto; border-radius: 12px; vertical-align: middle; }
 .verbatim, .reasoningBody { white-space: pre-wrap; }
 
 .edit {
@@ -499,10 +516,19 @@
   .activity { margin-block: 0; }
   .activityToggle { min-height: 40px; }
   .sources a { min-height: 44px; }
-  .addControl, .sendControl, .composerOptions { min-height: 44px; }
-  .addControl button { width: 44px; height: 44px; }
-  .composerChip { min-height: 44px; }
-  .sendControl { position: relative; width: 44px; }
+  /* Phone keeps the shipped two-row frame: editor on top, controls below. */
+  .composer {
+    grid-template-areas:
+      "files files files"
+      "input input input"
+      "add options send";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .input textarea { padding: 2px 8px; }
+  .addControl, .sendControl, .composerOptions { min-height: 36px; }
+  .addControl button { width: 36px; height: 36px; }
+  .sendControl { position: relative; width: 36px; }
   .sendButton::after { position: absolute; content: ''; inset: -6px; }
   .footer { padding-block-end: max(.625rem, env(safe-area-inset-bottom)); }
 }

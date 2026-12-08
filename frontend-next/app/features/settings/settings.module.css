@@ -45,9 +45,9 @@
 }
 .rail .tab svg { display: block; }
 @media (hover: hover) {
-  .rail .tab:hover { color: var(--mantine-color-text); background: var(--sc-soft); }
+  .rail .tab:hover { color: var(--mantine-color-text); background: var(--sc-nav-hover, var(--sc-soft)); }
 }
-.rail .tab[data-active] { color: var(--mantine-color-text); background: var(--sc-active); }
+.rail .tab[data-active] { color: var(--sc-nav-active-text, var(--mantine-color-text)); background: var(--sc-nav-active, var(--sc-active)); }
 .rail .tab:focus-visible { outline-offset: -2px; }
 .panel { min-inline-size: 0; padding-block-start: 1.4rem; overflow-wrap: anywhere; }
 .paneTitle {

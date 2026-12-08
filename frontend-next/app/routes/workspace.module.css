@@ -47,7 +47,7 @@
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-line);
+  border-inline-end: 1px solid var(--sc-line-soft, var(--sc-line));
 }
 
 .drawer {
@@ -65,13 +65,14 @@
 }
 
 .railBody {
-  --rail-gutter: 8px;
-  --rail-row: 36px;
+  --rail-gutter: 12px;
+  --rail-row: 40px;
   display: flex;
   flex-direction: column;
   height: 100%;
   width: 100%;
   min-width: 0;
+  padding-block-start: 6px;
   color: var(--mantine-color-text);
 }
 
@@ -80,22 +81,24 @@
   align-items: center;
   justify-content: space-between;
   flex: none;
-  height: var(--sc-topbar-height, 56px);
-  padding-inline: calc(var(--rail-gutter) + 6px) var(--rail-gutter);
+  height: 48px;
+  margin-block-end: 16px;
+  padding: 15px 0 10px 4px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
-  min-height: 36px;
-  border-radius: 8px;
-  color: inherit;
+  min-height: 40px;
+  padding-inline-start: 4px;
+  border-radius: 10px;
+  color: var(--sc-brand, var(--mantine-color-text));
   text-decoration: none;
-  font-size: 0.94rem;
+  font-size: 1.25rem;
+  line-height: 1.375rem;
   font-weight: 600;
-  letter-spacing: -0.025em;
 }
 
 .brand img { object-fit: contain; }
@@ -103,9 +106,9 @@
 .chromeButton,
 .recentAction {
   --ai-color: var(--sc-dimmed);
-  --ai-hover: var(--sc-active);
+  --ai-hover: var(--sc-nav-hover, var(--sc-active));
   flex: none;
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .chromeButton {
@@ -119,14 +122,39 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px var(--rail-gutter) 12px;
+  padding: 0 var(--rail-gutter) 12px;
   scrollbar-width: thin;
 }
 
 .links {
   display: grid;
+  gap: 2px;
 }
 
+/* chat-demo's elevated "new chat" pill: full-width, 40px, 100px radius. */
+.newChat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  margin-block-end: 8px;
+  padding: 0 16px;
+  border-radius: 100px;
+  background: var(--sc-pill, var(--sc-float));
+  color: var(--mantine-color-text);
+  box-shadow: var(--sc-pill-shadow, none);
+  text-decoration: none;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: box-shadow 0.3s ease;
+}
+
+.newChat > svg { flex: none; }
+
+.newChat,
 .navLink,
 .recentLink,
 .accountTrigger {
@@ -137,14 +165,14 @@
 .navLink,
 .recentRow,
 .accountTrigger {
-  border-radius: 9px;
+  border-radius: 12px;
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
 .navLink {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   min-height: var(--rail-row);
   padding-inline: 10px;
@@ -153,28 +181,35 @@
 }
 
 .navLink > svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex: none;
   stroke-width: 1.7;
 }
 
 .navLink[aria-current='page'],
 .recentRow:has([aria-current='page']) {
-  background: var(--sc-active);
+  background: var(--sc-nav-active, var(--sc-active));
+  color: var(--sc-nav-active-text, inherit);
 }
+
+.navLink[aria-current='page'] > svg { color: inherit; }
 
 .recents {
   margin-block-start: 24px;
 }
 
 .sectionLabel {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
   margin: 0;
-  padding: 0 10px 7px;
-  color: var(--sc-dimmed);
-  font-size: 0.773rem;
-  font-weight: 550;
-  line-height: 1.35;
+  padding: 2px 10px;
+  color: var(--sc-faint, var(--sc-dimmed));
+  background: var(--sc-rail);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
 .recentRow {
@@ -189,7 +224,7 @@
   min-width: 0;
   padding-inline: 10px 3px;
   border-radius: inherit;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   line-height: var(--rail-row);
   white-space: nowrap;
   overflow: hidden;
@@ -216,7 +251,7 @@
   min-width: 0;
   padding-inline: 8px;
   text-align: start;
-  font-size: 0.87rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -242,21 +277,31 @@
   justify-content: center;
 }
 
+.railBody[data-compact] .newChat {
+  width: 40px;
+  height: 40px;
+  margin-inline: auto;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.railBody[data-compact] .newChat > span { display: none; }
+
 .railBody[data-compact] .navLink,
 .railBody[data-compact] .accountTrigger {
   justify-content: center;
   padding-inline: 0;
 }
 
-.railBody[data-compact] .navLink > span {
-  display: none;
-}
+.railBody[data-compact] .navLink > span { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
   .recentRow:hover,
   .accountTrigger:hover,
-  .accountTrigger[aria-expanded='true'] { background: var(--sc-active); }
+  .accountTrigger[aria-expanded='true'] { background: var(--sc-nav-hover, var(--sc-active)); }
+
+  .newChat:hover { box-shadow: var(--sc-pill-shadow-hover, var(--sc-pill-shadow, none)); }
 
   .recentAction { opacity: 0; }
   .recentRow:hover .recentAction,

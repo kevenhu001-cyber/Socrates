@@ -1,6 +1,6 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Group, Loader, Modal,
+  ActionIcon, Alert, Anchor, Button, Center, Loader, Modal,
   Menu, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -138,13 +138,13 @@ function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, set
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
-            <ActionIcon size={32} radius="xl" variant="filled" className={styles.sendButton}
+            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
               aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><Square size={13} fill="currentColor" /></ActionIcon>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <ActionIcon size={32} radius="xl" variant="filled" className={styles.sendButton}
+            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><ArrowUp size={19} /></ActionIcon>
           </ComposerPrimitive.Send>
         </AuiIf>

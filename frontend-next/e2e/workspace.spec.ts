@@ -98,7 +98,7 @@ test('desktop uses an API-backed chat and restores the generated conversation', 
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page).toHaveURL(`/chat/${newId}`);
   await expect(page.getByText('The slope is')).toBeVisible();
-  await page.getByText('Reasoning', { exact: true }).click();
+  await page.getByText('Thoughts', { exact: true }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
@@ -115,7 +115,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.getByRole('textbox', { name: 'Ask anything' }).boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  await page.getByRole('button', { name: 'Add to message' }).click();
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByText('No files found')).toBeVisible();
