@@ -289,7 +289,12 @@ function ConversationTitle({
   conversationActive: boolean;
 }) {
   const title = useSessionStore((snapshot) => snapshot.sessionTitle || snapshot.topic);
-  if (!phone || !conversationActive || !title) return null;
+  /* Phones never show the sidebar, and the desktop rail can be collapsed, so
+     the header carries the title whenever the conversation row is not on
+     screen. With the sidebar open the row already names it and repeating the
+     text in the chrome would be noise. */
+  const sidebarOpen = useSidebarStore((snapshot) => snapshot.isOpen);
+  if (!conversationActive || !title || (!phone && sidebarOpen)) return null;
   return (
     <span className="top-conversation-title" id="topConversationTitle" title={title}>
       {title}

@@ -143,6 +143,22 @@ html:is([data-main-view='profilePage'], [data-main-view='settingsPage']) .app-sh
     margin-left: auto;
   }
 
+  /* Collapsed rail + active conversation: the sidebar row that names the chat
+     is off screen, so the header carries it. `TopBar.tsx` mounts this node only
+     in that state, which keeps one source of truth and no duplicate text. */
+  .app-shell .top-conversation-title {
+    display: block;
+    min-width: 0;
+    max-width: var(--ui-content-chat);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ui-text-primary);
+    font-size: var(--ui-font-size-md);
+    font-weight: var(--ui-font-weight-semibold);
+    line-height: var(--ui-text-ui-line);
+  }
+
   /* A wide sidebar or a narrow laptop must not put the model label under
      the centered mode switch. Reflow based on the available header width. */
   @container app-topbar (max-width: 64rem) {

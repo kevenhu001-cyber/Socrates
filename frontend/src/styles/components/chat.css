@@ -519,7 +519,12 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
   align-items: center;
   margin-top: var(--ui-space-xxs);
   opacity: 0;
-  transition: opacity var(--ui-duration-fast) var(--ui-ease-out);
+  /* LobeHub's answer actions rise into place instead of blinking: the row is
+     already mounted, so the 2px travel is paint-only and cannot shift text. */
+  translate: 0 2px;
+  transition:
+    opacity var(--ui-duration-fast) var(--ui-ease-out),
+    translate var(--ui-duration-fast) var(--ui-ease-out);
   min-height: var(--ui-control-sm);
 }
 .msg.assistant .msg-toolbar {
@@ -536,15 +541,18 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
 @media (hover: hover) {
   .msg:hover .msg-toolbar {
     opacity: 1;
+    translate: 0 0;
   }
 }
 @media (hover: none) {
   .msg-toolbar {
     opacity: 1;
+    translate: 0 0;
   }
 }
 .msg-list > .msg.assistant:last-child .msg-toolbar {
   opacity: 1;
+  translate: 0 0;
 }
 /* Older answers keep their actions on hover only. Forcing every settled row
    visible put five buttons under every answer in a long transcript — the row
