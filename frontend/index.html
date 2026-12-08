@@ -303,8 +303,9 @@
              first-paint placeholder; the mounted hero keeps the topicTitle id. -->
         <div class="home-hero" id="homeHero"><h1 class="topic-title greeting" id="topicTitle" data-greeting-static data-i18n-key="greeting.chat"><span class="visually-hidden">Socrates</span></h1></div>
         <p class="topic-sub" id="topicSub"></p>
-        <!-- .mobile-starter-prompts container removed: nothing ever
-             populated it (see ui/homeSuggestions.ts, a no-op shim). -->
+        <!-- Starting points (LobeHub's welcome chips). React owns the chips;
+             this host only reserves the slot so the composer never jumps. -->
+        <div class="home-suggestions" id="homeSuggestions"></div>
         <!-- Chat history surface — populated at runtime by main.js renderRecents()
              (server-sourced sessions) and the local fallback. Kept as an empty
              container so the layout reserves space without hard-coding demo

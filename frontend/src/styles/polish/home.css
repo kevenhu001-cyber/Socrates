@@ -29,6 +29,53 @@
   }
 }
 
+/* Welcome starting points — the LobeHub suggestion row. The slot collapses
+   while React is still mounting, so the composer never jumps, and the chips
+   arrive a beat after the greeting so the eye lands on the heading first. */
+.app-shell .home-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-xxs);
+  width: min(100%, var(--ui-content-chat));
+  margin: var(--ui-space-sm) auto 0;
+}
+
+.app-shell .home-suggestions:empty {
+  display: none;
+}
+
+/* Height and padding stay on the shared control ladder; the chip only rounds
+   the box and lets the label breathe the way LobeHub's prompts do. */
+.app-shell .home-suggestions > .home-suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
+  padding-inline: var(--ui-space-sm);
+  border-radius: var(--ui-radius-pill);
+  color: var(--ui-text-secondary);
+}
+
+@media (hover: hover) {
+  .app-shell .home-suggestions > .home-suggestion:hover {
+    color: var(--ui-text-primary);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell .home-suggestions > .home-suggestion {
+    --ui-surface-enter-offset: 4px;
+    animation: ui-surface-enter var(--ui-duration-fast) var(--ui-ease-out) backwards;
+  }
+  .app-shell .home-suggestions > .home-suggestion:nth-child(2) {
+    animation-delay: calc(var(--ui-duration-micro) / 2);
+  }
+  .app-shell .home-suggestions > .home-suggestion:nth-child(3) {
+    animation-delay: var(--ui-duration-micro);
+  }
+}
+
 /* The conversation's composer reserve is unnecessary on the landing page. */
 :where(:root[data-topic-setup-open]) .app-shell #mainInner {
   padding-bottom: 0;

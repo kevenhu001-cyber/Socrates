@@ -535,6 +535,16 @@ export const en = {
   'topic.extensions': 'Extensions',
   /* ChatGPT-style main page (2026-07-20) */
   'home.mobilePrompt': 'What’s on your mind today?',
+  'home.suggest.label': 'Start with',
+  'home.suggest.explain': 'Explain a concept',
+  'home.suggest.explainPrompt':
+    'Explain a concept I have never really understood, in plain language, with one example.',
+  'home.suggest.practice': 'Give me practice',
+  'home.suggest.practicePrompt':
+    'Give me three practice problems on a topic I am studying, then check my answers step by step.',
+  'home.suggest.check': 'Check my reasoning',
+  'home.suggest.checkPrompt':
+    'Here is my reasoning. Find the first step that is wrong, and explain why without giving me the answer.',
   'greeting.chat': "What's the plan for today?",
   'greeting.tutor': "Let's explore.",
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
