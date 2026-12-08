@@ -1,6 +1,6 @@
 import { Tooltip } from '@openai/apps-sdk-ui/components/Tooltip';
 import { shellHost } from '../../ui/shellHosts.ts';
-import { Fragment, useEffect } from 'react';
+import { useEffect } from 'react';
 import { PageIconButton } from '../ui/page/PageIconAction';
 import { Icon } from '../icons/Icon';
 import { mountOwnedRoot } from '../lib/boot/ownedRoot';
@@ -18,16 +18,7 @@ import { SidebarNavButton } from './SidebarNavButton';
 import { BUTTONS, NAV_ID, navButtonId, type NavButtonSpec } from './sidebarNav.items';
 import { useMorePopoverStore } from '../../sidebar/morePopover.store.ts';
 import { setMorePopoverOpen } from '../../sidebar/morePopover.ts';
-import { MorePopover } from '../morePopover';
-
-const DESKTOP_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>(['images', 'assistants', 'exam']);
-const MOBILE_MORE_DESTINATIONS = new Set<NavButtonSpec['key']>([
-  'scheduled',
-  'plugins',
-  'sites',
-  'assistants',
-  'exam',
-]);
+import { MorePopover, isMoreDestination } from '../morePopover';
 
 export function SidebarNav() {
   useLocaleRefresh();
@@ -35,7 +26,7 @@ export function SidebarNav() {
   const moreOpen = useMorePopoverStore((state) => state.isOpen);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
   const mobile = useMobileViewport();
-  const secondary = mobile ? MOBILE_MORE_DESTINATIONS : DESKTOP_MORE_DESTINATIONS;
+  const secondary = isMoreDestination(active) ? active : null;
 
   useEffect(() => {
     if (mobile && !sidebarOpen && moreOpen) setMorePopoverOpen(false);
@@ -49,13 +40,13 @@ export function SidebarNav() {
         item={button}
         active={
           active === button.key ||
-          (button.key === 'more' && active !== null && secondary.has(active))
+          (button.key === 'more' && secondary !== null)
         }
         expanded={button.key === 'more' ? moreOpen : undefined}
         trailing={
           button.key === 'search' ? (
             <kbd className="sidebar-nav-kbd" aria-hidden="true">
-              {i18n('sidebar.nav.kbd', '⌘K')}
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}
             </kbd>
           ) : undefined
         }
@@ -69,8 +60,6 @@ export function SidebarNav() {
           } else if (button.key === 'search') {
             closeSidebarOnMobile();
             getLegacyActions().cmdK.openCmdK();
-          } else if (button.key === 'skills') {
-            getLegacyActions().navigation.openPromptTemplatesModal();
           } else if (button.key !== 'more') {
             openNav(button.key);
           }
@@ -80,10 +69,11 @@ export function SidebarNav() {
     if (button.key === 'more') {
       return (
         <MorePopover
+          key={button.key}
           open={moreOpen}
           onOpenChange={setMorePopoverOpen}
           trigger={navigation}
-          current={active !== null && secondary.has(active) ? active : null}
+          current={secondary}
         />
       );
     }
@@ -118,16 +108,7 @@ export function SidebarNav() {
     );
   };
 
-  const buttons = mobile
-    ? BUTTONS.filter(({ key }) => !MOBILE_MORE_DESTINATIONS.has(key))
-    : BUTTONS;
-  return (
-    <WebUiTheme>
-      {buttons.map((button) => (
-        <Fragment key={button.key}>{renderButton(button)}</Fragment>
-      ))}
-    </WebUiTheme>
-  );
+  return <WebUiTheme>{BUTTONS.map(renderButton)}</WebUiTheme>;
 }
 
 export interface SidebarNavHandle {

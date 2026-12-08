@@ -11,134 +11,94 @@
 .app-shell .sites-panel {
   margin: 0 auto;
 }
-.app-shell .creation-sites-table {
-  margin-top: var(--ui-space-xl);
-  border: 0;
-}
-.app-shell .creation-sites-table .creation-table-head,
-.app-shell .creation-sites-table .creation-row {
-  grid-template-columns: minmax(0, 1fr) 150px 114px;
-  border: 0;
-  padding: var(--ui-space-3-5) var(--ui-space-lg);
-}
-.app-shell .creation-sites-table .creation-table-head {
-  padding-top: var(--ui-space-md);
-  padding-bottom: var(--ui-space-2-5);
-}
-.app-shell .creation-sites-table .creation-row {
-  min-height: 66px;
-}
-.app-shell .creation-site-main {
-  display: flex;
+.app-shell .creation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ui-space-lg);
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
+  gap: var(--ui-space-sm);
+  min-height: 64px;
+  padding: var(--ui-space-sm) 0;
 }
-.app-shell .creation-site-main strong {
+.app-shell .creation-row + .creation-row {
+  border-block-start: 1px solid var(--ui-border-subtle);
+}
+.app-shell .creation-row-copy {
+  display: grid;
+  gap: var(--ui-space-xxs);
+  min-width: 0;
+}
+.app-shell .creation-row-copy strong,
+.app-shell .creation-row-copy small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app-shell .creation-site-thumb {
-  display: block;
-  flex: none;
-  width: 80px;
-  height: 50px;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-bg-surface);
-}
-.app-shell .creation-site-visibility {
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-}
-.app-shell .creation-sites-table .creation-row-actions {
-  justify-content: flex-end;
-}
-.app-shell .creation-sites-table.is-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 15px;
-}
-.app-shell .creation-sites-table.is-grid .creation-table-head {
-  display: none;
-}
-.app-shell .creation-sites-table.is-grid .creation-row {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--ui-space-sm);
-  padding: 0;
-}
-.app-shell .creation-sites-table.is-grid .creation-site-main {
-  flex-direction: column;
-  align-items: stretch;
-}
-.app-shell .creation-sites-table.is-grid .creation-site-thumb {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1.5;
-}
-.app-shell .creation-sites-table.is-grid .creation-site-visibility {
-  padding: 0 var(--ui-space-xs);
-}
-.app-shell .creation-editor .ui-input-frame {
-  background: var(--ui-bg-field);
-}
-.app-shell .creation-table-head,
-.app-shell .creation-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 18px;
-  padding: var(--ui-space-3-5) var(--ui-space-lg);
-  border-bottom: 1px solid var(--ui-border-default);
-}
-.app-shell .creation-table-head {
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-}
-.app-shell .creation-row strong {
-  display: block;
+.app-shell .creation-row-copy strong {
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
 }
-.app-shell .creation-row small {
-  display: block;
-  margin-top: 5px;
+.app-shell .creation-row-copy small {
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }
 .app-shell .creation-row-actions {
   display: flex;
+  align-items: center;
   gap: var(--ui-space-xs);
 }
-.app-shell .creation-row-actions button,
-.app-shell .creation-publish-controls button {
-  min-height: var(--ui-control-sm);
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius-pill);
-  padding: 0 var(--ui-space-2-5);
+.app-shell .creation-site-main {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ui-space-md);
+  min-width: 0;
+  min-height: var(--ui-control-touch);
+  padding: 0;
   background: transparent;
-  color: var(--ui-text-primary);
-  font: inherit;
-  font-size: var(--ui-font-size-sm);
-  cursor: pointer;
-  transition:
-    background-color var(--ui-duration-fast) ease,
-    color var(--ui-duration-fast) ease;
+  text-align: start;
 }
-.app-shell .creation-row-actions button:hover,
-.app-shell .creation-publish-controls button:hover {
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-hover);
+.app-shell .creation-site-thumb {
+  flex: none;
+  pointer-events: none;
+  width: 64px;
+  height: 42px;
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-surface);
+}
+.app-shell .creation-sites-table.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: var(--ui-space-lg);
+}
+.app-shell .creation-sites-table.is-grid .creation-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: end;
+  padding: 0;
+  border: 0;
+}
+.app-shell .creation-sites-table.is-grid .creation-site-main {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  grid-row: 1 / 3;
+  grid-template-rows: subgrid;
+  gap: var(--ui-space-sm);
+}
+.app-shell .creation-sites-table.is-grid .creation-site-thumb {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+}
+.app-shell .creation-sites-table.is-grid .creation-row-actions {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+.app-shell .creation-editor .ui-input-frame {
+  background: var(--ui-bg-field);
 }
 .app-shell .creation-image-form {
   /* Auto inline margins on a flex-column child shrink the form to its
@@ -146,7 +106,7 @@
      page's composer column instead of collapsing to a small widget. */
   width: 100%;
   max-width: 680px;
-  margin: var(--ui-foundation-space-xxl) auto var(--ui-space-xxl);
+  margin: var(--ui-space-md) auto var(--ui-space-lg);
   padding: var(--ui-space-md);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-composer-desktop);
@@ -190,14 +150,14 @@
   flex-direction: column;
   min-width: 0;
   padding: 0;
-  text-align: left;
+  text-align: start;
   color: var(--ui-text-primary);
-  cursor: pointer;
 }
 .app-shell .creation-image-card img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
+  border-radius: var(--ui-radius-md);
   object-fit: cover;
 }
 .app-shell .creation-image-card > button:first-child {
@@ -226,21 +186,6 @@
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
 }
-.app-shell .creation-image-card .creation-image-edit {
-  flex: 0 0 auto;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-pill);
-  padding: 0 var(--ui-space-2-5);
-  min-height: var(--ui-control-sm);
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-surface);
-  font-size: var(--ui-font-size-xs);
-  cursor: pointer;
-}
-.app-shell .creation-image-card .creation-image-edit:hover {
-  border-color: var(--ui-border-strong);
-  background: var(--ui-bg-hover);
-}
 .app-shell .creation-image-reference {
   display: flex;
   align-items: center;
@@ -255,19 +200,7 @@
   object-fit: cover;
 }
 .app-shell .creation-image-reference button {
-  margin-left: auto;
-  width: var(--ui-control-sm);
-  height: var(--ui-control-sm);
-  border: 0;
-  border-radius: var(--ui-radius-md);
-  color: var(--ui-text-primary);
-  background: transparent;
-  font-size: var(--ui-font-size-xl);
-  cursor: pointer;
-}
-.app-shell .creation-image-reference button:hover {
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-hover);
+  margin-inline-start: auto;
 }
 .creation-editor-page {
   max-width: var(--ui-page-reading-width);
@@ -278,10 +211,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-md);
-  padding: var(--ui-space-xl);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
+  padding-block: var(--ui-space-sm);
+  background: transparent;
 }
 .creation-editor header,
 .creation-editor footer,
@@ -295,22 +226,6 @@
   margin: 0;
   font-size: var(--ui-font-size-xl);
   font-weight: var(--ui-font-weight-semibold);
-}
-.creation-editor header button {
-  display: grid;
-  place-items: center;
-  width: var(--ui-control-sm);
-  height: var(--ui-control-sm);
-  border: 0;
-  border-radius: var(--ui-radius-md);
-  color: var(--ui-text-primary);
-  background: transparent;
-  font-size: var(--ui-font-size-xl);
-  cursor: pointer;
-}
-.creation-editor header button:hover {
-  color: var(--ui-text-primary);
-  background: var(--ui-bg-hover);
 }
 .creation-editor label {
   display: flex;
@@ -333,102 +248,17 @@
     padding: 88px var(--ui-space-lg) var(--ui-foundation-space-xxl);
   }
   .app-shell .sites-panel {
-    width: 100%;
-    padding: var(--ui-foundation-space-md) var(--ui-space-lg) var(--ui-foundation-space-xxl);
-  }
-  .app-shell .creation-sites-table .creation-table-head,
-  .app-shell .creation-sites-table .creation-row {
-    grid-template-columns: minmax(0, 1fr) 92px;
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .app-shell .creation-sites-table .creation-table-head span:last-child,
-  .app-shell .creation-sites-table .creation-row-actions {
-    display: none;
-  }
-  .app-shell .creation-site-thumb {
-    width: 56px;
-    height: 40px;
-  }
-  .app-shell .creation-sites-table.is-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .app-shell .creation-image-form {
-    margin: var(--ui-foundation-space-md) auto 40px;
-  }
-  .app-shell .creation-row {
-    align-items: flex-start;
-  }
-  .app-shell .creation-row-actions {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-}
-
-/* Sites uses the same search, action and list rhythm as the other
-   workspace destinations. The source site preview and publish flow remains
-   owned by the React creation surface. */
-.app-shell .sites-panel .creation-sites-new {
-  min-width: 72px;
-}
-/* Sites search is provided by the shared PageSearchField. */
-.app-shell .sites-panel .creation-site-thumb {
-  pointer-events: none;
-  background: var(--ui-bg-surface);
-}
-.app-shell .sites-panel .creation-sites-table .creation-row-actions {
-  position: relative;
-}
-.app-shell .sites-panel .creation-sites-table .creation-row-actions > button {
-  min-width: var(--ui-control-sm);
-  min-height: var(--ui-control-sm);
-  font-size: var(--ui-font-size-xl);
-}
-
-@media (max-width: 768px) {
-  .app-shell .sites-panel {
-    padding: 18px var(--ui-space-lg) var(--ui-foundation-space-xxl);
+    padding: var(--ui-space-lg) var(--ui-space-lg) var(--ui-foundation-space-xxl);
   }
   .app-shell .creation-sites-view {
     --page-view-toggle-size: var(--ui-control-touch);
   }
-  .app-shell .sites-panel .creation-sites-table {
-    margin-top: var(--ui-space-xl);
-  }
-  .app-shell .sites-panel .creation-sites-table .creation-table-head {
-    grid-template-columns: 1fr;
-  }
-  .app-shell .sites-panel .creation-sites-table .creation-table-head span:nth-child(2) {
-    display: none;
-  }
-  .app-shell .sites-panel .creation-sites-table .creation-row {
-    grid-template-columns: minmax(0, 1fr) 34px;
-    min-height: 70px;
-    gap: 9px;
-    border-bottom: 1px solid var(--ui-border-default);
-  }
-  .app-shell .sites-panel .creation-sites-table .creation-row-actions {
-    display: flex;
-    grid-column: 2;
-  }
-  .app-shell .sites-panel .creation-site-main {
-    min-width: 0;
+  .app-shell .creation-sites-table.is-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr));
     gap: var(--ui-space-md);
   }
-  .app-shell .sites-panel .creation-site-thumb {
-    width: 74px;
-    height: 48px;
-  }
-  .app-shell .sites-panel .creation-site-visibility {
-    display: none;
-  }
-  .app-shell .sites-panel .creation-sites-table.is-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .app-shell .sites-panel .creation-sites-table.is-grid .creation-row {
-    position: relative;
-  }
-  .app-shell .sites-panel .creation-sites-table.is-grid .creation-row-actions {
-    align-self: flex-end;
+  .app-shell .creation-row-actions button {
+    min-height: var(--ui-control-touch);
+    min-width: var(--ui-control-touch);
   }
 }

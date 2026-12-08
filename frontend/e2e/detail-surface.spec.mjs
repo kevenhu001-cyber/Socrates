@@ -1,6 +1,6 @@
 import { test, expect } from './_state-fixture.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
-import { gotoAndSettle } from './_lib.mjs';
+import { openSecondaryDestination, gotoAndSettle } from './_lib.mjs';
 
 async function boot(page, width = 1440) {
   await page.setViewportSize({ width, height: 900 });
@@ -48,7 +48,7 @@ test('artifact preview uses the docked detail shell without covering chat', asyn
 test('navigation clears detail and workspace hides chat-specific chrome', async ({ page }) => {
   await boot(page);
   await openArtifact(page);
-  await page.locator('#navSites').click();
+  await openSecondaryDestination(page, 'sites');
   await expect(page.locator('#sitesPanel')).toBeVisible();
   await expect(page.locator('.detail-root')).toBeHidden();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
@@ -95,7 +95,7 @@ test('site draft preview shares the detail shell and preserves the page editor',
       },
     });
   });
-  await page.locator('#navSites').click();
+  await openSecondaryDestination(page, 'sites');
   await page.locator('#sitesPanel [data-action="edit"]').first().click();
   await expect(page.locator('#sitesPanel [data-creation-list]')).toHaveCount(0);
   const source = page.locator('.creation-editor [name="source"]');

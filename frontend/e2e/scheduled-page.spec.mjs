@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { gotoAndSettle } from './_lib.mjs';
+import { openSecondaryDestination, gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 const SCHEDULED_TASKS = [
@@ -81,14 +81,14 @@ test('scheduled task list searches, filters active tasks, and dispatches row act
 
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Scheduled', level: 1 })).toBeVisible();
   await expect(page.locator('.task-row')).toHaveCount(3);
-  await expect(page.locator('.scheduled-recommendation').first()).toBeVisible();
-  const taskList = await page.locator('.scheduled-task-list').boundingBox();
-  const templates = await page.locator('.scheduled-recommendations').boundingBox();
-  expect(templates.y).toBeGreaterThanOrEqual(taskList.y + taskList.height);
+  const templates = page.locator('.scheduled-template-disclosure');
+  await expect(templates).not.toHaveAttribute('open');
+  await templates.locator('summary').click();
+  await expect(templates.getByRole('button').first()).toBeVisible();
 
   const search = page.locator('.ui-page-search input');
   await search.fill('newsletter');
@@ -106,11 +106,13 @@ test('scheduled task list searches, filters active tasks, and dispatches row act
       request.method() === 'POST' &&
       /\/api\/(v2\/)?scheduled-tasks\/task-active\/run(?:\?|$)/.test(request.url()),
   );
-  await page.getByRole('button', { name: 'Run task now' }).click();
+  await page.locator('.task-row .task-more-btn').click();
+  await page.getByRole('menuitem', { name: 'Run now' }).click();
   await runRequest;
   await expect.poll(() => runRequests).toEqual(['task-active']);
 
-  await page.locator('.task-row .workspace-row-action').nth(1).click();
+  await page.locator('.task-row .task-more-btn').click();
+  await page.getByRole('menuitem', { name: /Pause/ }).click();
   await expect(page.locator('.ui-page-empty')).toContainText('No active tasks');
   await expect(page.locator('.task-row')).toHaveCount(0);
 });
@@ -139,7 +141,7 @@ test('scheduled page uses shimmer skeletons while tasks are loading', async ({ p
 
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
 
   const loading = page.locator('.workspace-loading-scheduled');
   await expect(loading).toBeVisible();
@@ -167,7 +169,7 @@ test('scheduled loading failure offers an explicit retry', async ({ page }) => {
   });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   const emptyError = page.locator('.scheduled-directory [data-page-error="initial"]');
   await expect(emptyError.getByRole('alert')).toHaveAttribute('data-color', 'danger');
   const retry = emptyError.getByRole('button', { name: 'Retry' });
@@ -195,10 +197,11 @@ test('scheduled refresh alert leaves the visible task in place and can retry', a
   });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   const task = page.locator('.task-row').filter({ hasText: 'Morning briefing' });
   await expect(task).toBeVisible();
-  await task.getByRole('button', { name: 'Run task now' }).click();
+  await task.locator('.task-more-btn').click();
+  await page.getByRole('menuitem', { name: 'Run now' }).click();
   const alert = page.locator('.scheduled-directory [data-page-error="refresh"]');
   await expect(alert).toHaveRole('alert');
   await expect(alert.locator('[data-variant="soft"][data-color="warning"]')).toBeVisible();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ACTIVE_CLASS, gotoAndSettle } from './_lib.mjs';
+import { openSecondaryDestination, ACTIVE_CLASS, gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 const CONNECTORS = [
@@ -82,7 +82,7 @@ test('plugin directory search and card surfaces follow shared responsive tokens'
   await mockConnectedCatalog(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('.plugin-directory .ui-page-eyebrow')).toHaveText('Workspace');
   const search = page.locator('.plugin-directory-search');
   const row = page.locator('.plugin-directory-row').first();
@@ -199,10 +199,7 @@ test('unverified plugin actions cannot launch chat and pending apps are not inst
   );
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navPlugins').click();
-  await expect(
-    page.locator('.plugin-installed-icons').getByRole('button', { name: 'Gmail' }),
-  ).toHaveCount(0);
+  await openSecondaryDestination(page, 'plugins');
   await expect(
     page.locator('[data-connector-id="gmail"] .plugin-directory-card-status'),
   ).toHaveText('Awaiting authorization');
@@ -344,7 +341,7 @@ test('plugin center filters connections and scheduled templates open a chat draf
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('.plugin-directory')).toBeVisible();
   // The public scope is the default, matching the reference design.
   await expect(page.locator('.plugin-directory-row')).toHaveCount(3);
@@ -371,14 +368,14 @@ test('plugin center filters connections and scheduled templates open a chat draf
   await expect(personalScope).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.plugin-directory-row')).toHaveCount(2);
 
-  // The directory is a direct sidebar destination; new-chat returns home.
+  // Leaving a secondary destination clears the More selection.
   await page.locator('#navNew').click();
   await expect(page.locator('#topicSetup')).toBeVisible();
   await expect(page.locator('#pluginsPanel')).toBeHidden();
-  await expect(page.locator('#navPlugins')).not.toHaveClass(ACTIVE_CLASS);
-  await expect(page.locator('#navPlugins')).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#navMore')).not.toHaveClass(ACTIVE_CLASS);
+  await expect(page.locator('#navMore')).not.toHaveAttribute('aria-current', 'page');
 
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   await expect(page.locator('.scheduled-recommendation')).toHaveCount(5);
   await page.locator('.scheduled-recommendation').first().click();
@@ -438,7 +435,7 @@ test('OpenConnector apps the hosted runtime does not serve yet render disabled',
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await expect(page.locator('.plugin-directory-row')).toHaveCount(3);
 
@@ -515,7 +512,7 @@ test('connected apps open manage or credential dialogs, disconnect works', async
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('.plugin-directory')).toBeVisible();
 
   /* OAuth app without a credential form gets the manage dialog. */
@@ -575,7 +572,7 @@ test('OpenConnector apps served through the OOMOL cloud stay connectable', async
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
 
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await expect(page.locator('.plugin-directory-row')).toHaveCount(2);
 
@@ -633,7 +630,7 @@ test('plugin detail preserves directory query and themed SVG tiles', async ({ pa
   await mockConnectedCatalog(page);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   const search = page.locator('.plugin-directory-search input');
   await search.fill('GitHub');
   const tile = page.locator('[data-connector-id="github"] svg rect').first();
@@ -696,7 +693,7 @@ test('returning from plugin detail restores the directory scroll position', asyn
   );
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   const row = page.locator('[data-connector-id="service_30"]');
   await row.scrollIntoViewIfNeeded();
   const position = await page.locator('#pluginsPanel').evaluate((el) => el.scrollTop);
@@ -747,7 +744,7 @@ test('empty connections directory offers a route back to public apps', async ({ 
   await mockConnectedCatalog(page, [{ ...CONNECTORS[1], connection: null }]);
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await page.getByRole('radio', { name: 'My connections' }).click();
   const empty = page.locator('.plugin-directory .ui-page-empty');
   await expect(empty).toContainText('No connected apps yet');

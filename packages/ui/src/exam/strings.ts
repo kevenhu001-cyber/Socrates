@@ -4,20 +4,11 @@
  */
 import type { ExamQuestionType } from '@socrates/core';
 
-export interface ExamTypeCardCopy {
-  title: string;
-  hint: string;
-}
-
 export interface ExamSetupStrings {
-  eyebrow: string;
   heroTitle: string;
   heroDescription: string;
   topic: string;
-  topicHelp: string;
   topicPlaceholder: string;
-  settings: string;
-  settingsHelp: string;
   model: string;
   modelPlaceholder: string;
   noModels: string;
@@ -27,9 +18,8 @@ export interface ExamSetupStrings {
   more: string;
   types: string;
   typesHelp: string;
-  typeCards: Record<'mc' | 'fb' | 'sa', ExamTypeCardCopy>;
+  typeLabels: Record<'mc' | 'fb' | 'sa', string>;
   instructions: string;
-  instructionsHelp: string;
   instructionsPlaceholder: string;
   difficulties: Record<string, string>;
 }
@@ -56,15 +46,11 @@ export interface ExamStrings {
 
 export const defaultExamStrings: ExamStrings = {
   setup: {
-    eyebrow: 'Assessment studio',
-    heroTitle: 'Build a focused practice exam',
+    heroTitle: 'Create a practice exam',
     heroDescription:
-      'Choose the scope and challenge. Socrates will compose a balanced paper you can complete at your own pace.',
+      'Choose a topic, difficulty, and question types.',
     topic: 'Topic',
-    topicHelp: 'Name the subject or learning objective',
     topicPlaceholder: 'e.g. Linear Algebra, World War II...',
-    settings: 'Paper settings',
-    settingsHelp: 'Select the model, difficulty, and length',
     model: 'Model',
     modelPlaceholder: 'Select a model',
     noModels: 'No models available',
@@ -73,14 +59,9 @@ export const defaultExamStrings: ExamStrings = {
     fewer: 'Fewer',
     more: 'More',
     types: 'Question types',
-    typesHelp: 'Keep at least one response format',
-    typeCards: {
-      mc: { title: 'Multiple choice', hint: 'Choose one answer' },
-      fb: { title: 'Fill blank', hint: 'Recall key terms' },
-      sa: { title: 'Short answer', hint: 'Explain your reasoning' },
-    },
-    instructions: 'Instructions',
-    instructionsHelp: 'Optional constraints for the examiner',
+    typesHelp: 'Select at least one type.',
+    typeLabels: { mc: 'Multiple choice', fb: 'Fill in the blank', sa: 'Short answer' },
+    instructions: 'Instructions (optional)',
     instructionsPlaceholder: 'Specific topics to cover, or leave blank...',
     difficulties: {
       beginner: 'Beginner',

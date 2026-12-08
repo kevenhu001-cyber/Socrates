@@ -184,35 +184,6 @@
   display: none;
 }
 
-/* P1.3 — Custom Instructions textareas inside the profile modal */
-.profile-instructions {
-  margin-top: var(--ui-space-3-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-1-5);
-}
-.profile-instructions-label {
-  font-size: var(--ui-font-size-xxs);
-  color: var(--ui-text-tertiary);
-  font-weight: var(--ui-font-weight-medium);
-  letter-spacing: 0.01em;
-}
-.profile-instructions-foot {
-  margin-top: var(--ui-space-xs);
-  display: flex;
-  justify-content: flex-end;
-}
-.profile-instructions-state {
-  font-size: var(--ui-font-size-label);
-  color: var(--ui-text-tertiary);
-  font-style: italic;
-}
-.profile-instructions-state.saved {
-  color: var(--ui-ink);
-}
-.profile-instructions-state.pending {
-  color: var(--ui-text-tertiary);
-}
 /* The dim and the blur both come from tokens now (features/surfaces.css sets
    the backdrop, polish/overlays.css clears the blur). The legacy literals
    55% + blur(4px) could still win on desktop because the polish owner rides
@@ -461,34 +432,74 @@ body > span:has(> [data-radix-popper-content-wrapper]) {
 .share-overlay.hidden {
   display: none;
 }
-.share-link-area {
-  display: flex;
+.share-content {
+  display: grid;
   gap: var(--ui-space-sm);
-  margin-top: var(--ui-space-md);
+}
+.share-field-label,
+.share-access {
+  margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
+}
+.share-field-label {
+  margin-bottom: var(--ui-space-xs);
+}
+.share-visibility {
+  display: grid;
+  gap: var(--ui-space-xxs);
+}
+.share-choice {
+  width: 100%;
+  min-height: var(--ui-control-touch);
+  align-items: flex-start;
+  padding: var(--ui-space-sm);
+  border-radius: var(--ui-radius-row);
+}
+.share-choice:where(:hover, :focus-within) {
+  background: var(--ui-bg-hover);
+}
+.share-link-area,
+.share-manage-actions {
+  display: flex;
   align-items: center;
+  gap: var(--ui-space-sm);
 }
 .share-link-input {
   flex: 1;
   min-width: 0;
 }
-.share-link-input input {
-  font-family: var(--font-mono);
-}
 .share-copy-btn {
   flex: none;
 }
-/* .share-btn is defined in the top-bar section above */
-.share-error {
-  font-size: var(--ui-font-size-sm);
-  color: var(--ui-danger);
+.share-manage {
   margin-top: var(--ui-space-sm);
-  text-align: center;
+  border-top: 1px solid var(--ui-border-subtle);
 }
+.share-manage > summary {
+  padding-block: var(--ui-space-sm);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+.share-manage[open] > summary {
+  margin-bottom: var(--ui-space-sm);
+}
+.share-manage-actions,
+.share-create-action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: var(--ui-space-md);
+}
+.share-error,
 .share-status {
+  margin: 0;
   font-size: var(--ui-font-size-sm);
   color: var(--ui-text-secondary);
-  margin-top: var(--ui-space-sm);
-  text-align: center;
+}
+.share-error {
+  color: var(--ui-danger);
 }
 /* Shared read-only banner */
 .shared-banner {
@@ -1016,8 +1027,7 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   flex: none;
 }
 .profile-row + .profile-row,
-.profile-action-row + .profile-action-row,
-.profile-section .profile-instructions {
+.profile-action-row + .profile-action-row {
   border-top: 1px solid var(--ui-border-subtle);
 }
 .profile-row-value {
@@ -1047,13 +1057,6 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   margin-top: var(--ui-space-xxs);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
-}
-.profile-section .profile-instructions {
-  margin-top: 0;
-  padding-top: var(--ui-space-md);
-}
-.profile-instructions-area + .profile-instructions-label {
-  margin-top: var(--ui-space-sm);
 }
 @media (max-width: 768px) {
   html[data-main-view='profilePage'] .app-shell .account-page {

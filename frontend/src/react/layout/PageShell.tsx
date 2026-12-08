@@ -24,7 +24,7 @@ export interface PageShellProps {
  * PageShell — canonical v3 subpage layout shell (see docs/design/ui-design-standard.md).
  *
  * Unifies header geometry, optional single-row toolbar, content width rhythm
- * (860px reading / 1040px wide grid), and vertical spacing across workspace,
+ * and vertical spacing across workspace,
  * scheduled, admin, exam, creation, and secondary app pages.
  */
 export function PageShell({
@@ -44,7 +44,7 @@ export function PageShell({
 }: Readonly<PageShellProps>) {
   return (
     <PageFrame
-      className={cn('mx-auto flex w-full flex-col gap-5', className)}
+      className={cn('mx-auto flex w-full flex-col', className)}
       aria-labelledby={titleId}
       aria-busy={ariaBusy}
       aria-live={ariaLive}

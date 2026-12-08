@@ -33,7 +33,7 @@ export function SystemModelSection({
     >
       {form ? (
         <form onSubmit={onSubmit}>
-          <FieldGroup>
+          <FieldGroup className="admin-config-fields">
             <Field>
               <FieldLabel htmlFor="admin-systemmodelsection-1">{t('provider.label')}</FieldLabel>
               <ShadcnInput

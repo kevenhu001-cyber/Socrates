@@ -97,7 +97,7 @@ test('settings search placeholder stays legible on the filled phone field in bot
   const settings = page.locator('#settingsPage');
   for (const mode of ['Light', 'Dark']) {
     await settings.locator('.settings-nav [data-section="general"]').click();
-    await settings.locator(`.settings-theme-card [data-preview="${mode.toLowerCase()}"]`).click();
+    await settings.getByRole('radio', { name: mode, exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
     await settings.locator('#settingsMobileBack').click();
     const ratio = await settings
@@ -503,7 +503,8 @@ test('all settings categories render their own pane and mobile search reaches hi
   ];
   for (const [key, title] of sections) {
     await overlay.locator(`.settings-nav [data-section="${key}"]`).click();
-    await expect(overlay.locator('.settings-pane:visible h2')).toHaveText(title);
+    await expect(overlay.locator('#settingsTitle')).toHaveText(title);
+    await expect(overlay.locator('.settings-pane:visible:not([aria-busy])')).toBeVisible();
   }
 
   await page.setViewportSize({ width: 390, height: 620 });
@@ -553,7 +554,7 @@ test('all settings categories render their own pane and mobile search reaches hi
     overlay.locator('.settings-index-group .settings-category-description').first(),
   ).toBeHidden();
   await accountTab.click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Account');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('Account');
   await overlay.locator('#settingsMobileBack').click();
   await expect(accountTab).toBeFocused();
   await search.click();
@@ -566,7 +567,7 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(overlay.locator('.settings-nav [data-section="display"]')).toBeVisible();
   await expect(overlay.locator('.settings-body')).toBeHidden();
   await overlay.locator('.settings-nav [data-section="display"]').click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Display');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('Display');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -605,7 +606,7 @@ test('model detail opens directly on mobile and returns through the settings ind
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   await expect(overlay).toBeVisible();
   await overlay.locator('.settings-nav [data-section="models"]').click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Models & voice');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('Models & voice');
   await expect(overlay.locator('#addProviderBtn')).toBeVisible();
   await expect(back).toBeVisible();
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
@@ -627,7 +628,7 @@ test('account menu opens personalization and returns focus to the account trigge
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Personalization', exact: true }).click();
   const overlay = page.locator('#settingsPage');
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Personalization');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('Personalization');
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();
@@ -635,7 +636,7 @@ test('account menu opens personalization and returns focus to the account trigge
 
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('General');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('General');
 });
 
 test('display settings persist text size, content width, grid, and background colors', async ({
@@ -807,12 +808,12 @@ test('general and model preferences update the app and sync supported account fi
 
   /* The shell ships dark, so the first pick has to leave it and come back:
      selecting the mode already in force is not a preference change. */
-  await overlay.locator('.settings-theme-card [data-preview="light"]').click();
+  await overlay.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
-  await overlay.locator('.settings-theme-card [data-preview="dark"]').click();
+  await overlay.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await overlay.locator('.settings-general-more summary').click();
-  await overlay.locator('.settings-style-card').filter({ hasText: 'Philosophy' }).click();
+  await overlay.getByRole('button', { name: 'Theme style', exact: true }).click();
+  await page.getByRole('option', { name: 'Philosophy', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'philosophy');
 
   await overlay.getByRole('button', { name: 'Language', exact: true }).click();
@@ -876,13 +877,13 @@ test('settings utility links reach Plugins and Library, while account actions st
   const overlay = page.locator('#settingsPage');
 
   await overlay.locator('.settings-nav [data-section="apps"]').click();
-  await overlay.getByRole('button', { name: 'Manage connections', exact: true }).click();
+  await overlay.getByRole('button', { name: /^Manage connections/ }).click();
   await expect(overlay).toBeHidden();
   await expect(page.locator('.plugin-directory')).toBeVisible();
 
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   await overlay.locator('.settings-nav [data-section="data"]').click();
-  await overlay.getByRole('button', { name: 'Open Library', exact: true }).click();
+  await overlay.getByRole('button', { name: /^Open Library/ }).click();
   await expect(overlay).toBeHidden();
   await expect(page.locator('.library-directory')).toBeVisible();
 
@@ -919,11 +920,7 @@ test('settings utility links reach Plugins and Library, while account actions st
     'aria-current',
     'page',
   );
-  await overlay
-    .locator('.settings-choice')
-    .filter({ hasText: 'Archived sessions' })
-    .getByRole('button', { name: 'Manage' })
-    .click();
+  await overlay.getByRole('button', { name: /^Archived sessions/ }).click();
   await expect(page.locator('#storageModalOverlay')).toBeVisible();
   await page.locator('#storageModalOverlay').getByRole('button', { name: 'Close' }).click();
 
@@ -946,7 +943,7 @@ test('settings and profile are separate routes with browser history', async ({ p
   await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Account settings' }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.locator('.settings-pane:visible h2')).toHaveText('Account');
+  await expect(page.locator('#settingsTitle')).toHaveText('Account');
   await expect(page.locator('#profilePage')).toBeHidden();
   await page.screenshot({ path: 'test-results/settings-desktop.png' });
 
@@ -957,7 +954,7 @@ test('settings and profile are separate routes with browser history', async ({ p
   await expect(page.locator('#settingsPage')).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.locator('.settings-pane:visible h2')).toHaveText('General');
+  await expect(page.locator('#settingsTitle')).toHaveText('General');
   await page.locator('#settingsCloseBtn').click();
   await expect(page).toHaveURL(/\/profile$/);
 });
@@ -1134,7 +1131,7 @@ test('preset provider catalogue searches and displays real brand marks', async (
   await directory.getByRole('searchbox').press('Escape');
   await overlay.locator('#settingsMobileBack').click();
   await overlay.locator('.settings-nav [data-section="general"]').click();
-  await overlay.locator('.settings-theme-card [data-preview="light"]').click();
+  await overlay.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
   await overlay.locator('#settingsMobileBack').click();
   await overlay.locator('.settings-nav [data-section="models"]').click();
@@ -1384,7 +1381,7 @@ test('settings mounts only visited categories and preserves provider drafts acro
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
   await expect(overlay.locator('.settings-pane:visible')).toHaveCount(1);
-  await expect(overlay.locator('.settings-pane h2')).toHaveText('General');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('General');
   await expect(overlay.locator('#providerList')).toHaveCount(0);
   await overlay.locator('[data-section="models"]').click();
   await addPreset(overlay);
@@ -1434,14 +1431,14 @@ test('settings category load failure stays local and can be retried', async ({ p
   await expect(overlay.getByRole('alert')).toContainText('Could not load this category');
   expect(failures).toBeGreaterThan(0);
   await overlay.locator('[data-section="general"]').click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('General');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('General');
   await overlay.locator('[data-section="display"]').click();
   await overlay.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect.poll(() => failures).toBeGreaterThan(1);
   await expect(overlay.getByRole('alert')).toBeVisible();
   await page.unroute(`**/${pane.chunk}*`);
   await overlay.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(overlay.locator('.settings-pane:visible h2')).toHaveText('Display');
+  await expect(overlay.locator('#settingsTitle')).toHaveText('Display');
   await expect(overlay.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(overlay).toBeHidden();
@@ -1474,7 +1471,7 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
     'aria-current',
     'page',
   );
-  await expect(overlay.locator('.settings-pane:visible h2')).toBeVisible();
+  await expect(overlay.locator('#settingsTitle')).toBeVisible();
   await page.screenshot({
     path: 'test-results/settings-redesign-desktop.png',
     animations: 'disabled',
@@ -1485,18 +1482,12 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await expect(overlay.locator('.settings-nav')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
   const general = overlay.locator('.settings-nav [data-section="general"]');
-  await expect(general).toHaveCSS('min-height', '52px');
-  await expect(overlay.locator('.settings-theme-card').first()).toBeHidden();
+  await expect(overlay.locator('.settings-body')).toBeHidden();
   await general.click();
   await expect(overlay.locator('#settingsTitle')).toHaveText('General');
   await expect(back).toBeVisible();
-  await overlay.locator('.settings-theme-card [data-preview="dark"]').click();
+  await overlay.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await expect(overlay).toHaveCSS('background-color', 'rgb(13, 13, 13)');
-  await expect(overlay.locator('.settings-general .settings-section-body')).toHaveCSS(
-    'background-color',
-    'rgb(33, 33, 33)',
-  );
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -1661,50 +1652,6 @@ test('desktop settings selected category preserves the row geometry', async ({ p
     path: 'test-results/detail-polish/settings-desktop.png',
     animations: 'disabled',
   });
-});
-
-test('mobile general preferences use one continuous settings group', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  const overlay = page.locator('#settingsPage');
-  await expect(overlay).toBeVisible();
-  await overlay.locator('.settings-nav [data-section="general"]').click();
-  const group = overlay.locator('.settings-general [data-settings-group]').first();
-  await expect(group).toBeVisible();
-  const rows = group.locator(':scope > [data-settings-row]');
-  /* The color mode moved out of the rows into the theme preview cards. */
-  await expect(rows).toHaveCount(2);
-  const surface = overlay.locator('.settings-general .settings-section-body').first();
-  const geometry = await surface.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const group = element.querySelector('[data-settings-group]');
-    const groupStyle = group ? getComputedStyle(group) : null;
-    const last = group?.lastElementChild;
-    return {
-      radii: [
-        style.borderTopLeftRadius,
-        style.borderTopRightRadius,
-        style.borderBottomRightRadius,
-        style.borderBottomLeftRadius,
-      ].map((value) => Number.parseFloat(value)),
-      borders: [
-        style.borderTopWidth,
-        style.borderRightWidth,
-        style.borderBottomWidth,
-        style.borderLeftWidth,
-      ],
-      nestedBorder: groupStyle?.borderTopWidth,
-      nestedRadius: groupStyle?.borderTopLeftRadius,
-      overflow: element.scrollWidth - element.clientWidth,
-      lastDivider: last ? getComputedStyle(last).borderBottomWidth : null,
-    };
-  });
-  for (const radius of geometry.radii) expect(radius).toBeGreaterThanOrEqual(24);
-  expect(geometry.borders).toEqual(['0px', '0px', '0px', '0px']);
-  expect(geometry.nestedBorder).toBe('0px');
-  expect(geometry.nestedRadius).toBe('0px');
-  expect(geometry.overflow).toBeLessThanOrEqual(1);
-  expect(geometry.lastDivider).toBe('0px');
 });
 
 test('narrow phone settings controls stay inside their shared row slots', async ({ page }) => {

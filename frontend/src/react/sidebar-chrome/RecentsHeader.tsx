@@ -1,6 +1,11 @@
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import { SidebarSectionLabel } from '@socrates/ui/shell';
-import { useEffect, useReducer, useRef } from 'react';
+import { useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { shellHost } from '../../ui/shellHosts';
+import { setSidebarSearchOpen, useSidebarStore } from '../../sidebar/sidebar.store';
+import { setRecentsSearch } from '../../session/recentsView';
+import { useLocaleRefresh } from '../rn/WebUiTheme';
 import { useSessionOrganization } from '../../sidebar/organization.store';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Icon } from '../icons/Icon';
@@ -13,11 +18,9 @@ export function RecentsHeader() {
   const isMobile = useMobileViewport();
   const { organization, setOrganization } = useSessionOrganization();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [, refreshLanguage] = useReducer((value: number) => value + 1, 0);
-  useEffect(() => {
-    document.addEventListener('socrates:langchange', refreshLanguage);
-    return () => document.removeEventListener('socrates:langchange', refreshLanguage);
-  }, []);
+  useLocaleRefresh();
+  const searchOpen = useSidebarStore((state) => state.searchOpen);
+  const filterLabel = i18n('sidebar.filterRecents', 'Filter recent chats');
   const label = i18n('sidebar.organize', 'Organize chats');
 
   return (
@@ -26,11 +29,26 @@ export function RecentsHeader() {
         {i18n('sidebar.recentSessions', 'Recents')}
       </SidebarSectionLabel>
       <span className="recents-header-actions">
+        <PageIconButton
+          id="sidebarSearchBtn"
+          className="recents-utility"
+          title={filterLabel}
+          aria-label={filterLabel}
+          aria-controls="sidebarSearch"
+          aria-expanded={searchOpen}
+          onClick={() => {
+            if (searchOpen) setRecentsSearch('');
+            flushSync(() => setSidebarSearchOpen(!searchOpen));
+            if (!searchOpen) shellHost('sidebarSearch')?.focus({ preventScroll: true });
+          }}
+        >
+          <Icon name="search" />
+        </PageIconButton>
         <Menu modal={false}>
           <Menu.Trigger>
             <PageIconButton
               ref={triggerRef}
-              className="recents-head-btn"
+              className="recents-utility recents-head-btn"
               aria-label={label}
               title={label}
             >
@@ -44,9 +62,6 @@ export function RecentsHeader() {
             width={220}
             minWidth={192}
           >
-            <Menu.Item className="organize-menu-heading">
-              <span aria-hidden="true">{label}</span>
-            </Menu.Item>
             <Menu.RadioGroup value={organization} onChange={setOrganization}>
               <Menu.RadioItem value="list" className="organize-menu-option">
                 <Icon name="list" aria-hidden="true" />

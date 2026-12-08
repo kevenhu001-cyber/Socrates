@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
-import { gotoAndSettle } from './_lib.mjs';
+import { openSecondaryDestination, gotoAndSettle } from './_lib.mjs';
 
 test.beforeEach(async ({ page }) => {
   await mockAuthedApp(page);
@@ -118,7 +118,7 @@ test('Sites and scheduled tasks start with editable chat drafts', async ({ page 
   await expect(projectsTitle).toBeVisible();
   const projectsHeading = await projectsTitle.boundingBox();
 
-  await page.locator('#navSites').click();
+  await openSecondaryDestination(page, 'sites');
   const sitesTitle = page.locator('#sitesPanel h1');
   await expect(sitesTitle).toBeVisible();
   const sitesHeading = await sitesTitle.boundingBox();
@@ -135,13 +135,13 @@ test('Sites and scheduled tasks start with editable chat drafts', async ({ page 
   );
   await expect(page.locator('.creation-editor[data-editor="sites"]')).toHaveCount(0);
 
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   await page.getByRole('button', { name: 'Schedule in chat' }).click();
   await expect(page.locator('#topicSetup')).toBeVisible();
   await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
     'Help me schedule a task:',
   );
-  await page.locator('#navScheduled').click();
+  await openSecondaryDestination(page, 'scheduled');
   await page.getByRole('button', { name: /Daily briefing/ }).click();
   await expect(page.locator('#composerRoot .rich-composer-editor')).toContainText(
     'Schedule a brief daily planning prompt based on the goals I provide.',

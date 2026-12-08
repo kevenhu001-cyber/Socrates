@@ -12,6 +12,7 @@ export function useShareDispatch() {
     selectVis: (visibility: ShareVisibility) => share.selectShareVis(visibility),
     createLink: () => share.createShareLink(),
     revokeLink: () => share.revokeShareLink(),
+    reload: (id: string) => getLegacyActions().messages.openShareModal(id),
     close: () => share.closeShareModal(),
   };
 }

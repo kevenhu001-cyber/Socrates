@@ -214,9 +214,8 @@ function SettingsPage() {
               reportSaveError={preferences.reportSaveError}
               onLanguageChange={preferences.changeLanguage}
             />
-            {/* General and Display state the save outcome in their pane header;
-                the other panes still report it beside the body. */}
-            {!mobileIndex && section !== 'general' && section !== 'display' ? saveError : null}
+            {/* General owns its retryable sync status. Keep errors visible in other panes. */}
+            {!mobileIndex && section !== 'general' ? saveError : null}
           </section>
         </div>
         {mobileIndex ? saveError : null}

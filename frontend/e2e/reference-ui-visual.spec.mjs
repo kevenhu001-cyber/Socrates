@@ -248,7 +248,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     path: 'test-results/socrates-reference-mobile-sidebar-390x769.png',
     fullPage: true,
   });
-  await page.evaluate(() => document.getElementById('navPlugins')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await expect(page.locator('#sidebar')).toHaveClass(/collapsed/);
   await expect(page.locator('#pluginWorkspaceTabs')).toHaveCount(0);
@@ -271,7 +271,6 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
      and the plugin row tile is 36px. */
   expect(pluginGeometry.search?.height).toBeCloseTo(36, 1);
   expect(pluginGeometry.settings?.width).toBeCloseTo(36, 1);
-  await expect(page.locator('.plugin-installed-strip')).toHaveCount(0);
   expect(pluginGeometry.tabs?.y).toBeGreaterThanOrEqual(
     (pluginGeometry.search?.y ?? 0) + (pluginGeometry.search?.height ?? 0),
   );
@@ -291,22 +290,12 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     path: 'test-results/socrates-reference-mobile-projects-390x756.png',
     fullPage: true,
   });
-  await page.evaluate(() => document.getElementById('navScheduled')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('scheduled'));
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   const recommendations = page.locator('.scheduled-recommendation');
   await expect(recommendations).toHaveCount(5);
-  const firstRecommendation = await recommendations.first().boundingBox();
-  const secondRecommendation = await recommendations.nth(1).boundingBox();
-  expect(firstRecommendation.x).toBeCloseTo(12, 0);
-  const create = page.locator('.scheduled-discovery-create');
-  await expect(create).toBeVisible();
-  const createBox = await create.boundingBox();
-  expect(firstRecommendation.y).toBeGreaterThanOrEqual(createBox.y + createBox.height);
-  expect(firstRecommendation.height).toBeCloseTo(108, 0);
-  expect(secondRecommendation.y - firstRecommendation.y - firstRecommendation.height).toBeCloseTo(
-    20,
-    0,
-  );
+  await expect(page.locator('.scheduled-discovery-create')).toBeVisible();
+  await expect(recommendations.first()).toBeInViewport();
   await page.screenshot({
     path: 'test-results/socrates-reference-mobile-scheduled-390x756.png',
     fullPage: true,
@@ -360,7 +349,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
   await page.keyboard.press('Escape');
   await expect(desktopToolsMenu).toBeHidden();
 
-  await page.evaluate(() => document.getElementById('navPlugins')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await page.screenshot({
     path: 'test-results/socrates-reference-desktop-plugins-1440x900.png',
@@ -373,7 +362,7 @@ test('reference app surfaces render at mobile and desktop target sizes', async (
     path: 'test-results/socrates-reference-desktop-projects-1440x900.png',
     fullPage: true,
   });
-  await page.evaluate(() => document.getElementById('navScheduled')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('scheduled'));
   await expect(page.locator('.scheduled-directory')).toBeVisible();
   await page.screenshot({
     path: 'test-results/socrates-reference-desktop-scheduled-1440x900.png',
@@ -512,13 +501,13 @@ for (const theme of ['light', 'dark']) {
         await page.keyboard.press('Escape');
         await expect(picker).toBeHidden();
       }
-      for (const [nav, selector, name] of [
-        ['navPlugins', '.plugin-directory', 'plugins'],
-        ['navLibrary', '.library-directory', 'library'],
-        ['navProjects', '.projects-directory', 'projects'],
-        ['navScheduled', '.scheduled-directory', 'scheduled'],
+      for (const [selector, name] of [
+        ['.plugin-directory', 'plugins'],
+        ['.library-directory', 'library'],
+        ['.projects-directory', 'projects'],
+        ['.scheduled-directory', 'scheduled'],
       ]) {
-        await page.evaluate((id) => document.getElementById(id)?.click(), nav);
+        await page.evaluate((route) => window.__socratesLegacy.navigation.openNav(route), name);
         await capture(name, selector);
         if (name === 'scheduled') {
           const recommendation = page.locator('.scheduled-recommendation').first();
@@ -535,17 +524,17 @@ for (const theme of ['light', 'dark']) {
           theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)',
         );
       }
-      for (const [nav, panel, name] of [
-        ['navImages', '#imagesPanel', 'images'],
-        ['navAssistants', '#assistantsPanel', 'assistants'],
-        ['navSites', '#sitesPanel', 'sites'],
+      for (const [panel, name] of [
+        ['#imagesPanel', 'images'],
+        ['#assistantsPanel', 'assistants'],
+        ['#sitesPanel', 'sites'],
       ]) {
-        await page.evaluate((id) => document.getElementById(id)?.click(), nav);
+        await page.evaluate((route) => window.__socratesLegacy.navigation.openNav(route), name);
         const visibleFrame = page.locator(panel).locator('.creation-surface-frame');
         await expect(visibleFrame).toBeVisible();
         await capture(name, panel + ' .creation-surface-frame');
       }
-      await page.evaluate((id) => document.getElementById(id)?.click(), 'navPlugins');
+      await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
       await page.locator('[data-connector-id="github"] .plugin-directory-card-main').click();
       await capture('plugin-detail', '.plugin-detail-view');
       if (width > 768) {

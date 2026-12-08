@@ -1,5 +1,5 @@
 import { getLegacyActions } from '../legacy/gateway.ts';
-import type { MorePopoverAction } from './types';
+import { isMoreDestination, type MorePopoverAction } from './types';
 import { openSettings } from '../settings/settings.service';
 import { shellHost } from '../../ui/shellHosts';
 
@@ -10,25 +10,11 @@ export function useMorePopoverDispatch(mobile: boolean): {
   return {
     pick: (action: MorePopoverAction) => {
       nav.closeMorePopover();
+      if (isMoreDestination(action)) {
+        nav.openNav(action);
+        return;
+      }
       switch (action) {
-        case 'images':
-          nav.openNav('images');
-          return;
-        case 'assistants':
-          nav.openNav('assistants');
-          return;
-        case 'plugins':
-          nav.openNav('plugins');
-          return;
-        case 'scheduled':
-          nav.openNav('scheduled');
-          return;
-        case 'sites':
-          nav.openNav('sites');
-          return;
-        case 'exam':
-          nav.openNav('exam');
-          return;
         case 'skills':
           nav.openPromptTemplatesModal();
           return;
@@ -48,9 +34,6 @@ export function useMorePopoverDispatch(mobile: boolean): {
           return;
         case 'shortcuts':
           nav.openCheatsheet();
-          return;
-        case 'signout':
-          nav.signOut();
           return;
       }
     },

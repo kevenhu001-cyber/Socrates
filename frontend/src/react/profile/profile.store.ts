@@ -13,8 +13,6 @@ export function useProfileDispatch(): ProfileDispatch {
   return {
     close: () => nav.closeProfile(),
     saveName: (name: string) => profile.saveProfileName(name),
-    onInstChange: (response: string, about: string) =>
-      profile.onCustomInstructionsChange(response, about),
     toggleWebSearch: () => profile.toggleProfileWebSearch(),
     openUsage: () => nav.openUsageModal(),
     openStorage: () => nav.openStorageModal(),
@@ -23,6 +21,5 @@ export function useProfileDispatch(): ProfileDispatch {
     clearSettings: () => profile.confirmClearSettings(),
     deleteAccount: () => profile.confirmDeleteAccount(),
     signOut: () => nav.signOut(),
-    setLang: (lang: string) => profile.setLang(lang),
   };
 }

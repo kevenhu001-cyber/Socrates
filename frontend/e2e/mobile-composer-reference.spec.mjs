@@ -147,7 +147,7 @@ test('mobile composer keeps model selector and reference controls discoverable',
   const triggerBox = await effort.boundingBox();
   expect(popBox.y + popBox.height).toBeLessThan(triggerBox.y);
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
-  const effortLink = pop.getByRole('button', { name: /思考强度/ });
+  const effortLink = pop.getByRole('button', { name: '回答方式' });
   await effortLink.click();
   await expect(pop.getByRole('slider', { name: '思考强度' })).toHaveAttribute('aria-valuetext', '中');
   await page.keyboard.press('Escape');
@@ -179,14 +179,12 @@ test('desktop configuration reuses the same content in an anchored popover', asy
     geometry.y + geometry.height <= triggerBox.y || geometry.y >= triggerBox.y + triggerBox.height,
   ).toBe(true);
 
-  await pop.getByRole('button', { name: /速度/ }).click();
+  await pop.getByRole('button', { name: '回答方式' }).click();
   await pop.getByRole('radiogroup', { name: '速度' }).getByRole('radio', { name: '快速' }).click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-response-speed')))
     .toBe('fast');
 
-  await page.keyboard.press('Escape');
-  await pop.getByRole('button', { name: /思考强度/ }).click();
   await pop.getByRole('slider', { name: '思考强度' }).press('End');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))

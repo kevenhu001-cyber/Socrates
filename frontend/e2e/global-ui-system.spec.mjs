@@ -55,16 +55,15 @@ for (const theme of ['light', 'dark']) {
       await expect(page).toHaveURL(/\/settings$/);
       await expect(page.locator('#mainContent #settingsPage')).toBeVisible();
       if (width < 721) await settings.locator('[data-section="general"]').click();
-      /* The color mode is the theme preview card group. */
-      const appearanceCard = (mode) =>
-        settings.locator(`.settings-theme-card [data-preview="${mode}"]`);
-      await expect(appearanceCard('dark')).toBeVisible();
-      await appearanceCard(theme === 'light' ? 'dark' : 'light').click();
+      const colorMode = (mode) =>
+        settings.getByRole('radio', { name: mode === 'light' ? '浅色' : '深色', exact: true });
+      await expect(colorMode('dark')).toBeVisible();
+      await colorMode(theme === 'light' ? 'dark' : 'light').click();
       await expect(page.locator('html')).toHaveAttribute(
         'data-mode',
         theme === 'light' ? 'dark' : 'light',
       );
-      await appearanceCard(theme === 'light' ? 'light' : 'dark').click();
+      await colorMode(theme === 'light' ? 'light' : 'dark').click();
       await expect(page.locator('html')).toHaveAttribute('data-mode', theme);
       await page.screenshot({
         path: `test-results/global-settings-${encodeURIComponent(theme)}-${encodeURIComponent(width)}.png`,
@@ -105,12 +104,12 @@ test('desktop directories share a title scale while their controls remain aligne
   page,
 }) => {
   await openApp(page);
-  for (const [nav, root] of [
-    ['#navLibrary', '.library-directory'],
-    ['#navProjects', '.projects-directory'],
-    ['#navScheduled', '.scheduled-directory'],
+  for (const [route, root] of [
+    ['library', '.library-directory'],
+    ['projects', '.projects-directory'],
+    ['scheduled', '.scheduled-directory'],
   ]) {
-    await page.locator(nav).click();
+    await page.evaluate((name) => window.__socratesLegacy.navigation.openNav(name), route);
     const heading = page.locator(`${root} [data-page-title]`);
     await expect(heading).toBeVisible();
     await expect(heading).toHaveCSS('font-size', '24px');

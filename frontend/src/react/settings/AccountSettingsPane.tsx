@@ -2,7 +2,6 @@ import { Input as ShadcnInput } from '../ui/v3/input';
 import { Badge } from '../ui/v3/badge';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { useProfileDispatch, useProfileSnapshot } from '../profile/profile.store';
 import type { SettingsPaneProps } from './settings.types';
@@ -55,13 +54,6 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('账户', 'Account')}
-        description={label(
-          '管理个人资料、用量与会话安全。',
-          'Manage your profile, usage, and session security.',
-        )}
-      />
       <div className="settings-account-card">
         <Avatar
           className="user-avatar settings-account-avatar"
@@ -99,58 +91,22 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
       >
         <AccountDetailRows profile={profile} label={label} />
       </SettingsSection>
-      <SettingsSection
-        title={label('用量', 'Usage')}
-        description={label(
-          '查看本月 Token 消耗与配额。',
-          'Review this month’s token usage and quota.',
-        )}
-      >
-        <SettingsRow
-          label={label('Token 用量', 'Token usage')}
-          className="settings-choice"
-          control={
-            <Button variant="outline" type="button" onClick={actions.openUsage}>
-              {label('查看', 'View')}
-            </Button>
-          }
-        />
-      </SettingsSection>
-      <SettingsSection
-        title={label('会话', 'Session')}
-        description={label(
-          '结束当前设备上的登录状态，其他设备不受影响。',
-          'End the signed-in session on this device; other devices stay signed in.',
-        )}
-      >
-        <SettingsRow
-          label={label('退出当前设备上的登录状态', 'End the session on this device')}
-          className="settings-choice"
-          control={
-            <Button variant="outline" type="button" onClick={() => actions.signOut()}>
-              {label('退出登录', 'Sign out')}
-            </Button>
-          }
-        />
-      </SettingsSection>
-      <SettingsSection
-        title={label('危险区', 'Danger zone')}
-        description={label(
-          '此操作不可撤销，账户和全部数据会被永久删除。',
-          'This cannot be undone. The account and all of its data are permanently deleted.',
-        )}
-        danger
-      >
-        <SettingsRow
-          label={label('永久删除账户及全部数据', 'Permanently delete your account and all data')}
-          labelClassName="settings-danger-text"
-          className="settings-choice"
-          control={
-            <Button variant="destructive" type="button" onClick={() => actions.deleteAccount()}>
-              {label('删除账户', 'Delete account')}
-            </Button>
-          }
-        />
+      <SettingsSection title={label('账户管理', 'Account management')}>
+        <SettingsRow label={label('Token 用量', 'Token usage')}
+          description={label('本月用量与配额。', 'Usage and quota for this month.')}
+          className="settings-choice" control={
+            <Button variant="outline" type="button" onClick={actions.openUsage}>{label('查看', 'View')}</Button>
+          } />
+        <SettingsRow label={label('退出登录', 'Sign out')}
+          description={label('仅退出这台设备，其他设备不受影响。', 'Sign out on this device only.')}
+          className="settings-choice" control={
+            <Button variant="outline" type="button" onClick={() => actions.signOut()}>{label('退出登录', 'Sign out')}</Button>
+          } />
+        <SettingsRow label={label('删除账户', 'Delete account')}
+          description={label('永久删除账户及所有数据，无法撤销。', 'Permanently delete your account and all its data. This cannot be undone.')}
+          className="settings-choice" control={
+            <Button variant="destructive" type="button" onClick={() => actions.deleteAccount()}>{label('删除账户', 'Delete account')}</Button>
+          } />
       </SettingsSection>
     </section>
   );

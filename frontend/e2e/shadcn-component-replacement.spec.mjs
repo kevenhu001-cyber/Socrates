@@ -18,9 +18,7 @@ test('preference Select supports keyboard selection and Escape closes only the t
     'box-shadow',
     'none',
   );
-  /* The shared Select keeps its keyboard contract on the language preference
-     (the color mode moved to the theme preview cards). */
-  const language = settings.locator('[data-slot="select-trigger"]').first();
+  const language = settings.locator('[data-settings-id="settings-language"]');
   await language.focus();
   await page.keyboard.press('Space');
   await expect(page.getByRole('option')).toHaveCount(2);
@@ -39,16 +37,16 @@ test('preference Select supports keyboard selection and Escape closes only the t
   await expect(settings).toBeHidden();
   await expect(trigger).toBeFocused();
   /* An external mode change (the shell's theme toggle) reaches the settings
-     control as the selected preview card. */
+     control as its selected value. */
   const modeNow = await page.locator('html').getAttribute('data-mode');
   const modeNext = modeNow === 'dark' ? 'light' : 'dark';
   await page.locator('#themeToggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', modeNext);
   await trigger.click();
   await expect(settings).toBeVisible();
-  await expect(
-    settings.locator(`.settings-theme-card:has([data-preview="${modeNext}"]) .settings-theme-check`),
-  ).toBeVisible();
+  await expect(settings.getByRole('radio', {
+    name: modeNext === 'light' ? '浅色' : '深色', exact: true,
+  })).toBeChecked();
 });
 
 test('provider workbench preserves text editing, selects an editor and persists the active model', async ({

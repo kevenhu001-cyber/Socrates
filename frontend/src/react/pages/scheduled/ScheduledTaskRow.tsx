@@ -1,5 +1,6 @@
 import { Button as UiButton } from '../../ui/Button';
 import { Icon } from '../../icons/Icon';
+import { PageIconButton } from '../../ui/page/PageIconAction';
 import { Menu } from '@openai/apps-sdk-ui/components/Menu';
 import type { ScheduledTask } from './types';
 import { formatScheduledTime, scheduledStatusLabel, scheduledText } from './scheduled.copy';
@@ -49,71 +50,35 @@ export function ScheduledTaskRow({
           </span>
         </span>
       </UiButton>
-      <UiButton
-        type="button"
-        className="workspace-row-action task-inline-action"
-        onClick={() => onRun(task.id)}
-        aria-label={scheduledText('scheduled.runNowAria', 'Run task now')}
-      >
-        {scheduledText('scheduled.runNow', 'Run now')}
-      </UiButton>
-      <UiButton
-        type="button"
-        className="workspace-row-action task-inline-action"
-        onClick={() => onToggle(task.id, active)}
-        aria-label={
-          active
-            ? scheduledText('scheduled.pause', 'Pause task')
-            : scheduledText('scheduled.resume', 'Resume task')
-        }
-      >
-        {active
-          ? scheduledText('scheduled.pause', 'Pause')
-          : scheduledText('scheduled.resume', 'Resume')}
-      </UiButton>
-      <UiButton
-        type="button"
-        className="workspace-row-action task-inline-action"
-        onClick={() => onRemove(task.id)}
-        aria-label={scheduledText('scheduled.deleteAria', 'Delete task')}
-      >
-        {scheduledText('scheduled.delete', 'Delete')}
-      </UiButton>
-      <div className="task-mobile-actions">
-        <Menu modal={false}>
-          <Menu.Trigger>
-            <UiButton
-              type="button"
-              className="task-more-btn"
-              aria-label={task.title + ' · ' + scheduledText('sidebar.nav.more', 'More')}
-            >
-              <Icon name="more" size={20} />
-            </UiButton>
-          </Menu.Trigger>
-          <Menu.Content align="end" minWidth={176}>
-            <Menu.Item className="flex items-center gap-2" onSelect={() => onRun(task.id)}>
-              <Icon name="play" size={16} />
-              {scheduledText('scheduled.runNow', 'Run now')}
-            </Menu.Item>
-            <Menu.Item
-              className="flex items-center gap-2"
-              onSelect={() => onToggle(task.id, active)}
-            >
-              {active ? <Icon name="pause" size={16} /> : <Icon name="play" size={16} />}
-              {active
-                ? scheduledText('scheduled.pause', 'Pause')
-                : scheduledText('scheduled.resume', 'Resume')}
-            </Menu.Item>
-            <Menu.Item
-              className="flex items-center gap-2 text-destructive"
-              onSelect={() => onRemove(task.id)}
-            >
-              <Icon name="trash" size={16} />
-              {scheduledText('scheduled.delete', 'Delete')}
-            </Menu.Item>
-          </Menu.Content>
-        </Menu>
-      </div>
+      <Menu modal={false}>
+        <Menu.Trigger>
+          <PageIconButton
+            className="task-more-btn"
+            aria-label={task.title + ' · ' + scheduledText('sidebar.nav.more', 'More')}
+          >
+            <Icon name="more" size={20} />
+          </PageIconButton>
+        </Menu.Trigger>
+        <Menu.Content align="end" minWidth={176}>
+          <Menu.Item className="flex items-center gap-2" onSelect={() => onRun(task.id)}>
+            <Icon name="play" size={16} />
+            {scheduledText('scheduled.runNow', 'Run now')}
+          </Menu.Item>
+          <Menu.Item className="flex items-center gap-2" onSelect={() => onToggle(task.id, active)}>
+            {active ? <Icon name="pause" size={16} /> : <Icon name="play" size={16} />}
+            {active
+              ? scheduledText('scheduled.pause', 'Pause')
+              : scheduledText('scheduled.resume', 'Resume')}
+          </Menu.Item>
+          <Menu.Item
+            className="flex items-center gap-2 text-destructive"
+            onSelect={() => onRemove(task.id)}
+          >
+            <Icon name="trash" size={16} />
+            {scheduledText('scheduled.delete', 'Delete')}
+          </Menu.Item>
+        </Menu.Content>
+      </Menu>
     </div>
   );
 }

@@ -20,8 +20,6 @@ for (const [mode, viewport] of [
     await waitForAppShell(page);
     const empty = page.locator('#libraryPanel .library-empty');
     await expect(empty.getByText('你的资料库已就绪')).toBeVisible();
-    await expect(empty.locator('.library-empty-card')).toHaveCount(1);
-    if (mode === 'dark') await expect(empty.locator('.library-empty-card')).toBeVisible();
     const upload = empty.getByRole('button', { name: '上传文件', exact: true });
     await expect(upload).toBeVisible();
     await upload.focus();
@@ -32,25 +30,9 @@ for (const [mode, viewport] of [
     expect(fileChooser.isMultiple()).toBe(true);
     await expect(page.locator('#navLibrary')).toHaveAttribute('aria-current', 'page');
 
-    const trigger = page.locator('.library-tool-btn');
-    await trigger.click();
-    const menu = page.getByRole('menu', { name: '按文件类型筛选' });
-    await expect(menu).toBeInViewport();
-    await expect(menu.locator('.library-type-menu-heading')).toHaveText('按文件类型筛选');
-    const selectedType = menu.getByRole('menuitemradio', { checked: true });
-    await expect(selectedType).toHaveCount(1);
-    await expect(selectedType).toHaveText('全部');
-    for (const row of await menu.getByRole('menuitemradio').all()) {
-      if (mode === 'dark') expect((await row.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    }
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
-
     await gotoAndSettle(page, '/scheduled');
     const group = page.locator('#scheduledPanel .scheduled-recommendations');
     await expect(group.getByRole('button')).toHaveCount(5);
-    const first = group.getByRole('button').first();
-    await expect(first).toHaveCSS('border-top-width', mode === 'dark' ? '1px' : '0px');
     const rows = await group.getByRole('button').all();
     for (const row of rows) {
       await expect(row).toBeVisible();

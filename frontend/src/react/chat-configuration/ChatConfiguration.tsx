@@ -22,12 +22,11 @@ import { openSettings } from '../settings/settings.service.ts';
 import { closeChatConfiguration, useChatConfigurationSnapshot } from './chatConfiguration.store';
 import {
   QuickModelHeader,
-  ModelInfoPanel,
   ModelPickerPanel,
-  PreferenceLinks,
   PreferencePanel,
 } from './ChatConfigurationPanels';
 import type { ChatConfigurationAnchor, ChatConfigurationSnapshot } from './types';
+import { Button } from '../ui/v3/button';
 import type { ProviderConfig } from '../../config/providerConfig.types';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
@@ -35,22 +34,23 @@ import { prefersMinimalSurfaceMotion } from '../../ui/motion/index';
 import { composerLifecycleStore } from '../../composer/lifecycle.store';
 import { readMenuViewport } from '../lib/menuViewport';
 
-type PopoverView = 'main' | 'effort' | 'speed' | 'info';
+type PopoverView = 'main' | 'effort' | 'response';
 type DetailView = Exclude<PopoverView, 'main'>;
 
 const POPOVER_GAP = 8;
 const POPOVER_EDGE_PHONE = 12;
 
 function popoverWidth(compact: boolean, viewportWidth: number, edge: number): number {
-  const widest = compact ? 256 : 320;
+  const widest = compact ? 256 : 288;
   return Math.max(0, Math.min(widest, viewportWidth - 2 * edge));
 }
 
 /* Short menus belong beneath the trigger whenever they fit; the maximum
  * scroll height must not be mistaken for the menu's actual needed space. */
 function preferredSpace(view: PopoverView, compact: boolean): number {
-  if (view !== 'main') return compact ? 108 : 160;
-  return compact ? 230 : 320;
+  if (view === 'response') return 230;
+  if (view === 'effort') return compact ? 108 : 160;
+  return compact ? 200 : 244;
 }
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
@@ -215,17 +215,16 @@ function resolveInitialFocus(
   view: PopoverView,
   returnDetail: DetailView | null,
 ): HTMLElement | null {
-  if (view === 'effort') {
+  if (view === 'effort' || view === 'response') {
     const effort = menu.querySelector<HTMLElement>('[data-chat-config-focus="effort"]');
     if (effort) return effort;
   }
-  if (view === 'speed') {
+  if (view === 'response') {
     const checked = menu.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
     if (checked) return checked;
   }
-  if (view === 'info') return menu.querySelector<HTMLElement>('.chat-config-back');
-  if (view === 'main' && returnDetail) {
-    const link = menu.querySelector<HTMLElement>(`[data-chat-config-focus="${returnDetail}-link"]`);
+  if (view === 'main' && returnDetail === 'response') {
+    const link = menu.querySelector<HTMLElement>('[data-chat-config-focus="response-link"]');
     if (link) return link;
   }
   return (
@@ -321,7 +320,6 @@ export function ChatConfiguration() {
 interface PopoverModel {
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
-  activeProvider: ProviderConfig | null;
   supportsEffort: boolean;
   supportsInstant: boolean;
   effort: ReasoningEffort;
@@ -339,8 +337,7 @@ interface PopoverActions {
   onSpeedChange: (speed: ResponseSpeed) => void;
 }
 
-/* The main view: the model list plus the two preference entry points. The
- * compact quick-picker shows the list alone. */
+/* Picking a model and changing how it answers are separate jobs. */
 function MainSurface({
   model,
   actions,
@@ -355,11 +352,8 @@ function MainSurface({
   return (
     <div className="chat-config-main">
       <div className="chat-config-content">
-        {quickModels ? (
-          <QuickModelHeader
-            onBack={quickEntry ? () => actions.onView('effort') : undefined}
-            onManage={actions.onManage}
-          />
+        {quickEntry && quickModels ? (
+          <QuickModelHeader onBack={() => actions.onView('effort')} />
         ) : null}
         <ModelPickerPanel
           providers={model.providers}
@@ -367,26 +361,28 @@ function MainSurface({
           onPickModel={actions.onPickModel}
           query={model.query}
           onQuery={actions.onQuery}
-          compact={quickModels}
         />
       </div>
-      {quickModels ? null : (
-        <PreferenceLinks
-          effort={model.effort}
-          speed={model.speed}
-          supportsEffort={model.supportsEffort}
-          onEffort={() => actions.onView('effort')}
-          onSpeed={() => actions.onView('speed')}
-          onInfo={model.activeProvider ? () => actions.onView('info') : undefined}
-          onManage={actions.onManage}
-        />
-      )}
+      <div className="chat-config-footer">
+        {model.providers.length === 0 ? (
+          <Button variant="ghost" data-chat-config-focus="manage" onClick={actions.onManage}>
+            {i18n('chatconfig.manageModels', 'Manage models')}
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            data-chat-config-focus="response-link"
+            onClick={() => actions.onView('response')}
+          >
+            {i18n('chatconfig.responseMode', 'Response options')}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
 
-/* One surface per view. `info` only exists while a provider is active, so an
- * unreachable info view renders nothing rather than an empty frame. */
+/* Account model details belong to Settings → Models. */
 function PopoverSurface({
   view,
   model,
@@ -412,17 +408,12 @@ function PopoverSurface({
       />
     );
   }
-  if (view === 'info') {
-    const { activeProvider } = model;
-    return activeProvider ? (
-      <ModelInfoPanel provider={activeProvider} onBack={actions.onBack} />
-    ) : null;
-  }
   return (
     <PreferencePanel
       view={view}
       effort={model.effort}
       speed={model.speed}
+      supportsEffort={model.supportsEffort}
       supportsInstant={model.supportsInstant}
       quickEffort={quickEffort}
       onBack={actions.onBack}
@@ -521,7 +512,6 @@ function ConfigurationPopover({
   const model: PopoverModel = {
     providers,
     activeId,
-    activeProvider,
     supportsEffort,
     supportsInstant,
     effort,
@@ -551,7 +541,11 @@ function ConfigurationPopover({
       onTransitionEnd={(event) => {
         if (isExitTransitionEnd(closing, event)) onExit();
       }}
-      aria-label={i18n('chatconfig.title', 'Chat settings')}
+      aria-label={
+        view === 'main'
+          ? i18n('chatconfig.models', 'Models')
+          : i18n('chatconfig.responseMode', 'Response options')
+      }
       style={position}
     >
       <PopoverSurface

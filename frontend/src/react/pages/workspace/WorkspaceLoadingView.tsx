@@ -21,8 +21,7 @@ export function PluginDirectoryLoading({
   const label = i18n('plugins.loading', 'Loading apps and connection status…');
   return (
     <PageLoadingState label={label} active={loading}>
-      <section className="plugin-directory-section">
-        <h2>{title}</h2>
+      <section className="plugin-directory-section" aria-label={title}>
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div key={i} className="plugin-directory-row">
             <SkeletonBlock className="connector-icon" />
@@ -70,7 +69,7 @@ function LibrarySkeleton() {
         <SkeletonBlock className="workspace-skeleton-search" />
       </div>
       <div className="workspace-skeleton-chips">
-        {[1, 2, 3, 4, 5].map((i) => (
+        {[1, 2, 3, 4].map((i) => (
           <SkeletonBlock key={i} className="workspace-skeleton-pill workspace-skeleton-pill-chip" />
         ))}
       </div>

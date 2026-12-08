@@ -1,14 +1,7 @@
-import { Button } from '../../ui/v3/button';
 import { scheduledText } from './scheduled.copy';
 import { PageEmptyState } from '../../ui/page/PageEmptyState';
 
-interface ScheduledEmptyStateProps {
-  searching: boolean;
-  scope: 'all' | 'active';
-  onCreate: () => void;
-}
-
-export function ScheduledEmptyState({ searching, scope, onCreate }: ScheduledEmptyStateProps) {
+export function ScheduledEmptyState({ searching }: Readonly<{ searching: boolean }>) {
   if (searching) {
     return (
       <PageEmptyState
@@ -17,29 +10,13 @@ export function ScheduledEmptyState({ searching, scope, onCreate }: ScheduledEmp
       />
     );
   }
-  if (scope === 'active') {
-    return (
-      <PageEmptyState
-        title={scheduledText('scheduled.noActive', 'No active tasks')}
-        description={scheduledText(
-          'scheduled.noActiveDesc',
-          'Paused and completed tasks are hidden.',
-        )}
-      />
-    );
-  }
   return (
     <PageEmptyState
-      title={scheduledText('scheduled.empty', 'Let Socrates follow up')}
+      title={scheduledText('scheduled.noActive', 'No active tasks')}
       description={scheduledText(
-        'scheduled.emptyDesc',
-        'Describe a reminder or recurring task in chat.',
+        'scheduled.noActiveDesc',
+        'Paused and completed tasks are hidden.',
       )}
-      action={
-        <Button type="button" onClick={onCreate}>
-          {scheduledText('scheduled.createInChat', 'Schedule in chat')}
-        </Button>
-      }
     />
   );
 }

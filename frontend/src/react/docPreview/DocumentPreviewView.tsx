@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { apiFetch } from '../../util/api/index.ts';
 import { i18n } from '../../ui/legacyI18n.ts';
 import { Button } from '../ui/Button';
+import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import {
   ChevronLeft,
@@ -53,49 +54,52 @@ function PdfToolbar({
       aria-hidden={pending || undefined}
       inert={pending}
     >
-      <Button
-        variant="ghost"
-        size="sm"
-        className="doc-preview-toolbar-btn"
-        aria-label={i18n('docPreview.prevPage', 'Previous page')}
-        disabled={counter.page <= 1}
-        onClick={() => engineRef.current?.goToPage?.(counter.page - 1)}
-      >
-        <ChevronLeft width={16} height={16} aria-hidden="true" />
-      </Button>
-      <span className="doc-preview-toolbar-page" aria-label={pageAria}>
-        {counter.page} / {counter.pages}
-      </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="doc-preview-toolbar-btn"
-        aria-label={i18n('docPreview.nextPage', 'Next page')}
-        disabled={counter.page >= counter.pages}
-        onClick={() => engineRef.current?.goToPage?.(counter.page + 1)}
-      >
-        <ChevronRight width={16} height={16} aria-hidden="true" />
-      </Button>
-      <span className="doc-preview-toolbar-divider" aria-hidden="true" />
-      <Button
-        variant="ghost"
-        size="sm"
-        className="doc-preview-toolbar-btn"
-        aria-label={i18n('docPreview.zoomOut', 'Zoom out')}
-        onClick={() => engineRef.current?.zoomStep?.(-1)}
-      >
-        <Minus width={16} height={16} aria-hidden="true" />
-      </Button>
-      <span className="doc-preview-toolbar-zoom">{counter.zoomLabel}</span>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="doc-preview-toolbar-btn"
-        aria-label={i18n('docPreview.zoomIn', 'Zoom in')}
-        onClick={() => engineRef.current?.zoomStep?.(1)}
-      >
-        <Plus width={16} height={16} aria-hidden="true" />
-      </Button>
+      <div className="doc-preview-control-group">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="doc-preview-toolbar-btn"
+          aria-label={i18n('docPreview.prevPage', 'Previous page')}
+          disabled={counter.page <= 1}
+          onClick={() => engineRef.current?.goToPage?.(counter.page - 1)}
+        >
+          <ChevronLeft width={16} height={16} aria-hidden="true" />
+        </Button>
+        <span className="doc-preview-toolbar-page" aria-label={pageAria}>
+          {counter.page} / {counter.pages}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="doc-preview-toolbar-btn"
+          aria-label={i18n('docPreview.nextPage', 'Next page')}
+          disabled={counter.page >= counter.pages}
+          onClick={() => engineRef.current?.goToPage?.(counter.page + 1)}
+        >
+          <ChevronRight width={16} height={16} aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="doc-preview-control-group">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="doc-preview-toolbar-btn"
+          aria-label={i18n('docPreview.zoomOut', 'Zoom out')}
+          onClick={() => engineRef.current?.zoomStep?.(-1)}
+        >
+          <Minus width={16} height={16} aria-hidden="true" />
+        </Button>
+        <span className="doc-preview-toolbar-zoom">{counter.zoomLabel}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="doc-preview-toolbar-btn"
+          aria-label={i18n('docPreview.zoomIn', 'Zoom in')}
+          onClick={() => engineRef.current?.zoomStep?.(1)}
+        >
+          <Plus width={16} height={16} aria-hidden="true" />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -134,10 +138,10 @@ function PreviewStatus({
         )
       : statusText || i18n('docPreview.loadFailed', 'Could not load this file for preview.');
   return (
-    <div className="doc-preview-status">
+    <div className="doc-preview-status" role={phase === 'error' ? 'alert' : 'status'}>
       <Alert
-        color="danger"
-        variant="outline"
+        color={phase === 'error' ? 'danger' : 'primary'}
+        variant="soft"
         description={message}
         indicator={phase === 'password' ? <LockKeyHole aria-hidden="true" /> : undefined}
         actionsPlacement="bottom"
@@ -360,18 +364,31 @@ export function DocumentPreviewView({
 
   const loading = phase === 'loading';
   const failure = phase === 'error' || phase === 'unavailable' || phase === 'password';
+  const showPdfControls = kind === 'pdf' && (loading || (phase === 'ready' && counter.pages > 0));
+  const canDownload = Boolean(source.fileId && showDownload);
+  const downloadLabel = i18n('library.download', 'Download original');
   return (
     <div className="doc-preview-body">
-      {source.fileId && showDownload ? (
+      {showPdfControls || canDownload ? (
         <div className="doc-preview-actions">
-          <a className="doc-preview-open-original" href={downloadUrl} download={source.name}>
-            <Download width={16} height={16} aria-hidden="true" />
-            {i18n('library.download', 'Download original')}
-          </a>
+          {showPdfControls && <PdfToolbar counter={counter} engineRef={engineRef} pending={loading} />}
+          {canDownload && (
+            <ButtonLink
+              color="secondary"
+              variant="ghost"
+              size="md"
+              uniform={showPdfControls}
+              className="doc-preview-open-original"
+              href={downloadUrl}
+              download={source.name}
+              aria-label={downloadLabel}
+              title={downloadLabel}
+            >
+              <Download width={16} height={16} aria-hidden="true" />
+              {!showPdfControls && downloadLabel}
+            </ButtonLink>
+          )}
         </div>
-      ) : null}
-      {kind === 'pdf' && (loading || (phase === 'ready' && counter.pages > 0)) ? (
-        <PdfToolbar counter={counter} engineRef={engineRef} pending={loading} />
       ) : null}
       {loading ? (
         <span className="sr-only" role="status">

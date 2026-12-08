@@ -1,7 +1,8 @@
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
-import { GroupCard } from '../ui/page/GroupCard';
+import { ColorModeChoice } from './ColorModeChoice';
+import { SettingsRow } from '../layout/SettingsRow';
 import { GroupRow } from '../ui/page/GroupRow';
 import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
@@ -61,41 +62,6 @@ function SettingsIdentity({
       title={label('账户', 'Account')}
       value={identity}
       trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
-    />
-  );
-}
-
-/**
- * Desktop rail footer: who these settings belong to. Deliberately not a
- * `data-section` row — the account category remains the single navigable
- * entry, so the rail still reports eight categories.
- */
-function SettingsAccountFooter({
-  label,
-  onOpen,
-}: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
-  const user = useUserInfo();
-  const free = user.tier === 'diophantus' || user.tier === 'free';
-  const name = user.displayName || user.email || label('访客', 'Guest');
-  return (
-    <GroupRow
-      className="settings-nav-account"
-      aria-label={label('打开账户设置', 'Open account settings')}
-      onClick={onOpen}
-      leading={
-        <Avatar
-          className="settings-nav-avatar"
-          initials={user.isSignedIn ? user.initials : null}
-          fallback={<Icon name="user" size={18} />}
-        />
-      }
-      title={<span className="settings-nav-account-name">{name}</span>}
-      description={
-        <span className="settings-nav-account-plan">
-          {free ? label('免费版', 'Free') : user.tierLabel}
-        </span>
-      }
-      trailing={<Icon name="chevronRight" size={16} className="settings-nav-account-chevron" />}
     />
   );
 }
@@ -182,7 +148,7 @@ export function SettingsNavigation({
     if (!providerResults.length) items[next]?.click();
   };
 
-  const renderCategory = ({ key, name }: SettingsCategory) => {
+  const renderCategory = ({ key, name, description }: SettingsCategory) => {
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
@@ -198,7 +164,7 @@ export function SettingsNavigation({
           </span>
         }
         title={<span className="settings-category-name">{highlightMatch(name, query)}</span>}
-        description={query.trim() ? settingsGroupLabel(key, label) : undefined}
+        description={query.trim() ? description : undefined}
         trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
       />
     );
@@ -206,38 +172,6 @@ export function SettingsNavigation({
 
   const searching = Boolean(query.trim());
   const resultCount = categories.length + providerResults.length;
-  const appearanceQuick = mobile ? (
-    <div className="settings-appearance-quick">
-      <span className="settings-appearance-quick-label">
-        <Icon name="display" size={16} aria-hidden />
-        {label('外观', 'Appearance')}
-      </span>
-      <fieldset
-        className="settings-appearance-quick-options"
-        aria-label={label('颜色模式', 'Color mode')}
-      >
-        {[
-          { value: 'light', icon: 'sun' as const, zh: '浅色', en: 'Light' },
-          { value: 'dark', icon: 'moon' as const, zh: '深色', en: 'Dark' },
-          { value: 'system', icon: 'display' as const, zh: '系统', en: 'System' },
-        ].map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant="ghost"
-            size="surface"
-            className="settings-appearance-quick-item"
-            aria-pressed={theme === option.value}
-            onClick={() => onThemeChange(option.value)}
-          >
-            <Icon name={option.icon} size={16} aria-hidden />
-            {label(option.zh, option.en)}
-          </Button>
-        ))}
-      </fieldset>
-    </div>
-  ) : null;
-
   const showOverview = mobile && !query.trim();
   const groups = SETTINGS_GROUPS.map(({ sections }) =>
     sections.flatMap((key) =>
@@ -258,23 +192,16 @@ export function SettingsNavigation({
   return (
     <nav className="settings-nav" aria-label={label('设置分类', 'Settings categories')}>
       {mobile ? null : (
-        <div className="settings-nav-head">
-          <span className="settings-nav-heading">
-            <Icon name="gear" size={16} aria-hidden />
-            {label('设置', 'Settings')}
-          </span>
-          <span className="settings-nav-heading-hint">
-            {label('偏好、模型与账户', 'Preferences, models, and account')}
-          </span>
-        </div>
+        <p className="settings-nav-heading">{label('设置', 'Settings')}</p>
       )}
       {search}
       <div className="settings-category-list" ref={categoryListRef}>
         {showOverview ? (
-          <>
+          <div className="settings-index-overview">
             <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
-            {appearanceQuick}
-          </>
+            <SettingsRow label={label('外观', 'Appearance')} className="settings-color-mode"
+              control={<ColorModeChoice value={theme} onChange={onThemeChange} label={label} />} />
+          </div>
         ) : null}
         {searching ? (
           <output className="settings-nav-result-count">
@@ -290,7 +217,7 @@ export function SettingsNavigation({
           onKeyDown={mobile ? undefined : onCategoryKeyDown}
         >
           {providerResults.length ? (
-            <GroupCard className="settings-index-group">
+            <div className="settings-index-group">
               {providerResults.map((result) => (
                 <GroupRow
                   key={result.key}
@@ -308,7 +235,7 @@ export function SettingsNavigation({
                   onClick={(event) => onProviderResult(result.target, event.currentTarget)}
                 />
               ))}
-            </GroupCard>
+            </div>
           ) : null}
           {groups.map((group, index) =>
             group.length ? (
@@ -318,7 +245,7 @@ export function SettingsNavigation({
                     {settingsGroupLabel(SETTINGS_GROUPS[index].sections[0], label)}
                   </p>
                 ) : null}
-                <GroupCard className="settings-index-group">{group.map(renderCategory)}</GroupCard>
+                <div className="settings-index-group">{group.map(renderCategory)}</div>
               </div>
             ) : null,
           )}
@@ -329,9 +256,6 @@ export function SettingsNavigation({
           ) : null}
         </fieldset>
       </div>
-      {mobile ? null : (
-        <SettingsAccountFooter label={label} onOpen={() => onSectionChange('account')} />
-      )}
     </nav>
   );
 }

@@ -118,7 +118,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   { key: 'data', sections: ['data', 'account'] },
 ];
 
-/** The group a settings subpage belongs to, used by the pane eyebrow. */
+/** The group a settings subpage belongs to, used to group category navigation. */
 export function settingsGroupOf(section: SettingsSection): 'preferences' | 'models' | 'data' {
   return SETTINGS_GROUPS.find((group) => group.sections.includes(section))?.key ?? 'preferences';
 }

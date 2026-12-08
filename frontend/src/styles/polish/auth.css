@@ -66,8 +66,6 @@ html[data-boot-state='checking'] .boot-loading-logo {
 /* A focused, unframed account page: the form itself is the visual hierarchy.
  * Keep the product mark and the established authentication flow. */
 .auth-gate {
-  --auth-panel-width: 25rem;
-  --auth-panel-padding: clamp(var(--ui-space-md), 4vw, var(--ui-space-xl));
   --auth-field-height: calc(var(--ui-control-touch) + var(--ui-space-xs));
   justify-content: flex-start;
   gap: var(--ui-space-md);
@@ -87,22 +85,30 @@ html[data-boot-state='checking'] .boot-loading-logo {
 }
 
 .auth-gate .auth-card {
-  max-width: var(--auth-panel-width);
+  max-width: 22rem;
   flex: none;
   margin-block: auto;
-  padding: var(--auth-panel-padding);
+  padding-block: var(--ui-space-xl);
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
+.auth-masthead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xs) var(--ui-space-md);
+  width: 100%;
+}
+
 .auth-gate .auth-brand {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--ui-space-sm);
-  margin-bottom: var(--ui-space-xl);
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-lg);
   font-weight: var(--ui-font-weight-semibold);
@@ -116,18 +122,16 @@ html[data-boot-state='checking'] .boot-loading-logo {
   font-weight: var(--ui-font-weight-semibold);
   letter-spacing: -0.025em;
   line-height: 1.2;
-  text-align: center;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
+/* No enclosing tray: the quiet current tab leaves the form's submit action
+   as the only filled, high-contrast control on the page. */
 .auth-gate .auth-tabs {
   display: flex;
   gap: var(--ui-space-xxs);
-  padding: var(--ui-space-xxs);
-  margin-bottom: var(--ui-space-xl);
-  border: 0;
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-bg-raised);
+  min-width: 0;
 }
 
 .auth-gate .auth-tabs[hidden] {
@@ -135,30 +139,16 @@ html[data-boot-state='checking'] .boot-loading-logo {
 }
 
 .auth-gate .auth-tab {
-  flex: 1;
-  min-width: 0;
   min-height: var(--ui-control-touch);
-  padding-inline: var(--ui-space-xs);
-  border: 0;
-  border-radius: var(--ui-radius-row);
-  background: transparent;
+  padding-inline: var(--ui-space-sm);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
   white-space: normal;
 }
 
-.auth-gate .auth-tab:hover {
-  background: var(--ui-bg-hover);
-}
-
 .auth-gate .auth-tab.active {
-  background: var(--ui-bg-surface);
+  background: var(--ui-bg-raised);
   color: var(--ui-text-primary);
-  box-shadow: var(--ui-elevation-ring);
-}
-
-.auth-gate .auth-tab.active:focus-visible {
-  box-shadow: var(--ui-focus-shadow);
 }
 
 .auth-gate .auth-view,
@@ -223,7 +213,7 @@ html[data-boot-state='checking'] .boot-loading-logo {
   height: auto;
   margin: var(--ui-space-xs) 0 0;
   padding: var(--ui-space-xs) var(--ui-space-md);
-  border-radius: var(--ui-radius-control);
+  border-radius: var(--ui-radius-pill);
   box-shadow: none;
   font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
@@ -265,7 +255,7 @@ html[data-boot-state='checking'] .boot-loading-logo {
 .auth-gate .auth-icon {
   display: grid;
   place-items: center;
-  align-self: center;
+  align-self: flex-start;
   width: var(--ui-control-touch);
   height: var(--ui-control-touch);
   margin: 0;
@@ -297,6 +287,11 @@ html[data-boot-state='checking'] .boot-loading-logo {
 
 .auth-gate .auth-lede {
   margin: 0 0 var(--ui-space-sm);
+  text-align: start;
+}
+
+.auth-gate .auth-view .auth-title {
+  margin: var(--ui-space-xs) 0 0;
 }
 
 .auth-gate .auth-view-separator {
@@ -330,8 +325,17 @@ html[data-boot-state='checking'] .boot-loading-logo {
   text-decoration: underline;
 }
 
+.auth-field-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-space-xxs) var(--ui-space-sm);
+  margin-top: var(--ui-space-xs);
+}
+
 .auth-gate .auth-inline-link-right {
-  align-self: flex-end;
+  color: var(--ui-text-secondary);
 }
 
 .auth-gate .auth-code-login-link {
@@ -367,15 +371,6 @@ html[data-boot-state='checking'] .boot-loading-logo {
   color: var(--ui-text-primary);
   font-size: var(--ui-font-size-sm);
   text-align: center;
-}
-
-@media (max-width: 768px) {
-  .auth-gate .auth-brand {
-    margin-bottom: var(--ui-space-xl);
-  }
-  .auth-gate .auth-tabs {
-    margin-bottom: var(--ui-space-lg);
-  }
 }
 
 /* The administrator credential gate uses the same quiet form, not a
@@ -448,22 +443,6 @@ html[data-boot-state='checking'] .boot-loading-logo {
 }
 
 /* Auth utility labels are visually hidden, not removed from the accessibility tree. */
-.auth-inline-link-right {
-  text-align: right;
-  display: block;
-}
-.auth-github-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ui-space-sm);
-  text-decoration: none;
-}
-.auth-code-login-link {
-  text-align: center;
-  display: block;
-  margin-bottom: var(--ui-space-xs);
-}
 .sr-only-old {
   position: absolute;
   left: -9999px;

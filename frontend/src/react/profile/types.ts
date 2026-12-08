@@ -5,7 +5,6 @@ export interface ProfileDispatch {
   /** Resolves false when the rename was rejected, so the caller can restore
    *  its draft. */
   saveName: (name: string) => Promise<boolean>;
-  onInstChange: (response: string, about: string) => void;
   toggleWebSearch: () => void;
   openUsage: () => void;
   openStorage: () => void;
@@ -14,5 +13,4 @@ export interface ProfileDispatch {
   clearSettings: () => void;
   deleteAccount: () => void;
   signOut: () => void;
-  setLang: (lang: string) => void;
 }

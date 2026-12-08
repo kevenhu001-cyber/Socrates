@@ -101,8 +101,10 @@
   flex-shrink: 0;
   color: var(--ui-text-secondary);
 }
-.sidebar-more-item:hover svg {
-  color: var(--ui-text-secondary);
+.sidebar-more-popover hr {
+  margin: var(--ui-space-xs) var(--ui-space-sm);
+  border: 0;
+  border-top: 1px solid var(--ui-border-subtle);
 }
 .sidebar-backdrop {
   display: none;
@@ -117,12 +119,6 @@
 .sidebar-backdrop.show {
   display: block;
 }
-
-/* The landing surface IS the new-chat surface — keep its row raised like
-   the reference drawer does, until another surface takes over. */
-
-/* Exam and Skills live in the 更多 popover — the primary rail stays at
-   the reference's six destinations on every viewport. */
 
 /* Session-row ⋯ → anchored dropdown, same on every width (the reference
    drawer shows a single quiet dots trigger per row, never an inline icon
@@ -298,12 +294,8 @@
 
 /* The SDK places the menu outside the drawer. Keep it above the drawer and
    backdrop, without restyling the SDK's panel or selected indicator. */
-[role='menu']:has(> .organize-menu-heading) {
+[role='menu']:has(.organize-menu-option) {
   z-index: var(--ui-z-popover);
-}
-.organize-menu-heading {
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
 }
 .organize-menu-option {
   display: flex;

@@ -1,39 +1,26 @@
-/* Administration page and provider configuration. */
-
-/* Admin modal — system model + embedding provider config. Shares the
-   modal-overlay / modal-card / modal-head conventions above; adds the
-   two-section form layout and the admin gate error styling. */
-.admin-body {
-  padding: 0 18px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-foundation-space-md);
+/* The signed-in console is a form, not a stack of dashboard cards. */
+.admin-body .admin-section {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.admin-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-md);
-  padding-top: var(--ui-foundation-space-md);
-  border-top: 0.5px solid color-mix(in srgb, var(--ui-border-default) 15%, transparent);
+.admin-body .admin-section + .admin-section {
+  border-block-start: 1px solid var(--ui-border-subtle);
+  border-radius: 0;
+  padding-block-start: var(--ui-space-xl);
 }
-.admin-section:first-child {
-  border-top: 0;
-  padding-top: var(--ui-space-3-5);
+.admin-config-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--ui-space-lg);
+  align-items: start;
 }
-.admin-section h3 {
-  font-size: var(--ui-font-size-base-medium);
-  font-weight: var(--ui-font-weight-bold);
-  color: var(--ui-text-primary);
-  margin: 0;
-}
-.admin-section form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-md);
-  margin: var(--ui-space-xs) 0 0;
+.admin-config-fields > :is(.admin-save, .admin-actions, [data-orientation='horizontal']) {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 .admin-hint {
-  font-size: var(--ui-font-size-xxs);
+  font-size: var(--ui-font-size-xs);
   color: var(--ui-text-secondary);
   margin: 0;
   line-height: 1.6;
@@ -45,12 +32,12 @@
   line-height: 1.6;
 }
 .admin-loading {
-  padding: var(--ui-foundation-space-md) 18px;
+  padding-block: var(--ui-space-lg);
   font-size: var(--ui-font-size-sm);
   color: var(--ui-text-secondary);
 }
 .admin-error {
-  margin: var(--ui-space-3-5) 18px;
+  margin-block: var(--ui-space-xs);
   padding: var(--ui-space-md) var(--ui-space-3-5);
   border-radius: var(--ui-radius-row);
   background: color-mix(in srgb, var(--ui-danger) 14%, transparent);
@@ -60,7 +47,7 @@
   line-height: 1.5;
 }
 .admin-key-present {
-  font-size: var(--ui-font-size-xxs);
+  font-size: var(--ui-font-size-xs);
   color: var(--ui-text-tertiary);
   font-weight: var(--ui-font-weight-regular);
 }
@@ -71,30 +58,9 @@
   margin-top: var(--ui-space-xs);
 }
 
-/* Admin console page (/admin) — a main-content page like the other
-   workspace panels, styled with the same form controls as the modal
-   variant so the two surfaces stay visually consistent. */
 .admin-panel {
-  padding: var(--ui-space-xl) var(--ui-space-lg) var(--ui-foundation-space-xxl);
   overflow-y: auto;
 }
-.admin-panel > * {
-  max-width: var(--ui-page-reading-width);
-  margin: 0 auto;
-}
-.admin-panel > .admin-body {
-  padding: var(--ui-space-lg);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-}
-.admin-console {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-xl);
-}
-@media (max-width: 640px) {
-  .admin-panel {
-    padding: var(--ui-foundation-space-md) var(--ui-space-lg) 40px;
-  }
+.admin-empty + .admin-save {
+  margin-block-start: var(--ui-space-sm);
 }

@@ -2,7 +2,7 @@ import { test, expect } from './_state-fixture.mjs';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { resolve } from 'node:path';
-import { ACTIVE_CLASS, gotoAndSettle, login, publishChatRuntime } from './_lib.mjs';
+import { openSecondaryDestination, ACTIVE_CLASS, gotoAndSettle, login, publishChatRuntime } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 import { prepareChatWorkbench } from './_chat-workbench.mjs';
 
@@ -300,7 +300,7 @@ test('settings page and first pane preload on trigger intent before the click', 
   await expect(page.locator('#settingsPage')).toBeHidden();
   await settings.click();
   await expect(page.locator('#settingsPage')).toBeVisible();
-  await expect(page.locator('.settings-pane:visible h2')).toHaveText('General');
+  await expect(page.locator('#settingsPage').getByRole('radiogroup', { name: 'Color mode' })).toBeVisible();
 });
 
 test('signed-in boot takes the head prefetch and adds only the pinned lookup', async ({ page }) => {
@@ -443,7 +443,7 @@ test('late creation imports cannot replace a newer navigation destination', asyn
     await mockAuthedApp(page);
     await gotoAndSettle(page, '/');
     await login(page);
-    await page.locator('#navSites').click();
+    await openSecondaryDestination(page, 'sites');
     await expect.poll(() => requested).toBe(true);
     await page.locator('#navLibrary').click();
     release();

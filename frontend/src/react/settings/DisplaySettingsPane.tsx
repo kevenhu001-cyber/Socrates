@@ -4,7 +4,6 @@ import { Label as ShadcnLabel } from '../ui/v3/form';
 import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import {
   DISPLAY_FONT_STEPS,
@@ -68,21 +67,13 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
 
   return (
     <section className="settings-pane settings-pane--display" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('显示', 'Display')}
-        description={label(
-          '调整此设备的文字大小、对话宽度与背景。',
-          'Adjust text size, conversation width, and the background on this device.',
-        )}
-      />
-      <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
+      <SettingsSection
+        title={label('阅读与版式', 'Reading & layout')}
+        description={label('仅在此设备上生效。', 'Applies only on this device.')}
+      >
         <SettingsRow
           labelId="settings-font-size-label"
           label={label('文字大小', 'Text size')}
-          description={label(
-            '统一调整对话与页面中的基础字号。',
-            'Adjust the base reading size across chat and pages.',
-          )}
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={
@@ -100,10 +91,6 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
         <SettingsRow
           labelId="settings-content-width-label"
           label={label('内容宽度', 'Content width')}
-          description={label(
-            '设置对话内容可以占用的最大宽度。',
-            'Set how wide the conversation column may grow.',
-          )}
           labelClassName="settings-choice-label"
           className="settings-choice settings-choice--segmented"
           control={

@@ -34,11 +34,11 @@ const DEFAULT_SITE_SOURCE =
 const copy: Record<'en' | 'zh', Record<string, string>> = {
   zh: {
     images: '图片',
-    imagesDesc: '用文字描述生成图片，并在这里管理你的创作。',
+    more: '更多操作',
+    viewMode: '显示方式',
     assistants: '助手',
     assistantsDesc: '创建带有专属指令与开场白的助手，用于重复性工作。',
     sites: '站点',
-    sitesDesc: '生成、预览并发布你的网页。',
     createImage: '创建图片',
     createAssistant: '创建助手',
     createSite: '在聊天中生成',
@@ -69,7 +69,6 @@ const copy: Record<'en' | 'zh', Record<string, string>> = {
     search: '搜索',
     searchSites: '搜索站点',
     siteBannerBody: '在聊天中描述你想生成的网站。',
-    sharedWith: '共享对象',
     gridView: '网格视图',
     listView: '列表视图',
     imageUnavailable: '请在设置中配置支持图片生成的模型，或在服务端设置 IMAGE_MODEL。',
@@ -82,11 +81,11 @@ const copy: Record<'en' | 'zh', Record<string, string>> = {
   },
   en: {
     images: 'Images',
-    imagesDesc: 'Generate images from a prompt and keep every creation here.',
+    more: 'More actions',
+    viewMode: 'View mode',
     assistants: 'Assistants',
     assistantsDesc: 'Build assistants with their own instructions and openers.',
     sites: 'Sites',
-    sitesDesc: 'Generate, preview, and publish your pages.',
     createImage: 'Create an image',
     createAssistant: 'Create assistant',
     createSite: 'Build in chat',
@@ -117,7 +116,6 @@ const copy: Record<'en' | 'zh', Record<string, string>> = {
     search: 'Search',
     searchSites: 'Search sites',
     siteBannerBody: 'Describe the website you want to build in chat.',
-    sharedWith: 'Shared with',
     gridView: 'Grid view',
     listView: 'List view',
     imageUnavailable:

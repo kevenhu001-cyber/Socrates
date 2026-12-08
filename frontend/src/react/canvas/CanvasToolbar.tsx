@@ -1,4 +1,7 @@
-import { Button as UiButton } from '../ui/Button';
+import { Menu } from '@openai/apps-sdk-ui/components/Menu';
+import { Button } from '../ui/v3/button';
+import { PageIconButton } from '../ui/page/PageIconAction';
+import { Icon } from '../icons/Icon';
 import { useTranslation } from './useTranslation';
 
 export type CanvasMode = 'view-original' | 'view-edited' | 'edit';
@@ -45,51 +48,49 @@ export function CanvasToolbar({
         />
         <span className="canvas-block-chip-label">{extensionLabel}</span>
       </span>
+      {hasEdited ? (
+        <span className="canvas-block-edited-badge">{t('composer.canvas.edited')}</span>
+      ) : null}
       <div className="canvas-block-actions">
-        <UiButton
+        <Button
           type="button"
-          className="canvas-btn"
-          aria-pressed={mode === 'view-original'}
-          data-action="canvas-original"
-          onClick={onToggleOriginal}
-        >
-          {mode === 'view-original'
-            ? t('composer.canvas.editedView')
-            : t('composer.canvas.original')}
-        </UiButton>
-        <UiButton
-          type="button"
-          className="canvas-btn"
+          variant={mode === 'edit' ? 'default' : 'secondary'}
+          size="sm"
           aria-pressed={mode === 'edit'}
           data-action="canvas-edit"
           onClick={onToggleEdit}
         >
           {editLabel}
-        </UiButton>
-        <UiButton type="button" className="canvas-btn" onClick={onCopy} data-action="canvas-copy">
-          {t('composer.canvas.copy')}
-        </UiButton>
-        <UiButton
-          type="button"
-          className="canvas-btn"
-          onClick={onIterate}
-          data-action="canvas-iterate"
-        >
-          {t('composer.canvas.iterate')}
-        </UiButton>
-        <UiButton
-          type="button"
-          className="canvas-btn"
-          aria-pressed={isFullscreen}
-          data-action="canvas-fullscreen"
-          onClick={onFullscreen}
-        >
-          {isFullscreen ? t('composer.canvas.exitFullscreen') : t('composer.canvas.fullscreen')}
-        </UiButton>
+        </Button>
+        <Menu modal={false}>
+          <Menu.Trigger>
+            <PageIconButton aria-label={t('sidebar.nav.more')}>
+              <Icon name="more" size={18} />
+            </PageIconButton>
+          </Menu.Trigger>
+          <Menu.Content align="end" minWidth={160}>
+            <Menu.Item data-action="canvas-copy" onSelect={onCopy}>
+              {t('composer.canvas.copy')}
+            </Menu.Item>
+            <Menu.Item data-action="canvas-iterate" onSelect={onIterate}>
+              {t('composer.canvas.iterate')}
+            </Menu.Item>
+            <Menu.Separator />
+            <Menu.Item
+              data-action="canvas-original"
+              disabled={mode === 'edit'}
+              onSelect={onToggleOriginal}
+            >
+              {mode === 'view-original'
+                ? t('composer.canvas.editedView')
+                : t('composer.canvas.original')}
+            </Menu.Item>
+            <Menu.Item data-action="canvas-fullscreen" onSelect={onFullscreen}>
+              {isFullscreen ? t('composer.canvas.exitFullscreen') : t('composer.canvas.fullscreen')}
+            </Menu.Item>
+          </Menu.Content>
+        </Menu>
       </div>
-      {hasEdited ? (
-        <span className="canvas-block-edited-badge">{t('composer.canvas.edited')}</span>
-      ) : null}
     </div>
   );
 }

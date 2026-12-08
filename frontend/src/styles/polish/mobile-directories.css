@@ -44,11 +44,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
-  .app-shell .plugin-directory .plugin-directory-section > h2 {
-    margin: 0 0 22px;
-    font-size: var(--ui-font-size-lg);
-    font-weight: var(--ui-font-weight-medium);
-  }
   .app-shell .plugin-directory .plugin-directory-row {
     gap: var(--ui-space-md);
     min-height: 72px;
@@ -138,57 +133,6 @@
     padding-top: 0;
     padding-inline: var(--ui-mobile-page-gutter);
   }
-  .app-shell .scheduled-directory .scheduled-recommendation {
-    padding-inline: var(--ui-space-lg);
-  }
-  /* `.main-page` raises this above the generic phone frame gutter in
-     polish/app-pages.css, so the reference 4px inset (card x=12 after the
-     panel's 8px margin) is not replaced by the 16px page gutter. */
-  .app-shell .scheduled-panel.main-page .ui-page-frame.scheduled-discovery {
-    width: 100%;
-    padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) var(--ui-page-bottom-space);
-  }
-  .app-shell .scheduled-discovery-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ui-space-sm);
-    margin-block: var(--ui-space-xs);
-  }
-  .app-shell .scheduled-discovery-toolbar .scheduled-discovery-create {
-    margin-top: 0;
-    min-height: var(--ui-control-touch);
-  }
-  .app-shell .scheduled-discovery .scheduled-hero {
-    gap: var(--ui-space-xs);
-    max-width: none;
-    margin: var(--ui-space-xl) auto var(--ui-space-xl);
-  }
-  .app-shell .scheduled-discovery .scheduled-hero-icon {
-    margin-bottom: var(--ui-space-md);
-    color: var(--ui-text-secondary);
-  }
-  .app-shell .scheduled-discovery .scheduled-hero h1 {
-    font-size: var(--ui-font-size-xl);
-    font-weight: var(--ui-font-weight-medium);
-    line-height: var(--ui-line-relaxed);
-  }
-  .app-shell .scheduled-discovery .scheduled-recommendations {
-    gap: var(--ui-foundation-space-md);
-  }
-  .app-shell .scheduled-discovery .scheduled-recommendation {
-    min-height: 108px;
-    padding: var(--ui-space-lg);
-    border-radius: var(--ui-radius-panel);
-  }
-  .app-shell .scheduled-discovery .scheduled-recommendation-copy :is(strong, small) {
-    white-space: normal;
-    line-height: 1.5;
-  }
-  .app-shell .scheduled-discovery .scheduled-recommendation-copy strong {
-    font-weight: var(--ui-font-weight-medium);
-  }
-
   /* Give the phone's file list most of the viewport, even at 320px. */
   html body.workspace-active .app-shell .main-page .ui-page-frame.library-directory {
     --library-inset: clamp(16px, 4vw, 24px);
@@ -224,11 +168,7 @@
     background: transparent;
   }
 
-  /* Range tabs: bare 36px pills, 4px apart, selected #272727. Socrates has
-     five, one more than the reference: the strip bleeds to both screen edges
-     and scrolls sideways instead of clipping at the column. The right-edge
-     mask is the "there is more" affordance; the inset end padding keeps the
-     last chip clear of the fade at max scroll. */
+  /* Keep the category strip usable at small widths and when localized labels grow. */
   body.workspace-active .app-shell .library-directory .library-category-tabs.ui-page-tabs {
     display: flex;
     flex-wrap: nowrap;
@@ -242,8 +182,6 @@
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--library-inset);
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, black calc(100% - 32px), transparent);
   }
   body.workspace-active .app-shell .library-directory .library-category-tabs::-webkit-scrollbar {
     display: none;
@@ -462,29 +400,6 @@
     top: var(--ui-space-sm);
     left: var(--ui-space-sm);
     transform: none;
-  }
-
-  /* Empty library: the reference's 「从模板开始」 section grammar. */
-  body.workspace-active .app-shell .library-directory .library-empty {
-    margin-top: 42px;
-  }
-  body.workspace-active .app-shell .library-directory .library-empty-label {
-    margin: 0 0 11px;
-    font-size: var(--ui-font-size-base-medium);
-    line-height: var(--ui-line-compact);
-  }
-  body.workspace-active .app-shell .library-directory .library-empty-card {
-    aspect-ratio: 7 / 5;
-  }
-  body.workspace-active .app-shell .library-directory .library-empty-title {
-    margin: var(--ui-space-3-5) 0 0;
-    font-size: var(--ui-font-size-md);
-    line-height: var(--ui-line-body);
-  }
-  body.workspace-active .app-shell .library-directory .library-empty-desc {
-    margin: var(--ui-space-xxs) 0 0;
-    font-size: var(--ui-font-size-base-medium);
-    line-height: var(--ui-line-compact);
   }
 }
 

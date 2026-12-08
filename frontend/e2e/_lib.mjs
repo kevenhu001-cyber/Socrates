@@ -37,6 +37,12 @@ export function sameRgb(left, right) {
    token. */
 export const ACTIVE_CLASS = /(?:^|\s)active(?:\s|$)/;
 
+// Exercise the same workspace menu on the expanded rail and the phone drawer.
+export async function openSecondaryDestination(page, destination) {
+  await page.locator('#navMore').click();
+  await page.locator(`#moreNavPopover [data-destination="${destination}"]`).click();
+}
+
 export async function gotoAndSettle(page, url = '/', opts = {}) {
   // Default to an already-made consent choice so the banner never
   // intercepts existing smoke tests. Pass { consent: false } for a spec

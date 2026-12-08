@@ -27,7 +27,7 @@ async function settings(page) {
 test('settings sync retries the failed preference, not a later successful language change', async ({ page }) => {
   const { pane, indicator, next } = await settings(page);
   await expect(indicator).toBeEmpty();
-  await pane.locator('[data-preview="light"]').click();
+  await pane.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(indicator).toHaveAttribute('data-state', 'saving');
   await pane.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('option', { name: '中文', exact: true }).click();
@@ -49,9 +49,9 @@ test('settings sync retries the failed preference, not a later successful langua
 
 test('two rapid theme picks persist in intent order while the UI immediately paints the latest', async ({ page }) => {
   const { pane, indicator, requests, next } = await settings(page);
-  await pane.locator('[data-preview="light"]').click();
+  await pane.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect.poll(() => requests.length).toBe(1);
-  await pane.locator('[data-preview="dark"]').click();
+  await pane.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   expect(requests).toHaveLength(1);
   await next(1, { theme: 'light' }, 200, { theme: 'light', language: 'en' });

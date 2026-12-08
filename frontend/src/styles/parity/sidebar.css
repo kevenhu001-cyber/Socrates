@@ -691,9 +691,6 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     align-items: center;
     gap: var(--ui-space-xxs);
   }
-  .app-shell .sidebar-search-btn {
-    display: none;
-  }
   /* The shadcn buttons own their 32px size and radius. The shell keeps only
      the state colors and icon drawing size here. */
   .app-shell .sidebar-close-btn {
@@ -772,25 +769,9 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
   /* Selected is one step stronger than the hover wash (8% ink over the rail),
      so the current chat stays marked while the pointer moves over its
      neighbours. */
-  /* Secondary destinations remain available from More. */
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='images'],
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='assistants'],
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='exam'] {
-    display: none;
-  }
-  /* "Search chats" reads as a nav row whose label is the input.
-     The row is the one collapsible block in the sidebar: it collapses on
-     grid-template-rows (0fr → 1fr) instead of a magic max-height, so the
-     open height is exactly the content height. The mobile drawer flips the
-     track through a custom property — a media query adds no specificity,
-     and this desktop rule is the more specific one.
-
-     The inner child clips the collapsed content. It clips with a margin so
-     the search field keeps its focus ring: the ring is a 4px outward
-     shadow, and a plain overflow clip would cut it off. */
+  /* Recent history has a local filter; global search stays in the main navigation. */
   .app-shell .sidebar .sidebar-search-row {
     display: grid;
-    grid-template-rows: var(--sidebar-search-rows, 1fr);
     margin: 0 var(--ui-space-1-5);
     padding: 0;
   }
@@ -1158,7 +1139,7 @@ html[data-main-view='settingsPage'] .app-shell .sidebar {
     stroke-linejoin: round;
   }
 }
-/* One organize action per section header, aligned to the row's right edge. */
+/* The filter and organization controls belong to the history they operate on. */
 .app-shell .recents-header-actions {
   display: flex;
   align-items: center;
@@ -1511,18 +1492,10 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     line-height: 1;
     letter-spacing: 0.02em;
   }
-  /* The primary action reads as a soft filled button rather than another
-     ghost destination: LobeHub-style "New" affordance, one tone step above
-     the list without competing with the current destination's wash. */
-  .app-shell .sidebar .sidebar-nav-btn[data-nav='new'] {
-    margin-bottom: var(--ui-space-xxs);
-    --sidebar-row-bg: var(--ui-fill);
-  }
-  .app-shell .sidebar .sidebar-nav-btn[data-nav='new']:is(:hover, :focus-visible) {
-    --sidebar-row-bg: var(--ui-fill-hover);
-  }
-  .app-shell .sidebar .sidebar-nav-btn[data-nav='new']:active {
-    --sidebar-row-bg: var(--ui-fill-pressed);
+  /* Two daily actions first, then a small breath before workspace navigation.
+     Reserve a persistent fill for the actual current page. */
+  .app-shell .sidebar .sidebar-nav-btn[data-nav='search'] {
+    margin-bottom: var(--ui-space-xs);
   }
   .app-shell .sidebar-nav .sidebar-nav-btn:active {
     --sidebar-row-bg: var(--ui-fill-pressed);
@@ -1836,4 +1809,9 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
 .app-shell .sidebar .recents-top .sidebar-search-row {
   margin-inline: 0;
   padding: 0 0 var(--ui-space-1-5);
+}
+
+body:not([data-app-mode='tutor']) .app-shell .sidebar:not(.search-open) .sidebar-search-row,
+.app-shell .sidebar:not(.search-open) .sidebar-search {
+  display: none;
 }

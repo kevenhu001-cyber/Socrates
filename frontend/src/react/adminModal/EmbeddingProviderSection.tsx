@@ -38,7 +38,7 @@ function EmbeddingProviderForm({
 }: EmbeddingProviderFormProps) {
   return (
     <form onSubmit={onSubmit}>
-      <FieldGroup>
+      <FieldGroup className="admin-config-fields">
         <Field>
           <FieldLabel htmlFor="admin-embeddingprovidersection-1">{t('provider.label')}</FieldLabel>
           <ShadcnInput

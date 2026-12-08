@@ -42,7 +42,8 @@ test('canvas edits persist through session state and Iterate fills the rich comp
     .toBe('<p>Revised answer</p>');
   await expect(canvas.locator('.canvas-block-edited-badge')).toBeVisible();
 
-  await canvas.locator('[data-action="canvas-iterate"]').click();
+  await canvas.locator('[aria-haspopup="menu"]').click();
+  await page.getByRole('menu').locator('[data-action="canvas-iterate"]').click();
   await expect(page.locator('#composerRoot .rich-composer-editor').first()).toContainText(
     'Revised answer',
   );

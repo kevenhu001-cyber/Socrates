@@ -28,22 +28,12 @@ test('profile page renders account, subscription, preferences, and data sections
   await expect(profile.locator('#profileEmail')).not.toBeEmpty();
   await expect(profile.locator('#profileJoined')).not.toBeEmpty();
   await expect(profile.locator('#profileTier')).toBeVisible();
-  await expect(profile.locator('#profileLangToggle')).toBeVisible();
+  await expect(profile.getByRole('button', { name: 'Language' })).toBeVisible();
+  await expect(profile.getByRole('button', { name: 'Personalization' })).toBeVisible();
   const webSearchToggle = profile.getByRole('switch', { name: 'Web search' });
   await expect(webSearchToggle).toHaveAttribute('aria-checked', 'false');
   await webSearchToggle.click();
   await expect(webSearchToggle).toHaveAttribute('aria-checked', 'true');
-  await expect(profile.locator('#profileInstResponse')).toBeVisible();
-  await expect(profile.locator('#profileInstAbout')).toBeVisible();
-  await expect(
-    profile.locator('.profile-section').nth(3).locator('.profile-action-row'),
-  ).toHaveCount(5);
-
-  const chinese = profile.getByRole('radio', { name: '中文', exact: true });
-  await chinese.click();
-  await expect(chinese).toBeChecked();
-  await expect(page.getByRole('heading', { name: '个人资料', exact: true })).toBeVisible();
-  await page.screenshot({ path: 'test-results/shadcn-profile.png' });
   await page.locator('#profileBackBtn').click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#profilePage')).toBeHidden();

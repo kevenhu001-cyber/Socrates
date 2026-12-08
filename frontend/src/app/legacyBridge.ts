@@ -42,7 +42,6 @@ import {
 import { removeAttachment } from '../attachments/index.ts';
 import {
   saveProfileName,
-  onCustomInstructionsChange,
   toggleProfileWebSearch,
   openProfile,
   closeProfile,
@@ -241,7 +240,6 @@ const legacyActions: LegacyActions = {
   },
   profile: {
     saveProfileName,
-    onCustomInstructionsChange,
     toggleProfileWebSearch,
     confirmClearCache: function () {
       return _loadDangerConfirms().then(function (m) {

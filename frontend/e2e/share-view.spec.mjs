@@ -240,50 +240,45 @@ test('a shared turn lays its tool rows out declaratively, read-only', async ({ p
   await body.screenshot({ path: 'test-results/share-turn-declarative.png' });
 });
 
-test('create + revoke share uses /api/sessions/:id/share', async ({ page }) => {
-  await mockAuthedApp(page);
-  const calls = [];
+test('creating, replacing and revoking a share link require explicit actions', async ({ page }) => {
+  await mockAuthedApp(page, { lang: 'en' });
+  const writes = [];
+  let record = { token: null, visibility: 'private' };
   await page.route('**/api/**/sessions/*/share', async (route) => {
-    calls.push(route.request().method() + ' ' + route.request().url());
-    if (route.request().method() === 'POST') {
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ token: 'tok-abc', url: '/a/tok-abc', visibility: 'public' }),
-      });
-    } else if (route.request().method() === 'DELETE') {
-      await route.fulfill({ status: 204, body: '' });
-    } else {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ token: null, visibility: 'private' }),
-      });
+    const method = route.request().method();
+    if (method === 'POST') {
+      writes.push(method);
+      record = { token: 'link-' + writes.length, visibility: route.request().postDataJSON().visibility };
+      return route.fulfill({ status: 201, json: { ...record, url: '/a/' + record.token } });
     }
+    if (method === 'DELETE') {
+      writes.push(method);
+      record = { token: null, visibility: 'private' };
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ json: record });
   });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  expect(
-    await page.evaluate(() =>
-      ['createShareLink', 'revokeShareLink'].filter((name) => name in window),
-    ),
-  ).toEqual([]);
-  await page.evaluate(() => {
-    window.__socratesTestState.patch({
-      session: { currentSessionId: '11111111-1111-4111-8111-111111111111' },
-    });
-    window.__socratesLegacy.messages.openShareModal();
-  });
-  await page.evaluate(() => window.__socratesLegacy.share.createShareLink());
-  await expect(page.locator('#shareLinkInput')).toBeVisible();
-  await expect(page.locator('#shareLinkInput')).toHaveValue(/tok-abc/);
-  await page.evaluate(() => window.__socratesLegacy.share.revokeShareLink());
-  const shareCalls = calls.filter(
-    (c) => /\/api\/(?:v2\/)?sessions\//.test(c) && c.includes('/share'),
-  );
-  expect(shareCalls.some((c) => c.startsWith('POST'))).toBe(true);
-  expect(shareCalls.some((c) => c.startsWith('DELETE'))).toBe(true);
-  expect(shareCalls.some((c) => /\/api\/(?:v2\/)?shares\//.test(c))).toBe(false);
+  const openShare = () => page.evaluate((id) => window.__socratesLegacy.messages.openShareModal(id), SESSION_ID);
+  const modal = page.getByRole('dialog');
+  await openShare();
+  await modal.getByRole('button', { name: 'Create share link' }).click();
+  await expect(modal.locator('#shareLinkInput')).toHaveValue(/link-1$/);
+
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await openShare();
+  await expect(modal.locator('#shareLinkInput')).toHaveValue(/link-1$/);
+  await modal.getByText('Manage link').click();
+  await modal.getByRole('radio', { name: /Only you/ }).click();
+  expect(writes).toEqual(['POST']);
+  await modal.getByRole('button', { name: 'Replace link' }).click();
+  await expect(modal.locator('#shareLinkInput')).toHaveValue(/link-2$/);
+  await expect(modal.locator('.share-access')).toHaveText('Only you');
+  await modal.getByText('Manage link').click();
+  await modal.getByRole('button', { name: 'Revoke link' }).click();
+  await expect(modal.getByRole('button', { name: 'Create share link' })).toBeVisible();
+  expect(writes).toEqual(['POST', 'POST', 'DELETE']);
 });
 
 test('late compatibility mounting preserves the read-only shared transcript', async ({ page }) => {

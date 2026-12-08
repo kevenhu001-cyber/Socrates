@@ -22,7 +22,8 @@ export function TutorExplorationDialog({
   onDismiss,
 }: TutorExplorationDialogProps) {
   const countRef = useRef<HTMLInputElement>(null);
-  const title = isZh ? '先厘清你的知识边界吗？' : 'Explore your knowledge boundary first?';
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const title = isZh ? '先做个小测吗？' : 'Start with a quick check?';
 
   return (
     <FoundationDialog
@@ -34,26 +35,21 @@ export function TutorExplorationDialog({
       overlayClassName="tutor-explore-overlay"
       className="tutor-explore-dialog"
       aria-label={title}
-      initialFocus={() => {
-        countRef.current?.select();
-        return countRef.current;
-      }}
+      initialFocus={titleRef}
     >
-      <div className="tutor-explore-kicker">
-        {isZh ? '可选的学习起点' : 'Optional starting point'}
-      </div>
-      <h2 id="tutorExploreTitle">{title}</h2>
+      <h2 id="tutorExploreTitle" tabIndex={-1} ref={titleRef}>{title}</h2>
       <p>
         {isZh
-          ? '回答几道选择题可以帮助导师调整起点。你也可以跳过，直接开始学习。'
-          : 'A short multiple-choice exploration helps the tutor choose a starting point. You can also skip it and begin learning.'}
+          ? '用几道选择题找到适合你的学习起点，也可以跳过。'
+          : 'A few multiple-choice questions help your tutor find the right starting point.'}
       </p>
       <div className="tutor-explore-count">
-        <Label htmlFor="tutorExploreCount">{isZh ? '问题数量' : 'Number of questions'}</Label>
+        <Label htmlFor="tutorExploreCount">{isZh ? '题数' : 'Questions'}</Label>
         <Input
           ref={countRef}
           id="tutorExploreCount"
-          className="tutor-explore-count-input h-(--ui-control-touch) text-center text-lg font-semibold"
+          className="tutor-explore-count-input"
+          size="xl"
           type="number"
           inputMode="numeric"
           min={1}
@@ -62,19 +58,19 @@ export function TutorExplorationDialog({
           aria-describedby="tutorExploreCountHint"
         />
         <small id="tutorExploreCountHint">
-          {isZh ? '1 至 10 道，全部为选择题' : '1 to 10, all multiple choice'}
+          {isZh ? '1 至 10 道' : '1 to 10'}
         </small>
       </div>
       <div className="tutor-explore-actions">
-        <Button variant="outline" size="touch" className="tutor-explore-skip" onClick={onSkip}>
-          {isZh ? '直接开始' : 'Start without questions'}
+        <Button variant="ghost" size="touch" className="tutor-explore-skip" onClick={onSkip}>
+          {isZh ? '跳过小测' : 'Skip for now'}
         </Button>
         <Button
           size="touch"
           className="tutor-explore-start"
           onClick={() => onStart(countRef.current?.value || '5')}
         >
-          {isZh ? '开始探索' : 'Start exploration'}
+          {isZh ? '开始小测' : 'Start check'}
         </Button>
       </div>
     </FoundationDialog>

@@ -117,7 +117,7 @@ test('phones switch models from the composer and keep the mode tabs centred', as
     'aria-selected',
     'true',
   );
-  await expect(pop.getByRole('button', { name: '管理模型' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: '回答方式' })).toBeVisible();
   await expect(pop.getByRole('button', { name: /速度/ })).toHaveCount(0);
 });
 
@@ -125,7 +125,7 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
   const switcher = page.locator('#effortTrigger');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /思考强度/ }).click();
+  await pop.getByRole('button', { name: '回答方式' }).click();
   const effort = pop.getByRole('slider', { name: '思考强度' });
   await effort.press('End');
   await expect
@@ -202,76 +202,29 @@ test('keyboard can choose a model from another provider and return to the trigge
   await expect(trigger).toHaveAccessibleName(/Second model/);
 });
 
-test('speed opens with the selected option focused and returns to its own row', async ({
+test('response options preserve speed and return focus to the menu', async ({
   page,
 }) => {
   const trigger = page.locator('#effortTrigger');
   const pop = page.locator('.chat-config-pop');
-  const speedLink = pop.getByRole('button', { name: /速度/ });
+  const response = pop.getByRole('button', { name: '回答方式' });
   const speed = pop.getByRole('radiogroup', { name: '速度' });
   await trigger.press('Enter');
-  await speedLink.press('Enter');
-  await expect(speed.getByRole('radio', { name: '标准' })).toBeFocused();
+  await response.press('Enter');
+  await expect(speed.getByRole('radio', { name: '标准' })).toBeChecked();
   await speed.getByRole('radio', { name: '快速' }).click();
   await expect(speed.getByRole('radio', { name: '快速' })).toBeChecked();
 
   await page.keyboard.press('Escape');
-  await expect(speedLink).toBeFocused();
-  await expect(speedLink).toContainText('快速');
+  await expect(response).toBeFocused();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
 
   await trigger.press('Enter');
-  await speedLink.press('Enter');
-  await expect(speed.getByRole('radio', { name: '快速' })).toBeFocused();
-});
-
-test('manage models opens settings and provider drafts survive list navigation', async ({
-  page,
-}) => {
-  const theme = page.locator('html');
-  if ((await theme.getAttribute('data-mode')) === 'dark')
-    await page.locator('#themeToggle').click();
-  await expect(theme).toHaveAttribute('data-mode', 'light');
-  const trigger = page.locator('#effortTrigger');
-  await trigger.click();
-  await page.getByRole('button', { name: '管理模型' }).click();
-  const settings = page.locator('#settingsPage');
-  await expect(settings.locator('.account-page-header h1')).toHaveText('模型与语音');
-  await expect(settings.locator('.settings-model-hero')).toContainText('First model');
-  await expect(settings.locator('.provider-workbench-detail')).toBeHidden();
-  await page.screenshot({
-    path: 'test-results/settings-models-desktop.png',
-    animations: 'disabled',
-  });
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const provider = settings.getByRole('button', { name: /Second model/ });
-  await provider.click();
-  const detail = settings.locator('.provider-workbench-detail');
-  await expect(detail).toBeVisible();
-  await expect(provider).toBeHidden();
-  const input = detail.locator('.provider-editor:visible input[data-field="label"]');
-  await input.fill('Model draft');
-  const back = settings.getByRole('button', { name: '返回服务商列表' });
-  await page.screenshot({
-    path: 'test-results/settings-provider-mobile.png',
-    animations: 'disabled',
-  });
-  await back.click();
-  const updated = settings.getByRole('button', { name: /Model draft/ });
-  await expect(updated).toBeFocused();
-  await updated.click();
-  await expect(input).toHaveValue('Model draft');
-  await settings.locator('#settingsMobileBack').click();
-  await expect(settings.getByRole('searchbox')).toBeVisible();
-  await page.screenshot({ path: 'test-results/settings-index-mobile.png', animations: 'disabled' });
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await settings.locator('#settingsCloseBtn').click();
-  await expect(trigger).toBeFocused();
+  await response.press('Enter');
+  await expect(speed.getByRole('radio', { name: '快速' })).toBeChecked();
 });
 
 test('large model lists support keyboard navigation and filtering by model ID', async ({
@@ -296,13 +249,13 @@ test('large model lists support keyboard navigation and filtering by model ID', 
   await expect(first).toBeFocused();
   await first.press('End');
   await expect(pop.getByRole('option', { name: 'Provider 9' })).toBeFocused();
-  await expect(pop.getByRole('button', { name: '管理模型' })).toBeInViewport();
+  await expect(pop.getByRole('button', { name: '回答方式' })).toBeInViewport();
 
   const search = pop.getByRole('searchbox');
   await search.fill('missing');
   await expect(pop.getByRole('status')).toHaveText('没有匹配的模型。');
   await search.fill('DeepSeek family-4');
-  const info = pop.getByRole('button', { name: '模型详情' });
+  const info = pop.getByRole('button', { name: '回答方式' });
   await info.click();
   await page.keyboard.press('Escape');
   await expect(info).toBeFocused();

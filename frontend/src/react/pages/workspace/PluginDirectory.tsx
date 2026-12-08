@@ -1,14 +1,12 @@
 import { Icon } from '../../icons/Icon';
 import { Button } from '../../ui/v3/button';
 import { PageIconButton } from '../../ui/page/PageIconAction';
-import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { useMemo, useRef, useState } from 'react';
 import { openSettings } from '../../settings/settings.service.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
 import type { PluginItem } from './types';
-import { i18n, installedRank } from './workspaceUi';
+import { i18n } from './workspaceUi';
 import { PluginDirectoryCard } from './PluginDirectoryCard';
-import { InstalledPluginStrip } from './InstalledPluginStrip';
 import { dedupePlugins, isRecoverableConnection } from './pluginDirectory.data';
 import {
   actionDescription,
@@ -32,10 +30,6 @@ interface PluginDirectoryProps {
   readonly onSelectPlugin: (id: string) => void;
 }
 
-function isConnected(plugin: PluginItem): boolean {
-  return plugin.connection?.status === 'connected';
-}
-
 function isPersonal(plugin: PluginItem): boolean {
   const status = plugin.connection?.status;
   return status === 'connected' || status === 'initiated' || isRecoverableConnection(status);
@@ -49,7 +43,6 @@ export function PluginDirectory({
   dispatch,
   onSelectPlugin,
 }: PluginDirectoryProps) {
-  const phone = useMobileViewport();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'public' | 'connections'>('public');
@@ -78,23 +71,11 @@ export function PluginDirectory({
         .includes(needle);
     });
   }, [catalog, query, scope]);
-  const installedPlugins = useMemo(
-    () => catalog.filter(isConnected).sort((a, b) => installedRank(a.id) - installedRank(b.id)),
-    [catalog],
-  );
-  const browse = scope === 'public' && !query.trim();
   const sectionTitle = query.trim()
     ? i18n('plugins.searchResults', 'Search results')
     : scope === 'connections'
       ? i18n('plugins.connections', 'My connections')
-      : detailText('Featured', '精选插件');
-  const featuredCount = 6;
-  const sections = browse
-    ? [
-        { title: sectionTitle, items: visiblePlugins.slice(0, featuredCount) },
-        { title: detailText('More apps', '更多插件'), items: visiblePlugins.slice(featuredCount) },
-      ]
-    : [{ title: sectionTitle, items: visiblePlugins }];
+      : i18n('plugins.allPlugins', 'All plugins');
   const searchLabel = i18n('plugins.search', 'Search plugins');
   const titleId = 'plugin-directory-title';
   function clearSearch() {
@@ -106,16 +87,12 @@ export function PluginDirectory({
     <PageFrame
       aria-labelledby={titleId}
       aria-busy={loading || undefined}
-      data-page-width="wide"
+      data-page-width="reading"
       className="plugin-directory"
     >
       <PageHeader
         titleId={titleId}
         title={i18n('sidebar.plugins.title', 'Plugins')}
-        description={i18n(
-          'plugins.directoryDesc',
-          'Connect apps so Socrates can use them in chat.',
-        )}
         actions={
           <PageIconButton
             className="plugin-directory-settings-btn"
@@ -174,29 +151,19 @@ export function PluginDirectory({
                 }
               />
             ) : null}
-            {sections.map(({ title, items }) =>
-              items.length ? (
-                <section className="plugin-directory-section" key={title}>
-                  <h2>{title}</h2>
-                  {items.map((plugin) => (
-                    <PluginDirectoryCard
-                      key={plugin.id}
-                      plugin={plugin}
-                      configured={configured}
-                      dispatch={dispatch}
-                      onSelect={onSelectPlugin}
-                    />
-                  ))}
-                </section>
-              ) : null,
+            {visiblePlugins.length > 0 && (
+              <section className="plugin-directory-section" aria-label={sectionTitle}>
+                {visiblePlugins.map((plugin) => (
+                  <PluginDirectoryCard
+                    key={plugin.id}
+                    plugin={plugin}
+                    configured={configured}
+                    dispatch={dispatch}
+                    onSelect={onSelectPlugin}
+                  />
+                ))}
+              </section>
             )}
-            {browse && !phone ? (
-              <InstalledPluginStrip
-                plugins={installedPlugins}
-                onSelect={onSelectPlugin}
-                onShowPersonal={() => setScope('connections')}
-              />
-            ) : null}
             {!configured && !openConnectorAvailable && plugins.length > 0 ? (
               <p className="plugin-directory-note">
                 {i18n('plugins.serverSetupNeeded', 'Connector service needs setup')}

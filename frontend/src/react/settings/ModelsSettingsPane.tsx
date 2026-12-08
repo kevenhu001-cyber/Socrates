@@ -1,5 +1,7 @@
 import { Icon } from '../icons/Icon';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { Button } from '../ui/v3/button';
+import { copyText } from '../ui/clipboard';
+import { useCopyFeedback } from '../ui/useCopyFeedback';
 import { SettingsSection } from './SettingsSection';
 import { getProviderPreset } from '@socrates/contracts';
 import { ModelMark, ProviderMark } from '../providers/ProviderMark';
@@ -17,64 +19,43 @@ import type { ProviderConfig } from '../../config/providerConfig.types';
 
 import type { ProviderSearchRequest } from './settingsProviderSearch';
 
-/** The chips that state what the model can do, in the picker's vocabulary. */
-function activeCapabilityTags(active: ProviderConfig, label: SettingsLabel): string[] {
-  const capabilities = active.capabilities;
-  let primary: string | null = null;
-  if (capabilities?.supportsEffort) {
-    primary = label('思考强度', 'Effort');
-  } else if (capabilities?.isReasoning) {
-    primary = capabilities.supportsInstant ? label('即时', 'Instant') : label('推理', 'Reasoning');
-  }
-  return [primary, active.vision ? label('视觉', 'Vision') : null].filter((tag): tag is string =>
-    Boolean(tag),
-  );
-}
-
-/** The active model, stated once as identity plus the metadata the picker
- * shows: provider, model id, and capability chips. */
-function ActiveModelHero({
-  active,
-  label,
+/** The model picker chooses; Settings owns the ID and published model facts. */
+function ActiveModelDetails({
+  active, label,
 }: Readonly<{ active: ProviderConfig; label: SettingsLabel }>) {
-  const name = active.label || active.model;
+  const name = active.label && active.label !== 'Default' ? active.label : active.model || active.label;
   const providerName = active.isBuiltIn
     ? label('内置模型', 'Built-in')
     : getProviderPreset(active.providerId)?.label || label('自定义服务商', 'Custom provider');
-  const tags = activeCapabilityTags(active, label);
+  const caps = active.capabilities;
+  const capabilities = [
+    caps?.supportsEffort && label('思考强度', 'Effort'),
+    caps?.supportsInstant && label('即时回答', 'Instant'),
+    caps?.isReasoning && label('推理', 'Reasoning'),
+    active.vision && label('视觉', 'Vision'),
+  ].filter(Boolean);
+  const { copy, state } = useCopyFeedback(() => copyText(active.model), active.model);
+  const copyLabel = state === 'copied' ? label('已复制', 'Copied')
+    : state === 'failed' ? label('复制失败', 'Copy failed') : label('复制模型 ID', 'Copy model ID');
   return (
     <div className="settings-model-hero">
-      <span className="settings-model-hero-mark">
-        <ModelMark
-          model={active.model}
-          label={active.label}
-          size={24}
-          isBuiltIn={active.isBuiltIn}
-        />
-      </span>
-      <div className="settings-model-hero-copy">
-        <div className="settings-model-hero-name-row">
-          <span className="settings-model-hero-name">{name}</span>
-          <span className="settings-model-hero-badge">
-            <Icon name="check" size={13} aria-hidden />
-            {label('使用中', 'In use')}
-          </span>
-        </div>
-        <span className="settings-model-hero-meta">
-          {[providerName, active.model && active.model !== name ? active.model : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-        {tags.length ? (
-          <span className="settings-model-hero-tags">
-            {tags.map((tag) => (
-              <span className="settings-model-hero-tag" key={tag}>
-                {tag}
-              </span>
-            ))}
-          </span>
-        ) : null}
+      <div className="settings-model-identity">
+        <ModelMark model={active.model} label={active.label} size={24} isBuiltIn={active.isBuiltIn} />
+        <strong>{name}</strong>
       </div>
+      <dl className="settings-model-facts">
+        <div><dt>{label('服务商', 'Provider')}</dt><dd>{providerName}</dd></div>
+        <div>
+          <dt>{label('模型 ID', 'Model ID')}</dt>
+          <dd>
+            <code>{active.model || '—'}</code>
+            {active.model ? <Button variant="ghost" size="icon-sm" aria-label={copyLabel} title={copyLabel}
+              onClick={() => void copy()}><Icon name={state === 'copied' ? 'check' : 'copy'} size={16} aria-hidden /></Button> : null}
+            <output aria-live="polite" className={state === 'failed' ? 'settings-danger-text' : 'sr-only'}>{state !== 'idle' ? copyLabel : null}</output>
+          </dd>
+        </div>
+        <div><dt>{label('能力', 'Capabilities')}</dt><dd>{capabilities.length ? capabilities.join(label('、', ', ')) : label('暂未公布', 'Not published yet')}</dd></div>
+      </dl>
     </div>
   );
 }
@@ -109,16 +90,9 @@ export function ModelsSettingsPane({
   );
   return (
     <div className="settings-pane settings-pane--models" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('模型与语音', 'Models & voice')}
-        description={label(
-          '选择当前模型，管理服务商密钥和语音偏好。',
-          'Choose your active model, manage provider credentials and voice preferences.',
-        )}
-      />
       {active ? (
         <SettingsSection title={label('当前模型', 'Active model')}>
-          <ActiveModelHero active={active} label={label} />
+          <ActiveModelDetails active={active} label={label} />
           {builtIn && !builtIn.isActive ? (
             <GroupRow
               className="settings-built-in-row"
