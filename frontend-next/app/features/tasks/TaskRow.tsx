@@ -1,13 +1,15 @@
+import directory from '../workspace/directory.module.css';
 import {
   ActionIcon,
   Badge,
   Group,
+  Menu,
   Paper,
   Stack,
   Text,
   Tooltip,
 } from '@mantine/core';
-import { Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { formatDateTime, isTaskActive, taskStatusColor } from './tasks.utils';
 import type { ScheduledTask } from './tasks.types';
@@ -68,7 +70,6 @@ export function TaskRow({
   const t = useLanguage();
   const active = isTaskActive(task.status);
   const details = [
-    statusText(task.status, t),
     frequencyText(task.frequency, t),
     active && task.nextRunAt
       ? `${t({ en: 'Next', zh: '下次' })} ${formatDateTime(task.nextRunAt)}`
@@ -80,7 +81,7 @@ export function TaskRow({
   ].filter(Boolean);
 
   return (
-    <Paper withBorder radius="md" p="md">
+    <Paper className={directory.row}>
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
           <Group gap="xs">
@@ -109,6 +110,8 @@ export function TaskRow({
           <Tooltip label={t({ en: 'Run now', zh: '立即运行' })}>
             <ActionIcon
               variant="subtle"
+              size={44}
+              radius="xl"
               aria-label={t({ en: 'Run now', zh: '立即运行' })}
               loading={running}
               onClick={() => onRun(task)}
@@ -116,45 +119,27 @@ export function TaskRow({
               <Play size={16} />
             </ActionIcon>
           </Tooltip>
-          <Tooltip
-            label={
-              active
-                ? t({ en: 'Pause task', zh: '暂停任务' })
-                : t({ en: 'Resume task', zh: '恢复任务' })
-            }
-          >
-            <ActionIcon
-              variant="subtle"
-              aria-label={
-                active
-                  ? t({ en: 'Pause task', zh: '暂停任务' })
-                  : t({ en: 'Resume task', zh: '恢复任务' })
-              }
-              loading={toggling}
-              onClick={() => onToggle(task, active)}
-            >
-              {active ? <Pause size={16} /> : <Play size={16} />}
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t({ en: 'Edit task', zh: '编辑任务' })}>
-            <ActionIcon
-              variant="subtle"
-              aria-label={t({ en: 'Edit task', zh: '编辑任务' })}
-              onClick={() => onEdit(task)}
-            >
-              <Pencil size={16} />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={t({ en: 'Delete task', zh: '删除任务' })}>
-            <ActionIcon
-              variant="subtle"
-              color="red"
-              aria-label={t({ en: 'Delete task', zh: '删除任务' })}
-              onClick={() => onDelete(task)}
-            >
-              <Trash2 size={16} />
-            </ActionIcon>
-          </Tooltip>
+          <Menu position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon variant="subtle" color="gray" radius="xl" size={44}
+                aria-label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}>
+                <MoreHorizontal size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<Pencil size={16} />} onClick={() => onEdit(task)}>
+                {t({ en: 'Edit task', zh: '编辑任务' })}
+              </Menu.Item>
+              <Menu.Item leftSection={active ? <Pause size={16} /> : <Play size={16} />}
+                disabled={toggling} onClick={() => onToggle(task, active)}>
+                {active ? t({ en: 'Pause task', zh: '暂停任务' }) : t({ en: 'Resume task', zh: '恢复任务' })}
+              </Menu.Item>
+              <Menu.Divider />
+              <Menu.Item color="red" leftSection={<Trash2 size={16} />} onClick={() => onDelete(task)}>
+                {t({ en: 'Delete task', zh: '删除任务' })}
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
       </Group>
     </Paper>

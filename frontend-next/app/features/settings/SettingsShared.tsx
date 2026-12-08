@@ -1,10 +1,11 @@
-import { Alert, Button, Center, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Center, Group, Loader, Stack, Text } from '@mantine/core';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
 import { readErrorMessage } from './settings.utils';
+import styles from './settings.module.css';
 
-export function SettingsSectionCard({
+export function SettingsSection({
   title,
   description,
   action,
@@ -16,24 +17,30 @@ export function SettingsSectionCard({
   children: ReactNode;
 }) {
   return (
-    <Paper withBorder radius="md" p="lg">
-      <Stack gap="md">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <div>
-            <Title order={3} size="h4">
-              {title}
-            </Title>
-            {description ? (
-              <Text size="sm" c="dimmed" mt={4}>
-                {description}
-              </Text>
-            ) : null}
-          </div>
-          {action}
-        </Group>
-        {children}
-      </Stack>
-    </Paper>
+    <section className={styles.section}>
+      <header className={styles.sectionHeader}>
+        <div className={styles.sectionIntro}>
+          <h3>{title}</h3>
+          {description && <p>{description}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function PreferenceRow({ title, description, children }: {
+  title: string; description?: string; children: ReactNode;
+}) {
+  return (
+    <div className={styles.preference}>
+      <div className={styles.preferenceCopy}>
+        <span>{title}</span>
+        {description && <p>{description}</p>}
+      </div>
+      <div className={styles.preferenceControl}>{children}</div>
+    </div>
   );
 }
 
@@ -53,7 +60,7 @@ export function QueryBoundary({
   const t = useLanguage();
   if (loading) {
     return (
-      <Center py="xl">
+      <Center py="md" role="status">
         <Stack align="center" gap="xs">
           <Loader size="sm" />
           <Text size="sm" c="dimmed">
@@ -65,7 +72,7 @@ export function QueryBoundary({
   }
   if (error) {
     return (
-      <Alert color="red" variant="light" icon={<CircleAlert size={18} />} title={loadingLabel}>
+      <Alert color="red" variant="light" icon={<CircleAlert size={18} />} title={t({ en: 'Could not load settings', zh: '设置加载失败' })}>
         <Stack gap="sm" align="flex-start">
           <Text size="sm">
             {readErrorMessage(
@@ -106,7 +113,7 @@ export function MutationStatus({
   const t = useLanguage();
   if (isPending) {
     return (
-      <Group gap={6}>
+      <Group gap={6} role="status">
         <Loader size={14} />
         <Text size="sm" c="dimmed">
           {t({ en: 'Saving…', zh: '正在保存…' })}
@@ -116,14 +123,14 @@ export function MutationStatus({
   }
   if (isError) {
     return (
-      <Text size="sm" c="red">
+      <Text size="sm" c="red" role="alert">
         {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
       </Text>
     );
   }
   if (isSuccess) {
     return (
-      <Text size="sm" c="teal">
+      <Text size="sm" c="dimmed" role="status">
         {savedLabel}
       </Text>
     );

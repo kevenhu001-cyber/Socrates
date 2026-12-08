@@ -1,3 +1,4 @@
+import styles from './settings.module.css';
 import { useEffect, useState } from 'react';
 import {
   ActionIcon,
@@ -26,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
-import { MutationStatus, QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
   useApiKeysQuery,
@@ -202,7 +203,7 @@ export function ModelsSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Active model', zh: '当前模型' })}
         description={t({
           en: 'The provider used for chat. Only the stored key prefix is ever shown; full keys never return from the server.',
@@ -267,9 +268,9 @@ export function ModelsSettingsSection() {
             </Stack>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Model providers', zh: '模型服务商' })}
         description={t({
           en: 'Add a supported provider with your own API key. Adding one makes it the active provider.',
@@ -314,11 +315,7 @@ export function ModelsSettingsSection() {
                     justify="space-between"
                     align="flex-start"
                     wrap="nowrap"
-                    p="sm"
-                    style={{
-                      border: '1px solid var(--mantine-color-default-border)',
-                      borderRadius: 'var(--mantine-radius-sm)',
-                    }}
+                    className={styles.record}
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                       <Group gap="xs">
@@ -412,9 +409,9 @@ export function ModelsSettingsSection() {
             </>
           ) : null}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Image & voice', zh: '图片与语音' })}
         description={t({
           en: 'These preferences are stored on your account and used by image and speech features.',
@@ -498,7 +495,7 @@ export function ModelsSettingsSection() {
             </Text>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
 
       <ProviderEditorModal
         opened={editor !== null}

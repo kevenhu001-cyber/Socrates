@@ -1,12 +1,13 @@
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react';
-import { Alert, Center, Container, Loader, Stack, Text, Title } from '@mantine/core';
+import { Button, Center, Loader, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { Transcript } from '../features/chat/Transcript';
 import { isVisibleMessage, toThreadMessage, type SessionDetail } from '../features/chat/messages';
 import { api } from '../lib/api';
 import { useLanguage } from '../lib/language';
+import styles from './public.module.css';
 
 const ExamSheet = lazy(() => import('../features/exam/ExamSheet').then(({ ExamSheet }) => ({ default: ExamSheet })));
 
@@ -17,12 +18,33 @@ export default function SharedRoute() {
     queryKey: ['share', token],
     queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/shares/${encodeURIComponent(token ?? '')}`, { signal }),
   });
-  if (query.isPending) return <Center mih="50dvh"><Loader aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>;
-  if (query.error || !query.data) return <Center mih="50dvh" p="md"><Alert color="red">{query.error?.message}</Alert></Center>;
-  if (query.data.kind === 'exam' && query.data.examData) {
-    return <Suspense fallback={<Center mih="50dvh"><Loader /></Center>}><ExamSheet exam={query.data.examData} /></Suspense>;
-  }
-  return <SharedConversation session={query.data} />;
+  const loading = <Center className={styles.state}>
+    <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />
+  </Center>;
+
+  return <div className={styles.readingPage}>
+    <header className={styles.readingBar}>
+      <Link to="/" className={styles.wordmark}>Socrates</Link>
+      <Button component={Link} to="/" variant="default" radius="xl" size="sm">
+        {t({ en: 'New chat', zh: '新对话' })}
+      </Button>
+    </header>
+    <main className={styles.reader}>
+      {query.isPending ? loading : query.error || !query.data ? (
+        <Center className={styles.state}>
+          <Stack align="center" gap="sm">
+            <Title order={1} size="h3">{t({ en: 'This share couldn’t open', zh: '无法打开此分享' })}</Title>
+            {query.error?.message && <Text c="dimmed" size="sm" className={styles.stateDetails}>{query.error.message}</Text>}
+            <Button variant="default" radius="xl" size="sm" onClick={() => void query.refetch()}>
+              {t({ en: 'Try again', zh: '重试' })}
+            </Button>
+          </Stack>
+        </Center>
+      ) : query.data.kind === 'exam' && query.data.examData ? (
+        <Suspense fallback={loading}><ExamSheet exam={query.data.examData} /></Suspense>
+      ) : <SharedConversation session={query.data} />}
+    </main>
+  </div>;
 }
 
 function SharedConversation({ session }: { session: SessionDetail }) {
@@ -33,11 +55,10 @@ function SharedConversation({ session }: { session: SessionDetail }) {
     convertMessage: toThreadMessage,
     onNew: async () => {},
   });
-  return <Container size="md" py="xl">
-    <Stack>
-      <Text size="sm" c="dimmed">Socrates</Text>
+  return <>
+    <header className={styles.readingHeader}>
       <Title order={1}>{session.title || session.topic || t({ en: 'Shared conversation', zh: '分享的对话' })}</Title>
-      <AssistantRuntimeProvider runtime={runtime}><Transcript readOnly /></AssistantRuntimeProvider>
-    </Stack>
-  </Container>;
+    </header>
+    <AssistantRuntimeProvider runtime={runtime}><Transcript readOnly /></AssistantRuntimeProvider>
+  </>;
 }

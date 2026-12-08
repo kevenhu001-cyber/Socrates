@@ -1,15 +1,16 @@
+import directory from '../workspace/directory.module.css';
 import {
   Alert,
-  Badge,
   Button,
   Code,
   Group,
   Image,
-  Loader,
+  Skeleton,
   Modal,
   ScrollArea,
   Stack,
   Text,
+  VisuallyHidden,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Download } from 'lucide-react';
@@ -107,9 +108,12 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
     } else if (kind === 'text') {
       if (contentQuery.isPending) {
         body = (
-          <Group justify="center" py="xl">
-            <Loader />
-          </Group>
+          <Stack role="status" gap="sm" py="xl">
+            <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
+            <Skeleton height={12} width="68%" />
+            <Skeleton height={10} width="95%" />
+            <Skeleton height={10} width="87%" />
+          </Stack>
         );
       } else if (contentQuery.isError) {
         body = (
@@ -159,30 +163,13 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
     >
       {entry ? (
         <Stack gap="md">
-          <Group gap="xs">
-            <Badge variant="light">
-              {entry.source === 'file'
-                ? t({ en: 'File', zh: '文件' })
-                : t({ en: 'Artifact', zh: '产物' })}
-            </Badge>
-            <Badge variant="light" color="gray">
-              {entryTypeLabel(entry, t)}
-            </Badge>
-            {entry.source === 'file' ? (
-              <Text size="xs" c="dimmed">
-                {formatBytes(entry.size)}
-              </Text>
-            ) : entry.version ? (
-              <Text size="xs" c="dimmed">
-                {t({ en: 'Version', zh: '版本' })} {entry.version}
-              </Text>
-            ) : null}
-            <Text size="xs" c="dimmed">
-              {formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
-            </Text>
-          </Group>
-
-          {body}
+          <div className={directory.previewCaption}>
+            <span>{entryTypeLabel(entry, t)}</span>
+            {entry.source === 'file' ? <span>{formatBytes(entry.size)}</span>
+              : entry.version ? <span>{t({ en: 'Version', zh: '版本' })} {entry.version}</span> : null}
+            <span>{formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}</span>
+          </div>
+          <div className={directory.previewBody} key={entry.key}>{body}</div>
 
           <Group justify="space-between" gap="sm">
             <div>

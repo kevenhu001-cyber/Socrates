@@ -4,8 +4,10 @@ import {
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Code, Group, Paper, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { ArrowDown, Check, ChevronDown, CircleAlert, Copy, LoaderCircle, Pencil, RefreshCw, Wrench, X } from 'lucide-react';
+import { ActionIcon, Anchor, Button, Code, Group, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { ArrowDown, ChevronRight, CircleAlert, Copy, FileText, Globe, LoaderCircle, Pencil, RefreshCw, Terminal, Wrench, X } from 'lucide-react';
+import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import { toolLabel } from '@socrates/core/toolModel';
 import { useLanguage } from '../../lib/language';
 import styles from './chat.module.css';
 
@@ -17,51 +19,101 @@ function MarkdownPart({ text }: { text: string }) {
 
 function Reasoning({ text }: { text: string }) {
   const t = useLanguage();
-  const thinking = useAuiState((state) => state.message.status?.type === 'running');
+  const thinking = useAuiState((state) => state.message.status?.type === 'running'
+    && !state.message.content.some((part) => part.type === 'text' && part.text));
+  const finished = useAuiState((state) => state.message.status?.type === 'complete');
   const wasThinking = useRef(false);
   const [completed, setCompleted] = useState(false);
   useEffect(() => {
     if (thinking) wasThinking.current = true;
-    else if (wasThinking.current) setCompleted(true);
-  }, [thinking]);
+    else if (wasThinking.current && finished) setCompleted(true);
+  }, [finished, thinking]);
   return <>
-    <details className={styles.reasoning} data-thinking={thinking || undefined}>
-      <summary>
-        <ChevronDown size={14} className={styles.chevron} aria-hidden />
-        <span>{t({ en: 'Reasoning', zh: '思考过程' })}</span>
+    <details className={styles.activity}>
+      <summary className={styles.activityToggle}>
+        <span className={thinking ? styles.thinking : undefined}>
+          {thinking ? t({ en: 'Thinking', zh: '正在思考' }) : t({ en: 'Thoughts', zh: '思考' })}
+        </span>
+        <ChevronRight size={13} className={styles.chevron} aria-hidden />
       </summary>
-      <Text size="sm" className={styles.reasoningBody}>{text}</Text>
+      <div className={styles.activityBody}><p className={styles.reasoningBody}>{text}</p></div>
     </details>
-    {/* Outside the details: a live region inside collapsed content is display:none
-       and never announced. Announce once when streaming finishes. */}
     <VisuallyHidden aria-live="polite">
-      {completed ? t({ en: 'Reasoning completed', zh: '思考完成' }) : ''}
+      {completed ? t({ en: 'Thinking finished', zh: '思考完成' }) : ''}
     </VisuallyHidden>
   </>;
 }
 
-function Tool({ toolName, argsText, result, isError }: ToolCallMessagePartProps) {
+const toolNames = {
+  web_search: { en: 'Web search', zh: '搜索网页' }, web_fetch: { en: 'Read page', zh: '阅读网页' },
+  read_attachment: { en: 'Read file', zh: '读取文件' }, code_interpreter: { en: 'Run code', zh: '运行代码' },
+  create_document: { en: 'Draft document', zh: '创建文档' }, arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
+} as const;
+
+function searchSources(result: unknown) {
+  const items = Array.isArray(result) ? result
+    : result && typeof result === 'object' && 'results' in result && Array.isArray(result.results)
+      ? result.results : [];
+  return sourceCardsOf(items.filter((item): item is { title?: string; url: string } =>
+    item !== null && typeof item === 'object' && typeof item.url === 'string'
+    && (item.title === undefined || typeof item.title === 'string'))
+    .slice(0, 10).map(({ title, url }) => ({ title, url })))
+    .filter((source) => source.url && source.favicon);
+}
+
+function SiteMark({ source }: { source: SourceCardView }) {
+  const [failed, setFailed] = useState(false);
+  return <span className={styles.siteMark} aria-hidden>
+    {failed || !source.favicon ? source.monogram :
+      <img src={source.favicon} loading="lazy" alt="" onError={() => setFailed(true)} />}
+  </span>;
+}
+
+function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
-  const output = typeof result === 'string' ? result : JSON.stringify(result, null, 2);
-  const running = result === undefined && !isError;
-  const status = running
-    ? t({ en: 'Running', zh: '运行中' })
-    : isError ? t({ en: 'Failed', zh: '失败' }) : t({ en: 'Completed', zh: '已完成' });
-  return <details className={styles.toolCard}>
-    <summary>
-      <Wrench size={13} aria-hidden />
-      <span className={styles.toolName}>{toolName}</span>
-      <span className={styles.toolStatus} role="status">
-        {running
-          ? <LoaderCircle size={13} className={styles.spin} aria-hidden />
-          : isError ? <CircleAlert size={13} aria-hidden /> : <Check size={13} aria-hidden />}
-        {status}
-      </span>
+  const [open, setOpen] = useState(false);
+  const phase = useAuiState((state) => state.message.status?.type);
+  const running = result === undefined && !isError && phase === 'running';
+  const stopped = !isError && result === undefined && phase === 'incomplete';
+  const descriptiveName = toolNames[toolName as keyof typeof toolNames];
+  const title = descriptiveName ? t(descriptiveName) : toolLabel(toolName);
+  const web = toolName === 'web_search' || toolName === 'web_fetch' || toolName === 'arxiv_search';
+  const sources = web ? searchSources(result) : [];
+  const target = toolTargetOf(toolName, args);
+  const Glyph = web ? Globe : toolName === 'code_interpreter' ? Terminal : Wrench;
+  const caption = isError ? t({ en: 'Failed', zh: '失败' })
+    : stopped ? t({ en: 'Stopped', zh: '已停止' })
+      : running ? t({ en: 'Running', zh: '运行中' })
+        : result === undefined ? t({ en: 'No output', zh: '无输出' }) : '';
+  const output = open && result !== undefined
+    ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
+    : '';
+  return <details className={styles.activity} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className={styles.activityToggle}>
+      {isError ? <CircleAlert size={15} aria-hidden /> : running
+        ? <LoaderCircle size={15} className={styles.spin} aria-hidden />
+        : <Glyph size={15} aria-hidden />}
+      <span>{title}</span>
+      {sources.length ? <span className={styles.sourceStack} aria-hidden>
+        {sources.slice(0, 2).map((source) => <SiteMark key={source.key} source={source} />)}
+      </span> : target && <span className={styles.toolTarget}>{target}</span>}
+      {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
+      <ChevronRight size={13} className={styles.chevron} aria-hidden />
     </summary>
-    <div className={styles.toolBody}>
-      {argsText !== '{}' && <Code block>{argsText}</Code>}
-      {output && <Code block>{output}</Code>}
-    </div>
+    {open && <div className={styles.activityBody}>
+      {sources.length > 0 && <ul className={styles.sources}>
+        {sources.map((source) => <li key={source.key}><a href={source.url!} target="_blank" rel="noopener noreferrer">
+          <SiteMark source={source} /><span>{source.title}</span>
+        </a></li>)}
+      </ul>}
+      {argsText && argsText !== '{}' && <Code block>{argsText}</Code>}
+      {output && (sources.length ? <details className={styles.rawOutput}>
+        <summary>{t({ en: 'Raw result', zh: '原始结果' })}</summary><Code block>{output}</Code>
+      </details> : <Code block>{output}</Code>)}
+      {!output && (!argsText || argsText === '{}') && !sources.length && <Text size="sm" c="dimmed">
+        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
+      </Text>}
+    </div>}
   </details>;
 }
 
@@ -71,7 +123,8 @@ export function FileChip({ removable = false }: { removable?: boolean }) {
   const t = useLanguage();
   const file = useAuiState((state) => state.attachment);
   const uri = file.content?.find((part) => part.type === 'file')?.data;
-  return <Group gap={5} className={styles.chip} wrap="nowrap">
+  return <Group gap={6} className={styles.chip} wrap="nowrap">
+    <FileText size={15} aria-hidden />
     {uri?.startsWith('/api/v2/files/') ? <Anchor href={uri} target="_blank" rel="noopener noreferrer" size="xs">
       <AttachmentPrimitive.Name />
     </Anchor> : <Text size="xs"><AttachmentPrimitive.Name /></Text>}
@@ -112,17 +165,17 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const pending = useAuiState((state) => state.message.content.length === 0);
   return (
     <MessagePrimitive.Root className={styles.message} data-author={role}>
-      <Group mb={4} gap={5}><MessagePrimitive.Attachments components={messageAttachments} /></Group>
-      <Paper className={role === 'user' ? styles.userMessage : styles.assistantMessage} radius={0}>
+      <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
+      <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
         {pending && running && <Text size="sm" c="dimmed" role="status" className={styles.thinking}>{t({ en: 'Thinking…', zh: '正在思考…' })}</Text>}
-      </Paper>
+      </div>
       {!readOnly && <ActionBarPrimitive.Root className={styles.actions} hideWhenRunning>
-        <ActionBarPrimitive.Copy asChild><ActionIcon variant="subtle" color="gray" size={26} aria-label={t({ en: 'Copy message', zh: '复制消息' })}><Copy size={14} /></ActionIcon></ActionBarPrimitive.Copy>
+        <ActionBarPrimitive.Copy asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Copy message', zh: '复制消息' })}><Copy size={15} /></ActionIcon></ActionBarPrimitive.Copy>
         {role === 'assistant' ? (
-          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={26} aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><RefreshCw size={14} /></ActionIcon></ActionBarPrimitive.Reload>
+          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><RefreshCw size={15} /></ActionIcon></ActionBarPrimitive.Reload>
         ) : (
-          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={26} aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><Pencil size={14} /></ActionIcon></ActionBarPrimitive.Edit>
+          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><Pencil size={15} /></ActionIcon></ActionBarPrimitive.Edit>
         )}
       </ActionBarPrimitive.Root>}
     </MessagePrimitive.Root>

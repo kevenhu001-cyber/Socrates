@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Select, SegmentedControl, Stack, Text, useMantineColorScheme } from '@mantine/core';
-import { MessageSquareText } from 'lucide-react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { MutationStatus, QueryBoundary, SettingsSectionCard } from './SettingsShared';
+import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
 import { normalizeTheme, readDeviceSetting, writeDeviceSetting } from './settings.utils';
 import type { AccountTheme } from './settings.types';
@@ -84,11 +83,11 @@ export function GeneralSettingsSection() {
 
   return (
     <Stack gap="md">
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'Account preferences', zh: '账户偏好' })}
         description={t({
-          en: 'Color mode and interface language are saved to your account and applied immediately.',
-          zh: '颜色模式和界面语言会保存到账户并立即生效。',
+          en: 'Changes sync to your account.',
+          zh: '更改将同步到你的账户。',
         })}
       >
         <QueryBoundary
@@ -98,13 +97,13 @@ export function GeneralSettingsSection() {
           loadingLabel={t({ en: 'Loading account preferences', zh: '正在加载账户偏好' })}
         >
           {account.data ? (
-            <Stack gap="md">
-              <div>
-                <Text size="sm" fw={600} mb={8}>
-                  {t({ en: 'Color mode', zh: '颜色模式' })}
-                </Text>
+            <Stack gap={0}>
+              <PreferenceRow title={t({ en: 'Appearance', zh: '外观' })} description={t({
+                en: 'A local appearance choice takes priority on this device.',
+                zh: '本机单独设置的外观优先。',
+              })}>
                 <SegmentedControl
-                  fullWidth
+                  aria-label={t({ en: 'Appearance', zh: '外观' })}
                   value={normalizeTheme(account.data.user.preferences.theme)}
                   data={[
                     { value: 'system', label: t({ en: 'System', zh: '跟随系统' }) },
@@ -117,20 +116,10 @@ export function GeneralSettingsSection() {
                     patchPreferences.mutate({ theme });
                   }}
                 />
-                <Text size="xs" c="dimmed" mt={6}>
-                  {t({
-                    en: 'A choice made in the app shell stays local to this device and takes precedence on load.',
-                    zh: '在应用外壳中做出的选择会保存在此设备，并在加载时优先使用。',
-                  })}
-                </Text>
-              </div>
-
-              <div>
-                <Text size="sm" fw={600} mb={8}>
-                  {t({ en: 'Interface language', zh: '界面语言' })}
-                </Text>
+              </PreferenceRow>
+              <PreferenceRow title={t({ en: 'Interface language', zh: '界面语言' })}>
                 <SegmentedControl
-                  fullWidth
+                  aria-label={t({ en: 'Interface language', zh: '界面语言' })}
                   value={language}
                   data={[
                     { value: 'en', label: 'English' },
@@ -142,14 +131,7 @@ export function GeneralSettingsSection() {
                     patchPreferences.mutate({ language: next });
                   }}
                 />
-                <Text size="xs" c="dimmed" mt={6}>
-                  {t({
-                    en: 'Applies to the interface now and is saved to your account.',
-                    zh: '立即应用到界面，并保存到账户。',
-                  })}
-                </Text>
-              </div>
-
+              </PreferenceRow>
               <MutationStatus
                 isPending={patchPreferences.isPending}
                 isError={patchPreferences.isError}
@@ -164,9 +146,9 @@ export function GeneralSettingsSection() {
             </Text>
           )}
         </QueryBoundary>
-      </SettingsSectionCard>
+      </SettingsSection>
 
-      <SettingsSectionCard
+      <SettingsSection
         title={t({ en: 'On this device', zh: '此设备' })}
         description={t({
           en: 'These preferences stay in this browser and do not change other devices.',
@@ -174,29 +156,26 @@ export function GeneralSettingsSection() {
         })}
       >
         <Stack gap="xs">
-          <Select
-            label={t({ en: 'Answer language', zh: '回答语言' })}
-            description={t({
-              en: 'Control the language of future assistant replies on this device.',
-              zh: '控制此后在这台设备上的助手回答语言。',
-            })}
-            leftSection={<MessageSquareText size={16} />}
-            value={replyLanguage}
-            data={[
-              { value: 'auto', label: t({ en: 'Match my writing', zh: '跟随输入' }) },
-              { value: 'zh', label: '中文' },
-              { value: 'en', label: 'English' },
-            ]}
-            allowDeselect={false}
-            onChange={changeReplyLanguage}
-          />
+          <PreferenceRow title={t({ en: 'Answer language', zh: '回答语言' })}>
+            <Select
+              aria-label={t({ en: 'Answer language', zh: '回答语言' })}
+              value={replyLanguage}
+              data={[
+                { value: 'auto', label: t({ en: 'Match my writing', zh: '跟随输入' }) },
+                { value: 'zh', label: '中文' },
+                { value: 'en', label: 'English' },
+              ]}
+              allowDeselect={false}
+              onChange={changeReplyLanguage}
+            />
+          </PreferenceRow>
           {deviceNotice ? (
             <Text size="xs" c="orange">
               {deviceNotice}
             </Text>
           ) : null}
         </Stack>
-      </SettingsSectionCard>
+      </SettingsSection>
     </Stack>
   );
 }

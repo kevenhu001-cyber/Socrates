@@ -1,14 +1,14 @@
 import { createTheme, type CSSVariablesResolver } from '@mantine/core';
 
 /**
- * Graphite design language: a neutral, restrained surface ladder with a single
- * high-contrast primary (near-black in light mode, near-white in dark mode).
- * Accent color is deliberately reserved — surfaces, not hues, carry hierarchy.
+ * Chat-first neutrals use surface contrast for hierarchy. Reserve hue for
+ * linked text and meaning, and give primary controls one high-contrast fill.
  */
 export const theme = createTheme({
-  fontFamily: 'Geist, system-ui, sans-serif',
-  fontFamilyMonospace: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  fontFamily: 'var(--sc-font-ui)',
+  fontFamilyMonospace: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace',
   defaultRadius: 'md',
+  respectReducedMotion: true,
   radius: { xs: '6px', sm: '8px', md: '10px', lg: '14px', xl: '22px' },
   fontSizes: {
     xs: '0.75rem',
@@ -20,7 +20,7 @@ export const theme = createTheme({
   headings: {
     fontWeight: '600',
     sizes: {
-      h1: { fontSize: '1.75rem', lineHeight: '1.25' },
+      h1: { fontSize: '1.75rem', lineHeight: '1.2' },
       h2: { fontSize: '1.375rem', lineHeight: '1.3' },
       h3: { fontSize: '1.125rem', lineHeight: '1.4' },
       h4: { fontSize: '1rem', lineHeight: '1.45' },
@@ -39,14 +39,27 @@ export const theme = createTheme({
     ],
   },
   components: {
-    Modal: { styles: { content: { backgroundColor: 'var(--sc-float)' } } },
+    Modal: {
+      defaultProps: { radius: 'lg', transitionProps: { transition: 'pop', duration: 180 } },
+      styles: {
+        content: { backgroundColor: 'var(--sc-float)', boxShadow: 'var(--sc-shadow-float)' },
+        header: { backgroundColor: 'var(--sc-float)' },
+      },
+    },
   },
 });
 
 export const themeVariables: CSSVariablesResolver = () => ({
   variables: {
-    '--sc-radius-composer': '26px',
-    '--sc-radius-bubble': '20px',
+    '--sc-radius-composer': '28px',
+    '--sc-radius-bubble': '22px',
+    '--sc-content-width': '48rem',
+    '--sc-view-gutter': 'clamp(1rem, 3.2vw, 1.5rem)',
+    '--sc-topbar-height': '56px',
+    '--sc-motion-fast': '140ms',
+    '--sc-motion-standard': '220ms',
+    '--sc-ease-out': 'cubic-bezier(.2, .8, .2, 1)',
+    '--sc-ease-panel': 'cubic-bezier(.3, 0, .2, 1)',
   },
   light: {
     '--mantine-color-body': '#ffffff',
@@ -63,6 +76,7 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-link': '#2563eb',
     '--sc-dimmed': '#5d5d5d',
     '--sc-line-strong': 'rgb(0 0 0 / 16%)',
+    '--sc-focus': '#656565',
     '--sc-shadow-composer': '0 1px 2px rgb(0 0 0 / 3%), 0 4px 16px rgb(0 0 0 / 5%)',
     '--sc-shadow-composer-focus': '0 1px 2px rgb(0 0 0 / 4%), 0 8px 28px rgb(0 0 0 / 9%)',
     '--sc-shadow-float': '0 4px 24px rgb(0 0 0 / 12%)',
@@ -82,6 +96,7 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-link': '#8ab4f8',
     '--sc-dimmed': '#b4b4b4',
     '--sc-line-strong': 'rgb(255 255 255 / 18%)',
+    '--sc-focus': '#b4b4b4',
     /* Dark elevated surfaces: Mantine reads dark-4 for borders and dark-6/7 for
        overlay bodies (Menu, Popover, Combobox). Pin them to the token scale so
        every floating layer shares one shade instead of drifting with the palette. */

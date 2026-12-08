@@ -1,19 +1,21 @@
 import {
-  ActionIcon, Alert, AppShell, Box, Burger, Button, Center, Divider, Group, Image,
-  Loader, Menu, NavLink, ScrollArea, SegmentedControl, Stack, Text, useComputedColorScheme,
-  useMantineColorScheme,
+  ActionIcon, Alert, AppShell, Button, Center, Drawer, Loader, Menu, SegmentedControl,
+  Stack, Text, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CalendarClock, GraduationCap, Layers, Link as LinkIcon, LogOut, MessageCircle, Moon, Plus, Puzzle, Settings, Sun } from 'lucide-react';
-import { useEffect } from 'react';
-import { Link, NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import {
+  BookOpen, CalendarClock, Check, ChevronDown, CircleUserRound, GraduationCap, Languages,
+  Layers, Link as LinkIcon, LogIn, LogOut, Moon, PanelLeft, PanelLeftClose, Puzzle, Settings, SquarePen, Sun,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
 import { api } from '../lib/api';
-import { useLanguage, usePreferences, type Localized } from '../lib/language';
+import { useLanguage, usePreferences } from '../lib/language';
 import styles from './workspace.module.css';
 
 const navigation = [
@@ -26,85 +28,76 @@ const navigation = [
 
 export default function Workspace() {
   const t = useLanguage();
-  useEffect(() => { void useChatOptions.persist.rehydrate(); }, []);
   const account = useAccount();
   const location = useLocation();
-  const [drawerOpened, { toggle, close }] = useDisclosure(false);
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const reduceMotion = useReducedMotion();
+  const [compact, { toggle: toggleRail }] = useDisclosure(false);
+  const [drawerOpened, { open, close }] = useDisclosure(false);
+  const [mobileThreadHeader, setMobileThreadHeader] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
+  const mode = useChatOptions((state) => state.mode);
+  const setMode = useChatOptions((state) => state.setMode);
+  const activeThread = location.pathname.startsWith('/chat/');
+  const newChat = t({ en: 'New chat', zh: '新对话' });
+  const navLabel = t({ en: 'Navigation', zh: '导航' });
+  const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
+
+  useEffect(() => { void useChatOptions.persist.rehydrate(); }, []);
   useEffect(() => {
     if (accountTheme === 'light' || accountTheme === 'dark') setColorScheme(accountTheme);
     if (accountTheme === 'system') setColorScheme('auto');
   }, [accountTheme, setColorScheme]);
-  const computedScheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
-  const language = usePreferences((state) => state.language);
-  const setLanguage = usePreferences((state) => state.setLanguage);
-  const mode = useChatOptions((state) => state.mode);
-  const setMode = useChatOptions((state) => state.setMode);
-  const newChat = t({ en: 'New chat', zh: '新对话' });
+  useEffect(close, [location.key, mobile, close]);
+
+  const rail = (
+    <NavigationRail account={account.data} signIn={signIn} compact={!mobile && compact}
+      mobile={Boolean(mobile)} onToggle={mobile ? close : toggleRail} onNavigate={close} />
+  );
 
   return (
-    <AppShell className={styles.shell} header={{ height: 60, offset: false }} navbar={{
-      width: 250, breakpoint: 'sm', collapsed: { mobile: !drawerOpened },
-    }}>
-      <AppShell.Header className={styles.header}>
-        <Group h="100%" px={{ base: 'sm', sm: 'lg' }} justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
-            <Burger hiddenFrom="sm" opened={drawerOpened} onClick={toggle}
-              aria-label={drawerOpened ? t({ en: 'Close navigation', zh: '关闭导航' }) : t({ en: 'Open navigation', zh: '打开导航' })}
-              aria-controls="workspace-navigation" />
-          </Group>
-          {location.pathname === '/' && account.data && <Box className={styles.mobileMode} hiddenFrom="sm">
-            <SegmentedControl size="sm" radius="xl" value={mode} onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}
-              aria-label={t({ en: 'Conversation mode', zh: '对话模式' })} data={[
-                { value: 'chat', label: t({ en: 'Chat', zh: '对话' }) },
-                { value: 'tutor', label: t({ en: 'Tutor', zh: '导师' }) },
-              ]} />
-          </Box>}
-          <Group gap="xs" wrap="nowrap">
-            <ActionIcon hiddenFrom="sm" component={Link} to="/" onClick={close} variant="subtle"
-              size={40} aria-label={newChat}><Plus size={21} /></ActionIcon>
-            {account.data ? <AccountMenu account={account.data} /> :
-              !account.isPending && <Button component={Link} to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} variant="default" size="sm">{t({ en: 'Sign in', zh: '登录' })}</Button>}
-          </Group>
-        </Group>
+    <AppShell className={styles.shell} withBorder={false}
+      transitionDuration={reduceMotion ? 0 : 220} transitionTimingFunction="var(--sc-ease-panel)"
+      header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
+      navbar={{ width: compact ? 60 : 252, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      <AppShell.Header className={styles.header} hiddenFrom="sm">
+        <ActionIcon variant="subtle" color="gray" className={styles.chromeButton} onClick={open}
+          aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
+          aria-haspopup="dialog">
+          <PanelLeft size={21} strokeWidth={1.7} />
+        </ActionIcon>
+        {activeThread ? <div className={styles.threadSlot} ref={setMobileThreadHeader} /> : <>
+          {location.pathname === '/' && account.data ? (
+            <SegmentedControl size="xs" radius="xl" className={styles.mobileMode} value={mode}
+              onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}
+              aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
+              data={[{ value: 'chat', label: t({ en: 'Chat', zh: '对话' }) },
+                { value: 'tutor', label: t({ en: 'Tutor', zh: '导师' }) }]} />
+          ) : null}
+          {account.data ? (
+            <ActionIcon component={Link} to="/" variant="subtle" color="gray"
+              className={styles.chromeButton} aria-label={newChat}>
+              <SquarePen size={20} strokeWidth={1.7} />
+            </ActionIcon>
+          ) : !account.isPending && <Button component={Link} to={signIn} size="compact-sm" radius="xl">
+            {t({ en: 'Sign in', zh: '登录' })}
+          </Button>}
+        </>}
       </AppShell.Header>
-      {drawerOpened && <Box className={styles.scrim} hiddenFrom="sm" onClick={close} aria-hidden />}
-      <AppShell.Navbar id="workspace-navigation" p="sm" className={styles.rail} aria-label={t({ en: 'Navigation', zh: '导航' })}>
-        <AppShell.Section>
-          <Group renderRoot={(props) => <Link {...props} to="/" />} onClick={close} className={styles.brand} gap="sm">
-            <Image src={logo} alt="" w={31} h={31} />
-            <Text size="xl" fw={650}>Socrates</Text>
-          </Group>
-          <Button component={Link} to="/" onClick={close} fullWidth size="md" leftSection={<Plus size={20} />} classNames={{ inner: styles.newChat }}>
-            {newChat}
-          </Button>
-          <Stack gap={2} mt="md">
-            {navigation.map(({ path, title, Icon }) => (
-              <WorkspaceLink key={path} path={path} title={title} onNavigate={close} icon={<Icon size={19} strokeWidth={1.65} />} />
-            ))}
-          </Stack>
-          <Divider my="md" />
-        </AppShell.Section>
-        <AppShell.Section grow component={ScrollArea} type="auto" className={styles.recents}>
-          <Text size="xs" fw={600} c="dimmed" px="xs" mb="xs">{t({ en: 'Recent conversations', zh: '最近对话' })}</Text>
-          {account.data && <RecentConversations user={account.data.id} close={close} />}
-        </AppShell.Section>
-        <AppShell.Section>
-          <Divider my="sm" />
-          <WorkspaceLink path="/settings" title={{ en: 'Settings', zh: '设置' }} onNavigate={close} icon={<Settings size={19} strokeWidth={1.65} />} />
-          <Group px="xs" mt="sm" gap="xs" justify="space-between">
-            <SegmentedControl size="xs" aria-label={t({ en: 'Color scheme', zh: '外观' })} value={computedScheme}
-              onChange={(value) => setColorScheme(value === 'dark' ? 'dark' : 'light')} data={[
-                { value: 'light', label: <Sun size={15} aria-label={t({ en: 'Light', zh: '浅色' })} /> },
-                { value: 'dark', label: <Moon size={15} aria-label={t({ en: 'Dark', zh: '深色' })} /> },
-              ]} />
-            <SegmentedControl size="xs" aria-label={t({ en: 'Language', zh: '语言' })} value={language}
-              onChange={(value) => setLanguage(value === 'zh' ? 'zh' : 'en')}
-              data={[{ value: 'en', label: 'EN' }, { value: 'zh', label: '中文' }]} />
-          </Group>
-        </AppShell.Section>
-      </AppShell.Navbar>
+
+      {mobile ? (
+        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(85vw, 20rem)"
+          transitionProps={{ duration: reduceMotion ? 0 : 220, timingFunction: 'var(--sc-ease-panel)' }}>
+          <Drawer.Overlay backgroundOpacity={0.38} />
+          <Drawer.Content aria-label={navLabel} className={styles.drawer}>
+            <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
+          </Drawer.Content>
+        </Drawer.Root>
+      ) : (
+        <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>
+      )}
+
       <AppShell.Main className={styles.main}>
         {account.isPending ? (
           <Center h="100%"><Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>
@@ -112,86 +105,156 @@ export default function Workspace() {
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
           </Alert></Center>
-        ) : (
-          <Outlet />
-        )}
+        ) : <Outlet context={{ mobileThreadHeader }} />}
       </AppShell.Main>
     </AppShell>
   );
 }
 
-function WorkspaceLink({ path, title, icon, onNavigate }: {
-  path: string;
-  title: Localized;
-  icon: React.ReactNode;
-  onNavigate: () => void;
+function NavigationRail({ account, signIn, compact, mobile, onToggle, onNavigate }: {
+  account: Account | null | undefined; signIn: string; compact: boolean; mobile: boolean;
+  onToggle: () => void; onNavigate: () => void;
 }) {
   const t = useLanguage();
-  return <NavLink component={RouterNavLink} to={path} label={t(title)} leftSection={icon} onClick={onNavigate} className={styles.navLink} />;
+  const toggleLabel = mobile ? t({ en: 'Close navigation', zh: '关闭导航' })
+    : compact ? t({ en: 'Expand sidebar', zh: '展开侧边栏' }) : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
+  const newChat = t({ en: 'New chat', zh: '新对话' });
+  return (
+    <div className={styles.railBody} data-compact={compact || undefined}>
+      <div className={styles.railHeader}>
+        {!compact && <Link className={styles.brand} to="/" onClick={onNavigate}>
+          <img src={logo} width={25} height={25} alt="" /><span>Socrates</span>
+        </Link>}
+        <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+          title={toggleLabel} aria-label={toggleLabel} onClick={onToggle} data-autofocus={mobile || undefined}>
+          {compact ? <PanelLeft size={19} /> : <PanelLeftClose size={19} />}
+        </ActionIcon>
+      </div>
+      <div className={styles.railScroll}>
+        <nav aria-label={t({ en: 'Workspace', zh: '工作区' })} className={styles.links}>
+          <Tooltip disabled={!compact} label={newChat} position="right" withArrow={false} events={{ hover: true, focus: true, touch: false }}>
+            <Link to="/" onClick={onNavigate} className={styles.navLink} aria-label={newChat}>
+              <SquarePen size={19} /><span>{newChat}</span>
+            </Link>
+          </Tooltip>
+          {navigation.map(({ path, title, Icon }) => (
+            <Tooltip key={path} disabled={!compact} label={t(title)} position="right" withArrow={false}
+              events={{ hover: true, focus: true, touch: false }}>
+              <NavLink to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
+                <Icon size={19} /><span>{t(title)}</span>
+              </NavLink>
+            </Tooltip>
+          ))}
+        </nav>
+        {account && !compact && <RecentConversations user={account.id} close={onNavigate} />}
+      </div>
+      <div className={styles.railFooter}>
+        {account === null && <Link to={signIn} onClick={onNavigate} className={styles.navLink}
+          title={t({ en: 'Sign in', zh: '登录' })} aria-label={t({ en: 'Sign in', zh: '登录' })}>
+          <LogIn size={19} /><span>{t({ en: 'Sign in', zh: '登录' })}</span>
+        </Link>}
+        <AccountMenu account={account} compact={compact} close={onNavigate} />
+      </div>
+    </div>
+  );
 }
 
 function RecentConversations({ user, close }: { user: string; close: () => void }) {
   const t = useLanguage();
   const sessions = useInfiniteQuery(recentSessions(user));
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
-  if (sessions.isPending) return <Loader size="xs" m="xs" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />;
-  if (sessions.error && !rows.length) return (
-    <Button variant="subtle" size="compact-sm" onClick={() => void sessions.refetch()}>{t({ en: 'Retry conversations', zh: '重新加载对话' })}</Button>
-  );
+  if (!sessions.isPending && !sessions.error && !rows.length) return null;
+  const label = t({ en: 'Recent chats', zh: '最近对话' });
   return (
-    <>
+    <nav className={styles.recents} aria-label={label}>
+      <p className={styles.sectionLabel}>{label}</p>
+      {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
       {rows.map((row) => <RecentLink key={row.id} row={row} close={close} />)}
-      {sessions.hasNextPage && <Button variant="subtle" size="compact-sm" loading={sessions.isFetchingNextPage} onClick={() => void sessions.fetchNextPage()}>
-        {t({ en: 'More conversations', zh: '更多对话' })}
-      </Button>}
-    </>
+      {sessions.error && !rows.length ? (
+        <Button variant="subtle" color="gray" size="compact-sm" onClick={() => void sessions.refetch()}>
+          {t({ en: 'Retry conversations', zh: '重新加载对话' })}
+        </Button>
+      ) : sessions.hasNextPage && (
+        <Button variant="subtle" color="gray" size="compact-sm" loading={sessions.isFetchingNextPage}
+          onClick={() => void sessions.fetchNextPage()}>
+          {t({ en: 'More conversations', zh: '更多对话' })}
+        </Button>
+      )}
+    </nav>
   );
 }
 
 function RecentLink({ row, close }: { row: SessionRow; close: () => void }) {
   const t = useLanguage();
+  const clipboard = useClipboard({ timeout: 1600 });
   const title = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
   const href = `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
-  return <Group className={styles.recentRow} wrap="nowrap" gap={2}>
-    <NavLink component={RouterNavLink} to={href}
-      label={<Text size="sm" truncate>{title}</Text>} leftSection={<MessageCircle size={16} strokeWidth={1.65} />}
-      onClick={close} className={styles.navLink} />
-    <ActionIcon className={styles.recentAction} variant="subtle" color="gray" size={26}
-      aria-label={t({ en: 'Copy conversation link', zh: '复制对话链接' })}
-      onClick={(event) => {
-        event.stopPropagation();
-        void navigator.clipboard?.writeText(`${window.location.origin}${href}`);
-      }}>
-      <LinkIcon size={14} />
+  const label = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
+    : t({ en: 'Copy conversation link', zh: '复制对话链接' });
+  return <div className={styles.recentRow}>
+    <NavLink to={href} onClick={close} className={styles.recentLink} title={title}>{title}</NavLink>
+    <ActionIcon className={styles.recentAction} variant="subtle" color="gray"
+      aria-label={label} title={label} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
+      {clipboard.copied ? <Check size={15} /> : <LinkIcon size={15} />}
     </ActionIcon>
-  </Group>;
+  </div>;
 }
 
-function AccountMenu({ account }: { account: Account }) {
+function AccountMenu({ account, compact, close }: {
+  account: Account | null | undefined; compact: boolean; close: () => void;
+}) {
   const t = useLanguage();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const { setColorScheme } = useMantineColorScheme();
+  const language = usePreferences((state) => state.language);
+  const setLanguage = usePreferences((state) => state.setLanguage);
+  const [opened, setOpened] = useState(false);
+  const name = account?.displayName || account?.email || t({ en: 'Preferences', zh: '偏好设置' });
   const logout = useMutation({
     mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
     onSuccess: async () => {
       await client.cancelQueries();
       client.clear();
       client.setQueryData(accountQuery.queryKey, null);
+      setOpened(false);
+      close();
       void navigate('/', { replace: true });
     },
   });
+
   return (
-    <Menu position="bottom-end" width={260} shadow="md">
+    <Menu opened={opened} onChange={setOpened} position={compact ? 'right-end' : 'top-start'}
+      width={232} offset={5} shadow="md" withinPortal={false}>
       <Menu.Target>
-        <ActionIcon variant="default" size={37} aria-label={t({ en: 'Account', zh: '账户' })} loading={logout.isPending}>
-          <ProfileAvatar name={account.displayName || account.email} />
-        </ActionIcon>
+        <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
+          {account ? <ProfileAvatar name={name} /> : <CircleUserRound size={23} strokeWidth={1.6} />}
+          {!compact && <><span>{name}</span><ChevronDown className={styles.accountChevron} size={15} strokeWidth={1.6} /></>}
+        </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Label>{account.email}</Menu.Label>
-        <Menu.Item component={Link} to="/settings/account" leftSection={<Settings size={16} />}>{t({ en: 'Account settings', zh: '账户设置' })}</Menu.Item>
-        <Menu.Item leftSection={<LogOut size={16} />} onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
-        {logout.error && <Menu.Label c="red">{logout.error.message}</Menu.Label>}
+        {account && <Menu.Label>{account.email}</Menu.Label>}
+        <Menu.Item component={Link} to="/settings" onClick={close} leftSection={<Settings size={16} />}>
+          {t({ en: 'Settings', zh: '设置' })}
+        </Menu.Item>
+        {account && <Menu.Item component={Link} to="/settings/account" onClick={close} leftSection={<CircleUserRound size={16} />}>
+          {t({ en: 'Account settings', zh: '账户设置' })}
+        </Menu.Item>}
+        <Menu.Divider />
+        <Menu.Item leftSection={dark ? <Sun size={16} /> : <Moon size={16} />}
+          onClick={() => setColorScheme(dark ? 'light' : 'dark')}>
+          {dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
+        </Menu.Item>
+        <Menu.Item leftSection={<Languages size={16} />} onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
+          {language === 'zh' ? 'Switch to English' : '切换为中文'}
+        </Menu.Item>
+        {account && <>
+          <Menu.Divider />
+          <Menu.Item leftSection={<LogOut size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
+            onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
+        </>}
+        {logout.error && <Menu.Label c="red" role="alert">{logout.error.message}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );
