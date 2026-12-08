@@ -11,10 +11,9 @@ import {
 import { closeSettings } from './settings.service';
 import { SettingsHeader, SettingsNavigation } from './SettingsPageChrome';
 import { SettingsPanes } from './SettingsPanes';
-import { getSettingsNavigation, settingsGroupLabel } from './settingsNavigation';
+import { getSettingsNavigation } from './settingsNavigation';
 import type { SettingsSection } from './settings.types';
 import { useSettingsPreferences } from './useSettingsPreferences';
-import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 import {
@@ -40,7 +39,6 @@ function SettingsPage() {
   const { section, query, mobileDetail } = useSettingsNavigationStore();
   const mobile = useSyncExternalStore(subscribeMobileLayout, isMobileLayout);
   const preferences = useSettingsPreferences();
-  const theme = useSettingsPreferencesStore((state) => state.theme);
   const navigation = getSettingsNavigation(preferences.label, section, query);
   const providers = useProviderConfigStore((state) => state.providers);
   const providerResults = searchProviderSettings(query, providers, preferences.label);
@@ -126,11 +124,6 @@ function SettingsPage() {
     scheduleMobileFocus(false, section);
   };
 
-  const changeTheme = (next: string) => {
-    settingsPreferenceActions.setTheme(next);
-    void preferences.savePreference({ theme: next });
-  };
-
   const changeQuery = (next: string) => {
     resultOpener.current = null;
     setProviderRequest(null);
@@ -161,11 +154,9 @@ function SettingsPage() {
 
   return (
     <WebUiTheme>
-      <div className="settings-page account-page-content" data-mobile-index={String(!mobileDetail)}>
+      <div className="settings-page" data-mobile-index={String(!mobileDetail)}>
         <SettingsHeader
           title={headerTitle}
-          description={currentCategory?.description}
-          groupLabel={settingsGroupLabel(section, preferences.label)}
           mobile={mobile}
           mobileIndex={mobileIndex}
           label={preferences.label}
@@ -181,8 +172,7 @@ function SettingsPage() {
             onProviderResult={selectProviderResult}
             section={section}
             mobile={mobile}
-            theme={theme}
-            onThemeChange={changeTheme}
+            onClose={closeSettings}
             categoryListRef={categoryList}
             onQueryChange={changeQuery}
             onSectionChange={selectSection}
@@ -193,9 +183,6 @@ function SettingsPage() {
             aria-label={preferences.label('设置内容', 'Settings content')}
           >
             <div className="settings-detail-column">
-              {mobile && !mobileIndex && currentCategory ? (
-                <p className="settings-phone-intro">{currentCategory.description}</p>
-              ) : null}
               <SettingsPanes
                 open={active && !mobileIndex}
                 section={section}

@@ -403,7 +403,7 @@ test('all settings categories render their own pane and mobile search reaches hi
     await expect(overlay.locator('.settings-pane:visible:not([aria-busy])')).toBeVisible();
   }
 
-  await page.setViewportSize({ width: 390, height: 620 });
+  await page.setViewportSize({ width: 390, height: 520 });
   await overlay.locator('#settingsMobileBack').click();
   const search = overlay.getByRole('searchbox', { name: 'Search settings' });
   await expect(search).toBeInViewport();
@@ -445,10 +445,9 @@ test('all settings categories render their own pane and mobile search reaches hi
   await expect(accountTab).toHaveClass(/settings-index-identity/);
   await expect(accountTab.locator('.settings-identity-avatar')).toBeVisible();
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
-  expect((await search.boundingBox()).y).toBeGreaterThan((await accountTab.boundingBox()).y);
   await expect(
-    overlay.locator('.settings-index-group .settings-category-description').first(),
-  ).toBeHidden();
+    overlay.locator('.settings-index-group .ui-group-row-description'),
+  ).toHaveCount(0);
   await accountTab.click();
   await expect(overlay.locator('#settingsTitle')).toHaveText('Account');
   await overlay.locator('#settingsMobileBack').click();
@@ -874,17 +873,15 @@ test('settings owns the whole viewport without the chat shell', async ({ page })
   await expect(page.locator('#topBar')).toBeHidden();
   const header = settings.locator('.settings-header');
   await expect(header.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
-  const title = await header.getByRole('heading').boundingBox();
-  const close = await header.getByRole('button', { name: 'Close settings' }).boundingBox();
-  expect(close.x).toBeGreaterThan(title.x);
-  await expect(settings.getByRole('navigation', { name: 'Settings categories' })).toBeVisible();
+  const navigation = settings.getByRole('navigation', { name: 'Settings categories' });
+  await expect(navigation.getByRole('button', { name: 'Close settings' })).toBeVisible();
 
   /* Keep label/value pairs within a readable column on wide screens. */
   const paneWidth = await settings
     .locator('.settings-pane')
     .evaluate((el) => Math.round(el.getBoundingClientRect().width));
   expect(paneWidth).toBeGreaterThan(480);
-  expect(paneWidth).toBeLessThanOrEqual(900);
+  expect(paneWidth).toBeLessThanOrEqual(1024);
 });
 
 test('settings keeps the focus where the user moved it and hands it back to the trigger on close', async ({
@@ -1336,7 +1333,7 @@ test('settings category load failure stays local and can be retried', async ({ p
   await expect(overlay).toBeHidden();
 });
 
-test('wide settings keeps a readable form width and announces one empty search state', async ({
+test('settings announces one empty search state', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1344,7 +1341,6 @@ test('wide settings keeps a readable form width and announces one empty search s
   const overlay = page.locator('#settingsPage');
   const pane = overlay.locator('.settings-pane:visible');
   await expect(pane.getByRole('button', { name: 'Language', exact: true })).toBeVisible();
-  expect((await pane.boundingBox()).width).toBeLessThanOrEqual(860);
   await overlay.getByRole('searchbox', { name: 'Search settings' }).fill('no such preference');
   await expect(
     overlay.getByRole('status').filter({ hasText: 'No matching settings.' }),
@@ -1431,30 +1427,21 @@ test('settings preference controls use the shared control radius and reachable s
     .toBeGreaterThan(1);
 });
 
-test('desktop settings shares the chat canvas and header rhythm with aligned category glyphs', async ({
-  page,
-}) => {
+test('desktop settings groups collapse without changing the open pane', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  const panel = page.locator('#settingsPage .settings-page');
-  await expect(panel).toBeVisible();
-  await expect(panel).toHaveCSS('max-width', '1040px');
-  await expect(panel).toHaveCSS('box-shadow', 'none');
-  await expect(panel.locator('.account-page-header')).toHaveCSS('height', '52px');
-  const search = panel.getByRole('searchbox', { name: 'Search settings' });
-  await expect(search).toHaveCSS('border-width', '0px');
-  await expect(search).toHaveCSS('box-shadow', 'none');
-  await expect(panel.locator('.ui-page-search')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
-  await search.focus();
-  await expect(search).toHaveCSS('box-shadow', 'none');
-  const row = panel.locator('.settings-nav-item[data-section="general"]');
-  const glyph = row.locator('.settings-category-icon svg');
-  const [r, g] = await Promise.all([row.boundingBox(), glyph.boundingBox()]);
-  expect(g.width).toBe(20);
-  expect(g.height).toBe(20);
-  expect(Math.abs(r.y + r.height / 2 - g.y - g.height / 2)).toBeLessThanOrEqual(1);
-  await expect(panel.locator('.settings-index-group-label')).toHaveCount(3);
-  await page.screenshot({ path: 'test-results/settings-web.png' });
+  const settings = page.locator('#settingsPage');
+  const nav = settings.getByRole('navigation', { name: 'Settings categories' });
+  const group = nav.getByRole('button', { name: 'Preferences', exact: true });
+  const display = nav.getByRole('button', { name: 'Display', exact: true });
+  await group.click();
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(display).toBeHidden();
+  await expect(settings.locator('#settingsTitle')).toHaveText('General');
+  await group.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await display.click();
+  await expect(settings.locator('#settingsTitle')).toHaveText('Display');
 });
 
 test('settings follows the shell breakpoint at 768 and 769 pixels', async ({ page }) => {
@@ -1522,7 +1509,6 @@ test('desktop settings selected category preserves the row geometry', async ({ p
   const display = nav.locator('[data-section="display"]');
   await expect(general).toBeVisible();
   const navWidth = await nav.evaluate((node) => node.getBoundingClientRect().width);
-  expect(navWidth).toBeCloseTo(239, 0);
   const radius = await display.evaluate((node) => getComputedStyle(node).borderRadius);
   await display.click();
   await expect(display).toHaveAttribute('aria-current', 'page');

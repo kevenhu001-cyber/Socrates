@@ -670,10 +670,6 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
   gap: var(--ui-space-sm);
 }
 
-.app-shell .settings-page .settings-pane {
-  max-width: var(--ui-page-reading-width);
-}
-
 /* ── Admin ──────────────────────────────────────────────────────────── */
 
 .app-shell .admin-console {

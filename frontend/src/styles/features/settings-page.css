@@ -1,8 +1,8 @@
 /*
  * settings-page.css — the settings surface.
  *
- * A quiet navigation rail and a single reading column on desktop. On phones,
- * the rail becomes an index. Group by purpose; reserve surface paint for controls.
+ * LobeHub-style settings: compact route bar, grouped rail, filled form sections,
+ * and a flat mobile directory, using Socrates tokens and controls.
  */
 
 /* ── Route ownership ─────────────────────────────────────────────────── */
@@ -44,19 +44,21 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
 /* ── Settings workspace ─────────────────────────────────────────────── */
 
-.settings-page.account-page-content {
-  --settings-rail-width: clamp(196px, 23%, 252px);
-  --settings-column-width: 44rem;
-  --settings-inset: clamp(24px, 4.4vw, 64px);
+.settings-page {
+  --settings-rail-width: clamp(208px, 21vw, 256px);
+  --settings-column-width: 64rem;
+  --settings-inset: var(--ui-space-lg);
+  --settings-bar-height: var(--ui-control-touch);
+  --settings-form-fill: color-mix(in srgb, var(--ui-bg-panel) 65%, var(--ui-bg-page));
   display: grid;
   grid-template-columns: var(--settings-rail-width) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
-  max-width: var(--ui-page-width);
   height: 100%;
   min-height: 0;
   margin-inline: auto;
   padding: 0;
+  color: var(--ui-text-primary);
 }
 
 .settings-page .settings-shell { display: contents; }
@@ -68,60 +70,44 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   margin-inline: auto;
 }
 
+
 .settings-page .settings-header {
   grid-column: 2;
   grid-row: 1;
-  padding: var(--ui-space-xxl) var(--settings-inset) 0;
+  padding-inline: var(--ui-space-sm);
+  border-block-end: 1px solid var(--ui-border-subtle);
   background: var(--ui-bg-page);
 }
 
 .settings-page .settings-header-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--ui-space-lg);
-  padding-block-end: var(--ui-space-lg);
-  border-block-end: 1px solid var(--ui-border-subtle);
+  grid-template-columns: var(--settings-bar-height) minmax(0, 1fr) var(--settings-bar-height);
+  align-items: center;
+  min-block-size: var(--settings-bar-height);
 }
 
 .settings-page .settings-heading {
-  grid-column: 1;
+  grid-column: 2;
   grid-row: 1;
   min-width: 0;
+  text-align: center;
 }
 
 .settings-page .settings-heading h1 {
+  overflow: hidden;
   margin: 0;
   color: var(--ui-text-primary);
-  font-size: var(--ui-text-page);
-  font-weight: var(--ui-font-weight-semibold);
-  line-height: 1.25;
-  letter-spacing: var(--ui-heading-tracking);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-medium);
+  line-height: var(--ui-text-ui-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-page #settingsTitle:focus { box-shadow: none; outline: none; }
 
-.settings-page .settings-heading-group,
-.settings-page .settings-heading-description,
-.settings-page .settings-phone-intro {
-  margin: 0;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-sm);
-  line-height: 1.55;
-}
-
-.settings-page .settings-heading-group {
-  margin-block-end: var(--ui-space-1-5);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-}
-
-.settings-page .settings-heading-description { margin-block-start: var(--ui-space-xs); }
-
 .settings-page .settings-header-button {
-  grid-column: 2;
-  grid-row: 1;
-  color: var(--ui-text-primary);
+  color: var(--ui-text-secondary);
 }
 
 .settings-page .settings-nav {
@@ -129,30 +115,33 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   grid-row: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: var(--ui-space-md);
+  gap: var(--ui-space-xs);
   min-height: 0;
-  padding: var(--ui-space-lg) var(--ui-space-md) var(--ui-space-md);
+  padding: 0 var(--ui-space-sm) var(--ui-space-md);
   overflow: hidden;
   border-inline-end: 1px solid var(--ui-border-subtle);
-  background: var(--ui-bg-panel);
+  background: var(--settings-form-fill);
 }
 
-.settings-page .settings-nav-heading {
+.settings-page .settings-rail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
   flex: none;
-  margin: 0;
-  padding-inline: var(--ui-space-sm);
+  min-height: var(--settings-bar-height);
+  padding-inline: var(--ui-space-xxs);
   color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-lg);
-  font-weight: var(--ui-font-weight-semibold);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-medium);
 }
 
 .settings-page .settings-search { flex: none; }
 
 .settings-page .settings-search .ui-page-search {
   --page-search-height: var(--ui-control-desktop);
-  --page-search-border: var(--ui-border-subtle);
-  --page-search-radius: var(--ui-radius-pill);
-  --page-search-bg: var(--ui-bg-page);
+  --page-search-border: transparent;
+  --page-search-radius: var(--ui-radius-control);
+  --page-search-bg: var(--ui-fill);
   --page-search-shadow: none;
 }
 
@@ -162,7 +151,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--ui-space-lg);
+  gap: var(--ui-space-sm);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -170,8 +159,9 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 }
 
 .settings-page .settings-nav-categories {
-  display: grid;
-  gap: var(--ui-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-sm);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -184,6 +174,8 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   flex-direction: column;
 }
 
+.settings-page .settings-index-group[hidden] { display: none; }
+
 .settings-page .settings-index-group-label {
   margin: 0 0 var(--ui-space-xs);
   padding-inline: var(--ui-space-sm);
@@ -192,10 +184,27 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   font-weight: var(--ui-font-weight-medium);
 }
 
+.settings-page .settings-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xs);
+  width: 100%;
+  min-height: var(--ui-control-sm);
+  margin: 0;
+  border: 0;
+  border-radius: var(--ui-radius-row);
+  background: transparent;
+  text-align: start;
+}
+
+.settings-page .settings-group-toggle:hover { background: var(--ui-fill); }
+
+.settings-page .settings-index-group .ui-group-row + .ui-group-row::before { display: none; }
+
 .settings-page .settings-nav-item {
   position: relative;
-  min-height: var(--ui-control-desktop);
-  padding: var(--ui-space-1-5) var(--ui-space-sm);
+  min-height: var(--ui-control-sm);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   gap: var(--ui-space-sm);
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-secondary);
@@ -280,21 +289,12 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 .settings-page .settings-pane {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--ui-space-xl) + var(--ui-space-sm));
+  gap: var(--ui-space-xxl);
   width: 100%;
   padding-block-end: var(--ui-space-xl);
 }
 
-/* Preference groups sit on one canvas. Only a section's opening rule and the
-   row dividers separate content; the inputs own their own surfaces. */
-.settings-page .settings-pane,
-.settings-page .settings-section {
-  --ui-group-padding: 0px;
-}
-
-.settings-page .settings-section {
-  min-inline-size: 0;
-}
+.settings-page .settings-section { min-inline-size: 0; }
 
 .settings-page .settings-section-head {
   display: flex;
@@ -315,7 +315,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 .settings-page .settings-section-title {
   margin: 0;
   color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-md);
+  font-size: var(--ui-font-size-lg);
   font-weight: var(--ui-font-weight-semibold);
   line-height: var(--ui-text-ui-line);
 }
@@ -334,6 +334,27 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
 .settings-page .settings-section-body {
   min-inline-size: 0;
+}
+
+.settings-page .settings-section[aria-labelledby] > .settings-section-body,
+.settings-page .provider-fields {
+  --ui-group-padding: var(--ui-space-md);
+  padding: 0 var(--ui-space-md);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-md);
+  background: var(--settings-form-fill);
+}
+
+.settings-page .settings-section-body > .ui-group-row {
+  padding-inline: 0;
+}
+
+.settings-page .settings-section-body > .ui-group-row + .ui-group-row::before {
+  inset-inline: 0;
+}
+
+.settings-page .settings-section-body > .provider-overview-actions {
+  padding-block: var(--ui-space-sm);
 }
 
 .settings-page .settings-danger-zone .settings-clear-api,
@@ -438,42 +459,22 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 /* ── Phone: one index or one detail with a single back target ────────── */
 
 @media (max-width: 768px) {
-  .settings-page.account-page-content {
+  .settings-page {
     --settings-inset: var(--ui-mobile-page-gutter);
     grid-template-columns: minmax(0, 1fr);
   }
 
   .settings-page .settings-header {
     grid-column: 1;
-    padding: env(safe-area-inset-top, 0px) var(--settings-inset) 0;
-    border-block-end: 1px solid var(--ui-border-subtle);
+    padding: env(safe-area-inset-top, 0px) var(--ui-space-xs) 0;
   }
 
-  .settings-page .settings-header-inner {
-    grid-template-columns: var(--ui-control-touch) minmax(0, 1fr) var(--ui-control-touch);
-    align-items: center;
-    gap: var(--ui-space-xs);
-    min-height: var(--ui-mobile-header);
-    padding: 0;
-    border: 0;
-  }
-
-  .settings-page .settings-heading {
-    grid-column: 2;
-    min-width: 0;
-    text-align: center;
-  }
-
-  .settings-page .settings-heading h1 {
-    overflow: hidden;
-    font-size: var(--ui-font-size-lg);
-    letter-spacing: normal;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .settings-page .settings-header-inner { min-height: var(--ui-mobile-header); }
 
   .settings-page .settings-header-button {
     grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
     width: var(--ui-control-touch);
     height: var(--ui-control-touch);
   }
@@ -500,46 +501,45 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
   .settings-page .settings-search .ui-page-search {
     --page-search-height: var(--ui-control-touch);
-    --page-search-bg: var(--ui-bg-field);
+    --page-search-bg: var(--settings-form-fill);
   }
 
-  .settings-page .settings-category-list,
+  .settings-page .settings-category-list {
+    padding-block-end: calc(var(--ui-space-xl) + env(safe-area-inset-bottom, 0px));
+  }
+
   .settings-page .settings-body {
-    padding: var(--ui-space-sm) var(--settings-inset)
+    padding: var(--ui-space-lg) var(--settings-inset)
       calc(var(--ui-space-xl) + env(safe-area-inset-bottom, 0px));
   }
 
-  .settings-page .settings-phone-intro {
-    margin: var(--ui-space-xs) 0 var(--ui-space-xl);
+  .settings-page .settings-nav-categories,
+  .settings-page .settings-category-list { gap: 0; }
+
+  .settings-page .settings-index-section + .settings-index-section,
+  .settings-page .settings-index-identity + .settings-nav-categories {
+    border-block-start: 1px solid var(--ui-border-subtle);
   }
 
-  .settings-page .settings-index-group {
-    overflow: hidden;
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-card);
-    background: var(--ui-bg-panel);
+  .settings-page .settings-index-section + .settings-index-section {
+    margin-block-start: var(--ui-space-xs);
   }
 
-  .settings-page .settings-index-group .settings-nav-item {
+  .settings-page .settings-index-group-label {
+    margin: 0;
+    padding: var(--ui-space-md) var(--settings-inset) var(--ui-space-xxs);
+  }
+
+  .settings-page :is(.settings-nav-item, .settings-index-identity) {
     min-height: var(--ui-control-touch);
-    padding: var(--ui-space-sm) var(--ui-space-md);
+    padding: var(--ui-space-sm) var(--settings-inset);
     gap: var(--ui-space-sm);
     border-radius: 0;
     color: var(--ui-text-primary);
-  }
-
-  .settings-page .settings-index-group .settings-nav-item + .settings-nav-item::before {
-    content: "";
-    position: absolute;
-    inset: 0 var(--ui-space-md) auto calc(var(--ui-space-md) + var(--ui-icon-nav) + var(--ui-space-sm));
-    height: 1px;
-    background: var(--ui-border-subtle);
-    pointer-events: none;
-  }
-
-  .settings-page .settings-nav-item .ui-group-row-title {
     font-size: var(--ui-font-size-md);
   }
+
+  .settings-page .settings-nav-item .ui-group-row-title { font-size: inherit; }
 
   .settings-page .settings-nav-item .ui-group-row-description {
     font-size: var(--ui-font-size-xs);
@@ -548,19 +548,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   .settings-page .settings-category-chevron {
     display: block;
     flex: none;
-    color: var(--ui-text-secondary);
-  }
-
-  .settings-page .settings-index-overview {
-    overflow: hidden;
-    border: 1px solid var(--ui-border-subtle);
-    border-radius: var(--ui-radius-card);
-    background: var(--ui-bg-panel);
-  }
-
-  .settings-page .settings-index-overview > .ui-group-row {
-    min-height: var(--ui-control-touch);
-    padding: var(--ui-space-sm) var(--ui-space-md);
+    color: var(--ui-text-tertiary);
   }
 
   .settings-page .settings-index-identity {
@@ -569,9 +557,9 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
   .settings-page .settings-index-identity .ui-group-row-leading,
   .settings-page .settings-identity-avatar {
-    inline-size: var(--ui-control-desktop);
-    block-size: var(--ui-control-desktop);
-    flex-basis: var(--ui-control-desktop);
+    inline-size: var(--ui-control-sm);
+    block-size: var(--ui-control-sm);
+    flex-basis: var(--ui-control-sm);
   }
 
   .settings-page .settings-index-identity .ui-group-row-title {
@@ -587,9 +575,6 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   .settings-page .settings-color-mode [role='radio'] {
     min-block-size: var(--ui-control-touch);
   }
-
-  .settings-page .settings-section-body > .ui-group-row,
-  .settings-page .settings-pane > .ui-group-row { padding-inline: 0; }
 
   .settings-page .settings-pane { gap: var(--ui-space-xl); }
 
@@ -852,6 +837,8 @@ html[data-show-grid='true'] .settings-reading-preview {
   overflow-wrap: anywhere;
 }
 
+.settings-account-facts { padding-block-end: var(--ui-space-md); }
+
 .settings-account-facts code {
   font-size: var(--ui-font-size-xs);
 }
@@ -859,7 +846,7 @@ html[data-show-grid='true'] .settings-reading-preview {
 .settings-permission-detail {
   display: grid;
   gap: var(--ui-space-xs);
-  padding-block-start: var(--ui-space-md);
+  padding-block: var(--ui-space-md);
 }
 
 .settings-permission-detail strong {
@@ -880,7 +867,7 @@ html[data-show-grid='true'] .settings-reading-preview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: var(--ui-space-lg);
-  padding-block-start: var(--ui-space-md);
+  padding-block: var(--ui-space-md);
 }
 
 .settings-memory-manager .ui-dialog-body {
@@ -1093,9 +1080,8 @@ html[data-show-grid='true'] .settings-reading-preview {
 }
 
 .settings-page .provider-fields {
-  max-inline-size: 34rem;
   min-inline-size: 0;
-  padding: 0;
+  padding: var(--ui-space-md);
 }
 
 .settings-page .provider-fields .ui-input-frame {
