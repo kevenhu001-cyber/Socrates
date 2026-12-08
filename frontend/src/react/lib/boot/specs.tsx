@@ -238,9 +238,6 @@ export function mountRegistryList(): MountSpec[] {
     content('homeHero', 'home-hero', () =>
       import('../../home/HomeStartComponents').then((m) => m.HomeHeroRoot),
     ),
-    content('homeSuggestions', 'home-suggestions', () =>
-      whenIdle().then(() => import('../../home/HomeSuggestions').then((m) => m.HomeSuggestionsRoot)),
-    ),
     content('learningModeBar', 'learning-mode-bar', () =>
       whenIdle().then(() =>
         import('../../tutor/LearningModeBar').then((m) => m.SessionLearningModes),

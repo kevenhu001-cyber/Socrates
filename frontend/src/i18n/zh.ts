@@ -497,14 +497,6 @@ export const zh = {
        left holding the English strings when the landing was redesigned, so
        the zh locale rendered a half-English sidebar. */
   'home.mobilePrompt': '今天想聊点什么？',
-  'home.suggest.label': '从这里开始',
-  'home.suggest.explain': '解释一个概念',
-  'home.suggest.explainPrompt': '用一个我一直没弄懂的概念，用浅显的话讲清楚，并举一个例子。',
-  'home.suggest.practice': '出几道练习题',
-  'home.suggest.practicePrompt': '给我三道我正在学的知识点的练习题，做完后一步一步帮我核对。',
-  'home.suggest.check': '检查我的推导',
-  'home.suggest.checkPrompt':
-    '这是我的推导，请找出第一个出错的步骤并说明原因，先不要直接给我答案。',
   'greeting.chat': '随时可以开始。',
   'greeting.tutor': '我们从哪里开始？',
   /* Rotating landing greeting — renderGreeting picks one entry per open. */
