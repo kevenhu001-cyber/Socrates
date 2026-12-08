@@ -201,6 +201,13 @@ export function SettingsNavigation({
         label={label('搜索设置', 'Search settings')}
         query={query}
         onQuery={onQueryChange}
+        clear={{
+          label: label('清除搜索', 'Clear search'),
+          onClick: () => {
+            onQueryChange('');
+            document.getElementById('settingsSearchInput')?.focus();
+          },
+        }}
       />
     </div>
   );

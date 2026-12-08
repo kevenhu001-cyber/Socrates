@@ -89,6 +89,7 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
           className="settings-choice settings-choice--segmented"
           control={
             <QuietSegmented
+              pill={false}
               ariaLabel={sizeLabel}
               value={String(display.font)}
               onChange={(val) => settingsPreferenceActions.setFont(Number(val))}
@@ -101,6 +102,7 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
           className="settings-choice settings-choice--segmented"
           control={
             <QuietSegmented
+              pill={false}
               ariaLabel={widthLabel}
               value={String(display.width)}
               onChange={(val) => settingsPreferenceActions.setWidth(Number(val))}

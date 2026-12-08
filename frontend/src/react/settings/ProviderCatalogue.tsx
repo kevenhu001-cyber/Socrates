@@ -80,7 +80,7 @@ export function ProviderCatalogue({
           },
         }}
       />
-      <div>
+      <div className="settings-provider-results" hidden={!matches.length}>
         {matches.map((preset) => (
           <GroupRow
             key={preset.id}

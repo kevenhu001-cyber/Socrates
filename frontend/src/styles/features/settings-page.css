@@ -137,10 +137,10 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
 .settings-page .settings-search { flex: none; }
 
-.settings-page .settings-search .ui-page-search {
+.settings-page :is(.settings-search, .settings-provider-catalogue) .ui-page-search {
   --page-search-height: var(--ui-control-desktop);
   --page-search-border: transparent;
-  --page-search-radius: var(--ui-radius-control);
+  --page-search-radius: var(--ui-radius-row);
   --page-search-bg: var(--ui-fill);
   --page-search-shadow: none;
 }
@@ -394,25 +394,101 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   width: 100%;
 }
 
-/* A preference row keeps the 44px tap target while the switch itself stays on
-   the shared 36x20 token: at 44x26 a single minor preference was the heaviest
-   shape on the page. */
+/* Lobe controls share the small/regular corner ladder. The SDK still
+   owns component semantics, focus management and disabled behavior. */
+:is(.settings-page, .settings-memory-manager) [data-slot='button']:not([data-ui-variant='surface']) {
+  --button-radius: var(--ui-radius-xs);
+  --transition-duration-basic: var(--ui-duration-fast);
+}
+
+:is(.settings-page, .settings-memory-manager) .ui-input-frame {
+  --input-radius: var(--ui-radius-row);
+  --input-outline-border-color: var(--ui-border-default);
+  --input-outline-border-color-hover: var(--ui-border-strong);
+  --transition-duration-basic: var(--ui-duration-fast);
+}
+
+:is(.settings-page, .settings-memory-manager) .ui-input-frame[data-variant='outline'] {
+  background-color: var(--ui-bg-page);
+}
+
+.settings-page .settings-select-control {
+  --select-control-radius: var(--ui-radius-row);
+  --transition-duration-basic: var(--ui-duration-fast);
+  min-inline-size: min(9rem, 100%);
+  max-inline-size: 100%;
+  background-color: var(--ui-bg-page);
+}
+
+.settings-page .settings-select-control[aria-expanded='true'] {
+  background-color: var(--ui-bg-hover);
+}
+
+.settings-page .settings-select-control svg {
+  transition: rotate var(--ui-duration-fast) var(--ui-ease-out);
+}
+
+.settings-page .settings-select-control[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+/* SDK Select portals its list, so scope by the option class passed via its API. */
+[role='dialog']:has(.settings-select-option) {
+  --menu-radius: var(--ui-radius-md);
+  --menu-gutter: var(--ui-space-xxs);
+  --menu-item-background-color: var(--ui-bg-hover);
+  --menu-item-padding: var(--ui-space-xs) var(--ui-space-sm);
+}
+
+/* The focused list is a keyboard proxy: the highlighted option shows focus. */
+[role='dialog'] [tabindex='0']:has(.settings-select-option[data-highlight]):focus {
+  --ui-focus-shadow: none;
+}
+
+.settings-select-option {
+  display: grid;
+  align-items: center;
+  min-block-size: var(--ui-control-sm);
+}
+
+.settings-select-option[data-selected] {
+  color: var(--ui-text-primary);
+}
+
+.settings-page .ui-quiet-segmented {
+  --segmented-control-radius: var(--ui-radius-md);
+  --segmented-control-gutter: var(--ui-space-xxs);
+  --segmented-control-gap: var(--ui-space-xxs);
+  --segmented-control-background: color-mix(in srgb, var(--ui-bg-page) 92%, var(--ui-text-primary));
+  --segmented-control-thumb-background: var(--ui-bg-elevated);
+  --segmented-control-thumb-shadow: var(--ui-shadow-control);
+  --segmented-control-option-highlight-background-color: var(--ui-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--ui-border-subtle);
+}
+
 .settings-page .settings-choice--switch {
   min-height: var(--ui-control-touch);
 }
 
 .settings-page [role='switch'] {
   --switch-track-width: var(--ui-switch-width);
-  --switch-track-height: calc(var(--ui-switch-thumb) + 2 * var(--ui-switch-inset));
+  --switch-track-height: calc(var(--switch-thumb-size) + 2 * var(--ui-switch-inset));
   --switch-thumb-offset: var(--ui-switch-inset);
-  --switch-thumb-size: var(--ui-switch-thumb);
+  --switch-thumb-size: var(--ui-icon-action);
+  --switch-track-color: var(--ui-text-tertiary);
+  --switch-track-color-hover: var(--ui-text-secondary);
+  --switch-track-color-checked: var(--ui-accent-action);
+  --switch-thumb-color: var(--control-checked-foreground, var(--ui-bg-raised));
+  --switch-thumb-shadow: var(--ui-shadow-control);
+  transition-duration: var(--ui-duration-spatial);
 }
 
-/* A rendered preference is a field, not a filter chip: the SDK ships the
-   trigger as a pill, which reads as a different control family from the
-   inputs and buttons sharing the same card. */
-.settings-page [data-slot='select-trigger'] {
-  border-radius: var(--ui-select-radius);
+.settings-page [role='switch'][aria-checked='true']:hover:not([data-disabled]) {
+  background-color: color-mix(in srgb, var(--ui-accent-action) 86%, var(--ui-text-primary));
+}
+
+.settings-page [role='switch'] > span {
+  transition-duration: var(--ui-duration-spatial);
 }
 
 .settings-page .settings-image-model-row .ui-group-row-control {
@@ -499,7 +575,7 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
     padding: var(--ui-space-sm) var(--settings-inset);
   }
 
-  .settings-page .settings-search .ui-page-search {
+  .settings-page :is(.settings-search, .settings-provider-catalogue) .ui-page-search {
     --page-search-height: var(--ui-control-touch);
     --page-search-bg: var(--settings-form-fill);
   }
@@ -570,6 +646,12 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
 
   .settings-page :is(.settings-color-mode, .settings-choice--segmented) .ui-quiet-segmented {
     --segmented-control-size: calc(var(--ui-control-touch) + 2 * var(--segmented-control-gutter));
+  }
+
+  .settings-page .settings-select-control,
+  .settings-select-option,
+  .settings-page .settings-section-body [data-slot='button'] {
+    min-block-size: var(--ui-control-touch);
   }
 
   .settings-page .settings-color-mode [role='radio'] {
@@ -666,15 +748,6 @@ html[data-main-view='settingsPage'] .app-shell .settings-host.main-page {
   .settings-page .settings-save-retry {
     min-block-size: var(--ui-control-touch);
   }
-}
-
-/* All preference switches use the same checked track. */
-.settings-page .settings-choice--switch [role='switch'] {
-  background-color: var(--switch-track-color, var(--ui-bg-control));
-}
-
-.settings-page .settings-choice--switch [role='switch'][aria-checked='true'] {
-  background-color: var(--switch-track-color-checked, var(--ui-accent-strong));
 }
 
 /* A phone subpage slides in once; the pane itself does not replay it. */
@@ -870,9 +943,28 @@ html[data-show-grid='true'] .settings-reading-preview {
   padding-block: var(--ui-space-md);
 }
 
+.settings-memory-manager.ui-dialog-frame {
+  border-radius: var(--ui-radius-md);
+}
+
+.settings-memory-overlay.ui-dialog-overlay {
+  align-items: center;
+}
+
+.settings-memory-manager .ui-dialog-header {
+  padding: var(--ui-space-sm) var(--ui-space-lg);
+  border-block-end: 0;
+}
+
 .settings-memory-manager .ui-dialog-body {
   display: grid;
   gap: var(--ui-space-md);
+  padding: var(--ui-space-sm) var(--ui-space-lg) var(--ui-space-lg);
+}
+
+.settings-memory-manager .ui-dialog-footer {
+  padding: var(--ui-space-sm) var(--ui-space-lg);
+  background: var(--ui-fill);
 }
 
 .settings-memory-create {
@@ -1058,6 +1150,19 @@ html[data-show-grid='true'] .settings-reading-preview {
   max-inline-size: none;
 }
 
+.settings-provider-results {
+  padding: var(--ui-space-xxs);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-md);
+  background: var(--settings-form-fill);
+}
+
+.settings-provider-results .ui-group-row {
+  border-radius: var(--ui-radius-row);
+}
+
+.settings-provider-results .ui-group-row + .ui-group-row::before { display: none; }
+
 .settings-page .provider-row {
   display: grid;
   gap: var(--ui-space-lg);
@@ -1086,7 +1191,6 @@ html[data-show-grid='true'] .settings-reading-preview {
 
 .settings-page .provider-fields .ui-input-frame {
   min-block-size: var(--ui-control-desktop);
-  border-radius: var(--ui-radius-control);
 }
 
 .settings-page .provider-advanced {
@@ -1145,5 +1249,13 @@ html[data-show-grid='true'] .settings-reading-preview {
       .settings-model-hero button
     ) {
     min-block-size: var(--ui-control-touch);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-page .settings-select-control svg,
+  .settings-page [role='switch'],
+  .settings-page [role='switch'] > span {
+    transition: none;
   }
 }

@@ -122,6 +122,7 @@ export function PersonalizationMemorySection({
         description={label('这些记忆可供助手在之后的对话中参考。', 'The assistant can refer to these memories in future chats.')}
         finalFocus={trigger}
         className="settings-memory-manager"
+        overlayClassName="settings-memory-overlay"
         keepMounted
         footer={memories.length > 0 ? (
           <Button variant="destructive" onClick={() => void clearMemories()}>{label('清空全部', 'Clear all')}</Button>

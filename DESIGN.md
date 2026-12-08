@@ -225,3 +225,5 @@ Socrates 的主界面是提问与阅读的工作区，不是展示功能的落�
 桌面采用 [LobeHub 设置工作区](https://github.com/lobehub/lobehub/tree/main/src/features/WorkspaceSetting) 的紧凑页头、可收起的分组导航和宽内容栏。手机采用逐项进入的平铺目录：图标、名称和箭头，组与组之间才加分隔。搜索固定在顶部，返回可恢复搜索和焦点。
 
 详情使用 [Lobe UI 的填充表单](https://ui.lobehub.com/components/form) 作为视觉参照：一组设置共用一个容器，标签与控件对齐，不给每行单独套卡。继续使用 Socrates 的主题令牌、表单组件和保存规则；不引入第二套组件，也不拷贝 LobeHub 应用源码或品牌标志。
+
+控件沿用 [Lobe UI 的圆角分级](https://ui.lobehub.com/design-tokens)：小按钮 6px，输入和选择器 8px，分组容器和浮层 12px。只有开关滑块保留胶囊；分段选择用方圆底板与选中块。弹出的选项菜单保留与触发器对齐的右边缘；错误、禁用与键盘焦点沿用 Socrates 的语义令牌，窄屏点击目标仍保持 44px。

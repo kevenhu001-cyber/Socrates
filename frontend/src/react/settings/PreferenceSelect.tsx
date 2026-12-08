@@ -17,7 +17,7 @@ export function PreferenceSelect({
   label: string;
   description?: string;
   value: string;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; description?: string }>;
   onValueChange: (value: string) => void;
 }>) {
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -67,13 +67,17 @@ export function PreferenceSelect({
           }}
           variant="outline"
           size="md"
+          pill={false}
+          optionClassName="settings-select-option"
+          listMinWidth={options.some((option) => option.description) ? 240 : 144}
+          listMaxWidth={288}
           block={false}
           align="end"
           /* The reference draws a rendered preference as its current value
              followed by one downward chevron; the SDK's default is a stacked
              up/down pair, which reads as a spin control. */
           dropdownIconType="chevronDown"
-          triggerClassName="min-w-36"
+          triggerClassName="settings-select-control"
         />
       }
     />

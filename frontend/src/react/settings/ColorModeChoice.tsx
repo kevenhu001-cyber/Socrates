@@ -1,7 +1,7 @@
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import type { SettingsLabel } from './settings.types';
 
-/** Use the same choices in General and in the phone's settings index. */
+/** Theme choices share the settings segmented control. */
 export function ColorModeChoice({ value, onChange, label }: {
   value: string;
   onChange: (value: string) => void;
@@ -9,6 +9,7 @@ export function ColorModeChoice({ value, onChange, label }: {
 }) {
   return (
     <QuietSegmented
+      pill={false}
       ariaLabel={label('颜色模式', 'Color mode')}
       value={value}
       onChange={onChange}
