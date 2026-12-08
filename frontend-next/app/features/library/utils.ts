@@ -1,0 +1,184 @@
+import {
+  Code2,
+  File,
+  FileArchive,
+  FileAudio,
+  FileCode,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileVideo,
+  Shapes,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+import type { LibraryEntry, Translate } from './types';
+
+export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'unsupported';
+
+const TEXT_EXTENSIONS = new Set([
+  'txt',
+  'md',
+  'markdown',
+  'csv',
+  'tsv',
+  'json',
+  'js',
+  'mjs',
+  'cjs',
+  'ts',
+  'tsx',
+  'jsx',
+  'py',
+  'rb',
+  'go',
+  'rs',
+  'java',
+  'c',
+  'h',
+  'cpp',
+  'css',
+  'scss',
+  'html',
+  'htm',
+  'xml',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'log',
+  'rtf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'odt',
+  'ods',
+  'odp',
+  'epub',
+]);
+
+const ARCHIVE_EXTENSIONS = new Set(['zip', '7z', 'rar', 'tar', 'gz', 'bz2']);
+const SPREADSHEET_EXTENSIONS = new Set(['csv', 'tsv', 'xls', 'xlsx', 'ods']);
+const CODE_EXTENSIONS = new Set([
+  'json',
+  'js',
+  'mjs',
+  'cjs',
+  'ts',
+  'tsx',
+  'jsx',
+  'py',
+  'rb',
+  'go',
+  'rs',
+  'java',
+  'c',
+  'h',
+  'cpp',
+  'css',
+  'scss',
+  'html',
+  'htm',
+  'xml',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+]);
+
+export function fileExtension(name: string): string {
+  const index = name.lastIndexOf('.');
+  return index > 0 ? name.slice(index + 1).toLowerCase() : '';
+}
+
+export function rawFileUrl(id: string): string {
+  return `/api/v2/files/${encodeURIComponent(id)}/raw`;
+}
+
+export function inlineFileUrl(id: string): string {
+  return `${rawFileUrl(id)}?inline=1`;
+}
+
+export function formatBytes(size: number | undefined): string {
+  if (!size || size <= 0) return '—';
+  if (size < 1024) return `${size} B`;
+  const kilobytes = size / 1024;
+  if (kilobytes < 1024) {
+    return `${kilobytes < 10 ? kilobytes.toFixed(1) : Math.round(kilobytes)} KB`;
+  }
+  const megabytes = kilobytes / 1024;
+  if (megabytes < 1024) {
+    return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} MB`;
+  }
+  const gigabytes = megabytes / 1024;
+  return `${gigabytes < 10 ? gigabytes.toFixed(1) : Math.round(gigabytes)} GB`;
+}
+
+export function formatLibraryDate(value: string | undefined, t: Translate): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(t({ en: 'en-US', zh: 'zh-CN' }), {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(date);
+}
+
+export function getPreviewKind(entry: LibraryEntry): PreviewKind {
+  if (entry.source === 'artifact') return 'text';
+  const mime = (entry.mimeType ?? '').toLowerCase();
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime === 'application/pdf') return 'pdf';
+  const extension = fileExtension(entry.name);
+  if (extension === 'pdf') return 'pdf';
+  if (TEXT_EXTENSIONS.has(extension)) return 'text';
+  if (
+    entry.kind === 'text' ||
+    entry.kind === 'code' ||
+    entry.kind === 'csv' ||
+    entry.kind === 'chart'
+  ) {
+    return 'text';
+  }
+  return 'unsupported';
+}
+
+export function isImageEntry(entry: LibraryEntry): boolean {
+  return getPreviewKind(entry) === 'image';
+}
+
+export function libraryEntryIcon(entry: LibraryEntry): LucideIcon {
+  if (entry.source === 'artifact') {
+    if (entry.kind === 'svg') return Shapes;
+    if (entry.kind === 'mermaid') return Workflow;
+    if (entry.kind === 'html' || entry.kind === 'react') return Code2;
+    if (entry.kind === 'code') return FileCode;
+    return FileText;
+  }
+  const extension = fileExtension(entry.name);
+  if (entry.kind === 'image') return FileImage;
+  if (entry.kind === 'video') return FileVideo;
+  if (entry.kind === 'audio') return FileAudio;
+  if (entry.kind === 'pdf' || extension === 'pdf') return FileText;
+  if (entry.kind === 'csv' || SPREADSHEET_EXTENSIONS.has(extension)) return FileSpreadsheet;
+  if (entry.kind === 'code' || CODE_EXTENSIONS.has(extension)) return FileCode;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return FileArchive;
+  if (entry.kind === 'text' || entry.kind === 'chart') return FileText;
+  return File;
+}
+
+export function entryTypeLabel(entry: LibraryEntry, t: Translate): string {
+  if (entry.source === 'artifact') {
+    const kind = entry.kind || 'artifact';
+    return t({ en: `Artifact · ${kind}`, zh: `产物 · ${kind}` });
+  }
+  const extension = fileExtension(entry.name);
+  if (extension) return extension.toUpperCase();
+  return entry.kind || t({ en: 'File', zh: '文件' });
+}

@@ -1,0 +1,378 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createChatStream,
+  interruptChatTurn,
+  streamChat,
+  type ChatFetch,
+  type ChatStreamRequest,
+} from './transport.ts';
+
+const BASE_REQUEST: ChatStreamRequest = {
+  messages: [{ role: 'user', content: 'Explain derivatives.' }],
+  temperature: 0.7,
+  max_tokens: 2048,
+  mode: 'chat',
+  response_speed: 'standard',
+  providerId: '00000000-0000-4000-8000-000000000010',
+  sessionId: '00000000-0000-4000-8000-000000000001',
+  projectId: '00000000-0000-4000-8000-000000000002',
+  ragSessionId: '00000000-0000-4000-8000-000000000001',
+  assistantId: '00000000-0000-4000-8000-000000000003',
+  reasoning_effort: 'medium',
+  extra_body: { reasoning_split: true },
+  learningMode: 'think',
+  learningFocus: 'derivatives',
+  clientTimeZone: 'Asia/Shanghai',
+};
+
+function sseData(value: unknown): string {
+  return `data: ${JSON.stringify(value)}\n\n`;
+}
+
+function sseEvent(name: string, value: unknown): string {
+  return `event: ${name}\ndata: ${JSON.stringify(value)}\n\n`;
+}
+
+function sseResponse(chunks: string[], init: ResponseInit = {}): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return new Response(body, {
+    ...init,
+    status: init.status ?? 200,
+    headers: { 'content-type': 'text/event-stream; charset=utf-8', ...init.headers },
+  });
+}
+
+function jsonResponse(value: unknown, status = 200): Response {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function readBody(init: RequestInit | undefined): Record<string, unknown> {
+  return JSON.parse(String(init?.body)) as Record<string, unknown>;
+}
+
+describe('chat transport', () => {
+  it('preserves the server wire body and routes split SSE frames', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const onToolUse = vi.fn();
+    const onToolResult = vi.fn();
+    const onReasoning = vi.fn();
+    const onTurnSummary = vi.fn();
+
+    const fetchMock: ChatFetch = async (url, init) => {
+      calls.push({ url, init });
+      return sseResponse([
+        ': open\n\n',
+        'event: turn_bound\ndata: {"turnId":"turn-1"}\n\n',
+        sseEvent('tool_use', [{ id: 'call-1', name: 'web_search', input: { query: 'x' } }]),
+        'data: {"choices":[{"delta":{"reasoning_content":"let me think "}}]}\n\n',
+        // Deliberately split one JSON data frame across two reads.
+        'data: {"choices":[{"delta":{"content":"Hel',
+        'lo"}}]}\n\n',
+        sseEvent('tool_result', {
+          id: 'call-1',
+          name: 'web_search',
+          ok: true,
+          status: 'completed',
+          output: 'ok',
+        }),
+        sseEvent('turn_summary', { summary: 'A short answer' }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      clientTurnId: 'client-turn-1',
+      maxRetries: 0,
+      onToolUse,
+      onToolResult,
+      onReasoning,
+      onTurnSummary,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(result.text).toBe('Hello');
+    expect(result.reasoning).toBe('let me think ');
+    expect(result.turnId).toBe('turn-1');
+    expect(result.summary).toBe('A short answer');
+    expect(result.hasToolOutput).toBe(true);
+    expect(result.toolCalls).toEqual([
+      {
+        id: 'call-1',
+        name: 'web_search',
+        input: { query: 'x' },
+        ok: true,
+        status: 'completed',
+        output: 'ok',
+      },
+    ]);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('/api/v2/chat/stream');
+    expect(calls[0]!.init?.method).toBe('POST');
+    expect(calls[0]!.init?.credentials).toBe('include');
+    expect(calls[0]!.init?.headers).toMatchObject({ 'Content-Type': 'application/json' });
+    expect(readBody(calls[0]!.init)).toEqual({
+      ...BASE_REQUEST,
+      clientTurn: { id: 'client-turn-1' },
+    });
+
+    expect(onToolUse).toHaveBeenCalledWith([
+      { id: 'call-1', name: 'web_search', input: { query: 'x' } },
+    ]);
+    expect(onToolResult).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'call-1', ok: true, output: 'ok' }),
+    );
+    expect(onReasoning).toHaveBeenCalledWith('let me think ', 'let me think ');
+    expect(onTurnSummary).toHaveBeenCalledWith({ summary: 'A short answer' });
+  });
+
+  it('fills the legacy wire defaults when the caller omits preferences', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock: ChatFetch = async (url, init) => {
+      calls.push({ url, init });
+      return sseResponse([
+        sseData({ choices: [{ delta: { content: 'ok' } }] }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    await streamChat(
+      { messages: [{ role: 'user', content: 'hi' }] },
+      { fetch: fetchMock, clientTurnId: 'defaults-turn', maxRetries: 0 },
+    );
+
+    const body = readBody(calls[0]!.init);
+    expect(body.temperature).toBe(0.7);
+    expect(body.mode).toBe('chat');
+    expect(body.response_speed).toBe('standard');
+    expect(body.clientTurn).toEqual({ id: 'defaults-turn' });
+  });
+
+  it('does not retry a terminal structured SSE error', async () => {
+    const calls: string[] = [];
+    const onError = vi.fn();
+    const fetchMock: ChatFetch = async (url) => {
+      calls.push(url);
+      return sseResponse([
+        sseEvent('error', {
+          status: 400,
+          code: 'CONTENT_POLICY',
+          retryable: false,
+          message: 'blocked by policy',
+        }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      maxRetries: 1,
+      sleep: async () => {},
+      onError,
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(result.status).toBe('failed');
+    expect(result.error?.status).toBe(400);
+    expect(result.error?.code).toBe('CONTENT_POLICY');
+    expect(onError).toHaveBeenCalledWith(
+      'blocked by policy',
+      expect.objectContaining({ status: 400, code: 'CONTENT_POLICY', retryable: false }),
+    );
+  });
+
+  it('retries a transient pre-output transport failure and mints a new client turn', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const onRetry = vi.fn();
+    const sleep = vi.fn(async () => {});
+    let calls = 0;
+
+    const fetchMock: ChatFetch = async (_url, init) => {
+      calls += 1;
+      bodies.push(readBody(init));
+      if (calls === 1) throw new TypeError('socket closed');
+      return sseResponse([
+        sseData({ choices: [{ delta: { content: 'recovered' } }] }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      clientTurnId: 'client-turn-retry',
+      maxRetries: 1,
+      retryDelayMs: 7,
+      sleep,
+      onRetry,
+    });
+
+    expect(calls).toBe(2);
+    expect(sleep).toHaveBeenCalledWith(7, expect.anything());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onRetry.mock.calls[0]![0]).toMatchObject({
+      attempt: 1,
+      maxAttempts: 2,
+      delayMs: 7,
+    });
+    expect(result.status).toBe('completed');
+    expect(result.text).toBe('recovered');
+
+    expect((bodies[0]!.clientTurn as { id: string }).id).toBe('client-turn-retry');
+    expect((bodies[1]!.clientTurn as { id: string }).id).not.toBe('client-turn-retry');
+  });
+
+  it('returns a cancelled partial result without issuing a request after abort', async () => {
+    const controller = new AbortController();
+    controller.abort('user-stop');
+    const calls: string[] = [];
+    const fetchMock: ChatFetch = async (url) => {
+      calls.push(url);
+      return sseResponse([]);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      signal: controller.signal,
+      maxRetries: 1,
+      sleep: async () => {},
+    });
+
+    expect(calls).toHaveLength(0);
+    expect(result.status).toBe('cancelled');
+    expect(result.error).toBeNull();
+  });
+
+  it('re-attaches to a dropped stream through the durable turn log', async () => {
+    const calls: string[] = [];
+    const fetchMock: ChatFetch = async (url) => {
+      calls.push(url);
+
+      if (url === '/api/v2/chat/stream') {
+        return sseResponse([
+          sseEvent('turn_bound', { turnId: 'turn-1' }),
+          sseData({ choices: [{ delta: { content: 'Hel' } }] }),
+          // Socket closes without [DONE].
+        ]);
+      }
+      if (url === '/api/v2/chat-turns/turn-1') {
+        return jsonResponse({
+          turn: {
+            id: 'turn-1',
+            status: 'running',
+            fullText: 'Hel',
+            fullReasoning: 'why',
+            toolCalls: [],
+          },
+          events: [{ turnId: 'turn-1', sequence: 1, event: 'content', data: { delta: 'Hel' } }],
+        });
+      }
+      if (url.startsWith('/api/v2/chat-turns/turn-1/events?after=')) {
+        return sseResponse([
+          sseEvent('turn_event', {
+            turnId: 'turn-1',
+            sequence: 2,
+            event: 'content',
+            data: { delta: 'lo' },
+          }),
+          sseEvent('turn_event', {
+            turnId: 'turn-1',
+            sequence: 3,
+            event: 'turn_done',
+            data: {},
+          }),
+        ]);
+      }
+      throw new Error(`unexpected request: ${url}`);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      maxRetries: 0,
+      maxResumePolls: 2,
+      sleep: async () => {},
+    });
+
+    expect(result.status).toBe('completed');
+    expect(result.text).toBe('Hello');
+    expect(result.reasoning).toBe('why');
+    expect(result.turnId).toBe('turn-1');
+    expect(result.lastSequence).toBe(3);
+    expect(calls).toEqual([
+      '/api/v2/chat/stream',
+      '/api/v2/chat-turns/turn-1',
+      '/api/v2/chat-turns/turn-1/events?after=1',
+    ]);
+  });
+
+  it('stops locally and interrupts the bound server turn', async () => {
+    const calls: string[] = [];
+    const fetchMock: ChatFetch = async (url, init) => {
+      calls.push(url);
+
+      if (url === '/api/v2/chat/stream') {
+        const encoder = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(sseEvent('turn_bound', { turnId: 'turn-9' })));
+            init?.signal?.addEventListener(
+              'abort',
+              () => controller.error(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          },
+        });
+        return new Response(body, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
+
+      if (url === '/api/v2/chat-turns/turn-9/interrupt') {
+        return jsonResponse({ turn: { id: 'turn-9' }, idempotent: false });
+      }
+      throw new Error(`unexpected request: ${url}`);
+    };
+
+    let boundTurnId = '';
+    const controller = createChatStream(BASE_REQUEST, {
+      fetch: fetchMock,
+      maxRetries: 0,
+      onTurnBound: (turnId) => {
+        boundTurnId = turnId;
+        controller.stop();
+      },
+    });
+
+    const result = await controller.result;
+    expect(boundTurnId).toBe('turn-9');
+    expect(result.status).toBe('cancelled');
+    expect(calls).toContain('/api/v2/chat-turns/turn-9/interrupt');
+  });
+
+  it('interrupts a turn through the durable-turn endpoint', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock: ChatFetch = async (url, init) => {
+      calls.push({ url, init });
+      return jsonResponse({ turn: { id: 'turn-1' }, idempotent: false });
+    };
+
+    await interruptChatTurn('turn-1', { fetch: fetchMock });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe('/api/v2/chat-turns/turn-1/interrupt');
+    expect(calls[0]!.init?.method).toBe('POST');
+    expect(calls[0]!.init?.body).toBe('{}');
+    expect(calls[0]!.init?.headers).toMatchObject({ 'Content-Type': 'application/json' });
+  });
+});
