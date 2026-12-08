@@ -3,11 +3,11 @@ import { cn } from 'cn';
 import { GroupCard, GroupLabel } from '../ui/page/GroupCard';
 
 /**
- * SettingsSection — one labelled group inside a settings pane.
+ * SettingsSection — one setting per card, LobeHub's SettingCard grammar.
  *
- * The label sits above the card and the explanation below it, matching the
- * grouped-inset reference. The card owns the surface; rows own their own
- * hairlines and controls.
+ * A single outlined card: the title and its description form the card's
+ * header block, the rows below are the body. The label sits inside the
+ * card, so the card reads as one self-contained setting.
  */
 export function SettingsSection({
   title,
@@ -33,22 +33,26 @@ export function SettingsSection({
       className={cn('settings-section', danger && 'settings-danger-zone', className)}
       data-settings-section=""
     >
-      {title || actions ? (
-        <div className={cn('settings-section-head', actions && 'settings-section-head--actions')}>
-          {title ? (
-            <GroupLabel danger={danger} className="settings-section-heading">
-              {title}
-            </GroupLabel>
-          ) : null}
-          {actions ? <div className="settings-section-actions">{actions}</div> : null}
-        </div>
-      ) : null}
-      {description ? (
-        <p id={descriptionId} className="ui-group-hint settings-section-description">
-          {description}
-        </p>
-      ) : null}
-      <GroupCard className="settings-section-body">{children}</GroupCard>
+      <GroupCard className="settings-section-body">
+        {title || description || actions ? (
+          <div className={cn('settings-section-head', actions && 'settings-section-head--actions')}>
+            <div className="settings-section-heading">
+              {title ? (
+                <GroupLabel danger={danger} className="settings-section-heading-label">
+                  {title}
+                </GroupLabel>
+              ) : null}
+              {description ? (
+                <p id={descriptionId} className="ui-group-hint settings-section-description">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            {actions ? <div className="settings-section-actions">{actions}</div> : null}
+          </div>
+        ) : null}
+        {children}
+      </GroupCard>
     </section>
   );
 }

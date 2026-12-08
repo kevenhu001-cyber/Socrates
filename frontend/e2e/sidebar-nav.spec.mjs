@@ -460,7 +460,11 @@ test('phone More opens the visible theme settings instead of the hidden footer p
   });
   await page.locator('#navMore').click();
   await page.getByRole('menuitem', { name: /Display & theme|显示与主题/ }).click();
-  await expect(page.locator('#settingsPage .settings-general #settings-appearance')).toBeVisible();
+  /* The appearance section is a set of theme cards now, not the old
+     `#settings-appearance` select; assert the block that actually renders. */
+  await expect(
+    page.locator('#settingsPage .settings-general .settings-appearance-block').first(),
+  ).toBeVisible();
 });
 
 test('More identifies the current secondary destination without hiding direct navigation', async ({

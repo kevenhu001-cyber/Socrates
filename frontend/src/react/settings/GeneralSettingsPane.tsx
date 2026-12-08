@@ -7,7 +7,6 @@ import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
-import { settingsGroupLabel } from './settingsNavigation';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import {
   getReplyLanguage,
@@ -46,11 +45,11 @@ function ThemeModeCards({
   value,
   onChange,
   label,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   label: (zh: string, en: string) => string;
-}) {
+}>) {
   return (
     <RadioGroup
       className="settings-theme-cards"
@@ -62,14 +61,10 @@ function ThemeModeCards({
       }}
     >
       {THEME_MODES.map((mode) => (
-        <RadioGroup.Item
-          key={mode.value}
-          block
-          className="settings-theme-card"
-          data-preview={mode.value}
-          value={mode.value}
-        >
-          <span className="settings-theme-preview" aria-hidden="true">
+        /* The SDK's RadioGroup.Item does not forward custom data attributes,
+           so the preview pane carries `data-preview` itself. */
+        <RadioGroup.Item key={mode.value} block className="settings-theme-card" value={mode.value}>
+          <span className="settings-theme-preview" data-preview={mode.value} aria-hidden="true">
             <span className="settings-theme-preview-rail" />
             <span className="settings-theme-preview-main">
               <span className="settings-theme-preview-bar" />
@@ -95,11 +90,11 @@ function ThemeStyleCards({
   value,
   onChange,
   label,
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   label: (zh: string, en: string) => string;
-}) {
+}>) {
   return (
     <RadioGroup
       className="settings-style-cards"
@@ -168,8 +163,6 @@ export function GeneralSettingsPane({
     <section className="settings-pane settings-general" hidden={hidden}>
       <SettingsPaneHeader
         title={label('常规', 'General')}
-        icon="sliders"
-        eyebrow={settingsGroupLabel('general', label)}
         description={label(
           '选择界面外观、语言和公式显示方式。',
           'Choose how the interface looks, the language, and how formulas appear.',

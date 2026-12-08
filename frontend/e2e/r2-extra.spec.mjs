@@ -24,7 +24,7 @@ test('appearance details and failed save', async ({ page }) => {
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       : route.continue(),
   );
-  await overlay.locator('.settings-theme-cards [data-preview="light"] .settings-theme-card').click();
+  await overlay.locator('.settings-theme-cards .settings-theme-card [data-preview="light"]').click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/r2-save-error.png' });
 });

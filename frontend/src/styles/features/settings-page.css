@@ -260,6 +260,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--ui-space-xxs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .settings-page .settings-appearance-quick-item {
@@ -325,37 +329,11 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   min-width: 0;
 }
 
-/* Title block: the category glyph anchors the page the same way the rail
-   does on the index, so a subpage never opens without its identity. */
-.settings-page .settings-pane-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-sm);
-  min-width: 0;
-}
-
 .settings-page .settings-pane-title-copy {
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-xs);
   min-width: 0;
-}
-
-.settings-page .settings-pane-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--ui-control-touch);
-  block-size: var(--ui-control-touch);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
-  color: var(--ui-text-primary);
-}
-
-.settings-page .settings-pane-eyebrow {
-  margin: 0;
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-text-micro-label);
 }
 
 .settings-page .settings-pane-header h2 {
@@ -396,21 +374,27 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: transparent;
 }
 
+/* SettingCard header: the title and its description open the card itself —
+   LobeHub's SettingCard grammar, not a label floating above it. */
 .settings-page .settings-section-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--ui-space-md);
-  min-height: var(--ui-control-xs);
-  /* The group label starts on the same gutter as the first row's text. */
-  padding-inline: var(--ui-group-padding);
+  padding: var(--ui-space-md) var(--ui-group-padding) var(--ui-space-xs);
 }
 
 .settings-page .settings-section-head .ui-group-label {
   margin: 0;
+  color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-sm);
+  font-weight: var(--ui-font-weight-semibold);
 }
 
 .settings-page .settings-section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-xxs);
   min-width: 0;
 }
 
@@ -425,11 +409,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   min-width: 0;
 }
 
-/* Group explanations sit under the label, above the card, so the purpose of
-   a card is read before its controls — the reference settings layout. */
 .settings-page .settings-section-description {
-  margin: calc(-1 * var(--ui-space-xs)) 0 0;
-  padding-inline: var(--ui-group-padding);
+  margin: 0;
   font-size: var(--ui-text-row-desc);
   line-height: 1.5;
 }
@@ -549,13 +530,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   background: color-mix(in srgb, var(--ui-bg-page) 40%, white);
 }
 
-.settings-page .settings-theme-cards [data-preview='dark'] .settings-theme-preview {
+.settings-page .settings-theme-cards .settings-theme-preview[data-preview='dark'] {
   --preview-ink: white;
 
   background: color-mix(in srgb, var(--ui-bg-page) 30%, black);
 }
 
-.settings-page .settings-theme-cards [data-preview='system'] .settings-theme-preview {
+.settings-page .settings-theme-cards .settings-theme-preview[data-preview='system'] {
   --preview-ink: gray;
 
   background: linear-gradient(
@@ -1131,14 +1112,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   display: none;
 }
 
-/* The provider list is a plain GroupRow stack; the add row closes the card. */
-.settings-page .provider-nav-item .ui-group-row-leading {
-  inline-size: var(--ui-control-desktop);
-  block-size: var(--ui-control-desktop);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
-}
-
 /* Saved connections are cards, not rows: the workbench's first screen shows
    identity, model, and state together. */
 .settings-page .provider-card-grid {
@@ -1295,10 +1268,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   pointer-events: none;
 }
 
-.settings-page .settings-model-summary {
-  min-height: var(--ui-group-row-height);
-}
-
 /* ── Active model hero ───────────────────────────────────────────────── */
 
 .settings-page .settings-model-hero {
@@ -1398,16 +1367,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   block-size: var(--ui-control-md);
   border-radius: var(--ui-radius-row);
   background: var(--ui-bg-control);
-}
-
-.settings-page .settings-model-summary .ui-group-row-leading {
-  inline-size: var(--ui-control-md);
-  block-size: var(--ui-control-md);
-}
-
-.settings-page .settings-model-summary .settings-model-mark svg {
-  inline-size: var(--ui-icon-nav);
-  block-size: var(--ui-icon-nav);
 }
 
 .settings-page .provider-editor-back {
@@ -1826,8 +1785,7 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     padding-block-end: 0;
   }
 
-  .settings-page .settings-pane-header:not(:has(.settings-pane-actions)) h2,
-  .settings-page .settings-pane-eyebrow {
+  .settings-page .settings-pane-header:not(:has(.settings-pane-actions)) h2 {
     display: none;
   }
 
@@ -1855,13 +1813,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-section-head {
-    padding-inline: var(--ui-space-xs);
+    padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xs);
   }
 
   .settings-page .settings-section-head .ui-group-label {
     margin: 0;
     font-size: var(--ui-font-size-sm);
-    font-weight: var(--ui-font-weight-regular);
+    font-weight: var(--ui-font-weight-medium);
   }
 
   .settings-page .settings-section-body {
@@ -1977,11 +1935,14 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 /* Non-row section content (textareas, tone cards, memory lists) gets the
-   same 16px gutter the rows use; row-only cards stay flush. */
+   same 16px gutter the rows use; row-only cards stay flush. A card that
+   opens with its own header already carries that gutter in the header. */
 .settings-page
-  .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
-    :has(> .provider-list)
-  ):not(:has(> .settings-model-summary)):not(:has(> .tone-preset-options)) {
+  .settings-section-body:not(:has(> .settings-section-head)):not(
+    :has(> .ui-group-row)
+  ):not(:has(> .provider-workbench)):not(:has(> .provider-list)):not(
+    :has(> .settings-model-hero)
+  ):not(:has(> .tone-preset-options)) {
   padding: var(--ui-space-md);
 }
 
@@ -1991,9 +1952,11 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 
 @media (max-width: 768px) {
   .settings-page
-    .settings-section-body:not(:has(> .ui-group-row)):not(:has(> .provider-workbench)):not(
-      :has(> .provider-list)
-    ):not(:has(> .settings-model-summary)):not(:has(> .tone-preset-options)) {
+    .settings-section-body:not(:has(> .settings-section-head)):not(
+      :has(> .ui-group-row)
+    ):not(:has(> .provider-workbench)):not(:has(> .provider-list)):not(
+      :has(> .settings-model-hero)
+    ):not(:has(> .tone-preset-options)) {
     padding: var(--ui-space-md);
   }
 
@@ -2062,10 +2025,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     letter-spacing: 0;
   }
 
-  .settings-page .settings-pane-eyebrow {
-    display: none;
-  }
-
   /* The tab title lives in the content header now; keep the pane heading in
      the accessibility tree but let the description lead the body. */
   .settings-page .settings-pane-header h2 {
@@ -2088,10 +2047,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     font-size: var(--ui-font-size-sm);
   }
 
+  /* Desktop cards are outlined surfaces on the page canvas — LobeHub's
+     SettingCard: a 1px edge and the 8px card radius, header padding on the
+     card's own scale. */
   .settings-page .settings-section-body {
     background: var(--ui-group-bg);
-    border: 0;
-    border-radius: var(--ui-radius-group);
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: var(--ui-radius-row);
   }
 
   .settings-page .settings-section-body .ui-group-row + .ui-group-row::before {
@@ -2099,12 +2061,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-section-head {
-    padding-inline: var(--ui-space-xs);
+    padding: var(--ui-space-lg) var(--ui-group-padding) var(--ui-space-sm);
   }
 
   .settings-page .settings-section-head .ui-group-label {
     color: var(--ui-text-primary);
-    font-size: var(--ui-font-size-sm);
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-semibold);
   }
 
   .settings-page .settings-section-body .ui-group-hint {

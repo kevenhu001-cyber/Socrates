@@ -62,16 +62,22 @@ for (const style of ['socrates', 'philosophy']) {
       await page.locator('#apiSettingsBtn').click();
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
-      const appearance = settings.locator('[data-slot="select-trigger"]').first();
+      /* The color mode is the theme preview card group; the first shared
+         select trigger is the language preference. */
+      const appearance = settings.locator('.settings-theme-cards');
       await expect(appearance).toBeVisible();
-      await expect(appearance).toHaveAttribute('role', 'button');
-      await expect(appearance).toHaveAccessibleName('Theme');
-      await expect(appearance.locator('svg').first()).toBeVisible();
-      await expect(settings.locator('#settings-appearance')).toHaveValue(mode);
+      await expect(
+        settings.locator(`.settings-theme-card:has([data-preview="${mode}"]) .settings-theme-check`),
+      ).toBeVisible();
+      const language = settings.locator('[data-slot="select-trigger"]').first();
+      await expect(language).toBeVisible();
+      await expect(language).toHaveAttribute('role', 'button');
+      await expect(language).toHaveAccessibleName('Language');
+      await expect(language.locator('svg').first()).toBeVisible();
       const group = settings.locator('.settings-general .settings-section-body').first();
       await expect(group).toBeVisible();
       await expect(group).toHaveCSS('border-top-width', '1px');
-      await expect(group).toHaveCSS('border-radius', '24px');
+      await expect(group).toHaveCSS('border-radius', '8px');
       await expect(group).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(group.locator('[data-settings-group]').first()).toHaveCSS('border-width', '0px');
       await expect(settings.locator('.settings-nav input')).toHaveAttribute('data-slot', 'input');

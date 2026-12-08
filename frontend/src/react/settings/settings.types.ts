@@ -18,6 +18,6 @@ export interface SettingsMemory {
 }
 
 export interface SettingsPaneProps {
-  hidden: boolean;
-  label: SettingsLabel;
+  readonly hidden: boolean;
+  readonly label: SettingsLabel;
 }

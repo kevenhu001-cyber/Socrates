@@ -55,20 +55,16 @@ for (const theme of ['light', 'dark']) {
       await expect(page).toHaveURL(/\/settings$/);
       await expect(page.locator('#mainContent #settingsPage')).toBeVisible();
       if (width < 721) await settings.locator('[data-section="general"]').click();
-      const appearance = settings.locator('[data-settings-id="settings-appearance"]');
-      await expect(appearance).toHaveCSS('font-size', width < 721 ? '16px' : '14px');
-      await appearance.click();
-      await page
-        .getByRole('option', { name: theme === 'light' ? '深色' : '浅色', exact: true })
-        .click();
+      /* The color mode is the theme preview card group. */
+      const appearanceCard = (mode) =>
+        settings.locator(`.settings-theme-card [data-preview="${mode}"]`);
+      await expect(appearanceCard('dark')).toBeVisible();
+      await appearanceCard(theme === 'light' ? 'dark' : 'light').click();
       await expect(page.locator('html')).toHaveAttribute(
         'data-mode',
         theme === 'light' ? 'dark' : 'light',
       );
-      await appearance.click();
-      await page
-        .getByRole('option', { name: theme === 'light' ? '浅色' : '深色', exact: true })
-        .click();
+      await appearanceCard(theme === 'light' ? 'light' : 'dark').click();
       await expect(page.locator('html')).toHaveAttribute('data-mode', theme);
       await page.screenshot({
         path: `test-results/global-settings-${encodeURIComponent(theme)}-${encodeURIComponent(width)}.png`,

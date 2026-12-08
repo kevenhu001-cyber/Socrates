@@ -32,7 +32,7 @@ for (const theme of ['light', 'dark']) {
     await settings.locator('#addProviderBtn').click();
     await settings.locator('[data-preset="deepseek"]').click();
     const workbench = settings.locator('.provider-workbench');
-    await expect(workbench.locator('.provider-nav-item')).not.toHaveCount(0);
+    await expect(workbench.locator('.provider-card')).not.toHaveCount(0);
     await expect(workbench.locator('.provider-editor:visible')).toHaveCount(1);
     await capture(`settings-providers-1440-${theme}`);
 

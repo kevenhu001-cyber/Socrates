@@ -13,7 +13,6 @@ import { PersonalizationInstructionsSection } from './PersonalizationInstruction
 import { PersonalizationMemorySection } from './PersonalizationMemorySection';
 import { PersonalizationToneSection } from './PersonalizationToneSection';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
-import { settingsGroupLabel } from './settingsNavigation';
 
 interface PersonalizationSettingsPaneProps {
   hidden: boolean;
@@ -77,7 +76,7 @@ export function PersonalizationSettingsPane({
   label,
   savePreference,
   reportSaveError,
-}: PersonalizationSettingsPaneProps) {
+}: Readonly<PersonalizationSettingsPaneProps>) {
   const [selectedTone, setSelectedTone] = useState(() => getTonePreset());
   const [customInstructions, setCustomInstructions] =
     useState<CustomInstructions>(readCustomInstructions);
@@ -92,8 +91,6 @@ export function PersonalizationSettingsPane({
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('个性化', 'Personalization')}
-        icon="personalization"
-        eyebrow={settingsGroupLabel('personalization', label)}
         description={label(
           '设定回答语气、自定义指令和跨会话记忆。',
           'Set the response tone, custom instructions, and cross-session memory.',

@@ -18,27 +18,37 @@ test('preference Select supports keyboard selection and Escape closes only the t
     'box-shadow',
     'none',
   );
-  const appearance = settings.getByRole('button', { name: 'Theme', exact: true });
-  await appearance.focus();
+  /* The shared Select keeps its keyboard contract on the language preference
+     (the color mode moved to the theme preview cards). */
+  const language = settings.locator('[data-slot="select-trigger"]').first();
+  await language.focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('option')).toHaveCount(3);
-  await page.keyboard.press('End');
+  await expect(page.getByRole('option')).toHaveCount(2);
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
-  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await expect(appearance).toContainText('Dark');
-  await expect(appearance).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
+  await expect(language).toContainText('中文');
+  await expect(language).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('option')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('option')).toHaveCount(0);
   await expect(settings).toBeVisible();
-  await expect(appearance).toBeFocused();
+  await expect(language).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await expect(trigger).toBeFocused();
-  await page.evaluate(() => document.querySelector('[data-theme-option="light"]').click());
+  /* An external mode change (the shell's theme toggle) reaches the settings
+     control as the selected preview card. */
+  const modeNow = await page.locator('html').getAttribute('data-mode');
+  const modeNext = modeNow === 'dark' ? 'light' : 'dark';
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', modeNext);
   await trigger.click();
-  await expect(appearance).toContainText('Light');
+  await expect(settings).toBeVisible();
+  await expect(
+    settings.locator(`.settings-theme-card:has([data-preview="${modeNext}"]) .settings-theme-check`),
+  ).toBeVisible();
 });
 
 test('provider workbench preserves text editing, selects an editor and persists the active model', async ({

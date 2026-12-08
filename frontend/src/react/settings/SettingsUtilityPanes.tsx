@@ -3,7 +3,6 @@ import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
-import { settingsGroupLabel } from './settingsNavigation';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import type { SettingsPaneProps } from './settings.types';
 
@@ -12,8 +11,6 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('通知', 'Notifications')}
-        icon="bell"
-        eyebrow={settingsGroupLabel('notifications', label)}
         description={label(
           'Socrates 只在浏览器或系统允许时发送通知。',
           'Socrates only sends notifications when the browser or system permits them.',
@@ -46,8 +43,6 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('应用与连接', 'Apps & connections')}
-        icon="apps"
-        eyebrow={settingsGroupLabel('apps', label)}
         description={label(
           '连接外部服务，让 Socrates 在对话中使用它们。',
           'Connect external services so Socrates can use them in chat.',
@@ -91,8 +86,6 @@ export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('数据管理', 'Data controls')}
-        icon="dataControls"
-        eyebrow={settingsGroupLabel('data', label)}
         description={label(
           '管理归档对话和资料库中的文件。',
           'Manage archived chats and the files saved in your Library.',

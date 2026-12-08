@@ -97,8 +97,7 @@ test('settings search placeholder stays legible on the filled phone field in bot
   const settings = page.locator('#settingsPage');
   for (const mode of ['Light', 'Dark']) {
     await settings.locator('.settings-nav [data-section="general"]').click();
-    await settings.getByRole('button', { name: 'Theme', exact: true }).click();
-    await page.getByRole('option', { name: mode, exact: true }).click();
+    await settings.locator(`.settings-theme-card [data-preview="${mode.toLowerCase()}"]`).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode.toLowerCase());
     await settings.locator('#settingsMobileBack').click();
     const ratio = await settings
@@ -362,7 +361,7 @@ test('settings page opens with React-owned providers and tones, and closes', asy
 
   // React owns both provider rows and tone preset buttons.
   await expect(overlay.locator('#providerList')).toBeVisible();
-  const builtInRow = overlay.locator('.settings-model-summary');
+  const builtInRow = overlay.locator('.settings-model-hero');
   await expect(builtInRow).toContainText('Beagle');
   await expect(overlay.getByRole('heading', { name: 'Active model', exact: true })).toBeVisible();
   await expect(builtInRow).not.toContainText('Active model');
@@ -806,12 +805,14 @@ test('general and model preferences update the app and sync supported account fi
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const overlay = page.locator('#settingsPage');
 
-  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
-  await page.getByRole('option', { name: 'Dark', exact: true }).click();
+  /* The shell ships dark, so the first pick has to leave it and come back:
+     selecting the mode already in force is not a preference change. */
+  await overlay.locator('.settings-theme-card [data-preview="light"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+  await overlay.locator('.settings-theme-card [data-preview="dark"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await overlay.locator('.settings-general-more summary').click();
-  await overlay.getByRole('button', { name: 'Theme style', exact: true }).click();
-  await page.getByRole('option', { name: 'Philosophy', exact: true }).click();
+  await overlay.locator('.settings-style-card').filter({ hasText: 'Philosophy' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'philosophy');
 
   await overlay.getByRole('button', { name: 'Language', exact: true }).click();
@@ -983,7 +984,7 @@ test('settings owns the whole viewport without the chat shell', async ({ page })
   await expect(page.locator('#sidebar')).toBeHidden();
   await expect(page.locator('#topBar')).toBeHidden();
   const header = settings.locator('.account-page-header');
-  await expect(header.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(header.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
   const title = await header.getByRole('heading').boundingBox();
   const close = await header.getByRole('button', { name: 'Close settings' }).boundingBox();
   expect(close.x).toBeGreaterThan(title.x);
@@ -1025,7 +1026,7 @@ test('explicit built-in model selection replaces the misleading external API tog
   await expect(overlay.getByRole('switch', { name: 'Use External API' })).toHaveCount(0);
   await expect(overlay.locator('#providerList')).toBeVisible();
   await overlay.getByRole('button', { name: 'Switch to built-in model' }).click();
-  await expect(overlay.locator('.settings-model-summary')).toContainText('Beagle');
+  await expect(overlay.locator('.settings-model-hero')).toContainText('Beagle');
   await expect(overlay.locator('#providerList')).toBeVisible();
 });
 
@@ -1039,7 +1040,7 @@ test('clear API settings confirms before clearing provider configuration', async
   await expect(confirmation).toBeVisible();
   await confirmation.locator('#confirmOkBtn').click();
   await expect(confirmation).toHaveCount(0);
-  await expect(overlay.locator('.settings-model-summary')).toBeVisible();
+  await expect(overlay.locator('.settings-model-hero')).toBeVisible();
   await expect(overlay).toBeVisible();
 });
 
@@ -1051,7 +1052,7 @@ async function showProviderList(overlay) {
 }
 
 async function editProvider(overlay, id) {
-  const navItem = overlay.locator(`#providerList .provider-nav-item[data-provider-id="${id}"]`);
+  const navItem = overlay.locator(`#providerList .provider-card[data-provider-id="${id}"]`);
   await showProviderList(overlay);
   await navItem.click();
   await expect(navItem).toBeHidden();
@@ -1095,7 +1096,7 @@ test('preset provider catalogue searches and displays real brand marks', async (
 
   const overlay = await openModelsPane(page);
   await expect(
-    overlay.locator('.provider-nav-item[data-provider-id="provider-one"] img'),
+    overlay.locator('.provider-card[data-provider-id="provider-one"] img'),
   ).toHaveAttribute('src', '/provider-marks/deepseek-dark.svg');
   await editProvider(overlay, 'provider-one');
   await expect(overlay.locator('.provider-row[data-id="provider-one"] img')).toHaveAttribute(
@@ -1133,8 +1134,7 @@ test('preset provider catalogue searches and displays real brand marks', async (
   await directory.getByRole('searchbox').press('Escape');
   await overlay.locator('#settingsMobileBack').click();
   await overlay.locator('.settings-nav [data-section="general"]').click();
-  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
-  await page.getByRole('option', { name: 'Light', exact: true }).click();
+  await overlay.locator('.settings-theme-card [data-preview="light"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
   await overlay.locator('#settingsMobileBack').click();
   await overlay.locator('.settings-nav [data-section="models"]').click();
@@ -1169,7 +1169,7 @@ test('React-owned provider rows stay synchronized with provider configuration', 
   const overlay = await openModelsPane(page);
 
   // With no custom provider, the built-in model is the provider-list empty state.
-  const builtInRow = overlay.locator('.settings-model-summary');
+  const builtInRow = overlay.locator('.settings-model-hero');
   await expect(builtInRow).toBeVisible();
 
   // The provider service adds a typed store entry; React paints the new editable row.
@@ -1400,7 +1400,8 @@ test('settings mounts only visited categories and preserves provider drafts acro
   await expect(draft).toBeVisible();
   await expect(draft).toHaveValue('Keep this draft');
   await overlay.locator('.settings-nav input').fill('Account');
-  await expect(overlay.locator('.settings-nav button')).toHaveCount(1);
+  /* The category hit plus the persistent account footer row. */
+  await expect(overlay.locator('.settings-nav button')).toHaveCount(2);
   await expect(overlay.locator('.settings-nav button .settings-category-name')).toHaveText(
     'Account',
   );
@@ -1485,12 +1486,11 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await expect(overlay.locator('.settings-index-group-label')).toHaveCount(3);
   const general = overlay.locator('.settings-nav [data-section="general"]');
   await expect(general).toHaveCSS('min-height', '52px');
-  await expect(overlay.getByRole('button', { name: 'Theme', exact: true })).toBeHidden();
+  await expect(overlay.locator('.settings-theme-card').first()).toBeHidden();
   await general.click();
   await expect(overlay.locator('#settingsTitle')).toHaveText('General');
   await expect(back).toBeVisible();
-  await overlay.getByRole('button', { name: 'Theme', exact: true }).click();
-  await page.getByRole('option', { name: 'Dark', exact: true }).click();
+  await overlay.locator('.settings-theme-card [data-preview="dark"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await expect(overlay).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(overlay.locator('.settings-general .settings-section-body')).toHaveCSS(
@@ -1672,7 +1672,8 @@ test('mobile general preferences use one continuous settings group', async ({ pa
   const group = overlay.locator('.settings-general [data-settings-group]').first();
   await expect(group).toBeVisible();
   const rows = group.locator(':scope > [data-settings-row]');
-  await expect(rows).toHaveCount(3);
+  /* The color mode moved out of the rows into the theme preview cards. */
+  await expect(rows).toHaveCount(2);
   const surface = overlay.locator('.settings-general .settings-section-body').first();
   const geometry = await surface.evaluate((element) => {
     const style = getComputedStyle(element);
@@ -1791,7 +1792,7 @@ for (const width of [390, 1280]) {
     await expect(model).toHaveAccessibleDescription('Enter a model ID.');
     await overlay.getByRole('button', { name: 'Back to providers' }).click();
     await expect(
-      overlay.locator('.provider-nav-item').filter({ hasText: 'Incomplete connection' }),
+      overlay.locator('.provider-card').filter({ hasText: 'Incomplete connection' }),
     ).toBeFocused();
     expect(writes).toBe(0);
   });

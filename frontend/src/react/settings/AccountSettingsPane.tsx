@@ -4,7 +4,6 @@ import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
-import { settingsGroupLabel } from './settingsNavigation';
 import { useProfileDispatch, useProfileSnapshot } from '../profile/profile.store';
 import type { SettingsPaneProps } from './settings.types';
 import { Avatar } from '../ui/page/Avatar';
@@ -12,10 +11,10 @@ import { Avatar } from '../ui/page/Avatar';
 function AccountDetailRows({
   profile,
   label,
-}: {
+}: Readonly<{
   profile: ReturnType<typeof useProfileSnapshot>;
   label: SettingsPaneProps['label'];
-}) {
+}>) {
   return (
     <>
       <SettingsRow
@@ -58,8 +57,6 @@ export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
     <section className="settings-pane" hidden={hidden}>
       <SettingsPaneHeader
         title={label('账户', 'Account')}
-        icon="user"
-        eyebrow={settingsGroupLabel('account', label)}
         description={label(
           '管理个人资料、用量与会话安全。',
           'Manage your profile, usage, and session security.',
