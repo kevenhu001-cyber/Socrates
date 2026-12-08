@@ -47,6 +47,8 @@
 }
 
 .ui-page-heading h1 {
+  align-content: center;
+  min-block-size: var(--ui-control-desktop);
   margin: 0;
   color: var(--ui-text-primary);
   font-size: var(--ui-text-page);

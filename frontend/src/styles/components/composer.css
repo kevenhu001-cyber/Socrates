@@ -247,6 +247,10 @@
   .chat-input-bar {
     padding-top: var(--ui-space-1-5);
   }
+  .app-shell .chat-view {
+    /* The safe-area padding on the bar is the dock's only bottom gutter. */
+    margin-bottom: 0;
+  }
 }
 
 /* Landing and in-session composers share one geometry and one control skin. */
@@ -269,7 +273,8 @@
 
 .app-shell #chatInputBar {
   box-sizing: border-box;
-  padding-inline: var(--ui-mobile-page-gutter);
+  padding-right: var(--ui-phone-gutter-right);
+  padding-left: var(--ui-phone-gutter-left);
   padding-bottom: var(--ui-safe-bottom);
   background: linear-gradient(to bottom, transparent, var(--ui-bg-page) 24px);
 }

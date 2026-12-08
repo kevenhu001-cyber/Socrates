@@ -29,9 +29,10 @@
   }
 }
 
-/* The conversation's composer reserve is unnecessary on the landing page. */
+/* The landing surface owns its inset; inheriting #mainInner's padding
+   would narrow the composer differently from an open conversation. */
 :where(:root[data-topic-setup-open]) .app-shell #mainInner {
-  padding-bottom: 0;
+  padding: 0;
 }
 
 @media (min-width: 769px) {
@@ -46,8 +47,7 @@
     width: 100%;
     min-height: 0;
     box-sizing: border-box;
-    padding-inline: max(var(--ui-space-md), env(safe-area-inset-left, 0px))
-      max(var(--ui-space-md), env(safe-area-inset-right, 0px));
+    padding-inline: var(--ui-content-gutter);
     /* Center the composer around the midpoint of the viewport, not the
        midpoint of a stage with a large artificial bottom reserve. */
     padding-block-end: calc(clamp(48px, 11dvh, 112px) + var(--ui-safe-bottom));

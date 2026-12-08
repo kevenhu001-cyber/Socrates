@@ -390,8 +390,17 @@
 @media (max-width: 768px) {
   /* Keep the phone shortcut stable when its label changes to the open state. */
   .composer-shell [data-effort-chip='quick'] {
-    min-inline-size: 112px;
+    inline-size: clamp(7rem, 32vw, 8rem);
     justify-content: center;
+  }
+  .composer-shell #effortTrigger[data-effort-chip='quick'] [data-effort-value] {
+    max-inline-size: calc(100% - 2 * var(--ui-icon-nav));
+    text-align: center;
+  }
+  .composer-shell [data-effort-chip='quick'][aria-expanded='true'] > svg:last-child {
+    position: absolute;
+    inset-inline-end: var(--ui-space-sm);
+    pointer-events: none;
   }
   .app-shell .composer-shell {
     width: 100%;
