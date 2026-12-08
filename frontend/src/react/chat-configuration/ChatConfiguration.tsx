@@ -11,7 +11,6 @@ import { resolveEffectiveEffort } from '../../config/effectiveEffort';
 import { isProviderSelectable, setActiveProvider } from '../../config/providerConfig.service.ts';
 import { useProviderConfigStore } from '../../config/providerConfig.store';
 import {
-  effortLabel,
   useStoredReasoningEffort,
   useStoredResponseSpeed,
 } from './useChatConfigurationLabels';

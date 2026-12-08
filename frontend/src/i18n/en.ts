@@ -1251,7 +1251,6 @@ export const en = {
   'chatconfig.responsePreferences': 'Response preferences',
   'chatconfig.effort': 'Reasoning effort',
   'chatconfig.effortChipOpen': 'Thinking',
-  'chatconfig.effortChipValue': '{level}',
   'chatconfig.effortCompact': 'Effort',
   'chatconfig.speed': 'Speed',
   'chatconfig.speed.standard': 'Standard',

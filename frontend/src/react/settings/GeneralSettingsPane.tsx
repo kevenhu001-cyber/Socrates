@@ -172,8 +172,8 @@ export function GeneralSettingsPane({
       <SettingsSection
         title={label('外观与语言', 'Appearance & language')}
         description={label(
-          '这些偏好会立即应用，并同步到你的账户。',
-          'These preferences apply immediately and sync to your account.',
+          '颜色模式和界面语言会同步到账号，其余选项只保存在此设备。',
+          'Color mode and interface language sync to your account. The other options are saved on this device.',
         )}
       >
         <div className="settings-appearance-block">

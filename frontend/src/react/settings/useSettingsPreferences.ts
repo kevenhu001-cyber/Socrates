@@ -1,15 +1,33 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getCurrentUser, getLegacyActions } from '../legacy/gateway.ts';
 import { apiFetch } from '../../util/api/index.ts';
 import { getLocaleSnapshot, subscribeLocale } from '../../i18n/localeRevision';
 import { setThemePreference } from '../../displayPrefs.ts';
 import { reportSwallow as reportEmptyCatch } from '../../util/reportSwallow.ts';
-import type {
-  SaveSettingsPreference,
-  SettingsLabel,
-  SettingsPreferencePatch,
-} from './settings.types';
-import { publishSettingsSave } from './settings.store';
+import type { SaveSettingsPreference, SettingsLabel } from './settings.types';
+import { publishSettingsSave, useSettingsSaveStore } from './settings.store';
+import { createPreferenceWriter, type PreferenceAccount } from './settingsPreferenceWriter';
+import { sidebarUserState } from '../../state/sidebarUserState.ts';
+
+const getAccount = () => getCurrentUser<PreferenceAccount>();
+const writer = createPreferenceWriter(
+  getAccount,
+  (path, body, signal) => apiFetch<PreferenceAccount>(path, { method: 'PATCH', body, signal }),
+  (status, retry) => {
+    const message =
+      status !== 'error'
+        ? ''
+        : getLocaleSnapshot().lang === 'zh'
+          ? '部分设置尚未同步到账号。'
+          : 'Some settings haven’t synced to your account.';
+    publishSettingsSave({
+      status,
+      message,
+      retry: retry ?? null,
+      savedAt: status === 'saved' ? Date.now() : null,
+    });
+  },
+);
 
 type SettingsAccountPreferences = Record<string, unknown>;
 
@@ -38,10 +56,17 @@ function hasExplicitLanguageChoice(): boolean {
 
 export function useSettingsPreferences() {
   const { lang: language } = useSyncExternalStore(subscribeLocale, getLocaleSnapshot);
-  const [saveError, setSaveError] = useState('');
+  const account = useSyncExternalStore(sidebarUserState.subscribe, getAccount);
+  const accountError = useSettingsSaveStore((state) => state.message);
+  const [otherError, setOtherError] = useState<{
+    account: PreferenceAccount | null;
+    message: string;
+  } | null>(null);
   const label = useCallback<SettingsLabel>((zh, en) => (language === 'zh' ? zh : en), [language]);
-  const lastPatch = useRef<SettingsPreferencePatch | null>(null);
-  const saveRef = useRef<SaveSettingsPreference | null>(null);
+
+  useEffect(() => {
+    writer.syncAccount();
+  }, [account]);
 
   useEffect(() => {
     const preferences = readAccountPreferences();
@@ -62,49 +87,9 @@ export function useSettingsPreferences() {
   }, []);
 
   const savePreference = useCallback<SaveSettingsPreference>(
-    async (patch: SettingsPreferencePatch) => {
-      lastPatch.current = patch;
-      publishSettingsSave({ status: 'saving', message: '', retry: null });
-      try {
-        const savesCustomInstructions = Object.prototype.hasOwnProperty.call(
-          patch,
-          'customInstructions',
-        );
-        const endpoint = savesCustomInstructions ? '/api/users/me' : '/api/users/me/preferences';
-        const body = savesCustomInstructions
-          ? { customInstructions: patch.customInstructions }
-          : patch;
-        const result = await apiFetch<{ preferences?: unknown; customInstructions?: unknown }>(
-          endpoint,
-          { method: 'PATCH', body },
-        );
-        const user = getCurrentUser<{ preferences?: unknown; customInstructions?: unknown }>();
-        if (user) {
-          if (savesCustomInstructions) user.customInstructions = result.customInstructions;
-          else user.preferences = result.preferences;
-        }
-        setSaveError('');
-        publishSettingsSave({ status: 'saved', savedAt: Date.now(), message: '', retry: null });
-      } catch {
-        const message = label(
-          '保存失败，已暂存在此设备。',
-          'Could not sync; saved on this device.',
-        );
-        setSaveError(message);
-        publishSettingsSave({
-          status: 'error',
-          message,
-          retry: () => {
-            const previous = lastPatch.current;
-            if (previous) void saveRef.current?.(previous);
-          },
-        });
-      }
-    },
-    [label],
+    (patch) => writer.save(account, patch),
+    [account],
   );
-
-  saveRef.current = savePreference;
 
   const changeLanguage = useCallback(
     (nextLanguage: string) => {
@@ -124,15 +109,17 @@ export function useSettingsPreferences() {
     [savePreference],
   );
 
-  const reportSaveError = useCallback((message: string) => {
-    setSaveError(message);
-    publishSettingsSave({ status: 'error', message, retry: null });
-  }, []);
+  const reportSaveError = useCallback(
+    (message: string) => {
+      if (account === getAccount()) setOtherError({ account, message });
+    },
+    [account],
+  );
 
   return {
     language,
     label,
-    saveError,
+    saveError: accountError || (otherError?.account === account ? otherError.message : ''),
     savePreference,
     changeLanguage,
     reportSaveError,

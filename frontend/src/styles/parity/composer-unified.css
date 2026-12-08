@@ -431,7 +431,8 @@
   }
   .app-shell .composer-shell [data-composer-slot='trailing'] {
     grid-area: trailing;
-    gap: var(--ui-step-75);
+    /* Match both four-pixel hit slops without overlapping neighbouring controls. */
+    gap: var(--ui-space-sm);
   }
   /* Reference phone question box: draft and placeholder at 16px. */
   .app-shell .composer-shell .rich-composer-editor {

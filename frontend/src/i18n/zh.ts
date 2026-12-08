@@ -1190,7 +1190,6 @@ export const zh = {
   'chatconfig.responsePreferences': '回答偏好',
   'chatconfig.effort': '思考强度',
   'chatconfig.effortChipOpen': '思考强度',
-  'chatconfig.effortChipValue': '思考 · {level}',
   'chatconfig.effortCompact': '推理',
   'chatconfig.speed': '速度',
   'chatconfig.speed.standard': '标准',

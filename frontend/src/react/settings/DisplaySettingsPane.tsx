@@ -5,7 +5,6 @@ import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsPaneHeader } from './SettingsPaneHeader';
-import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
 import {
   DISPLAY_FONT_STEPS,
@@ -72,10 +71,9 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
       <SettingsPaneHeader
         title={label('显示', 'Display')}
         description={label(
-          '控制对话的阅读密度、内容宽度与背景。',
-          'Control reading density, content width, and the conversation background.',
+          '调整此设备的文字大小、对话宽度与背景。',
+          'Adjust text size, conversation width, and the background on this device.',
         )}
-        actions={<SettingsSaveStatus label={label} />}
       />
       <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
         <SettingsRow

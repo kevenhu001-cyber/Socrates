@@ -1027,6 +1027,8 @@
   }
   .inline-live-tool .tool-run-trigger {
     color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-text-ui-line);
     width: fit-content;
   }
   .inline-live-tool button.tool-run-trigger {

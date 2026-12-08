@@ -46,7 +46,7 @@
 
   --ui-heading-leading: 1.25;
   --ui-heading-tracking: -0.025em;
-  --ui-home-heading-gap: var(--ui-space-xl);
+  --ui-home-heading-gap: var(--ui-space-xxl);
 
   /* Page columns follow the same gutter scale across the app shell. */
   --ui-page-width: 1040px;

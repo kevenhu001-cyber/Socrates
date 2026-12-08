@@ -1998,10 +1998,6 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     white-space: nowrap;
     color: var(--ui-text-secondary);
   }
-
-  .settings-page .settings-save-hint {
-    display: none;
-  }
 }
 
 /* Desktop: a settings nav column on the left and an independent content
@@ -2253,10 +2249,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
 }
 
 @media (max-width: 768px) {
-  /* The chrome title already labels the pane; a wrapped status line only
-     crowds it. A failure still speaks, because it carries the retry. */
-  .settings-page .settings-save-hint:not([data-state='error']) {
-    display: none;
+  .settings-page .settings-save-retry {
+    min-block-size: var(--ui-control-touch);
   }
 
   /* The phone chrome names the section, so the body lead is the description.

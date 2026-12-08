@@ -10,9 +10,9 @@
   color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-size: var(--ui-text-hero);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: var(--ui-heading-leading);
-  letter-spacing: var(--ui-heading-tracking);
+  font-weight: var(--ui-type-greeting-weight);
+  line-height: calc(var(--ui-type-greeting-line) * var(--app-type-scale));
+  letter-spacing: var(--ui-type-greeting-tracking);
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -48,7 +48,9 @@
     box-sizing: border-box;
     padding-inline: max(var(--ui-space-md), env(safe-area-inset-left, 0px))
       max(var(--ui-space-md), env(safe-area-inset-right, 0px));
-    padding-block-end: calc(clamp(88px, 26dvh, 236px) + var(--ui-safe-bottom));
+    /* Center the composer around the midpoint of the viewport, not the
+       midpoint of a stage with a large artificial bottom reserve. */
+    padding-block-end: calc(clamp(48px, 11dvh, 112px) + var(--ui-safe-bottom));
     overflow-y: auto;
     overscroll-behavior-y: contain;
     background: var(--ui-bg-page);

@@ -658,6 +658,13 @@ body .composer-tools-menu {
     padding: 0;
   }
 
+  /* A wider track reads as a touch control, not a desktop range miniature.
+     The input retains the same 44px hit area and discrete stop semantics. */
+  .chat-config-pop[data-effort-quick='true'] .chat-config-slider {
+    --chat-config-track-height: var(--ui-space-xl);
+    --chat-config-thumb-size: calc(var(--ui-space-xl) + var(--ui-space-xs));
+  }
+
   .chat-config-pop[data-effort-quick='true'] .chat-config-model-info {
     grid-template-columns: var(--ui-control-sm) minmax(0, 1fr) var(--ui-control-sm);
     gap: var(--ui-space-sm);

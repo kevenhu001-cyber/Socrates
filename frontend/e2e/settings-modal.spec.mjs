@@ -1492,10 +1492,10 @@ test('redesigned settings navigation and preference rows fit desktop and phone',
   await expect(back).toBeVisible();
   await overlay.locator('.settings-theme-card [data-preview="dark"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await expect(overlay).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(overlay).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await expect(overlay.locator('.settings-general .settings-section-body')).toHaveCSS(
     'background-color',
-    'rgb(48, 48, 48)',
+    'rgb(33, 33, 33)',
   );
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

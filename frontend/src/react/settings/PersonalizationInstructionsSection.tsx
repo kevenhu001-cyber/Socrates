@@ -23,7 +23,6 @@ export function PersonalizationInstructionsSection({
   reportSaveError: (message: string) => void;
 }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(
     () => () => {
@@ -44,7 +43,7 @@ export function PersonalizationInstructionsSection({
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null;
       const patch = { customInstructions: buildCustomInstructionsString(nextInstructions) };
-      saveQueue.current = saveQueue.current.then(() => savePreference(patch));
+      void savePreference(patch);
     }, 500);
   };
 

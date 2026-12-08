@@ -1,4 +1,4 @@
-/* Temporary design-review capture. Not part of the CI suite; deleted after use. */
+/* Capture real product surfaces using deterministic session fixtures. */
 import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
@@ -32,12 +32,6 @@ const SESSIONS = {
     { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', topic: '二次函数的顶点式', mode: 'chat' },
   ],
 };
-const FONT_PIN = `:root:root {
-  --ui-font-ui: 'Inter', 'Noto Sans SC', sans-serif;
-  --ui-font-ui-mono: 'Geist Mono', 'Noto Sans SC', monospace;
-}`;
-const OUT = 'test-results/design-audit';
-
 async function prepare(page, mode) {
   await page.clock.setFixedTime(new Date('2026-12-07T09:00:00+08:00'));
   await page.addInitScript((theme) => localStorage.setItem('socrates-theme', theme), mode);
@@ -83,21 +77,12 @@ async function go(page, path, mode) {
   await gotoAndSettle(page, path);
   await waitForAppShell(page);
   await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
-  await page.addStyleTag({ content: FONT_PIN });
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
 }
 
 async function settle(page) {
   await page.evaluate(async () => {
-    const text = document.body.innerText;
-    const loads = [];
-    for (const family of ['Inter', 'Noto Sans SC', 'Geist Mono']) {
-      for (const weight of [400, 500, 600, 700]) {
-        loads.push(document.fonts.load(`${weight} 16px "${family}"`, text).catch(() => []));
-      }
-    }
-    await Promise.all(loads);
     await document.fonts.ready;
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   });
@@ -106,7 +91,7 @@ async function settle(page) {
 
 async function shot(page, name) {
   await settle(page);
-  await page.screenshot({ path: `${OUT}/${name}.png`, animations: 'disabled', caret: 'hide' });
+  await page.screenshot({ path: `test-results/design-audit/surface-${encodeURIComponent(name)}.png`, animations: 'disabled', caret: 'hide' });
 }
 
 for (const mode of ['light', 'dark']) {
@@ -117,7 +102,7 @@ for (const mode of ['light', 'dark']) {
       await go(page, '/', mode);
       await shot(page, `home-desktop-${mode}`);
 
-      await page.locator('#topModelSwitcher').click();
+      await page.locator('#effortTrigger').click();
       await page.waitForTimeout(500);
       await shot(page, `model-panel-desktop-${mode}`);
       await page.keyboard.press('Escape');
@@ -137,7 +122,7 @@ for (const mode of ['light', 'dark']) {
       await go(page, '/plugins', mode);
       await shot(page, `plugins-desktop-${mode}`);
 
-      await go(page, '/projects', mode).catch(() => {});
+      await go(page, '/projects', mode);
       await shot(page, `projects-desktop-${mode}`);
 
       await go(page, '/settings', mode);
@@ -158,7 +143,6 @@ for (const mode of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
       await gotoAndSettle(page, '/');
       await waitForAppShell(page);
-      await page.addStyleTag({ content: FONT_PIN });
       await page.evaluate(() => document.fonts.ready);
       await shot(page, `home-mobile-${mode}`);
 

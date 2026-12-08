@@ -4,7 +4,7 @@ import { gotoAndSettle } from './_lib.mjs';
 
 test('phone web home uses the two-line composer without a second navigation bar', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page, { lang: 'zh' });
@@ -27,7 +27,8 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(page.locator('#mobileHomeNav')).toHaveCount(0);
   await expect(mic).toBeVisible();
   await expect(effort).toBeVisible();
-  await expect(primary).toBeHidden();
+  await expect(primary).toBeDisabled();
+  await expect(primary).toBeVisible();
 
   const [heroBox, box, inputBox, toolsBox, effortBox, micBox] = await Promise.all([
     greeting.boundingBox(),
@@ -37,10 +38,11 @@ test('phone web home uses the two-line composer without a second navigation bar'
     effort.boundingBox(),
     mic.boundingBox(),
   ]);
-  expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(360);
-  expect(heroBox.y + heroBox.height / 2).toBeLessThan(460);
+  expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(330);
+  expect(heroBox.y + heroBox.height / 2).toBeLessThan(360);
+  await expect(greeting).toHaveCSS('font-weight', '400');
   expect(box.x).toBeCloseTo(16, 0);
-  expect(844 - box.y - box.height).toBeLessThanOrEqual(32);
+  expect(844 - box.y - box.height).toBeCloseTo(12, 0);
   expect(box.height).toBeGreaterThan(75);
   expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(toolsBox.y + 1);
   expect(effortBox.x).toBeGreaterThan(toolsBox.x);
@@ -57,7 +59,8 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await mode.getByRole('tab', { name: '聊天' }).click();
   await expect(editor).toContainText('保留这条草稿');
   await editor.fill('');
-  await expect(primary).toBeHidden();
+  await expect(primary).toBeDisabled();
+  await expect(primary).toBeVisible();
 
   await tools.click();
   const menu = page.locator('#composerToolsMenu');
@@ -67,9 +70,9 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(page.locator('.chat-config-pop')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.screenshot({
-    path: 'test-results/mobile-home-reference-dark.png',
-    animations: 'disabled',
+  await testInfo.attach('mobile-home-reference-dark', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
   });
 });
 
@@ -120,9 +123,11 @@ for (const width of [320, 390, 768]) {
       Promise.all(controls.map((selector) => frame.locator(selector).boundingBox()));
     const effort = frame.locator('#effortTrigger');
     const send = frame.locator('#composerPrimaryBtn');
-    await expect(effort).toHaveText('思考 · 中');
+    await expect(effort).toHaveText('中');
+    await expect(effort).toHaveAccessibleName(/思考强度.*中/);
+    await expect(effort.locator('svg')).toHaveCount(0);
     await expect(send).toBeDisabled();
-    await expect(send).toBeHidden();
+    await expect(send).toBeVisible();
     const before = await boxes();
     await editor.fill('简短草稿');
     await expect(send).toBeVisible();
@@ -149,13 +154,39 @@ for (const width of [320, 390, 768]) {
     }
     await editor.press('ControlOrMeta+a');
     await editor.press('Backspace');
-    await expect(send).toBeHidden();
+    await expect(send).toBeVisible();
     expect(await boxes()).toEqual(before);
     await effort.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('slider', { name: '思考强度' })).toBeVisible();
+    const slider = page.getByRole('slider', { name: '思考强度' });
+    await expect(slider).toBeVisible();
+    await expect(slider).toHaveCSS('height', '44px');
+    await expect(slider).toHaveCSS('--chat-config-track-height', '24px');
     await page.keyboard.press('Escape');
     await expect(effort).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test('desktop landing aligns the question and composer to the shared reading rail', async ({
+  page,
+}) => {
+  // Same-sized viewport as the public desktop reference (no custom width or typography).
+  await page.setViewportSize({ width: 1363, height: 936 });
+  await mockAuthedApp(page, { lang: 'zh' });
+  await gotoAndSettle(page, '/');
+  await waitForAppShell(page);
+  await page.evaluate(() => document.fonts.ready);
+  const greeting = page.locator('#topicTitle');
+  const frame = page.locator('#topicSetup [data-composer-frame]');
+  await expect(greeting).toHaveCSS('font-weight', '400');
+  await expect(greeting).toHaveCSS('line-height', '28px');
+  const headingBox = await greeting.boundingBox();
+  const frameBox = await frame.boundingBox();
+  expect(frameBox.width).toBeCloseTo(768, 0);
+  expect(frameBox.height).toBeCloseTo(52, 0);
+  expect(frameBox.y + frameBox.height / 2).toBeGreaterThan(452);
+  expect(frameBox.y + frameBox.height / 2).toBeLessThan(478);
+  expect(frameBox.y - (headingBox.y + headingBox.height)).toBeCloseTo(32, 0);
+  expect(headingBox.x + headingBox.width / 2).toBeCloseTo(frameBox.x + frameBox.width / 2, 0);
+});

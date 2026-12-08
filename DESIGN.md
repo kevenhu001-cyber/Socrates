@@ -176,3 +176,14 @@ Web 基础控件、通用图标与交互状态优先使用 OpenAI Apps SDK UI，
 - 设计评审方法：[Anthropic Frontend Design](https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md)。用真实的中文题目、公式和讲义检验排版；边框、编号与动效必须解释结构或操作，不为营造氛围而增加装饰。保留 Socrates 自己的视觉方向。
 - 截图参考说明：`docs/ref/` 与 `docs/design/chatgpt-*.md`（带日期的快照）。
 - 采样方式：一次性、只读、未登录的公开首页样式采样，不登录、不提取对话内容；不引入 OpenAI 的字体、图标或图片文件。
+
+## 视觉验收：对话入口、工具和设置
+
+Socrates 的主界面是提问与阅读的工作区，不是展示功能的落地页。Apps SDK UI 提供控件的样式与状态；对话顺序、留白、内容宽度和工具出现的时机由 Socrates 统一决定。不要为已经有 SDK 等价项的基础控件引入第二套库。
+
+- **参照按端区分。** 桌面以 ChatGPT 公开网页为标尺：实测 1363×936 下，浅色首页输入框约 768×52 CSS px，标题 24/28、字重 400。移动网页以用户提供的 Chrome 截图为准：顶部切换、正文留白、贴底双行输入；录屏以外不推测动效时长。原生 App 截图仅用于借鉴正文内的工具进度，不将其底部导航或单行继续输入照搬到移动网页。
+- **让正文先被看到。** 不用起始建议墙或多个高对比主操作填满留白。工具默认以短状态出现在回答里，需要时再展开查看来源与细节；打开仍停留在当前阅读位置。菜单图标只给需要辨识的动作上色。
+- **让状态可信。** 失败不能被其他设置的成功掩盖；重试只提交未同步的最新操作，不回退较新的选择。设备内设置不冒充账号同步。保留可见的键盘焦点以及比图标更大的点击区域。
+- **回归看真实样式。** 用相同尺寸、主题、测试数据对照；不在截图里强行替换线上字体。除静态图外，测键盘焦点、窄屏无溢出、交互不跳位和系统减少动效。截图不能证明原生设备、麦克风或线上账号行为。
+
+依据：[Apple HIG：布局](https://developer.apple.com/design/human-interface-guidelines/layout)、[Apple HIG：反馈](https://developer.apple.com/design/human-interface-guidelines/feedback)、[OpenAI：插件 UI 指南](https://developers.openai.com/plugins/concepts/ui-guidelines)、[OpenAI：产品界面设计](https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4)、[Lobe UI：语义色彩](https://ui.lobehub.com/design-tokens)、[Linear：界面改版复盘](https://linear.app/now/behind-the-latest-design-refresh)。
