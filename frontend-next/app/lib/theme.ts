@@ -51,7 +51,7 @@ export const theme = createTheme({
 
 export const themeVariables: CSSVariablesResolver = () => ({
   variables: {
-    '--sc-radius-composer': '28px',
+    '--sc-radius-composer': '26px',
     '--sc-radius-bubble': '22px',
     '--sc-content-width': '48rem',
     '--sc-view-gutter': 'clamp(1rem, 3.2vw, 1.5rem)',
@@ -62,12 +62,12 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-ease-panel': 'cubic-bezier(.3, 0, .2, 1)',
   },
   light: {
-    '--mantine-color-body': '#ffffff',
+    '--mantine-color-body': '#fcfcfc',
     '--mantine-color-text': '#0d0d0d',
     '--mantine-color-dimmed': '#5d5d5d',
     '--mantine-color-default-border': 'rgb(0 0 0 / 8%)',
     '--mantine-color-default-hover': 'rgb(0 0 0 / 4%)',
-    '--sc-rail': '#f9f9f9',
+    '--sc-rail': '#fcfcfc',
     '--sc-panel': '#ffffff',
     '--sc-float': '#ffffff',
     '--sc-line': 'rgb(0 0 0 / 8%)',
@@ -77,7 +77,9 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-dimmed': '#5d5d5d',
     '--sc-line-strong': 'rgb(0 0 0 / 16%)',
     '--sc-focus': '#656565',
-    '--sc-shadow-composer': '0 1px 2px rgb(0 0 0 / 3%), 0 4px 16px rgb(0 0 0 / 5%)',
+    '--sc-composer-line': '#d7d7d7',
+    '--sc-placeholder': '#757575',
+    '--sc-shadow-composer': '0 1px 3px rgb(0 0 0 / 8%), 0 5px 18px rgb(0 0 0 / 4%)',
     '--sc-shadow-composer-focus': '0 1px 2px rgb(0 0 0 / 4%), 0 8px 28px rgb(0 0 0 / 9%)',
     '--sc-shadow-float': '0 4px 24px rgb(0 0 0 / 12%)',
   },

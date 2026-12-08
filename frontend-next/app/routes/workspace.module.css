@@ -47,6 +47,7 @@
   inset-block: 0;
   height: 100dvh;
   border: 0;
+  border-inline-end: 1px solid var(--sc-line);
 }
 
 .drawer {
@@ -124,7 +125,6 @@
 
 .links {
   display: grid;
-  gap: 1px;
 }
 
 .navLink,
@@ -144,7 +144,7 @@
 .navLink {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   min-height: var(--rail-row);
   padding-inline: 10px;
@@ -153,6 +153,8 @@
 }
 
 .navLink > svg {
+  width: 16px;
+  height: 16px;
   flex: none;
   stroke-width: 1.7;
 }

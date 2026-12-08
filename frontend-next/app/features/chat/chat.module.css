@@ -71,8 +71,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.5rem, 3vh, 2rem);
-  padding-block: var(--sc-view-gutter) clamp(4rem, 13dvh, 9rem);
+  gap: 2rem;
+  padding-block: var(--sc-view-gutter) clamp(4rem, 9.83dvh, 7rem);
 }
 
 .guestHome {
@@ -85,10 +85,10 @@
 .homeTitle {
   margin: 0;
   text-align: center;
-  font-size: clamp(1.5rem, 2.4vw, 1.875rem);
-  line-height: 1.25;
-  letter-spacing: -.035em;
-  font-weight: 450;
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  letter-spacing: -.01em;
+  font-weight: 400;
   text-wrap: balance;
 }
 
@@ -107,8 +107,8 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0 4px;
   width: 100%;
-  padding: 7px;
-  border: 1px solid var(--sc-line);
+  padding: 6px 7px 6px 9px;
+  border: 1px solid var(--sc-composer-line, var(--sc-line));
   border-radius: var(--sc-radius-composer);
   background: var(--sc-panel);
   box-shadow: var(--sc-shadow-composer);
@@ -138,14 +138,14 @@
 .input textarea {
   display: block;
   min-height: 36px;
-  padding: 6px 3px;
+  padding: 6px 3px 6px 6px;
   font: inherit;
-  font-size: 1rem;
-  line-height: 1.5;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
   color: var(--mantine-color-text);
 }
 
-.input textarea::placeholder { color: var(--sc-dimmed); }
+.input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
 .input textarea:focus-visible { outline: none; }
 
 .addControl, .sendControl {
@@ -359,7 +359,7 @@
 
 .activityToggle > svg { flex-shrink: 0; }
 .activityToggle::-webkit-details-marker { display: none; }
-.activityToggle > span:first-of-type { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activityToggle > span:first-of-type { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) {
   .activityToggle:hover { color: var(--mantine-color-text); background: var(--sc-soft); }
 }
@@ -427,7 +427,8 @@
   .message .actions { opacity: 0; }
   .message:hover .actions,
   .message:focus-within .actions,
-  .transcript > .message[data-author='assistant']:last-child .actions { opacity: 1; }
+  .transcript > .message[data-author='assistant']:last-child .actions,
+  .virtualRow[data-last] .message[data-author='assistant'] .actions { opacity: 1; }
 }
 
 .footer {
@@ -465,7 +466,7 @@
     padding-block: 1rem max(.625rem, env(safe-area-inset-bottom));
   }
   .homeDock { grid-row: 2; }
-  .homeTitle { font-size: clamp(1.45rem, 5.4vw, 1.7rem); }
+  .homeTitle { font-size: 1.5rem; }
   .guestHome { padding-block: 1rem; }
   .message[data-author='user'] { max-width: 88%; }
   .activityToggle { min-height: 44px; }
@@ -473,7 +474,7 @@
   .addControl button { width: 44px; height: 44px; }
   .composerChip { --button-height: 44px; }
   .sendControl { position: relative; width: 44px; }
-  .sendButton::after { position: absolute; content: ''; inset: -4px; }
+  .sendButton::after { position: absolute; content: ''; inset: -6px; }
   .footer { padding-block-end: max(.625rem, env(safe-area-inset-bottom)); }
 }
 

@@ -220,7 +220,8 @@ function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | 
   });
   return <div className={styles.virtualTranscript} style={{ height: rows.getTotalSize() }} data-virtual-transcript>
     {rows.getVirtualItems().map((row) => (
-      <div className={styles.virtualRow} key={row.key} data-index={row.index} ref={rows.measureElement}
+      <div className={styles.virtualRow} key={row.key} data-index={row.index} data-last={row.index === ids.length - 1 || undefined}
+        ref={rows.measureElement}
         style={{ transform: `translateY(${row.start}px)` }}>
         <ThreadPrimitive.Unstable_MessageById messageId={ids[row.index]} components={messages} />
       </div>
