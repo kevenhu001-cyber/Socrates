@@ -16,12 +16,14 @@ export function QuietSegmented<T extends string>({
   onChange,
   ariaLabel,
   className,
+  pill = true,
 }: {
   items: ReadonlyArray<QuietSegmentItem<T>>;
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
   className?: string;
+  pill?: boolean;
 }) {
   return (
     <SegmentedControl
@@ -29,6 +31,7 @@ export function QuietSegmented<T extends string>({
       data-slot="toggle-group"
       value={value}
       size="sm"
+      pill={pill}
       aria-label={ariaLabel}
       onChange={(next) => {
         if (next) onChange(next as T);

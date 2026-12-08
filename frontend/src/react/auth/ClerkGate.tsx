@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ClerkProvider, SignIn, useAuth, useClerk } from '@clerk/react';
 import { AuthCard } from '../ui/page/AuthCard';
+import { AuthMasthead } from './AuthMasthead';
 import { Button } from '../ui/v3/button';
 import { apiFetch } from '../../util/api/index.ts';
 import { markAuthSuccess, setCurrentUser, type UserRecord } from '../../auth/sessionIdentity.ts';
@@ -164,11 +165,8 @@ export default function ClerkGate() {
         },
       }}
     >
+      <AuthMasthead />
       <AuthCard>
-        <div className="auth-brand">
-          <img src="/logo.png" width={32} height={32} alt="" className="logo-img" />
-          <span>Socrates</span>
-        </div>
         <ClerkAccess />
       </AuthCard>
     </ClerkProvider>

@@ -14,10 +14,6 @@ export interface ProfileUserSnapshot {
 export interface ProfileSnapshot {
   user: ProfileUserSnapshot;
   webSearchOn: boolean;
-  currentLang: string;
-  instResponse: string;
-  instAbout: string;
-  instSaveState: { text: string; className: string } | null;
   revision: number;
 }
 
@@ -36,10 +32,6 @@ export const profileState = createImmutableBridge<ProfileSnapshot, ProfileUpdate
       subEnd: null,
     },
     webSearchOn: false,
-    currentLang: 'en',
-    instResponse: '',
-    instAbout: '',
-    instSaveState: null,
     revision: 0,
   },
   reducer: (_state, update) => ({ ...update, user: { ...update.user } }),

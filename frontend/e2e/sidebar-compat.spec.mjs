@@ -41,13 +41,13 @@ test('Sidebar React nav buttons navigate and reflect active state', async ({ pag
   await waitForAppShell(page);
 
   // React calls the typed navigation service directly.
-  await page.locator('#navPlugins').click();
-  await expect(page).toHaveURL(/\/plugins$/);
+  await page.locator('#navLibrary').click();
+  await expect(page).toHaveURL(/\/library$/);
 
-  // The Plugins button should now have the .active class (React re-renders).
-  const pluginsBtn = page.locator('#navPlugins');
-  await expect(pluginsBtn).toHaveClass(ACTIVE_CLASS);
-  await expect(pluginsBtn).toHaveAttribute('aria-current', 'page');
+  // The Library button should now have the .active class (React re-renders).
+  const libraryBtn = page.locator('#navLibrary');
+  await expect(libraryBtn).toHaveClass(ACTIVE_CLASS);
+  await expect(libraryBtn).toHaveAttribute('aria-current', 'page');
 });
 
 test('typed recents filter updates while the compact drawer hides chips', async ({ page }) => {

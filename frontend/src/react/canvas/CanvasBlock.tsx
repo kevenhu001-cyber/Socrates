@@ -19,16 +19,6 @@ interface CanvasBlockProps {
 /**
  * ChatGPT-style editable reply surface.
  *
- *   ┌────────────────────────────────────────────┐
- *   │ [write icon] write             [orig][edit][copy][iterate][fullscreen] │
- *   ├────────────────────────────────────────────┤
- *   │  The assistant's reply, sanitized HTML     │
- *   │  rendered into a contentEditable inner     │
- *   │  div. Editing toggles the accent ring and  │
- *   │  writes editedText through the session     │
- *   │  state action.                              │
- *   └────────────────────────────────────────────┘
- *
  * The legacy pipeline writes the canvas wrapper via wrapForCanvas in
  * app entrypoint:renderAssistantHTML. React hydrates from the same data-canvas-id
  * attribute and never enters dangerouslySetInnerHTML for this message.
@@ -102,13 +92,13 @@ export function CanvasBlock({
   }, [originalText]);
 
   const iterate = useCallback(() => {
-    const text = innerRef.current?.innerText ?? '';
+    const text = innerRef.current?.innerText ?? originalText;
     if (!text.trim()) return;
     /* Reuse the active rich composer API so markdown is parsed as editor
        content and the controller can retain the draft if the editor is
        between surfaces or temporarily unmounted. */
     setComposerMarkdown('chat', text);
-  }, []);
+  }, [originalText]);
 
   const fullscreen = useCallback(() => {
     setIsFullscreen((prev) => !prev);

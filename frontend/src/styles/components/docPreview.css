@@ -18,34 +18,13 @@
 
 .doc-preview-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  padding: var(--ui-space-sm) var(--ui-space-lg);
+  flex-wrap: wrap;
+  gap: var(--ui-space-xs);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border-bottom: 1px solid var(--ui-border-subtle);
   background: var(--ui-bg-page);
-}
-
-.doc-preview-open-original {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-sm);
-  min-height: var(--ui-control-sm);
-  padding-inline: var(--ui-space-md);
-  font-size: var(--ui-font-size-sm);
-  font-weight: var(--ui-font-weight-medium);
-  color: var(--ui-text-primary);
-  text-decoration: none;
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-control);
-  transition: color var(--ui-duration-fast, 150ms) var(--ui-ease-out);
-}
-
-.doc-preview-open-original:hover {
-  background: var(--ui-bg-hover);
-}
-
-.doc-preview-open-original:focus-visible {
-  outline: none;
-  box-shadow: var(--ui-focus-shadow);
 }
 
 .doc-preview-stage {
@@ -166,53 +145,41 @@
   }
 }
 
-@media (max-width: 768px) {
-  .doc-preview-open-original {
-    min-height: var(--ui-control-touch);
-  }
-  .doc-preview-toolbar /* Keep identical PDF toolbar height and wrapping while the first page paints. */
-.doc-preview-toolbar[data-pending] > * {
-    visibility: hidden;
-  }
-
-  .doc-preview-toolbar-btn {
-    min-width: var(--ui-control-touch);
-    min-height: var(--ui-control-touch);
-  }
-}
-
-/* ── PDF toolbar ─────────────────────────────────────────────────────── */
-
-.doc-preview-toolbar {
+/* A single command line leaves the page, not the chrome, in focus. Group
+   page and zoom controls so each stays intact if the narrow dock wraps. */
+.doc-preview-toolbar,
+.doc-preview-control-group {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--ui-space-xxs);
+}
+.doc-preview-toolbar {
+  flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: var(--ui-space-xs);
-  padding: var(--ui-space-xs) var(--ui-space-sm);
-  background: var(--ui-bg-page);
-  border-bottom: 1px solid var(--ui-border-subtle);
+  justify-content: space-between;
+  column-gap: var(--ui-space-sm);
 }
-
+.doc-preview-toolbar[data-pending] {
+  visibility: hidden;
+}
 .doc-preview-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  min-width: var(--ui-control-sm);
+  padding-inline: 0;
 }
-
 .doc-preview-toolbar-page,
 .doc-preview-toolbar-zoom {
-  min-width: 4em;
-  text-align: center;
-  font-size: var(--ui-font-size-sm);
   color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-sm);
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.doc-preview-toolbar-divider {
-  width: 1px;
-  height: var(--ui-control-sm);
-  background: var(--ui-border-subtle);
+@media (pointer: coarse) {
+  .doc-preview-toolbar-btn,
+  .doc-preview-open-original {
+    min-width: var(--ui-control-touch);
+    min-height: var(--ui-control-touch);
+  }
 }
 
 /* ── Content areas ───────────────────────────────────────────────────── */
@@ -490,23 +457,23 @@
 }
 
 .doc-preview-text {
-  max-width: 860px;
+  max-width: 72ch;
   margin: 0 auto;
   padding: var(--ui-space-lg);
   border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
   background: var(--ui-bg-panel);
   color: var(--ui-text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--ui-font-size-sm);
+  font-family: var(--font-sans);
+  font-size: var(--ui-font-size-md);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .doc-preview-note {
-  max-width: 860px;
-  margin: var(--ui-space-md) auto 0;
+  max-width: 72ch;
+  margin: var(--ui-space-sm) auto;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
 }

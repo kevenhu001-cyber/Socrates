@@ -111,7 +111,6 @@ export interface LegacyShare {
 
 export interface LegacyProfile {
   saveProfileName(name: string): Promise<boolean>;
-  onCustomInstructionsChange(response: string, about: string): void;
   toggleProfileWebSearch(): void;
   confirmClearCache(): void;
   confirmClearSettings(): void;

@@ -75,7 +75,7 @@ export function DiagnosticView({
     [revision],
   );
   return (
-    <div className={`diag-rn diag-${screen.kind}`} style={{ paddingInline: 12 }}>
+    <div className={`diag-rn diag-${screen.kind}`}>
       <WebUiTheme>
         <DiagnosticPanel
           screen={screen}

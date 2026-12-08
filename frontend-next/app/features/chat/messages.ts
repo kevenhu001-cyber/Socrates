@@ -1,0 +1,177 @@
+import type { ExamData } from '@socrates/contracts';
+import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
+import { api } from '../../lib/api';
+import type { ChatRequestMessage } from './transport';
+
+export interface StoredAttachment {
+  id: string;
+  fileId?: string;
+  name: string;
+  kind: string;
+  mime: string;
+  size: number;
+  dataUrl?: string;
+}
+
+export interface StoredMessage {
+  id: string;
+  clientId?: string | null;
+  role: string;
+  parentId?: string | null;
+  rawText?: string | null;
+  content?: string | null;
+  reasoningContent?: string | null;
+  summary?: string | null;
+  attachments?: StoredAttachment[] | null;
+  toolCalls?: unknown[] | null;
+  createdAt?: string;
+  state?: 'working' | 'failed' | 'cancelled';
+}
+
+export interface HistoryCursor {
+  id: string;
+  createdAt: string;
+}
+
+export interface SessionDetail {
+  id: string;
+  title?: string;
+  topic?: string;
+  kind?: string;
+  examData?: ExamData;
+  mode?: 'chat' | 'tutor';
+  projectId?: string;
+  assistantId?: string;
+  branchedFrom?: { sessionId?: string };
+  messages: StoredMessage[];
+  messagesPage?: { cursor?: HistoryCursor | null; total?: number };
+}
+
+export function textOf(message: StoredMessage) {
+  return message.rawText ?? message.content ?? '';
+}
+
+export function messageId(message: StoredMessage) {
+  return message.clientId || message.id;
+}
+
+export function isVisibleMessage(message: StoredMessage) {
+  return message.role === 'assistant' || message.role === 'user';
+}
+
+export function fileUrl(fileId: string) {
+  return `/api/v2/files/${encodeURIComponent(fileId)}/raw`;
+}
+
+export function toAttachment(file: StoredAttachment): CompleteAttachment {
+  const image = file.kind === 'image' && file.dataUrl?.startsWith('data:image/');
+  const contents = image && file.dataUrl
+    ? [{ type: 'image' as const, image: file.dataUrl, filename: file.name }]
+    : file.fileId
+      ? [{ type: 'file' as const, data: fileUrl(file.fileId), filename: file.name, mimeType: file.mime }]
+      : [];
+  return {
+    id: file.fileId || file.id,
+    type: file.kind,
+    name: file.name,
+    contentType: file.mime,
+    content: contents,
+    status: { type: 'complete' },
+  };
+}
+
+export function createAttachmentAdapter(files: Map<string, StoredAttachment>, sessionId: string | undefined): AttachmentAdapter {
+  return {
+    accept: '*/*',
+    add: async ({ file }) => {
+      if (file.size > 25 * 1024 * 1024) throw new Error('The maximum attachment size is 25 MB.');
+      return {
+        id: crypto.randomUUID(),
+        file,
+        type: file.type.startsWith('image/') ? 'image' : 'file',
+        name: file.name,
+        status: { type: 'requires-action', reason: 'composer-send' },
+      };
+    },
+    send: async (pending, options) => {
+      const form = new FormData();
+      form.append('file', pending.file);
+      if (sessionId) form.append('sessionId', sessionId);
+      const result = await api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
+        '/api/v2/files', { method: 'POST', body: form, signal: options?.signal },
+      );
+      const file = {
+        id: result.id, fileId: result.id, name: result.name, kind: result.kind,
+        mime: result.mimeType, size: result.size,
+      };
+      files.set(file.id, file);
+      return toAttachment(file);
+    },
+    // A completed upload also belongs to the Library. Removing its composer chip
+    // must not delete that durable resource.
+    remove: async () => {},
+  };
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+export function toolId(value: unknown) {
+  const tool = record(value);
+  return String(tool.id ?? tool.toolCallId ?? tool.callId ?? tool.tool_use_id ?? tool.executionId ?? tool.name ?? '');
+}
+
+export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
+  const id = messageId(message);
+  const text = textOf(message);
+  const createdAt = message.createdAt ? new Date(message.createdAt) : undefined;
+  if (message.role === 'user') {
+    return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
+  }
+  const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
+  if (message.reasoningContent || message.summary) {
+    content.push({ type: 'reasoning', text: message.summary || message.reasoningContent || '' });
+  }
+  for (const [index, item] of (message.toolCalls ?? []).entries()) {
+    const tool = record(item);
+    let input = tool.input ?? tool.args;
+    if (typeof input === 'string') {
+      try { input = JSON.parse(input); } catch { input = { input }; }
+    }
+    const name = tool.name ?? tool.tool ?? tool.toolName;
+    content.push({
+      type: 'tool-call',
+      toolCallId: toolId(item) || `${id}-tool-${index}`,
+      toolName: typeof name === 'string' ? name : 'Tool',
+      argsText: JSON.stringify(input ?? {}),
+      result: tool.output ?? tool.result,
+      isError: tool.isError === true,
+    });
+  }
+  if (text) content.push({ type: 'text', text });
+  const status = message.state === 'working'
+    ? { type: 'running' as const }
+    : message.state === 'failed'
+      ? { type: 'incomplete' as const, reason: 'error' as const }
+      : message.state === 'cancelled'
+        ? { type: 'incomplete' as const, reason: 'cancelled' as const }
+        : { type: 'complete' as const, reason: 'stop' as const };
+  return { id, role: 'assistant', createdAt, content, status };
+}
+
+export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMessage[] {
+  return messages.filter(isVisibleMessage).slice(-100).map((message) => {
+    const rawText = textOf(message);
+    const pointers = (message.attachments ?? []).flatMap((file) => file.fileId
+      ? [`[Attached file: "${file.name.replace(/[\r\n"]/g, ' ')}" (${file.mime}, ${file.size} bytes) — fileId: ${file.fileId}. Call read_attachment with this fileId to read its contents.]`]
+      : []);
+    return {
+      role: message.role,
+      clientId: messageId(message),
+      rawText,
+      content: [rawText, ...pointers].filter(Boolean).join('\n\n'),
+      attachments: message.attachments,
+    };
+  });
+}

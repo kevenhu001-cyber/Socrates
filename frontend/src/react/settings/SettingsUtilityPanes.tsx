@@ -1,38 +1,40 @@
+import { useEffect, useState } from 'react';
 import { Icon } from '../icons/Icon';
-import { Button } from '../ui/v3/button';
-import { SettingsRow } from '../layout/SettingsRow';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
+import { GroupRow } from '../ui/page/GroupRow';
 import { SettingsSection } from './SettingsSection';
 import { getLegacyActions } from '../legacy/gateway.ts';
 import type { SettingsPaneProps } from './settings.types';
 
+function readNotificationPermission(): NotificationPermission | 'unavailable' {
+  return typeof Notification === 'undefined' ? 'unavailable' : Notification.permission;
+}
+
 export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) {
+  const [permission, setPermission] = useState(readNotificationPermission);
+  useEffect(() => {
+    if (hidden) return;
+    const refresh = () => setPermission(readNotificationPermission());
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [hidden]);
+
+  const status = {
+    granted: label('浏览器已允许', 'Allowed by browser'),
+    denied: label('浏览器已阻止', 'Blocked by browser'),
+    default: label('浏览器尚未授权', 'Not granted yet'),
+    unavailable: label('当前浏览器无法使用通知', 'Unavailable in this browser'),
+  }[permission];
+
   return (
     <section className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('通知', 'Notifications')}
-        description={label(
-          'Socrates 只在浏览器或系统允许时发送通知。',
-          'Socrates only sends notifications when the browser or system permits them.',
-        )}
-      />
-      <SettingsSection
-        title={label('通知权限', 'Notification permissions')}
-        description={label(
-          '推送与通知由操作系统或浏览器统一管理。',
-          'Push and notification permissions are managed by the operating system or browser.',
-        )}
-      >
-        <SettingsRow
-          leading={<Icon name="bell" size={18} aria-hidden />}
-          label={label('系统通知权限', 'Notification permissions')}
-          description={label(
-            '在浏览器或设备系统设置中管理 Socrates 的推送与通知权限。',
-            'Manage Socrates notification and push permissions in your browser or device system settings.',
-          )}
-          className="settings-choice"
-          control={<span className="settings-info-badge">{label('系统管理', 'System')}</span>}
-        />
+      <SettingsSection title={label('浏览器权限', 'Browser permission')}>
+        <div className="settings-permission-detail">
+          <strong><Icon name="bell" size={18} aria-hidden />{status}</strong>
+          <p>{permission === 'unavailable'
+            ? label('可在支持站点通知的浏览器中使用此功能。', 'Use a browser that supports website notifications to receive them.')
+            : label('要更改权限，请在地址栏的网站设置或设备设置中管理通知。', 'To make changes, manage notifications in the site controls in your address bar or in your device settings.')}</p>
+        </div>
       </SettingsSection>
     </section>
   );
@@ -41,40 +43,12 @@ export function NotificationsSettingsPane({ hidden, label }: SettingsPaneProps) 
 export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps) {
   return (
     <section className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('应用与连接', 'Apps & connections')}
-        description={label(
-          '连接外部服务，让 Socrates 在对话中使用它们。',
-          'Connect external services so Socrates can use them in chat.',
-        )}
-      />
-      <SettingsSection
-        title={label('插件与服务', 'Plugins & services')}
-        description={label(
-          '浏览可用连接，并管理已配置的插件。',
-          'Browse available connections and manage configured plugins.',
-        )}
-      >
-        <SettingsRow
-          leading={<Icon name="plug" size={18} aria-hidden />}
-          label={label('插件与服务', 'Plugins & services')}
-          description={label(
-            '查看可用连接，并管理已配置的插件。',
-            'Browse available connections and manage configured plugins.',
-          )}
-          className="settings-choice"
-          control={
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => {
-                const navigation = getLegacyActions().navigation;
-                navigation.openNav('plugins');
-              }}
-            >
-              {label('管理连接', 'Manage connections')}
-            </Button>
-          }
+      <SettingsSection title={label('已连接的服务', 'Connected services')}>
+        <GroupRow
+          leading={<Icon name="plug" size={20} aria-hidden />}
+          title={label('管理连接', 'Manage connections')}
+          description={label('前往应用目录添加、重新连接或断开服务。', 'Find, reconnect, or disconnect services in the Apps directory.')}
+          onClick={() => getLegacyActions().navigation.openNav('plugins')}
         />
       </SettingsSection>
     </section>
@@ -84,53 +58,19 @@ export function AppConnectionsSettingsPane({ hidden, label }: SettingsPaneProps)
 export function DataControlsSettingsPane({ hidden, label }: SettingsPaneProps) {
   return (
     <section className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('数据管理', 'Data controls')}
-        description={label(
-          '管理归档对话和资料库中的文件。',
-          'Manage archived chats and the files saved in your Library.',
-        )}
-      />
-      <SettingsSection
-        title={label('对话记录', 'Chat history')}
-        description={label(
-          '查看、恢复或永久删除已归档的对话。',
-          'View, restore, or permanently delete archived chats.',
-        )}
-      >
-        <SettingsRow
-          label={label('已归档会话', 'Archived sessions')}
-          className="settings-choice"
-          control={
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => getLegacyActions().navigation.openStorageModal()}
-            >
-              {label('管理', 'Manage')}
-            </Button>
-          }
+      <SettingsSection title={label('已保存的内容', 'Saved content')}>
+        <GroupRow
+          leading={<Icon name="storage" size={20} aria-hidden />}
+          title={label('已归档会话', 'Archived sessions')}
+          description={label('查看、恢复或永久删除归档的对话。', 'View, restore, or permanently delete archived chats.')}
+          onClick={() => getLegacyActions().navigation.openStorageModal()}
+          aria-haspopup="dialog"
         />
-        <SettingsRow
-          leading={<Icon name="storage" size={18} aria-hidden />}
-          label={label('文件与作品', 'Files & artifacts')}
-          description={label(
-            '在资料库中查看、整理或删除已保存的内容。',
-            'View, organize, and delete saved items in your Library.',
-          )}
-          className="settings-choice"
-          control={
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => {
-                const navigation = getLegacyActions().navigation;
-                navigation.openNav('library');
-              }}
-            >
-              {label('打开资料库', 'Open Library')}
-            </Button>
-          }
+        <GroupRow
+          leading={<Icon name="library" size={20} aria-hidden />}
+          title={label('打开资料库', 'Open Library')}
+          description={label('整理上传的文件和对话生成的作品。', 'Organize uploaded files and artifacts created in chat.')}
+          onClick={() => getLegacyActions().navigation.openNav('library')}
         />
       </SettingsSection>
     </section>

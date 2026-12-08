@@ -1,12 +1,12 @@
 import { createImmutableBridge } from '../store/bridge.ts';
 
 export type ShareVisibility = 'public' | 'private';
-
 export interface ShareSnapshot {
-  /** Whether the share modal is on screen. React owns the overlay's
-   *  visibility; the legacy module only publishes this flag. */
   open: boolean;
+  sessionId: string | null;
+  phase: 'loading' | 'loadError' | 'idle' | 'creating' | 'revoking';
   visibility: ShareVisibility;
+  linkVisibility: ShareVisibility | null;
   shareToken: string | null;
   shareUrl: string;
   status: string;
@@ -15,17 +15,20 @@ export interface ShareSnapshot {
 }
 
 type ShareUpdate = Omit<ShareSnapshot, 'revision'>;
+export const emptyShare: ShareUpdate = {
+  open: false,
+  sessionId: null,
+  phase: 'idle',
+  visibility: 'public',
+  linkVisibility: null,
+  shareToken: null,
+  shareUrl: '',
+  status: '',
+  error: '',
+};
 
 export const shareState = createImmutableBridge<ShareSnapshot, ShareUpdate>({
-  initial: {
-    open: false,
-    visibility: 'public',
-    shareToken: null,
-    shareUrl: '',
-    status: '',
-    error: '',
-    revision: 0,
-  },
+  initial: { ...emptyShare, revision: 0 },
   reducer: (_state, update) => update,
 });
 

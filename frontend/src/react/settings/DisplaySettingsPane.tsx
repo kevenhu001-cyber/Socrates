@@ -1,11 +1,9 @@
 import { QuietSegmented } from '../ui/page/QuietSegmented';
 import { Switch } from '../ui/v3/switch';
-import { Label as ShadcnLabel } from '../ui/v3/form';
-import { NativeControl as ShadcnNativeControl } from '../ui/NativeControl';
+import { NativeControl } from '../ui/NativeControl';
 import { Button } from '../ui/v3/button';
+import { Icon } from '../icons/Icon';
 import { SettingsRow } from '../layout/SettingsRow';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
-import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
 import {
   DISPLAY_FONT_STEPS,
@@ -14,13 +12,28 @@ import {
   WIDTH_LABELS,
 } from '../../displayPrefs.ts';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
-import type { SettingsPaneProps } from './settings.types';
+import type { SettingsLabel, SettingsPaneProps } from './settings.types';
 
-/**
- * Display: text size, content width, grid and background. Every control writes
- * through `settingsPreferenceActions`, so the value comes back from one store
- * instead of a local copy that could lag behind the document.
- */
+function ReadingPreview({ label }: Readonly<{ label: SettingsLabel }>) {
+  return (
+    <figure className="settings-reading-preview">
+      <figcaption>
+        <Icon name="display" size={16} aria-hidden />
+        {label('阅读效果预览', 'Reading preview')}
+      </figcaption>
+      <div className="settings-reading-sample">
+        <p className="settings-reading-question">
+          {label('为什么白天看不到大多数星星？', 'Why don’t we see most stars during the day?')}
+        </p>
+        <div className="settings-reading-answer">
+          <strong>{label('星星还在，只是天空太亮了。', 'The stars are still there. The sky is just too bright.')}</strong>
+          <p>{label('空气把阳光散射到各处，星光便很难从明亮的天空背景中分辨出来。', 'Air scatters sunlight in every direction, making the stars hard to distinguish against the bright sky.')}</p>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
 function BackgroundColorRow({
   label,
   tone,
@@ -28,36 +41,34 @@ function BackgroundColorRow({
   onChange,
   onReset,
 }: Readonly<{
-  label: (zh: string, en: string) => string;
+  label: SettingsLabel;
   tone: 'dark' | 'light';
   value: string;
   onChange: (value: string) => void;
   onReset: () => void;
 }>) {
+  const title = tone === 'dark'
+    ? label('深色背景', 'Dark background')
+    : label('浅色背景', 'Light background');
   return (
     <SettingsRow
-      label={label(
-        tone === 'dark' ? '深色背景' : '浅色背景',
-        tone === 'dark' ? 'Dark background' : 'Light background',
-      )}
-      labelClassName="settings-choice-label"
-      className="settings-choice settings-choice--color"
+      label={title}
+      htmlFor={`settings-background-${tone}`}
+      description={value || label('使用主题默认值', 'Theme default')}
+      className="settings-choice settings-background-row"
       control={
-        <div className="settings-bg-pickers">
-          <ShadcnLabel className="settings-bg-picker">
-            <ShadcnNativeControl
-              type="color"
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-            />
-            <span>
-              {label(tone === 'dark' ? '深色' : '浅色', tone === 'dark' ? 'Dark' : 'Light')}
-            </span>
-          </ShadcnLabel>
-          <Button variant="outline" type="button" onClick={onReset}>
+        <>
+          <NativeControl
+            id={`settings-background-${tone}`}
+            className="settings-background-swatch"
+            type="color"
+            value={value || (tone === 'dark' ? '#09090b' : '#ffffff')}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <Button variant="ghost" type="button" onClick={onReset} disabled={!value}>
             {label('重置', 'Reset')}
           </Button>
-        </div>
+        </>
       }
     />
   );
@@ -66,69 +77,47 @@ function BackgroundColorRow({
 export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProps>) {
   const display = useSettingsPreferencesStore((state) => state);
   const gridLabel = label('对话背景网格', 'Conversation grid');
+  const sizeLabel = label('文字大小', 'Text size');
+  const widthLabel = label('内容宽度', 'Content width');
 
   return (
     <section className="settings-pane settings-pane--display" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('显示', 'Display')}
-        description={label(
-          '控制对话的阅读密度、内容宽度与背景。',
-          'Control reading density, content width, and the conversation background.',
-        )}
-        actions={<SettingsSaveStatus label={label} />}
-      />
+      <ReadingPreview label={label} />
       <SettingsSection title={label('阅读与版式', 'Reading & layout')}>
         <SettingsRow
-          labelId="settings-font-size-label"
-          label={label('文字大小', 'Text size')}
-          description={label(
-            '统一调整对话与页面中的基础字号。',
-            'Adjust the base reading size across chat and pages.',
-          )}
-          labelClassName="settings-choice-label"
+          label={sizeLabel}
           className="settings-choice settings-choice--segmented"
           control={
             <QuietSegmented
-              ariaLabel={label('文字大小', 'Text size')}
+              pill={false}
+              ariaLabel={sizeLabel}
               value={String(display.font)}
               onChange={(val) => settingsPreferenceActions.setFont(Number(val))}
-              items={DISPLAY_FONT_STEPS.map((step, index) => ({
-                value: String(step),
-                label: FONT_LABELS[index],
-              }))}
+              items={DISPLAY_FONT_STEPS.map((step, index) => ({ value: String(step), label: FONT_LABELS[index] }))}
             />
           }
         />
         <SettingsRow
-          labelId="settings-content-width-label"
-          label={label('内容宽度', 'Content width')}
-          description={label(
-            '设置对话内容可以占用的最大宽度。',
-            'Set how wide the conversation column may grow.',
-          )}
-          labelClassName="settings-choice-label"
+          label={widthLabel}
           className="settings-choice settings-choice--segmented"
           control={
             <QuietSegmented
-              ariaLabel={label('内容宽度', 'Content width')}
+              pill={false}
+              ariaLabel={widthLabel}
               value={String(display.width)}
               onChange={(val) => settingsPreferenceActions.setWidth(Number(val))}
-              items={DISPLAY_WIDTH_STEPS.map((step, index) => ({
-                value: String(step),
-                label: WIDTH_LABELS[index],
-              }))}
+              items={DISPLAY_WIDTH_STEPS.map((step, index) => ({ value: String(step), label: WIDTH_LABELS[index] }))}
             />
           }
         />
       </SettingsSection>
-      <SettingsSection title={label('背景', 'Background')}>
+      <SettingsSection
+        title={label('对话背景', 'Conversation background')}
+        description={label('自定义值只改变背景的明度。设置保存在此设备。', 'Custom values only change brightness. Display preferences stay on this device.')}
+      >
         <SettingsRow
           htmlFor="settings-conversation-grid"
           label={gridLabel}
-          description={label(
-            '在对话背景上显示一层淡淡的网格。',
-            'Show a subtle grid behind the conversation.',
-          )}
           className="settings-choice settings-choice--switch"
           control={
             <Switch
@@ -142,14 +131,14 @@ export function DisplaySettingsPane({ hidden, label }: Readonly<SettingsPaneProp
         <BackgroundColorRow
           label={label}
           tone="dark"
-          value={display.darkBg || '#09090b'}
+          value={display.darkBg}
           onChange={settingsPreferenceActions.setDarkBackground}
           onReset={settingsPreferenceActions.resetDarkBackground}
         />
         <BackgroundColorRow
           label={label}
           tone="light"
-          value={display.lightBg || '#ffffff'}
+          value={display.lightBg}
           onChange={settingsPreferenceActions.setLightBackground}
           onReset={settingsPreferenceActions.resetLightBackground}
         />

@@ -1,6 +1,6 @@
 import { test } from './_state-fixture.mjs';
 import { expect } from '@playwright/test';
-import { gotoAndSettle } from './_lib.mjs';
+import { openSecondaryDestination, gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
 /* `active` is the shell's selected-state marker, not the primitive's press
@@ -36,9 +36,6 @@ test('sidebar exposes the primary destinations', async ({ page }) => {
     'navSearch',
     'navLibrary',
     'navProjects',
-    'navScheduled',
-    'navPlugins',
-    'navSites',
     'navMore',
   ]);
 
@@ -128,9 +125,9 @@ test('tutor sidebar panel selection is driven by React state', async ({ page }) 
   await expect(recentsPanel).toBeHidden();
 });
 
-test('Plugins is a direct sidebar destination', async ({ page }) => {
-  await page.locator('#navPlugins').click();
-  await expect(page.locator('#navPlugins')).toHaveClass(NAV_ACTIVE);
+test('Plugins opens from the workspace menu', async ({ page }) => {
+  await openSecondaryDestination(page, 'plugins');
+  await expect(page.locator('#navMore')).toHaveClass(NAV_ACTIVE);
   await expect(page.locator('#pluginsPanel')).toBeVisible();
   /* The React directory opens on the public scope (plugin-directory.spec
      owns the detailed scope/filter matrix). The default smoke catalog has
@@ -166,7 +163,7 @@ test('workspace destinations replace the chat landing instead of stacking under 
      rules used to outrank `.hidden`, so selecting a sidebar page left the
      greeting/composer on screen and pushed the panel below the fold. */
   for (const [navId, panelId] of [
-    ['navPlugins', '#pluginsPanel'],
+    ['navLibrary', '#libraryPanel'],
     ['navProjects', '#spacesPanel'],
   ]) {
     await page.locator(`#${navId}`).click();
@@ -265,9 +262,9 @@ test('desktop share control renders its svg, not the text label', async ({ page 
   expect(share.labelDisplay ?? 'none').toBe('none');
 });
 
-test('Exam is a direct sidebar destination', async ({ page }) => {
-  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('exam'));
-  await expect(page.locator('#navExam')).toHaveClass(NAV_ACTIVE);
+test('Exam is reachable from More', async ({ page }) => {
+  await openSecondaryDestination(page, 'exam');
+  await expect(page.locator('#navMore')).toHaveClass(NAV_ACTIVE);
   await expect(page.locator('#examView')).toBeVisible();
 });
 
@@ -352,7 +349,7 @@ test('account row exposes profile and settings through its menu', async ({ page 
   const overlay = page.locator('#settingsPage');
   await expect(overlay).toBeVisible();
   await overlay.locator('.settings-nav button').last().click();
-  await expect(overlay.locator('.settings-account-card')).toBeVisible();
+  await expect(overlay.getByRole('textbox', { name: 'Display name' })).toBeVisible();
 });
 
 test('collapsed sidebar rail keeps only the avatar of the account row', async ({ page }) => {
@@ -416,7 +413,7 @@ test('phone drawer keeps navigation, account and More menus in view', async ({ p
   expect(drawer.width).toBeLessThanOrEqual(390 - 44);
   expect(Math.round(panel.x)).toBe(Math.round(drawer.x));
   await expect(page.locator('#sidebarMobileRailRoot')).toBeHidden();
-  for (const id of ['navNew', 'navLibrary', 'navProjects', 'navImages', 'navMore']) {
+  for (const id of ['navNew', 'navSearch', 'navLibrary', 'navProjects', 'navMore']) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
 
@@ -555,9 +552,8 @@ test('every routed destination restores its page host after a direct visit', asy
     await expect(page.locator('#' + host)).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-main-view', host);
     if (destination !== 'admin') {
-      await expect(
-        page.locator('#nav' + destination[0].toUpperCase() + destination.slice(1)),
-      ).toHaveClass(NAV_ACTIVE);
+      const navId = { library: 'navLibrary', projects: 'navProjects' }[destination] ?? 'navMore';
+      await expect(page.locator('#' + navId)).toHaveClass(NAV_ACTIVE);
     }
     await expect(page.locator('#topicSetup')).toBeHidden();
   }
@@ -577,10 +573,8 @@ test('sidebar search opens the same global search as the keyboard shortcut', asy
 
 test('desktop recent filtering stays distinct from global search', async ({ page }) => {
   const filter = page.locator('#sidebarSearch');
-  // The Recents shelf always carries its filter on desktop; the global
-  // search row is a different entry point.
-  await expect(filter).toBeVisible();
-  await filter.click();
+  const trigger = page.getByRole('button', { name: 'Filter recent chats' });
+  await trigger.click();
   await expect(filter).toBeFocused();
   await filter.fill('needle');
   await expect(page.locator('#cmdKInput')).toBeHidden();
@@ -597,7 +591,10 @@ test('More menu supports keyboard navigation and returns focus on dismissal', as
   await expect(items.first()).toBeFocused();
   const incognito = menu.getByRole('menuitemcheckbox', { name: /Incognito chat|无痕/ });
   // Every menu row, including the checked-state action, is reachable by arrows.
-  for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowDown');
+  for (let index = 0; index < (await items.count()); index += 1) {
+    if (await incognito.evaluate((item) => item === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
   await expect(incognito).toBeFocused();
   await page.keyboard.press('Home');
   await expect(items.first()).toBeFocused();

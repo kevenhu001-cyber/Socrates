@@ -24,11 +24,11 @@ for (const theme of ['light', 'dark']) {
     await capture(`sidebar-1440-${theme}`);
     await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
     const settings = page.locator('#settingsPage');
-    await expect(settings.locator('.settings-pane:visible h2')).toHaveText('General');
+    await expect(settings.getByRole('radiogroup', { name: 'Color mode' })).toBeVisible();
     await capture(`settings-general-1440-${theme}`);
 
     await settings.locator('.settings-nav [data-section="models"]').click();
-    await expect(settings.locator('.settings-pane:visible h2')).toHaveText('Models & voice');
+    await expect(settings.locator('#settingsTitle')).toHaveText('Models & voice');
     await settings.locator('#addProviderBtn').click();
     await settings.locator('[data-preset="deepseek"]').click();
     const workbench = settings.locator('.provider-workbench');

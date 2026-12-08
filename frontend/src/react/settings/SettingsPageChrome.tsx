@@ -1,7 +1,6 @@
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, Ref } from 'react';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Button } from '../ui/v3/button';
 import { PageSearchField } from '../ui/page/PageSearchField';
-import { GroupCard } from '../ui/page/GroupCard';
 import { GroupRow } from '../ui/page/GroupRow';
 import { Icon, type IconProps } from '../icons/Icon';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
@@ -27,13 +26,13 @@ function highlightMatch(text: string, query: string): ReactNode {
 }
 
 const categoryIcons: Record<SettingsSection, IconProps['name']> = {
-  general: 'sliders',
+  general: 'gear',
   display: 'display',
   notifications: 'bell',
-  personalization: 'personalization',
-  models: 'model',
-  apps: 'apps',
-  data: 'dataControls',
+  personalization: 'comment',
+  models: 'brain',
+  apps: 'plug',
+  data: 'storage',
   account: 'user',
 };
 
@@ -55,69 +54,52 @@ function SettingsIdentity({
         <Avatar
           className="settings-identity-avatar"
           initials={user.isSignedIn ? user.initials : null}
-          fallback={<Icon name="user" size={22} />}
+          fallback={<Icon name="user" size={20} />}
         />
       }
-      title={label('账户', 'Account')}
-      value={identity}
+      title={identity}
+      description={label('账户与个人资料', 'Account and profile')}
       trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
     />
   );
 }
 
-/**
- * Desktop rail footer: who these settings belong to. Deliberately not a
- * `data-section` row — the account category remains the single navigable
- * entry, so the rail still reports eight categories.
- */
-function SettingsAccountFooter({
+export function SettingsHeader({
+  title,
+  mobile,
+  mobileIndex,
   label,
-  onOpen,
-}: Readonly<{ label: SettingsLabel; onOpen: () => void }>) {
-  const user = useUserInfo();
-  const free = user.tier === 'diophantus' || user.tier === 'free';
-  const name = user.displayName || user.email || label('访客', 'Guest');
-  return (
-    <GroupRow
-      className="settings-nav-account"
-      aria-label={label('打开账户设置', 'Open account settings')}
-      onClick={onOpen}
-      leading={
-        <Avatar
-          className="settings-nav-avatar"
-          initials={user.isSignedIn ? user.initials : null}
-          fallback={<Icon name="user" size={18} />}
-        />
-      }
-      title={<span className="settings-nav-account-name">{name}</span>}
-      description={
-        <span className="settings-nav-account-plan">
-          {free ? label('免费版', 'Free') : user.tierLabel}
-        </span>
-      }
-      trailing={<Icon name="chevronRight" size={16} className="settings-nav-account-chevron" />}
-    />
-  );
-}
-
-export function SettingsMobileBack({
-  label,
+  onClose,
   onBack,
 }: Readonly<{
+  title: string;
+  mobile: boolean;
+  mobileIndex: boolean;
   label: SettingsLabel;
+  onClose: () => void;
   onBack: () => void;
 }>) {
+  const child = mobile && !mobileIndex;
   return (
-    <Button
-      id="settingsMobileBack"
-      type="button"
-      variant="ghost"
-      className="settings-mobile-back"
-      onClick={onBack}
-      aria-label={label('所有设置', 'All settings')}
-    >
-      <Icon name="chevronLeft" size={20} />
-    </Button>
+    <header className="settings-header">
+      <div className="settings-header-inner">
+        {mobile ? (
+          <Button
+            id={child ? 'settingsMobileBack' : 'settingsCloseBtn'}
+            variant="ghost"
+            size="icon-lg"
+            className="settings-header-button"
+            aria-label={child ? label('所有设置', 'All settings') : label('返回', 'Back')}
+            onClick={child ? onBack : onClose}
+          >
+            <Icon name="chevronLeft" size={20} />
+          </Button>
+        ) : null}
+        <div className="settings-heading">
+          <h1 id="settingsTitle" data-page-title="" tabIndex={-1}>{title}</h1>
+        </div>
+      </div>
+    </header>
   );
 }
 
@@ -129,8 +111,7 @@ export function SettingsNavigation({
   query,
   section,
   mobile,
-  theme,
-  onThemeChange,
+  onClose,
   categoryListRef,
   onQueryChange,
   onSectionChange,
@@ -142,13 +123,14 @@ export function SettingsNavigation({
   query: string;
   section: SettingsSection;
   mobile: boolean;
-  /** Current color-mode preference, for the phone index shortcut. */
-  theme: string;
-  onThemeChange: (theme: string) => void;
+  onClose: () => void;
   categoryListRef: Ref<HTMLDivElement>;
   onQueryChange: (query: string) => void;
   onSectionChange: (section: SettingsSection) => void;
 }>) {
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+
   /* Arrow keys walk the rail like a tab list: the categories are one
      control group, so moving between them should not require Tab through
      every row. Focus follows the selection, matching the visual state. */
@@ -166,7 +148,7 @@ export function SettingsNavigation({
       event.currentTarget.querySelectorAll<HTMLButtonElement>(
         '[data-section], [data-provider-result]',
       ),
-    );
+    ).filter((item) => !item.closest('[hidden]'));
     if (!items.length) return;
     const current = items.indexOf(document.activeElement as HTMLButtonElement);
     if (current < 0) return;
@@ -179,10 +161,10 @@ export function SettingsNavigation({
     }
     items[next]?.focus();
     // Arrowing through search hits previews the label, never opens an editor.
-    if (!providerResults.length) items[next]?.click();
+    if (!searching) items[next]?.click();
   };
 
-  const renderCategory = ({ key, name }: SettingsCategory) => {
+  const renderCategory = ({ key, name, description }: SettingsCategory) => {
     const categoryIcon = categoryIcons[key];
     const current = !mobile && section === key;
     return (
@@ -194,11 +176,11 @@ export function SettingsNavigation({
         onClick={() => onSectionChange(key)}
         leading={
           <span className="settings-category-icon">
-            <Icon name={categoryIcon} size={20} />
+            <Icon name={categoryIcon} size={mobile ? 20 : 16} />
           </span>
         }
         title={<span className="settings-category-name">{highlightMatch(name, query)}</span>}
-        description={query.trim() ? settingsGroupLabel(key, label) : undefined}
+        description={searching ? description : undefined}
         trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
       />
     );
@@ -206,75 +188,53 @@ export function SettingsNavigation({
 
   const searching = Boolean(query.trim());
   const resultCount = categories.length + providerResults.length;
-  const appearanceQuick = mobile ? (
-    <div className="settings-appearance-quick">
-      <span className="settings-appearance-quick-label">
-        <Icon name="display" size={16} aria-hidden />
-        {label('外观', 'Appearance')}
-      </span>
-      <fieldset
-        className="settings-appearance-quick-options"
-        aria-label={label('颜色模式', 'Color mode')}
-      >
-        {[
-          { value: 'light', icon: 'sun' as const, zh: '浅色', en: 'Light' },
-          { value: 'dark', icon: 'moon' as const, zh: '深色', en: 'Dark' },
-          { value: 'system', icon: 'display' as const, zh: '系统', en: 'System' },
-        ].map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant="ghost"
-            size="surface"
-            className="settings-appearance-quick-item"
-            aria-pressed={theme === option.value}
-            onClick={() => onThemeChange(option.value)}
-          >
-            <Icon name={option.icon} size={16} aria-hidden />
-            {label(option.zh, option.en)}
-          </Button>
-        ))}
-      </fieldset>
-    </div>
-  ) : null;
-
-  const showOverview = mobile && !query.trim();
-  const groups = SETTINGS_GROUPS.map(({ sections }) =>
-    sections.flatMap((key) =>
-      categories.filter((category) => category.key === key && (!showOverview || key !== 'account')),
+  const showIdentity = mobile && !searching;
+  const groups = SETTINGS_GROUPS.map(({ key, sections }) => ({
+    key,
+    rows: sections.flatMap((section) =>
+      categories.filter((category) => category.key === section && (!showIdentity || section !== 'account')),
     ),
-  );
+  }));
   const search = (
     <div className="settings-search">
       <PageSearchField
         inputId="settingsSearchInput"
+        inputRef={searchInput}
         label={label('搜索设置', 'Search settings')}
         query={query}
         onQuery={onQueryChange}
+        clear={{
+          label: label('清除搜索', 'Clear search'),
+          onClick: () => {
+            onQueryChange('');
+            searchInput.current?.focus();
+          },
+        }}
       />
     </div>
   );
 
   return (
     <nav className="settings-nav" aria-label={label('设置分类', 'Settings categories')}>
-      {mobile ? null : (
-        <div className="settings-nav-head">
-          <span className="settings-nav-heading">
-            <Icon name="gear" size={16} aria-hidden />
-            {label('设置', 'Settings')}
-          </span>
-          <span className="settings-nav-heading-hint">
-            {label('偏好、模型与账户', 'Preferences, models, and account')}
-          </span>
+      {!mobile ? (
+        <div className="settings-rail-header">
+          <Button
+            id="settingsCloseBtn"
+            variant="ghost"
+            size="icon-sm"
+            className="settings-header-button"
+            aria-label={label('关闭设置', 'Close settings')}
+            onClick={onClose}
+          >
+            <Icon name="chevronLeft" size={16} />
+          </Button>
+          <span>{label('设置', 'Settings')}</span>
         </div>
-      )}
+      ) : null}
       {search}
       <div className="settings-category-list" ref={categoryListRef}>
-        {showOverview ? (
-          <>
-            <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
-            {appearanceQuick}
-          </>
+        {showIdentity ? (
+          <SettingsIdentity label={label} onOpen={() => onSectionChange('account')} />
         ) : null}
         {searching ? (
           <output className="settings-nav-result-count">
@@ -290,7 +250,7 @@ export function SettingsNavigation({
           onKeyDown={mobile ? undefined : onCategoryKeyDown}
         >
           {providerResults.length ? (
-            <GroupCard className="settings-index-group">
+            <div className="settings-index-group">
               {providerResults.map((result) => (
                 <GroupRow
                   key={result.key}
@@ -302,26 +262,43 @@ export function SettingsNavigation({
                     result.presetId ? (
                       <ProviderMark providerId={result.presetId} size={20} />
                     ) : (
-                      <Icon name="model" size={20} />
+                      <Icon name="brain" size={20} />
                     )
                   }
                   onClick={(event) => onProviderResult(result.target, event.currentTarget)}
                 />
               ))}
-            </GroupCard>
+            </div>
           ) : null}
-          {groups.map((group, index) =>
-            group.length ? (
-              <div className="settings-index-section" key={SETTINGS_GROUPS[index].key}>
-                {!query.trim() ? (
-                  <p className="settings-index-group-label">
-                    {settingsGroupLabel(SETTINGS_GROUPS[index].sections[0], label)}
-                  </p>
-                ) : null}
-                <GroupCard className="settings-index-group">{group.map(renderCategory)}</GroupCard>
+          {groups.map(({ key, rows }) => {
+            if (!rows.length) return null;
+            const groupName = settingsGroupLabel(rows[0].key, label);
+            const expanded = searching || mobile || !collapsed.includes(key);
+            return (
+              <div className="settings-index-section" key={key}>
+                {searching ? null : mobile ? (
+                  <p className="settings-index-group-label">{groupName}</p>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="settings-index-group-label settings-group-toggle"
+                    aria-expanded={expanded}
+                    aria-controls={`settings-group-${key}`}
+                    onClick={() => setCollapsed((current) => (
+                      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+                    ))}
+                  >
+                    <Icon name={expanded ? 'chevronDown' : 'chevronRight'} size={14} />
+                    {groupName}
+                  </Button>
+                )}
+                <div id={`settings-group-${key}`} className="settings-index-group" hidden={!expanded}>
+                  {rows.map(renderCategory)}
+                </div>
               </div>
-            ) : null,
-          )}
+            );
+          })}
           {categories.length === 0 && !providerResults.length ? (
             <output className="settings-nav-empty">
               {label('没有匹配的设置。', 'No matching settings.')}
@@ -329,9 +306,6 @@ export function SettingsNavigation({
           ) : null}
         </fieldset>
       </div>
-      {mobile ? null : (
-        <SettingsAccountFooter label={label} onOpen={() => onSectionChange('account')} />
-      )}
     </nav>
   );
 }

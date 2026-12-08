@@ -14,6 +14,7 @@ test('one archived search reveals real sources with one disclosure', async ({ pa
           {
             id: 'single-search',
             name: 'web_search',
+            input: { query: 'a long query that need not be repeated in the finished answer' },
             status: 'completed',
             textOffset: 0,
             output: 'INTERNAL_DIAGNOSTIC_DO_NOT_RENDER',
@@ -42,6 +43,11 @@ test('one archived search reveals real sources with one disclosure', async ({ pa
   const trigger = answer.getByTestId('turn-activity-toggle');
   const details = answer.getByTestId('turn-activity-body');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAccessibleName('Searched 2 sites');
+  const marks = trigger.getByTestId('tool-site-mark');
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(0)).toHaveAttribute('title', 'example.com');
+  await expect(marks.nth(1)).toHaveAttribute('title', 'example.net');
   await expect(details.getByTestId('tool-source').first()).toBeHidden();
   await trigger.press('Enter');
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -118,6 +124,13 @@ test('mobile live execution follows prose and folds into the same answer on comp
     row.boundingBox(),
     second.boundingBox(),
   ]);
+  expect(activity.height).toBeGreaterThanOrEqual(44);
+  const [bodySize, activitySize] = await Promise.all(
+    [first, row].map((node) =>
+      node.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
+    ),
+  );
+  expect(activitySize).toBeLessThan(bodySize);
   expect(activity.y).toBeGreaterThanOrEqual(before.y + before.height);
   expect(after.y).toBeGreaterThanOrEqual(activity.y + activity.height);
   const sources = answer.getByTestId('tool-sources');

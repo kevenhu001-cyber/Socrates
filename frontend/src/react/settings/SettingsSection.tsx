@@ -1,58 +1,35 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { cn } from 'cn';
-import { GroupCard, GroupLabel } from '../ui/page/GroupCard';
 
-/**
- * SettingsSection — one setting per card, LobeHub's SettingCard grammar.
- *
- * A single outlined card: the title and its description form the card's
- * header block, the rows below are the body. The label sits inside the
- * card, so the card reads as one self-contained setting.
- */
+/** The page title identifies the pane; a section names only a distinct group of settings. */
 export function SettingsSection({
-  title,
-  description,
-  descriptionId,
-  actions,
-  children,
-  className,
-  danger = false,
+  title, description, descriptionId, actions, children, className, danger = false,
 }: Readonly<{
   title?: ReactNode;
   description?: ReactNode;
-  /** DOM id for the description, for `aria-describedby` on a control. */
   descriptionId?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
-  /** Draw the group as the destructive area (uses the danger edge/tint). */
   danger?: boolean;
 }>) {
+  const titleId = useId();
   return (
     <section
       className={cn('settings-section', danger && 'settings-danger-zone', className)}
       data-settings-section=""
+      aria-labelledby={title ? titleId : undefined}
     >
-      <GroupCard className="settings-section-body">
-        {title || description || actions ? (
-          <div className={cn('settings-section-head', actions && 'settings-section-head--actions')}>
-            <div className="settings-section-heading">
-              {title ? (
-                <GroupLabel danger={danger} className="settings-section-heading-label">
-                  {title}
-                </GroupLabel>
-              ) : null}
-              {description ? (
-                <p id={descriptionId} className="ui-group-hint settings-section-description">
-                  {description}
-                </p>
-              ) : null}
-            </div>
-            {actions ? <div className="settings-section-actions">{actions}</div> : null}
+      {title || description || actions ? (
+        <div className="settings-section-head">
+          <div className="settings-section-heading">
+            {title ? <h2 className="settings-section-title" id={titleId}>{title}</h2> : null}
+            {description ? <p id={descriptionId} className="settings-section-description">{description}</p> : null}
           </div>
-        ) : null}
-        {children}
-      </GroupCard>
+          {actions ? <div className="settings-section-actions">{actions}</div> : null}
+        </div>
+      ) : null}
+      <div className="settings-section-body">{children}</div>
     </section>
   );
 }

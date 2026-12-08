@@ -160,17 +160,16 @@
   margin-top: var(--ui-space-2-5);
 }
 
-/* Study surfaces shared by the diagnostic panel, knowledge map and
-   mistake book. Geometry lives here; the components own colour and type. */
+/* Give the prompt and the report the same reading column. Do not inset
+   another card inside the already padded transcript. */
+.diag-rn {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
 .diag-card {
   display: flex;
   flex-direction: column;
-  padding: var(--ui-space-xxl);
-}
-@media (max-width: 768px) {
-  .diag-card {
-    padding: var(--ui-space-xl);
-  }
 }
 
 /* Learning progress and optional boundary exploration. */
@@ -211,75 +210,51 @@
   animation: fadeIn var(--ui-duration-fast) var(--ui-ease-out);
 }
 .tutor-explore-dialog {
-  width: min(480px, 100%);
-  padding: 28px;
-  border: 1px solid var(--ui-border-subtle);
+  width: min(26rem, 100%);
+  padding: var(--ui-space-xl);
   border-radius: var(--ui-radius-dialog);
   background: var(--ui-bg-surface);
   box-shadow: var(--ui-shadow-dialog);
 }
-.tutor-explore-kicker {
-  margin-bottom: 9px;
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-bold);
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
 .tutor-explore-dialog h2 {
   margin: 0;
   color: var(--ui-text-primary);
-  font-family: var(--font-sans);
   font-size: var(--ui-font-size-xl);
   font-weight: var(--ui-font-weight-semibold);
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: var(--ui-heading-leading);
+  letter-spacing: var(--ui-heading-tracking);
+}
+.tutor-explore-dialog h2:focus {
+  outline: none;
 }
 .tutor-explore-dialog > p {
-  margin: var(--ui-space-md) 0 22px;
+  margin: var(--ui-space-sm) 0 var(--ui-space-xl);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-sm);
-  line-height: 1.65;
+  line-height: 1.55;
 }
 .tutor-explore-count {
   display: grid;
-  grid-template-columns: 1fr 82px;
+  grid-template-columns: minmax(0, 1fr) 5rem;
   align-items: center;
-  gap: 5px var(--ui-space-3-5);
-  padding: var(--ui-space-3-5) var(--ui-space-lg);
-  border: 1px solid var(--ui-border-subtle);
-  border-radius: var(--ui-radius-md);
-  background: var(--ui-bg-control);
-  color: var(--ui-text-primary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-semibold);
+  column-gap: var(--ui-space-lg);
+  row-gap: var(--ui-space-xxs);
 }
-.tutor-explore-count input {
+.tutor-explore-count-input {
   grid-column: 2;
-  grid-row: 1/3;
-  width: 100%;
+  grid-row: 1 / 3;
 }
 .tutor-explore-count small {
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xxs);
-  font-weight: var(--ui-font-weight-regular);
+  grid-column: 1;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
 }
 .tutor-explore-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 9px;
-  margin-top: 22px;
-}
-@media (max-width: 520px) {
-  .tutor-explore-dialog {
-    padding: 22px;
-  }
-  .tutor-explore-actions {
-    flex-direction: column-reverse;
-  }
-  .tutor-explore-actions [data-slot='button'] {
-    width: 100%;
-  }
+  flex-wrap: wrap;
+  gap: var(--ui-space-sm);
+  margin-top: var(--ui-space-xl);
 }
 
 /* Chat mode never presents tutoring controls. */

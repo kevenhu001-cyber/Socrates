@@ -151,7 +151,7 @@ for (const mode of ['dark', 'light']) {
     const panelRows = await page
       .locator('#sidebarNav .sidebar-nav-btn:visible')
       .evaluateAll((nodes) => nodes.map((node) => node.id));
-    expect(panelRows).toEqual(['navNew', 'navLibrary', 'navProjects', 'navImages', 'navMore']);
+    expect(panelRows).toEqual(['navNew', 'navSearch', 'navLibrary', 'navProjects', 'navMore']);
     const recent = page.locator('.recent-item').filter({ hasText: SESSION.title });
     await expect(recent).toBeVisible();
     expect((await recent.boundingBox()).height).toBe(44);
@@ -196,16 +196,12 @@ for (const mode of ['dark', 'light']) {
       path: `test-results/reference-alignment-${encodeURIComponent(mode)}-settings.png`,
     });
     await settings.locator('.settings-nav [data-section=general]').click();
-    const appearance = settings.getByRole('button', { name: '主题', exact: true });
+    const appearance = settings.getByRole('radiogroup', { name: '颜色模式' });
     const nextMode = mode === 'light' ? 'dark' : 'light';
-    await appearance.click();
-    await page
-      .getByRole('option', { name: nextMode === 'light' ? '浅色' : '深色', exact: true })
-      .click();
+    await appearance.getByRole('radio', { name: nextMode === 'light' ? '浅色' : '深色' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', nextMode);
     await page.emulateMedia({ colorScheme: mode });
-    await appearance.click();
-    await page.getByRole('option', { name: '系统', exact: true }).click();
+    await appearance.getByRole('radio', { name: '系统' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system');
     await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
     await settings.locator('#settingsMobileBack').click();
@@ -215,7 +211,7 @@ for (const mode of ['dark', 'light']) {
     await settingsSearch.fill('连接');
     await expect(settings.locator('.settings-nav [data-section]:visible')).toHaveCount(1);
     await settings.locator('[data-section=apps]').click();
-    await expect(settings.locator('.settings-pane:visible h2')).toHaveText('应用与连接');
+    await expect(settings.locator('#settingsTitle')).toHaveText('应用与连接');
     await settings.locator('#settingsMobileBack').click();
     await expect(settingsSearch).toHaveValue('连接');
     await settings.locator('#settingsCloseBtn').click();
@@ -241,13 +237,8 @@ for (const mode of ['dark', 'light']) {
     );
     expect(await selectedView.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('999px');
     const primary = page.locator('.library-new-pill');
-    await expect(primary).toHaveAttribute('aria-expanded', 'false');
-    await primary.click();
-    await expect(primary).toHaveAttribute('aria-expanded', 'true');
-    const upload = page.getByRole('menuitem', { name: '上传文件' });
-    await expect(upload).toBeInViewport();
-    await primary.click();
-    await expect(upload).toBeHidden();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), primary.click()]);
+    expect(chooser.isMultiple()).toBe(true);
     await page.mouse.move(385, 5);
     await assertNoOverflow(page);
     await page.screenshot({

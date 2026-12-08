@@ -1,4 +1,5 @@
 import type { ComponentType, ReactElement, SVGProps } from 'react';
+import { Separator } from '../ui/Separator';
 import {
   Calendar,
   ChatTemporary,
@@ -20,7 +21,7 @@ import { useMobileViewport } from '../sidebar-chrome/useMobileViewport.ts';
 import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { useMorePopoverDispatch } from './morePopover.store';
 import type { MorePopoverAction } from './types';
-import type { SidebarNavKey } from '../sidebar/types';
+import { MORE_DESTINATIONS, isMoreDestination, type MoreDestination } from './types';
 import { Icon } from '../icons/Icon';
 
 const POPOVER_ID = 'moreNavPopover';
@@ -35,44 +36,26 @@ interface MenuItemSpec {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
-const ITEMS: MenuItemSpec[] = [
-  {
-    action: 'skills',
-    labelKey: 'sidebar.nav.skills',
-    labelFallback: 'Skills',
-    icon: ToolsSkills,
-  },
-  {
-    action: 'images',
-    labelKey: 'sidebar.nav.images',
-    labelFallback: 'Images',
-    icon: ImageSquare,
-  },
-  {
-    action: 'assistants',
-    labelKey: 'sidebar.nav.assistants',
-    labelFallback: 'Assistants',
-    icon: RobotHead,
-  },
-  {
-    action: 'plugins',
-    labelKey: 'sidebar.nav.plugins',
-    labelFallback: 'Plugins',
-    icon: ConnectApps,
-  },
-  {
-    action: 'scheduled',
-    labelKey: 'sidebar.nav.scheduled',
-    labelFallback: 'Scheduled',
-    icon: Calendar,
-  },
-  {
-    action: 'sites',
-    labelKey: 'sidebar.nav.sites',
-    labelFallback: 'Sites',
-    icon: WebsiteNetwork,
-  },
-  { action: 'exam', labelKey: 'sidebar.nav.exam', labelFallback: 'Exam', icon: NotebookCheck },
+const PAGES: Record<MoreDestination, [string, MenuItemSpec['icon']]> = {
+  scheduled: ['Scheduled', Calendar],
+  plugins: ['Plugins', ConnectApps],
+  sites: ['Sites', WebsiteNetwork],
+  images: ['Images', ImageSquare],
+  assistants: ['Assistants', RobotHead],
+  exam: ['Exam', NotebookCheck],
+};
+
+const WORKSPACE_ITEMS: MenuItemSpec[] = [
+  ...MORE_DESTINATIONS.map((action) => ({
+    action,
+    labelKey: `sidebar.nav.${action}`,
+    labelFallback: PAGES[action][0],
+    icon: PAGES[action][1],
+  })),
+  { action: 'skills', labelKey: 'sidebar.nav.skills', labelFallback: 'Skills', icon: ToolsSkills },
+];
+
+const UTILITY_ITEMS: MenuItemSpec[] = [
   {
     action: 'incognito',
     labelKey: 'sidebar.nav.incognito',
@@ -109,44 +92,44 @@ function MoreMenuItems({
   current,
 }: {
   FoundationMenuItem: MenuItem;
-  current: SidebarNavKey;
+  current: MoreDestination | null;
 }) {
   const mobile = useMobileViewport();
   const user = useUserInfo();
   const incognito = useIncognito();
   const { pick } = useMorePopoverDispatch(mobile);
 
+  function renderItem(item: MenuItemSpec) {
+    const label = i18n(item.labelKey, item.labelFallback);
+    const preloadSettings = item.action === 'settings' ? preloadSettingsPage : undefined;
+    const ItemIcon = item.icon;
+    return (
+      <FoundationMenuItem
+        key={item.action}
+        data-destination={isMoreDestination(item.action) ? item.action : undefined}
+        className="sidebar-more-item"
+        role={item.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
+        aria-checked={item.action === 'incognito' ? incognito : undefined}
+        aria-current={item.action === current ? 'page' : undefined}
+        onPointerEnter={preloadSettings}
+        onPointerDown={preloadSettings}
+        onFocus={preloadSettings}
+        onClick={() => pick(item.action)}
+      >
+        <ItemIcon aria-hidden="true" focusable="false" />
+        <span>{label}</span>
+        {item.action === current && <Icon name="check" size={16} className="sidebar-more-check" />}
+      </FoundationMenuItem>
+    );
+  }
+
+  // Preserve the phone plan gate; desktop Sites was already open to browse.
+  const showSites = !mobile || (user.tier !== 'diophantus' && user.tier !== 'free');
   return (
     <>
-      {ITEMS.filter(({ action }) => {
-        if (action === 'sites') return mobile && user.tier !== 'diophantus' && user.tier !== 'free';
-        if (action === 'scheduled' || action === 'plugins') return mobile;
-        if (action === 'images') return !mobile;
-        return true;
-      }).map((item) => {
-        const label = i18n(item.labelKey, item.labelFallback);
-        const preloadSettings = item.action === 'settings' ? preloadSettingsPage : undefined;
-        const ItemIcon = item.icon;
-        return (
-          <FoundationMenuItem
-            key={item.action}
-            className="sidebar-more-item"
-            role={item.action === 'incognito' ? 'menuitemcheckbox' : 'menuitem'}
-            aria-checked={item.action === 'incognito' ? incognito : undefined}
-            aria-current={item.action === current ? 'page' : undefined}
-            onPointerEnter={preloadSettings}
-            onPointerDown={preloadSettings}
-            onFocus={preloadSettings}
-            onClick={() => pick(item.action)}
-          >
-            <ItemIcon aria-hidden="true" focusable="false" />
-            <span>{label}</span>
-            {item.action === current ? (
-              <Icon name="check" size={16} className="sidebar-more-check" />
-            ) : null}
-          </FoundationMenuItem>
-        );
-      })}
+      {WORKSPACE_ITEMS.filter(({ action }) => action !== 'sites' || showSites).map(renderItem)}
+      <Separator />
+      {UTILITY_ITEMS.map(renderItem)}
     </>
   );
 }
@@ -161,7 +144,7 @@ export function MorePopover({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
-  current?: SidebarNavKey;
+  current?: MoreDestination | null;
 }) {
   return (
     <DeferredMenu

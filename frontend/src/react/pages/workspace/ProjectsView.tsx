@@ -21,12 +21,14 @@ function ProjectRow({
   const color = /^#[0-9a-f]{3,8}$/i.test(project.color || '')
     ? project.color!
     : 'var(--ui-text-secondary)';
+  const description = project.description || projectMeta(project);
   return (
-    <div className="ui-page-card project-card project-row" key={project.id}>
+    <div className="workspace-row project-row">
       <Button
         variant="ghost"
+        size="touch"
         type="button"
-        className="project-main ui-page-card-main"
+        className="project-main"
         onClick={() => dispatch.openProject(project.id)}
       >
         <span className="project-icon" style={{ color }}>
@@ -34,7 +36,7 @@ function ProjectRow({
         </span>
         <span className="workspace-row-copy">
           <strong>{project.name}</strong>
-          <span>{projectMeta(project)}</span>
+          {description && <span>{description}</span>}
         </span>
       </Button>
       <Button
@@ -113,17 +115,11 @@ function ProjectsView({
     );
   } else {
     body = (
-      <>
-        <div className="ui-page-section-head projects-list-heading">
-          <h2>{i18n('projects.allProjects', 'All projects')}</h2>
-          <span>{visibleProjects.length}</span>
-        </div>
-        <div className="ui-card-grid ui-project-grid projects-list">
-          {visibleProjects.map((project) => (
-            <ProjectRow key={project.id} project={project} dispatch={dispatch} />
-          ))}
-        </div>
-      </>
+      <div className="projects-list">
+        {visibleProjects.map((project) => (
+          <ProjectRow key={project.id} project={project} dispatch={dispatch} />
+        ))}
+      </div>
     );
   }
 
@@ -131,12 +127,7 @@ function ProjectsView({
     <PageShell
       titleId="projects-directory-title"
       title={i18n('sidebar.spaces.title', 'Projects')}
-      description={
-        hasProjects
-          ? i18n('projects.directoryDesc', 'Keep related chats, files, and instructions together.')
-          : undefined
-      }
-      maxWidth="wide"
+      maxWidth="reading"
       className="projects-directory"
       actions={
         hasProjects && (
@@ -144,11 +135,11 @@ function ProjectsView({
             variant="default"
             type="button"
             className="projects-create-button ui-page-primary-action"
-            aria-label={i18n('projects.new', 'New')}
+            aria-label={i18n('projects.create', 'Create project')}
             onClick={() => dispatch.createProject()}
           >
             <Icon name="plus" size={18} />
-            <span>{i18n('projects.new', 'New')}</span>
+            <span>{i18n('projects.create', 'Create project')}</span>
           </Button>
         )
       }

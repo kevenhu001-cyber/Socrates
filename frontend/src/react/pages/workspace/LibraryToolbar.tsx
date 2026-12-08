@@ -17,7 +17,7 @@ import { Icon } from '../../icons/Icon';
 import { PageViewToggle } from '../../ui/page/PageTabs';
 import { t as translate } from '../../../ui/legacyI18n.ts';
 import type { useWorkspaceDispatch } from './workspace.hooks';
-import { ChevronDownIcon, FilterIcon, i18n } from './workspaceUi';
+import { FilterIcon, i18n } from './workspaceUi';
 import { triggerLibraryUpload } from './LibraryUploadInput';
 import { PageHeader } from '../../ui/page/PageHeader';
 import { PageSearchField } from '../../ui/page/PageSearchField';
@@ -124,6 +124,7 @@ export function LibraryDateFilter({
 }
 
 export interface LibraryToolbarProps {
+  readonly hasContent: boolean;
   readonly query: string;
   readonly filterRef: Ref<HTMLButtonElement>;
   readonly dispatch: ReturnType<typeof useWorkspaceDispatch>;
@@ -131,26 +132,6 @@ export interface LibraryToolbarProps {
   readonly onViewModeChange: (mode: 'list' | 'grid') => void;
   readonly typeFilter: string;
   readonly onTypeFilterChange: (filter: string) => void;
-}
-
-function LibraryNewAction() {
-  return (
-    <Menu modal={false}>
-      <Menu.Trigger>
-        <Button
-          className="library-new-pill ui-page-primary-action"
-          aria-label={i18n('library.new', '新建')}
-        >
-          <Icon name="plus" size={18} className="ui-page-primary-plus" />
-          <span>{i18n('library.new', '新建')}</span>
-          <ChevronDownIcon />
-        </Button>
-      </Menu.Trigger>
-      <Menu.Content align="end" minWidth={144}>
-        <Menu.Item onSelect={triggerLibraryUpload}>{i18n('library.upload', '上传文件')}</Menu.Item>
-      </Menu.Content>
-    </Menu>
-  );
 }
 
 function LibraryTypeFilter({
@@ -199,6 +180,7 @@ function LibraryTypeFilter({
 }
 
 export function LibraryToolbar({
+  hasContent,
   query,
   filterRef,
   dispatch,
@@ -219,37 +201,49 @@ export function LibraryToolbar({
       <PageHeader
         titleId="library-directory-title"
         title={i18n('sidebar.library.title', '资料库')}
-        description={i18n('library.directoryDesc', 'Files and items you have added or created.')}
-        actions={<LibraryNewAction />}
+        actions={
+          hasContent ? (
+            <Button
+              className="library-new-pill ui-page-primary-action"
+              onClick={triggerLibraryUpload}
+              aria-label={i18n('library.upload', 'Upload files')}
+            >
+              <Icon name="plus" size={18} className="ui-page-primary-plus" />
+              <span>{i18n('library.upload', 'Upload files')}</span>
+            </Button>
+          ) : undefined
+        }
       />
 
-      <PageToolbar className="library-toolbar">
-        <PageSearchField
-          className="library-search-pill"
-          label={i18n('library.filterPlaceholder', '搜索资料库')}
-          query={query}
-          inputRef={searchRef}
-          onQuery={dispatch.filter}
-          clear={{ label: i18n('session.clearSearch', 'Clear search'), onClick: clearSearch }}
-        />
-        <div className="ui-page-toolbar-end library-toolbar-controls">
-          <PageViewToggle
-            className="library-view-switcher"
-            value={viewMode}
-            onChange={onViewModeChange}
-            ariaLabel={i18n('library.viewMode', 'View mode')}
-            gridLabel={translate('chrome.gridView')}
-            listLabel={translate('chrome.listView')}
-            gridI18nKey="chrome.gridView"
-            listI18nKey="chrome.listView"
+      {hasContent && (
+        <PageToolbar className="library-toolbar">
+          <PageSearchField
+            className="library-search-pill"
+            label={i18n('library.filterPlaceholder', '搜索资料库')}
+            query={query}
+            inputRef={searchRef}
+            onQuery={dispatch.filter}
+            clear={{ label: i18n('session.clearSearch', 'Clear search'), onClick: clearSearch }}
           />
-          <LibraryTypeFilter
-            filterRef={filterRef}
-            typeFilter={typeFilter}
-            onTypeFilterChange={onTypeFilterChange}
-          />
-        </div>
-      </PageToolbar>
+          <div className="ui-page-toolbar-end library-toolbar-controls">
+            <PageViewToggle
+              className="library-view-switcher"
+              value={viewMode}
+              onChange={onViewModeChange}
+              ariaLabel={i18n('library.viewMode', 'View mode')}
+              gridLabel={translate('chrome.gridView')}
+              listLabel={translate('chrome.listView')}
+              gridI18nKey="chrome.gridView"
+              listI18nKey="chrome.listView"
+            />
+            <LibraryTypeFilter
+              filterRef={filterRef}
+              typeFilter={typeFilter}
+              onTypeFilterChange={onTypeFilterChange}
+            />
+          </div>
+        </PageToolbar>
+      )}
     </>
   );
 }

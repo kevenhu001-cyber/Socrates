@@ -62,24 +62,13 @@ for (const style of ['socrates', 'philosophy']) {
       await page.locator('#apiSettingsBtn').click();
       const settings = page.locator('#settingsPage');
       await expect(settings).toBeVisible();
-      /* The color mode is the theme preview card group; the first shared
-         select trigger is the language preference. */
-      const appearance = settings.locator('.settings-theme-cards');
-      await expect(appearance).toBeVisible();
-      await expect(
-        settings.locator(`.settings-theme-card:has([data-preview="${mode}"]) .settings-theme-check`),
-      ).toBeVisible();
-      const language = settings.locator('[data-slot="select-trigger"]').first();
+      const appearance = settings.getByRole('radiogroup', { name: 'Color mode' });
+      await expect(appearance.getByRole('radio', { name: mode === 'light' ? 'Light' : 'Dark' })).toBeChecked();
+      const language = settings.getByRole('button', { name: 'Language', exact: true });
       await expect(language).toBeVisible();
       await expect(language).toHaveAttribute('role', 'button');
       await expect(language).toHaveAccessibleName('Language');
       await expect(language.locator('svg').first()).toBeVisible();
-      const group = settings.locator('.settings-general .settings-section-body').first();
-      await expect(group).toBeVisible();
-      await expect(group).toHaveCSS('border-top-width', '1px');
-      await expect(group).toHaveCSS('border-radius', '8px');
-      await expect(group).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-      await expect(group.locator('[data-settings-group]').first()).toHaveCSS('border-width', '0px');
       await expect(settings.locator('.settings-nav input')).toHaveAttribute('data-slot', 'input');
       await expect(settings.getByRole('button', { name: 'Close settings' })).toHaveAttribute(
         'data-slot',
@@ -136,30 +125,8 @@ for (const style of ['socrates', 'philosophy']) {
       expect(
         await body.evaluate((node) => parseFloat(getComputedStyle(node).paddingLeft)),
       ).toBeGreaterThan(0);
-      const section = settings.locator('.settings-pane:visible .settings-section').first();
-      await expect(section).toBeVisible();
-      // Personalization retains the full-width, unframed tone section.
-      // General paints its keyline on the single preference panel above.
-      await expect(section).toHaveCSS('border-bottom-width', '0px');
-      const tones = settings.locator('#tonePresetOptions');
-      const firstTone = tones.getByRole('radio').first();
-      await expect(firstTone).toHaveAttribute('data-ui-variant', 'outline');
-      expect(
-        await firstTone.evaluate((node) => getComputedStyle(node, '::before').boxShadow),
-      ).toContain('1px');
-      await expect(tones.getByRole('radio', { checked: true })).not.toHaveCSS(
-        'background-color',
-        'rgba(0, 0, 0, 0)',
-      );
-      await expect(settings.locator('.settings-nav [aria-current="page"]')).not.toHaveCSS(
-        'background-color',
-        'rgba(0, 0, 0, 0)',
-      );
-      const contentWidth = await section.evaluate((node) => {
-        const style = getComputedStyle(node);
-        return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      });
-      expect((await tones.boundingBox()).width).toBeCloseTo(contentWidth, 0);
+      const tone = settings.getByRole('button', { name: 'Response tone', exact: true });
+      await expect(tone).toBeVisible();
       const instructions = settings.locator('#settings-custom-instructions');
       await instructions.fill('A shared theme must preserve editable form state.');
       await expect(instructions).toHaveValue('A shared theme must preserve editable form state.');

@@ -1,5 +1,9 @@
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/v3/button';
+import { GroupRow } from '../ui/page/GroupRow';
+import { DialogFrame } from '../dialog/DialogFrame';
 import { apiFetch } from '../../util/api/index.ts';
+import { useNavigationStore } from '../../sidebar/navigation.store';
 import {
   clearAllMemories,
   getAllMemories,
@@ -18,34 +22,35 @@ function isServerMemoryId(id: string): boolean {
 }
 
 export function PersonalizationMemorySection({
+  hidden,
   label,
   memories,
   onChange,
   reportSaveError,
 }: Readonly<{
+  hidden: boolean;
   label: SettingsLabel;
   memories: SettingsMemory[];
   onChange: (memories: SettingsMemory[]) => void;
   reportSaveError: (message: string) => void;
 }>) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [syncFailed, setSyncFailed] = useState(false);
+  const visible = useNavigationStore((state) => state.activeDestination === 'settings') && !hidden;
+  const syncError = label('部分记忆更改未同步到账户。', 'Some memory changes haven’t synced to your account.');
+
+  useEffect(() => {
+    if (!visible) setOpen(false);
+  }, [visible]);
+
   const refreshMemories = () => onChange(getAllMemories());
-  const syncMemoryChange = (request: () => Promise<unknown>) => {
+  const syncMemoryChange = async (request: () => Promise<unknown>) => {
     try {
-      void request().catch(() => {
-        reportSaveError(
-          label(
-            '记忆已保存在此设备；账户同步暂不可用。',
-            'Memory saved on this device; account sync is unavailable.',
-          ),
-        );
-      });
+      await request();
     } catch {
-      reportSaveError(
-        label(
-          '记忆已保存在此设备；账户同步暂不可用。',
-          'Memory saved on this device; account sync is unavailable.',
-        ),
-      );
+      setSyncFailed(true);
+      reportSaveError(syncError);
     }
   };
 
@@ -53,7 +58,7 @@ export function PersonalizationMemorySection({
     removeMemory(id);
     refreshMemories();
     if (isServerMemoryId(id)) {
-      syncMemoryChange(() => apiFetch('/api/memory/' + id, { method: 'DELETE' }));
+      void syncMemoryChange(() => apiFetch('/api/memory/' + id, { method: 'DELETE' }));
     }
   };
 
@@ -62,7 +67,7 @@ export function PersonalizationMemorySection({
     refreshMemories();
     if (!memory) return;
     const localId = memory.id;
-    syncMemoryChange(async () => {
+    void syncMemoryChange(async () => {
       const text = key + ': ' + value;
       if (isServerMemoryId(localId)) {
         await apiFetch('/api/memory/' + localId, { method: 'PATCH', body: { text } });
@@ -82,52 +87,51 @@ export function PersonalizationMemorySection({
   };
 
   const clearMemories = async () => {
-    const current = getAllMemories();
+    const confirmed = await showConfirm(
+      label('清空全部记忆？', 'Clear all memories?'),
+      label('这会从此设备和账户中删除已保存的记忆。', 'This removes saved memories from this device and your account.'),
+      true,
+    );
+    if (!confirmed) return;
+    const serverIds = getAllMemories().filter((memory) => isServerMemoryId(memory.id));
     clearAllMemories();
     onChange([]);
-    const serverIds = current
-      .filter((memory) => isServerMemoryId(memory.id))
-      .map((memory) => memory.id);
     if (serverIds.length > 0) {
-      syncMemoryChange(() =>
-        Promise.all(serverIds.map((id) => apiFetch('/api/memory/' + id, { method: 'DELETE' }))),
+      void syncMemoryChange(() =>
+        Promise.all(serverIds.map(({ id }) => apiFetch('/api/memory/' + id, { method: 'DELETE' }))),
       );
     }
   };
 
+  const title = label('管理记忆', 'Manage memories');
   return (
-    <SettingsSection
-      title={label('跨会话记忆', 'Memory')}
-      description={label(
-        '助手在对话中自动沉淀的关于你的背景与偏好。',
-        'Things the assistant has learned about you across conversations.',
-      )}
-      actions={
-        memories.length > 0 ? (
-          <Button
-            variant="destructive"
-            type="button"
-            className="settings-btn-mini"
-            onClick={() => {
-              void showConfirm(
-                label('清空全部记忆？', 'Clear all memories?'),
-                label(
-                  '这会从此设备和账户中删除已保存的记忆。',
-                  'This removes saved memories from this device and your account.',
-                ),
-                true,
-              ).then((confirmed) => {
-                if (confirmed) void clearMemories();
-              });
-            }}
-          >
-            {label('清空全部', 'Clear all')}
-          </Button>
-        ) : undefined
-      }
-    >
-      <PersonalizationMemoryList memories={memories} label={label} onDelete={deleteMemory} />
-      <PersonalizationMemoryAddForm label={label} onAdd={addMemory} />
+    <SettingsSection title={label('跨会话记忆', 'Memory')}>
+      <GroupRow
+        ref={trigger}
+        title={title}
+        description={label('查看和整理助手以后可以参考的信息。', 'Review what the assistant can remember in future chats.')}
+        value={label(`${memories.length} 条`, `${memories.length} saved`)}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      />
+      <DialogFrame
+        id="settingsMemoryManager"
+        open={open && visible}
+        onOpenChange={setOpen}
+        title={title}
+        description={label('这些记忆可供助手在之后的对话中参考。', 'The assistant can refer to these memories in future chats.')}
+        finalFocus={trigger}
+        className="settings-memory-manager"
+        overlayClassName="settings-memory-overlay"
+        keepMounted
+        footer={memories.length > 0 ? (
+          <Button variant="destructive" onClick={() => void clearMemories()}>{label('清空全部', 'Clear all')}</Button>
+        ) : undefined}
+      >
+        <PersonalizationMemoryAddForm label={label} onAdd={addMemory} />
+        {syncFailed ? <p role="status" className="settings-memory-sync-error">{syncError}</p> : null}
+        <PersonalizationMemoryList memories={memories} label={label} onDelete={deleteMemory} />
+      </DialogFrame>
     </SettingsSection>
   );
 }

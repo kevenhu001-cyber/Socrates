@@ -10,9 +10,9 @@
   color: var(--ui-text-primary);
   font-family: var(--font-sans);
   font-size: var(--ui-text-hero);
-  font-weight: var(--ui-font-weight-medium);
-  line-height: var(--ui-heading-leading);
-  letter-spacing: var(--ui-heading-tracking);
+  font-weight: var(--ui-type-greeting-weight);
+  line-height: calc(var(--ui-type-greeting-line) * var(--app-type-scale));
+  letter-spacing: var(--ui-type-greeting-tracking);
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -29,9 +29,10 @@
   }
 }
 
-/* The conversation's composer reserve is unnecessary on the landing page. */
+/* The landing surface owns its inset; inheriting #mainInner's padding
+   would narrow the composer differently from an open conversation. */
 :where(:root[data-topic-setup-open]) .app-shell #mainInner {
-  padding-bottom: 0;
+  padding: 0;
 }
 
 @media (min-width: 769px) {
@@ -46,9 +47,10 @@
     width: 100%;
     min-height: 0;
     box-sizing: border-box;
-    padding-inline: max(var(--ui-space-md), env(safe-area-inset-left, 0px))
-      max(var(--ui-space-md), env(safe-area-inset-right, 0px));
-    padding-block-end: calc(clamp(88px, 26dvh, 236px) + var(--ui-safe-bottom));
+    padding-inline: var(--ui-content-gutter);
+    /* Center the composer around the midpoint of the viewport, not the
+       midpoint of a stage with a large artificial bottom reserve. */
+    padding-block-end: calc(clamp(48px, 11dvh, 112px) + var(--ui-safe-bottom));
     overflow-y: auto;
     overscroll-behavior-y: contain;
     background: var(--ui-bg-page);
@@ -72,7 +74,5 @@
 
   .app-shell .mobile-home-greeting {
     font-size: var(--ui-mobile-font-greeting);
-    font-weight: var(--ui-font-weight-regular);
-    line-height: 1.35;
   }
 }

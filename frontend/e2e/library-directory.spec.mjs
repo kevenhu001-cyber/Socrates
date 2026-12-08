@@ -201,9 +201,11 @@ test('directory headings and actions align without occupying the phone app bar',
     if (!document.querySelector('#sidebar').classList.contains('collapsed'))
       window.__socratesTestState.actions.toggleSidebar();
   });
-  await page.locator('.library-new-pill').click();
-  await expect(page.getByRole('menu')).toBeInViewport();
-  await page.locator('.library-new-pill').click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('.library-new-pill').click(),
+  ]);
+  expect(chooser.isMultiple()).toBe(true);
   await expect(page.locator('.library-settings-btn')).toHaveCount(0);
 });
 
@@ -465,7 +467,7 @@ test('filtered library empty state is not an upload illustration', async ({ page
   await page.locator('.library-tool-btn').click();
   await page.getByRole('menuitemradio', { name: 'Audio', exact: true }).click();
   await expect(page.locator('.library-directory .ui-page-empty')).toBeVisible();
-  await expect(page.locator('.library-empty-card')).toHaveCount(0);
+  await expect(page.locator('.ui-page-empty button')).toHaveCount(0);
   await page.locator('.library-tool-btn').click();
   await page.getByRole('menuitemradio', { name: 'All', exact: true }).click();
   await expect(page.locator('.library-row')).toHaveCount(FILES.files.length);

@@ -12,14 +12,14 @@
  */
 
 import { shellHost } from '../ui/shellHosts.ts';
-import { apiFetch } from '../util/api/index.ts';
+import { apiFetch, apiFetchRaw } from '../util/api/index.ts';
 import { dispatchPatches, dispatchSession, sessionStore } from '../store/index.ts';
 import { showToast } from '../ui/toast.js';
 import { activateMainView } from '../sidebar/mainViewController.ts';
 import { publishReactChatRuntime } from '../ui/chatRuntimePublisher.ts';
 import { registerSharedViewCleanup } from '../ui/transcriptHost.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { publishShareState, type ShareVisibility } from '../state/shareState.ts';
+import { emptyShare, publishShareState, type ShareVisibility } from '../state/shareState.ts';
 import type { MessageEntry } from '../chat/turn/messageActions.ts';
 import { readTopbarState, setTopbarState } from '../react/topbar/topbarStore.ts';
 import { hideGate } from '../auth/index.ts';
@@ -135,31 +135,36 @@ function parseSharedSession(value: unknown): SharedSession | null {
   };
 }
 
-let _shareSessionId: string | null = null;
-let _shareVisibility: ShareVisibility = 'public';
-let _shareToken: string | null = null;
-let _shareUrl = '';
-let _shareStatus = '';
-let _shareError = '';
-let _shareOpen = false;
+let share = emptyShare;
+let opening = 0;
+let pendingWrite: Promise<void> | null = null;
 let sharedShellRestore: (() => void) | null = null;
 
-/* React reads share data from the same typed module store and owns the
-   overlay's visibility from the published `open` flag. */
-function _publishShareState() {
-  publishShareState({
-    open: _shareOpen,
-    visibility: _shareVisibility,
-    shareToken: _shareToken,
-    shareUrl: _shareUrl,
-    status: _shareStatus,
-    error: _shareError,
-  });
+function updateShare(patch: Partial<typeof share>) {
+  share = { ...share, ...patch };
+  publishShareState(share);
 }
 
-/* React owns the share modal unconditionally under the always-on
-   runtime. `renderShareModal` is kept as a no-op for legacy callers;
-   state mutations still update the React subscriber via `_publishShareState`. */
+function shareEndpoint(id: string) {
+  return '/api/sessions/' + encodeURIComponent(id) + '/share';
+}
+
+interface ShareRecord {
+  token: string | null;
+  visibility: 'private' | 'public' | 'unlisted';
+}
+
+function confirmedLink(record: ShareRecord) {
+  if (!record?.token || !['private', 'public', 'unlisted'].includes(record.visibility))
+    throw new Error(t('share.loadFailed'));
+  const access: ShareVisibility = record.visibility === 'private' ? 'private' : 'public';
+  return {
+    shareToken: record.token,
+    shareUrl: location.origin + '/?share=' + encodeURIComponent(record.token),
+    visibility: access,
+    linkVisibility: access,
+  };
+}
 
 function hideAuthGate() {
   try {
@@ -169,95 +174,78 @@ function hideAuthGate() {
   }
 }
 
-function openShareModal(sessionId?: string) {
-  _shareSessionId =
-    typeof sessionId === 'string' ? sessionId : sessionStore.getState().currentSessionId;
-  _shareToken = null;
-  _shareUrl = '';
-  _shareStatus = '';
-  _shareError = '';
-  _shareOpen = true;
-  _shareVisibility = 'public';
-  _publishShareState();
+async function openShareModal(sessionId = sessionStore.getState().currentSessionId) {
+  if (!sessionId) {
+    showToast(t('share.startChatFirst'));
+    return;
+  }
+  const instance = ++opening;
+  updateShare({ ...emptyShare, sessionId, open: true, phase: 'loading' });
+  try {
+    // A reopen must read the result of an explicitly submitted replacement or revocation.
+    if (pendingWrite) await pendingWrite;
+    if (instance !== opening) return;
+    const response = await apiFetchRaw(shareEndpoint(sessionId), { cache: 'no-store' });
+    const record: ShareRecord = await response.json();
+    if (instance !== opening) return;
+    updateShare({ ...(record.token === null ? {} : confirmedLink(record)), phase: 'idle' });
+  } catch {
+    if (instance === opening) updateShare({ phase: 'loadError', error: t('share.loadFailed') });
+  }
 }
 
 function closeShareModal() {
-  _shareOpen = false;
-  _publishShareState();
+  ++opening;
+  updateShare(emptyShare);
 }
 
 function selectShareVis(vis: string) {
-  _shareVisibility = vis === 'private' ? 'private' : 'public';
-  _publishShareState();
-}
-
-function renderShareModal() {
-  // no-op: React owns #shareOverlay and reads state from the bridge.
-}
-
-function _setShareError(msg: string) {
-  _shareError = msg || '';
-  _publishShareState();
-}
-
-function _setShareStatus(msg: string) {
-  _shareStatus = msg || '';
-  _publishShareState();
-}
-
-async function createShareLink() {
-  const sessionId = _shareSessionId || sessionStore.getState().currentSessionId;
-  if (!sessionId) {
-    _setShareError('No active session');
-    return;
+  if (share.phase === 'idle' && (vis === 'private' || vis === 'public')) {
+    updateShare({ visibility: vis, error: '' });
   }
-  _setShareError('');
-  _setShareStatus('Creating share link…');
+}
+
+async function writeShare(operation: 'creating' | 'revoking') {
+  const { sessionId, visibility } = share;
+  if (!share.open || share.phase !== 'idle' || !sessionId) return;
+  const instance = opening;
+  updateShare({ phase: operation, error: '', status: '' });
   try {
-    const r = await apiFetch<{ token?: string }>(
-      '/api/sessions/' + encodeURIComponent(sessionId) + '/share',
-      {
-        method: 'POST',
-        body: { visibility: _shareVisibility },
-      },
-    );
-    if (r && r.token) {
-      _shareToken = r.token;
-      _shareUrl = location.origin + '?share=' + encodeURIComponent(r.token);
-      _setShareStatus('Share link ready — copy and send to your recipient.');
-      renderShareModal();
+    if (operation === 'revoking') {
+      await apiFetch(shareEndpoint(sessionId), { method: 'DELETE' });
+      if (instance === opening)
+        updateShare({
+          shareUrl: '', shareToken: null, linkVisibility: null, phase: 'idle', status: t('share.revoked'),
+        });
     } else {
-      _setShareError('Failed to create share link');
+      const record = await apiFetch<ShareRecord>(shareEndpoint(sessionId), {
+        method: 'POST', body: { visibility },
+      });
+      if (instance === opening) updateShare({ ...confirmedLink(record), phase: 'idle' });
     }
-  } catch (e) {
-    _setShareError('Error: ' + ((e as Error).message || 'network error'));
+  } catch (error) {
+    if (instance === opening) {
+      const failure = operation === 'revoking' ? 'share.failedRevoke' : 'share.failedCreate';
+      updateShare({
+        phase: 'loadError',
+        error: t(failure).replace('{msg}', error instanceof Error ? error.message : t('share.errorUnknown')),
+      });
+    }
   }
 }
 
-/* Copying is owned by the React panel: it renders the link input and can
-   fall back to a selection copy when the async clipboard API is missing.
-   This module only owns the link itself. */
+function createShareLink() {
+  if (share.phase !== 'idle') return;
+  pendingWrite = writeShare('creating');
+}
 
-/* Session exits and sign-out clear the module's share token so the
-   next chat cannot reuse it. */
+function revokeShareLink() {
+  if (!share.shareToken || share.phase !== 'idle') return;
+  pendingWrite = writeShare('revoking');
+}
+
 function resetShareToken() {
-  _shareToken = null;
-}
-
-async function revokeShareLink() {
-  const sessionId = _shareSessionId || sessionStore.getState().currentSessionId;
-  if (!_shareToken || !sessionId) return;
-  try {
-    await apiFetch('/api/sessions/' + encodeURIComponent(sessionId) + '/share', {
-      method: 'DELETE',
-    });
-    _shareToken = null;
-    _shareUrl = '';
-    _setShareStatus('Share link revoked.');
-    renderShareModal();
-  } catch (e) {
-    _setShareError('Error revoking: ' + ((e as Error).message || 'network error'));
-  }
+  if (share.open) closeShareModal();
 }
 
 function _renderSharedMessageList() {

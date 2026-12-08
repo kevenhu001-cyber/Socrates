@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 import { gotoAndSettle } from './_lib.mjs';
 import { mockAuthedApp, waitForAppShell } from './_mock-api.mjs';
 
-// Scheduled, Sites, and Plugins live under More, rather than taking phone rows.
-const phoneNav = ['navNew', 'navSearch', 'navLibrary', 'navProjects', 'navImages', 'navMore'];
+// The main landmarks are the same on the desktop and phone.
+const phoneNav = ['navNew', 'navSearch', 'navLibrary', 'navProjects', 'navMore'];
 
 async function expectNavIconAlignment(page, size = 20) {
   const geometry = await page
@@ -57,9 +57,6 @@ test('React-owned navigation renders a glyph for every primary destination', asy
     'navSearch',
     'navLibrary',
     'navProjects',
-    'navScheduled',
-    'navPlugins',
-    'navSites',
     'navMore',
   ]) {
     /* RN 侧栏：每行的图标放在 data-part="nav-glyph" 槽里。 */

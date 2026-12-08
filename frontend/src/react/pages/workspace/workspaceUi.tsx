@@ -44,10 +44,6 @@ function FilterIcon() {
   return <Icon name="sliders" size={18} />;
 }
 
-function ChevronDownIcon() {
-  return <Icon name="chevronDown" size={14} />;
-}
-
 const PLUGIN_DIRECTORY_PRIORITY = [
   'gmail',
   'health',
@@ -57,20 +53,6 @@ const PLUGIN_DIRECTORY_PRIORITY = [
   'googlecalendar',
   'notion',
 ];
-const INSTALLED_DISPLAY_PRIORITY = [
-  'calendar',
-  'browser',
-  'window',
-  'palette',
-  'zapier',
-  'chart',
-  'thumbsup',
-  'github',
-  'workflow',
-  'microsoft',
-  'vercel',
-];
-
 function pluginDirectoryRank(id: string): number {
   const normalized = id
     .toLowerCase()
@@ -78,15 +60,6 @@ function pluginDirectoryRank(id: string): number {
     .replace(/[^a-z0-9]/g, '');
   const rank = PLUGIN_DIRECTORY_PRIORITY.indexOf(normalized);
   return rank < 0 ? PLUGIN_DIRECTORY_PRIORITY.length : rank;
-}
-
-function installedRank(id: string): number {
-  const normalized = id
-    .toLowerCase()
-    .replace(/^oc/, '')
-    .replace(/[^a-z0-9]/g, '');
-  const rank = INSTALLED_DISPLAY_PRIORITY.indexOf(normalized);
-  return rank < 0 ? INSTALLED_DISPLAY_PRIORITY.length : rank;
 }
 
 function MoreIcon() {
@@ -124,9 +97,7 @@ export {
   libraryDate,
   PlusIcon,
   FilterIcon,
-  ChevronDownIcon,
   MoreIcon,
   pluginDirectoryRank,
-  installedRank,
   projectMeta,
 };

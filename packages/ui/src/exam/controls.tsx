@@ -64,12 +64,11 @@ export function ExamTextField({
   const [focused, setFocused] = useState(false);
   const step = uiType.body;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
+    <label style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
       <ExamLabel>{label}</ExamLabel>
       <input
         id={id}
         type="text"
-        aria-label={label}
         autoComplete={autoComplete}
         value={value}
         placeholder={placeholder}
@@ -80,7 +79,7 @@ export function ExamTextField({
           ...fieldBox(colors, focused),
           boxSizing: 'border-box',
           width: '100%',
-          height: H.row,
+          height: H.option,
           borderWidth: 0,
           outline: 'none',
           paddingLeft: S[100],
@@ -90,7 +89,7 @@ export function ExamTextField({
           fontSize: Math.round(step.size * typeScale * 10) / 10,
         })}
       />
-    </div>
+    </label>
   );
 }
 
@@ -111,12 +110,11 @@ export function ExamTextArea({
   const [focused, setFocused] = useState(false);
   const step = uiType.body;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
+    <label style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
       <ExamLabel>{label}</ExamLabel>
       <textarea
         id={id}
         rows={3}
-        aria-label={label}
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.currentTarget.value)}
@@ -139,7 +137,7 @@ export function ExamTextArea({
           fontSize: Math.round(step.size * typeScale * 10) / 10,
         })}
       />
-    </div>
+    </label>
   );
 }
 
@@ -227,99 +225,43 @@ export function ExamSegmented<T extends string>({
   );
 }
 
-export function ExamTypeCards({
-  id,
+export function ExamTypes({
   label,
+  hint,
   selection,
   options,
   onChange,
 }: {
-  id?: string;
   label: string;
+  hint: string;
   selection: { mc: boolean; fb: boolean; sa: boolean };
-  options: readonly { id: 'mc' | 'fb' | 'sa'; title: string; hint: string }[];
+  options: readonly { id: 'mc' | 'fb' | 'sa'; label: string }[];
   onChange(next: { mc: boolean; fb: boolean; sa: boolean }): void;
 }) {
   const { colors } = useUiTheme();
+  const count = Object.values(selection).filter(Boolean).length;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
-      <ExamLabel>{label}</ExamLabel>
-      <div
-        id={id}
-        role="group"
-        aria-label={label}
-        style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}
-      >
-        {options.map((option) => {
-          const selected = selection[option.id];
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="checkbox"
-              aria-checked={selected}
-              onClick={() => {
-                const next = { ...selection, [option.id]: !selected };
-                if (!next.mc && !next.fb && !next.sa) return;
-                onChange(next);
-              }}
-              style={BUTTON_RESET}
-            >
-              <span
-                style={{
-                  display: 'flex',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: S[100],
-                  paddingLeft: S[100],
-                  paddingRight: S[100],
-                  paddingTop: S[75],
-                  paddingBottom: S[75],
-                  borderRadius: R.row,
-                  backgroundColor: selected ? colors.subtle : colors.card,
-                  boxShadow: insetRing(
-                    selected ? colors.ink : colors.hairlineStrong,
-                    selected ? 1.5 : 1,
-                  ),
-                }}
-              >
-                <span
-                  style={{
-                    display: 'flex',
-                    width: 18,
-                    height: 18,
-                    flexShrink: 0,
-                    borderRadius: 5,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: selected ? colors.ink : 'transparent',
-                    boxShadow: selected ? undefined : insetRing(colors.hairlineStrong, 1.5),
-                  }}
-                >
-                  {selected ? (
-                    <UiText
-                      variant="labelSm"
-                      tone="onInk"
-                      style={{ fontSize: 11, lineHeight: '16px' }}
-                    >
-                      ✓
-                    </UiText>
-                  ) : null}
-                </span>
-                <span
-                  style={{ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: 2 }}
-                >
-                  <UiText variant="labelSm">{option.title}</UiText>
-                  <UiText variant="bodySm" tone="tertiary">
-                    {option.hint}
-                  </UiText>
-                </span>
-              </span>
-            </button>
-          );
-        })}
+    <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+      <legend style={{ padding: 0 }}><ExamLabel>{label}</ExamLabel></legend>
+      <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: S[200] }}>
+        {options.map((option) => (
+          <label
+            key={option.id}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: S[75], minHeight: H.option }}
+          >
+            <input
+              type="checkbox"
+              checked={selection[option.id]}
+              disabled={selection[option.id] && count === 1}
+              onChange={(event) => onChange({ ...selection, [option.id]: event.target.checked })}
+              style={{ appearance: 'auto', width: 16, height: 16, accentColor: colors.ink }}
+            />
+            <UiText variant="bodySm">{option.label}</UiText>
+          </label>
+        ))}
       </div>
-    </div>
+      <UiText variant="labelSm" tone="secondary">{hint}</UiText>
+    </fieldset>
   );
 }
 
@@ -349,8 +291,8 @@ export function ExamIconButton({
       <span
         style={{
           display: 'flex',
-          width: 32,
-          height: 32,
+          width: H.option,
+          height: H.option,
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: R.row,
@@ -426,123 +368,35 @@ export function ExamSelect({
   emptyLabel: string;
   onChange(id: string): void;
 }) {
-  const { colors } = useUiTheme();
-  const [open, setOpen] = useState(false);
-  const { hovered, handlers } = usePressFeedback();
-  const selected = options.find((option) => option.id === value);
+  const { colors, fontFamily, typeScale } = useUiTheme();
+  const selectedId = options.find((option) => option.id === value)?.id ?? '';
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: S[50] }}>
+    <label style={{ display: 'grid', gap: S[50] }}>
       <ExamLabel>{label}</ExamLabel>
-      <button
-        type="button"
+      <select
         id={id}
-        role="combobox"
-        aria-label={label}
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        {...handlers}
+        value={selectedId}
+        disabled={!options.length}
+        onChange={(event) => onChange(event.target.value)}
         {...dataAttributes({ examModelTrigger: 1 })}
-        style={{ ...BUTTON_RESET, width: '100%' }}
+        style={{
+          boxSizing: 'border-box',
+          width: '100%',
+          minHeight: H.option,
+          appearance: 'auto',
+          border: `1px solid ${colors.hairlineStrong}`,
+          borderRadius: R.row,
+          background: colors.card,
+          paddingInline: S[100],
+          fontFamily,
+          fontSize: uiType.body.size * typeScale,
+          color: selectedId ? colors.ink : colors.inkSecondary,
+        }}
       >
-        <span
-          style={{
-            display: 'flex',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: S[75],
-            height: H.row,
-            paddingLeft: S[100],
-            paddingRight: S[100],
-            borderRadius: R.row,
-            backgroundColor: hovered ? colors.fill : colors.card,
-            boxShadow: insetRing(
-              open ? colors.hairlineFocus : colors.hairlineStrong,
-              open ? 1.5 : 1,
-            ),
-          }}
-        >
-          <UiText tone={selected ? 'ink' : 'tertiary'} numberOfLines={1} style={{ flex: 1 }}>
-            {selected ? selected.label : placeholder}
-          </UiText>
-          <UiIcon name="chevron-down" size={16} color={colors.inkSecondary} />
-        </span>
-      </button>
-      {open ? (
-        <div
-          role="list"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: R.row,
-            backgroundColor: colors.card,
-            boxShadow: insetRing(colors.hairlineStrong),
-            padding: S[50],
-            gap: 2,
-          }}
-        >
-          {options.length ? (
-            options.map((option) => {
-              const active = option.id === value;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  onClick={() => {
-                    setOpen(false);
-                    onChange(option.id);
-                  }}
-                  {...dataAttributes({ examModelOption: option.id })}
-                  style={BUTTON_RESET}
-                >
-                  <span
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: S[75],
-                      paddingLeft: S[75],
-                      paddingRight: S[75],
-                      paddingTop: S[50],
-                      paddingBottom: S[50],
-                      borderRadius: R.row - 4,
-                      backgroundColor: active ? colors.subtle : 'transparent',
-                    }}
-                  >
-                    <UiText variant="bodySm" numberOfLines={1} style={{ flex: 1 }}>
-                      {option.label}
-                    </UiText>
-                    {active ? (
-                      <UiText variant="labelSm" tone="secondary">
-                        ✓
-                      </UiText>
-                    ) : null}
-                  </span>
-                </button>
-              );
-            })
-          ) : (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                paddingLeft: S[75],
-                paddingRight: S[75],
-                paddingTop: S[50],
-                paddingBottom: S[50],
-              }}
-            >
-              <UiText variant="bodySm" tone="tertiary">
-                {emptyLabel}
-              </UiText>
-            </div>
-          )}
-        </div>
-      ) : null}
-    </div>
+        {!selectedId && <option value="" disabled>{options.length ? placeholder : emptyLabel}</option>}
+        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -621,70 +475,6 @@ export function ExamChoiceRow({
         ) : null}
       </span>
     </button>
-  );
-}
-
-export function ExamSection({
-  index,
-  title,
-  help,
-  children,
-}: {
-  index: string;
-  title: string;
-  help: string;
-  children: ReactNode;
-}) {
-  const { colors } = useUiTheme();
-  return (
-    <div
-      data-section-card=""
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: S[200],
-        padding: S[200],
-        borderRadius: R.card,
-        backgroundColor: colors.card,
-        boxShadow: insetRing(colors.hairlineStrong),
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', gap: S[100] }}>
-        <div
-          style={{
-            display: 'flex',
-            minWidth: 28,
-            height: 22,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: R.pill,
-            backgroundColor: colors.subtle,
-          }}
-        >
-          <UiText variant="labelSm" tone="tertiary">
-            {index}
-          </UiText>
-        </div>
-        <div style={{ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: 2 }}>
-          <UiText
-            variant="titleSm"
-            role="heading"
-            aria-level={2}
-            style={{
-              fontSize: 'var(--ui-text-lg, 17px)',
-              lineHeight: '24px',
-              fontWeight: 'var(--ui-font-weight-semibold, 500)',
-            }}
-          >
-            {title}
-          </UiText>
-          <UiText variant="bodySm" tone="tertiary">
-            {help}
-          </UiText>
-        </div>
-      </div>
-      {children}
-    </div>
   );
 }
 

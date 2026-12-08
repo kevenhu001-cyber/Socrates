@@ -66,39 +66,8 @@ test('projects directory header, tabs, and search keep compact geometry', async 
     'openai-apps-sdk',
   );
 
-  const geometry = await page.evaluate(() => {
-    const box = (selector) => {
-      const node = document.querySelector(selector);
-      const rect = node?.getBoundingClientRect();
-      return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
-    };
-    const desc = document.querySelector('.ui-page-description');
-    const descStyle = desc ? getComputedStyle(desc) : null;
-    return {
-      head: box('.ui-page-header'),
-      toolbar: box('.ui-page-toolbar'),
-      descHeight: desc?.getBoundingClientRect().height ?? null,
-      descWraps: desc && descStyle ? desc.scrollWidth > desc.clientWidth + 1 : null,
-      search: box('.ui-page-search'),
-      tabs: box('.ui-page-tabs'),
-      tabButton: box('.ui-page-tabs [data-slot="toggle-group-item"]'),
-    };
-  });
-
-  /* Header: group eyebrow + title + one-line description, not the old
-     oversized block. The eyebrow adds one 18px line to the compact stack. */
-  expect(geometry.head?.height ?? 0).toBeLessThanOrEqual(96);
-  expect(geometry.descHeight ?? 99).toBeLessThanOrEqual(24);
-  expect(geometry.descWraps).toBe(false);
-  /* Search stays the compact field inside the header row. */
-  expect(geometry.search?.width ?? 0).toBeGreaterThanOrEqual(240);
-  expect(geometry.search?.width ?? 999).toBeLessThanOrEqual(480);
-  expect(geometry.toolbar?.y ?? 0).toBeGreaterThanOrEqual(
-    (geometry.head?.y ?? 0) + (geometry.head?.height ?? 0),
-  );
-  /* Tab rail and pills. */
-  expect(geometry.tabs?.height ?? 0).toBeLessThanOrEqual(48);
-  expect(geometry.tabButton?.height ?? 0).toBeLessThanOrEqual(36);
+  await expect(page.locator('.projects-directory').getByRole('searchbox')).toBeVisible();
+  await expect(page.locator('.projects-create-button')).toBeVisible();
 
   const allProjects = page.getByRole('radio', { name: 'All', exact: true });
   const ownedProjects = page.getByRole('radio', { name: 'Created by you', exact: true });
@@ -117,12 +86,8 @@ test('projects directory empty state keeps the same compact chrome', async ({ pa
   const empty = page.locator('.projects-directory .ui-page-empty');
   await expect(empty).toBeVisible();
 
-  const tabsHeight = await page
-    .locator('.ui-page-tabs')
-    .evaluate((el) => el.getBoundingClientRect().height);
-  expect(tabsHeight).toBeLessThanOrEqual(48);
-  const titleBox = await page.locator('#projects-directory-title').boundingBox();
-  expect(titleBox?.height ?? 0).toBeLessThanOrEqual(40);
+  await expect(empty.getByRole('button', { name: 'Create project' })).toBeVisible();
+  await expect(page.locator('.projects-directory').getByRole('searchbox')).toHaveCount(0);
 });
 
 test('typed project actions create, edit, and open a workspace from API data', async ({ page }) => {

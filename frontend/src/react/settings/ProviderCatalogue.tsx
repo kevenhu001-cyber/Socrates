@@ -1,14 +1,11 @@
-import { Icon } from '../icons/Icon';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PROVIDER_PRESETS, type ProviderPresetId } from '@socrates/contracts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from '../icons/Icon';
 import { ProviderMark } from '../providers/ProviderMark';
+import { GroupRow } from '../ui/page/GroupRow';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { Button } from '../ui/v3/button';
 import type { SettingsLabel } from './settings.types';
-
-import type { ProviderSearchRequest } from './settingsProviderSearch';
-
-export const PROVIDER_CATALOGUE_ID = 'settings-provider-catalogue';
 
 export function ProviderCatalogue({
   entry,
@@ -16,101 +13,88 @@ export function ProviderCatalogue({
   onPick,
   onClose,
 }: Readonly<{
-  entry?: ProviderSearchRequest | null;
+  entry: Readonly<{ preset?: ProviderPresetId }>;
   label: SettingsLabel;
   onPick: (id: ProviderPresetId) => void;
   onClose: () => void;
 }>) {
-  const [query, setQuery] = useState('');
+  const presetId = entry.preset;
+  const [query, setQuery] = useState<string>(presetId ?? '');
   const search = useRef<HTMLInputElement>(null);
   const section = useRef<HTMLElement>(null);
+  const presetButton = useRef<HTMLButtonElement>(null);
   const normalizedQuery = query.trim().toLowerCase();
   const matches = PROVIDER_PRESETS.filter(({ id, label: name }) =>
     `${id} ${name}`.toLowerCase().includes(normalizedQuery),
   );
-  // Escape dismisses the catalogue while focus is inside it. A listener on
-  // the section itself would sit on a non-interactive element, so the panel
-  // owns the key at document level and stops it from reaching the page.
+
+  useLayoutEffect(() => {
+    setQuery(entry.preset ?? '');
+    const frame = requestAnimationFrame(() => (presetButton.current ?? search.current)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [entry]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      if (!section.current?.contains(document.activeElement)) return;
+      if (event.key !== 'Escape' || !section.current?.contains(document.activeElement)) return;
+      event.preventDefault();
       event.stopPropagation();
       onClose();
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
-  const targetButton = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const id = entry?.target.kind === 'preset' ? entry.target.id : '';
-    setQuery(id);
-    // Wait until the controlled filter commits before focusing its button.
-    const frame = requestAnimationFrame(() =>
-      (id ? (targetButton.current ?? search.current) : search.current)?.focus(),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [entry]);
+
   return (
     <section
       ref={section}
-      id={PROVIDER_CATALOGUE_ID}
-      aria-label={label('预置模型服务商', 'Preset model providers')}
       className="settings-provider-catalogue"
+      id="settings-provider-catalogue"
+      aria-labelledby="settings-provider-catalogue-title"
     >
-      <header className="settings-catalogue-head">
-        <div className="settings-catalogue-heading">
-          <h3>{label('添加模型服务商', 'Add model provider')}</h3>
-          <p>
-            {label(
-              '选择官方预置服务商，然后填写密钥与模型 ID。',
-              'Choose a preset provider, then add its key and model ID.',
-            )}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="settings-catalogue-close"
-          aria-label={label('关闭服务商目录', 'Close provider catalogue')}
-          onClick={onClose}
-        >
-          <Icon name="close" size={18} aria-hidden />
-        </Button>
+      <Button variant="ghost" className="provider-editor-back" onClick={onClose}>
+        <Icon name="chevronLeft" size={16} aria-hidden />
+        {label('返回服务商列表', 'Back to providers')}
+      </Button>
+      <header className="provider-screen-heading">
+        <h2 id="settings-provider-catalogue-title">
+          {label('添加模型服务商', 'Add model provider')}
+        </h2>
+        <p>
+          {label(
+            '选一个预置服务商，然后填入 API 密钥和模型 ID。',
+            'Choose a preset, then enter its API key and model ID.',
+          )}
+        </p>
       </header>
       <PageSearchField
         label={label('搜索服务商', 'Search providers')}
         query={query}
         onQuery={setQuery}
         inputRef={search}
+        clear={{
+          label: label('清除搜索', 'Clear search'),
+          onClick: () => {
+            setQuery('');
+            search.current?.focus();
+          },
+        }}
       />
-      <div className="settings-catalogue-grid">
+      <div className="settings-provider-results" hidden={!matches.length}>
         {matches.map((preset) => (
-          <Button
+          <GroupRow
             key={preset.id}
-            type="button"
-            variant="ghost"
-            size="surface"
-            ref={
-              entry?.target.kind === 'preset' && entry.target.id === preset.id
-                ? targetButton
-                : undefined
-            }
+            ref={preset.id === presetId ? presetButton : undefined}
             data-preset={preset.id}
-            className="settings-catalogue-tile"
+            title={preset.label}
+            leading={<ProviderMark providerId={preset.id} size={22} />}
+            trailing={<Icon name="plus" size={16} className="ui-group-row-chevron" />}
             onClick={() => onPick(preset.id)}
-          >
-            <span className="settings-catalogue-mark">
-              <ProviderMark providerId={preset.id} size={22} />
-            </span>
-            <span className="settings-catalogue-name">{preset.label}</span>
-            <Icon name="plus" size={16} className="settings-catalogue-add" aria-hidden />
-          </Button>
+          />
         ))}
       </div>
       {!matches.length ? (
-        <output className="settings-catalogue-empty">
+        <output className="provider-empty">
           {label('找不到匹配的服务商。', 'No matching providers.')}
         </output>
       ) : null}

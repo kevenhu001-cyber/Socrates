@@ -33,7 +33,7 @@ test('exam UI follows language changes without losing form values or answers', a
   await page.locator('#examInstructions').fill('Focus on eigenvalues');
 
   await page.evaluate(() => window.__socratesLegacy.profile.setLang('zh'));
-  await expect(page.locator('[data-exam-hero]')).toContainText('创建一份专注的练习考卷');
+  await expect(page.getByRole('heading', { name: '创建练习卷' })).toBeVisible();
   await expect(page.locator('#examTopic')).toHaveValue('Linear algebra');
   await expect(page.locator('#examInstructions')).toHaveValue('Focus on eigenvalues');
 

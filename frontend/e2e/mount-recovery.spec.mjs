@@ -8,7 +8,7 @@ import {
   prepareChatWorkbench,
   textFrame,
 } from './_chat-workbench.mjs';
-import { publishChatRuntime } from './_lib.mjs';
+import { openSecondaryDestination, publishChatRuntime } from './_lib.mjs';
 
 for (const fixture of [
   {
@@ -341,7 +341,7 @@ test('a transient plugin dependency failure recovers without reloading or losing
   const editor = page.locator('#composerRoot .rich-composer-editor');
   await editor.fill('Draft stays when a workspace dependency fails');
 
-  await page.locator('#navPlugins').click();
+  await openSecondaryDestination(page, 'plugins');
   await expect(page.locator('#pluginsPanel .plugin-directory')).toBeVisible();
   await expect(page.locator('#pluginsPanel [data-page-status="error"]')).toHaveCount(0);
   expect(requests).toBeGreaterThan(1);

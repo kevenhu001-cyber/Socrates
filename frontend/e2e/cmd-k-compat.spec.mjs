@@ -106,10 +106,9 @@ test('phone drawer exposes global conversation search without filtering only rec
   const search = page
     .locator('#sidebar')
     .getByRole('button', { name: 'Search chats', exact: true });
-  await expect(search).toBeHidden();
+  await expect(search).toBeVisible();
   await page.getByRole('button', { name: 'Filter recent chats' }).click();
   const recents = page.locator('#sidebarSearch');
-  await expect(search).toBeVisible();
   await recents.fill('local filter');
   await expect(recents).toBeFocused();
   await expect(overlay).toBeHidden();

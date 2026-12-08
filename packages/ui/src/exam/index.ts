@@ -15,7 +15,6 @@ export type {
   ExamQuestionStrings,
   ExamSetupStrings,
   ExamStrings,
-  ExamTypeCardCopy,
 } from './strings';
 export type {
   ExamAction,

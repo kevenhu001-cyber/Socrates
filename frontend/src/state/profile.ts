@@ -1,7 +1,6 @@
 /* Owns the account snapshot and profile actions shared by the SPA pages. */
 import { webSearchOn, setWebSearchOn } from '../config/providers.ts';
 import { reportSwallow } from '../util/reportSwallow.ts';
-import { getCurrentLanguage } from '../i18n/languageState.ts';
 import { publishProfileState } from './profileState.ts';
 import { publishSidebarUser } from './sidebarUserState.ts';
 import { setUserMemories } from '../app/lifecycle/userMemory.ts';
@@ -9,11 +8,6 @@ import { getCurrentUser } from '../auth/sessionIdentity.ts';
 import { apiFetch } from '../util/api/index.ts';
 import { closeAccountPage, openAccountPage } from '../sidebar/navigation.service.ts';
 import { getActiveDestination } from '../sidebar/navigation.store.ts';
-import {
-  buildCustomInstructionsString,
-  loadCustomInstructions,
-  saveCustomInstructions,
-} from '../config/customInstructions.ts';
 
 function userInitials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -50,14 +44,9 @@ function profileUserSnapshot(user: NonNullable<import('../auth/sessionIdentity.t
 
 function _publishProfileState() {
   const cu = getCurrentUser() || {};
-  const inst = loadCustomInstructions();
   publishProfileState({
     user: profileUserSnapshot(cu),
     webSearchOn: !!webSearchOn,
-    currentLang: getCurrentLanguage(),
-    instResponse: inst.response || '',
-    instAbout: inst.about || '',
-    instSaveState: null,
   });
 }
 
@@ -139,48 +128,6 @@ function saveProfileName(newName: string): Promise<boolean> {
     });
 }
 
-/* ─── Custom instructions persistence ─── */
-
-let _customInstructionsSaveTimer: number | null | undefined = null;
-
-function loadCustomInstructionsIntoUI() {
-  const data = loadCustomInstructions();
-  const user = getCurrentUser();
-  if (!data.response && typeof user?.customInstructions === 'string') {
-    data.response = user.customInstructions;
-  }
-  updateInstSaveState(data.savedAt);
-}
-
-function onCustomInstructionsChange(response: string, about: string) {
-  updateInstSaveState(null);
-  clearTimeout(_customInstructionsSaveTimer ?? undefined);
-  _customInstructionsSaveTimer = setTimeout(function () {
-    const value = {
-      response: response,
-      about: about,
-      savedAt: new Date().toISOString(),
-    };
-    saveCustomInstructions(value);
-    updateInstSaveState(value.savedAt);
-    apiFetch('/api/users/me', {
-      method: 'PATCH',
-      body: { customInstructions: buildCustomInstructionsString(value) },
-    }).catch(function () {
-      console.log('[custom-inst] server sync failed');
-    });
-  }, 600);
-}
-
-function updateInstSaveState(savedAt: string | null) {
-  _publishProfileState();
-  /* savedAt is preserved in the bridge publish below via instSaveState;
-     the legacy text/class writes (window.t("common.saving") and the
-     "hh:mm" label) are no longer needed because React's ProfileModal
-     component reads savedAt from the snapshot. */
-  void savedAt;
-}
-
 /* ─── Web search toggle ─── */
 
 function toggleProfileWebSearch() {
@@ -227,12 +174,6 @@ export {
   openProfile,
   closeProfile,
   saveProfileName,
-  loadCustomInstructions,
-  saveCustomInstructions,
-  loadCustomInstructionsIntoUI,
-  onCustomInstructionsChange,
-  buildCustomInstructionsString,
-  updateInstSaveState,
   toggleProfileWebSearch,
   syncProfileWebSearchUI,
   loadUserMemories,

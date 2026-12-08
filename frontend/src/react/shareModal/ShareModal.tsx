@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { Button } from '../ui/v3/button';
 import { DialogFrame } from '../dialog/DialogFrame';
 import { createRootSlot } from '../lib/boot/ownedRoot';
 import { ensureBodyContainer } from '../lib/boot/mountContainer';
@@ -17,7 +19,32 @@ const OVERLAY_ID = 'shareOverlay';
 function ShareModal() {
   const snap = useShareSnapshot();
   const dispatch = useShareDispatch();
-  const hasLink = !!snap.shareToken && !!snap.shareUrl;
+  const busy = snap.phase !== 'idle';
+  const afterWrite = useRef<'shareCopyBtn' | 'shareCreateBtn' | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!snap.open || snap.phase === 'loadError') {
+      afterWrite.current = null;
+    } else if (snap.phase === 'idle' && afterWrite.current) {
+      contentRef.current?.querySelector<HTMLButtonElement>('#' + afterWrite.current)?.focus();
+      afterWrite.current = null;
+    }
+  }, [snap.phase, snap.open, snap.shareUrl]);
+  const createLink = () => {
+    afterWrite.current = 'shareCopyBtn';
+    dispatch.createLink();
+  };
+  const revokeLink = () => {
+    afterWrite.current = 'shareCreateBtn';
+    dispatch.revokeLink();
+  };
+  const options = (
+    <ShareVisibilityOptions
+      visibility={snap.visibility}
+      onSelect={dispatch.selectVis}
+      disabled={busy}
+    />
+  );
 
   return (
     <DialogFrame
@@ -35,15 +62,56 @@ function ShareModal() {
       closeClassName="share-close"
       keepMounted
     >
-      <ShareVisibilityOptions visibility={snap.visibility} onSelect={dispatch.selectVis} />
-      <ShareLinkPanel
-        hasLink={hasLink}
-        shareUrl={snap.shareUrl}
-        error={snap.error}
-        status={snap.status}
-        onRevoke={dispatch.revokeLink}
-        onCreate={dispatch.createLink}
-      />
+      <div className="share-content" ref={contentRef}>
+        {snap.error && (
+          <p className="share-error" role="alert">{snap.error}</p>
+        )}
+        {snap.status && (
+          <p className="share-status" role="status">{snap.status}</p>
+        )}
+        {snap.phase === 'loading' ? (
+          <p className="share-status" role="status">
+            {shareText('common.loading', 'Loading…')}
+          </p>
+        ) : snap.phase === 'loadError' ? (
+          <Button onClick={() => snap.sessionId && dispatch.reload(snap.sessionId)}>
+            {shareText('common.retry', 'Retry')}
+          </Button>
+        ) : snap.shareUrl ? (
+          <>
+            <p className="share-access">
+              {snap.linkVisibility === 'private'
+                ? shareText('share.privateTitle', 'Only you')
+                : shareText('share.publicTitle', 'Anyone with the link')}
+            </p>
+            <ShareLinkPanel shareUrl={snap.shareUrl} key={snap.shareUrl} disabled={busy} />
+            <details className="share-manage" key={'manage-' + snap.shareUrl}>
+              <summary>{shareText('share.manage', 'Manage link')}</summary>
+              {options}
+              <p className="share-status">
+                {shareText('share.replaceHint', 'Replacing this link makes the previous link stop working.')}
+              </p>
+              <div className="share-manage-actions">
+                <Button variant="outline" onClick={createLink} loading={snap.phase === 'creating'} disabled={busy}>
+                  {shareText('share.replace', 'Replace link')}
+                </Button>
+                <Button variant="ghost" onClick={revokeLink} loading={snap.phase === 'revoking'} disabled={busy}>
+                  {shareText('share.revoke', 'Revoke share link')}
+                </Button>
+              </div>
+            </details>
+          </>
+        ) : (
+          <>
+            {options}
+            <div className="share-create-action">
+              <Button id="shareCreateBtn" onClick={createLink} loading={snap.phase === 'creating'} disabled={busy}>
+                {shareText('share.create', 'Create share link')}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
     </DialogFrame>
   );
 }

@@ -5,7 +5,6 @@
    page-right edge while the bubble text stays where the user
    expects. */
 
-.msg-list,
 .msg-list {
   /* The transcript is a real flex child. Its bottom edge is the composer's
      top edge, so changes to attachments, focus expansion, and keyboard
@@ -355,8 +354,8 @@ body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell
     .msg-list {
     max-width: none;
-    padding: calc(var(--phone-transcript-top) + var(--ui-space-md)) var(--ui-mobile-page-gutter)
-      calc(var(--phone-transcript-bottom) + var(--ui-space-sm));
+    padding: calc(var(--phone-transcript-top) + var(--ui-space-md)) var(--ui-phone-gutter-right)
+      calc(var(--phone-transcript-bottom) + var(--ui-space-sm)) var(--ui-phone-gutter-left);
   }
   body[data-conversation-active='true']:not(.exam-active):not(.workspace-active)
     .app-shell

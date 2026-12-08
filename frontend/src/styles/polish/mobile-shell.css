@@ -135,11 +135,8 @@
     height: 100%;
     width: 100%;
     gap: 0;
-    padding: 0 max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px))
-      calc(
-        max(var(--ui-mobile-bottom), env(safe-area-inset-bottom, 0px)) + var(--keyboard-inset, 0px)
-      )
-      max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px));
+    padding: 0 var(--ui-phone-gutter-right)
+      calc(var(--ui-safe-bottom) + var(--keyboard-inset, 0px)) var(--ui-phone-gutter-left);
     overflow: hidden;
   }
   .app-shell #topicSetup .home-hero {
@@ -148,7 +145,9 @@
     flex-direction: column;
     justify-content: center;
     min-height: 0;
-    padding-block-end: min(var(--ui-control-touch), 6dvh);
+    /* Match the visual centre above the pinned composer. Keep the larger
+       breathing room proportional on shorter screens and with the IME open. */
+    padding-block-end: clamp(var(--ui-space-lg), 15dvh, 112px);
     overflow: clip;
     container: compact-greeting / size;
   }
@@ -186,12 +185,10 @@
   }
   .app-shell .top-conversation-title {
     position: absolute;
-    inset-inline-start: calc(
-      var(--ui-control-touch) * 2 +
-        max(var(--ui-mobile-page-gutter), env(safe-area-inset-left, 0px))
-    );
-    inset-inline-end: calc(
-      var(--ui-control-touch) + max(var(--ui-mobile-page-gutter), env(safe-area-inset-right, 0px))
+    /* Reserve the larger side on both edges so asymmetric actions don't
+       shift the title off the viewport centre. */
+    inset-inline: calc(
+      var(--ui-control-touch) * 2 + max(var(--ui-phone-gutter-left), var(--ui-phone-gutter-right))
     );
     top: calc(50% + env(safe-area-inset-top, 0px) / 2);
     transform: translateY(-50%);

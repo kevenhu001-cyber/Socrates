@@ -251,16 +251,14 @@ function useComposerEffortControl(landing: boolean, phone: boolean) {
   const status = active && active.capabilities?.supportsEffort !== false ? effortLabel(effort) : '';
   const openEffortFirst = phone && landing && Boolean(status);
   const expanded = configuration.open && configuration.triggerId === 'effortTrigger';
-  const chipValue = i18n('chatconfig.effortChipValue', '{level}').replace('{level}', status);
   const openChipLabel = i18n('chatconfig.effortChipOpen', 'Thinking');
-  const shortcut = chipValue;
   return {
     visible: true,
     caption: '',
     value: openEffortFirst
       ? expanded
         ? openChipLabel
-        : shortcut
+        : status
       : !phone && status
         ? `${model} · ${status}`
         : model,
@@ -268,7 +266,7 @@ function useComposerEffortControl(landing: boolean, phone: boolean) {
     level: effort,
     accessibilityLabel: status
       ? openEffortFirst
-        ? `${expanded ? `${openChipLabel}: ${status}` : shortcut} · ${model}`
+        ? `${openChipLabel}: ${status} · ${model}`
         : `${model} · ${caption}: ${status}`
       : model,
     expanded,

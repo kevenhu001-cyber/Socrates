@@ -20,10 +20,7 @@ import { scheduledText } from './scheduled.copy';
 import { WorkspaceLoadingView } from '../workspace/WorkspaceLoadingView';
 import { PageSearchField } from '../../ui/page/PageSearchField';
 import { PageTabs } from '../../ui/page/PageTabs';
-import { PageHeader, PhoneSidebarToggle } from '../../ui/page/PageHeader';
-import { PageFrame } from '../../ui/page/PageFrame';
 import { PageShell } from '../../layout/PageShell';
-import { useMobileViewport } from '../../sidebar-chrome/useMobileViewport.ts';
 import { getLegacyActions } from '../../legacy/gateway.ts';
 import { focusComposer, setComposerMarkdown } from '../../../composer/controller.ts';
 import { toggleAppMode } from '../../../app/lifecycle/mode.ts';
@@ -39,61 +36,8 @@ async function openSchedulingChat(
   focusComposer('topic');
 }
 
-function ScheduledDiscoveryView({
-  phone,
-  title,
-  description,
-  onSelectTemplate,
-  onCreate,
-}: Readonly<{
-  phone: boolean;
-  title: string;
-  description: string;
-  onSelectTemplate: (prompt: string) => void;
-  onCreate: () => void;
-}>) {
-  const create = (
-    <Button type="button" className="scheduled-discovery-create" onClick={onCreate}>
-      <Icon name="plus" aria-hidden="true" />
-      {scheduledText('scheduled.createInChat', 'Schedule in chat')}
-    </Button>
-  );
-  return (
-    <PageFrame
-      aria-labelledby="scheduled-directory-title"
-      data-page-width="reading"
-      className="scheduled-directory scheduled-discovery"
-    >
-      {phone ? (
-        <div className="scheduled-discovery-toolbar">
-          <PhoneSidebarToggle />
-          {create}
-        </div>
-      ) : null}
-      {phone ? (
-        <div className="scheduled-hero">
-          <Icon name="calendar" className="scheduled-hero-icon" size={40} aria-hidden />
-          <h1 id="scheduled-directory-title" data-page-title="">
-            {title}
-          </h1>
-          <p className="scheduled-hero-subtitle">{description}</p>
-        </div>
-      ) : (
-        <PageHeader
-          titleId="scheduled-directory-title"
-          title={title}
-          description={description}
-          actions={create}
-        />
-      )}
-      <ScheduledRecommendations showHeading={!phone} onSelect={onSelectTemplate} />
-    </PageFrame>
-  );
-}
-
 export function ScheduledPage() {
   const snap = useScheduledStore();
-  const phone = useMobileViewport();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<'all' | 'active'>('all');
   const visibleTasks = useMemo(() => {
@@ -105,7 +49,7 @@ export function ScheduledPage() {
     });
   }, [snap.tasks, query, scope]);
 
-  if (snap.loading) {
+  if (snap.loading && !snap.tasks.length) {
     return <WorkspaceLoadingView page="scheduled" />;
   }
 
@@ -135,28 +79,18 @@ export function ScheduledPage() {
   const searching = query.trim().length > 0;
   const createTask = (prompt?: string) => void openSchedulingChat(prompt);
 
-  if (snap.tasks.length === 0) {
-    return (
-      <ScheduledDiscoveryView
-        phone={phone}
-        title={title}
-        description={description}
-        onSelectTemplate={createTask}
-        onCreate={() => createTask()}
-      />
-    );
-  }
+  const hasTasks = snap.tasks.length > 0;
 
   return (
     <PageShell
       titleId="scheduled-directory-title"
       title={title}
-      description={description}
+      description={hasTasks ? undefined : description}
       className="scheduled-directory"
       actions={
         <Button
           type="button"
-          className="ui-page-primary-action"
+          className="scheduled-discovery-create ui-page-primary-action"
           aria-label={scheduledText('scheduled.createInChat', 'Schedule in chat')}
           onClick={() => createTask()}
         >
@@ -165,25 +99,27 @@ export function ScheduledPage() {
         </Button>
       }
       toolbar={
-        <>
-          <PageSearchField
-            label={scheduledText('scheduled.search', 'Search tasks')}
-            query={query}
-            onQuery={setQuery}
-          />
-          <div className="ui-page-toolbar-end">
-            <PageTabs
-              className="scheduled-filter-tabs"
-              ariaLabel={scheduledText('scheduled.filter', 'Task filter')}
-              value={scope}
-              items={[
-                { value: 'all', label: scheduledText('scheduled.all', 'All') },
-                { value: 'active', label: scheduledText('scheduled.activeOnly', 'Active') },
-              ]}
-              onChange={setScope}
+        hasTasks && (
+          <>
+            <PageSearchField
+              label={scheduledText('scheduled.search', 'Search tasks')}
+              query={query}
+              onQuery={setQuery}
             />
-          </div>
-        </>
+            <div className="ui-page-toolbar-end">
+              <PageTabs
+                className="scheduled-filter-tabs"
+                ariaLabel={scheduledText('scheduled.filter', 'Task filter')}
+                value={scope}
+                items={[
+                  { value: 'all', label: scheduledText('scheduled.all', 'All') },
+                  { value: 'active', label: scheduledText('scheduled.activeOnly', 'Active') },
+                ]}
+                onChange={setScope}
+              />
+            </div>
+          </>
+        )
       }
     >
       {snap.error ? (
@@ -194,8 +130,10 @@ export function ScheduledPage() {
           onRetry={() => void loadScheduledTasks()}
         />
       ) : null}
-      {visibleTasks.length === 0 ? (
-        <ScheduledEmptyState searching={searching} scope={scope} onCreate={() => createTask()} />
+      {!hasTasks ? (
+        <ScheduledRecommendations onSelect={createTask} />
+      ) : visibleTasks.length === 0 ? (
+        <ScheduledEmptyState searching={searching} />
       ) : (
         <ScheduledTaskList
           tasks={visibleTasks}
@@ -211,7 +149,12 @@ export function ScheduledPage() {
           }}
         />
       )}
-      {!searching && scope === 'all' ? <ScheduledRecommendations onSelect={createTask} /> : null}
+      {hasTasks && !searching && scope === 'all' ? (
+        <details className="scheduled-template-disclosure">
+          <summary>{scheduledText('scheduled.pickOne', 'Start with a template')}</summary>
+          <ScheduledRecommendations showHeading={false} onSelect={createTask} />
+        </details>
+      ) : null}
     </PageShell>
   );
 }

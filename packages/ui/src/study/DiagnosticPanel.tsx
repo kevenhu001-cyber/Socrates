@@ -7,7 +7,7 @@
  */
 import { type CSSProperties, type ReactNode } from 'react';
 import { dataAttributes } from '../domProps';
-import { H, R, S, focusRing, insetRing, shadow, sheets, transition } from '../look';
+import { H, R, S, focusRing, insetRing, sheets, transition } from '../look';
 import { useReducedMotion } from '../turn/parts';
 import { useUiTheme } from '../primitives/theme';
 import { UiText } from '../primitives/UiText';
@@ -127,8 +127,7 @@ export function DiagnosticPanel({
   return <Failure screen={screen} onCommand={onCommand} />;
 }
 
-/** Site pricing / feature card: white, 24px radius, hairline ring + soft lift, 32px inset. */
-function Card({
+function StudyColumn({
   children,
   maxWidth = 720,
   data,
@@ -137,21 +136,11 @@ function Card({
   maxWidth?: number;
   data?: Record<string, string>;
 }) {
-  const { colors } = useUiTheme();
   return (
     <div
       className="diag-card"
-      data-section-card=""
       {...dataAttributes(data ?? {})}
-      style={{
-        alignSelf: 'center',
-        width: '100%',
-        maxWidth,
-        gap: S[300],
-        borderRadius: R.stage,
-        backgroundColor: colors.card,
-        boxShadow: shadow(colors, 'raised'),
-      }}
+      style={{ width: '100%', marginInline: 'auto', maxWidth, gap: S[200] }}
     >
       {children}
     </div>
@@ -191,7 +180,7 @@ function Loading({
   onCommand: DiagnosticCommandHandler;
 }) {
   return (
-    <Card data={{ diagScreen: 'loading' }}>
+    <StudyColumn data={{ diagScreen: 'loading' }}>
       <div
         style={{
           display: 'flex',
@@ -224,7 +213,7 @@ function Loading({
           data={{ diagCommand: 'cancel' }}
         />
       </div>
-    </Card>
+    </StudyColumn>
   );
 }
 
@@ -260,8 +249,7 @@ function OptionRow({
         alignItems: 'flex-start',
         gap: S[100],
         minHeight: H.option + 4,
-        paddingLeft: S[100],
-        paddingRight: S[200],
+        paddingInline: S[100],
         paddingBlock: S[100],
         borderRadius: R.row,
         backgroundColor: selected || hovered ? subtle : colors.card,
@@ -310,26 +298,10 @@ function Question({
   const answered = screen.selected !== null && screen.selected >= 0;
   const advance = screen.isLast ? 'finish' : 'next';
   return (
-    <Card data={{ diagScreen: 'question' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignSelf: 'flex-start',
-          height: H.tag,
-          alignItems: 'center',
-          paddingInline: 10,
-          borderRadius: R.pill,
-          backgroundColor: colors.fill,
-        }}
-      >
-        <UiText
-          variant="labelSm"
-          tone="secondary"
-          style={{ fontWeight: '400', fontVariant: ['tabular-nums'] }}
-        >
-          {screen.numberLabel}
-        </UiText>
-      </div>
+    <StudyColumn data={{ diagScreen: 'question' }}>
+      <UiText variant="labelSm" tone="secondary" style={{ fontVariant: ['tabular-nums'] }}>
+        {screen.numberLabel}
+      </UiText>
       <div>{renderRich(screen.questionHtml, 'diag-question')}</div>
       <div
         role="radiogroup"
@@ -352,26 +324,20 @@ function Question({
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          flexWrap: 'wrap',
           gap: S[75],
-          paddingTop: S[200],
+          paddingTop: S[100],
           borderTop: `1px solid ${colors.hairline}`,
         }}
       >
-        <div
-          style={{
-            opacity: screen.isFirst ? 0 : 1,
-            pointerEvents: screen.isFirst ? 'none' : 'auto',
-          }}
-          aria-hidden={screen.isFirst || undefined}
-        >
+        {!screen.isFirst && (
           <PillAction
             label={screen.labels.back}
             onPress={() => onCommand('previous')}
             data={{ diagCommand: 'previous' }}
           />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'row', gap: S[75] }}>
+        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: S[75], marginInlineStart: 'auto' }}>
           <PillAction
             tone="soft"
             label={screen.labels.skip}
@@ -387,7 +353,7 @@ function Question({
           />
         </div>
       </div>
-    </Card>
+    </StudyColumn>
   );
 }
 
@@ -421,7 +387,7 @@ function Results({
         gap: S[300],
       }}
     >
-      <UiText variant="title" align="center" role="heading" aria-level={2}>
+      <UiText variant="title" role="heading" aria-level={2}>
         {screen.title}
       </UiText>
 
@@ -535,10 +501,7 @@ function Results({
           role="list"
           aria-label={copy.gaps}
           style={{
-            borderRadius: R.card,
-            backgroundColor: colors.card,
-            boxShadow: shadow(colors, 'raised'),
-            overflow: 'hidden',
+            borderBlock: `1px solid ${colors.hairline}`,
           }}
         >
           {report.ranked.map((node, index) => {
@@ -556,7 +519,6 @@ function Results({
                   alignItems: 'center',
                   gap: S[100],
                   minHeight: 56,
-                  paddingInline: S[200],
                   paddingBlock: S[100],
                   borderTop: index ? `1px solid ${colors.hairline}` : undefined,
                 }}
@@ -565,13 +527,8 @@ function Results({
                   aria-hidden
                   style={{
                     display: 'inline-flex',
-                    minWidth: 32,
-                    height: 24,
-                    borderRadius: R.pill,
+                    minWidth: 20,
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: colors.card,
-                    boxShadow: insetRing(colors.hairlineStrong),
                   }}
                 >
                   <UiText
@@ -600,17 +557,12 @@ function Results({
                 <span
                   style={{
                     display: 'inline-flex',
-                    height: H.tag,
                     alignItems: 'center',
-                    paddingInline: 10,
-                    borderRadius: R.pill,
-                    backgroundColor: familiar ? colors.card : colors.fill,
-                    boxShadow: familiar ? insetRing(colors.ink, 1.5) : undefined,
                   }}
                 >
                   <UiText
-                    variant="eyebrow"
-                    tone={familiar ? 'ink' : 'tertiary'}
+                    variant="labelSm"
+                    tone="secondary"
                     style={{ letterSpacing: 0 }}
                   >
                     {familiar ? screen.statusLabels.fuzzy : screen.statusLabels.blank}
@@ -627,10 +579,7 @@ function Results({
 
       <div
         style={{
-          padding: S[200],
-          borderRadius: R.card,
-          backgroundColor: subtle,
-          boxShadow: insetRing(colors.hairline),
+          color: colors.inkSecondary,
         }}
       >
         {renderRich(screen.noticeHtml, 'diag-notice')}
@@ -656,7 +605,7 @@ function Failure({
   onCommand: DiagnosticCommandHandler;
 }) {
   return (
-    <Card maxWidth={520} data={{ diagScreen: 'error' }}>
+    <StudyColumn maxWidth={520} data={{ diagScreen: 'error' }}>
       <div
         role="alert"
         style={{
@@ -689,6 +638,6 @@ function Failure({
           />
         </div>
       </div>
-    </Card>
+    </StudyColumn>
   );
 }

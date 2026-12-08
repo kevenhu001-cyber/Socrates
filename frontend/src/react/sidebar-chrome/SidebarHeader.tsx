@@ -1,9 +1,5 @@
-import { sidebarHost, shellHost } from '../../ui/shellHosts.ts';
-import { useLayoutEffect } from 'react';
-import { flushSync } from 'react-dom';
 import { t } from '../../ui/legacyI18n.ts';
-import { useUserInfo } from './sidebarChrome.store';
-import { setSidebarSearchOpen, useSidebarStore } from '../../sidebar/sidebar.store.ts';
+import { useSidebarStore } from '../../sidebar/sidebar.store.ts';
 import { useMobileViewport } from './useMobileViewport.ts';
 import { dismissSidebarOnMobile, toggleSidebar } from '../../sidebar/sidebar.service.ts';
 import { WebUiTheme, useLocaleRefresh } from '../rn/WebUiTheme';
@@ -22,21 +18,11 @@ const MOBILE_BRAND_NAME = {
 export function SidebarHeader() {
   useLocaleRefresh();
   const sidebarOpen = useSidebarStore((snapshot) => snapshot.isOpen);
-  const searchOpen = useSidebarStore((snapshot) => snapshot.searchOpen);
-  /* The fold is store state; the `#sidebar` host (outside React) only
-     mirrors it as a class to reveal the search row. */
-  useLayoutEffect(() => {
-    sidebarHost()?.classList.toggle('search-open', searchOpen);
-  }, [searchOpen]);
   const isMobile = useMobileViewport();
   const closeButtonHidden = isMobile && !sidebarOpen;
   const closeSidebarKey = sidebarOpen ? 'chrome.closeSidebar' : 'chrome.openSidebar';
   const closeSidebarLabel = t(closeSidebarKey);
-  const searchLabel = t('sidebar.filterRecents');
-  useDomTitle('sidebarSearchBtn', searchLabel);
   useDomTitle('sidebarCloseBtn', closeSidebarLabel);
-  // Subscribe to the chrome bridge so the header re-renders on user change.
-  useUserInfo();
 
   return (
     <WebUiTheme>
@@ -53,22 +39,6 @@ export function SidebarHeader() {
         hostStyle={webClass('sidebar-logo')}
       />
       <SidebarHeaderActions hostStyle={webClass('sidebar-header-actions')}>
-        <SidebarIconAction
-          id="sidebarSearchBtn"
-          visible={isMobile}
-          icon="search"
-          label={searchLabel}
-          i18nKey="sidebar.filterRecents"
-          controls="sidebarSearch"
-          expanded={searchOpen}
-          backgroundVar="--sidebar-search-button-bg"
-          hostStyle={webClass('sidebar-search-btn')}
-          onPress={() => {
-            // Reveal and focus in the same tap so mobile browsers can open the keyboard.
-            flushSync(() => setSidebarSearchOpen(!searchOpen));
-            if (!searchOpen) shellHost('sidebarSearch')?.focus({ preventScroll: true });
-          }}
-        />
         <SidebarIconAction
           id="sidebarCloseBtn"
           icon="panel"

@@ -14,12 +14,7 @@ function isDarkMode() {
 }
 
 function GenericProviderMark({ size }: { size: number }) {
-  return (
-    <Icon name="sparkles"
-      size={size}
-      aria-hidden="true"
-      className="shrink-0" />
-  );
+  return <Icon name="model" size={size} className="shrink-0" />;
 }
 
 /** Beagle is a first-party model, not an unknown provider. Give it a stable

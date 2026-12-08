@@ -41,7 +41,7 @@
 .app-shell .recents-header-actions > button {
   flex: 0 0 auto;
 }
-.app-shell .recents-head-btn {
+.app-shell .recents-utility {
   width: var(--ui-control-sm);
   min-width: var(--ui-control-sm);
   height: var(--ui-control-sm);
@@ -50,7 +50,7 @@
   border-radius: var(--ui-radius-row);
   color: var(--ui-text-secondary);
 }
-.app-shell .recents-head-btn:hover {
+.app-shell .recents-utility:hover {
   background: var(--ui-fill);
   color: var(--ui-text-primary);
 }

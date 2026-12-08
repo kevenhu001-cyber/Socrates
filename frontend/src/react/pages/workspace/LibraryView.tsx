@@ -6,7 +6,7 @@ import { librarySelectionKey } from './librarySelection';
 import { getFileTypeCategory } from './libraryFileTypes';
 import { LibraryItemRow } from './LibraryItemRow';
 import { i18n } from './workspaceUi';
-import { LibraryCategoryTabs } from './LibraryCategoryTabs';
+import { LibraryCategoryTabs, type LibraryCategory } from './LibraryCategoryTabs';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySelectionBar } from './LibrarySelectionBar';
 import { LibraryActiveFilter, LibraryDateFilter, LibraryToolbar } from './LibraryToolbar';
@@ -24,9 +24,7 @@ function LibraryView({
   data: LibraryViewData;
   dispatch: ReturnType<typeof useWorkspaceDispatch>;
 }>) {
-  const [chip, setChip] = useState<'recommend' | 'favorite' | 'folder' | 'images' | 'all'>(
-    'recommend',
-  );
+  const [chip, setChip] = useState<LibraryCategory>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
@@ -86,6 +84,9 @@ function LibraryView({
     setDateRange(next);
   }
 
+  const showControls = Boolean(
+    libraryItems.length || data.query || dateRange || typeFilter !== 'all' || chip !== 'all',
+  );
   const anySelected = items.some((item) => !!data.selection[librarySelectionKey(item)]);
 
   return (
@@ -96,6 +97,7 @@ function LibraryView({
       className="library-directory"
     >
       <LibraryToolbar
+        hasContent={showControls}
         query={data.query}
         filterRef={filterRef}
         dispatch={dispatch}
@@ -104,7 +106,9 @@ function LibraryView({
         typeFilter={typeFilter}
         onTypeFilterChange={setTypeFilter}
       />
-      <LibraryCategoryTabs chip={chip} onChipChange={setChip} dispatch={dispatch} />
+      {showControls && (
+        <LibraryCategoryTabs chip={chip} onChipChange={setChip} dispatch={dispatch} />
+      )}
       {hasDatedItems || dateRange || typeFilter !== 'all' ? (
         <div className="library-filters-row">
           {hasDatedItems || dateRange ? (
@@ -121,7 +125,14 @@ function LibraryView({
       ) : null}
 
       {items.length > 0 && (
-        <p className="library-result-count" role="status">
+        <p
+          className={
+            data.query.trim() || chip !== 'all' || typeFilter !== 'all' || dateRange
+              ? 'library-result-count'
+              : 'library-result-count sr-only'
+          }
+          role="status"
+        >
           {i18n('library.resultCount', '{n} items').replace('{n}', String(items.length))}
         </p>
       )}
@@ -135,13 +146,7 @@ function LibraryView({
           chip={chip}
           hasFilters={typeFilter !== 'all' || dateRange !== null}
           hasDateFilter={dateRange !== null}
-          canUpload={
-            !data.query.trim() &&
-            typeFilter === 'all' &&
-            !dateRange &&
-            (chip === 'recommend' || chip === 'all') &&
-            allItems.length === 0
-          }
+          canUpload={!showControls}
         />
       ) : (
         <PageCollectionCard
@@ -172,9 +177,5 @@ function LibraryView({
     </PageShell>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Projects sub-component                                             */
-/* ------------------------------------------------------------------ */
 
 export { LibraryView };

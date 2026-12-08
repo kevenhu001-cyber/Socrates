@@ -9,9 +9,11 @@ const verticalKeyboard = { orientation: 'vertical' as const };
 export function ShareVisibilityOptions({
   visibility,
   onSelect,
+  disabled,
 }: {
   visibility: ShareVisibility;
   onSelect: (visibility: ShareVisibility) => void;
+  disabled?: boolean;
 }) {
   const choices = [
     {
@@ -34,11 +36,12 @@ export function ShareVisibilityOptions({
 
   return (
     <fieldset className="m-0 border-0 p-0">
-      <legend className="sr-only">{shareText('share.visibilityLabel', 'Link visibility')}</legend>
+      <legend className="share-field-label">{shareText('share.visibilityLabel', 'Link visibility')}</legend>
       <RadioGroup
         {...verticalKeyboard}
         direction="col"
-        className="share-visibility flex flex-col gap-2"
+        className="share-visibility"
+        disabled={disabled}
         aria-label={shareText('share.visibilityLabel', 'Link visibility')}
         value={visibility}
         onChange={(next) => {
@@ -50,7 +53,7 @@ export function ShareVisibilityOptions({
             key={value}
             value={value}
             block
-            className="rounded-lg border border-border px-3.5 py-2.5 transition-colors hover:bg-muted/40"
+            className="share-choice"
           >
             <div className="flex flex-col gap-0.5 text-left">
               <span className="text-sm font-medium text-foreground">{label}</span>

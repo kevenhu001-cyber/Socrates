@@ -1,7 +1,7 @@
 import { useState, type Ref, type SyntheticEvent } from 'react';
 import { Icon } from '../icons/Icon';
 import { nativeIslandFrameAttributes } from '../../ui/nativeIslandFrame';
-import { Badge } from '../ui/v3/badge';
+import { PageIconButton } from '../ui/page/PageIconAction';
 import { Button } from '../ui/v3/button';
 import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
 import { Input } from '../ui/v3/input';
@@ -64,55 +64,30 @@ function CreationHeader({
       <span>{createLabel}</span>
     </Button>
   ) : undefined;
-  if (name === 'sites') {
-    return (
-      <>
-        <PageHeader
-          titleId="creation-sites-title"
-          title={text.sites}
-          description={text.sitesDesc}
-          actions={newAction}
-        />
-        {hasItems ? (
-          <PageToolbar>
-            <PageSearchField
-              className="creation-sites-search"
-              label={text.searchSites}
-              query={query}
-              onQuery={onQueryChange}
-            />
+  const sites = name === 'sites';
+  return (
+    <>
+      <PageHeader titleId={`creation-${name}-title`} title={text[name]} actions={newAction} />
+      {hasItems && (
+        <PageToolbar>
+          <PageSearchField
+            className={sites ? 'creation-sites-search' : 'creation-header-search'}
+            label={sites ? text.searchSites : text.search}
+            query={query}
+            onQuery={onQueryChange}
+          />
+          {sites && (
             <PageViewToggle
               className="creation-sites-view ml-auto"
               value={siteView}
               onChange={onSiteViewChange}
-              ariaLabel={text.listView}
+              ariaLabel={text.viewMode}
               gridLabel={text.gridView}
               listLabel={text.listView}
             />
-          </PageToolbar>
-        ) : null}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <PageHeader
-        titleId={`creation-${name}-title`}
-        title={text[name]}
-        description={name === 'images' ? text.imagesDesc : text.assistantsDesc}
-        actions={newAction}
-      />
-      {hasItems ? (
-        <PageToolbar>
-          <PageSearchField
-            className="creation-header-search"
-            label={text.search}
-            query={query}
-            onQuery={onQueryChange}
-          />
+          )}
         </PageToolbar>
-      ) : null}
+      )}
     </>
   );
 }
@@ -210,9 +185,7 @@ function CreationImageGallery({
 }
 
 function visibilityLabel(item: CreationItem, text: ReturnType<typeof currentCopy>): string {
-  if (item.visibility === 'private') return text.private;
-  if (item.visibility === 'public') return text.public;
-  return text.unlisted;
+  return item.visibility ? text[item.visibility] || '' : '';
 }
 
 function CreationSitesTable({
@@ -226,24 +199,19 @@ function CreationSitesTable({
   onAction: (action: string, id?: string) => void;
   text: ReturnType<typeof currentCopy>;
 }>) {
-  const locale = getCurrentLanguage() === 'zh' ? 'zh-CN' : 'en-US';
+  const dates = new Intl.DateTimeFormat(getCurrentLanguage() === 'zh' ? 'zh-CN' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
   return (
     <div className={`creation-table creation-sites-table ${siteView === 'grid' ? 'is-grid' : ''}`}>
-      <div className="creation-table-head">
-        <span>{text.sites}</span>
-        <span>{text.sharedWith}</span>
-        <span />
-      </div>
       {items.map((item) => {
-        const date = new Date(item.updatedAt || item.createdAt || Date.now()).toLocaleDateString(
-          locale,
-          { month: 'short', day: 'numeric' },
-        );
-        const visibility = visibilityLabel(item, text);
+        const timestamp = Date.parse(item.updatedAt || item.createdAt || '');
+        const date = Number.isFinite(timestamp) ? dates.format(timestamp) : '';
         return (
           <div className="creation-row" key={item.id}>
             <Button
-              variant="ghost"
+              variant="surface"
               className="creation-site-main"
               data-action="edit"
               onClick={() => onAction('edit', item.id)}
@@ -251,6 +219,8 @@ function CreationSitesTable({
               <iframe
                 className="creation-site-thumb"
                 tabIndex={-1}
+                aria-hidden="true"
+                loading="lazy"
                 {...nativeIslandFrameAttributes({
                   kind: 'creation',
                   html: item.source || '',
@@ -258,24 +228,17 @@ function CreationSitesTable({
                 })}
                 title={item.title || text.sites}
               />
-              <span>
+              <span className="creation-row-copy">
                 <strong>{item.title}</strong>
-                <small>{date}</small>
+                <small>{[visibilityLabel(item, text), date].filter(Boolean).join(' · ')}</small>
               </span>
             </Button>
-            <Badge variant="outline" className="creation-site-visibility">
-              {visibility}
-            </Badge>
             <div className="creation-row-actions">
               <Menu modal={false}>
                 <Menu.Trigger>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`${text.name}: ${item.title || ''}`}
-                  >
-                    <Icon name="more" size={16} data-icon="inline-start" />
-                  </Button>
+                  <PageIconButton aria-label={`${text.more}: ${item.title || ''}`}>
+                    <Icon name="more" size={18} />
+                  </PageIconButton>
                 </Menu.Trigger>
                 <Menu.Content align="end" minWidth={144}>
                   <Menu.Item onSelect={() => onAction('preview', item.id)}>
@@ -309,42 +272,40 @@ function CreationStandardTable({
 }>) {
   return (
     <div className="creation-table">
-      <div className="creation-table-head">
-        <span>{text.name}</span>
-        <span />
-      </div>
       {items.map((item) => (
         <div className="creation-row" key={item.id}>
-          <div>
+          <div className="creation-row-copy">
             <strong>{item.title}</strong>
             <small>{assistantDescription(item)}</small>
           </div>
           <div className="creation-row-actions">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               data-action="use"
               onClick={() => onAction('use', item.id)}
             >
               {text.use}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              data-action="edit"
-              onClick={() => onAction('edit', item.id)}
-            >
-              {text.edit}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-action="delete"
-              onClick={() => onAction('delete', item.id)}
-              aria-label={text.delete}
-            >
-              <Icon name="trash" data-icon="inline-start" />
-            </Button>
+            <Menu modal={false}>
+              <Menu.Trigger>
+                <PageIconButton aria-label={`${text.more}: ${item.title || ''}`}>
+                  <Icon name="more" size={18} />
+                </PageIconButton>
+              </Menu.Trigger>
+              <Menu.Content align="end" minWidth={144}>
+                <Menu.Item data-action="edit" onSelect={() => onAction('edit', item.id)}>
+                  {text.edit}
+                </Menu.Item>
+                <Menu.Item
+                  data-action="delete"
+                  className="text-destructive"
+                  onSelect={() => onAction('delete', item.id)}
+                >
+                  {text.delete}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu>
           </div>
         </div>
       ))}

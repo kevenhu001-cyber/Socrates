@@ -331,7 +331,7 @@ test('Page Kit and menu component own their shared base presentation', async () 
   assert.match(menu, /\.chat-config-pop\s*\{/);
   assert.match(
     menu,
-    /\.chat-config-pop :is\(\.chat-config-model-row, \.chat-config-action-row\)\s*\{/,
+    /\.chat-config-pop \.chat-config-model-row\s*\{/,
   );
   assert.doesNotMatch(overlays, /\.chat-config-pop\s*\{|\.chat-config-model-row\b/);
 });

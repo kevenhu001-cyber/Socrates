@@ -2,8 +2,8 @@ import { create } from 'zustand';
 
 interface SidebarState {
   isOpen: boolean;
-  /** Drawer search-row visibility. The `#sidebar.search-open` class is the
-     DOM projection of this field (see SidebarHeader.tsx). */
+  /** Local history-filter visibility. The `#sidebar.search-open` class is the
+     DOM projection of this field (see SidebarSearchRow.tsx). */
   searchOpen: boolean;
   activePanel: SidebarPanelView;
   recentsFilter: string | null;

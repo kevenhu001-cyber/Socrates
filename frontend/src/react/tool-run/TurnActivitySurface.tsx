@@ -347,19 +347,29 @@ export function TurnActivitySurface(props: TurnActivitySurfaceProps) {
     status?.phase === 'tool-running' ? runStartedAt(activeTool) : props.activityStartedAt || 0;
   const elapsedMs = useElapsed(startedAt, working);
   const elapsedSec = elapsedMs > 0 ? elapsedMs / 1000 : status?.elapsedSec;
-  const { label, labelContent } = buildSurfaceCaption(
-    props,
-    settledSeconds,
-    working,
-    headerTool,
-    hasSummary,
-    latestStep,
-    latestTool,
-  );
-  const headerSites = liveToolPhase ? toolActivitySites(headerTool) : [];
+  // Keep the same compact site-count caption and marks when a search moves
+  // from live prose into history. A measured thinking duration still wins.
+  const settledSearchTool = singleSearchDetail && !settledSeconds ? singleSearch : undefined;
+  const { label, labelContent } =
+    settledSearchTool && singleSearchDetail
+      ? {
+          label: publicSearchLabel(settledSearchTool, 'done', singleSearchDetail),
+          labelContent: undefined,
+        }
+      : buildSurfaceCaption(
+          props,
+          settledSeconds,
+          working,
+          headerTool,
+          hasSummary,
+          latestStep,
+          latestTool,
+        );
+  const iconTool = liveToolPhase ? activeTool : settledSearchTool;
+  const headerSites = toolActivitySites(iconTool, 2, singleSearchDetail?.sources);
   const headerIcon =
-    headerTool && liveToolPhase ? (
-      <ToolActivityIcon name={headerTool.name} sites={headerSites} />
+    iconTool ? (
+      <ToolActivityIcon name={iconTool.name} sites={headerSites} />
     ) : working || props.compactArchive ? undefined : (
       <Icon name="personalization" size={16} className="activity-leading-glyph" />
     );

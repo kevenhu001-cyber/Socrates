@@ -1,157 +1,126 @@
-import { Input as ShadcnInput } from '../ui/v3/input';
-import { Badge } from '../ui/v3/badge';
+import { useState, type FormEvent } from 'react';
+import { Input } from '../ui/v3/input';
+import { Field, FieldLabel } from '../ui/v3/form';
 import { Button } from '../ui/v3/button';
+import { Icon } from '../icons/Icon';
 import { SettingsRow } from '../layout/SettingsRow';
-import { SettingsPaneHeader } from './SettingsPaneHeader';
 import { SettingsSection } from './SettingsSection';
 import { useProfileDispatch, useProfileSnapshot } from '../profile/profile.store';
-import type { SettingsPaneProps } from './settings.types';
+import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
+import type { SettingsLabel, SettingsPaneProps } from './settings.types';
 import { Avatar } from '../ui/page/Avatar';
 
-function AccountDetailRows({
-  profile,
+function DisplayNameEditor({
   label,
+  name,
+  onSave,
 }: Readonly<{
-  profile: ReturnType<typeof useProfileSnapshot>;
-  label: SettingsPaneProps['label'];
+  label: SettingsLabel;
+  name: string;
+  onSave: (name: string) => Promise<boolean>;
 }>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const value = draft ?? name;
+  const canSave = value.trim().length > 0 && value.trim() !== name && !saving;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    setError(false);
+    const saved = await onSave(value.trim());
+    if (saved) setDraft(null);
+    else setError(true);
+    setSaving(false);
+  };
+
   return (
-    <>
-      <SettingsRow
-        label={label('加入时间', 'Joined')}
-        className="settings-choice"
-        control={<span className="settings-choice-value">{profile.user.joinedAt || '—'}</span>}
-      />
-      <SettingsRow
-        label={label('邮箱验证', 'Email verified')}
-        className="settings-choice"
-        control={
-          <span className={'settings-choice-value' + (profile.user.verifiedAt ? ' is-yes' : '')}>
-            {profile.user.verifiedAt
-              ? label('已验证', 'Verified')
-              : label('未验证', 'Not verified')}
-          </span>
-        }
-      />
-      <SettingsRow
-        label={label('用户 ID', 'User ID')}
-        className="settings-choice"
-        control={
-          <span className="settings-choice-value settings-mono">{profile.user.userId || '—'}</span>
-        }
-      />
-      <SettingsRow
-        label={label('续期', 'Renewal')}
-        className="settings-choice"
-        control={<span className="settings-choice-value">{profile.user.subEnd || '—'}</span>}
-      />
-    </>
+    <form onSubmit={(event) => void submit(event)}>
+      <Field className="settings-name-editor">
+        <FieldLabel htmlFor="settings-account-name">{label('显示名称', 'Display name')}</FieldLabel>
+        <div className="settings-name-controls">
+          <Input
+            id="settings-account-name"
+            value={value}
+            onChange={(event) => setDraft(event.target.value)}
+            readOnly={saving}
+            maxLength={50}
+            placeholder={label('你的名字', 'Your name')}
+            aria-describedby={error ? 'settings-name-error' : undefined}
+          />
+          <Button variant="outline" type="submit" disabled={!canSave} loading={saving}>
+            {label('保存', 'Save')}
+          </Button>
+        </div>
+        {error ? (
+          <p id="settings-name-error" className="settings-name-error" role="status">
+            {label('没能保存名称，修改仍在，可重试。', 'Couldn’t save the name. Your edit is still here; try again.')}
+          </p>
+        ) : null}
+      </Field>
+    </form>
   );
 }
 
 export function AccountSettingsPane({ hidden, label }: SettingsPaneProps) {
-  const profile = useProfileSnapshot();
+  const { user } = useProfileSnapshot();
+  const identity = useUserInfo();
   const actions = useProfileDispatch();
+  const displayName = user.displayName || identity.displayName;
+  const title = identity.isSignedIn ? displayName || user.email : label('访客模式', 'Guest session');
+  const plan = identity.tier === 'diophantus' || identity.tier === 'free'
+    ? label('免费版', 'Free')
+    : identity.tierLabel;
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <SettingsPaneHeader
-        title={label('账户', 'Account')}
-        description={label(
-          '管理个人资料、用量与会话安全。',
-          'Manage your profile, usage, and session security.',
-        )}
-      />
-      <div className="settings-account-card">
-        <Avatar
-          className="user-avatar settings-account-avatar"
-          initials={profile.user.initials}
-          fallback="?"
-          decorative={false}
-        />
-        <div className="settings-account-id">
-          <ShadcnInput
-            className="settings-account-name"
-            type="text"
-            maxLength={50}
-            defaultValue={profile.user.displayName}
-            placeholder={label('你的名字', 'Your name')}
-            aria-label={label('显示名称', 'Display name')}
-            onBlur={(event) => actions.saveName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') (event.target as HTMLInputElement).blur();
-            }}
-          />
-          <span className="settings-account-email">
-            {profile.user.email || label('访客模式', 'Guest session')}
-          </span>
+      <div className="settings-profile-summary">
+        <Avatar className="settings-profile-avatar" initials={identity.isSignedIn ? user.initials : null} fallback={<Icon name="user" size={24} />} />
+        <div>
+          <strong>{title}</strong>
+          {identity.isSignedIn && user.email && user.email !== title ? <p>{user.email}</p> : null}
+          {!identity.isSignedIn ? <p>{label('登录后可管理个人资料和账号安全。', 'Sign in to manage your profile and account security.')}</p> : null}
         </div>
-        <Badge variant="secondary">
-          {profile.user.tier.charAt(0).toUpperCase() + profile.user.tier.slice(1)}
-        </Badge>
       </div>
-      <SettingsSection
-        title={label('账户详情', 'Account details')}
-        description={label(
-          '这些信息由账户服务维护，不能在此修改。',
-          'These details are maintained by the account service and cannot be edited here.',
-        )}
-      >
-        <AccountDetailRows profile={profile} label={label} />
-      </SettingsSection>
-      <SettingsSection
-        title={label('用量', 'Usage')}
-        description={label(
-          '查看本月 Token 消耗与配额。',
-          'Review this month’s token usage and quota.',
-        )}
-      >
-        <SettingsRow
-          label={label('Token 用量', 'Token usage')}
-          className="settings-choice"
-          control={
-            <Button variant="outline" type="button" onClick={actions.openUsage}>
-              {label('查看', 'View')}
-            </Button>
-          }
-        />
-      </SettingsSection>
-      <SettingsSection
-        title={label('会话', 'Session')}
-        description={label(
-          '结束当前设备上的登录状态，其他设备不受影响。',
-          'End the signed-in session on this device; other devices stay signed in.',
-        )}
-      >
-        <SettingsRow
-          label={label('退出当前设备上的登录状态', 'End the session on this device')}
-          className="settings-choice"
-          control={
-            <Button variant="outline" type="button" onClick={() => actions.signOut()}>
-              {label('退出登录', 'Sign out')}
-            </Button>
-          }
-        />
-      </SettingsSection>
-      <SettingsSection
-        title={label('危险区', 'Danger zone')}
-        description={label(
-          '此操作不可撤销，账户和全部数据会被永久删除。',
-          'This cannot be undone. The account and all of its data are permanently deleted.',
-        )}
-        danger
-      >
-        <SettingsRow
-          label={label('永久删除账户及全部数据', 'Permanently delete your account and all data')}
-          labelClassName="settings-danger-text"
-          className="settings-choice"
-          control={
-            <Button variant="destructive" type="button" onClick={() => actions.deleteAccount()}>
-              {label('删除账户', 'Delete account')}
-            </Button>
-          }
-        />
-      </SettingsSection>
+      {identity.isSignedIn ? (
+        <>
+          <SettingsSection title={label('个人资料', 'Profile')}>
+            <DisplayNameEditor key={user.userId} label={label} name={user.displayName} onSave={actions.saveName} />
+            <dl className="settings-account-facts">
+              <div><dt>{label('邮箱验证', 'Email verification')}</dt><dd>{user.verifiedAt ? label('已验证', 'Verified') : label('未验证', 'Not verified')}</dd></div>
+              <div><dt>{label('加入时间', 'Joined')}</dt><dd>{user.joinedAt || '—'}</dd></div>
+              <div><dt>{label('用户 ID', 'User ID')}</dt><dd><code>{user.userId || '—'}</code></dd></div>
+            </dl>
+          </SettingsSection>
+          <SettingsSection title={label('方案与用量', 'Plan & usage')}>
+            <SettingsRow
+              label={label('当前方案', 'Current plan')}
+              description={user.subEnd ? label(`续期 ${user.subEnd}`, `Renews ${user.subEnd}`) : undefined}
+              control={<span className="settings-choice-value">{plan}</span>}
+            />
+            <SettingsRow
+              label={label('Token 用量', 'Token usage')}
+              description={label('本月用量与配额。', 'Usage and quota for this month.')}
+              className="settings-choice"
+              control={<Button variant="outline" onClick={actions.openUsage}>{label('查看', 'View')}</Button>}
+            />
+          </SettingsSection>
+          <SettingsSection title={label('账号安全', 'Account security')}>
+            <SettingsRow
+              label={label('当前设备', 'This device')}
+              description={label('退出后，其他设备仍保持登录。', 'Other devices stay signed in.')}
+              control={<Button variant="outline" onClick={() => actions.signOut()}>{label('退出登录', 'Sign out')}</Button>}
+            />
+            <SettingsRow
+              label={label('永久删除', 'Permanent deletion')}
+              description={label('账户及其数据将被删除，无法撤销。', 'Permanently deletes your account and its data.')}
+              control={<Button variant="destructive" onClick={() => actions.deleteAccount()}>{label('删除账户', 'Delete account')}</Button>}
+            />
+          </SettingsSection>
+        </>
+      ) : null}
     </section>
   );
 }

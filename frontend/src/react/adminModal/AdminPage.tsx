@@ -43,9 +43,8 @@ export function AdminPage() {
       ariaBusy={admin.snapshot.loading}
       actions={
         <UiButton
-          variant="destructive"
+          variant="ghost"
           type="button"
-          className="admin-remove"
           onClick={admin.signOut}
         >
           {t('profile.signOut')}

@@ -61,7 +61,7 @@ test('switcher toggles the configuration anchored menu and closes on outside cli
 
   await sw.click();
   await expect(pop).toBeVisible();
-  await page.mouse.click(1000, 700);
+  await page.locator('#topicTitle').click();
   await expect(pop).toHaveCount(0);
 });
 
@@ -85,9 +85,10 @@ test('React model selection updates the composer label', async ({ page }) => {
   await expect(page.locator('#effortTrigger')).toContainText('First model');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  /* The panel scopes the list to one provider, like LobeHub's; the second
-     model sits behind its provider's rail tab. */
-  await pop.getByRole('button', { name: 'OpenRouter' }).click();
+  await expect(pop.getByRole('searchbox')).toHaveCount(0);
+  await expect(pop.getByRole('option', { name: /^(First|Second) model$/ })).toHaveCount(2);
+  await expect(pop.getByRole('option').first()).toHaveAccessibleName('First model');
+  await expect(pop.getByRole('option', { name: 'Second model' })).toBeVisible();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.locator('#effortTrigger')).toContainText('Second model');
@@ -116,7 +117,7 @@ test('phones switch models from the composer and keep the mode tabs centred', as
     'aria-selected',
     'true',
   );
-  await expect(pop.getByRole('button', { name: '管理模型' })).toBeVisible();
+  await expect(pop.getByRole('button', { name: '回答方式' })).toBeVisible();
   await expect(pop.getByRole('button', { name: /速度/ })).toHaveCount(0);
 });
 
@@ -124,7 +125,7 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
   const switcher = page.locator('#effortTrigger');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  await pop.getByRole('button', { name: /思考强度/ }).click();
+  await pop.getByRole('button', { name: '回答方式' }).click();
   const effort = pop.getByRole('slider', { name: '思考强度' });
   await effort.press('End');
   await expect
@@ -137,7 +138,7 @@ test('answer preferences stay in the panel and sync with the phone trigger', asy
   await page.setViewportSize({ width: 390, height: 844 });
   const trigger = page.locator('#effortTrigger');
   await expect(trigger).toHaveAccessibleName(/First model/);
-  await expect(trigger).toHaveText('思考 · 高');
+  await expect(trigger).toHaveText('高');
   await trigger.click();
   await expect(effort).toHaveAttribute('aria-valuetext', '高');
   await pop.getByRole('button', { name: '高 · 模型' }).click();
@@ -181,141 +182,49 @@ test('phone model menu stays above the composer after a viewport resize', async 
   }
 });
 
-test('model menu preserves canonical chevrons, model IDs and selected keyboard focus', async ({
+test('keyboard can choose a model from another provider and return to the trigger', async ({
   page,
 }) => {
   const trigger = page.locator('#effortTrigger');
-  await trigger.focus();
   await trigger.press('Enter');
   const pop = page.locator('.chat-config-pop');
-  const active = pop.locator('[role="option"][aria-selected="true"]');
+  const active = pop.getByRole('option', { selected: true });
   await expect(active).toBeFocused();
-  await expect(active.locator('img')).toHaveAttribute('src', /deepseek(?:-dark)?\.svg$/);
-  const geometry = await pop.evaluate((menu) => {
-    const selected = menu.querySelector('[role="option"][aria-selected="true"]');
-    const divider = menu.querySelector('.chat-config-divider');
-    const glyph = menu.querySelector('.chat-config-action-row .ui-group-row-chevron');
-    const list = menu.querySelector('.chat-config-model-list');
-    return {
-      radius: getComputedStyle(menu).borderTopLeftRadius,
-      divider: divider?.getBoundingClientRect().height,
-      selectedWidth: selected?.getBoundingClientRect().width,
-      listWidth: list?.getBoundingClientRect().width,
-      menuWidth: menu.getBoundingClientRect().width,
-      officialChevron: glyph?.getAttribute('data-icon-source'),
-    };
-  });
-  expect(geometry.radius).toBe('16px');
-  expect(geometry.divider).toBeUndefined();
-  expect(geometry.menuWidth).toBe(396);
-  expect(geometry.selectedWidth).toBeGreaterThanOrEqual((geometry.listWidth ?? 0) - 24);
-  expect(geometry.officialChevron).toBe('openai-apps-sdk');
-  await expect(pop.getByRole('heading', { name: '模型', exact: true })).toBeAttached();
-  await page.screenshot({ path: 'test-results/model-picker-desktop.png', animations: 'disabled' });
-  await expect(active).toHaveAccessibleDescription('deepseek-v4');
-  /* The second provider's models appear when its rail tab is picked. */
-  await pop.getByRole('button', { name: 'OpenRouter' }).click();
-  await expect(pop.getByRole('option', { name: 'Second model' }).locator('img')).toHaveAttribute(
-    'src',
-    /claude(?:-dark)?\.svg$/,
-  );
-  await expect(pop.getByRole('option', { name: 'Second model' })).toHaveAccessibleDescription(
-    'claude-sonnet',
-  );
-  await page.keyboard.press('Escape');
+  const second = pop.getByRole('option', { name: 'Second model' });
+  await expect(second).toHaveAccessibleDescription('OpenRouter · claude-sonnet');
+
+  const index = await second.evaluate((row) => [...row.parentElement.children].indexOf(row));
+  for (let step = 0; step < index; step += 1) await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await second.press('Enter');
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAccessibleName(/Second model/);
 });
 
-test('speed opens with the selected option focused and returns to its own row', async ({
+test('response options preserve speed and return focus to the menu', async ({
   page,
 }) => {
   const trigger = page.locator('#effortTrigger');
   const pop = page.locator('.chat-config-pop');
-  const speedLink = pop.getByRole('button', { name: /速度/ });
+  const response = pop.getByRole('button', { name: '回答方式' });
   const speed = pop.getByRole('radiogroup', { name: '速度' });
   await trigger.press('Enter');
-  await speedLink.press('Enter');
-  await expect(speed.getByRole('radio', { name: '标准' })).toBeFocused();
+  await response.press('Enter');
+  await expect(speed.getByRole('radio', { name: '标准' })).toBeChecked();
   await speed.getByRole('radio', { name: '快速' }).click();
   await expect(speed.getByRole('radio', { name: '快速' })).toBeChecked();
 
   await page.keyboard.press('Escape');
-  await expect(speedLink).toBeFocused();
-  await expect(speedLink).toContainText('快速');
+  await expect(response).toBeFocused();
   await expect(pop.getByRole('option', { name: /First model/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pop).toHaveCount(0);
   await expect(trigger).toBeFocused();
 
   await trigger.press('Enter');
-  await speedLink.press('Enter');
-  await expect(speed.getByRole('radio', { name: '快速' })).toBeFocused();
-});
-
-test('model choices do not animate their target geometry, including without motion', async ({
-  page,
-}) => {
-  for (const reducedMotion of ['no-preference', 'reduce']) {
-    await page.emulateMedia({ reducedMotion });
-    const trigger = page.locator('#effortTrigger');
-    await trigger.click();
-    const pop = page.locator('.chat-config-pop');
-    await expect(pop.getByRole('option', { selected: true })).toBeFocused();
-    await expect(pop).toHaveCSS('transform', 'none');
-    await expect(pop).toHaveCSS(
-      'transition-property',
-      reducedMotion === 'reduce' ? 'all' : 'opacity',
-    );
-    await page.keyboard.press('Escape');
-    await expect(trigger).toBeFocused();
-  }
-});
-
-test('manage models opens settings and provider drafts survive list navigation', async ({
-  page,
-}) => {
-  const theme = page.locator('html');
-  if ((await theme.getAttribute('data-mode')) === 'dark')
-    await page.locator('#themeToggle').click();
-  await expect(theme).toHaveAttribute('data-mode', 'light');
-  const trigger = page.locator('#effortTrigger');
-  await trigger.click();
-  await page.getByRole('button', { name: '管理模型' }).click();
-  const settings = page.locator('#settingsPage');
-  await expect(settings.locator('.account-page-header h1')).toHaveText('模型与语音');
-  await expect(settings.locator('.settings-model-hero')).toContainText('First model');
-  await expect(settings.locator('.provider-workbench-detail')).toBeHidden();
-  await page.screenshot({
-    path: 'test-results/settings-models-desktop.png',
-    animations: 'disabled',
-  });
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const provider = settings.getByRole('button', { name: /Second model/ });
-  await provider.click();
-  const detail = settings.locator('.provider-workbench-detail');
-  await expect(detail).toBeVisible();
-  await expect(provider).toBeHidden();
-  const input = detail.locator('.provider-editor:visible input[data-field="label"]');
-  await input.fill('Model draft');
-  const back = settings.getByRole('button', { name: '返回服务商列表' });
-  await page.screenshot({
-    path: 'test-results/settings-provider-mobile.png',
-    animations: 'disabled',
-  });
-  await back.click();
-  const updated = settings.getByRole('button', { name: /Model draft/ });
-  await expect(updated).toBeFocused();
-  await updated.click();
-  await expect(input).toHaveValue('Model draft');
-  await settings.locator('#settingsMobileBack').click();
-  await expect(settings.getByRole('searchbox')).toBeVisible();
-  await page.screenshot({ path: 'test-results/settings-index-mobile.png', animations: 'disabled' });
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await settings.locator('#settingsCloseBtn').click();
-  await expect(trigger).toBeFocused();
+  await response.press('Enter');
+  await expect(speed.getByRole('radio', { name: '快速' })).toBeChecked();
 });
 
 test('large model lists support keyboard navigation and filtering by model ID', async ({
@@ -340,16 +249,26 @@ test('large model lists support keyboard navigation and filtering by model ID', 
   await expect(first).toBeFocused();
   await first.press('End');
   await expect(pop.getByRole('option', { name: 'Provider 9' })).toBeFocused();
-  await expect(pop.getByRole('button', { name: '管理模型' })).toBeInViewport();
+  await expect(pop.getByRole('button', { name: '回答方式' })).toBeInViewport();
 
   const search = pop.getByRole('searchbox');
   await search.fill('missing');
   await expect(pop.getByRole('status')).toHaveText('没有匹配的模型。');
-  await search.fill('family-4');
+  await search.fill('DeepSeek family-4');
+  const info = pop.getByRole('button', { name: '回答方式' });
+  await info.click();
+  await page.keyboard.press('Escape');
+  await expect(info).toBeFocused();
+  await expect(search).toHaveValue('DeepSeek family-4');
   const choice = pop.getByRole('option');
   await expect(choice).toHaveAccessibleName('Provider 4');
-  await expect(choice).toHaveAccessibleDescription('family-4');
+  await expect(choice).toHaveAccessibleDescription('DeepSeek · family-4');
+  await expect(choice.locator('.ui-group-row-description [aria-hidden="true"]')).toHaveText(
+    'DeepSeek',
+  );
   await search.press('Tab');
+  await expect(pop.getByRole('button', { name: '清除搜索' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(choice).toBeFocused();
   await choice.press('Enter');
   await expect(pop).toHaveCount(0);

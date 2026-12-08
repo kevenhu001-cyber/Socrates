@@ -61,7 +61,7 @@ test('diagnostic view: failure, built-in questions and results', async ({ page }
   await page.locator('#composerRoot').click();
   await page.keyboard.type('Algebra');
   await page.locator('#composerPrimaryBtn').click();
-  await page.getByRole('button', { name: 'Start exploration' }).click();
+  await page.getByRole('button', { name: 'Start check' }).click();
 
   const view = page.locator('#diagnosticView');
 

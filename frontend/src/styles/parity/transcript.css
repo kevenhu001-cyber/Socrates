@@ -42,7 +42,7 @@
 .msg-body h1 {
   font-size: 1.4em;
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: -0.015em;
+  letter-spacing: var(--ui-heading-tracking);
   color: var(--ui-text-primary);
   margin: var(--ui-foundation-space-md) 0 var(--ui-space-sm);
   line-height: 1.3;
@@ -50,7 +50,7 @@
 .msg-body h2 {
   font-size: 1.2em;
   font-weight: var(--ui-font-weight-semibold);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--ui-heading-tracking);
   color: var(--ui-text-primary);
   margin: var(--ui-space-lg) 0 var(--ui-space-1-5);
   line-height: 1.32;
@@ -65,7 +65,7 @@
   font-size: 1.18em;
   font-weight: var(--ui-font-weight-semibold);
   color: var(--ui-text-primary);
-  letter-spacing: -0.005em;
+  letter-spacing: var(--ui-heading-tracking);
   margin: var(--ui-space-3-5) 0 var(--ui-space-1-5);
   line-height: 1.3;
 }
@@ -89,10 +89,11 @@
   color: var(--ui-text-tertiary);
 }
 .msg-body blockquote {
-  border-left: 2px solid color-mix(in srgb, var(--ui-ink) 40%, transparent);
-  padding: var(--ui-space-xs) 0 var(--ui-space-xs) var(--ui-space-3-5);
+  border-inline-start: 2px solid var(--ui-border-strong);
+  padding: var(--ui-space-xxs) 0;
+  padding-inline-start: var(--ui-space-md);
   margin: var(--ui-space-sm) 0;
-  color: var(--ui-text-tertiary);
+  color: var(--ui-text-secondary);
   font-style: normal;
 }
 .msg-body table {
@@ -317,7 +318,7 @@
     color: var(--ui-text-primary);
     font-family: var(--font-sans);
     font-weight: var(--ui-font-weight-medium);
-    letter-spacing: -0.01em;
+    letter-spacing: var(--ui-heading-tracking);
   }
   .app-shell .msg-list .msg-body :where(h1, h2, h3, h4):not(:where(.intui *, .intui-openui *)) {
     font-weight: var(--ui-font-weight-semibold);
@@ -328,7 +329,7 @@
     line-height: 1.33;
   }
   .app-shell .msg-list .msg-body h2:not(.sc-rich *) {
-    margin: 28px 0 var(--ui-space-md);
+    margin: var(--ui-space-xl) 0 var(--ui-space-sm);
     font-size: var(--ui-font-size-xl);
     line-height: 1.4;
   }
@@ -336,7 +337,7 @@
     .msg-list
     .msg-body
     h3:not(.sc-rich *):not(:where(.visualization-card *, .viz-state-skeleton *)) {
-    margin: var(--ui-foundation-space-md) 0 var(--ui-space-2-5);
+    margin: var(--ui-space-lg) 0 var(--ui-space-1-5);
     font-size: var(--ui-font-size-lg);
     line-height: 1.4;
   }
@@ -388,15 +389,6 @@
   }
   .app-shell .msg-list .msg-body blockquote {
     margin: 0 0 var(--msg-para-gap);
-    /* A hairline rule and muted ink — no fill, so a quote reads as an
-       aside in the prose rather than as a second card. */
-    padding: var(--ui-space-xxs) 0 var(--ui-space-xxs) var(--ui-space-lg);
-    border: 0;
-    border-inline-start: 2px solid var(--ui-border-strong);
-    border-radius: 0;
-    background: transparent;
-    color: var(--ui-text-secondary);
-    font-style: normal;
   }
   .app-shell .msg-list .msg-body blockquote p {
     color: inherit;

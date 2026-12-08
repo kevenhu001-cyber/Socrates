@@ -48,12 +48,6 @@
 }
 
 @media (max-width: 768px) {
-  .app-shell .sidebar-nav-btn[data-nav='exam'] {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
   .app-shell .sidebar-search {
     background: var(--ui-bg-raised);
   }
@@ -114,6 +108,7 @@
   .app-shell .sidebar-search-row {
     display: none;
   }
+  body[data-app-mode='tutor'] .app-shell .sidebar .sidebar-search-row,
   .app-shell .sidebar.search-open .sidebar-search-row {
     display: grid;
     padding-bottom: var(--ui-space-sm);
@@ -365,15 +360,6 @@
 }
 
 @media (max-width: 768px) {
-  .app-shell .sidebar-nav-btn[data-nav='assistants'],
-  .app-shell .sidebar-nav-btn[data-nav='sites'],
-  .app-shell .sidebar-nav-btn[data-nav='exam'],
-  .app-shell .sidebar-nav-btn[data-nav='skills'] {
-    display: none;
-  }
-}
-
-@media (max-width: 768px) {
   .app-shell .recents-empty {
     display: flex;
     flex-direction: column;
@@ -463,22 +449,8 @@
     width: var(--ui-icon-nav);
     height: var(--ui-icon-nav);
   }
-  .app-shell .sidebar-header .sidebar-search-btn {
-    --sidebar-search-button-bg: transparent;
-    border: 0;
-    border-radius: var(--ui-radius-pill);
-    background: transparent;
-  }
-  .app-shell .sidebar-header .sidebar-search-btn svg {
-    width: 20px;
-    height: 20px;
-    color: var(--ui-text-primary);
-  }
   .app-shell .sidebar-header .sidebar-close-btn {
     border-radius: var(--ui-radius-pill);
-  }
-  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='true'] {
-    --sidebar-search-button-bg: var(--ui-bg-selected);
   }
   .app-shell .sidebar-search input {
     font-size: var(--ui-font-size-md);
@@ -558,16 +530,6 @@
   .app-shell .sidebar-project-create:active {
     background: var(--ui-fill-pressed);
   }
-  .app-shell
-    .sidebar-nav
-    :is(
-      .sidebar-nav-btn[data-nav='images'],
-      .sidebar-nav-btn[data-nav='assistants'],
-      .sidebar-nav-btn[data-nav='skills'],
-      .sidebar-nav-btn[data-nav='exam']
-    ) {
-    display: none;
-  }
   .app-shell .sidebar-nav .sidebar-nav-btn.active {
     background: var(--ui-bg-panel);
   }
@@ -603,7 +565,7 @@
     letter-spacing: 0;
     color: var(--ui-text-secondary);
   }
-  .app-shell .recents-head-btn {
+  .app-shell .recents-utility {
     color: var(--ui-text-primary);
   }
   .app-shell .sidebar-nav-sep {
@@ -993,10 +955,6 @@
     padding: 0;
   }
 
-  .app-shell .sidebar-nav .sidebar-nav-btn:not([data-nav='projects']) {
-    display: none;
-  }
-
   .app-shell .sidebar-nav .sidebar-project-nav {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--ui-control-sm);
@@ -1045,7 +1003,7 @@
     gap: 0;
   }
 
-  .app-shell .recents-header-actions .recents-head-btn {
+  .app-shell .recents-header-actions .recents-utility {
     display: grid;
     place-items: center;
     width: var(--ui-control-sm);
@@ -1057,7 +1015,7 @@
     color: var(--ui-text-primary);
   }
 
-  .app-shell .recents-header-actions .recents-head-btn svg {
+  .app-shell .recents-header-actions .recents-utility svg {
     width: 20px;
     height: 20px;
   }
@@ -1110,10 +1068,6 @@
 }
 
 @media (max-width: 768px) {
-  .app-shell .sidebar-header .sidebar-search-btn {
-    border: 1px solid var(--ui-border-subtle);
-    background: var(--ui-bg-raised);
-  }
 
   .app-shell .recents-panel {
     border-top: 0;
@@ -1155,8 +1109,6 @@
     line-height: var(--ui-space-xl);
     letter-spacing: -0.01em;
   }
-  /* Match the geometry of the two header controls and give search emphasis. */
-  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn),
   .app-shell .sidebar-header [data-sidebar-action] {
     width: var(--ui-control-md);
     min-width: var(--ui-control-md);
@@ -1168,15 +1120,8 @@
     background: transparent;
     color: var(--ui-text-primary);
   }
-  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn):is(:hover, :active),
   .app-shell .sidebar-header [data-sidebar-action]:is(:hover, :active) {
     background: var(--ui-fill);
-  }
-  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='true'] {
-    background: var(--ui-fill);
-  }
-  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='false'] {
-    background: var(--ui-bg-raised);
   }
   .app-shell .sidebar-header [data-sidebar-action] svg {
     width: var(--ui-icon-nav);
@@ -1210,7 +1155,7 @@
 
   /* Give neighboring actions separate hit areas without enlarging the glyphs. */
   .app-shell .sidebar-project-create.btn-icon.utility,
-  .app-shell .recents-header-actions .recents-head-btn.btn-icon.utility {
+  .app-shell .recents-header-actions .recents-utility.btn-icon.utility {
     width: var(--ui-control-touch);
     height: var(--ui-control-touch);
     min-width: var(--ui-control-touch);
@@ -1224,7 +1169,7 @@
     height: 20px;
   }
   .app-shell .sidebar-project-create.btn-icon.utility:is(:hover, :active),
-  .app-shell .recents-header-actions .recents-head-btn.btn-icon.utility:is(:hover, :active) {
+  .app-shell .recents-header-actions .recents-utility.btn-icon.utility:is(:hover, :active) {
     background: transparent;
   }
 
@@ -1293,8 +1238,8 @@
     padding-top: env(safe-area-inset-top, 0px);
   }
 
-  .app-shell .sidebar-header :is(.sidebar-search-btn, .sidebar-close-btn),
-  .app-shell .sidebar-header .sidebar-search-btn[aria-expanded='false'] {
+
+  .app-shell .sidebar-header [data-sidebar-action] {
     border-color: transparent;
     background: transparent;
   }
@@ -1306,30 +1251,12 @@
     overscroll-behavior-y: contain;
   }
 
-  .app-shell
-    .sidebar-nav
-    .sidebar-nav-btn:is(
-      [data-nav='new'],
-      [data-nav='library'],
-      [data-nav='images'],
-      [data-nav='projects'],
-      [data-nav='more']
-    ) {
-    display: grid;
-  }
-
-  /* Keep the default drawer compact; the expanded search exposes both scopes. */
-  .app-shell .sidebar.search-open .sidebar-nav .sidebar-nav-btn[data-nav='search'] {
-    display: grid;
-  }
-
-  /* ChatGPT's drawer shows 新聊天 as a plain row (icon + label), not a pill. */
-  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='new'] {
-    margin-bottom: var(--ui-space-sm);
+  .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='search'] {
+    margin-bottom: var(--ui-space-xs);
   }
 
   .app-shell .sidebar-nav .sidebar-project-nav {
-    margin-top: var(--ui-space-sm);
+    margin-top: 0;
   }
 
   .app-shell .sidebar-nav .sidebar-nav-btn[data-nav='projects'] {
@@ -1337,9 +1264,9 @@
   }
 
   .app-shell .recents-panel {
-    border-top: 1px solid var(--ui-border-subtle);
-    margin-top: var(--ui-space-sm);
-    padding-top: var(--ui-space-xs);
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0;
   }
 
   .app-shell .recents-header {

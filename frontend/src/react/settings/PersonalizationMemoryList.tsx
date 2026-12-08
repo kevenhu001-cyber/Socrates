@@ -7,51 +7,39 @@ export function PersonalizationMemoryList({
   memories,
   label,
   onDelete,
-}: {
+}: Readonly<{
   memories: SettingsMemory[];
   label: SettingsLabel;
   onDelete: (id: string) => void;
-}) {
+}>) {
   const listId = useId();
   if (!memories.length) {
-    return (
-      <div className="settings-memory-list">
-        <div className="settings-empty-hint">
-          {label(
-            '暂无已保存的记忆。在对话中助手会自动记住关键偏好，你也可以在此手动添加。',
-            'No saved memories yet. The assistant learns details as you chat, or you can add them below.',
-          )}
-        </div>
-      </div>
-    );
+    return <p className="settings-memory-empty">{label('还没有已保存的记忆。', 'No saved memories yet.')}</p>;
   }
 
   return (
-    <div className="settings-memory-list">
+    <ul className="settings-memory-list" aria-label={label('已保存的记忆', 'Saved memories')}>
       {memories.map((memory, index) => (
-        <div key={memory.id} className="settings-memory-item">
+        <li key={memory.id} className="settings-memory-item">
           <div className="settings-memory-content">
-            <span id={`${listId}-key-${index}`} className="settings-memory-key">
-              {memory.key}
-            </span>
-            <span id={`${listId}-value-${index}`} className="settings-memory-val">
-              {memory.value}
-            </span>
+            {memory.key !== 'fact' ? <strong id={`${listId}-key-${index}`}>{memory.key}</strong> : null}
+            <span id={`${listId}-value-${index}`} className="settings-memory-val">{memory.value}</span>
           </div>
           <Button
             variant="ghost"
             size="icon-sm"
-            type="button"
             className="settings-memory-del-btn"
             aria-label={label('删除记忆', 'Delete memory')}
-            aria-describedby={`${listId}-key-${index} ${listId}-value-${index}`}
+            aria-describedby={memory.key === 'fact'
+              ? `${listId}-value-${index}`
+              : `${listId}-key-${index} ${listId}-value-${index}`}
             title={label('删除记忆', 'Delete memory')}
             onClick={() => onDelete(memory.id)}
           >
             <Icon name="trash" size={16} aria-hidden />
           </Button>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

@@ -343,7 +343,7 @@ test('capture all 5 reference replica screens on mobile OLED', async ({ page }) 
 
   // Close context menu & navigate to plugins
   await page.keyboard.press('Escape');
-  await page.evaluate(() => document.getElementById('navPlugins')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await page.waitForTimeout(200);
   await page.screenshot({ path: 'test-results/replica-4-mobile-plugins.png' });
@@ -398,7 +398,7 @@ test('capture plugin detail screen on desktop OLED', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gotoAndSettle(page, '/');
   await waitForAppShell(page);
-  await page.evaluate(() => document.getElementById('navPlugins')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
   await expect(page.locator('.plugin-directory')).toBeVisible();
   await page.locator('[data-connector-id="gmail"]').click();
   await expect(page.locator('.plugin-detail-view')).toBeVisible();
@@ -462,7 +462,7 @@ test('verify loading animation on plugins and projects pages', async ({ page }) 
   await waitForAppShell(page);
 
   // 1. Plugins Loading State
-  await page.evaluate(() => document.getElementById('navPlugins')?.click());
+  await page.evaluate(() => window.__socratesLegacy.navigation.openNav('plugins'));
   await expect(page.locator('.workspace-loading-plugins')).toBeVisible();
   await expect(
     page.locator('.workspace-loading-plugins .workspace-loading-spinner-ring'),

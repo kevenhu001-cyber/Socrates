@@ -1,5 +1,5 @@
-import { shellHost } from '../../ui/shellHosts.ts';
-import { useEffect, useRef, useState } from 'react';
+import { sidebarHost, shellHost } from '../../ui/shellHosts.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { Icon } from '../icons/Icon';
@@ -20,6 +20,10 @@ export function SidebarSearchRow() {
   const mistakeCount = useAllSessionMistakes().length;
   const storeQuery = useSessionListSearchQuery();
   const activePanel = useSidebarStore((snapshot) => snapshot.activePanel);
+  const searchOpen = useSidebarStore((state) => state.searchOpen);
+  useLayoutEffect(() => {
+    sidebarHost()?.classList.toggle('search-open', searchOpen);
+  }, [searchOpen]);
   const showRecents = () => {
     setSidebarPanelView('recents');
     renderRecents();

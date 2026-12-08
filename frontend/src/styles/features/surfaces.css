@@ -54,37 +54,8 @@
   padding: 0;
   scrollbar-width: thin;
 }
-/* Plugin directory — aligned with the chatgpt.com app directory: a card grid
-   of apps, a labelled "Connect" action per card, and the connection state
-   visible on the card itself. This file is the sole owner; the historical
-   restore/ rules for these selectors were retired so they cannot compete. */
-/* ── Directory rows — Library/Projects/Scheduled hierarchy (moved from restore/fixes.css) ── */
-/* Directory rows share the same quiet hierarchy across Library, Projects,
-   Plugins and Scheduled. Keep controls visible on touch devices. */
 .app-shell .library-row .library-mobile-meta {
   color: var(--ui-text-tertiary);
-}
-
-/* Plugin directory layout is owned by polish/app-pages.css. */
-
-/* Task rows share the raised card material too, so the list reads as one
-   system with the plugin and site directories. */
-.app-shell .scheduled-task-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-2-5);
-}
-.app-shell .scheduled-task-list .scheduled-section-heading {
-  margin: 0 0 var(--ui-space-xs);
-}
-.app-shell .scheduled-task-list .task-row {
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
-}
-.app-shell .scheduled-task-list .task-row:hover {
-  border-color: var(--ui-border-strong);
-  background: var(--ui-bg-hover);
 }
 
 .app-shell .workspace-search-field,

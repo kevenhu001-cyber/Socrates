@@ -1,0 +1,182 @@
+import {
+  detectExamLanguage, EXAM_DIFFICULTIES, EXAM_QUESTION_TYPES, examGenerationPrompt,
+  examPromptTypes, parseExamQuestionResponse, type ExamQuestion, type ExamQuestionType,
+} from '@socrates/core/examModel';
+import type { ExamData } from '@socrates/contracts';
+import {
+  Alert, Button, Center, Checkbox, Container, Group, Loader, NumberInput,
+  Paper, Progress, Select, Stack, Text, TextInput, Textarea, Title,
+} from '@mantine/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { api, apiResponse } from '../../lib/api';
+import { useLanguage, type Localized } from '../../lib/language';
+import { useAccount } from '../auth/session';
+import { ModelSelector, useModels } from '../chat/models';
+import { createChatStream, type ChatStreamController } from '../chat/transport';
+import { ExamSheet } from './ExamSheet';
+
+type ExamRun = { abort: AbortController; stream?: ChatStreamController };
+
+const labels = {
+  'multiple-choice': { en: 'Multiple choice', zh: '选择题' },
+  'fill-blank': { en: 'Fill in the blank', zh: '填空题' },
+  'short-answer': { en: 'Short answer', zh: '简答题' },
+  beginner: { en: 'Beginner', zh: '入门' },
+  intermediate: { en: 'Intermediate', zh: '中级' },
+  hard: { en: 'Advanced', zh: '进阶' },
+  expert: { en: 'Expert', zh: '专家' },
+} satisfies Record<string, Localized>;
+
+export default function ExamPage() {
+  const { examId } = useParams();
+  const t = useLanguage();
+  const account = useAccount();
+  if (!account.data) return <Center p="xl">
+    <Button component={Link} to={`/sign-in?next=${encodeURIComponent(examId ? `/exam/${examId}` : '/exam')}`}>
+      {t({ en: 'Sign in to open exams', zh: '登录后访问考试' })}
+    </Button>
+  </Center>;
+  return examId ? <SavedExam key={examId} id={examId} userId={account.data.id} /> : <ExamSetup userId={account.data.id} />;
+}
+
+function saveExam(examData: ExamData, signal?: AbortSignal, existing?: { id: string; mode: string }) {
+  return api<{ id: string }>('/api/v2/sessions', {
+    method: 'POST', signal,
+    body: JSON.stringify({
+      id: existing?.id,
+      kind: 'exam', mode: existing?.mode ?? 'chat', phase: 'chat',
+      topic: examData.topic, title: examData.topic, domain: examData.topic, examData,
+    }),
+  });
+}
+
+function SavedExam({ id, userId }: { id: string; userId: string }) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const queryKey = ['exam', userId, id];
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api<{ examData?: ExamData; mode: string }>(`/api/v2/sessions/${encodeURIComponent(id)}?tail=1`, { signal }),
+  });
+  const save = useMutation({
+    mutationFn: (data: ExamData) => saveExam(data, undefined, { id, mode: query.data?.mode ?? 'chat' }),
+    onSuccess: (_response, examData) => {
+      client.setQueryData<typeof query.data>(queryKey, (previous) => previous ? { ...previous, examData } : previous);
+      void client.invalidateQueries({ queryKey: ['sessions', userId] });
+    },
+  });
+  if (query.isPending) return <Center p="xl"><Loader /></Center>;
+  if (!query.data?.examData) return <Center p="xl"><Alert color="red">{query.error?.message ?? t({ en: 'Exam does not exist', zh: '考试不存在' })}</Alert></Center>;
+  return <ExamSheet exam={query.data.examData} onSave={save.mutate} saving={save.isPending} error={save.error?.message} />;
+}
+
+function ExamSetup({ userId }: { userId: string }) {
+  const t = useLanguage();
+  const { model } = useModels();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [topic, setTopic] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [count, setCount] = useState<number | string>(5);
+  const [difficulty, setDifficulty] = useState('intermediate');
+  const [types, setTypes] = useState<string[]>(['multiple-choice', 'fill-blank']);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState('');
+  const run = useRef<ExamRun | null>(null);
+  const [generating, setGenerating] = useState(false);
+
+  useEffect(() => () => run.current?.abort.abort(), []);
+
+  async function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!model || !topic.trim() || run.current || typeof count !== 'number' || !types.length) return;
+    const operation: ExamRun = { abort: new AbortController() };
+    run.current = operation;
+    setGenerating(true);
+    setProgress(0);
+    setError('');
+    const enabled = examPromptTypes(types.filter((type): type is ExamQuestionType => EXAM_QUESTION_TYPES.some((known) => known === type)));
+    const questions: ExamQuestion[] = [];
+    const lang = detectExamLanguage(topic);
+    try {
+      for (let index = 0; index < count; index++) {
+        if (operation.abort.signal.aborted) return;
+        const prompt = examGenerationPrompt({
+          topic: topic.trim(), difficulty, index, count, type: enabled[index % enabled.length],
+          lang, instructions, previousPrompts: questions.map((question) => question.prompt),
+        });
+        operation.stream = createChatStream({
+          providerId: model.id,
+          messages: [
+            { role: 'system', content: `[Assistant mode instructions]\n${prompt}` },
+            { role: 'user', content: `Generate question ${index + 1} now.` },
+          ],
+        }, { fetch: apiResponse, signal: operation.abort.signal });
+        const response = await operation.stream.result;
+        if (operation.abort.signal.aborted) return;
+        if (response.error) throw response.error;
+        const question = parseExamQuestionResponse(response.text, index);
+        if (!question) throw new Error(t({ en: `Question ${index + 1} could not be read.`, zh: `无法解析第 ${index + 1} 道题。` }));
+        questions.push(question);
+        setProgress((index + 1) / count * 100);
+      }
+      const saved = await saveExam({
+        topic: topic.trim(), difficulty, count, lang, types: enabled,
+        answers: {}, submitted: false, generatedAt: Date.now(),
+        questions: questions.map((question) => ({
+          q: question.prompt, type: question.type, opts: question.options.map(({ letter, text }) => ({ letter, text })),
+          answer: question.answer, answers: question.answers, explanation: question.explanation,
+        })),
+      }, operation.abort.signal);
+      if (operation.abort.signal.aborted) return;
+      void client.invalidateQueries({ queryKey: ['sessions', userId] });
+      void navigate(`/exam/${encodeURIComponent(saved.id)}`);
+    } catch (err) {
+      if (!operation.abort.signal.aborted) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (run.current === operation) {
+        run.current = null;
+        setGenerating(false);
+      }
+    }
+  }
+
+  return <Container size="sm" py="xl">
+    <Stack>
+      <Group justify="space-between"><Title order={1}>{t({ en: 'Create an exam', zh: '创建考试' })}</Title><ModelSelector /></Group>
+      {error && <Alert color="red" role="alert">{error}</Alert>}
+      <Paper component="form" p="lg" withBorder onSubmit={generate} bg="var(--sc-panel)">
+        <Stack>
+          <TextInput label={t({ en: 'Topic', zh: '主题' })} required value={topic}
+            maxLength={500} disabled={generating} onChange={(event) => setTopic(event.currentTarget.value)} />
+          <Textarea label={t({ en: 'Instructions', zh: '要求' })} value={instructions}
+            maxLength={2000} disabled={generating} onChange={(event) => setInstructions(event.currentTarget.value)} />
+          <Group grow>
+            <NumberInput label={t({ en: 'Questions', zh: '题目数量' })} min={1} max={20} allowDecimal={false}
+              value={count} onChange={setCount} disabled={generating} />
+            <Select label={t({ en: 'Difficulty', zh: '难度' })} data={EXAM_DIFFICULTIES.map((id) => ({ value: id, label: t(labels[id]) }))}
+              value={difficulty} allowDeselect={false} onChange={(value) => value && setDifficulty(value)} disabled={generating} />
+          </Group>
+          <Checkbox.Group label={t({ en: 'Question types', zh: '题型' })} value={types} onChange={setTypes}>
+            <Stack gap="xs" mt="xs">
+              {EXAM_QUESTION_TYPES.map((type) => <Checkbox key={type} value={type} label={t(labels[type])} disabled={generating} />)}
+            </Stack>
+          </Checkbox.Group>
+          {generating && <Progress value={progress} aria-label={t({ en: 'Generation progress', zh: '生成进度' })} />}
+          {!model && <Text size="sm" c="dimmed">{t({ en: 'Choose a model to generate questions.', zh: '请选择用于生成题目的模型。' })}</Text>}
+          <Group justify="flex-end">
+            {generating && <Button variant="default" onClick={() => {
+              run.current?.stream?.stop();
+              run.current?.abort.abort();
+            }}>{t({ en: 'Stop', zh: '停止' })}</Button>}
+            <Button type="submit" loading={generating} disabled={!model || !types.length || typeof count !== 'number' || count < 1 || count > 20}>
+              {t({ en: 'Generate exam', zh: '生成考卷' })}
+            </Button>
+          </Group>
+        </Stack>
+      </Paper>
+    </Stack>
+  </Container>;
+}

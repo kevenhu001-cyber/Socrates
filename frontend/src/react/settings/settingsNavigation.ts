@@ -118,7 +118,7 @@ export const SETTINGS_GROUPS: ReadonlyArray<{
   { key: 'data', sections: ['data', 'account'] },
 ];
 
-/** The group a settings subpage belongs to, used by the pane eyebrow. */
+/** The group a settings subpage belongs to, used to group category navigation. */
 export function settingsGroupOf(section: SettingsSection): 'preferences' | 'models' | 'data' {
   return SETTINGS_GROUPS.find((group) => group.sections.includes(section))?.key ?? 'preferences';
 }
@@ -162,7 +162,7 @@ export function getSettingsNavigation(
     {
       key: 'display',
       name: label('显示', 'Display'),
-      description: label('字号、宽度和背景', 'Text size and width'),
+      description: label('字号、宽度和背景', 'Text size, reading width, and background'),
     },
     {
       key: 'notifications',
@@ -177,7 +177,7 @@ export function getSettingsNavigation(
     {
       key: 'models',
       name: label('模型与语音', 'Models & voice'),
-      description: label('服务商与语音', 'Providers and voice'),
+      description: label('对话模型、图片与语音', 'Chat models, images, and voice'),
     },
     {
       key: 'apps',

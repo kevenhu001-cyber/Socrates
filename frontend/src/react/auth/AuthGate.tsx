@@ -18,6 +18,7 @@ import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { Label } from '../ui/v3/form';
 import { AuthCard } from '../ui/page/AuthCard';
+import { AuthMasthead } from './AuthMasthead';
 import { Icon } from '../icons/Icon';
 import {
   focusAuthTab,
@@ -115,81 +116,80 @@ export function AuthGate() {
 
   const activeTab = useAuthUi((state) => state.activeTab);
   return (
-    <AuthCard>
-      <div className="auth-brand">
-        <img src="/logo.png" width={32} height={32} alt="" className="logo-img" />
-        <span>Socrates</span>
-      </div>
-
-      <h1 className="auth-title" hidden={activeTab !== 'signin'} data-i18n-key="auth.signInTitle">
-        Sign in to Socrates
-      </h1>
-      <h1
-        className="auth-title"
-        hidden={activeTab !== 'register'}
-        data-i18n-key="auth.createAccount"
-      >
-        Create account
-      </h1>
-      <div
-        className="auth-tabs"
-        id="authTabs"
-        hidden={activeTab === null}
-        role="tablist"
-        aria-label="Account access"
-        data-i18n-aria="chrome.accountAccess"
-      >
-        <Button
-          variant="ghost"
-          type="button"
-          className={`auth-tab${activeTab === 'signin' ? ' active' : ''}`}
-          id="authSigninTab"
-          role="tab"
-          aria-controls="authSigninView"
-          aria-selected={activeTab === 'signin'}
-          tabIndex={activeTab === 'signin' ? 0 : -1}
-          data-tab="signin"
-          data-i18n-key="auth.signIn"
-          onClick={() => showAuthSignin()}
-          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
-            focusAuthTab(event.currentTarget, event.nativeEvent)
-          }
+    <>
+      <AuthMasthead>
+        <div
+          className="auth-tabs"
+          id="authTabs"
+          hidden={activeTab === null}
+          role="tablist"
+          aria-label="Account access"
+          data-i18n-aria="chrome.accountAccess"
         >
-          Sign in
-        </Button>
-        <Button
-          variant="ghost"
-          type="button"
-          className={`auth-tab${activeTab === 'register' ? ' active' : ''}`}
-          id="authRegisterTab"
-          role="tab"
-          aria-controls="authRegisterView"
-          aria-selected={activeTab === 'register'}
-          tabIndex={activeTab === 'register' ? 0 : -1}
-          data-tab="register"
+          <Button
+            variant="ghost"
+            type="button"
+            className={`auth-tab${activeTab === 'signin' ? ' active' : ''}`}
+            id="authSigninTab"
+            role="tab"
+            aria-controls="authSigninView"
+            aria-selected={activeTab === 'signin'}
+            tabIndex={activeTab === 'signin' ? 0 : -1}
+            data-tab="signin"
+            data-i18n-key="auth.signIn"
+            onClick={() => showAuthSignin()}
+            onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
+              focusAuthTab(event.currentTarget, event.nativeEvent)
+            }
+          >
+            Sign in
+          </Button>
+          <Button
+            variant="ghost"
+            type="button"
+            className={`auth-tab${activeTab === 'register' ? ' active' : ''}`}
+            id="authRegisterTab"
+            role="tab"
+            aria-controls="authRegisterView"
+            aria-selected={activeTab === 'register'}
+            tabIndex={activeTab === 'register' ? 0 : -1}
+            data-tab="register"
+            data-i18n-key="auth.createAccount"
+            onClick={() => showAuthRegister()}
+            onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
+              focusAuthTab(event.currentTarget, event.nativeEvent)
+            }
+          >
+            Create account
+          </Button>
+        </div>
+      </AuthMasthead>
+      <AuthCard>
+        <h1 className="auth-title" hidden={activeTab !== 'signin'} data-i18n-key="auth.signInTitle">
+          Sign in to Socrates
+        </h1>
+        <h1
+          className="auth-title"
+          hidden={activeTab !== 'register'}
           data-i18n-key="auth.createAccount"
-          onClick={() => showAuthRegister()}
-          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) =>
-            focusAuthTab(event.currentTarget, event.nativeEvent)
-          }
         >
           Create account
-        </Button>
-      </div>
+        </h1>
 
-      <div className="auth-views">
-        <SigninView />
-        <RegisterView />
-        <VerifySentView />
-        <VerifyFailedView />
-        <VerifiedView />
-        <ForgotPasswordView />
-        <ForgotSentView />
-        <ResetPasswordView />
-        <ResetSuccessView />
-        <CodeLoginView />
-      </div>
-    </AuthCard>
+        <div className="auth-views">
+          <SigninView />
+          <RegisterView />
+          <VerifySentView />
+          <VerifyFailedView />
+          <VerifiedView />
+          <ForgotPasswordView />
+          <ForgotSentView />
+          <ResetPasswordView />
+          <ResetSuccessView />
+          <CodeLoginView />
+        </div>
+      </AuthCard>
+    </>
   );
 }
 
@@ -227,7 +227,17 @@ function SigninView() {
         required
         placeholder="you@example.com"
       />
-      <FieldLabel htmlFor="authSigninPassword" labelKey="auth.password" text="Password" />
+      <div className="auth-field-heading">
+        <FieldLabel htmlFor="authSigninPassword" labelKey="auth.password" text="Password" />
+        <a
+          className="auth-inline-link auth-inline-link-right"
+          href="#"
+          data-i18n-key="auth.forgotPassword"
+          onClick={(event) => handleAuthLink(event, showAuthForgotPassword)}
+        >
+          Forgot password?
+        </a>
+      </div>
       <AuthInput
         className="auth-input"
         id="authSigninPassword"
@@ -236,14 +246,6 @@ function SigninView() {
         autoComplete="current-password"
         required
       />
-      <a
-        className="auth-inline-link auth-inline-link-right"
-        href="#"
-        data-i18n-key="auth.forgotPassword"
-        onClick={(event) => handleAuthLink(event, showAuthForgotPassword)}
-      >
-        Forgot password?
-      </a>
       <AuthError id="authSigninError" />
       <AuthStatusButton
         className="auth-btn primary"
@@ -707,15 +709,6 @@ function CodeLoginView() {
           }
         >
           Resend code
-        </a>
-      </div>
-      <div className="auth-foot">
-        <a
-          href="#"
-          data-i18n-key="auth.backToSignIn"
-          onClick={(event) => handleAuthLink(event, showAuthSignin)}
-        >
-          Back to sign in
         </a>
       </div>
     </div>

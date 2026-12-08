@@ -4,7 +4,7 @@ import { gotoAndSettle } from './_lib.mjs';
 
 test('phone web home uses the two-line composer without a second navigation bar', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem('socrates-theme', 'dark'));
   await mockAuthedApp(page, { lang: 'zh' });
@@ -27,7 +27,8 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(page.locator('#mobileHomeNav')).toHaveCount(0);
   await expect(mic).toBeVisible();
   await expect(effort).toBeVisible();
-  await expect(primary).toBeHidden();
+  await expect(primary).toBeDisabled();
+  await expect(primary).toBeVisible();
 
   const [heroBox, box, inputBox, toolsBox, effortBox, micBox] = await Promise.all([
     greeting.boundingBox(),
@@ -37,11 +38,9 @@ test('phone web home uses the two-line composer without a second navigation bar'
     effort.boundingBox(),
     mic.boundingBox(),
   ]);
-  expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(360);
-  expect(heroBox.y + heroBox.height / 2).toBeLessThan(460);
-  expect(box.x).toBeCloseTo(16, 0);
-  expect(844 - box.y - box.height).toBeLessThanOrEqual(32);
-  expect(box.height).toBeGreaterThan(75);
+  // Protect one usable screen, not a particular visual offset or font.
+  expect(heroBox.y + heroBox.height).toBeLessThan(box.y);
+  await expect(frame).toBeInViewport({ ratio: 1 });
   expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(toolsBox.y + 1);
   expect(effortBox.x).toBeGreaterThan(toolsBox.x);
   expect(micBox.x).toBeGreaterThan(effortBox.x);
@@ -57,7 +56,8 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await mode.getByRole('tab', { name: '聊天' }).click();
   await expect(editor).toContainText('保留这条草稿');
   await editor.fill('');
-  await expect(primary).toBeHidden();
+  await expect(primary).toBeDisabled();
+  await expect(primary).toBeVisible();
 
   await tools.click();
   const menu = page.locator('#composerToolsMenu');
@@ -67,9 +67,9 @@ test('phone web home uses the two-line composer without a second navigation bar'
   await expect(page.locator('.chat-config-pop')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.screenshot({
-    path: 'test-results/mobile-home-reference-dark.png',
-    animations: 'disabled',
+  await testInfo.attach('mobile-home-reference-dark', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
   });
 });
 
@@ -120,9 +120,10 @@ for (const width of [320, 390, 768]) {
       Promise.all(controls.map((selector) => frame.locator(selector).boundingBox()));
     const effort = frame.locator('#effortTrigger');
     const send = frame.locator('#composerPrimaryBtn');
-    await expect(effort).toHaveText('思考 · 中');
+    await expect(effort).toHaveAccessibleName(/思考强度.*中/);
+    await expect(effort).toHaveAttribute('aria-expanded', 'false');
     await expect(send).toBeDisabled();
-    await expect(send).toBeHidden();
+    await expect(send).toBeVisible();
     const before = await boxes();
     await editor.fill('简短草稿');
     await expect(send).toBeVisible();
@@ -149,11 +150,12 @@ for (const width of [320, 390, 768]) {
     }
     await editor.press('ControlOrMeta+a');
     await editor.press('Backspace');
-    await expect(send).toBeHidden();
+    await expect(send).toBeVisible();
     expect(await boxes()).toEqual(before);
     await effort.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('slider', { name: '思考强度' })).toBeVisible();
+    const slider = page.getByRole('slider', { name: '思考强度' });
+    await expect(slider).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(effort).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

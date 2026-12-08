@@ -57,7 +57,6 @@ function ProfilePage() {
               <ProfilePreferencesSection
                 snapshot={snapshot}
                 dispatch={dispatch}
-                language={language}
               />
               <ProfileDataSection dispatch={dispatch} />
             </>

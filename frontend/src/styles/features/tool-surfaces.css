@@ -870,9 +870,8 @@
 .canvas-block-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--ui-space-sm);
-  padding: var(--ui-space-sm) var(--ui-space-md) var(--ui-space-xs) var(--ui-space-md);
+  padding: var(--ui-space-xs) var(--ui-space-sm);
   border-bottom: 0;
   background: transparent;
   flex-wrap: wrap;
@@ -912,36 +911,9 @@
 }
 .canvas-block-actions {
   display: flex;
-  gap: var(--ui-space-xs);
   align-items: center;
-  flex-wrap: wrap;
-}
-.canvas-btn {
-  border: 0;
-  background: transparent;
-  color: var(--ui-text-secondary);
-  padding: var(--ui-space-xs) var(--ui-space-sm);
-  border-radius: var(--ui-radius-xs);
-  font-size: var(--ui-font-size-xs);
-  line-height: 1.4;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    background-color var(--ui-duration-panel) ease,
-    color var(--ui-duration-panel) ease;
-}
-.canvas-btn:hover,
-.canvas-btn:focus-visible {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
-  outline: 0;
-}
-.canvas-btn:focus-visible {
-  box-shadow: var(--ui-focus-shadow);
-}
-.canvas-btn[aria-pressed='true'] {
-  background: var(--ui-bg-hover);
-  color: var(--ui-text-primary);
+  gap: var(--ui-space-xxs);
+  margin-inline-start: auto;
 }
 .canvas-block-body {
   padding: var(--ui-space-sm) var(--ui-space-3-5) var(--ui-space-3-5) var(--ui-space-3-5);
@@ -969,11 +941,7 @@
 }
 .canvas-block-edited-badge {
   display: inline-block;
-  margin: 0 var(--ui-space-md) var(--ui-space-1-5);
-  padding: var(--ui-space-xxs) var(--ui-space-sm);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-selected);
-  color: var(--ui-text-primary);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xxs);
   font-weight: var(--ui-font-weight-medium);
   border: 0;
@@ -995,19 +963,6 @@
   max-height: none;
 }
 
-@media (max-width: 640px) {
-  .canvas-block-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .canvas-block-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-  .canvas-block-chip {
-    align-self: flex-start;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .workflow-layer-done .agent-stepper,
   .agent-stepper-status {
@@ -1027,6 +982,8 @@
   }
   .inline-live-tool .tool-run-trigger {
     color: var(--ui-text-secondary);
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-text-ui-line);
     width: fit-content;
   }
   .inline-live-tool button.tool-run-trigger {

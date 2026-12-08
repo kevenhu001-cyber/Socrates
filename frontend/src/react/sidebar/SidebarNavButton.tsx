@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
 import { t as translate } from '../../ui/legacyI18n.ts';
 import { SidebarNavRow } from '@socrates/ui/shell';
-import type { UiGlyphName, TextStyle } from '@socrates/ui/primitives';
+import type { TextStyle } from '@socrates/ui/primitives';
 import { webClass } from '../rn/webHost';
 import { tooltipClass } from '../ui/Tooltip';
 import { navButtonId, type NavButtonSpec } from './sidebarNav.items';
@@ -10,22 +10,6 @@ function i18n(key: string, fallback: string): string {
   const value = translate(key);
   return value !== key ? value : fallback;
 }
-
-/* The shared shell draws glyphs from the shared interface icon set. */
-const GLYPHS: Record<NavButtonSpec['key'], UiGlyphName> = {
-  new: 'compose',
-  search: 'search',
-  library: 'library',
-  projects: 'folder',
-  scheduled: 'clock',
-  plugins: 'puzzle',
-  images: 'image',
-  assistants: 'assistant',
-  sites: 'site',
-  exam: 'exam',
-  skills: 'skills',
-  more: 'more',
-} as Record<NavButtonSpec['key'], UiGlyphName>;
 
 /* The label size is a CSS role so the phone drawer can take the reference's
    phone step (polish/mobile-sidebar.css sets --nav-label-size under
@@ -88,10 +72,10 @@ export function SidebarNavButton({
   'aria-expanded': ariaExpanded,
   'aria-haspopup': ariaHaspopup,
 }: SidebarNavButtonProps) {
-  const label = i18n(item.i18nKey, item.label);
+  const i18nKey = `sidebar.nav.${item.key}`;
+  const label = i18n(i18nKey, item.label);
   // The web renderer selects the lightweight Socrates chrome geometry.
   // The glyph stays 20px; the row owns the larger touch target.
-  const glyph = GLYPHS[item.key] ?? 'compose';
   /* The primary action reads one weight step above the destinations, the
      way the reference's filled "New chat" does. */
   const labelStyle =
@@ -102,9 +86,9 @@ export function SidebarNavButton({
     <SidebarNavRow
       id={id ?? navButtonId(item.key)}
       navKey={item.key}
-      icon={glyph}
+      icon={item.icon}
       label={label}
-      i18nKey={item.i18nKey}
+      i18nKey={i18nKey}
       variant={
         item.key === 'new' || item.key === 'search' || item.key === 'more'
           ? 'action'
