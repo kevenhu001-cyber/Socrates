@@ -35,8 +35,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0;
 }
@@ -82,23 +82,29 @@
 
 .homeDock { width: 100%; min-width: 0; }
 
+/* The greeting is a plain sans line, as the reference draws it. */
+.homeGreeting {
+  --greeting-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.25rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
 .homeTitle {
   margin: 0;
   text-align: center;
-  font-size: 1.5rem;
-  line-height: 2rem;
+  font-size: var(--greeting-size);
+  line-height: 1.2;
   letter-spacing: 0;
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--mantine-color-text);
   text-wrap: balance;
 }
 
-@media (max-width: 439px) {
-  .homeTitle { font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }
-}
-
-/* The shipped frontend composer: a flat 52px capsule. Tools, editor, options
-   and send share one row; the editor grows upward. Light separates the paper
-   with a hairline, dark lets the fill step carry the edge. */
+/* The ChatGPT composer: a 52px white capsule with no border and no shadow, read
+   against the #fcfcfc canvas. Tools, editor, options and send share one 36px
+   row at 8px padding and 8px gap; the editor grows upward. */
 .composeArea {
   container: compose / inline-size;
   width: 100%;
@@ -111,22 +117,15 @@
     "files files files files"
     "add input options send";
   grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 2px;
+  align-items: center;
+  gap: 0 8px;
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--sc-composer-line, transparent);
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 0;
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
-  box-shadow: var(--sc-composer-shadow, none);
-  transition: border-color var(--sc-motion-fast) var(--sc-ease-out),
-              box-shadow var(--sc-motion-standard) var(--sc-ease-out),
-              background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.composer:focus-within {
-  border-color: var(--sc-line-strong);
-  box-shadow: var(--sc-composer-shadow-focus, var(--sc-composer-shadow, none));
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .attachmentList {
@@ -141,13 +140,15 @@
 .message > .attachmentList { margin-block-end: .375rem; }
 .message[data-author='user'] > .attachmentList { justify-content: flex-end; }
 
-.input { grid-area: input; min-width: 0; align-self: end; }
+/* One row: the writing line, the model menu and the send disc share a centre
+   line, exactly as the reference's empty state draws them. */
+.input { grid-area: input; min-width: 0; align-self: center; }
 
-/* 16 / 26, one line plus 3px breathing room inside the 36px control row. */
+/* 16 / 26, centred in the 36px control row with no inset of its own. */
 .input textarea {
   display: block;
   min-height: 26px;
-  padding: 3px 0 3px 4px;
+  padding: 0;
   border: none;
   font: inherit;
   font-size: 1rem;
@@ -164,18 +165,49 @@
   min-height: 36px;
 }
 
+
 .addControl { grid-area: add; }
 .sendControl { grid-area: send; }
+
+/* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
+.composerIconButton { --ai-color: var(--sc-composer-icon, var(--sc-dimmed)); }
+
+/* The + menu draws a title over a dimmed subtitle, one 20px glyph per row. */
+.menuRow {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-block: 2px;
+}
+
+.menuRowTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.menuRowSub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sc-dimmed);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
 
 .composerOptions {
   grid-area: options;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  align-self: end;
+  align-self: center;
   min-width: 0;
   min-height: 36px;
-  gap: 2px;
+  gap: 4px;
   overflow: hidden;
 }
 
@@ -183,13 +215,13 @@
 .composerChip {
   --button-pr: .5rem;
   --button-pl: .5rem;
-  --button-color: var(--sc-dimmed);
+  --button-color: var(--sc-composer-icon, var(--sc-dimmed));
   min-width: 0;
   min-height: 36px;
   border: 0;
   border-radius: 999px;
-  font-size: .8125rem;
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 400;
 }
 
 .composerChip :global(.mantine-Button-label) {
@@ -232,6 +264,7 @@
 .sendButton {
   color: #ffffff;
   background: var(--sc-brand-fill, var(--mantine-color-text));
+  border-radius: 999px;
   box-shadow: none;
   transition: transform var(--sc-motion-fast) var(--sc-ease-out),
               background-color var(--sc-motion-fast) var(--sc-ease-out);
@@ -239,9 +272,11 @@
 
 .sendButton:not(:disabled):hover { background: var(--sc-brand-hover, var(--sc-brand-fill)); }
 .sendButton:not(:disabled):active { transform: scale(.94); }
+/* Behaves like the reference's empty-state circle: still a filled blue disc,
+   dimmed so it reads as unavailable. */
 .sendButton:disabled {
-  background: transparent;
-  color: var(--sc-dimmed);
+  background: var(--sc-brand-fill, var(--mantine-color-text));
+  color: #ffffff;
   opacity: .45;
 }
 
@@ -305,15 +340,17 @@
   padding: .625rem 1rem;
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
+  color: var(--sc-bubble-text, inherit);
   line-height: 1.5;
   white-space: pre-wrap;
 }
 
-.assistantMessage { line-height: 1.75; }
+/* Reference measure: 16 over 26, the same leading the saved page computes. */
+.assistantMessage { line-height: 1.625; }
 
 .markdown {
   font-size: inherit;
-  line-height: 1.75;
+  line-height: 1.625;
 }
 
 .markdown :where(p, ul, ol, blockquote, pre, table) { margin-block: 1em; }
@@ -480,7 +517,7 @@
   bottom: 0;
   margin-block-start: auto;
   padding-block: .5rem max(.875rem, env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--mantine-color-body) 66%, transparent);
+  background: linear-gradient(to top, var(--sc-canvas, var(--mantine-color-body)) 66%, transparent);
 }
 
 .scrollToBottom {
@@ -509,7 +546,6 @@
     padding-block: 1rem max(.625rem, env(safe-area-inset-bottom));
   }
   .homeDock { grid-row: 2; }
-  .homeTitle { font-size: 1.5rem; }
   .guestHome { padding-block: 1rem; }
   .transcript { gap: .875rem; }
   .message[data-author='user'] { max-width: 88%; }

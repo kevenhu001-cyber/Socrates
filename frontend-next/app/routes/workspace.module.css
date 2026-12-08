@@ -1,6 +1,7 @@
 .shell {
   height: 100dvh;
   overflow: hidden;
+  position: relative;
 }
 
 .main {
@@ -8,6 +9,7 @@
   min-height: 0;
   min-width: 0;
   padding-block-start: 0;
+  background: var(--sc-canvas, transparent);
   overflow: auto;
 }
 
@@ -30,6 +32,40 @@
   transform: translateX(-50%);
 }
 
+/* The mode switch floats at the top center of the reading column. The wrapper
+   is sticky and zero-height so it centers on the content column and never
+   pushes the conversation down. */
+.modeDock {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: max(10px, env(safe-area-inset-top));
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  height: 0;
+  pointer-events: none;
+}
+
+.modeSwitch {
+  pointer-events: auto;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sc-soft, #f0f0f0);
+}
+
+.modeSwitch :global(.mantine-SegmentedControl-label) {
+  height: 30px;
+  padding-inline: 14px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+.modeSwitch :global(.mantine-SegmentedControl-indicator) {
+  border-radius: 999px;
+}
+
 .threadSlot {
   display: flex;
   align-items: center;
@@ -38,22 +74,34 @@
   height: 100%;
 }
 
+.chromeButton {
+  --ai-color: var(--sc-dimmed);
+  --ai-hover: var(--sc-nav-hover, var(--sc-active));
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+/* One 288px column: #fafafa against a white page, a single hairline on the
+   right, and 35px rows. */
 .rail,
 .drawer {
-  background: var(--sc-rail);
+  background: var(--sc-sidebar, #fafafa);
 }
 
 .rail {
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-line-soft, var(--sc-line));
+  border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
 }
 
 .drawer {
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
+  border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
 }
 
 .drawerBody {
@@ -64,26 +112,29 @@
   padding: 0;
 }
 
-.railBody {
-  --rail-gutter: 12px;
-  --rail-row: 40px;
+.nav {
   display: flex;
   flex-direction: column;
   height: 100%;
   width: 100%;
   min-width: 0;
-  padding-block-start: 6px;
-  color: var(--mantine-color-text);
+  color: var(--sc-nav-text, rgb(0 0 0 / 90%));
 }
 
-.railHeader {
+.navHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex: none;
-  height: 48px;
-  margin-block-end: 16px;
-  padding: 15px 0 10px 4px;
+  height: 52px;
+  padding-inline: 12px;
+}
+
+.navHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
 }
 
 .brand {
@@ -91,180 +142,194 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 40px;
-  padding-inline-start: 4px;
-  border-radius: 10px;
-  color: var(--sc-brand, var(--mantine-color-text));
+  min-height: 32px;
+  border-radius: 8px;
+  color: var(--mantine-color-text);
   text-decoration: none;
-  font-size: 1.25rem;
-  line-height: 1.375rem;
-  font-weight: 600;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 700;
 }
 
 .brand img { object-fit: contain; }
 
-.chromeButton,
-.recentAction {
-  --ai-color: var(--sc-dimmed);
-  --ai-hover: var(--sc-nav-hover, var(--sc-active));
+/* New chat is the only filled row, exactly as the reference draws it. */
+.navRows {
+  display: grid;
+  gap: 1px;
   flex: none;
-  border-radius: 10px;
+  padding: 2px 8px 0;
 }
 
-.chromeButton {
-  width: 34px;
-  height: 34px;
+.navLink,
+.newChat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  min-width: 0;
+  padding-block: 0;
+  padding-inline: 8px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  text-align: start;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
-.railScroll {
+.navLink > svg,
+.newChat > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  stroke-width: 1.7;
+}
+
+.navLink > span,
+.newChat > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.newChat:hover {
+  background: var(--sc-nav-hover, rgb(0 0 0 / 5%));
+}
+
+.navLink[aria-current='page'] {
+  background: var(--sc-sidebar-hover, rgb(0 0 0 / 5%));
+}
+
+.navScroll {
   flex: 1;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--rail-gutter) 12px;
+  padding: 7px 8px 8px;
   scrollbar-width: thin;
 }
 
-.links {
-  display: grid;
-  gap: 2px;
-}
-
-/* chat-demo's elevated "new chat" pill: full-width, 40px, 100px radius. */
-.newChat {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  margin-block-end: 8px;
-  padding: 0 16px;
-  border-radius: 100px;
-  background: var(--sc-pill, var(--sc-float));
-  color: var(--mantine-color-text);
-  box-shadow: var(--sc-pill-shadow, none);
-  text-decoration: none;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition: box-shadow 0.3s ease;
-}
-
-.newChat > svg { flex: none; }
-
-.newChat,
-.navLink,
-.recentLink,
-.accountTrigger {
-  color: var(--mantine-color-text);
-  text-decoration: none;
-}
-
-.navLink,
-.recentRow,
-.accountTrigger {
-  border-radius: 12px;
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
-}
-
-.navLink {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: var(--rail-row);
-  padding-inline: 10px;
-  font-size: 0.875rem;
-  line-height: 1.35;
-}
-
-.navLink > svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  stroke-width: 1.7;
-}
-
-.navLink[aria-current='page'],
-.recentRow:has([aria-current='page']) {
-  background: var(--sc-nav-active, var(--sc-active));
-  color: var(--sc-nav-active-text, inherit);
-}
-
-.navLink[aria-current='page'] > svg { color: inherit; }
-
 .recents {
-  margin-block-start: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .sectionLabel {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
   margin: 0;
-  padding: 2px 10px;
-  color: var(--sc-faint, var(--sc-dimmed));
-  background: var(--sc-rail);
-  font-size: 0.75rem;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 500;
-  line-height: 1.5;
+  cursor: default;
 }
 
 .recentRow {
   display: flex;
   align-items: center;
   min-width: 0;
-  padding-inline-end: 4px;
+  border-radius: 8px;
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
+
+.recentRow:hover { background: var(--sc-nav-hover, rgb(0 0 0 / 5%)); }
+.recentRow:has([aria-current='page']) { background: var(--sc-sidebar-fill, rgb(0 0 0 / 10%)); }
 
 .recentLink {
   flex: 1;
   min-width: 0;
-  padding-inline: 10px 3px;
+  padding-inline: 8px 3px;
   border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
   font-size: 0.875rem;
-  line-height: var(--rail-row);
+  line-height: 35px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .recentAction {
-  width: 30px;
-  height: 30px;
+  --ai-color: var(--sc-dimmed);
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   transition: opacity var(--sc-motion-fast, 140ms) ease-out;
 }
 
-.railFooter {
-  padding: 5px var(--rail-gutter) max(8px, env(safe-area-inset-bottom));
+.railEmpty {
+  margin: 0;
+  padding: 2px 8px;
+  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+
+.navFooter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
+  height: 45px;
+  padding: 8px 10px 8px 8px;
 }
 
 .accountTrigger {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
+  gap: 8px;
+  flex: none;
   min-width: 0;
-  padding-inline: 8px;
+  height: 28px;
+  padding-inline: 8px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
   text-align: start;
+  font: inherit;
   font-size: 0.875rem;
-  font-weight: 500;
+  line-height: 1.25rem;
+  font-weight: 435;
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
-.accountTrigger > span {
-  flex: 1;
+.accountTrigger > strong {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-weight: 435;
+}
+
+.accountTier {
+  flex: none;
+  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
+  font-size: 0.75rem;
+  line-height: 1.25rem;
 }
 
 .accountChevron {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
   transition: transform var(--sc-motion-fast, 140ms) ease-out;
 }
 
@@ -272,36 +337,105 @@
   transform: rotate(180deg);
 }
 
-.railBody[data-compact] .railHeader {
-  padding-inline: var(--rail-gutter);
-  justify-content: center;
+.footerAction {
+  --ai-color: var(--sc-nav-text, var(--sc-dimmed));
+  flex: none;
+  margin-inline-start: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
 }
 
-.railBody[data-compact] .newChat {
+/* Rail: 64px of glyphs. The wordmark, the recent list and the header's search
+   action fold away, every surviving row becomes a square target, and the footer
+   stacks the avatar over the gear. */
+.nav[data-collapsed] .brand { display: none; }
+.nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
+.nav[data-collapsed] .navHeaderActions { margin-inline: auto; }
+.nav[data-collapsed] .navHeaderActions > :first-child { display: none; }
+.nav[data-collapsed] .navHeaderActions .chromeButton { width: 40px; height: 40px; }
+.nav[data-collapsed] .navRows { gap: 2px; padding: 4px 0 0; }
+.nav[data-collapsed] .navLink,
+.nav[data-collapsed] .newChat {
   width: 40px;
   height: 40px;
   margin-inline: auto;
   padding: 0;
-  border-radius: 50%;
-}
-
-.railBody[data-compact] .newChat > span { display: none; }
-
-.railBody[data-compact] .navLink,
-.railBody[data-compact] .accountTrigger {
+  gap: 0;
   justify-content: center;
-  padding-inline: 0;
+}
+.nav[data-collapsed] .navLink > span,
+.nav[data-collapsed] .newChat > span { display: none; }
+.nav[data-collapsed] .navScroll { display: none; }
+.nav[data-collapsed] .navFooter {
+  flex-direction: column;
+  height: auto;
+  gap: 6px;
+  padding: 8px 0;
+  justify-content: center;
+}
+.nav[data-collapsed] .accountTrigger {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+}
+.nav[data-collapsed] .accountTrigger > strong,
+.nav[data-collapsed] .accountTrigger > span,
+.nav[data-collapsed] .accountChevron { display: none; }
+.nav[data-collapsed] .footerAction { margin-inline-start: 0; width: 40px; height: 40px; }
+
+/* Search palette */
+.paletteResult {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mantine-color-text);
+  text-align: start;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
-.railBody[data-compact] .navLink > span { display: none; }
+.paletteResult:hover,
+.paletteResult:focus-visible {
+  background: var(--sc-nav-hover, rgb(0 0 0 / 6%));
+}
+
+.paletteEmpty {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--sc-dimmed);
+  font-size: 0.875rem;
+}
+
+/* The search palette is a plain sheet near the top with a borderless field,
+   so the modal drops its header and the input loses its chrome. */
+.paletteSheet {
+  margin-block-start: 12vh;
+  overflow: hidden;
+}
+
+.paletteBody {
+  padding: 6px 8px 10px;
+}
+
+.paletteInput {
+  height: 44px;
+  font-size: 1rem;
+}
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
   .recentRow:hover,
   .accountTrigger:hover,
-  .accountTrigger[aria-expanded='true'] { background: var(--sc-nav-hover, var(--sc-active)); }
-
-  .newChat:hover { box-shadow: var(--sc-pill-shadow-hover, var(--sc-pill-shadow, none)); }
+  .accountTrigger[aria-expanded='true'] { background: var(--sc-sidebar-hover, rgb(0 0 0 / 5%)); }
 
   .recentAction { opacity: 0; }
   .recentRow:hover .recentAction,
@@ -313,24 +447,23 @@
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
   }
 
-  .railBody {
-    --rail-row: 44px;
+  .nav {
     padding-block-start: env(safe-area-inset-top);
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .railHeader { padding-inline-start: 18px; }
-  .railScroll { padding-block-start: 2px; }
-  .header .chromeButton,
-  .drawer .chromeButton,
-  .recentAction { width: 44px; height: 44px; }
-
+  .navHeader { height: 52px; }
   .navLink,
-  .recentLink { font-size: 0.9375rem; }
+  .newChat { height: 44px; font-size: 0.9375rem; }
+  .recentLink { font-size: 0.9375rem; line-height: 40px; }
+  .navFooter { height: 56px; }
+  .accountTrigger { height: 40px; font-size: 0.9375rem; }
+  .recentAction,
+  .footerAction { width: 36px; height: 36px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navLink, .recentRow, .recentAction, .accountTrigger, .accountChevron {
+  .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
     transition: none;
   }
 }

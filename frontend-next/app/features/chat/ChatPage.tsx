@@ -5,7 +5,6 @@ import {
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, BookOpen, Check, ChevronDown, Paperclip, Plus, Search, Share2, Square } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router';
@@ -17,6 +16,9 @@ import type { FilesResponse } from '../library/types';
 import { ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { learningModes, useConversation } from './useConversation';
+import {
+  BookOpenIcon, CheckIcon, ChevronDownIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon,
+} from '../../ui/icons';
 import styles from './chat.module.css';
 
 export default function ChatPage() {
@@ -47,9 +49,11 @@ export default function ChatPage() {
 
 function HomeTitle() {
   const t = useLanguage();
-  return <Title order={1} className={styles.homeTitle}>
-    {t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
-  </Title>;
+  return <div className={styles.homeGreeting}>
+    <Title order={1} className={styles.homeTitle}>
+      {t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
+    </Title>
+  </div>;
 }
 
 function ThreadHeader({ session }: { session: SessionDetail }) {
@@ -139,13 +143,13 @@ function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, set
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
             <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><Square size={13} fill="currentColor" /></ActionIcon>
+              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={13} /></ActionIcon>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
             <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-              aria-label={t({ en: 'Send message', zh: '发送消息' })}><ArrowUp size={19} /></ActionIcon>
+              aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} /></ActionIcon>
           </ComposerPrimitive.Send>
         </AuiIf>
       </div>
@@ -166,14 +170,14 @@ function LearningModeChip({ value, onChange }: {
     ...learningModes.map((item) => ({ id: item.value, label: item.label })),
   ];
   const current = items.find((item) => item.id === value) ?? items[0];
-  return <Menu position="top-start" shadow="md" withinPortal>
+  return <Menu position="bottom-start" shadow="md" withinPortal>
     <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.learningChip}`}
-      rightSection={<ChevronDown size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
+      rightSection={<ChevronDownIcon size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
       {t(current.label)}
     </Button></Menu.Target>
     <Menu.Dropdown>
       {items.map((item) => <Menu.Item key={item.id ?? 'default'} aria-current={item.id === value ? 'true' : undefined}
-        rightSection={item.id === value && <Check size={14} aria-hidden />} onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
+        rightSection={item.id === value && <CheckIcon size={14} aria-hidden />} onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
 }
@@ -189,16 +193,16 @@ function ReasoningMenu() {
     { id: 'medium', label: { en: 'Medium', zh: '中' } },
     { id: 'high', label: { en: 'High', zh: '高' } },
   ] as const;
-  return <Menu position="top-end" width={168} shadow="md" withinPortal>
+  return <Menu position="bottom-end" width={168} shadow="md" withinPortal>
     <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.reasoningChip}`}
-      rightSection={<ChevronDown size={12} aria-hidden />}
+      rightSection={<ChevronDownIcon size={12} aria-hidden />}
       aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}>
       {t(levels.find((level) => level.id === reasoning)?.label ?? levels[0].label)}
     </Button></Menu.Target>
     <Menu.Dropdown>
       <Menu.Label>{t({ en: 'Reasoning effort', zh: '推理强度' })}</Menu.Label>
       {levels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
-        rightSection={level.id === reasoning && <Check size={14} aria-hidden />} onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
+        rightSection={level.id === reasoning && <CheckIcon size={14} aria-hidden />} onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
 }
@@ -220,23 +224,30 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return <>
-    <Menu position="top-start" width={240} shadow="md" withinPortal>
-      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
-        <Plus size={20} strokeWidth={1.8} />
+    <Menu position="bottom-start" width={460} radius="md" shadow="md" withinPortal
+      styles={{ dropdown: { padding: 6, maxWidth: 'calc(100vw - 2rem)' } }}>
+      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+        <PlusIcon size={20} />
       </ActionIcon></Menu.Target>
       <Menu.Dropdown>
-        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<Paperclip size={17} />}>
-          {t({ en: 'Upload files', zh: '上传文件' })}
+        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Attach photos and files', zh: '添加照片和文件' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Upload from this computer', zh: '从计算机上传' })}</span>
+          </span>
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<BookOpen size={17} />}>
-          {t({ en: 'Add from library', zh: '从资料库添加' })}
+        <Menu.Item onClick={show} leftSection={<BookOpenIcon size={20} />}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' })}</span>
+          </span>
         </Menu.Item>
         {canSwitchMode && <>
           <Menu.Divider visibleFrom="sm" />
           <Menu.Label visibleFrom="sm">{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>
           {(['chat', 'tutor'] as const).map((value) => <Menu.Item key={value} visibleFrom="sm"
             aria-current={value === mode ? 'true' : undefined}
-            rightSection={value === mode && <Check size={14} aria-hidden />}
+            rightSection={value === mode && <CheckIcon size={14} aria-hidden />}
             onClick={() => setMode(value)}>
             {value === 'chat' ? t({ en: 'Chat', zh: '对话' }) : t({ en: 'Tutor', zh: '导师' })}
           </Menu.Item>)}
@@ -246,7 +257,7 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>
       <Stack>
         <TextInput value={search} onChange={(event) => setSearch(event.currentTarget.value)} autoComplete="off"
-          leftSection={<Search size={16} />} label={t({ en: 'Search files', zh: '搜索文件' })} />
+          leftSection={<SearchIcon size={16} />} label={t({ en: 'Search files', zh: '搜索文件' })} />
         {data.isPending && <Loader size="sm" />}
         {data.error && <Alert color="red">{data.error.message}</Alert>}
         {data.data && !files.length && <Text c="dimmed">{t({ en: 'No files found', zh: '没有匹配的文件' })}</Text>}
@@ -280,7 +291,7 @@ function ShareConversation({ id }: { id: string }) {
   });
   const token = share.data?.token;
   return <>
-    <ActionIcon onClick={show} size={40} variant="subtle" color="gray" aria-label={t({ en: 'Share', zh: '分享' })}><Share2 size={18} /></ActionIcon>
+    <ActionIcon onClick={show} size={40} variant="subtle" color="gray" aria-label={t({ en: 'Share', zh: '分享' })}><ShareIcon size={18} /></ActionIcon>
     <Modal opened={open} onClose={close} title={t({ en: 'Share conversation', zh: '分享对话' })}>
       <Stack>
         {share.isPending && <Loader size="sm" />}

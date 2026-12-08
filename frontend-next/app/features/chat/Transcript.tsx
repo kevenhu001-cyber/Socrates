@@ -5,7 +5,11 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { ActionIcon, Anchor, Button, Code, Group, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { ArrowDown, ChevronRight, CircleAlert, Copy, FileText, Globe, LoaderCircle, Pencil, RefreshCw, Terminal, Wrench, X } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import {
+  AlertIcon, ArrowDownIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
+  TerminalIcon, WrenchIcon, XmarkIcon,
+} from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { toolLabel } from '@socrates/core/toolModel';
 import { useLanguage } from '../../lib/language';
@@ -34,7 +38,7 @@ function Reasoning({ text }: { text: string }) {
         <span className={thinking ? styles.thinking : undefined}>
           {thinking ? t({ en: 'Thinking', zh: '正在思考' }) : t({ en: 'Thoughts', zh: '思考' })}
         </span>
-        <ChevronRight size={13} className={styles.chevron} aria-hidden />
+        <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
       <div className={styles.activityBody}><p className={styles.reasoningBody}>{text}</p></div>
     </details>
@@ -80,7 +84,7 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
   const web = toolName === 'web_search' || toolName === 'web_fetch' || toolName === 'arxiv_search';
   const sources = web ? searchSources(result) : [];
   const target = toolTargetOf(toolName, args);
-  const Glyph = web ? Globe : toolName === 'code_interpreter' ? Terminal : Wrench;
+  const Glyph = web ? GlobeIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' })
       : running ? t({ en: 'Running', zh: '运行中' })
@@ -91,7 +95,7 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
     : '';
   return <details className={styles.activity} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className={styles.activityToggle}>
-      {isError ? <CircleAlert size={15} aria-hidden /> : running
+      {isError ? <AlertIcon size={15} aria-hidden /> : running
         ? <LoaderCircle size={15} className={styles.spin} aria-hidden />
         : <Glyph size={15} aria-hidden />}
       <span>{title}</span>
@@ -99,7 +103,7 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
         {sources.slice(0, 2).map((source) => <SiteMark key={source.key} source={source} />)}
       </span> : target && <span className={styles.toolTarget}>{target}</span>}
       {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
-      <ChevronRight size={13} className={styles.chevron} aria-hidden />
+      <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
     </summary>
     {open && <div className={styles.activityBody}>
       {sources.length > 0 && <ul className={styles.sources}>
@@ -135,14 +139,14 @@ export function FileChip({ removable = false }: { removable?: boolean }) {
   const file = useAuiState((state) => state.attachment);
   const uri = file.content?.find((part) => part.type === 'file')?.data;
   return <Group gap={6} className={styles.chip} wrap="nowrap">
-    <FileText size={15} aria-hidden />
+    <FileTextIcon size={15} aria-hidden />
     {uri?.startsWith('/api/v2/files/') ? <Anchor href={uri} target="_blank" rel="noopener noreferrer" size="xs">
       <AttachmentPrimitive.Name />
     </Anchor> : <Text size="xs"><AttachmentPrimitive.Name /></Text>}
     {removable && (
       <AttachmentPrimitive.Remove asChild>
         <ActionIcon variant="subtle" size="sm" aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
-          <X size={13} />
+          <XmarkIcon size={13} />
         </ActionIcon>
       </AttachmentPrimitive.Remove>
     )}
@@ -182,11 +186,11 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
         {pending && running && <Text size="sm" c="dimmed" role="status" className={styles.thinking}>{t({ en: 'Thinking…', zh: '正在思考…' })}</Text>}
       </div>
       {!readOnly && <ActionBarPrimitive.Root className={styles.actions} hideWhenRunning>
-        <ActionBarPrimitive.Copy asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Copy message', zh: '复制消息' })}><Copy size={15} /></ActionIcon></ActionBarPrimitive.Copy>
+        <ActionBarPrimitive.Copy asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Copy message', zh: '复制消息' })}><CopyIcon size={15} /></ActionIcon></ActionBarPrimitive.Copy>
         {role === 'assistant' ? (
-          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><RefreshCw size={15} /></ActionIcon></ActionBarPrimitive.Reload>
+          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={15} /></ActionIcon></ActionBarPrimitive.Reload>
         ) : (
-          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><Pencil size={15} /></ActionIcon></ActionBarPrimitive.Edit>
+          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={15} /></ActionIcon></ActionBarPrimitive.Edit>
         )}
       </ActionBarPrimitive.Root>}
     </MessagePrimitive.Root>
@@ -244,6 +248,6 @@ export function ScrollToBottom() {
   const t = useLanguage();
   return <ThreadPrimitive.ScrollToBottom asChild>
     <ActionIcon className={styles.scrollToBottom} variant="default" radius="xl" size={36}
-      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDown size={17} /></ActionIcon>
+      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></ActionIcon>
   </ThreadPrimitive.ScrollToBottom>;
 }

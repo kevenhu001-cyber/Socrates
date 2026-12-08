@@ -9,7 +9,7 @@ import {
   Text,
   Tooltip,
 } from '@mantine/core';
-import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { formatDateTime, isTaskActive, taskStatusColor } from './tasks.utils';
 import type { ScheduledTask } from './tasks.types';
@@ -116,26 +116,26 @@ export function TaskRow({
               loading={running}
               onClick={() => onRun(task)}
             >
-              <Play size={16} />
+              <PlayIcon size={16} />
             </ActionIcon>
           </Tooltip>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray" radius="xl" size={44}
                 aria-label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}>
-                <MoreHorizontal size={18} />
+                <EllipsisIcon size={18} />
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Item leftSection={<Pencil size={16} />} onClick={() => onEdit(task)}>
+              <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => onEdit(task)}>
                 {t({ en: 'Edit task', zh: '编辑任务' })}
               </Menu.Item>
-              <Menu.Item leftSection={active ? <Pause size={16} /> : <Play size={16} />}
+              <Menu.Item leftSection={active ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
                 disabled={toggling} onClick={() => onToggle(task, active)}>
                 {active ? t({ en: 'Pause task', zh: '暂停任务' }) : t({ en: 'Resume task', zh: '恢复任务' })}
               </Menu.Item>
               <Menu.Divider />
-              <Menu.Item color="red" leftSection={<Trash2 size={16} />} onClick={() => onDelete(task)}>
+              <Menu.Item color="red" leftSection={<TrashIcon size={16} />} onClick={() => onDelete(task)}>
                 {t({ en: 'Delete task', zh: '删除任务' })}
               </Menu.Item>
             </Menu.Dropdown>

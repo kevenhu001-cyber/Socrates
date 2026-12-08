@@ -1,9 +1,10 @@
 import { Avatar, Button, Group, Menu, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { Check, ChevronDown, CircleHelp, Cpu } from 'lucide-react';
+import { CircleHelp, Cpu } from 'lucide-react';
 import { Link } from 'react-router';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { ChevronDownIcon, CheckIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -83,7 +84,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
   return (
-    <Menu width={compact ? 240 : 280} position={compact ? "top-end" : "bottom-start"} shadow="md" withinPortal={compact}>
+    <Menu width={compact ? 240 : 280} position={compact ? 'bottom-end' : 'bottom-start'} shadow="md" withinPortal={compact}>
       <Menu.Target>
         <Button
           variant={compact ? 'subtle' : 'default'}
@@ -91,7 +92,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
           size={compact ? 'compact-sm' : 'sm'}
           className={className}
           leftSection={!compact && model && <ModelMark model={model} />}
-          rightSection={<ChevronDown size={compact ? 11 : 13} aria-hidden />}
+          rightSection={<ChevronDownIcon size={compact ? 12 : 13} aria-hidden />}
           loading={pending && !model}
           aria-label={compact ? t({ en: 'Model selection', zh: '模型选择' }) : undefined}
         >
@@ -105,7 +106,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
             leftSection={<ModelMark model={item} />}
             onClick={() => select(item.id)}
             aria-current={item.id === model?.id ? 'true' : undefined}
-            rightSection={item.id === model?.id && <Check size={14} aria-hidden />}
+            rightSection={item.id === model?.id && <CheckIcon size={14} aria-hidden />}
           >
             <Group gap="xs" wrap="nowrap">
               <Text size="sm" truncate>
@@ -133,9 +134,12 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
   );
 }
 
-export function ProfileAvatar({ name }: { name: string }) {
+export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {
   return (
-    <Avatar size="sm" color="dark" aria-hidden>
+    <Avatar size={size} aria-hidden styles={{
+      root: { background: 'var(--sc-avatar, #785ee8)' },
+      placeholder: { background: 'transparent', color: '#ffffff' },
+    }}>
       {name.slice(0, 1).toUpperCase()}
     </Avatar>
   );
