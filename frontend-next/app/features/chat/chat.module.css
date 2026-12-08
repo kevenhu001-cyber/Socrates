@@ -5,8 +5,16 @@
 }
 
 .threadHeader {
+  position: relative;
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
-  border-bottom: 1px solid var(--sc-line);
+}
+
+.threadTitle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(56%, 34rem);
+  text-align: center;
 }
 
 .viewport {
@@ -58,12 +66,8 @@
 }
 
 .composer:focus-within {
-  border-color: rgb(0 0 0 / 16%);
+  border-color: var(--sc-line-strong, var(--sc-line));
   box-shadow: var(--sc-shadow-composer-focus);
-}
-
-[data-mantine-color-scheme='dark'] .composer:focus-within {
-  border-color: rgb(255 255 255 / 18%);
 }
 
 .input {
@@ -76,6 +80,12 @@
   line-height: 1.55;
   padding-block: 6px 2px;
   color: var(--mantine-color-text);
+}
+
+/* The capsule's :focus-within shadow is the focus indicator here; a second
+   outline on the textarea would double it up. */
+.input textarea:focus-visible {
+  outline: none;
 }
 
 .input textarea::placeholder {
@@ -95,6 +105,7 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
+  margin-inline-start: auto;
 }
 
 .composerChip {
@@ -387,7 +398,7 @@
   width: min(100%, 46rem);
   margin: auto auto 0;
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
-  background: var(--mantine-color-body);
+  background: linear-gradient(to top, var(--mantine-color-body) 62%, transparent);
 }
 
 .scrollToBottom {
@@ -409,10 +420,6 @@
 @media (max-width: 47.999em) {
   .home { padding-top: clamp(2.5rem, 16dvh, 6rem); }
   .chip { min-height: 34px; }
-}
-
-.composerOptions {
-  margin-inline-start: auto;
 }
 
 @media (max-width: 47.999em) {

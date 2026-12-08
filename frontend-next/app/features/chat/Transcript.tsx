@@ -24,16 +24,20 @@ function Reasoning({ text }: { text: string }) {
     if (thinking) wasThinking.current = true;
     else if (wasThinking.current) setCompleted(true);
   }, [thinking]);
-  return <details className={styles.reasoning} data-thinking={thinking || undefined}>
-    <summary>
-      <ChevronDown size={14} className={styles.chevron} aria-hidden />
-      <span>{t({ en: 'Reasoning', zh: '思考过程' })}</span>
-    </summary>
-    <Text size="sm" className={styles.reasoningBody}>{text}</Text>
+  return <>
+    <details className={styles.reasoning} data-thinking={thinking || undefined}>
+      <summary>
+        <ChevronDown size={14} className={styles.chevron} aria-hidden />
+        <span>{t({ en: 'Reasoning', zh: '思考过程' })}</span>
+      </summary>
+      <Text size="sm" className={styles.reasoningBody}>{text}</Text>
+    </details>
+    {/* Outside the details: a live region inside collapsed content is display:none
+       and never announced. Announce once when streaming finishes. */}
     <VisuallyHidden aria-live="polite">
       {completed ? t({ en: 'Reasoning completed', zh: '思考完成' }) : ''}
     </VisuallyHidden>
-  </details>;
+  </>;
 }
 
 function Tool({ toolName, argsText, result, isError }: ToolCallMessagePartProps) {
@@ -47,7 +51,7 @@ function Tool({ toolName, argsText, result, isError }: ToolCallMessagePartProps)
     <summary>
       <Wrench size={13} aria-hidden />
       <span className={styles.toolName}>{toolName}</span>
-      <span className={styles.toolStatus}>
+      <span className={styles.toolStatus} role="status">
         {running
           ? <LoaderCircle size={13} className={styles.spin} aria-hidden />
           : isError ? <CircleAlert size={13} aria-hidden /> : <Check size={13} aria-hidden />}

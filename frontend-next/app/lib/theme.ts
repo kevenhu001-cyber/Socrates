@@ -38,6 +38,9 @@ export const theme = createTheme({
       '#707070', '#595959', '#424242', '#2f2f2f', '#1f1f1f',
     ],
   },
+  components: {
+    Modal: { styles: { content: { backgroundColor: 'var(--sc-float)' } } },
+  },
 });
 
 export const themeVariables: CSSVariablesResolver = () => ({
@@ -59,6 +62,7 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-active': '#ececec',
     '--sc-link': '#2563eb',
     '--sc-dimmed': '#5d5d5d',
+    '--sc-line-strong': 'rgb(0 0 0 / 16%)',
     '--sc-shadow-composer': '0 1px 2px rgb(0 0 0 / 3%), 0 4px 16px rgb(0 0 0 / 5%)',
     '--sc-shadow-composer-focus': '0 1px 2px rgb(0 0 0 / 4%), 0 8px 28px rgb(0 0 0 / 9%)',
     '--sc-shadow-float': '0 4px 24px rgb(0 0 0 / 12%)',
@@ -77,6 +81,13 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-active': '#2f2f2f',
     '--sc-link': '#8ab4f8',
     '--sc-dimmed': '#b4b4b4',
+    '--sc-line-strong': 'rgb(255 255 255 / 18%)',
+    /* Dark elevated surfaces: Mantine reads dark-4 for borders and dark-6/7 for
+       overlay bodies (Menu, Popover, Combobox). Pin them to the token scale so
+       every floating layer shares one shade instead of drifting with the palette. */
+    '--mantine-color-dark-4': 'rgb(255 255 255 / 14%)',
+    '--mantine-color-dark-6': '#2f2f2f',
+    '--mantine-color-dark-7': '#2f2f2f',
     '--sc-shadow-composer': '0 1px 2px rgb(0 0 0 / 24%), 0 4px 16px rgb(0 0 0 / 20%)',
     '--sc-shadow-composer-focus': '0 1px 2px rgb(0 0 0 / 28%), 0 8px 28px rgb(0 0 0 / 32%)',
     '--sc-shadow-float': '0 8px 32px rgb(0 0 0 / 48%)',

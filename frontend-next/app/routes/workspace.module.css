@@ -4,7 +4,7 @@
 }
 
 .header {
-  height: 60px;
+  height: var(--app-shell-header-height, 60px);
   background: var(--mantine-color-body);
   border-color: var(--sc-line);
   inset-inline-start: var(--app-shell-navbar-offset, 0px);
@@ -21,7 +21,7 @@
 .main {
   height: 100dvh;
   min-height: 0;
-  padding-top: 60px;
+  padding-top: var(--app-shell-header-height, 60px);
   overflow: auto;
 }
 
@@ -85,8 +85,8 @@
 @media (max-width: 47.999em) {
   .rail {
     width: min(84vw, 332px);
-    top: 60px;
-    height: calc(100dvh - 60px);
+    top: var(--app-shell-header-height, 60px);
+    height: calc(100dvh - var(--app-shell-header-height, 60px));
     box-shadow: var(--mantine-shadow-md);
   }
 
@@ -96,7 +96,7 @@
 
   .scrim {
     position: fixed;
-    inset: 60px 0 0;
+    inset: var(--app-shell-header-height, 60px) 0 0;
     z-index: calc(var(--app-shell-navbar-z-index, 100) - 1);
     background: rgb(0 0 0 / 35%);
   }

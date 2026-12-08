@@ -32,11 +32,8 @@ a {
   outline-offset: 2px;
 }
 
-/* Floating layers sit on the elevated dark surface, not the canvas. */
-[data-mantine-color-scheme='dark'] .mantine-Menu-dropdown,
-[data-mantine-color-scheme='dark'] .mantine-Popover-dropdown {
-  background: var(--sc-float);
-}
+/* Floating layers (Menu, Popover, Combobox dropdowns) read --mantine-color-dark-6/7,
+   which theme.ts pins to --sc-float; Modal content is elevated via theme components. */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

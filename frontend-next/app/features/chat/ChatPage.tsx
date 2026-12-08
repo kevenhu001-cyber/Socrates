@@ -70,7 +70,7 @@ function Conversation({ session, userId, projectId }: {
     <ThreadPrimitive.Root className={styles.thread}>
       {session && <Group className={styles.threadHeader} justify="space-between" wrap="nowrap">
         <Stack gap={1} miw={0}>
-          <Title order={1} size="h4" lineClamp={1}>{session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}</Title>
+          <Title order={1} size="h4" lineClamp={1} className={styles.threadTitle}>{session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}</Title>
           {session.branchedFrom?.sessionId && <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
             {t({ en: 'Original conversation', zh: '原始对话' })}
           </Anchor>}
