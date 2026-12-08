@@ -391,6 +391,10 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   font-weight: var(--ui-font-weight-semibold);
 }
 
+.settings-page .settings-section-head .ui-group-label.is-danger {
+  color: var(--ui-danger);
+}
+
 .settings-page .settings-section-heading {
   display: flex;
   flex-direction: column;
@@ -403,6 +407,9 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   flex: 0 0 auto;
   align-items: center;
   gap: var(--ui-space-sm);
+  /* Keeps the action on the trailing edge both when it shares the head line
+     and when a narrow head wraps it onto its own row. */
+  margin-inline-start: auto;
 }
 
 .settings-page .settings-section-body {
@@ -1795,6 +1802,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .settings-pane-header {
+    flex-wrap: wrap;
+    row-gap: var(--ui-space-xs);
     margin-block: 0;
     padding-block-end: var(--ui-space-sm);
     border-block-end: 0;
@@ -1812,8 +1821,13 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     gap: var(--ui-space-xs);
   }
 
+  /* A narrow card head wraps its action to a second line instead of
+     squeezing the title and description into a sliver. Its inline inset is
+     the row gutter, so the title starts on the same column as the rows. */
   .settings-page .settings-section-head {
-    padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xs);
+    flex-wrap: wrap;
+    row-gap: var(--ui-space-xs);
+    padding: var(--ui-space-sm) var(--ui-group-padding) var(--ui-space-xs);
   }
 
   .settings-page .settings-section-head .ui-group-label {
@@ -1934,15 +1948,14 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 }
 
-/* Non-row section content (textareas, tone cards, memory lists) gets the
-   same 16px gutter the rows use; row-only cards stay flush. A card that
-   opens with its own header already carries that gutter in the header. */
+/* Row cards give their rows the gutter. Untitled cards inset their contents
+   as a group, and standalone controls below a title need that same inset. */
 .settings-page
-  .settings-section-body:not(:has(> .settings-section-head)):not(
-    :has(> .ui-group-row)
-  ):not(:has(> .provider-workbench)):not(:has(> .provider-list)):not(
-    :has(> .settings-model-hero)
-  ):not(:has(> .tone-preset-options)) {
+  .settings-section-body:not(:has(> .settings-section-head)):not(:has(> .ui-group-row)):not(
+    :has(> .provider-workbench)
+  ):not(:has(> .provider-list)):not(:has(> .settings-model-hero)):not(
+    :has(> .tone-preset-options)
+  ) {
   padding: var(--ui-space-md);
 }
 
@@ -1950,13 +1963,25 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   margin: 0;
 }
 
+.settings-page
+  .settings-section-body:has(> .settings-section-head)
+  > :is([data-slot='field-group'], .settings-memory-list, .settings-memory-add-form) {
+  padding-inline: var(--ui-group-padding);
+}
+
+.settings-page
+  .settings-section-body:has(> .settings-section-head)
+  > :is([data-slot='field-group'], .settings-memory-add-form) {
+  padding-block-end: var(--ui-group-padding);
+}
+
 @media (max-width: 768px) {
   .settings-page
-    .settings-section-body:not(:has(> .settings-section-head)):not(
-      :has(> .ui-group-row)
-    ):not(:has(> .provider-workbench)):not(:has(> .provider-list)):not(
-      :has(> .settings-model-hero)
-    ):not(:has(> .tone-preset-options)) {
+    .settings-section-body:not(:has(> .settings-section-head)):not(:has(> .ui-group-row)):not(
+      :has(> .provider-workbench)
+    ):not(:has(> .provider-list)):not(:has(> .settings-model-hero)):not(
+      :has(> .tone-preset-options)
+    ) {
     padding: var(--ui-space-md);
   }
 
@@ -2020,8 +2045,8 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
   }
 
   .settings-page .account-page-title h1 {
-    font-size: var(--ui-font-size-md);
-    font-weight: var(--ui-font-weight-medium);
+    font-size: var(--ui-font-size-lg);
+    font-weight: var(--ui-font-weight-semibold);
     letter-spacing: 0;
   }
 
@@ -2036,27 +2061,41 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     white-space: nowrap;
   }
 
+  /* The page intro is separated by space, not a rule. The first card's edge
+     already opens the list, so a second line here only repeated it. */
   .settings-page .settings-pane-header {
     align-items: center;
     margin-block-end: 0;
-    padding-block-end: var(--ui-space-md);
-    border-block-end: 1px solid var(--ui-border-subtle);
+    padding-block-end: 0;
+    border-block-end: 0;
   }
 
   .settings-page .settings-pane-description {
     font-size: var(--ui-font-size-sm);
   }
 
-  /* Desktop cards are outlined surfaces on the page canvas — LobeHub's
-     SettingCard: a 1px edge and the 8px card radius, header padding on the
-     card's own scale. */
+  /* Desktop groups draw one boundary, not two: a headed SettingCard sits on
+     the page canvas with the lightweight edge and whitespace grouping it,
+     where a tonal fill plus an edge doubled the group's weight. Untitled
+     special cards keep their tonal surface. */
   .settings-page .settings-section-body {
     background: var(--ui-group-bg);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-row);
   }
 
+  .settings-page .settings-section-body:has(> .settings-section-head) {
+    background: var(--ui-bg-page);
+  }
+
   .settings-page .settings-section-body .ui-group-row + .ui-group-row::before {
+    inset-inline-end: var(--ui-group-padding);
+  }
+
+  /* One gutter for every internal hairline: the ad-hoc disclosure and empty
+     dividers end where the row dividers end, not at the card edge. */
+  .settings-page .settings-section-body .settings-general-more::before,
+  .settings-page .settings-section-body .provider-empty + .ui-group-row::before {
     inset-inline-end: var(--ui-group-padding);
   }
 
@@ -2064,10 +2103,18 @@ html[data-main-view='settingsPage'] .settings-host .account-page-header > [data-
     padding: var(--ui-space-lg) var(--ui-group-padding) var(--ui-space-sm);
   }
 
+  /* A row list supplies its own space below the card head: each row's 8px
+     padding and centered 56px line already separate it, so the head's extra
+     8px only made the title block top-heavy. Cards that open with a block
+     (theme previews, memory, providers) keep that header breathing room. */
+  .settings-page
+    .settings-section-body:is(:has(> .ui-group-row), :has(> .settings-preference-fields))
+    > .settings-section-head {
+    padding-block-end: 0;
+  }
+
   .settings-page .settings-section-head .ui-group-label {
-    color: var(--ui-text-primary);
-    font-size: var(--ui-font-size-lg);
-    font-weight: var(--ui-font-weight-semibold);
+    font-size: var(--ui-font-size-md);
   }
 
   .settings-page .settings-section-body .ui-group-hint {

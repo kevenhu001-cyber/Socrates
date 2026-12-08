@@ -39,7 +39,6 @@
   justify-content: space-between;
   gap: var(--ui-space-lg);
   margin: 0 0 var(--ui-space-xl);
-  padding-bottom: var(--ui-space-sm);
 }
 
 .ui-page-heading {
@@ -495,9 +494,9 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--ui-border-default);
+  border: 1px solid var(--ui-border-subtle);
   border-radius: var(--ui-radius-lg);
-  background: var(--ui-bg-raised);
+  background: var(--ui-bg-page);
 }
 
 .app-shell .ui-collection-head {
@@ -507,9 +506,8 @@
   gap: var(--ui-space-md);
   min-height: var(--ui-control-md);
   padding: 0 var(--ui-space-lg);
-  border-bottom: 1px solid var(--ui-border-default);
-  background: color-mix(in srgb, var(--ui-bg-panel) 55%, transparent);
-  color: var(--ui-text-tertiary);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
   font-weight: var(--ui-font-weight-medium);
 }
@@ -525,7 +523,7 @@
 }
 
 .app-shell .ui-collection-body > * + * {
-  border-top: 1px solid var(--ui-border-default);
+  border-top: 1px solid var(--ui-border-subtle);
 }
 
 /* ── Card grid (projects, plugins, scheduled templates) ─────────────── */
@@ -545,16 +543,16 @@
   min-width: 0;
   min-height: 78px;
   padding: var(--ui-space-lg);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-xl);
-  background: var(--ui-bg-raised);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-bg-page);
   transition:
     background-color var(--ui-duration-hover) ease,
     border-color var(--ui-duration-hover) ease;
 }
 
 .app-shell .ui-page-card:is(:hover, :focus-within) {
-  border-color: var(--ui-border-strong);
+  border-color: var(--ui-border-default);
   background: var(--ui-bg-hover);
 }
 
@@ -813,7 +811,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--ui-space-sm);
     align-items: start;
-    padding-bottom: 0;
     margin-bottom: var(--ui-space-lg);
   }
 

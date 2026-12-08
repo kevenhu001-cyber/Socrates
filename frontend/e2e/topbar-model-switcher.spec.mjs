@@ -61,7 +61,7 @@ test('switcher toggles the configuration anchored menu and closes on outside cli
 
   await sw.click();
   await expect(pop).toBeVisible();
-  await page.mouse.click(1000, 700);
+  await page.locator('#topicTitle').click();
   await expect(pop).toHaveCount(0);
 });
 
@@ -85,9 +85,15 @@ test('React model selection updates the composer label', async ({ page }) => {
   await expect(page.locator('#effortTrigger')).toContainText('First model');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
-  /* The panel scopes the list to one provider, like LobeHub's; the second
-     model sits behind its provider's rail tab. */
-  await pop.getByRole('button', { name: 'OpenRouter' }).click();
+  const filters = pop.getByRole('group', { name: '服务商' });
+  await filters.getByRole('button', { name: '全部', exact: true }).click();
+  await expect(pop.getByRole('option', { name: 'First model' })).toBeVisible();
+  await expect(pop.getByRole('option', { name: 'Second model' })).toBeVisible();
+  const provider = filters.getByRole('button', { name: 'OpenRouter' });
+  await expect(provider).toHaveText('OpenRouter');
+  await provider.click();
+  await expect(provider).toHaveAttribute('aria-pressed', 'true');
+  await expect(pop.getByRole('option', { name: 'First model' })).toHaveCount(0);
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.locator('#effortTrigger')).toContainText('Second model');
@@ -213,7 +219,7 @@ test('model menu preserves canonical chevrons, model IDs and selected keyboard f
   await expect(pop.getByRole('heading', { name: '模型', exact: true })).toBeAttached();
   await page.screenshot({ path: 'test-results/model-picker-desktop.png', animations: 'disabled' });
   await expect(active).toHaveAccessibleDescription('deepseek-v4');
-  /* The second provider's models appear when its rail tab is picked. */
+  /* The second provider's models appear when its filter is selected. */
   await pop.getByRole('button', { name: 'OpenRouter' }).click();
   await expect(pop.getByRole('option', { name: 'Second model' }).locator('img')).toHaveAttribute(
     'src',
@@ -348,8 +354,10 @@ test('large model lists support keyboard navigation and filtering by model ID', 
   await search.fill('family-4');
   const choice = pop.getByRole('option');
   await expect(choice).toHaveAccessibleName('Provider 4');
-  await expect(choice).toHaveAccessibleDescription('family-4');
+  await expect(choice).toHaveAccessibleDescription('DeepSeek · family-4');
   await search.press('Tab');
+  await expect(pop.getByRole('button', { name: '清除搜索' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(choice).toBeFocused();
   await choice.press('Enter');
   await expect(pop).toHaveCount(0);

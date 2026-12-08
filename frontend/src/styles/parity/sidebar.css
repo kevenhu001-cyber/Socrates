@@ -1355,6 +1355,7 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     height: var(--sidebar-glyph-size, var(--ui-icon-nav));
   }
   .app-shell .sidebar-nav .sidebar-nav-btn > [data-part='nav-label'] {
+    flex-grow: 1;
     min-width: 0;
     overflow: hidden;
   }
@@ -1499,13 +1500,12 @@ html[data-detail-open='true'][data-detail-layout='docked'] .app-shell .main {
     display: inline-flex;
     align-items: center;
     flex: none;
-    margin-inline-start: auto;
     padding: 0 var(--ui-space-1-5);
     min-block-size: var(--ui-space-lg);
     border: 1px solid var(--ui-border-subtle);
     border-radius: var(--ui-radius-xs);
-    background: var(--ui-bg-page);
-    color: var(--ui-text-tertiary);
+    background: transparent;
+    color: var(--ui-text-secondary);
     font-family: var(--font-sans);
     font-size: var(--ui-font-size-micro);
     line-height: 1;

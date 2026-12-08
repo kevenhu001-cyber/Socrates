@@ -1,12 +1,12 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { Icon, type IconProps } from '../icons/Icon';
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Icon } from '../icons/Icon';
 import { PageSearchField } from '../ui/page/PageSearchField';
 import { GroupCard } from '../ui/page/GroupCard';
 import { Button } from '../ui/v3/button';
 import { Input } from '../ui/v3/input';
 import { GroupRow } from '../ui/page/GroupRow';
 import { QuietSegmented } from '../ui/page/QuietSegmented';
-import { ModelMark, ProviderMark } from '../providers/ProviderMark';
+import { ModelMark } from '../providers/ProviderMark';
 import { copyText } from '../ui/clipboard';
 import { useCopyFeedback, type CopyFeedback } from '../ui/useCopyFeedback';
 import { getProviderPreset } from '@socrates/contracts';
@@ -17,34 +17,6 @@ import { i18n } from '../../ui/legacyI18n.ts';
 
 const EFFORT_STOPS: ReasoningEffort[] = ['instant', 'low', 'medium', 'high'];
 
-/** Short capability chips shown beside a model row, closest to LobeHub's
- * model metadata line without importing a second vocabulary. */
-function modelCapabilityTags(
-  provider: ProviderConfig,
-): Array<{ key: string; label: string; icon: IconProps['name'] }> {
-  const tags: Array<{ key: string; label: string; icon: IconProps['name'] }> = [];
-  const capabilities = provider.capabilities;
-  if (capabilities?.supportsEffort) {
-    tags.push({
-      key: 'effort',
-      label: i18n('chatconfig.capability.effort', 'Effort'),
-      icon: 'brain',
-    });
-  } else if (capabilities?.isReasoning) {
-    tags.push({
-      key: 'reasoning',
-      label: capabilities.supportsInstant
-        ? i18n('chatconfig.capability.instant', 'Instant')
-        : i18n('chatconfig.capability.reasoning', 'Reasoning'),
-      icon: capabilities.supportsInstant ? 'flash' : 'brain',
-    });
-  }
-  if (provider.vision) {
-    tags.push({ key: 'vision', label: i18n('chatconfig.capability.vision', 'Vision'), icon: 'eye' });
-  }
-  return tags.slice(0, 2);
-}
-
 function providerGroupLabel(provider: ProviderConfig): string {
   if (provider.isBuiltIn) return provider.label;
   return (
@@ -52,6 +24,10 @@ function providerGroupLabel(provider: ProviderConfig): string {
     provider.label ||
     i18n('chatconfig.customProvider', 'Custom')
   );
+}
+
+function providerKey(provider: ProviderConfig): string {
+  return provider.isBuiltIn ? 'built-in' : (provider.providerId ?? provider.id);
 }
 
 function speedLabel(value: ResponseSpeed): string {
@@ -75,71 +51,48 @@ interface ModelPickerPanelProps {
   compact?: boolean;
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
-  /** The active model's reasoning effort, shown beside its name like LobeHub's
-   * `activeSecondaryText`. */
-  activeMeta?: string;
   onPickModel: (id: string) => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
-  activeMeta,
   onPickModel,
   compact = false,
 }: Readonly<ModelPickerPanelProps>) {
   const [query, setQuery] = useState('');
-  const activeRow = useRef<HTMLButtonElement | null>(null);
-  // Open on the current model, centred in the list like the reference panel.
-  useEffect(() => {
-    const row = activeRow.current;
-    if (!row) return;
-    row.scrollIntoView({ block: 'center', inline: 'nearest' });
-  }, []);
+  const searchInput = useRef<HTMLInputElement | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const [pickedProvider, setPickedProvider] = useState<string | null>(() => {
-    const active = providers.find((provider) => provider.id === activeId);
-    if (!active) return null;
-    return active.isBuiltIn ? 'built-in' : (active.providerId ?? active.id);
-  });
-  const search = query.trim().toLocaleLowerCase();
-  const providerKeyOf = (provider: ProviderConfig) =>
-    provider.isBuiltIn ? 'built-in' : (provider.providerId ?? provider.id);
-  // Pin the current model on open. This is a derived view only; provider
-  // configuration order and persisted IDs remain unchanged.
-  const ordered = [
-    ...providers.filter((provider) => provider.id === activeId),
-    ...providers.filter((provider) => provider.id !== activeId),
-  ];
-  // One icon per provider, like LobeHub's model-panel rail. A query spans
-  // every provider, so the rail highlight clears while searching.
-  const railTabs = ordered.reduce<Array<{ key: string; label: string; provider: ProviderConfig }>>(
-    (accumulator, provider) => {
-      const key = providerKeyOf(provider);
-      if (accumulator.some((tab) => tab.key === key)) return accumulator;
-      accumulator.push({ key, label: providerGroupLabel(provider), provider });
-      return accumulator;
-    },
-    [],
+  const active = providers.find((provider) => provider.id === activeId);
+  const [pickedProvider, setPickedProvider] = useState<string | null>(() =>
+    active ? providerKey(active) : null,
   );
-  const showRail = !compact && railTabs.length > 1;
-  const scopingKey =
-    !search && showRail && ordered.some((provider) => providerKeyOf(provider) === pickedProvider)
+  const search = query.trim().toLocaleLowerCase();
+  const ordered = active
+    ? [active, ...providers.filter((provider) => provider !== active)]
+    : providers;
+  const providerNames = new Map<string, string>();
+  for (const provider of ordered) {
+    const key = providerKey(provider);
+    if (!providerNames.has(key)) providerNames.set(key, providerGroupLabel(provider));
+  }
+  const showFilters = !compact && providerNames.size > 1;
+  const scope =
+    !search && showFilters && pickedProvider && providerNames.has(pickedProvider)
       ? pickedProvider
       : null;
-  const scoped = scopingKey
-    ? ordered.filter((provider) => providerKeyOf(provider) === scopingKey)
-    : ordered;
+  const scoped = scope ? ordered.filter((provider) => providerKey(provider) === scope) : ordered;
   const matches = search
     ? scoped.filter((provider) =>
         [
-          activeModelLabel(provider) || i18n('chatconfig.model', 'Model'),
+          activeModelLabel(provider),
           provider.model,
           provider.providerId,
+          providerGroupLabel(provider),
         ].some((value) => value?.toLocaleLowerCase().includes(search)),
       )
     : scoped;
-  const initialId = providers.find((provider) => provider.id === activeId)?.id ?? providers[0]?.id;
+  const initialId = active?.id ?? providers[0]?.id;
   const tabStop =
     matches.find((provider) => provider.id === focusedId)?.id ??
     matches.find((provider) => provider.id === initialId)?.id ??
@@ -165,43 +118,19 @@ export function ModelPickerPanel({
     options[next]?.focus();
   };
 
-  const currentModel = ordered.find((provider) => provider.id === activeId);
-  const restModels = ordered.filter((provider) => provider.id !== activeId);
-  const groups: Array<{ key: string; label: string; items: ProviderConfig[] }> | null =
-    !compact && !search && !showRail && currentModel && restModels.length
-      ? [
-          {
-            key: 'current',
-            label: i18n('chatconfig.currentModel', 'Current model'),
-            items: [currentModel],
-          },
-          {
-            key: 'other',
-            label: i18n('chatconfig.otherModels', 'Other models'),
-            items: restModels,
-          },
-        ]
-      : null;
-
   const renderModel = (provider: ProviderConfig) => {
     const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
     const selected = activeId === provider.id;
     // Show the configured model identifier only when it adds information.
     const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
-    /* The row's accessible name is the display name; the model id rides in an
-       sr-only description so screen readers read both without folding the id
-       into the name. */
-    const descriptionId = modelId ? `chat-config-model-desc-${provider.id}` : undefined;
-    const secondary = selected && activeMeta ? activeMeta : '';
-    // The current model already states its effort on the metadata line; the
-    // chip would repeat it beside the value.
-    const tags = modelCapabilityTags(provider).filter(
-      (tag) => !(secondary && tag.key === 'effort'),
-    );
+    const providerLabel = providerGroupLabel(provider);
+    const providerMeta =
+      providerNames.size > 1 && !scope && providerLabel !== name ? providerLabel : '';
+    const metadata = [providerMeta, modelId].filter(Boolean).join(' · ');
+    const descriptionId = metadata ? `chat-config-model-desc-${provider.id}` : undefined;
     return (
       <GroupRow
         key={provider.id}
-        ref={selected ? activeRow : undefined}
         role="option"
         aria-selected={selected}
         aria-label={name}
@@ -213,48 +142,19 @@ export function ModelPickerPanel({
         className="chat-config-model-row"
         selected={selected}
         leading={
-          <span className="chat-config-model-mark">
-            <ModelMark
-              model={provider.model}
-              label={provider.label}
-              size={20}
-              isBuiltIn={provider.isBuiltIn}
-            />
-          </span>
+          <ModelMark
+            model={provider.model}
+            label={provider.label}
+            size={18}
+            isBuiltIn={provider.isBuiltIn}
+          />
         }
-        title={
-          <span className="chat-config-model-line">
-            <span className="chat-config-model-name">{name}</span>
-            {modelId ? <span className="chat-config-model-id">{modelId}</span> : null}
-            {descriptionId ? (
-              <span className="chat-config-sr-only" id={descriptionId}>
-                {modelId}
-              </span>
-            ) : null}
-          </span>
-        }
-        description={
-          secondary || tags.length ? (
-            <span className="chat-config-model-sub">
-              {secondary ? <span className="chat-config-model-meta">{secondary}</span> : null}
-              {tags.map((tag) => {
-                return (
-                  <span className="chat-config-model-tag" key={tag.key}>
-                    <Icon name={tag.icon} size={11} aria-hidden />
-                    {tag.label}
-                  </span>
-                );
-              })}
-            </span>
-          ) : undefined
-        }
+        title={name}
+        description={metadata ? <span id={descriptionId}>{metadata}</span> : undefined}
         trailing={
           <span className="chat-config-selection-mark" aria-hidden="true">
             {selected ? (
-              <Icon name="check"
-                size={18}
-                aria-hidden
-                className="ui-group-row-check" />
+              <Icon name="check" size={18} aria-hidden className="ui-group-row-check" />
             ) : null}
           </span>
         }
@@ -262,36 +162,10 @@ export function ModelPickerPanel({
     );
   };
 
-  const rail = showRail ? (
-    <fieldset className="chat-config-rail" aria-label={i18n('chatconfig.providers', 'Providers')}>
-      {railTabs.map((tab) => {
-        const selected = !search && pickedProvider === tab.key;
-        return (
-          <Button
-            key={tab.key}
-            type="button"
-            variant="surface"
-            size="surface"
-            className="chat-config-rail-item"
-            aria-label={tab.label}
-            aria-pressed={selected}
-            title={tab.label}
-            onClick={() => {
-              setQuery('');
-              setPickedProvider(tab.key);
-              setFocusedId(null);
-            }}
-          >
-            <ProviderMark
-              providerId={tab.provider.providerId}
-              size={18}
-              isBuiltIn={tab.provider.isBuiltIn}
-            />
-          </Button>
-        );
-      })}
-    </fieldset>
-  ) : null;
+  const providerFilters = [
+    [null, i18n('chatconfig.allProviders', 'All providers')] as const,
+    ...providerNames,
+  ];
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -313,6 +187,15 @@ export function ModelPickerPanel({
       className="chat-config-search"
       label={searchLabel}
       query={query}
+      inputRef={searchInput}
+      clear={{
+        label: i18n('session.clearSearch', 'Clear search'),
+        onClick: () => {
+          setQuery('');
+          setFocusedId(null);
+          searchInput.current?.focus();
+        },
+      }}
       onQuery={(value) => {
         setQuery(value);
         setFocusedId(null);
@@ -320,63 +203,53 @@ export function ModelPickerPanel({
       onKeyDown={onSearchKeyDown}
     />
   );
-  const compactSearch = compact && providers.length > 4;
+  const showSearch = providers.length > (compact ? 4 : 1);
 
   return (
     <section className="chat-config-models" aria-label={title}>
-      <div className="chat-config-models-layout">
-        {rail}
-        <div className="chat-config-models-main">
-          {compactSearch ? <div className="chat-config-search-row">{searchField}</div> : null}
-          {compact ? null : (
-            <div className="chat-config-toolbar">
-              <h2 className="chat-config-sr-only">{title}</h2>
-              {searchField}
-              <span
-                className="chat-config-head-count"
-                title={i18n('chatconfig.availableModels', 'Available models')}
-                aria-hidden="true"
-              >
-                {matches.length}
-              </span>
-            </div>
-          )}
-          <GroupCard className="chat-config-model-card">
-            {/* Rich option rows with roving focus are the ARIA listbox
-                pattern; a native select element cannot host them. */}
-            <div /* NOSONAR (S6819) */
-              className="chat-config-model-list"
-              role="listbox"
-              aria-label={title}
-              tabIndex={-1}
-              onKeyDown={navigateModels}
+      {!compact ? <h2 className="chat-config-models-heading">{title}</h2> : null}
+      {showFilters ? (
+        <fieldset
+          className="chat-config-provider-filter"
+          aria-label={i18n('chatconfig.providers', 'Providers')}
+        >
+          {providerFilters.map(([key, label]) => (
+            <Button
+              key={key === null ? 'all' : `provider-${key}`}
+              size="control-sm"
+              variant="ghost"
+              aria-pressed={!search && scope === key}
+              onClick={() => {
+                setQuery('');
+                setPickedProvider(key);
+                setFocusedId(null);
+              }}
             >
-              {groups
-                ? groups.map((group) => (
-                    <fieldset
-                      className="chat-config-model-group"
-                      aria-label={group.label}
-                      key={group.key}
-                    >
-                      <div className="chat-config-model-group-label" aria-hidden="true">
-                        <span>{group.label}</span>
-                        <span className="chat-config-model-group-count">{group.items.length}</span>
-                      </div>
-                      {group.items.map(renderModel)}
-                    </fieldset>
-                  ))
-                : matches.map(renderModel)}
-            </div>
-            {!matches.length ? (
-              <output className="chat-config-empty">
-                {providers.length
-                  ? i18n('chatconfig.noMatchingModels', 'No matching models.')
-                  : i18n('chatconfig.noModels', 'No models yet.')}
-              </output>
-            ) : null}
-          </GroupCard>
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+      ) : null}
+      {showSearch ? <div className="chat-config-search-row">{searchField}</div> : null}
+      <GroupCard className="chat-config-model-card">
+        {/* Rich options use roving DOM focus for keyboard selection. */}
+        <div /* NOSONAR (S6819) */
+          className="chat-config-model-list"
+          role="listbox"
+          aria-label={title}
+          tabIndex={-1}
+          onKeyDown={navigateModels}
+        >
+          {matches.map(renderModel)}
         </div>
-      </div>
+        <output className="chat-config-empty">
+          {matches.length
+            ? null
+            : providers.length
+              ? i18n('chatconfig.noMatchingModels', 'No matching models.')
+              : i18n('chatconfig.noModels', 'No models yet.')}
+        </output>
+      </GroupCard>
     </section>
   );
 }
@@ -500,7 +373,7 @@ export function ModelInfoPanel({
               {capabilities.length ? (
                 <span className="chat-config-info-tags">
                   {capabilities.map((capability) => (
-                    <span className="chat-config-model-tag" key={capability}>
+                    <span className="chat-config-info-tag" key={capability}>
                       {capability}
                     </span>
                   ))}

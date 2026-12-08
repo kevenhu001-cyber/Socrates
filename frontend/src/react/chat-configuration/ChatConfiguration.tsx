@@ -38,7 +38,7 @@ import { composerLifecycleStore } from '../../composer/lifecycle.store';
 import { readMenuViewport } from '../lib/menuViewport';
 
 type PopoverView = 'main' | 'effort' | 'speed' | 'info';
-type PreferenceView = 'effort' | 'speed';
+type DetailView = Exclude<PopoverView, 'main'>;
 
 const POPOVER_GAP = 8;
 const POPOVER_EDGE_PHONE = 12;
@@ -217,7 +217,7 @@ function usePopoverPosition(
 function resolveInitialFocus(
   menu: HTMLElement,
   view: PopoverView,
-  returnPreference: PreferenceView | null,
+  returnDetail: DetailView | null,
 ): HTMLElement | null {
   if (view === 'effort') {
     const effort = menu.querySelector<HTMLElement>('[data-chat-config-focus="effort"]');
@@ -228,14 +228,13 @@ function resolveInitialFocus(
     if (checked) return checked;
   }
   if (view === 'info') return menu.querySelector<HTMLElement>('.chat-config-back');
-  if (view === 'main' && returnPreference) {
-    const link = menu.querySelector<HTMLElement>(
-      `[data-chat-config-focus="${returnPreference}-link"]`,
-    );
+  if (view === 'main' && returnDetail) {
+    const link = menu.querySelector<HTMLElement>(`[data-chat-config-focus="${returnDetail}-link"]`);
     if (link) return link;
   }
   return (
     menu.querySelector<HTMLElement>('[data-chat-config-focus="model"]') ??
+    menu.querySelector<HTMLElement>('input[type="search"]') ??
     menu.querySelector<HTMLElement>('.chat-config-back') ??
     menu.querySelector<HTMLElement>('[data-chat-config-focus="manage"]')
   );
@@ -246,18 +245,18 @@ function usePopoverFocus(
   positioned: boolean,
   view: PopoverView,
   closing: boolean,
-  returnPreference: RefObject<PreferenceView | null>,
+  returnDetail: RefObject<DetailView | null>,
 ): void {
   useLayoutEffect(() => {
     const menu = menuRef.current;
     if (!positioned || !menu || closing) return;
     // Keep the active phone keyboard open while using its composer popover.
     if (hasMobileComposerFocus()) return;
-    const target = resolveInitialFocus(menu, view, returnPreference.current);
-    if (view === 'main') returnPreference.current = null;
+    const target = resolveInitialFocus(menu, view, returnDetail.current);
+    if (view === 'main') returnDetail.current = null;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-  }, [menuRef, positioned, view, closing, returnPreference]);
+  }, [menuRef, positioned, view, closing, returnDetail]);
 }
 
 function usePopoverDismiss(
@@ -327,8 +326,6 @@ interface PopoverModel {
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   activeProvider: ProviderConfig | null;
-  /** The active model's effort, stated on its row like LobeHub's secondary text. */
-  activeMeta: string | undefined;
   supportsEffort: boolean;
   supportsInstant: boolean;
   effort: ReasoningEffort;
@@ -369,7 +366,6 @@ function MainSurface({
         <ModelPickerPanel
           providers={model.providers}
           activeId={model.activeId}
-          activeMeta={model.activeMeta}
           onPickModel={actions.onPickModel}
           compact={quickModels}
         />
@@ -473,14 +469,6 @@ function isExitTransitionEnd(closing: boolean, event: TransitionEvent<HTMLDialog
   return event.propertyName === 'opacity';
 }
 
-/* Returning to the model list restores focus to the preference row the user
- * came from, never to one they never opened. */
-function preferenceReturnTarget(view: PopoverView, quickEffort: boolean): PreferenceView | null {
-  if (quickEffort) return null;
-  if (view === 'effort' || view === 'speed') return view;
-  return null;
-}
-
 function ConfigurationPopover({
   snapshot,
   closing,
@@ -496,13 +484,13 @@ function ConfigurationPopover({
     snapshot,
     view,
   );
-  const returnPreference = useRef<PreferenceView | null>(null);
+  const returnDetail = useRef<DetailView | null>(null);
   const position = usePopoverPosition(snapshot, view, compactPresentation, closing);
   const backToModels = useCallback(() => {
-    returnPreference.current = preferenceReturnTarget(view, quickEffort);
+    returnDetail.current = view === 'main' || quickEffort ? null : view;
     setView('main');
   }, [view, quickEffort]);
-  usePopoverFocus(popRef, position !== null, view, closing, returnPreference);
+  usePopoverFocus(popRef, position !== null, view, closing, returnDetail);
   usePopoverDismiss(popRef, view, quickEffort, backToModels, closing);
   useLocaleRefresh();
   const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
@@ -538,7 +526,6 @@ function ConfigurationPopover({
     providers,
     activeId,
     activeProvider,
-    activeMeta: supportsEffort ? effortLabel(effort) : undefined,
     supportsEffort,
     supportsInstant,
     effort,

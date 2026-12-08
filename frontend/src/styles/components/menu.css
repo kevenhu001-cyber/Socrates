@@ -182,13 +182,6 @@ body .composer-tools-menu {
   min-block-size: 0;
 }
 .chat-config-pop[data-models-quick='true']
-  :is(.chat-config-models-layout, .chat-config-models-main) {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-block-size: 0;
-}
-.chat-config-pop[data-models-quick='true']
   :is(.chat-config-quick-model-header, .chat-config-search-row) {
   flex: none;
 }
@@ -222,14 +215,6 @@ body .composer-tools-menu {
   max-block-size: min(13rem, 37dvh);
   scroll-padding-block: var(--ui-space-xxs);
 }
-.chat-config-pop[data-models-quick='true'] .chat-config-model-row {
-  min-block-size: var(--ui-control-touch);
-  padding-block: var(--ui-space-xs);
-}
-.chat-config-pop[data-models-quick='true'] .chat-config-model-row .ui-group-row-copy {
-  gap: 0;
-}
-
 .chat-config-content {
   display: flex;
   flex-direction: column;
@@ -245,124 +230,48 @@ body .composer-tools-menu {
   min-width: 0;
 }
 
-.chat-config-sr-only {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.chat-config-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-xs);
-  min-width: 0;
-  min-block-size: var(--ui-control-desktop);
-  padding-inline: var(--ui-space-sm);
-  border-block-end: 1px solid var(--ui-border-subtle);
-}
-
-.chat-config-toolbar .ui-page-search.chat-config-search {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: var(--ui-control-desktop);
-  height: var(--ui-control-desktop);
-}
-
-.chat-config-models-layout {
-  display: flex;
-  align-items: stretch;
-  gap: var(--ui-space-xs);
-  min-width: 0;
-}
-
-.chat-config-models-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* Provider rail: one icon per endpoint, the selected one marked in the
-   gutter exactly like LobeHub's model panel. */
-.chat-config-rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
+.chat-config-models-heading {
   margin: 0;
-  border: 0;
-  min-inline-size: 0;
-  gap: var(--ui-space-xxs);
-  align-items: center;
-  inline-size: calc(var(--ui-control-sm) + var(--ui-space-sm));
-  padding: var(--ui-space-xs) var(--ui-space-xs) var(--ui-space-xs) 0;
-  border-inline-end: 1px solid var(--ui-border-subtle);
-  overflow: hidden auto;
-  scrollbar-width: none;
-}
-
-.chat-config-rail-item {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--ui-control-sm);
-  block-size: var(--ui-control-sm);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ui-radius-row);
-  background: transparent;
-  color: var(--ui-text-secondary);
-  cursor: pointer;
-  transition:
-    background-color var(--ui-duration-fast) var(--ui-ease-out),
-    color var(--ui-duration-fast) var(--ui-ease-out);
-}
-
-.chat-config-rail-item:is(:hover, :focus-visible) {
-  background: var(--ui-fill);
+  padding: var(--ui-space-sm) var(--ui-space-md) var(--ui-space-xs);
   color: var(--ui-text-primary);
+  font-size: var(--ui-font-size-md);
+  font-weight: var(--ui-font-weight-semibold);
+  line-height: var(--ui-heading-leading);
 }
 
-.chat-config-rail-item[aria-pressed='true'] {
+.chat-config-provider-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-xxs);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--ui-space-xs);
+  border: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.chat-config-provider-filter > [data-slot='button'] {
+  flex: none;
+  padding-inline: var(--ui-space-sm);
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+}
+
+.chat-config-provider-filter > [aria-pressed='true'] {
   background: var(--ui-bg-row-selected);
   color: var(--ui-text-primary);
-}
-
-.chat-config-rail-item[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  inset-block: calc(var(--ui-space-1-5) + 1px);
-  inset-inline-end: calc(-1 * var(--ui-space-1-5));
-  inline-size: 3px;
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-link);
+  font-weight: var(--ui-font-weight-semibold);
 }
 
 .chat-config-section-label {
-  margin: var(--ui-space-md) 0 var(--ui-space-xxs);
-  padding-inline: var(--ui-space-sm);
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-  letter-spacing: 0.02em;
-}
-
-.chat-config-head-count {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  min-inline-size: var(--ui-control-xs);
-  block-size: var(--ui-control-xs);
-  padding-inline: var(--ui-space-xs);
-  border-radius: var(--ui-radius-pill);
-  background: var(--ui-bg-control);
+  margin: var(--ui-space-sm) var(--ui-space-xs) 0;
+  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xxs);
+  border-block-start: 1px solid var(--ui-border-subtle);
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
+  font-weight: var(--ui-font-weight-medium);
 }
 
 .chat-config-pop :is(.chat-config-model-card, .chat-config-actions, .chat-config-manage-card) {
@@ -371,130 +280,35 @@ body .composer-tools-menu {
 }
 
 .chat-config-search-row {
-  padding: 0;
-  border-block-end: 1px solid var(--ui-border-subtle);
+  padding: var(--ui-space-xs) var(--ui-space-xs) var(--ui-space-sm);
 }
 .chat-config-pop .ui-page-search.chat-config-search {
   --page-search-border: transparent;
-  --page-search-bg: transparent;
+  --page-search-bg: var(--ui-bg-control);
   --page-search-shadow: none;
-  width: 100%;
-  min-height: var(--ui-control-desktop);
-  height: var(--ui-control-desktop);
-  margin: 0;
+  --page-search-height: var(--ui-control-desktop);
+  --page-search-radius: var(--ui-radius-control);
   padding-inline: var(--ui-space-sm);
-  border-radius: 0;
-  font-size: var(--ui-text-row-desc);
+}
+
+.chat-config-search .ui-page-search-clear {
+  margin-inline-end: calc(-1 * var(--ui-space-sm));
 }
 
 .chat-config-model-list {
   max-block-size: min(21rem, 46dvh);
+  padding-block: var(--ui-space-xs);
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 
-.chat-config-model-group {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-  min-inline-size: 0;
-}
-
-.chat-config-model-group + .chat-config-model-group {
-  margin-block-start: var(--ui-space-xs);
-  padding-block-start: var(--ui-space-xs);
-  border-block-start: 1px solid var(--ui-border-subtle);
-}
-
-.chat-config-model-group-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-xs);
-  padding: var(--ui-space-xs) var(--ui-space-sm) var(--ui-space-xxs);
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-  letter-spacing: 0.02em;
-}
-
-.chat-config-model-group-count {
-  font-variant-numeric: tabular-nums;
-  color: var(--ui-text-tertiary);
-}
-
-.chat-config-model-line {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-xs);
-  min-width: 0;
-}
-
-.chat-config-model-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-config-model-id {
-  flex: none;
-  max-width: 42%;
-  overflow: hidden;
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-xs);
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Capability chip, LobeHub's ModelInfoTags geometry: a 20px tag with a
-   tight radius, not a pill. */
-.chat-config-model-tag {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--ui-space-xxs);
-  max-width: 72px;
-  min-block-size: var(--ui-control-badge);
+.chat-config-info-tag {
   padding: var(--ui-space-xxs) var(--ui-space-xs);
-  overflow: hidden;
   border-radius: var(--ui-radius-xs);
   background: var(--ui-bg-control);
-  color: var(--ui-text-tertiary);
-  font-size: var(--ui-font-size-micro);
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-config-model-tag svg {
-  flex: none;
-}
-
-/* The selected model's reasoning effort, read in place instead of only on
-   the trigger — the reference panel's secondary text. */
-.chat-config-model-meta {
-  flex: none;
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
-}
-
-.chat-config-model-sub {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ui-space-xs);
-  min-width: 0;
-}
-
-.chat-config-pop[data-models-quick='true'] .chat-config-model-tag {
-  display: none;
 }
 
 .chat-config-model-list:empty {
@@ -504,16 +318,16 @@ body .composer-tools-menu {
 .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {
   min-height: var(--ui-control-desktop);
   gap: var(--ui-space-sm);
+  inline-size: calc(100% - 2 * var(--ui-space-xxs));
   margin-inline: var(--ui-space-xxs);
   padding-block: 0;
   padding-inline: var(--ui-space-sm);
   border-radius: var(--ui-radius-row);
 }
 
-/* A model row carries an identity tile and a metadata line; preference rows
-   keep a bare glyph and one line. */
 .chat-config-pop .chat-config-model-row {
   min-height: var(--ui-control-touch);
+  padding-block: var(--ui-space-1-5);
 }
 
 .chat-config-pop :is(.ui-group-row-title, .ui-group-row-value) {
@@ -521,9 +335,7 @@ body .composer-tools-menu {
 }
 
 .chat-config-pop .chat-config-model-row .ui-group-row-title {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
+  font-size: var(--ui-font-size-sm);
   font-weight: var(--ui-font-weight-medium);
 }
 
@@ -532,20 +344,21 @@ body .composer-tools-menu {
 }
 
 .chat-config-pop .chat-config-model-row .ui-group-row-description {
-  overflow: visible;
-  text-overflow: clip;
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-font-size-xs);
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
-.chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) .ui-group-row-leading {
-  display: grid;
-  place-items: center;
-  flex: none;
-  inline-size: var(--ui-icon-nav);
-  block-size: var(--ui-icon-nav);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ui-text-primary);
+.chat-config-pop .chat-config-model-row .ui-group-row-leading {
+  inline-size: var(--ui-control-sm);
+  block-size: var(--ui-control-sm);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-bg-control);
+}
+
+.chat-config-pop .chat-config-action-row .ui-group-row-leading {
+  color: var(--ui-text-secondary);
 }
 
 .chat-config-selection-mark {
@@ -564,15 +377,21 @@ body .composer-tools-menu {
   background: var(--ui-bg-row-selected);
 }
 
-.chat-config-pop :is(.chat-config-model-row, .chat-config-action-row):is(:hover, :focus-visible) {
-  background: var(--ui-fill);
+@media (hover: hover) {
+  .chat-config-pop
+    :is(.chat-config-model-row, .chat-config-action-row):hover:not([aria-selected='true']) {
+    background: var(--ui-fill);
+  }
 }
 
 .chat-config-empty {
   display: block;
-  padding: var(--ui-space-md);
   color: var(--ui-text-secondary);
   font-size: var(--ui-text-row-desc);
+}
+
+.chat-config-empty:not(:empty) {
+  padding: var(--ui-space-md);
 }
 
 .chat-config-pop .chat-config-actions {
@@ -866,6 +685,10 @@ body .composer-tools-menu {
 
   .chat-config-model-list {
     max-block-size: min(19rem, 42dvh);
+  }
+
+  .chat-config-provider-filter > [data-slot='button'] {
+    min-block-size: var(--ui-control-touch);
   }
 
   .chat-config-preference.ui-group-row {

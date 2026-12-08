@@ -1128,6 +1128,10 @@ body :is(.cmd-k-overlay, .share-overlay, .usage-overlay, .admin-modal-overlay, .
   margin-top: var(--ui-space-sm);
 }
 
+.cmd-k-quick > [data-slot='button'] {
+  border-radius: var(--ui-radius-control);
+}
+
 /* Cookie consent shares the dialog palette and remains independently accessible. */
 .socrates-cookie-consent {
   position: fixed;

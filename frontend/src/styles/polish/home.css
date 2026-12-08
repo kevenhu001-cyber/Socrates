@@ -72,7 +72,5 @@
 
   .app-shell .mobile-home-greeting {
     font-size: var(--ui-mobile-font-greeting);
-    font-weight: var(--ui-font-weight-regular);
-    line-height: 1.35;
   }
 }
