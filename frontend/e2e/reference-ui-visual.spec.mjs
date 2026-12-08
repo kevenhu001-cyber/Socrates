@@ -546,25 +546,11 @@ for (const theme of ['light', 'dark']) {
       }
       await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
       await capture('settings', '#settingsPage');
-      if (width > 768) {
-        await expect(page.locator('#settingsPage .account-page-header')).toHaveCSS(
-          'border-bottom-width',
-          '1px',
-        );
-        await expect(
-          page.locator('#settingsPage .settings-category-description').first(),
-        ).toBeHidden();
-      }
+      await expect(page.locator('#settingsTitle')).toBeVisible();
       await page.locator('#settingsPage .settings-nav [data-section="models"]').click();
       await capture('models', '#settingsPage .settings-body');
       await expect(page.locator('#addProviderBtn')).toBeVisible();
-      const settingsClose = page
-        .locator('#settingsPage .account-page-header [data-slot="button"]')
-        .first();
-      await expect(settingsClose.locator('svg')).toHaveCSS(
-        'color',
-        theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)',
-      );
+      await expect(page.locator('#settingsPage .settings-header-button')).toBeVisible();
       await page.evaluate(() => {
         window.__socratesTestState.actions.showGate();
         window.__socratesTestState.actions.showAuthSignin();

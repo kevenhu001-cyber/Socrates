@@ -126,104 +126,27 @@ test('settings search placeholder stays legible on the filled phone field in bot
   }
 });
 
-for (const width of [390, 1440]) {
-  test(
-    'tone radios preserve keyboard and one write per choice at ' + width + 'px',
-    async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await page.evaluate(() =>
-        window.__socratesLegacy.navigation.openSettings({ section: 'general', mobileIndex: true }),
-      );
-      const settings = page.locator('#settingsPage');
-      const entry = settings.locator('.settings-nav [data-section="personalization"]');
-      await entry.click();
-
-      const tones = settings.getByRole('radiogroup', { name: 'Tone & voice' });
-      const radio = (id) => tones.locator('[data-tone="' + id + '"]').getByRole('radio');
-      const selected = tones.getByRole('radio', { checked: true });
-      const tabStop = tones.locator('[role="radio"][tabindex="0"]');
-      const pressed = [];
-      await page.exposeFunction('recordTestToneWrite', (tone) => pressed.push(tone));
-      await page.evaluate(() => {
-        const write = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-          write.call(this, key, value);
-          if (key === 'socrates-tone') void window.recordTestToneWrite(value);
-        };
-      });
-
-      await radio('default').focus();
-      for (const [key, tone] of [
-        ['ArrowDown', 'friendly'],
-        ['ArrowRight', 'efficient'],
-        ['ArrowUp', 'friendly'],
-        ['ArrowLeft', 'default'],
-        ['End', 'candid'],
-        ['Home', 'default'],
-      ]) {
-        // Exercise both a quick keypress and the SDK's normal key-held path.
-        if (key === 'ArrowRight') {
-          await page.keyboard.down(key);
-        } else {
-          await page.keyboard.press(key);
-        }
-        try {
-          await expect(radio(tone)).toHaveAttribute('aria-checked', 'true');
-          await expect(radio(tone)).toBeFocused();
-          await expect(tabStop).toHaveCount(1);
-        } finally {
-          if (key === 'ArrowRight') await page.keyboard.up(key);
-        }
-      }
-
-      // These are the initial-focus behavior and activation contracts; do not
-      // count duplicate writes for confirming the already-selected option.
-      await radio('professional').focus();
-      await page.keyboard.press('Enter');
-      await expect(radio('professional')).toHaveAttribute('aria-checked', 'true');
-      await radio('friendly').focus();
-      await page.keyboard.press('Space');
-      await expect(radio('friendly')).toHaveAttribute('aria-checked', 'true');
-      await page.keyboard.press('Space');
-      await page.keyboard.press('Enter');
-      await page.keyboard.press('Tab');
-      await expect(selected).not.toBeFocused();
-      await page.keyboard.press('Shift+Tab');
-      await expect(selected).toBeFocused();
-
-      // The empty far side of the label is clickable, not only the indicator.
-      const candidRow = tones.locator('[data-tone="candid"] label');
-      const rect = await candidRow.boundingBox();
-      expect(rect?.height).toBeGreaterThanOrEqual(44);
-      await candidRow.click({ position: { x: rect.width - 8, y: Math.floor(rect.height / 2) } });
-      await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
-      await expect(radio('candid')).toBeFocused();
-      await expect
-        .poll(() => pressed)
-        .toEqual([
-          'friendly',
-          'efficient',
-          'friendly',
-          'default',
-          'candid',
-          'default',
-          'professional',
-          'friendly',
-          'candid',
-        ]);
-      await expect
-        .poll(() => page.evaluate(() => localStorage.getItem('socrates-tone')))
-        .toBe('candid');
-
-      if (width === 390) {
-        await settings.locator('#settingsMobileBack').click();
-        await expect(entry).toBeFocused();
-        await entry.press('Enter');
-        await expect(radio('candid')).toHaveAttribute('aria-checked', 'true');
-      }
-    },
-  );
-}
+test('response tone uses the keyboard and persists the selected value', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
+  const settings = page.locator('#settingsPage');
+  const entry = settings.locator('.settings-nav [data-section="personalization"]');
+  await entry.click();
+  const tones = settings.getByRole('button', { name: 'Response tone', exact: true });
+  await tones.press('Space');
+  const friendly = page.getByRole('option', { name: /^Friendly\b/ });
+  await expect(friendly).toContainText('Warm, approachable, conversational');
+  await page.keyboard.press('ArrowDown');
+  await expect(friendly).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(tones).toContainText('Friendly');
+  await expect(tones).toBeFocused();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('socrates-tone'))).toBe('friendly');
+  await settings.locator('#settingsMobileBack').click();
+  await expect(entry).toBeFocused();
+  await entry.press('Enter');
+  await expect(tones).toContainText('Friendly');
+});
 
 test('mobile settings search opens a matching preset without creating it and restores the result', async ({
   page,
@@ -272,36 +195,6 @@ test('settings search reaches an existing key without activating or duplicating 
     'provider-one',
   );
   await expect(settings.locator('#provider-provider-two-key')).toHaveValue('');
-});
-
-test('tone choices have separate readable labels and expose the selected state', async ({
-  page,
-}) => {
-  await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
-  const overlay = page.locator('#settingsPage');
-  await overlay.locator('.settings-nav [data-section="personalization"]').click();
-  const options = overlay.locator('.tone-preset-btn');
-  await expect(options).toHaveCount(5);
-  for (const option of await options.all()) {
-    const label = await option.locator('.tone-preset-label').boundingBox();
-    const description = await option.locator('.tone-preset-desc').boundingBox();
-    expect(label).not.toBeNull();
-    expect(description).not.toBeNull();
-    expect(description.y).toBeGreaterThanOrEqual(label.y + label.height);
-  }
-  const tones = overlay.getByRole('radiogroup', { name: 'Tone & voice' });
-  const friendly = tones.getByRole('radio', { name: /^Friendly\b/ });
-  await friendly.click();
-  await expect(friendly).toHaveAttribute('aria-checked', 'true');
-  await expect(tones.getByRole('radio', { checked: true })).toHaveCount(1);
-
-  await page.setViewportSize({ width: 390, height: 768 });
-  const bounds = await overlay.locator('#tonePresetOptions').evaluate((element) => ({
-    width: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }));
-  expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.width);
-  await expect(friendly).toHaveAttribute('aria-checked', 'true');
 });
 
 test('settings page opens with React-owned providers and tones, and closes', async ({ page }) => {
@@ -374,14 +267,10 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   );
 
   await overlay.locator('.settings-nav [data-section="personalization"]').click();
-  const toneOptions = overlay.locator('#tonePresetOptions');
-  await expect(toneOptions.locator('.tone-preset-btn')).toHaveCount(5);
-  const friendlyTone = toneOptions.getByRole('radio', { name: /^Friendly\b/ });
-  await friendlyTone.click();
-  await expect(friendlyTone).toHaveAttribute('aria-checked', 'true');
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('socrates-tone')))
-    .toBe('friendly');
+  const tone = overlay.getByRole('button', { name: 'Response tone', exact: true });
+  await tone.click();
+  await page.getByRole('option', { name: /^Friendly\b/ }).click();
+  await expect(tone).toContainText('Friendly');
 
   const instructions = overlay.locator('#settings-custom-instructions');
   await instructions.fill('Use concise examples.');
@@ -393,10 +282,13 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     )
     .toBe('Use concise examples.');
 
-  await overlay.locator('.settings-memory-key-input input').fill('preference');
-  await overlay.locator('.settings-memory-val-input input').fill('prefers TypeScript');
-  await overlay.locator('.settings-memory-add-form button[type="submit"]').click();
-  const memory = overlay.locator('.settings-memory-item');
+  const manage = overlay.getByRole('button', { name: /^Manage memories/ });
+  await manage.click();
+  const manager = page.getByRole('dialog', { name: 'Manage memories' });
+  await manager.getByLabel('Label (optional)').fill('preference');
+  await manager.getByLabel('What should Socrates remember?').fill('prefers TypeScript');
+  await manager.getByRole('button', { name: 'Add memory', exact: true }).click();
+  const memory = manager.getByRole('listitem');
   await expect(memory).toContainText('preference');
   await expect(memory).toContainText('prefers TypeScript');
   await expect.poll(() => memoryRequests.some((request) => request.method === 'POST')).toBe(true);
@@ -414,15 +306,18 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     text: 'preference: prefers TypeScript',
   });
 
-  await overlay.locator('.settings-memory-key-input input').fill('preference');
-  await overlay.locator('.settings-memory-val-input input').fill('prefers Python');
-  await overlay.locator('.settings-memory-add-form button[type="submit"]').click();
+  await manager.getByLabel('Label (optional)').fill('preference');
+  await manager.getByLabel('What should Socrates remember?').fill('prefers Python');
+  await manager.getByRole('button', { name: 'Add memory', exact: true }).click();
   await expect(memory).toContainText('prefers Python');
   await expect.poll(() => memoryRequests.some((request) => request.method === 'PATCH')).toBe(true);
   expect(memoryRequests.find((request) => request.method === 'PATCH')?.body).toEqual({
     text: 'preference: prefers Python',
   });
 
+  await page.keyboard.press('Escape');
+  await expect(manager).toBeHidden();
+  await expect(manage).toBeFocused();
   await overlay.locator('#settingsCloseBtn').click();
   await page.reload();
   await waitForAppShell(page);
@@ -444,10 +339,11 @@ test('settings page opens with React-owned providers and tones, and closes', asy
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const reloadedOverlay = page.locator('#settingsPage');
   await reloadedOverlay.locator('.settings-nav [data-section="personalization"]').click();
-  await expect(reloadedOverlay.locator('.settings-memory-item')).toContainText('prefers Python');
+  await reloadedOverlay.getByRole('button', { name: /^Manage memories/ }).click();
+  await expect(manager.getByRole('listitem')).toContainText('prefers Python');
 
-  await reloadedOverlay.locator('.settings-memory-item .settings-memory-del-btn').click();
-  await expect(reloadedOverlay.locator('.settings-memory-item')).toHaveCount(0);
+  await manager.getByRole('button', { name: 'Delete memory', exact: true }).click();
+  await expect(manager.getByRole('listitem')).toHaveCount(0);
   await expect
     .poll(() => memoryRequests.filter((request) => request.method === 'DELETE').length)
     .toBe(1);
@@ -455,10 +351,10 @@ test('settings page opens with React-owned providers and tones, and closes', asy
     serverMemoryId,
   );
 
-  await reloadedOverlay.locator('.settings-memory-key-input input').fill('clear-target');
-  await reloadedOverlay.locator('.settings-memory-val-input input').fill('remove from all devices');
-  await reloadedOverlay.locator('.settings-memory-add-form button[type="submit"]').click();
-  await expect(reloadedOverlay.locator('.settings-memory-item')).toContainText('clear-target');
+  await manager.getByLabel('Label (optional)').fill('clear-target');
+  await manager.getByLabel('What should Socrates remember?').fill('remove from all devices');
+  await manager.getByRole('button', { name: 'Add memory', exact: true }).click();
+  await expect(manager.getByRole('listitem')).toContainText('clear-target');
   await expect
     .poll(() =>
       page.evaluate(
@@ -469,16 +365,16 @@ test('settings page opens with React-owned providers and tones, and closes', asy
       ),
     )
     .toBe(serverMemoryId);
-  await reloadedOverlay.getByRole('button', { name: 'Clear all', exact: true }).click();
+  await manager.getByRole('button', { name: 'Clear all', exact: true }).click();
   const memoryConfirm = page.getByRole('alertdialog', { name: 'Clear all memories?' });
   await expect(memoryConfirm).toBeVisible();
   await memoryConfirm.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(reloadedOverlay.locator('.settings-memory-item')).toHaveCount(0);
+  await expect(manager.getByRole('listitem')).toHaveCount(0);
   await expect
     .poll(() => memoryRequests.filter((request) => request.method === 'DELETE').length)
     .toBe(2);
 
-  // Close via the React close button.
+  await manager.getByRole('button', { name: 'Close', exact: true }).click();
   await reloadedOverlay.locator('#settingsCloseBtn').click();
   await expect(reloadedOverlay).toBeHidden();
 });
@@ -692,7 +588,7 @@ test('display settings persist text size, content width, grid, and background co
   await grid.press('Space');
   await expect(grid).toBeChecked();
 
-  const colors = overlay.locator('.settings-bg-pickers input[type="color"]');
+  const colors = overlay.locator('.settings-background-swatch');
   await colors.nth(0).evaluate((input) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '#123456');
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -964,10 +860,6 @@ test('settings owns the whole viewport without the chat shell', async ({ page })
   await page.evaluate(() => window.__socratesLegacy.navigation.openSettings());
   const settings = page.locator('#settingsPage');
   await expect(settings).toBeVisible();
-  await expect(settings.locator('.account-page-header')).toHaveAttribute(
-    'data-page-header-variant',
-    'account',
-  );
   await expect(settings.locator('[data-page-title]')).toHaveCount(1);
   /* Route activation runs a short FLIP on the shell; measure the settled
      page, not a frame in the middle of that transition. */
@@ -980,12 +872,12 @@ test('settings owns the whole viewport without the chat shell', async ({ page })
   expect(box.height).toBeGreaterThanOrEqual(899);
   await expect(page.locator('#sidebar')).toBeHidden();
   await expect(page.locator('#topBar')).toBeHidden();
-  const header = settings.locator('.account-page-header');
+  const header = settings.locator('.settings-header');
   await expect(header.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
   const title = await header.getByRole('heading').boundingBox();
   const close = await header.getByRole('button', { name: 'Close settings' }).boundingBox();
   expect(close.x).toBeGreaterThan(title.x);
-  await expect(settings.locator('.settings-shell')).toBeVisible();
+  await expect(settings.getByRole('navigation', { name: 'Settings categories' })).toBeVisible();
 
   /* Keep label/value pairs within a readable column on wide screens. */
   const paneWidth = await settings
@@ -1308,9 +1200,9 @@ test('provider activation failure restores the previous active selection', async
   const overlay = await openModelsPane(page);
   const first = overlay.locator('#providerList .provider-row[data-id="provider-one"]');
   const second = overlay.locator('#providerList .provider-row[data-id="provider-two"]');
-  const firstActive = first.locator('.provider-active-btn [role="radio"]');
-  const secondActive = second.locator('.provider-active-btn [role="radio"]');
-  await expect(firstActive).toHaveAttribute('aria-checked', 'true');
+  const firstActive = first.locator('.provider-active-btn');
+  const secondActive = second.locator('.provider-active-btn');
+  await expect(firstActive).toHaveAttribute('aria-pressed', 'true');
   await page.route(/\/api\/(v2\/)?api-key\/provider-two(?:\?|$)/, async (route) => {
     await route.fulfill({
       status: 500,
@@ -1320,10 +1212,10 @@ test('provider activation failure restores the previous active selection', async
   });
 
   await editProvider(overlay, 'provider-two');
-  await second.locator('.provider-active-btn').click();
+  await secondActive.click();
 
-  await expect(firstActive).toHaveAttribute('aria-checked', 'true');
-  await expect(secondActive).toHaveAttribute('aria-checked', 'false');
+  await expect(firstActive).toHaveAttribute('aria-pressed', 'true');
+  await expect(secondActive).toHaveAttribute('aria-pressed', 'false');
   await expect(
     page.locator('.msg-toast').filter({ hasText: 'Failed to activate provider' }),
   ).toBeVisible();
@@ -1754,10 +1646,12 @@ for (const width of [390, 1280]) {
       'I prefer to work through an example before reading the solution. ' +
       'When I am stuck, show just the next step, not the final answer. ' +
       'a'.repeat(74);
-    await panel.locator('.settings-memory-key-input input').fill(key);
-    await panel.locator('.settings-memory-val-input input').fill(value);
-    await panel.locator('.settings-memory-add-form button[type="submit"]').click();
-    const row = panel.locator('.settings-memory-item').filter({ hasText: key });
+    await panel.getByRole('button', { name: /^Manage memories/ }).click();
+    const manager = page.getByRole('dialog', { name: 'Manage memories' });
+    await manager.getByLabel('Label (optional)').fill(key);
+    await manager.getByLabel('What should Socrates remember?').fill(value);
+    await manager.getByRole('button', { name: 'Add memory', exact: true }).click();
+    const row = manager.getByRole('listitem').filter({ hasText: key });
     const text = row.locator('.settings-memory-val');
     const remove = row.getByRole('button', { name: 'Delete memory' });
     const geometry = await text.evaluate((el) => ({

@@ -44,9 +44,12 @@ test('preference Select supports keyboard selection and Escape closes only the t
   await expect(page.locator('html')).toHaveAttribute('data-mode', modeNext);
   await trigger.click();
   await expect(settings).toBeVisible();
-  await expect(settings.getByRole('radio', {
-    name: modeNext === 'light' ? '浅色' : '深色', exact: true,
-  })).toBeChecked();
+  await expect(
+    settings.getByRole('radio', {
+      name: modeNext === 'light' ? '浅色' : '深色',
+      exact: true,
+    }),
+  ).toBeChecked();
 });
 
 test('provider workbench preserves text editing, selects an editor and persists the active model', async ({
@@ -86,7 +89,8 @@ test('provider workbench preserves text editing, selects an editor and persists 
   await name.focus();
   await page.keyboard.press('ArrowDown');
   await expect(name).toBeFocused();
-  await expect(first.getByRole('radio')).toBeChecked();
+  const firstActivation = first.locator('.provider-active-btn');
+  await expect(firstActivation).toHaveAttribute('aria-pressed', 'true');
 
   /* The list opens each provider's editor without changing the active model. */
   await settings.getByRole('button', { name: 'Back to providers' }).click();
@@ -95,12 +99,11 @@ test('provider workbench preserves text editing, selects an editor and persists 
   await expect(navSecond).toBeHidden();
   await expect(second).toBeVisible();
   await expect(first).toBeHidden();
-  await second.getByRole('radio').focus();
-  await page.keyboard.press('Space');
-  await expect(second.getByRole('radio')).toBeChecked();
-  await expect(second.getByRole('radio')).toBeFocused();
-  /* The hidden editor keeps its radio in the DOM; role lookup ignores it. */
-  await expect(first.locator('[role="radio"]')).not.toBeChecked();
+  const activation = second.getByRole('button', { name: 'Set as active' });
+  await expect(activation).toHaveAttribute('aria-pressed', 'false');
+  await activation.press('Space');
+  await expect(second.getByRole('button', { name: 'Active model' })).toBeFocused();
+  await expect(firstActivation).toHaveAttribute('aria-pressed', 'false');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-last-active-id')))
     .toBe('second');
@@ -162,7 +165,7 @@ test('provider Card fields and choices remain reachable on a narrow phone', asyn
   await expect(vision).toBeVisible();
   await vision.check();
   await expect(vision).toBeChecked();
-  await expect(provider.getByRole('radio')).toHaveCount(0);
+  await expect(provider.locator('.provider-active-btn')).toHaveCount(0);
   await expect(provider.getByRole('textbox', { name: 'Model ID' })).toBeVisible();
   const overflow = await settings
     .locator('.settings-body')

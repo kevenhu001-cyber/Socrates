@@ -9,10 +9,9 @@ import {
   useSettingsNavigationStore,
 } from './settingsNavigation.store';
 import { closeSettings } from './settings.service';
-import { SettingsMobileBack, SettingsNavigation } from './SettingsPageChrome';
-import { AccountPageHeader } from './AccountPageHeader';
+import { SettingsHeader, SettingsNavigation } from './SettingsPageChrome';
 import { SettingsPanes } from './SettingsPanes';
-import { getSettingsNavigation } from './settingsNavigation';
+import { getSettingsNavigation, settingsGroupLabel } from './settingsNavigation';
 import type { SettingsSection } from './settings.types';
 import { useSettingsPreferences } from './useSettingsPreferences';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
@@ -151,13 +150,11 @@ function SettingsPage() {
   };
 
   const mobileIndex = mobile && !mobileDetail;
-  const sectionTitle = getSettingsNavigation(preferences.label, section, '').categories.find(
+  const currentCategory = getSettingsNavigation(preferences.label, section, '').categories.find(
     (category) => category.key === section,
-  )?.name;
+  );
   const settingsTitle = preferences.label('设置', 'Settings');
-  let headerTitle = settingsTitle;
-  if (!mobile) headerTitle = sectionTitle ?? settingsTitle;
-  else if (mobileDetail && sectionTitle) headerTitle = sectionTitle;
+  const headerTitle = mobileIndex ? settingsTitle : (currentCategory?.name ?? settingsTitle);
   const saveError = preferences.saveError ? (
     <output className="settings-save-error">{preferences.saveError}</output>
   ) : null;
@@ -165,22 +162,16 @@ function SettingsPage() {
   return (
     <WebUiTheme>
       <div className="settings-page account-page-content" data-mobile-index={String(!mobileDetail)}>
-        <AccountPageHeader
-          titleId="settingsTitle"
+        <SettingsHeader
           title={headerTitle}
-          backLabel={
-            mobile
-              ? preferences.label('返回', 'Back')
-              : preferences.label('关闭设置', 'Close settings')
-          }
-          backId="settingsCloseBtn"
-          backIcon={mobile ? 'chevronLeft' : 'close'}
-          onBack={closeSettings}
-        >
-          {mobile && mobileDetail ? (
-            <SettingsMobileBack label={preferences.label} onBack={backToIndex} />
-          ) : null}
-        </AccountPageHeader>
+          description={currentCategory?.description}
+          groupLabel={settingsGroupLabel(section, preferences.label)}
+          mobile={mobile}
+          mobileIndex={mobileIndex}
+          label={preferences.label}
+          onClose={closeSettings}
+          onBack={backToIndex}
+        />
         <div className="settings-shell">
           <SettingsNavigation
             categories={navigation.categories}
@@ -201,21 +192,26 @@ function SettingsPage() {
             ref={body}
             aria-label={preferences.label('设置内容', 'Settings content')}
           >
-            <SettingsPanes
-              open={active}
-              section={section}
-              hideAll={navigation.hasNoSearchResults && !providerResults.length}
-              providerRequest={
-                active && section === 'models' && !mobileIndex ? providerRequest : null
-              }
-              language={preferences.language}
-              label={preferences.label}
-              savePreference={preferences.savePreference}
-              reportSaveError={preferences.reportSaveError}
-              onLanguageChange={preferences.changeLanguage}
-            />
-            {/* General owns its retryable sync status. Keep errors visible in other panes. */}
-            {!mobileIndex && section !== 'general' ? saveError : null}
+            <div className="settings-detail-column">
+              {mobile && !mobileIndex && currentCategory ? (
+                <p className="settings-phone-intro">{currentCategory.description}</p>
+              ) : null}
+              <SettingsPanes
+                open={active && !mobileIndex}
+                section={section}
+                hideAll={navigation.hasNoSearchResults && !providerResults.length}
+                providerRequest={
+                  active && section === 'models' && !mobileIndex ? providerRequest : null
+                }
+                language={preferences.language}
+                label={preferences.label}
+                savePreference={preferences.savePreference}
+                reportSaveError={preferences.reportSaveError}
+                onLanguageChange={preferences.changeLanguage}
+              />
+              {/* General owns its retryable sync status. Keep errors visible in other panes. */}
+              {!mobileIndex && section !== 'general' ? saveError : null}
+            </div>
           </section>
         </div>
         {mobileIndex ? saveError : null}

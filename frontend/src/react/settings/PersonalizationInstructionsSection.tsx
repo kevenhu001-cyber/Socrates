@@ -1,27 +1,23 @@
-import { Textarea as ShadcnTextarea } from '../ui/v3/textarea';
-import { Field, FieldGroup, FieldLabel } from '../ui/v3/form';
+import { Textarea } from '../ui/v3/textarea';
+import { Field, FieldLabel } from '../ui/v3/form';
 import { useEffect, useRef } from 'react';
-import { buildCustomInstructionsString } from '../../config/customInstructions.ts';
+import { buildCustomInstructionsString, type CustomInstructions } from '../../config/customInstructions.ts';
 import type { SaveSettingsPreference, SettingsLabel } from './settings.types';
 import { SettingsSection } from './SettingsSection';
 
 export function PersonalizationInstructionsSection({
-  language,
   label,
   value,
-  about,
   onChange,
   savePreference,
   reportSaveError,
-}: {
-  language: 'zh' | 'en';
+}: Readonly<{
   label: SettingsLabel;
-  value: string;
-  about: string;
-  onChange: (value: string) => void;
+  value: CustomInstructions;
+  onChange: (value: CustomInstructions) => void;
   savePreference: SaveSettingsPreference;
   reportSaveError: (message: string) => void;
-}) {
+}>) {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -31,19 +27,18 @@ export function PersonalizationInstructionsSection({
     [],
   );
 
-  const handleChange = (nextValue: string) => {
-    onChange(nextValue);
-    const nextInstructions = { response: nextValue, about, savedAt: new Date().toISOString() };
+  const handleChange = (field: 'response' | 'about', text: string) => {
+    const next = { ...value, [field]: text, savedAt: new Date().toISOString() };
+    onChange(next);
     try {
-      localStorage.setItem('socrates-custom-instructions', JSON.stringify(nextInstructions));
+      localStorage.setItem('socrates-custom-instructions', JSON.stringify(next));
     } catch {
       reportSaveError(label('无法保存在此设备。', 'Could not save on this device.'));
     }
     if (saveTimer.current !== null) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null;
-      const patch = { customInstructions: buildCustomInstructionsString(nextInstructions) };
-      void savePreference(patch);
+      void savePreference({ customInstructions: buildCustomInstructionsString(next) });
     }, 500);
   };
 
@@ -51,31 +46,32 @@ export function PersonalizationInstructionsSection({
     <SettingsSection
       title={label('自定义指令', 'Custom instructions')}
       descriptionId="settings-custom-instructions-description"
-      description={label(
-        '希望助手了解你什么，或者以怎样的风格与格式回答。',
-        'What would you like the assistant to know about you to provide better responses.',
-      )}
+      description={label('这些偏好用于之后的对话，更改会自动保存。', 'Used in future conversations. Changes save automatically.')}
     >
-      <FieldGroup>
+      <div className="settings-instructions-editor">
         <Field>
-          <FieldLabel className="sr-only" htmlFor="settings-custom-instructions">
-            {label('自定义指令', 'Custom instructions')}
-          </FieldLabel>
-          <ShadcnTextarea
+          <FieldLabel htmlFor="settings-custom-instructions">{label('希望怎样回答', 'How to respond')}</FieldLabel>
+          <Textarea
             id="settings-custom-instructions"
             aria-describedby="settings-custom-instructions-description"
-            className="settings-textarea"
-            rows={3}
-            value={value}
-            placeholder={
-              language === 'zh'
-                ? '例如：我是高中物理老师，喜欢结构化、带有举例说明的清晰回答。'
-                : 'e.g. I am a physics student; prefer concise, step-by-step explanations with examples.'
-            }
-            onChange={(event) => handleChange(event.target.value)}
+            rows={4}
+            value={value.response}
+            placeholder={label('例如：先给结论，再用一个例子解释。', 'Example: Give the answer first, then explain with an example.')}
+            onChange={(event) => handleChange('response', event.target.value)}
           />
         </Field>
-      </FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="settings-about-user">{label('希望助手了解什么', 'What to know about you')}</FieldLabel>
+          <Textarea
+            id="settings-about-user"
+            aria-describedby="settings-custom-instructions-description"
+            rows={4}
+            value={value.about}
+            placeholder={label('例如：我刚开始学电路，熟悉基础微积分。', 'Example: I’m new to circuits and comfortable with basic calculus.')}
+            onChange={(event) => handleChange('about', event.target.value)}
+          />
+        </Field>
+      </div>
     </SettingsSection>
   );
 }

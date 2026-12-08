@@ -1,4 +1,3 @@
-import { Icon } from '../icons/Icon';
 import { Input as ShadcnInput } from '../ui/v3/input';
 import { PreferenceSelect } from './PreferenceSelect';
 import { Button } from '../ui/v3/button';
@@ -81,13 +80,13 @@ export function ImageVoiceSettingsSection({
             />
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="sm"
               type="button"
               aria-label={label('同步图片模型', 'Sync image model')}
               title={label('同步图片模型', 'Sync image model')}
               onClick={() => void savePreference({ imageModel })}
             >
-              <Icon name="refresh" size={16} aria-hidden />
+              {label('同步', 'Sync')}
             </Button>
           </div>
         }
@@ -111,17 +110,24 @@ export function SettingsModelActions({
   label,
   saving,
   onSave,
-}: {
+  primary = false,
+}: Readonly<{
   label: SettingsLabel;
   saving: boolean;
   onSave: () => void | Promise<void>;
-}) {
+  primary?: boolean;
+}>) {
   return (
-    <div className="settings-save-bar">
-      <Button type="button" id={SAVE_BTN_ID} disabled={saving} onClick={() => void onSave()}>
-        {saving ? label('正在保存…', 'Saving…') : label('保存服务商', 'Save providers')}
-      </Button>
-    </div>
+    <Button
+      type="button"
+      id={SAVE_BTN_ID}
+      variant={primary ? 'default' : 'outline'}
+      size="sm"
+      loading={saving}
+      onClick={() => void onSave()}
+    >
+      {saving ? label('正在保存…', 'Saving…') : label('保存服务商', 'Save providers')}
+    </Button>
   );
 }
 
@@ -137,8 +143,8 @@ export function ClearProviderSettings({
       className="settings-clear-api-row"
       title={label('重置服务商配置', 'Reset provider configuration')}
       description={label(
-        '移除所有已保存的密钥和自定义端点，此操作不可撤销。',
-        'Remove every saved key and custom endpoint. This cannot be undone.',
+        '删除所有个人连接与保存的 API 密钥。',
+        'Remove every personal connection and saved API key.',
       )}
       control={
         <Button

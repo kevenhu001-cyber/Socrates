@@ -125,30 +125,8 @@ for (const style of ['socrates', 'philosophy']) {
       expect(
         await body.evaluate((node) => parseFloat(getComputedStyle(node).paddingLeft)),
       ).toBeGreaterThan(0);
-      const section = settings.locator('.settings-pane:visible .settings-section').first();
-      await expect(section).toBeVisible();
-      // Personalization retains the full-width, unframed tone section.
-      // General paints its keyline on the single preference panel above.
-      await expect(section).toHaveCSS('border-bottom-width', '0px');
-      const tones = settings.locator('#tonePresetOptions');
-      const firstTone = tones.getByRole('radio').first();
-      await expect(firstTone).toHaveAttribute('data-ui-variant', 'outline');
-      expect(
-        await firstTone.evaluate((node) => getComputedStyle(node, '::before').boxShadow),
-      ).toContain('1px');
-      await expect(tones.getByRole('radio', { checked: true })).not.toHaveCSS(
-        'background-color',
-        'rgba(0, 0, 0, 0)',
-      );
-      await expect(settings.locator('.settings-nav [aria-current="page"]')).not.toHaveCSS(
-        'background-color',
-        'rgba(0, 0, 0, 0)',
-      );
-      const contentWidth = await section.evaluate((node) => {
-        const style = getComputedStyle(node);
-        return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      });
-      expect((await tones.boundingBox()).width).toBeCloseTo(contentWidth, 0);
+      const tone = settings.getByRole('button', { name: 'Response tone', exact: true });
+      await expect(tone).toBeVisible();
       const instructions = settings.locator('#settings-custom-instructions');
       await instructions.fill('A shared theme must preserve editable form state.');
       await expect(instructions).toHaveValue('A shared theme must preserve editable form state.');

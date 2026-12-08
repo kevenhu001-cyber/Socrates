@@ -527,8 +527,7 @@ html:not([data-main-view='settingsPage']) .app-shell .main-page .ui-page-frame.p
 }
 
 .app-shell .scheduled-template-disclosure > summary:focus-visible {
-  outline: 2px solid var(--ui-focus-ring);
-  outline-offset: var(--ui-space-xxs);
+  box-shadow: var(--ui-focus-shadow);
 }
 
 .app-shell .scheduled-recommendations {

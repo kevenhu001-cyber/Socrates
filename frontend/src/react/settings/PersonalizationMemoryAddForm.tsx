@@ -1,46 +1,49 @@
-import { Input as ShadcnInput } from '../ui/v3/input';
+import { Input } from '../ui/v3/input';
 import { Button } from '../ui/v3/button';
-import { useState, type SyntheticEvent } from 'react';
-
+import { Field, FieldLabel } from '../ui/v3/form';
+import { useState, type FormEvent } from 'react';
 import type { SettingsLabel } from './settings.types';
 
 export function PersonalizationMemoryAddForm({
   label,
   onAdd,
-}: {
+}: Readonly<{
   label: SettingsLabel;
   onAdd: (key: string, value: string) => void;
-}) {
+}>) {
   const [key, setKey] = useState('');
   const [value, setValue] = useState('');
-  const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const nextValue = value.trim();
-    if (!nextValue) return;
-    onAdd(key.trim() || 'fact', nextValue);
+    const next = value.trim();
+    if (!next) return;
+    onAdd(key.trim() || 'fact', next);
     setKey('');
     setValue('');
   };
 
   return (
-    <form className="settings-memory-add-form" onSubmit={handleSubmit}>
-      <ShadcnInput
-        type="text"
-        className="settings-memory-key-input"
-        placeholder={label('标签 (如偏好)', 'Key (e.g. preference)')}
-        value={key}
-        onChange={(event) => setKey(event.target.value)}
-      />
-      <ShadcnInput
-        type="text"
-        className="settings-memory-val-input"
-        placeholder={label('记忆内容 (如喜欢用 TypeScript)', 'Value (e.g. prefers TypeScript)')}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-      />
-      <Button variant="outline" type="submit" disabled={!value.trim()}>
-        {label('添加', 'Add')}
-      </Button>
+    <form className="settings-memory-create" onSubmit={handleSubmit}>
+      <Field>
+        <FieldLabel htmlFor="settings-memory-label">{label('标签（可选）', 'Label (optional)')}</FieldLabel>
+        <Input
+          id="settings-memory-label"
+          placeholder={label('例如：学习习惯', 'Example: Study habits')}
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="settings-memory-value">{label('记住什么？', 'What should Socrates remember?')}</FieldLabel>
+        <Input
+          id="settings-memory-value"
+          placeholder={label('例如：我喜欢先读例题，再看定义。', 'Example: I prefer examples before definitions.')}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+      </Field>
+      <Button type="submit" disabled={!value.trim()}>{label('添加记忆', 'Add memory')}</Button>
     </form>
   );
 }

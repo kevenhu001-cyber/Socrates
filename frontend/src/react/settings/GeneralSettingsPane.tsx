@@ -5,6 +5,7 @@ import { ColorModeChoice } from './ColorModeChoice';
 import { SettingsRow } from '../layout/SettingsRow';
 import { SettingsSaveStatus } from './SettingsSaveStatus';
 import { SettingsSection } from './SettingsSection';
+import { useUserInfo } from '../sidebar-chrome/sidebarChrome.store';
 import { settingsPreferenceActions, useSettingsPreferencesStore } from './settings.store';
 import {
   getReplyLanguage,
@@ -14,7 +15,11 @@ import {
 import type { SettingsPaneProps, SaveSettingsPreference, SettingsLanguage } from './settings.types';
 
 export function GeneralSettingsPane({
-  hidden, label, language, onLanguageChange, savePreference,
+  hidden,
+  label,
+  language,
+  onLanguageChange,
+  savePreference,
 }: Readonly<SettingsPaneProps & {
   language: SettingsLanguage;
   onLanguageChange: (language: string) => void;
@@ -23,11 +28,19 @@ export function GeneralSettingsPane({
   const appearance = useSettingsPreferencesStore((state) => state.theme);
   const style = useSettingsPreferencesStore((state) => state.themeStyle);
   const showMath = useSettingsPreferencesStore((state) => state.showMath);
+  const signedIn = useUserInfo().isSignedIn;
   const mathLabel = label('显示数学公式', 'Show math formulas');
   const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(getReplyLanguage);
+
   return (
     <section className="settings-pane settings-general" hidden={hidden}>
-      <SettingsSection title={label('外观', 'Appearance')}>
+      <SettingsSection
+        title={label('界面偏好', 'Interface preferences')}
+        description={signedIn
+          ? label('颜色模式与界面语言会随账号同步。', 'Color mode and interface language follow your account.')
+          : label('访客的偏好保存在当前浏览器。', 'As a guest, your preferences stay in this browser.')}
+        actions={<SettingsSaveStatus label={label} />}
+      >
         <SettingsRow
           label={label('颜色模式', 'Color mode')}
           className="settings-choice settings-color-mode"
@@ -43,6 +56,18 @@ export function GeneralSettingsPane({
           }
         />
         <PreferenceSelect
+          id="settings-language"
+          label={label('界面语言', 'Language')}
+          value={language}
+          options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
+          onValueChange={onLanguageChange}
+        />
+      </SettingsSection>
+      <SettingsSection
+        title={label('此设备上的偏好', 'On this device')}
+        description={label('不影响其他设备上的 Socrates。', 'These changes don’t affect Socrates on other devices.')}
+      >
+        <PreferenceSelect
           id="settings-theme-style"
           label={label('主题风格', 'Theme style')}
           options={[
@@ -51,15 +76,6 @@ export function GeneralSettingsPane({
           ]}
           value={style}
           onValueChange={settingsPreferenceActions.setThemeStyle}
-        />
-      </SettingsSection>
-      <SettingsSection title={label('语言与公式', 'Language & formulas')}>
-        <PreferenceSelect
-          id="settings-language"
-          label={label('界面语言', 'Language')}
-          value={language}
-          options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
-          onValueChange={onLanguageChange}
         />
         <PreferenceSelect
           id="settings-reply-language"
@@ -78,15 +94,18 @@ export function GeneralSettingsPane({
         <SettingsRow
           htmlFor="settings-show-math"
           label={mathLabel}
+          description={label('关闭后显示公式的 LaTeX 原文。', 'Turn this off to read the LaTeX source.')}
           className="settings-choice settings-choice--switch"
-          control={<Switch id="settings-show-math" className="settings-math-switch" aria-label={mathLabel}
-            checked={showMath} onCheckedChange={settingsPreferenceActions.setShowMath} />}
+          control={
+            <Switch
+              id="settings-show-math"
+              aria-label={mathLabel}
+              checked={showMath}
+              onCheckedChange={settingsPreferenceActions.setShowMath}
+            />
+          }
         />
       </SettingsSection>
-      <footer className="settings-sync-note">
-        <p>{label('登录后，颜色模式和界面语言可同步到账号。此页的其他偏好仅保存在此设备。', 'When signed in, color mode and interface language sync to your account. The other preferences on this page stay on this device.')}</p>
-        <SettingsSaveStatus label={label} />
-      </footer>
     </section>
   );
 }

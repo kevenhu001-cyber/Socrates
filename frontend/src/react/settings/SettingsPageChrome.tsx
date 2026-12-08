@@ -59,31 +59,56 @@ function SettingsIdentity({
           fallback={<Icon name="user" size={22} />}
         />
       }
-      title={label('账户', 'Account')}
-      value={identity}
+      title={identity}
+      description={label('账户与个人资料', 'Account and profile')}
       trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
     />
   );
 }
 
-export function SettingsMobileBack({
+export function SettingsHeader({
+  title,
+  description,
+  groupLabel,
+  mobile,
+  mobileIndex,
   label,
+  onClose,
   onBack,
 }: Readonly<{
+  title: string;
+  description?: string;
+  groupLabel: string;
+  mobile: boolean;
+  mobileIndex: boolean;
   label: SettingsLabel;
+  onClose: () => void;
   onBack: () => void;
 }>) {
+  const child = mobile && !mobileIndex;
   return (
-    <Button
-      id="settingsMobileBack"
-      type="button"
-      variant="ghost"
-      className="settings-mobile-back"
-      onClick={onBack}
-      aria-label={label('所有设置', 'All settings')}
-    >
-      <Icon name="chevronLeft" size={20} />
-    </Button>
+    <header className="settings-header">
+      <div className="settings-header-inner settings-detail-column">
+        <Button
+          id={child ? 'settingsMobileBack' : 'settingsCloseBtn'}
+          variant="ghost"
+          size="icon-lg"
+          className="settings-header-button"
+          aria-label={
+            child ? label('所有设置', 'All settings')
+              : mobile ? label('返回', 'Back') : label('关闭设置', 'Close settings')
+          }
+          onClick={child ? onBack : onClose}
+        >
+          <Icon name={mobile ? 'chevronLeft' : 'close'} size={20} />
+        </Button>
+        <div className="settings-heading">
+          {!mobile ? <p className="settings-heading-group">{groupLabel}</p> : null}
+          <h1 id="settingsTitle" data-page-title="" tabIndex={-1}>{title}</h1>
+          {!mobile && description ? <p className="settings-heading-description">{description}</p> : null}
+        </div>
+      </div>
+    </header>
   );
 }
 
@@ -145,7 +170,7 @@ export function SettingsNavigation({
     }
     items[next]?.focus();
     // Arrowing through search hits previews the label, never opens an editor.
-    if (!providerResults.length) items[next]?.click();
+    if (!searching) items[next]?.click();
   };
 
   const renderCategory = ({ key, name, description }: SettingsCategory) => {
@@ -164,7 +189,7 @@ export function SettingsNavigation({
           </span>
         }
         title={<span className="settings-category-name">{highlightMatch(name, query)}</span>}
-        description={query.trim() ? description : undefined}
+        description={mobile || query.trim() ? description : undefined}
         trailing={<Icon name="chevronRight" className="settings-category-chevron" size={16} />}
       />
     );
@@ -172,12 +197,13 @@ export function SettingsNavigation({
 
   const searching = Boolean(query.trim());
   const resultCount = categories.length + providerResults.length;
-  const showOverview = mobile && !query.trim();
-  const groups = SETTINGS_GROUPS.map(({ sections }) =>
-    sections.flatMap((key) =>
-      categories.filter((category) => category.key === key && (!showOverview || key !== 'account')),
+  const showOverview = mobile && !searching;
+  const groups = SETTINGS_GROUPS.map(({ key, sections }) => ({
+    key,
+    rows: sections.flatMap((section) =>
+      categories.filter((category) => category.key === section && (!showOverview || section !== 'account')),
     ),
-  );
+  }));
   const search = (
     <div className="settings-search">
       <PageSearchField
@@ -237,15 +263,15 @@ export function SettingsNavigation({
               ))}
             </div>
           ) : null}
-          {groups.map((group, index) =>
-            group.length ? (
-              <div className="settings-index-section" key={SETTINGS_GROUPS[index].key}>
+          {groups.map(({ key, rows }) =>
+            rows.length ? (
+              <div className="settings-index-section" key={key}>
                 {!query.trim() ? (
                   <p className="settings-index-group-label">
-                    {settingsGroupLabel(SETTINGS_GROUPS[index].sections[0], label)}
+                    {settingsGroupLabel(rows[0].key, label)}
                   </p>
                 ) : null}
-                <div className="settings-index-group">{group.map(renderCategory)}</div>
+                <div className="settings-index-group">{rows.map(renderCategory)}</div>
               </div>
             ) : null,
           )}

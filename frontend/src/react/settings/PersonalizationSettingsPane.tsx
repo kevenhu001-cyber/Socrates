@@ -11,11 +11,11 @@ import { getAllMemories } from '../../storage/memoryStore.ts';
 import type { SettingsLabel, SettingsMemory, SaveSettingsPreference } from './settings.types';
 import { PersonalizationInstructionsSection } from './PersonalizationInstructionsSection';
 import { PersonalizationMemorySection } from './PersonalizationMemorySection';
-import { PersonalizationToneSection } from './PersonalizationToneSection';
+import { PersonalizationToneSelect } from './PersonalizationToneSection';
+import { SettingsSection } from './SettingsSection';
 
 interface PersonalizationSettingsPaneProps {
   hidden: boolean;
-  language: 'zh' | 'en';
   label: SettingsLabel;
   savePreference: SaveSettingsPreference;
   reportSaveError: (message: string) => void;
@@ -71,7 +71,6 @@ function readMemories(): SettingsMemory[] {
 
 export function PersonalizationSettingsPane({
   hidden,
-  language,
   label,
   savePreference,
   reportSaveError,
@@ -88,22 +87,18 @@ export function PersonalizationSettingsPane({
 
   return (
     <section className="settings-pane" hidden={hidden}>
-      <PersonalizationToneSection
-        language={language}
-        label={label}
-        selectedTone={selectedTone}
-        onSelect={selectTone}
-      />
+      <SettingsSection title={label('回答方式', 'Responses')}>
+        <PersonalizationToneSelect label={label} selectedTone={selectedTone} onSelect={selectTone} />
+      </SettingsSection>
       <PersonalizationInstructionsSection
-        language={language}
         label={label}
-        value={customInstructions.response}
-        about={customInstructions.about}
-        onChange={(response) => setCustomInstructions((current) => ({ ...current, response }))}
+        value={customInstructions}
+        onChange={setCustomInstructions}
         savePreference={savePreference}
         reportSaveError={reportSaveError}
       />
       <PersonalizationMemorySection
+        hidden={hidden}
         label={label}
         memories={memories}
         onChange={setMemories}

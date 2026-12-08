@@ -349,7 +349,7 @@ test('account row exposes profile and settings through its menu', async ({ page 
   const overlay = page.locator('#settingsPage');
   await expect(overlay).toBeVisible();
   await overlay.locator('.settings-nav button').last().click();
-  await expect(overlay.locator('.settings-account-card')).toBeVisible();
+  await expect(overlay.getByRole('textbox', { name: 'Display name' })).toBeVisible();
 });
 
 test('collapsed sidebar rail keeps only the avatar of the account row', async ({ page }) => {
