@@ -1,6 +1,6 @@
 import { shellHost } from '../../ui/shellHosts.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, RefObject } from 'react';
+import type { CSSProperties, RefObject, TransitionEvent } from 'react';
 
 import {
   saveChatPreferences,
@@ -30,6 +30,7 @@ import {
   PreferencePanel,
 } from './ChatConfigurationPanels';
 import type { ChatConfigurationAnchor, ChatConfigurationSnapshot } from './types';
+import type { ProviderConfig } from '../../config/providerConfig.types';
 import { hasMobileComposerFocus } from '../../composer/keyboardGeometry.ts';
 import { restingRect } from '../lib/restingRect';
 import { prefersMinimalSurfaceMotion } from '../../ui/motion/index';
@@ -321,6 +322,165 @@ export function ChatConfiguration() {
   );
 }
 
+/** The read-only state every popover view renders from. */
+interface PopoverModel {
+  providers: ReadonlyArray<ProviderConfig>;
+  activeId: string;
+  activeProvider: ProviderConfig | null;
+  /** The active model's effort, stated on its row like LobeHub's secondary text. */
+  activeMeta: string | undefined;
+  supportsEffort: boolean;
+  supportsInstant: boolean;
+  effort: ReasoningEffort;
+  speed: ResponseSpeed;
+}
+
+interface PopoverActions {
+  onPickModel: (id: string) => void;
+  onManage: () => void;
+  onView: (view: PopoverView) => void;
+  onBack: () => void;
+  onEffortChange: (effort: ReasoningEffort) => void;
+  onSpeedChange: (speed: ResponseSpeed) => void;
+}
+
+/* The main view: the model list plus the two preference entry points. The
+ * compact quick-picker shows the list alone. */
+function MainSurface({
+  model,
+  actions,
+  quickEntry,
+  quickModels,
+}: Readonly<{
+  model: PopoverModel;
+  actions: PopoverActions;
+  quickEntry: boolean;
+  quickModels: boolean;
+}>) {
+  return (
+    <>
+      <div className="chat-config-content">
+        {quickModels ? (
+          <QuickModelHeader
+            onBack={quickEntry ? () => actions.onView('effort') : undefined}
+            onManage={actions.onManage}
+          />
+        ) : null}
+        <ModelPickerPanel
+          providers={model.providers}
+          activeId={model.activeId}
+          activeMeta={model.activeMeta}
+          onPickModel={actions.onPickModel}
+          compact={quickModels}
+        />
+        {quickModels ? null : (
+          <>
+            <p className="chat-config-section-label">
+              {i18n('chatconfig.responseSettings', 'Response settings')}
+            </p>
+            <PreferenceLinks
+              effort={model.effort}
+              speed={model.speed}
+              supportsEffort={model.supportsEffort}
+              onEffort={() => actions.onView('effort')}
+              onSpeed={() => actions.onView('speed')}
+              onInfo={model.activeProvider ? () => actions.onView('info') : undefined}
+            />
+          </>
+        )}
+      </div>
+      {quickModels ? null : <ManageModelsButton onClick={actions.onManage} />}
+    </>
+  );
+}
+
+/* One surface per view. `info` only exists while a provider is active, so an
+ * unreachable info view renders nothing rather than an empty frame. */
+function PopoverSurface({
+  view,
+  model,
+  actions,
+  quickEntry,
+  quickModels,
+  quickEffort,
+}: Readonly<{
+  view: PopoverView;
+  model: PopoverModel;
+  actions: PopoverActions;
+  quickEntry: boolean;
+  quickModels: boolean;
+  quickEffort: boolean;
+}>) {
+  if (view === 'main') {
+    return (
+      <MainSurface
+        model={model}
+        actions={actions}
+        quickEntry={quickEntry}
+        quickModels={quickModels}
+      />
+    );
+  }
+  if (view === 'info') {
+    const { activeProvider } = model;
+    return activeProvider ? (
+      <ModelInfoPanel provider={activeProvider} onBack={actions.onBack} />
+    ) : null;
+  }
+  return (
+    <PreferencePanel
+      view={view}
+      effort={model.effort}
+      speed={model.speed}
+      supportsInstant={model.supportsInstant}
+      quickEffort={quickEffort}
+      onBack={actions.onBack}
+      onEffortChange={actions.onEffortChange}
+      onSpeedChange={actions.onSpeedChange}
+    />
+  );
+}
+
+interface PopoverLayout {
+  quickEntry: boolean;
+  quickEffort: boolean;
+  compactPresentation: boolean;
+  quickModels: boolean;
+}
+
+/* Which surface the popover paints first, and whether it opens compact. */
+function popoverLayout(snapshot: ChatConfigurationSnapshot, view: PopoverView): PopoverLayout {
+  const quickEntry = isQuickEffortEntry(snapshot);
+  const quickEffort = quickEntry && view === 'effort';
+  const compactPresentation = quickEntry || snapshot.compactModels === true;
+  return {
+    quickEntry,
+    quickEffort,
+    compactPresentation,
+    quickModels: compactPresentation && view === 'main',
+  };
+}
+
+/* A closing quick-effort popover keeps its frame until the opacity transition
+ * ends; minimal-motion users get an immediate unmount. */
+function canExitAnimated(quickEffort: boolean, closing: boolean): boolean {
+  if (!closing) return true;
+  return quickEffort && !prefersMinimalSurfaceMotion();
+}
+
+function isExitTransitionEnd(closing: boolean, event: TransitionEvent<HTMLDialogElement>): boolean {
+  if (!closing || event.target !== event.currentTarget) return false;
+  return event.propertyName === 'opacity';
+}
+
+/* Returning to the model list restores focus to the preference row the user
+ * came from, never to one they never opened. */
+function preferenceReturnTarget(view: PopoverView, quickEffort: boolean): PreferenceView | null {
+  if (quickEffort) return null;
+  if (view === 'effort' || view === 'speed') return view;
+  return null;
+}
+
 function ConfigurationPopover({
   snapshot,
   closing,
@@ -332,14 +492,14 @@ function ConfigurationPopover({
 }>) {
   const popRef = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<PopoverView>(snapshot.initialView);
-  const quickEntry = isQuickEffortEntry(snapshot);
-  const quickEffort = quickEntry && view === 'effort';
-  const compactPresentation = quickEntry || snapshot.compactModels === true;
-  const quickModels = compactPresentation && view === 'main';
+  const { quickEntry, quickEffort, compactPresentation, quickModels } = popoverLayout(
+    snapshot,
+    view,
+  );
   const returnPreference = useRef<PreferenceView | null>(null);
   const position = usePopoverPosition(snapshot, view, compactPresentation, closing);
   const backToModels = useCallback(() => {
-    if ((view === 'effort' || view === 'speed') && !quickEffort) returnPreference.current = view;
+    returnPreference.current = preferenceReturnTarget(view, quickEffort);
     setView('main');
   }, [view, quickEffort]);
   usePopoverFocus(popRef, position !== null, view, closing, returnPreference);
@@ -348,10 +508,12 @@ function ConfigurationPopover({
   const providers = useProviderConfigStore((state) => state.providers).filter(isProviderSelectable);
   const activeId = useProviderConfigStore((state) => state.activeId) ?? '';
   const activeProvider = providers.find((provider) => provider.id === activeId) ?? null;
-  const activeCapabilities = providers.find((provider) => provider.id === activeId)?.capabilities;
+  const activeCapabilities = activeProvider?.capabilities;
   const storedEffort = useStoredReasoningEffort();
   const effort = resolveEffectiveEffort(storedEffort, activeCapabilities);
   const speed = useStoredResponseSpeed();
+  const supportsEffort = activeCapabilities?.supportsEffort !== false;
+  const supportsInstant = activeCapabilities?.supportsInstant !== false;
 
   const commitPreferences = (nextEffort: ReasoningEffort, nextSpeed: ResponseSpeed) => {
     saveChatPreferences(nextEffort, nextSpeed);
@@ -370,7 +532,26 @@ function ConfigurationPopover({
   };
 
   if (!position) return null;
-  if (closing && (!quickEffort || prefersMinimalSurfaceMotion())) return null;
+  if (!canExitAnimated(quickEffort, closing)) return null;
+
+  const model: PopoverModel = {
+    providers,
+    activeId,
+    activeProvider,
+    activeMeta: supportsEffort ? effortLabel(effort) : undefined,
+    supportsEffort,
+    supportsInstant,
+    effort,
+    speed,
+  };
+  const actions: PopoverActions = {
+    onPickModel: pickModel,
+    onManage: openModelSettings,
+    onView: setView,
+    onBack: backToModels,
+    onEffortChange: (value) => commitPreferences(value, speed),
+    onSpeedChange: (value) => commitPreferences(storedEffort, value),
+  };
 
   return (
     <dialog
@@ -383,67 +564,19 @@ function ConfigurationPopover({
       aria-hidden={closing || undefined}
       inert={closing}
       onTransitionEnd={(event) => {
-        if (closing && event.target === event.currentTarget && event.propertyName === 'opacity') {
-          onExit();
-        }
+        if (isExitTransitionEnd(closing, event)) onExit();
       }}
       aria-label={i18n('chatconfig.title', 'Chat settings')}
       style={position}
     >
-      {view === 'main' ? (
-        <>
-          <div className="chat-config-content">
-            {quickModels ? (
-              <QuickModelHeader
-                onBack={quickEntry ? () => setView('effort') : undefined}
-                onManage={openModelSettings}
-              />
-            ) : null}
-            <ModelPickerPanel
-              providers={providers}
-              activeId={activeId}
-              activeMeta={
-                activeCapabilities?.supportsEffort !== false
-                  ? effortLabel(resolveEffectiveEffort(storedEffort, activeCapabilities))
-                  : undefined
-              }
-              onPickModel={pickModel}
-              compact={quickModels}
-            />
-            {quickModels ? null : (
-              <>
-                <p className="chat-config-section-label">
-                  {i18n('chatconfig.responseSettings', 'Response settings')}
-                </p>
-                <PreferenceLinks
-                  effort={effort}
-                  speed={speed}
-                  supportsEffort={activeCapabilities?.supportsEffort !== false}
-                  onEffort={() => setView('effort')}
-                  onSpeed={() => setView('speed')}
-                  onInfo={activeProvider ? () => setView('info') : undefined}
-                />
-              </>
-            )}
-          </div>
-          {quickModels ? null : <ManageModelsButton onClick={openModelSettings} />}
-        </>
-      ) : view === 'info' ? (
-        activeProvider ? (
-          <ModelInfoPanel provider={activeProvider} onBack={backToModels} />
-        ) : null
-      ) : (
-        <PreferencePanel
-          view={view}
-          effort={effort}
-          speed={speed}
-          supportsInstant={activeCapabilities?.supportsInstant !== false}
-          quickEffort={quickEffort}
-          onBack={backToModels}
-          onEffortChange={(value) => commitPreferences(value, speed)}
-          onSpeedChange={(value) => commitPreferences(storedEffort, value)}
-        />
-      )}
+      <PopoverSurface
+        view={view}
+        model={model}
+        actions={actions}
+        quickEntry={quickEntry}
+        quickModels={quickModels}
+        quickEffort={quickEffort}
+      />
     </dialog>
   );
 }

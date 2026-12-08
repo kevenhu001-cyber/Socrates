@@ -85,6 +85,9 @@ test('React model selection updates the composer label', async ({ page }) => {
   await expect(page.locator('#effortTrigger')).toContainText('First model');
   await switcher.click();
   const pop = page.locator('.chat-config-pop');
+  /* The panel scopes the list to one provider, like LobeHub's; the second
+     model sits behind its provider's rail tab. */
+  await pop.getByRole('button', { name: 'OpenRouter' }).click();
   await pop.getByRole('option', { name: /Second model/ }).click();
   await expect(pop).toHaveCount(0);
   await expect(page.locator('#effortTrigger')).toContainText('Second model');
@@ -169,7 +172,7 @@ test('phone model menu stays above the composer after a viewport resize', async 
         return (
           b.y >= 0 &&
           Math.abs(b.x - expectedLeft) <= 1 &&
-          b.width <= 248 &&
+          b.width <= 256 &&
           b.height <= height * 0.68 + 1 &&
           Math.abs(a.y - b.y - b.height - 8) <= 2
         );
@@ -188,30 +191,34 @@ test('model menu preserves canonical chevrons, model IDs and selected keyboard f
   const active = pop.locator('[role="option"][aria-selected="true"]');
   await expect(active).toBeFocused();
   await expect(active.locator('img')).toHaveAttribute('src', /deepseek(?:-dark)?\.svg$/);
-  await expect(pop.getByRole('option', { name: 'Second model' }).locator('img')).toHaveAttribute(
-    'src',
-    /claude(?:-dark)?\.svg$/,
-  );
   const geometry = await pop.evaluate((menu) => {
     const selected = menu.querySelector('[role="option"][aria-selected="true"]');
     const divider = menu.querySelector('.chat-config-divider');
     const glyph = menu.querySelector('.chat-config-action-row .ui-group-row-chevron');
+    const list = menu.querySelector('.chat-config-model-list');
     return {
       radius: getComputedStyle(menu).borderTopLeftRadius,
       divider: divider?.getBoundingClientRect().height,
       selectedWidth: selected?.getBoundingClientRect().width,
+      listWidth: list?.getBoundingClientRect().width,
       menuWidth: menu.getBoundingClientRect().width,
       officialChevron: glyph?.getAttribute('data-icon-source'),
     };
   });
   expect(geometry.radius).toBe('16px');
   expect(geometry.divider).toBeUndefined();
-  expect(geometry.menuWidth).toBe(304);
-  expect(geometry.selectedWidth).toBeGreaterThanOrEqual((geometry.menuWidth ?? 0) - 24);
+  expect(geometry.menuWidth).toBe(396);
+  expect(geometry.selectedWidth).toBeGreaterThanOrEqual((geometry.listWidth ?? 0) - 24);
   expect(geometry.officialChevron).toBe('openai-apps-sdk');
-  await expect(pop.getByRole('heading', { name: '模型', exact: true })).toBeVisible();
+  await expect(pop.getByRole('heading', { name: '模型', exact: true })).toBeAttached();
   await page.screenshot({ path: 'test-results/model-picker-desktop.png', animations: 'disabled' });
   await expect(active).toHaveAccessibleDescription('deepseek-v4');
+  /* The second provider's models appear when its rail tab is picked. */
+  await pop.getByRole('button', { name: 'OpenRouter' }).click();
+  await expect(pop.getByRole('option', { name: 'Second model' }).locator('img')).toHaveAttribute(
+    'src',
+    /claude(?:-dark)?\.svg$/,
+  );
   await expect(pop.getByRole('option', { name: 'Second model' })).toHaveAccessibleDescription(
     'claude-sonnet',
   );
@@ -276,8 +283,8 @@ test('manage models opens settings and provider drafts survive list navigation',
   await trigger.click();
   await page.getByRole('button', { name: '管理模型' }).click();
   const settings = page.locator('#settingsPage');
-  await expect(settings.getByRole('heading', { name: '模型与语音' })).toBeVisible();
-  await expect(settings.locator('.settings-model-summary')).toContainText('First model');
+  await expect(settings.locator('.account-page-header h1')).toHaveText('模型与语音');
+  await expect(settings.locator('.settings-model-hero')).toContainText('First model');
   await expect(settings.locator('.provider-workbench-detail')).toBeHidden();
   await page.screenshot({
     path: 'test-results/settings-models-desktop.png',

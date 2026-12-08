@@ -453,15 +453,18 @@ body .composer-tools-menu {
   white-space: nowrap;
 }
 
+/* Capability chip, LobeHub's ModelInfoTags geometry: a 20px tag with a
+   tight radius, not a pill. */
 .chat-config-model-tag {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: var(--ui-space-xxs);
   max-width: 72px;
-  padding: 1px var(--ui-space-xs);
+  min-block-size: var(--ui-control-badge);
+  padding: var(--ui-space-xxs) var(--ui-space-xs);
   overflow: hidden;
-  border-radius: var(--ui-radius-pill);
+  border-radius: var(--ui-radius-xs);
   background: var(--ui-bg-control);
   color: var(--ui-text-tertiary);
   font-size: var(--ui-font-size-micro);
@@ -543,13 +546,6 @@ body .composer-tools-menu {
   border-radius: 0;
   background: transparent;
   color: var(--ui-text-primary);
-}
-
-.chat-config-pop .chat-config-model-row .ui-group-row-leading {
-  inline-size: calc(var(--ui-control-desktop) - var(--ui-space-sm));
-  block-size: calc(var(--ui-control-desktop) - var(--ui-space-sm));
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
 }
 
 .chat-config-selection-mark {

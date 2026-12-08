@@ -188,6 +188,10 @@ export function ModelPickerPanel({
     const selected = activeId === provider.id;
     // Show the configured model identifier only when it adds information.
     const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
+    /* The row's accessible name is the display name; the model id rides in an
+       sr-only description so screen readers read both without folding the id
+       into the name. */
+    const descriptionId = modelId ? `chat-config-model-desc-${provider.id}` : undefined;
     const secondary = selected && activeMeta ? activeMeta : '';
     // The current model already states its effort on the metadata line; the
     // chip would repeat it beside the value.
@@ -200,7 +204,8 @@ export function ModelPickerPanel({
         ref={selected ? activeRow : undefined}
         role="option"
         aria-selected={selected}
-        aria-label={modelId ? `${name} (${modelId})` : name}
+        aria-label={name}
+        aria-describedby={descriptionId}
         tabIndex={provider.id === tabStop ? 0 : -1}
         data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
         onFocus={() => setFocusedId(provider.id)}
@@ -221,6 +226,11 @@ export function ModelPickerPanel({
           <span className="chat-config-model-line">
             <span className="chat-config-model-name">{name}</span>
             {modelId ? <span className="chat-config-model-id">{modelId}</span> : null}
+            {descriptionId ? (
+              <span className="chat-config-sr-only" id={descriptionId}>
+                {modelId}
+              </span>
+            ) : null}
           </span>
         }
         description={
