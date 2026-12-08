@@ -58,7 +58,7 @@ function searchSources(result: unknown) {
     item !== null && typeof item === 'object' && typeof item.url === 'string'
     && (item.title === undefined || typeof item.title === 'string'))
     .slice(0, 10).map(({ title, url }) => ({ title, url })))
-    .filter((source) => source.url && source.favicon);
+    .filter((source) => source.url);
 }
 
 function SiteMark({ source }: { source: SourceCardView }) {
@@ -85,6 +85,7 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
     : stopped ? t({ en: 'Stopped', zh: '已停止' })
       : running ? t({ en: 'Running', zh: '运行中' })
         : result === undefined ? t({ en: 'No output', zh: '无输出' }) : '';
+  const hasArguments = Boolean(argsText && argsText !== '{}');
   const output = open && result !== undefined
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
@@ -103,14 +104,24 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
     {open && <div className={styles.activityBody}>
       {sources.length > 0 && <ul className={styles.sources}>
         {sources.map((source) => <li key={source.key}><a href={source.url!} target="_blank" rel="noopener noreferrer">
-          <SiteMark source={source} /><span>{source.title}</span>
+          <SiteMark source={source} />
+          <span className={styles.sourceCopy}>
+            <span>{source.title}</span>
+            {source.host && source.host !== source.title && <small>{source.host}</small>}
+          </span>
         </a></li>)}
       </ul>}
-      {argsText && argsText !== '{}' && <Code block>{argsText}</Code>}
-      {output && (sources.length ? <details className={styles.rawOutput}>
-        <summary>{t({ en: 'Raw result', zh: '原始结果' })}</summary><Code block>{output}</Code>
-      </details> : <Code block>{output}</Code>)}
-      {!output && (!argsText || argsText === '{}') && !sources.length && <Text size="sm" c="dimmed">
+      {sources.length > 0 && (hasArguments || output) ? (
+        <details className={styles.rawOutput}>
+          <summary>{t({ en: 'Technical details', zh: '技术详情' })}</summary>
+          {hasArguments && <Code block>{argsText}</Code>}
+          {output && <Code block>{output}</Code>}
+        </details>
+      ) : <>
+        {hasArguments && <Code block>{argsText}</Code>}
+        {output && <Code block>{output}</Code>}
+      </>}
+      {!output && !hasArguments && !sources.length && <Text size="sm" c="dimmed">
         {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
       </Text>}
     </div>}
