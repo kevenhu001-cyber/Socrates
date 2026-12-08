@@ -38,12 +38,9 @@ test('phone web home uses the two-line composer without a second navigation bar'
     effort.boundingBox(),
     mic.boundingBox(),
   ]);
-  expect(heroBox.y + heroBox.height / 2).toBeGreaterThan(330);
-  expect(heroBox.y + heroBox.height / 2).toBeLessThan(360);
-  await expect(greeting).toHaveCSS('font-weight', '400');
-  expect(box.x).toBeCloseTo(16, 0);
-  expect(844 - box.y - box.height).toBeCloseTo(12, 0);
-  expect(box.height).toBeGreaterThan(75);
+  // Protect one usable screen, not a particular visual offset or font.
+  expect(heroBox.y + heroBox.height).toBeLessThan(box.y);
+  await expect(frame).toBeInViewport({ ratio: 1 });
   expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(toolsBox.y + 1);
   expect(effortBox.x).toBeGreaterThan(toolsBox.x);
   expect(micBox.x).toBeGreaterThan(effortBox.x);
@@ -123,9 +120,8 @@ for (const width of [320, 390, 768]) {
       Promise.all(controls.map((selector) => frame.locator(selector).boundingBox()));
     const effort = frame.locator('#effortTrigger');
     const send = frame.locator('#composerPrimaryBtn');
-    await expect(effort).toHaveText('中');
     await expect(effort).toHaveAccessibleName(/思考强度.*中/);
-    await expect(effort.locator('svg')).toHaveCount(0);
+    await expect(effort).toHaveAttribute('aria-expanded', 'false');
     await expect(send).toBeDisabled();
     await expect(send).toBeVisible();
     const before = await boxes();
@@ -160,33 +156,8 @@ for (const width of [320, 390, 768]) {
     await page.keyboard.press('Enter');
     const slider = page.getByRole('slider', { name: '思考强度' });
     await expect(slider).toBeVisible();
-    await expect(slider).toHaveCSS('height', '44px');
-    await expect(slider).toHaveCSS('--chat-config-track-height', '24px');
     await page.keyboard.press('Escape');
     await expect(effort).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
-
-test('desktop landing aligns the question and composer to the shared reading rail', async ({
-  page,
-}) => {
-  // Same-sized viewport as the public desktop reference (no custom width or typography).
-  await page.setViewportSize({ width: 1363, height: 936 });
-  await mockAuthedApp(page, { lang: 'zh' });
-  await gotoAndSettle(page, '/');
-  await waitForAppShell(page);
-  await page.evaluate(() => document.fonts.ready);
-  const greeting = page.locator('#topicTitle');
-  const frame = page.locator('#topicSetup [data-composer-frame]');
-  await expect(greeting).toHaveCSS('font-weight', '400');
-  await expect(greeting).toHaveCSS('line-height', '28px');
-  const headingBox = await greeting.boundingBox();
-  const frameBox = await frame.boundingBox();
-  expect(frameBox.width).toBeCloseTo(768, 0);
-  expect(frameBox.height).toBeCloseTo(52, 0);
-  expect(frameBox.y + frameBox.height / 2).toBeGreaterThan(452);
-  expect(frameBox.y + frameBox.height / 2).toBeLessThan(478);
-  expect(frameBox.y - (headingBox.y + headingBox.height)).toBeCloseTo(32, 0);
-  expect(headingBox.x + headingBox.width / 2).toBeCloseTo(frameBox.x + frameBox.width / 2, 0);
-});

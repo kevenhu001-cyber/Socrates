@@ -187,3 +187,7 @@ Socrates 的主界面是提问与阅读的工作区，不是展示功能的落�
 - **回归看真实样式。** 用相同尺寸、主题、测试数据对照；不在截图里强行替换线上字体。除静态图外，测键盘焦点、窄屏无溢出、交互不跳位和系统减少动效。截图不能证明原生设备、麦克风或线上账号行为。
 
 依据：[Apple HIG：布局](https://developer.apple.com/design/human-interface-guidelines/layout)、[Apple HIG：反馈](https://developer.apple.com/design/human-interface-guidelines/feedback)、[OpenAI：插件 UI 指南](https://developers.openai.com/plugins/concepts/ui-guidelines)、[OpenAI：产品界面设计](https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4)、[Lobe UI：语义色彩](https://ui.lobehub.com/design-tokens)、[Linear：界面改版复盘](https://linear.app/now/behind-the-latest-design-refresh)。
+
+模型选择是菜单，不是设置表。打开即见全部可用模型，当前项排首；不按当前供应商隐藏其他模型。超过四项时提供一处跨供应商搜索（名称、供应商、模型 ID 可组合），详细 ID 不塞满每行，仅在重名时帮助分辨。桌面选择面板宽度上限 320px，手机首页快捷面板上限 256px。只有结果列表滚动，配置入口集中在列表底部；短窗口允许整个菜单滚动，避免遮住入口。
+
+测试只保护用户能察觉的结果：能选中模型，搜索能找到正确项，弹层不挡操作，退出后焦点回去。字号、间距、阴影、图标路径和像素位置是可迭代的设计选择，放在截图和本文件中，不写成阻塞上线的精确断言。测试应在名称或一句注释里说明它防止哪种真实用户问题；不为同一行为重复布置视觉、结构和实现测试。

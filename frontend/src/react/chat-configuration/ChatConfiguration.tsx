@@ -22,7 +22,6 @@ import { openSettings } from '../settings/settings.service.ts';
 import { closeChatConfiguration, useChatConfigurationSnapshot } from './chatConfiguration.store';
 import {
   QuickModelHeader,
-  ManageModelsButton,
   ModelInfoPanel,
   ModelPickerPanel,
   PreferenceLinks,
@@ -43,7 +42,7 @@ const POPOVER_GAP = 8;
 const POPOVER_EDGE_PHONE = 12;
 
 function popoverWidth(compact: boolean, viewportWidth: number, edge: number): number {
-  const widest = compact ? 256 : 396;
+  const widest = compact ? 256 : 320;
   return Math.max(0, Math.min(widest, viewportWidth - 2 * edge));
 }
 
@@ -51,9 +50,7 @@ function popoverWidth(compact: boolean, viewportWidth: number, edge: number): nu
  * scroll height must not be mistaken for the menu's actual needed space. */
 function preferredSpace(view: PopoverView, compact: boolean): number {
   if (view !== 'main') return compact ? 108 : 160;
-  /* The model list is the body of this panel: it should claim the space a
-     desktop viewport can spare instead of opening as a short menu. */
-  return compact ? 230 : 390;
+  return compact ? 230 : 320;
 }
 
 /* Keep the same trigger edge as the panel changes. Fixed coordinates are
@@ -329,10 +326,12 @@ interface PopoverModel {
   supportsInstant: boolean;
   effort: ReasoningEffort;
   speed: ResponseSpeed;
+  query: string;
 }
 
 interface PopoverActions {
   onPickModel: (id: string) => void;
+  onQuery: (query: string) => void;
   onManage: () => void;
   onView: (view: PopoverView) => void;
   onBack: () => void;
@@ -354,7 +353,7 @@ function MainSurface({
   quickModels: boolean;
 }>) {
   return (
-    <>
+    <div className="chat-config-main">
       <div className="chat-config-content">
         {quickModels ? (
           <QuickModelHeader
@@ -366,26 +365,23 @@ function MainSurface({
           providers={model.providers}
           activeId={model.activeId}
           onPickModel={actions.onPickModel}
+          query={model.query}
+          onQuery={actions.onQuery}
           compact={quickModels}
         />
-        {quickModels ? null : (
-          <>
-            <p className="chat-config-section-label">
-              {i18n('chatconfig.responseSettings', 'Response settings')}
-            </p>
-            <PreferenceLinks
-              effort={model.effort}
-              speed={model.speed}
-              supportsEffort={model.supportsEffort}
-              onEffort={() => actions.onView('effort')}
-              onSpeed={() => actions.onView('speed')}
-              onInfo={model.activeProvider ? () => actions.onView('info') : undefined}
-            />
-          </>
-        )}
       </div>
-      {quickModels ? null : <ManageModelsButton onClick={actions.onManage} />}
-    </>
+      {quickModels ? null : (
+        <PreferenceLinks
+          effort={model.effort}
+          speed={model.speed}
+          supportsEffort={model.supportsEffort}
+          onEffort={() => actions.onView('effort')}
+          onSpeed={() => actions.onView('speed')}
+          onInfo={model.activeProvider ? () => actions.onView('info') : undefined}
+          onManage={actions.onManage}
+        />
+      )}
+    </div>
   );
 }
 
@@ -479,6 +475,7 @@ function ConfigurationPopover({
 }>) {
   const popRef = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<PopoverView>(snapshot.initialView);
+  const [query, setQuery] = useState('');
   const { quickEntry, quickEffort, compactPresentation, quickModels } = popoverLayout(
     snapshot,
     view,
@@ -529,9 +526,11 @@ function ConfigurationPopover({
     supportsInstant,
     effort,
     speed,
+    query,
   };
   const actions: PopoverActions = {
     onPickModel: pickModel,
+    onQuery: setQuery,
     onManage: openModelSettings,
     onView: setView,
     onBack: backToModels,

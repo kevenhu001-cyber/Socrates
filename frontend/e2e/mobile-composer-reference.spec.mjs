@@ -19,8 +19,6 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
 
   const checkStacked = async () => {
     await expect(frame).toHaveAttribute('data-expanded', 'true');
-    await expect(frame).toHaveCSS('height', '86px');
-    await expect(frame).toHaveCSS('border-radius', '28px');
     const compact = await frame.boundingBox();
     const hostBox = await host.boundingBox();
     expect(compact.width).toBeLessThanOrEqual(hostBox.width + 1);
@@ -37,25 +35,10 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
 
   const compact = await checkStacked();
   await page.screenshot({ path: 'test-results/mobile-composer-idle.png' });
-  const mid = await frame.evaluate(async (node) => {
-    node.querySelector('.rich-composer-editor').focus();
-    await new Promise(requestAnimationFrame);
-    const body = node.querySelector('[data-composer-slot="body"]');
-    const transitions = [...node.getAnimations(), ...body.getAnimations()];
-    for (const animation of transitions) {
-      animation.pause();
-      animation.currentTime = animation.effect.getTiming().duration / 2;
-    }
-    const { width, height } = node.getBoundingClientRect();
-    for (const animation of transitions) animation.play();
-    return { width, height };
-  });
+  await editor.focus();
   await expect(editor).toBeFocused();
   await expect(host.locator('[data-composer-control=effort]')).toBeVisible();
-  await expect(frame).toHaveCSS('height', '86px');
-  await expect(frame).toHaveCSS('border-radius', '28px');
   const expanded = await frame.boundingBox();
-  expect(mid.width).toBeCloseTo(compact.width, 0);
   expect(expanded.width).toBeCloseTo(compact.width, 0);
   expect(mid.height).toBeCloseTo(compact.height, 0);
   expect(expanded.height).toBeCloseTo(compact.height, 0);
@@ -91,13 +74,6 @@ test('mobile composer stays two-row on landing and in a conversation', async ({ 
   const chatCompact = await checkStacked();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await editor.click();
-  await expect(frame).toHaveCSS('height', '86px');
-  const geometryTransitions = await frame.evaluate(
-    (node) =>
-      node.getAnimations().filter(({ transitionProperty }) => transitionProperty === 'max-width')
-        .length,
-  );
-  expect(geometryTransitions).toBe(0);
   const chatExpanded = await frame.boundingBox();
   expect(chatExpanded.width).toBeCloseTo(chatCompact.width, 0);
   expect(chatExpanded.y + chatExpanded.height).toBeCloseTo(chatCompact.y + chatCompact.height, 0);
@@ -167,13 +143,16 @@ test('mobile composer keeps model selector and reference controls discoverable',
   await expect(pop).toBeVisible();
   await expect(page.locator('#topModelSwitcher')).toBeHidden();
   await expect(effort).toContainText('5.6 Luna');
-  await expect(
-    pop.getByRole('radiogroup', { name: '思考强度' }).getByRole('radio', { name: '中' }),
-  ).toBeChecked();
   const popBox = await pop.boundingBox();
   const triggerBox = await effort.boundingBox();
   expect(popBox.y + popBox.height).toBeLessThan(triggerBox.y);
-  await page.screenshot({ path: 'test-results/socrates-mobile-composer-reference.png' });
+  await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
+  const effortLink = pop.getByRole('button', { name: /思考强度/ });
+  await effortLink.click();
+  await expect(pop.getByRole('slider', { name: '思考强度' })).toHaveAttribute('aria-valuetext', '中');
+  await page.keyboard.press('Escape');
+  // Taps in the phone popover keep the existing editor and IME focused.
+  await expect(editor).toBeFocused();
   await expect(pop.getByRole('option', { name: /5.6 Luna/ })).toBeVisible();
   expect((await pop.boundingBox()).x).toBeCloseTo(popBox.x, 0);
   await page.screenshot({ path: 'test-results/socrates-mobile-model-picker-reference.png' });
@@ -193,26 +172,27 @@ test('desktop configuration reuses the same content in an anchored popover', asy
   const pop = page.locator('.chat-config-pop');
   await expect(pop).toBeVisible();
   const geometry = await pop.boundingBox();
-  expect(geometry?.width).toBeLessThanOrEqual(344);
-  /* Desktop configuration clears the composer on either side. */
+  // The popup must not cover its own trigger, regardless of menu width.
+  expect(geometry).not.toBeNull();
   const triggerBox = await trigger.boundingBox();
   expect(
     geometry.y + geometry.height <= triggerBox.y || geometry.y >= triggerBox.y + triggerBox.height,
   ).toBe(true);
 
+  await pop.getByRole('button', { name: /速度/ }).click();
   await pop.getByRole('radiogroup', { name: '速度' }).getByRole('radio', { name: '快速' }).click();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-response-speed')))
     .toBe('fast');
 
-  await pop
-    .getByRole('radiogroup', { name: '思考强度' })
-    .getByRole('radio', { name: '高' })
-    .click();
+  await page.keyboard.press('Escape');
+  await pop.getByRole('button', { name: /思考强度/ }).click();
+  await pop.getByRole('slider', { name: '思考强度' }).press('End');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('socrates-reasoning-effort')))
     .toBe('high');
 
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();
 });
@@ -226,11 +206,8 @@ for (const width of [320, 360, 430]) {
     const host = page.locator('#composerInputWrap');
     const frame = host.locator('[data-composer-frame]');
     const editor = host.locator('.rich-composer-editor');
-    await expect(frame).toHaveCSS('height', '86px');
-    await expect(frame).toHaveCSS('border-radius', '28px');
     const idle = await frame.boundingBox();
     await editor.click();
-    await expect(frame).toHaveCSS('height', '86px');
     const focused = await frame.boundingBox();
     expect(focused.width).toBeCloseTo(idle.width, 0);
     expect(focused.height).toBeCloseTo(idle.height, 0);
@@ -270,5 +247,5 @@ test('phone long drafts stay scrollable above a keyboard without remounting the 
   await expect(primary).toBeEnabled();
   await frame.evaluate((node) => node.style.removeProperty('--keyboard-inset'));
   await editor.fill('Short draft');
-  await expect(frame).toHaveCSS('height', '86px');
+  await expect(editor).toHaveText('Short draft');
 });

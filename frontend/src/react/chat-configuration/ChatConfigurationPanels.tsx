@@ -26,10 +26,6 @@ function providerGroupLabel(provider: ProviderConfig): string {
   );
 }
 
-function providerKey(provider: ProviderConfig): string {
-  return provider.isBuiltIn ? 'built-in' : (provider.providerId ?? provider.id);
-}
-
 function speedLabel(value: ResponseSpeed): string {
   return i18n(`chatconfig.speed.${value}`, value === 'fast' ? 'Fast' : 'Standard');
 }
@@ -52,51 +48,48 @@ interface ModelPickerPanelProps {
   providers: ReadonlyArray<ProviderConfig>;
   activeId: string;
   onPickModel: (id: string) => void;
+  query: string;
+  onQuery: (query: string) => void;
 }
 
 export function ModelPickerPanel({
   providers,
   activeId,
   onPickModel,
+  query,
+  onQuery,
   compact = false,
 }: Readonly<ModelPickerPanelProps>) {
-  const [query, setQuery] = useState('');
   const searchInput = useRef<HTMLInputElement | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const active = providers.find((provider) => provider.id === activeId);
-  const [pickedProvider, setPickedProvider] = useState<string | null>(() =>
-    active ? providerKey(active) : null,
-  );
-  const search = query.trim().toLocaleLowerCase();
+  const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const ordered = active
     ? [active, ...providers.filter((provider) => provider !== active)]
     : providers;
-  const providerNames = new Map<string, string>();
-  for (const provider of ordered) {
-    const key = providerKey(provider);
-    if (!providerNames.has(key)) providerNames.set(key, providerGroupLabel(provider));
+  const rows = ordered.map((provider) => ({
+    provider,
+    name: activeModelLabel(provider) || i18n('chatconfig.model', 'Model'),
+    vendor: providerGroupLabel(provider),
+  }));
+  const counts = new Map<string, number>();
+  for (const { name } of rows) {
+    const key = name.toLocaleLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const showFilters = !compact && providerNames.size > 1;
-  const scope =
-    !search && showFilters && pickedProvider && providerNames.has(pickedProvider)
-      ? pickedProvider
-      : null;
-  const scoped = scope ? ordered.filter((provider) => providerKey(provider) === scope) : ordered;
-  const matches = search
-    ? scoped.filter((provider) =>
-        [
-          activeModelLabel(provider),
-          provider.model,
-          provider.providerId,
-          providerGroupLabel(provider),
-        ].some((value) => value?.toLocaleLowerCase().includes(search)),
-      )
-    : scoped;
+  const mixedVendors = new Set(rows.map(({ vendor }) => vendor)).size > 1;
+  const matches = rows.filter(({ provider, name, vendor }) => {
+    const searchable = [name, provider.model, provider.providerId, vendor]
+      .filter(Boolean)
+      .join(' ')
+      .toLocaleLowerCase();
+    return words.every((word) => searchable.includes(word));
+  });
   const initialId = active?.id ?? providers[0]?.id;
   const tabStop =
-    matches.find((provider) => provider.id === focusedId)?.id ??
-    matches.find((provider) => provider.id === initialId)?.id ??
-    matches[0]?.id;
+    matches.find(({ provider }) => provider.id === focusedId)?.provider.id ??
+    matches.find(({ provider }) => provider.id === initialId)?.provider.id ??
+    matches[0]?.provider.id;
   const title = i18n('chatconfig.models', 'Models');
   const searchLabel = i18n('chatconfig.searchModels', 'Search models');
 
@@ -118,15 +111,17 @@ export function ModelPickerPanel({
     options[next]?.focus();
   };
 
-  const renderModel = (provider: ProviderConfig) => {
-    const name = activeModelLabel(provider) || i18n('chatconfig.model', 'Model');
+  const renderModel = ({ provider, name, vendor }: (typeof rows)[number]) => {
     const selected = activeId === provider.id;
-    // Show the configured model identifier only when it adds information.
+    const duplicate = (counts.get(name.toLocaleLowerCase()) ?? 0) > 1;
     const modelId = !provider.isBuiltIn && provider.model !== name ? provider.model : '';
-    const providerLabel = providerGroupLabel(provider);
-    const providerMeta =
-      providerNames.size > 1 && !scope && providerLabel !== name ? providerLabel : '';
-    const metadata = [providerMeta, modelId].filter(Boolean).join(' · ');
+    const visibleMeta = [
+      (mixedVendors || duplicate) && vendor !== name ? vendor : '',
+      duplicate ? modelId : '',
+    ].filter(Boolean);
+    // A long provider model ID remains searchable and available to assistive
+    // technology without occupying a line on every row.
+    const metadata = [...new Set([...visibleMeta, modelId].filter(Boolean))].join(' · ');
     const descriptionId = metadata ? `chat-config-model-desc-${provider.id}` : undefined;
     return (
       <GroupRow
@@ -136,7 +131,8 @@ export function ModelPickerPanel({
         aria-label={name}
         aria-describedby={descriptionId}
         tabIndex={provider.id === tabStop ? 0 : -1}
-        data-chat-config-focus={provider.id === initialId ? 'model' : undefined}
+        data-chat-config-focus={provider.id === tabStop ? 'model' : undefined}
+        data-model-caption={String(visibleMeta.length > 0)}
         onFocus={() => setFocusedId(provider.id)}
         onClick={() => onPickModel(provider.id)}
         className="chat-config-model-row"
@@ -150,7 +146,12 @@ export function ModelPickerPanel({
           />
         }
         title={name}
-        description={metadata ? <span id={descriptionId}>{metadata}</span> : undefined}
+        description={metadata ? (
+          <>
+            <span id={descriptionId} className="sr-only">{metadata}</span>
+            {visibleMeta.length ? <span aria-hidden="true">{visibleMeta.join(' · ')}</span> : null}
+          </>
+        ) : undefined}
         trailing={
           <span className="chat-config-selection-mark" aria-hidden="true">
             {selected ? (
@@ -162,16 +163,11 @@ export function ModelPickerPanel({
     );
   };
 
-  const providerFilters = [
-    [null, i18n('chatconfig.allProviders', 'All providers')] as const,
-    ...providerNames,
-  ];
-
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && matches.length === 1) {
       event.preventDefault();
-      onPickModel(matches[0].id);
+      onPickModel(matches[0].provider.id);
     }
     if (event.key === 'ArrowDown' && matches.length) {
       event.preventDefault();
@@ -191,45 +187,23 @@ export function ModelPickerPanel({
       clear={{
         label: i18n('session.clearSearch', 'Clear search'),
         onClick: () => {
-          setQuery('');
+          onQuery('');
           setFocusedId(null);
           searchInput.current?.focus();
         },
       }}
       onQuery={(value) => {
-        setQuery(value);
+        onQuery(value);
         setFocusedId(null);
       }}
       onKeyDown={onSearchKeyDown}
     />
   );
-  const showSearch = providers.length > (compact ? 4 : 1);
+  const showSearch = providers.length > 4 || query.length > 0;
 
   return (
     <section className="chat-config-models" aria-label={title}>
       {!compact ? <h2 className="chat-config-models-heading">{title}</h2> : null}
-      {showFilters ? (
-        <fieldset
-          className="chat-config-provider-filter"
-          aria-label={i18n('chatconfig.providers', 'Providers')}
-        >
-          {providerFilters.map(([key, label]) => (
-            <Button
-              key={key === null ? 'all' : `provider-${key}`}
-              size="control-sm"
-              variant="ghost"
-              aria-pressed={!search && scope === key}
-              onClick={() => {
-                setQuery('');
-                setPickedProvider(key);
-                setFocusedId(null);
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </fieldset>
-      ) : null}
       {showSearch ? <div className="chat-config-search-row">{searchField}</div> : null}
       <GroupCard className="chat-config-model-card">
         {/* Rich options use roving DOM focus for keyboard selection. */}
@@ -263,6 +237,7 @@ export function PreferenceLinks({
   onEffort,
   onSpeed,
   onInfo,
+  onManage,
 }: Readonly<{
   effort: ReasoningEffort;
   speed: ResponseSpeed;
@@ -270,9 +245,10 @@ export function PreferenceLinks({
   onEffort: () => void;
   onSpeed: () => void;
   onInfo?: () => void;
+  onManage: () => void;
 }>) {
   return (
-    <GroupCard className="chat-config-actions">
+    <GroupCard className="chat-config-footer">
       {supportsEffort ? (
         <GroupRow
           className="chat-config-action-row"
@@ -300,6 +276,13 @@ export function PreferenceLinks({
           onClick={onInfo}
         />
       ) : null}
+      <GroupRow
+        className="chat-config-action-row"
+        data-chat-config-focus="manage"
+        leading={<Icon name="sliders" size={18} />}
+        title={i18n('chatconfig.manageModels', 'Manage models')}
+        onClick={onManage}
+      />
     </GroupCard>
   );
 }
@@ -536,19 +519,5 @@ export function QuickModelHeader({
         <Icon name="gear" size={16} />
       </Button>
     </div>
-  );
-}
-
-export function ManageModelsButton({ onClick }: Readonly<{ onClick: () => void }>) {
-  return (
-    <GroupCard className="chat-config-manage-card">
-      <GroupRow
-        className="chat-config-action-row"
-        data-chat-config-focus="manage"
-        leading={<Icon name="sliders" size={18} />}
-        title={i18n('chatconfig.manageModels', 'Manage models')}
-        onClick={onClick}
-      />
-    </GroupCard>
   );
 }

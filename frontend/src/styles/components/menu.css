@@ -167,24 +167,25 @@ body .composer-tools-menu {
   line-height: var(--ui-text-ui-line);
 }
 
-/* In the compact picker, only results scroll. The top controls and search
-   must remain reachable when the visual viewport shrinks for the keyboard. */
-.chat-config-pop[data-models-quick='true'] {
-  padding: var(--ui-space-xs);
-}
-.chat-config-pop[data-models-quick='true'] .chat-config-content {
-  overflow: hidden;
-}
-.chat-config-pop[data-models-quick='true'] :is(.chat-config-models, .chat-config-model-card) {
+/* The picker has one scrolling region. Search, preferences and Manage
+   remain in place when the model list is long. */
+.chat-config-main,
+.chat-config-main :is(.chat-config-content, .chat-config-models, .chat-config-model-card) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-block-size: 0;
+  min-inline-size: 0;
 }
-.chat-config-pop[data-models-quick='true']
-  :is(.chat-config-quick-model-header, .chat-config-search-row) {
+
+.chat-config-main :is(.chat-config-quick-model-header, .chat-config-search-row, .chat-config-models-heading) {
   flex: none;
 }
+
+.chat-config-pop[data-models-quick='true'] {
+  padding: var(--ui-space-xs);
+}
+
 .chat-config-quick-model-header {
   display: grid;
   grid-template-columns: var(--ui-control-touch) minmax(0, 1fr) var(--ui-control-touch);
@@ -239,42 +240,11 @@ body .composer-tools-menu {
   line-height: var(--ui-heading-leading);
 }
 
-.chat-config-provider-filter {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-xxs);
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--ui-space-xs);
-  border: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
+.chat-config-main .chat-config-content {
+  overflow: hidden;
 }
 
-.chat-config-provider-filter > [data-slot='button'] {
-  flex: none;
-  padding-inline: var(--ui-space-sm);
-  border-radius: var(--ui-radius-control);
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-xs);
-}
-
-.chat-config-provider-filter > [aria-pressed='true'] {
-  background: var(--ui-bg-row-selected);
-  color: var(--ui-text-primary);
-  font-weight: var(--ui-font-weight-semibold);
-}
-
-.chat-config-section-label {
-  margin: var(--ui-space-sm) var(--ui-space-xs) 0;
-  padding: var(--ui-space-sm) var(--ui-space-sm) var(--ui-space-xxs);
-  border-block-start: 1px solid var(--ui-border-subtle);
-  color: var(--ui-text-secondary);
-  font-size: var(--ui-font-size-xs);
-  font-weight: var(--ui-font-weight-medium);
-}
-
-.chat-config-pop :is(.chat-config-model-card, .chat-config-actions, .chat-config-manage-card) {
+.chat-config-pop :is(.chat-config-model-card, .chat-config-footer) {
   background: transparent;
   border-radius: 0;
 }
@@ -296,7 +266,9 @@ body .composer-tools-menu {
 }
 
 .chat-config-model-list {
-  max-block-size: min(21rem, 46dvh);
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: min(15rem, 38dvh);
   padding-block: var(--ui-space-xs);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -346,15 +318,19 @@ body .composer-tools-menu {
 .chat-config-pop .chat-config-model-row .ui-group-row-description {
   color: var(--ui-text-secondary);
   font-size: var(--ui-font-size-xs);
-  overflow-wrap: anywhere;
-  white-space: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-config-pop .chat-config-model-row[data-model-caption='false'] .ui-group-row-description {
+  position: absolute;
 }
 
 .chat-config-pop .chat-config-model-row .ui-group-row-leading {
   inline-size: var(--ui-control-sm);
   block-size: var(--ui-control-sm);
   border-radius: var(--ui-radius-control);
-  background: var(--ui-bg-control);
 }
 
 .chat-config-pop .chat-config-action-row .ui-group-row-leading {
@@ -394,18 +370,25 @@ body .composer-tools-menu {
   padding: var(--ui-space-md);
 }
 
-.chat-config-pop .chat-config-actions {
+.chat-config-footer {
   flex: none;
-  margin-block-start: 0;
-  padding-block-start: 0;
-  border-block-start: 0;
+  margin-block-start: var(--ui-space-xxs);
+  padding-block-start: var(--ui-space-xxs);
+  border-block-start: 1px solid var(--ui-border-subtle);
 }
 
-.chat-config-pop .chat-config-manage-card {
-  flex: none;
-  margin-block-start: var(--ui-space-xs);
-  padding-block-start: var(--ui-space-xs);
-  border-block-start: 1px solid var(--ui-border-subtle);
+@media (max-height: 420px) {
+  .chat-config-main {
+    overflow: auto;
+  }
+
+  .chat-config-main .chat-config-content {
+    flex: none;
+  }
+
+  .chat-config-main .chat-config-model-list {
+    max-block-size: none;
+  }
 }
 
 .chat-config-pop .ui-group-row + .ui-group-row::before {
@@ -688,14 +671,6 @@ body .composer-tools-menu {
 
   .chat-config-pop :is(.chat-config-model-row, .chat-config-action-row) {
     min-height: var(--ui-control-touch);
-  }
-
-  .chat-config-model-list {
-    max-block-size: min(19rem, 42dvh);
-  }
-
-  .chat-config-provider-filter > [data-slot='button'] {
-    min-block-size: var(--ui-control-touch);
   }
 
   .chat-config-preference.ui-group-row {
