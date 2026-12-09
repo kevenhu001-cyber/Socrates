@@ -39,11 +39,28 @@ export function ExamSheet({ exam, onSave, saving, error }: {
       {result ? <Badge color="dark" size="lg">{result.correct} / {result.total} {result.correctLabel} · {result.percent}%</Badge>
         : <Progress value={progress.total ? progress.answered / progress.total * 100 : 0}
             aria-label={t({ en: 'Questions answered', zh: '答题进度' })} />}
+      {questions.length > 1 && (
+        <Group gap={4} role="group" aria-label={t({ en: 'Jump to question', zh: '跳转到题目' })}>
+          {questions.map((question, index) => {
+            const answered = examAnswerValue(question, answers[question.index]) !== undefined
+              && String(examAnswerValue(question, answers[question.index]) ?? '') !== '';
+            const row = result?.questions[index];
+            return <Button key={question.index} size="compact-xs" radius="xl"
+              variant={row ? 'filled' : answered ? 'light' : 'default'}
+              color={row ? (row.isCorrect ? 'teal' : 'red') : undefined}
+              aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
+              onClick={() => document.getElementById(`exam-q-${question.index}`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              {index + 1}
+            </Button>;
+          })}
+        </Group>
+      )}
       {questions.map((question, index) => {
         const row = result?.questions[index];
         const answer = answers[question.index];
         const heading = t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` });
-        return <Paper className={directory.sheet} key={question.index}>
+        return <Paper className={directory.sheet} key={question.index} id={`exam-q-${question.index}`}>
           <Stack gap="sm">
             <Group justify="space-between">
               <Title order={2} size="h5">{heading}</Title>

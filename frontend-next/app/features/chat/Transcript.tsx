@@ -4,7 +4,7 @@ import {
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Group, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Drawer, Group, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
 import { LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
@@ -436,11 +436,35 @@ function EditMessage() {
   </ComposerPrimitive.Root>;
 }
 
+function formatMessageTime(value: Date | undefined, locale: string): string {
+  if (!value || Number.isNaN(value.getTime())) return '';
+  const now = new Date();
+  const sameDay = value.toDateString() === now.toDateString();
+  return sameDay
+    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
+    : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(value);
+}
+
 function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
+  const locale = t({ en: 'en', zh: 'zh' });
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => state.message.content.length === 0);
+  /* Selectors must return stable references or primitives: a fresh array
+     or Date per call loops useAuiState forever. Select the stable content
+     array and the timestamp number, derive everything else with useMemo. */
+  const content = useAuiState((state) => state.message.content);
+  const createdAtMs = useAuiState((state) => state.message.createdAt?.getTime() ?? null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  /* Sources cited by this turn's search tools, deduped by host — the same
+     cards the tool rows show inline, collected into one drawer. */
+  const sources = useMemo(() => uniqueHosts(content.flatMap((part) =>
+    part.type === 'tool-call' && (part.toolName === 'web_search' || part.toolName === 'arxiv_search')
+      ? searchSources(part.result)
+      : [])), [content]);
+  const createdAt = createdAtMs ? new Date(createdAtMs) : undefined;
+  const timeLabel = formatMessageTime(createdAt, locale);
   const id = useAuiState((state) => state.message.id);
   const text = useAuiState((state) => state.message.content
     .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
@@ -464,6 +488,31 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <span /><span /><span />
         </div>}
       </div>
+      {sources.length > 0 && <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+        className={styles.feedbackButton}
+        aria-label={t({ en: `Sources (${sources.length})`, zh: `来源（${sources.length}）` })}
+        title={t({ en: 'Sources', zh: '来源' })}
+        onClick={() => setSourcesOpen(true)}>
+        <GlobeIcon size={16} />
+      </ActionIcon>}
+      <Drawer opened={sourcesOpen} onClose={() => setSourcesOpen(false)} position="right" size="md"
+        title={t({ en: 'Sources', zh: '来源' })}>
+        <Stack gap="sm">
+          {sources.map((source) => (
+            <Group key={source.key} gap="sm" wrap="nowrap" align="flex-start">
+              <SiteMark source={source} />
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                {source.url ? (
+                  <Anchor href={source.url} target="_blank" rel="noopener noreferrer" size="sm" lineClamp={2}>
+                    {source.title || source.host}
+                  </Anchor>
+                ) : <Text size="sm">{source.title || source.host}</Text>}
+                <Text size="xs" c="dimmed" truncate>{source.host || source.url}</Text>
+              </Stack>
+            </Group>
+          ))}
+        </Stack>
+      </Drawer>
       {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} hideWhenRunning>
         <CopyMessageButton text={text} />
         {role === 'assistant' ? <>
@@ -472,6 +521,11 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></ActionIcon></ActionBarPrimitive.Reload>
         </> : (
           <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></ActionIcon></ActionBarPrimitive.Edit>
+        )}
+        {timeLabel && (
+          <Text component="time" size="xs" c="dimmed" dateTime={createdAt?.toISOString()}>
+            {timeLabel}
+          </Text>
         )}
       </ActionBarPrimitive.Root>}
     </MessagePrimitive.Root>
