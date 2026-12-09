@@ -1,4 +1,7 @@
-import webPush from 'web-push';
+/* web-push v4 is ESM-only with named exports (no default): a default import
+   typechecks against @types/web-push but throws at production startup
+   under Node's ESM loader, which tsx-based tests do not reproduce. */
+import { sendNotification, setVapidDetails } from 'web-push';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { notificationTokens } from '../../db/schema/index.js';
@@ -42,7 +45,7 @@ function ensureConfigured(): boolean {
   const config = vapidConfig();
   if (!config) return false;
   if (!configured) {
-    webPush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
+    setVapidDetails(config.subject, config.publicKey, config.privateKey);
     configured = true;
   }
   return true;
@@ -89,7 +92,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
     const subscription = parseSubscription(row.token);
     if (!subscription) return;
     try {
-      await webPush.sendNotification(subscription, body);
+      await sendNotification(subscription, body);
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;
       if (status === 404 || status === 410) {
