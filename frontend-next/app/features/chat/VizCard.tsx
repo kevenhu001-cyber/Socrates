@@ -1,4 +1,5 @@
-import { Group, Text, useComputedColorScheme } from '@mantine/core';
+import { Group, Modal, Text, useComputedColorScheme } from '@mantine/core';
+import { Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckIcon, CopyIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -258,6 +259,7 @@ export default function VizCard({ language, source }: { language: string; source
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const doc = vizDocument(language, source, dark);
 
   useEffect(() => {
@@ -327,8 +329,17 @@ export default function VizCard({ language, source }: { language: string; source
           aria-label={reload} title={reload}>
           <ReloadIcon size={14} aria-hidden />
         </button>
+        <button type="button" className={styles.vizIconButton} onClick={() => setExpanded(true)}
+          aria-label={t({ en: 'Expand', zh: '展开' })} title={t({ en: 'Expand', zh: '展开' })}>
+          <Maximize2 size={14} aria-hidden />
+        </button>
       </div>
     </div>
+    <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0}
+      title={t(label)} centered>
+      <iframe title={t(label)} sandbox="allow-scripts" srcDoc={doc}
+        style={{ width: '100%', height: '72vh', border: 0, display: 'block' }} />
+    </Modal>
     {showSource ? <pre className={styles.vizSource}>{source}</pre> : <div className={styles.vizBody} style={{ height }}>
       {!ready && !failed && <div className={styles.vizPending} role="status">{t({ en: 'Rendering…', zh: '正在渲染…' })}</div>}
       {failed && <div className={styles.vizFail} role="alert">

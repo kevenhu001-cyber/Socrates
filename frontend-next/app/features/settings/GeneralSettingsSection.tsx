@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Select, SegmentedControl, Stack, Text, useMantineColorScheme } from '@mantine/core';
+import { useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
@@ -47,6 +48,10 @@ export function GeneralSettingsSection() {
   const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() =>
     normalizeReplyLanguage(readDeviceSetting(REPLY_LANGUAGE_KEY, 'auto')),
   );
+  const fontScale = useDisplayPrefs((state) => state.fontScale);
+  const setFontScale = useDisplayPrefs((state) => state.setFontScale);
+  const contentWidth = useDisplayPrefs((state) => state.contentWidth);
+  const setContentWidth = useDisplayPrefs((state) => state.setContentWidth);
   const [deviceNotice, setDeviceNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -156,6 +161,37 @@ export function GeneralSettingsSection() {
         })}
       >
         <Stack gap="xs">
+          <PreferenceRow title={t({ en: 'Text size', zh: '文字大小' })} description={t({
+            en: 'Scales interface text on this device.',
+            zh: '调整此设备的界面文字大小。',
+          })}>
+            <SegmentedControl
+              aria-label={t({ en: 'Text size', zh: '文字大小' })}
+              value={fontScale}
+              data={[
+                { value: 's', label: t({ en: 'Small', zh: '小' }) },
+                { value: 'm', label: t({ en: 'Standard', zh: '标准' }) },
+                { value: 'l', label: t({ en: 'Large', zh: '大' }) },
+              ]}
+              onChange={(value) => setFontScale(value === 's' || value === 'l' ? value : 'm')}
+            />
+          </PreferenceRow>
+          <PreferenceRow title={t({ en: 'Reading width', zh: '阅读宽度' })} description={t({
+            en: 'Width of the conversation column.',
+            zh: '对话栏的宽度。',
+          })}>
+            <SegmentedControl
+              aria-label={t({ en: 'Reading width', zh: '阅读宽度' })}
+              value={contentWidth}
+              data={[
+                { value: 'narrow', label: t({ en: 'Narrow', zh: '窄' }) },
+                { value: 'normal', label: t({ en: 'Standard', zh: '标准' }) },
+                { value: 'wide', label: t({ en: 'Wide', zh: '宽' }) },
+              ]}
+              onChange={(value) =>
+                setContentWidth(value === 'narrow' || value === 'wide' ? value : 'normal')}
+            />
+          </PreferenceRow>
           <PreferenceRow title={t({ en: 'Answer language', zh: '回答语言' })}>
             <Select
               aria-label={t({ en: 'Answer language', zh: '回答语言' })}

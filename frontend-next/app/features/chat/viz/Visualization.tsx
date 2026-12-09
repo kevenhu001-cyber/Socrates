@@ -15,8 +15,8 @@ const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
 const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
 const SemanticFigure = lazy(() => import('./engines').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
-const GeoConstruction = lazy(() => import('./engines').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
-const WhiteboardNotes = lazy(() => import('./engines').then(({ WhiteboardNotes }) => ({ default: WhiteboardNotes })));
+const GeoConstruction = lazy(() => import('./geo').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
+const WhiteboardNotes = lazy(() => import('./geo').then(({ WhiteboardNotes }) => ({ default: WhiteboardNotes })));
 
 /**
  * Native renderer for `visualization` surface nodes.
