@@ -548,7 +548,11 @@ mountDomainRoutes(app);
    ──────────────────────────── */
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const FRONTEND_DIST = path.resolve(__dirname, '../../frontend/dist');
+/* SOCRATES_FRONTEND_DIST lets a single-port deploy serve the React Router
+   build (frontend-next/build/client) instead of the legacy Vite dist. */
+const FRONTEND_DIST = process.env.SOCRATES_FRONTEND_DIST
+  ? path.resolve(process.env.SOCRATES_FRONTEND_DIST)
+  : path.resolve(__dirname, '../../frontend/dist');
 app.use(
   express.static(FRONTEND_DIST, {
     // index.html is the SPA shell — let the route below handle

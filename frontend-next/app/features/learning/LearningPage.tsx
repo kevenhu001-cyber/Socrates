@@ -1,0 +1,499 @@
+import {
+  ActionIcon, Alert, Badge, Button, Center, Checkbox, Group, Loader, Modal, NumberInput, Paper, SegmentedControl,
+  Stack, Text, Textarea, TextInput, Title,
+} from '@mantine/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpenCheck, CircleAlert, CircleCheck, CircleHelp, RotateCcw, Search, Star, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { apiLegacy } from '../../lib/api';
+import { useLanguage } from '../../lib/language';
+import { useAccount } from '../auth/session';
+import { useChatOptions } from '../chat/models';
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import directory from '../workspace/directory.module.css';
+import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
+
+type Section = 'mistakes' | 'knowledge';
+type Mistake = {
+  id: string; sessionId: string | null; nodeName: string | null; questionContent: string;
+  userAnswer: string | null; correctAnswer: string | null; source: string | null;
+  isResolved: boolean; isFavorite: boolean; collectedAt: string;
+};
+type KnowledgeNode = {
+  nodeName: string | null; status: string; sessionId: string; sessionTitle: string | null;
+  nodeIndex: number; questions: number; verifiedCount: number; confidenceScore: number;
+  definition: string | null; lastEvidence: string | null; lastAssessedAt: string | null;
+  links: Array<{ target: string; relation: string; why: string }>;
+  systemNote: string | null; userNote: string | null;
+};
+type MistakeList = { items: Mistake[]; total: number };
+type KnowledgeList = {
+  items: KnowledgeNode[];
+  summary: { total: number; fuzzy: number; internalized: number; blank: number };
+};
+
+const mistakeKey = ['learning', 'mistakes'] as const;
+const knowledgeKey = ['learning', 'knowledge'] as const;
+
+function formatDate(value: string, locale: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium', timeStyle: 'short',
+  }).format(date);
+}
+
+function statusColor(status: string): string {
+  if (status === 'internalized') return 'teal';
+  if (status === 'fuzzy') return 'yellow';
+  return 'gray';
+}
+
+export default function LearningPage() {
+  const t = useLanguage();
+  const { section } = useParams<{ section?: string }>();
+  const navigate = useNavigate();
+  const account = useAccount();
+  const setMode = useChatOptions((state) => state.setMode);
+  const queryClient = useQueryClient();
+  const [scope, setScope] = useState<'open' | 'resolved' | 'favorite' | 'all'>('open');
+  const [query, setQuery] = useState('');
+  const [selectedMistakeIds, setSelectedMistakeIds] = useState<string[]>([]);
+  const [revealedAnswerIds, setRevealedAnswerIds] = useState<string[]>([]);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const activeSection: Section = section === 'knowledge' ? 'knowledge' : 'mistakes';
+
+  useEffect(() => {
+    if (section && section !== 'mistakes' && section !== 'knowledge') {
+      void navigate('/learning/mistakes', { replace: true });
+    }
+  }, [section, navigate]);
+
+  const mistakes = useQuery({
+    queryKey: mistakeKey,
+    queryFn: ({ signal }) => apiLegacy<MistakeList>('/api/mistakes?limit=200', { signal }),
+    enabled: Boolean(account.data),
+  });
+  const knowledge = useQuery({
+    queryKey: knowledgeKey,
+    queryFn: ({ signal }) => apiLegacy<KnowledgeList>('/api/knowledge-boundary', { signal }),
+    enabled: Boolean(account.data),
+  });
+  const markMistake = useMutation({
+    mutationFn: ({ id, isResolved }: { id: string; isResolved: boolean }) =>
+      apiLegacy<Mistake>(`/api/mistakes/${encodeURIComponent(id)}`, {
+        method: 'PATCH', body: JSON.stringify({ isResolved }),
+      }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: mistakeKey }); },
+  });
+  const setMistakesFavorite = useMutation({
+    mutationFn: ({ ids, isFavorite }: { ids: string[]; isFavorite: boolean }) =>
+      apiLegacy<{ updated: number }>('/api/mistakes/bulk', {
+        method: 'PATCH', body: JSON.stringify({ ids, isFavorite }),
+      }),
+    onSuccess: (_, variables) => {
+      setSelectedMistakeIds((current) => current.filter((id) => !variables.ids.includes(id)));
+      void queryClient.invalidateQueries({ queryKey: mistakeKey });
+    },
+  });
+  const deleteMistakes = useMutation({
+    mutationFn: (ids: string[]) => apiLegacy<{ deleted: number }>('/api/mistakes/bulk', {
+      method: 'DELETE', body: JSON.stringify({ ids }),
+    }),
+    onSuccess: (_, ids) => {
+      setSelectedMistakeIds((current) => current.filter((id) => !ids.includes(id)));
+      setDeleteDialogOpen(false);
+      void queryClient.invalidateQueries({ queryKey: mistakeKey });
+    },
+  });
+  const updateKnowledge = useMutation({
+    mutationFn: ({ item, confidenceScore, userNote }: {
+      item: KnowledgeNode; confidenceScore: number; userNote: string;
+    }) => apiLegacy<KnowledgeNode>('/api/knowledge-boundary/node', {
+      method: 'PATCH', body: JSON.stringify({
+        sessionId: item.sessionId, nodeIndex: item.nodeIndex, confidenceScore, userNote,
+      }),
+    }),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: knowledgeKey }); },
+  });
+
+  const visibleMistakes = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return (mistakes.data?.items ?? []).filter((item) => {
+      if (scope === 'open' && item.isResolved) return false;
+      if (scope === 'resolved' && !item.isResolved) return false;
+      if (scope === 'favorite' && !item.isFavorite) return false;
+      return !needle || `${item.nodeName ?? ''} ${item.questionContent} ${item.userAnswer ?? ''} ${item.correctAnswer ?? ''}`
+        .toLocaleLowerCase().includes(needle);
+    });
+  }, [mistakes.data?.items, query, scope]);
+  const selectedMistakes = visibleMistakes.filter((item) => selectedMistakeIds.includes(item.id));
+  const allVisibleSelected = visibleMistakes.length > 0 && selectedMistakes.length === visibleMistakes.length;
+  const allSelectedFavorite = selectedMistakes.length > 0 && selectedMistakes.every((item) => item.isFavorite);
+  const visibleKnowledge = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    return (knowledge.data?.items ?? []).filter((item) =>
+      !needle || `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
+        .toLocaleLowerCase().includes(needle));
+  }, [knowledge.data?.items, query]);
+
+  useEffect(() => {
+    setSelectedMistakeIds([]);
+  }, [activeSection, query, scope]);
+
+  const startTutor = () => {
+    setMode('tutor');
+    void navigate('/');
+  };
+
+  const practiceKnowledgeNode = (node: KnowledgeGraphNode) => {
+    const concept = node.nodeName || t({ en: 'this concept', zh: '这个知识点' });
+    const status = node.status === 'internalized'
+      ? t({ en: 'Able to explain or apply', zh: '已能解释或应用' })
+      : node.status === 'fuzzy' ? t({ en: 'Still developing', zh: '正在建立' })
+        : t({ en: 'Not yet familiar', zh: '尚不熟悉' });
+    const relations = node.links.map((link) =>
+      `${concept} — ${link.relation} — ${link.target}${link.why ? `: ${link.why}` : ''}`);
+    const prompt = [
+      t({
+        en: 'Give me a focused practice round on the concept below. Choose a suitable difficulty based on my current understanding. Ask one question at a time and wait for my response. Do not reveal the answer or full solution before I try. After each response, assess it, give a hint or explanation when useful, and update the knowledge network with any new evidence.',
+        zh: '请围绕下面的知识点带我进行一轮针对性练习。根据我目前的掌握情况选择难度，每次只问一个问题并等待我作答，不要在我尝试前透露答案或完整解法。收到回答后判断掌握情况，必要时给提示或讲解，并把新证据补充到知识网络。',
+      }),
+      `${t({ en: 'Concept', zh: '知识点' })}: ${concept}`,
+      `${t({ en: 'Current mastery', zh: '当前掌握情况' })}: ${status} (${node.confidenceScore}/5)`,
+      node.definition ? `${t({ en: 'Working definition', zh: '当前定义' })}: ${node.definition}` : '',
+      node.systemNote && node.systemNote !== node.definition
+        ? `${t({ en: 'Tutor note', zh: '导师记录' })}: ${node.systemNote}` : '',
+      node.lastEvidence ? `${t({ en: 'Recent evidence', zh: '近期依据' })}: ${node.lastEvidence}` : '',
+      node.userNote ? `${t({ en: 'My note', zh: '我的笔记' })}: ${node.userNote}` : '',
+      relations.length ? `${t({ en: 'Related concepts', zh: '相关概念' })}: ${relations.join('; ')}` : '',
+    ].filter(Boolean).join('\n\n');
+    setMode('tutor');
+    void navigate('/', { state: { composePrompt: prompt } });
+  };
+
+  const redoExercise = (item: Mistake) => {
+    const prompt = [
+      t({
+        en: 'Help me retry this exercise. Show the problem first and wait for my answer. Do not reveal the answer or solution steps before I try. Then check my new answer and explain.',
+        zh: '请带我重新练习这道题。先展示题目并等待我作答，不要提前透露答案或解题步骤。收到我的新回答后，再判定并讲解。',
+      }),
+      `${t({ en: 'Problem', zh: '题目' })}:\n${item.questionContent}`,
+      item.userAnswer ? `${t({ en: 'My previous answer', zh: '上次作答' })}:\n${item.userAnswer}` : '',
+    ].filter(Boolean).join('\n\n');
+    setMode('tutor');
+    void navigate('/', { state: { composePrompt: prompt } });
+  };
+
+  const toggleSelectedMistake = (id: string) => {
+    setSelectedMistakeIds((current) => current.includes(id)
+      ? current.filter((itemId) => itemId !== id)
+      : [...current, id]);
+  };
+
+  const toggleVisibleMistakes = () => {
+    const visibleIds = new Set(visibleMistakes.map((item) => item.id));
+    setSelectedMistakeIds((current) => allVisibleSelected
+      ? current.filter((id) => !visibleIds.has(id))
+      : [...new Set([...current, ...visibleIds])]);
+  };
+
+  if (!account.data && !account.isPending) return <div className={directory.page}>
+    <Stack gap="lg">
+      <DirectoryHeader title={t({ en: 'Learning', zh: '学习中心' })} />
+      <DirectoryEmpty
+        icon={<BookOpenCheck size={22} />}
+        title={t({ en: 'Sign in to view your learning data', zh: '登录后查看学习数据' })}
+        description={t({ en: 'Mistakes and knowledge notes are saved to your account.', zh: '错题与知识笔记会保存在你的账户中。' })}
+        action={<Button component={Link} to={`/sign-in?next=${encodeURIComponent('/learning')}`} radius="xl">
+          {t({ en: 'Sign in', zh: '登录' })}
+        </Button>}
+      />
+    </Stack>
+  </div>;
+
+  const loadError = activeSection === 'mistakes' ? mistakes.error : knowledge.error;
+  const loading = activeSection === 'mistakes' ? mistakes.isPending : knowledge.isPending;
+  const actionError = markMistake.error || setMistakesFavorite.error || deleteMistakes.error;
+
+  return <div className={directory.page}>
+    <Modal opened={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} centered
+      title={t({ en: 'Delete selected exercises?', zh: '删除所选习题？' })}>
+      <Stack gap="md">
+        <Text size="sm" c="dimmed">
+          {t({ en: `${selectedMistakes.length} exercises will be permanently removed from your practice library.`, zh: `将从习题中心永久删除 ${selectedMistakes.length} 道习题。` })}
+        </Text>
+        <Group justify="flex-end">
+          <Button variant="subtle" color="gray" onClick={() => setDeleteDialogOpen(false)}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </Button>
+          <Button color="red" leftSection={<Trash2 size={15} />} loading={deleteMistakes.isPending}
+            disabled={!selectedMistakes.length}
+            onClick={() => deleteMistakes.mutate(selectedMistakes.map((item) => item.id))}>
+            {t({ en: 'Delete', zh: '删除' })}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+    <Stack gap="lg">
+      <DirectoryHeader title={activeSection === 'mistakes'
+        ? t({ en: 'Exercise center', zh: '习题中心' })
+        : t({ en: 'Learning', zh: '学习中心' })}
+        action={<Button radius="xl" leftSection={<BookOpenCheck size={16} />} onClick={startTutor}>
+          {t({ en: 'Start tutoring', zh: '开始辅导' })}
+        </Button>} />
+      <Text c="dimmed" size="sm">
+        {activeSection === 'mistakes'
+          ? t({ en: 'Choose exercises to retry, keep favorites, and clear items you no longer need.', zh: '选择习题重新练习、收藏常用题目，或删除不再需要的内容。' })
+          : t({ en: 'Track confidence and the evidence behind what you understand from tutor sessions.', zh: '跟踪知识点掌握程度，以及导师对话中的理解依据。' })}
+      </Text>
+      <Group justify="space-between" align="center" wrap="wrap">
+        <SegmentedControl value={activeSection} onChange={(value) => {
+          setQuery('');
+          void navigate(`/learning/${value}`);
+        }} aria-label={t({ en: 'Learning section', zh: '学习分区' })} data={[
+          { value: 'mistakes', label: t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` }) },
+          { value: 'knowledge', label: t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` }) },
+        ]} />
+        {activeSection === 'knowledge' && knowledge.data && <Group gap="xs">
+          <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}</Badge>
+          <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}</Badge>
+          <Badge color="gray" variant="light">{t({ en: 'Not assessed', zh: '未评估' })} {knowledge.data.summary.blank}</Badge>
+        </Group>}
+      </Group>
+
+      {loadError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">{loadError instanceof Error ? loadError.message : t({ en: 'Could not load learning data.', zh: '无法加载学习数据。' })}</Text>
+          <Button variant="light" size="compact-sm" onClick={() => void (activeSection === 'mistakes' ? mistakes.refetch() : knowledge.refetch())}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </Button>
+        </Stack>
+      </Alert>}
+      {activeSection === 'mistakes' && actionError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+        {actionError instanceof Error ? actionError.message : t({ en: 'Could not update exercises.', zh: '无法更新习题。' })}
+      </Alert>}
+      {loading && <Center py="xl"><Stack align="center" gap="xs">
+        <Loader size="sm" />
+        <Text size="sm" c="dimmed">{t({ en: 'Loading learning data', zh: '正在加载学习数据' })}</Text>
+      </Stack></Center>}
+
+      {!loading && !loadError && activeSection === 'mistakes' && <>
+        {(mistakes.data?.total ?? 0) > 0 && <Group className={directory.toolbar}>
+          <TextInput aria-label={t({ en: 'Search exercises', zh: '搜索习题' })}
+            placeholder={t({ en: 'Search exercises', zh: '搜索习题' })}
+            leftSection={<Search size={16} />} value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            className={directory.search} type="search" radius="xl" />
+          <SegmentedControl value={scope} onChange={(value) => setScope(value as typeof scope)} data={[
+            { value: 'open', label: t({ en: 'To practice', zh: '待练习' }) },
+            { value: 'favorite', label: t({ en: 'Favorites', zh: '收藏' }) },
+            { value: 'resolved', label: t({ en: 'Reviewed', zh: '已复习' }) },
+            { value: 'all', label: t({ en: 'All', zh: '全部' }) },
+          ]} />
+        </Group>}
+        {visibleMistakes.length > 0 && <Stack gap="sm">
+          <Checkbox checked={allVisibleSelected}
+            indeterminate={selectedMistakes.length > 0 && !allVisibleSelected}
+            onChange={toggleVisibleMistakes}
+            label={t({ en: `Select visible (${visibleMistakes.length})`, zh: `选择当前列表（${visibleMistakes.length}）` })} />
+          {selectedMistakes.length > 0 && <Paper withBorder radius="md" p="sm" bg="var(--sc-soft)">
+            <Group justify="space-between" align="center" wrap="wrap">
+              <Text size="sm" fw={500}>{t({ en: `${selectedMistakes.length} selected`, zh: `已选择 ${selectedMistakes.length} 道` })}</Text>
+              <Group gap="xs">
+                <Button size="compact-sm" variant="subtle" color="gray"
+                  leftSection={<Star size={15} fill={allSelectedFavorite ? 'currentColor' : 'none'} />}
+                  loading={setMistakesFavorite.isPending}
+                  onClick={() => setMistakesFavorite.mutate({
+                    ids: selectedMistakes.map((item) => item.id), isFavorite: !allSelectedFavorite,
+                  })}>
+                  {allSelectedFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '收藏所选' })}
+                </Button>
+                <Button size="compact-sm" variant="light" color="red" leftSection={<Trash2 size={15} />}
+                  onClick={() => setDeleteDialogOpen(true)}>
+                  {t({ en: 'Delete selected', zh: '删除所选' })}
+                </Button>
+              </Group>
+            </Group>
+          </Paper>}
+        </Stack>}
+        {visibleMistakes.length ? <Stack gap={0}>
+          {visibleMistakes.map((item) => <Paper key={item.id} className={directory.row}>
+            <Group justify="space-between" align="flex-start" wrap="wrap">
+              <Stack gap="xs" style={{ minWidth: 0, flex: 1 }}>
+                <Group gap="xs">
+                  <Checkbox checked={selectedMistakeIds.includes(item.id)}
+                    aria-label={t({ en: `Select exercise: ${item.questionContent.slice(0, 80)}`, zh: `选择习题：${item.questionContent.slice(0, 40)}` })}
+                    onChange={() => toggleSelectedMistake(item.id)} />
+                  <Badge color={item.isResolved ? 'teal' : 'orange'} variant="light">
+                    {item.isResolved ? t({ en: 'Reviewed', zh: '已复习' }) : t({ en: 'To practice', zh: '待练习' })}
+                  </Badge>
+                  {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<Star size={11} fill="currentColor" />}>
+                    {t({ en: 'Favorite', zh: '已收藏' })}
+                  </Badge>}
+                  {item.nodeName && <Text size="sm" fw={600}>{item.nodeName}</Text>}
+                  <Text size="xs" c="dimmed">{formatDate(item.collectedAt, t({ en: 'en-US', zh: 'zh-CN' }))}</Text>
+                </Group>
+                <Text fw={500} style={{ whiteSpace: 'pre-wrap' }}>{item.questionContent}</Text>
+                {item.userAnswer && <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+                  <strong>{t({ en: 'Your answer', zh: '你的答案' })}:</strong> {item.userAnswer}
+                </Text>}
+                {item.correctAnswer && <Stack gap={4} align="flex-start">
+                  <Button variant="subtle" size="compact-xs" px={0}
+                    onClick={() => setRevealedAnswerIds((current) => current.includes(item.id)
+                      ? current.filter((id) => id !== item.id)
+                      : [...current, item.id])}>
+                    {revealedAnswerIds.includes(item.id)
+                      ? t({ en: 'Hide answer', zh: '隐藏答案' })
+                      : t({ en: 'Show answer', zh: '查看答案' })}
+                  </Button>
+                  {revealedAnswerIds.includes(item.id) && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                    <strong>{t({ en: 'Correct answer', zh: '正确答案' })}:</strong> {item.correctAnswer}
+                  </Text>}
+                </Stack>}
+                <Group gap="sm">
+                  {item.sessionId && <Button component={Link} to={`/chat/${encodeURIComponent(item.sessionId)}`} variant="subtle" size="compact-xs" px={0}>
+                    {t({ en: 'Open conversation', zh: '打开对话' })}
+                  </Button>}
+                  {item.source && <Text size="xs" c="dimmed">{t({ en: 'Source', zh: '来源' })}: {item.source === 'quiz'
+                    ? t({ en: 'Quiz', zh: '测验' }) : item.source}</Text>}
+                </Group>
+              </Stack>
+              <Group gap="xs" justify="flex-end" wrap="wrap">
+                <ActionIcon variant="subtle" color={item.isFavorite ? 'yellow' : 'gray'} size="md"
+                  aria-label={item.isFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '加入收藏' })}
+                  loading={setMistakesFavorite.isPending && setMistakesFavorite.variables?.ids.includes(item.id)}
+                  onClick={() => setMistakesFavorite.mutate({ ids: [item.id], isFavorite: !item.isFavorite })}>
+                  <Star size={17} fill={item.isFavorite ? 'currentColor' : 'none'} />
+                </ActionIcon>
+                <Button variant="subtle" color="blue" size="compact-sm" leftSection={<RotateCcw size={15} />}
+                  onClick={() => redoExercise(item)}>
+                  {t({ en: 'Redo', zh: '重做' })}
+                </Button>
+                <Button variant="subtle" color={item.isResolved ? 'gray' : 'teal'} size="compact-sm"
+                  leftSection={item.isResolved ? <RotateCcw size={15} /> : <CircleCheck size={15} />}
+                  loading={markMistake.isPending && markMistake.variables?.id === item.id}
+                  onClick={() => markMistake.mutate({ id: item.id, isResolved: !item.isResolved })}>
+                  {item.isResolved ? t({ en: 'Reopen', zh: '重新练习' }) : t({ en: 'Mark reviewed', zh: '标记已复习' })}
+                </Button>
+              </Group>
+            </Group>
+          </Paper>)}
+        </Stack> : <DirectoryEmpty
+          icon={scope === 'open' ? <CircleCheck size={22} /> : <CircleHelp size={22} />}
+          title={query ? t({ en: 'No matching exercises', zh: '没有匹配的习题' }) : scope === 'favorite'
+            ? t({ en: 'No favorite exercises yet', zh: '还没有收藏的习题' })
+            : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })}
+          description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
+            : scope === 'favorite' ? t({ en: 'Star an exercise to keep it here for later.', zh: '点击星标收藏习题，之后可以在这里继续练习。' })
+              : t({ en: 'Incorrect answers in tutor quizzes will appear here automatically.', zh: '导师测验中的错误答案会自动收录在这里。' })}
+          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
+        />}
+      </>}
+
+      {!loading && !loadError && activeSection === 'knowledge' && <>
+        {(knowledge.data?.summary.total ?? 0) > 0 && <TextInput
+          aria-label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
+          placeholder={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
+          leftSection={<Search size={16} />} value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          className={directory.search} type="search" radius="xl" />}
+        {visibleKnowledge.length > 0 && <KnowledgeNetwork items={visibleKnowledge} onPractice={practiceKnowledgeNode} />}
+        {visibleKnowledge.length ? <Stack gap={0}>
+          {visibleKnowledge.map((item) => <KnowledgeCard key={`${item.sessionId}:${item.nodeIndex}`}
+            item={item}
+            saving={updateKnowledge.isPending && updateKnowledge.variables?.item.sessionId === item.sessionId && updateKnowledge.variables.item.nodeIndex === item.nodeIndex}
+            onSave={(confidenceScore, userNote) => updateKnowledge.mutate({ item, confidenceScore, userNote })} />)}
+        </Stack> : <DirectoryEmpty
+          icon={<BookOpenCheck size={22} />}
+          title={query ? t({ en: 'No matching topics', zh: '没有匹配的知识点' }) : t({ en: 'No knowledge notes yet', zh: '暂无知识边界记录' })}
+          description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
+            : t({ en: 'Knowledge notes appear as you study topics with the tutor.', zh: '开始与导师学习后，知识点记录会显示在这里。' })}
+          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
+        />}
+      </>}
+    </Stack>
+  </div>;
+}
+
+function KnowledgeNetwork({ items, onPractice }: {
+  items: KnowledgeNode[];
+  onPractice: (node: KnowledgeGraphNode) => void;
+}) {
+  const t = useLanguage();
+  const groups = useMemo(() => {
+    const bySession = new Map<string, KnowledgeNode[]>();
+    for (const item of items) {
+      const group = bySession.get(item.sessionId) ?? [];
+      group.push(item);
+      bySession.set(item.sessionId, group);
+    }
+    return [...bySession].map(([sessionId, nodes]) => ({ sessionId, nodes }));
+  }, [items]);
+  return <Paper withBorder radius="lg" p="md">
+    <Stack gap="md">
+      <div>
+        <Title order={2} size="md">{t({ en: 'Your evolving knowledge network', zh: '持续构建的知识网络' })}</Title>
+        <Text size="sm" c="dimmed">
+          {t({ en: 'Concepts and relationships are updated from your tutor dialogue.', zh: '概念与关系会根据导师对话逐步更新。' })}
+        </Text>
+      </div>
+      {groups.map(({ sessionId, nodes }) => {
+        return <Stack key={sessionId} gap="sm">
+          <Text size="xs" c="dimmed" fw={600}>
+            {nodes[0]?.sessionTitle || t({ en: 'Tutor session', zh: '导师对话' })}
+          </Text>
+          <KnowledgeGraph nodes={nodes} onPractice={onPractice} />
+        </Stack>;
+      })}
+    </Stack>
+  </Paper>;
+}
+
+function KnowledgeCard({ item, saving, onSave }: {
+  item: KnowledgeNode; saving: boolean; onSave: (confidenceScore: number, userNote: string) => void;
+}) {
+  const t = useLanguage();
+  const [confidence, setConfidence] = useState<number | string>(item.confidenceScore);
+  const [note, setNote] = useState(item.userNote ?? '');
+  useEffect(() => {
+    setConfidence(item.confidenceScore);
+    setNote(item.userNote ?? '');
+  }, [item.confidenceScore, item.userNote]);
+  const validConfidence = typeof confidence === 'number' && confidence >= 0 && confidence <= 5;
+  const dirty = validConfidence && (confidence !== item.confidenceScore || note !== (item.userNote ?? ''));
+  const statusText = item.status === 'internalized'
+    ? t({ en: 'Able to explain/apply', zh: '已能解释或应用' })
+    : item.status === 'fuzzy' ? t({ en: 'Unclear', zh: '尚有疑问' }) : t({ en: 'Not assessed', zh: '未评估' });
+  return <Paper className={directory.row}>
+    <Stack gap="sm">
+      <Stack gap={4}>
+        <Title order={3} size="md">{item.nodeName || t({ en: 'Untitled topic', zh: '未命名知识点' })}</Title>
+        <Group gap="xs">
+          <Badge color={statusColor(item.status)} variant="light">{statusText}</Badge>
+          <Text size="xs" c="dimmed">{t({ en: `${item.verifiedCount} demonstrations · ${item.questions} observations`, zh: `独立展示 ${item.verifiedCount} 次 · 观察 ${item.questions} 次` })}</Text>
+          {item.sessionId && <Button component={Link} to={`/chat/${encodeURIComponent(item.sessionId)}`} variant="subtle" size="compact-xs" px={0}>
+            {item.sessionTitle || t({ en: 'Open conversation', zh: '打开对话' })}
+          </Button>}
+        </Group>
+      </Stack>
+      {(item.definition || item.systemNote) && <Text size="sm" c="dimmed">{item.definition || item.systemNote}</Text>}
+      {item.lastEvidence && <Text size="xs" c="dimmed">
+        <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong> {item.lastEvidence}
+      </Text>}
+      <Stack gap="sm">
+        <NumberInput w={180} label={t({ en: 'Confidence (0–5)', zh: '掌握程度（0–5）' })}
+          min={0} max={5} step={1} allowDecimal={false} value={confidence} onChange={setConfidence} />
+        <Textarea label={t({ en: 'Your note', zh: '个人笔记' })}
+          placeholder={t({ en: 'Add a note about this topic', zh: '记录这个知识点的理解或疑问' })}
+          maxLength={20000} autosize minRows={1} maxRows={4} value={note}
+          onChange={(event) => setNote(event.currentTarget.value)} />
+        <Group justify="flex-end">
+          <Button disabled={!dirty} loading={saving} onClick={() => {
+            if (typeof confidence === 'number') onSave(confidence, note);
+          }}>{t({ en: 'Save', zh: '保存' })}</Button>
+        </Group>
+      </Stack>
+    </Stack>
+  </Paper>;
+}

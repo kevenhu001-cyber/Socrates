@@ -28,18 +28,26 @@ export const useChatOptions = create<{
   modelId: string | null;
   mode: 'chat' | 'tutor';
   reasoning: 'auto' | 'none' | 'low' | 'medium' | 'high';
+  speed: 'standard' | 'fast';
+  webSearch: boolean;
   setModel: (modelId: string) => void;
   setMode: (mode: 'chat' | 'tutor') => void;
   setReasoning: (reasoning: 'auto' | 'none' | 'low' | 'medium' | 'high') => void;
+  setSpeed: (speed: 'standard' | 'fast') => void;
+  setWebSearch: (webSearch: boolean) => void;
 }>()(
   persist(
     (set) => ({
       modelId: null,
       mode: 'chat',
       reasoning: 'auto',
+      speed: 'standard',
+      webSearch: true,
       setModel: (modelId) => set({ modelId }),
       setMode: (mode) => set({ mode }),
       setReasoning: (reasoning) => set({ reasoning }),
+      setSpeed: (speed) => set({ speed }),
+      setWebSearch: (webSearch) => set({ webSearch }),
     }),
     { name: 'socrates-web-chat-options', skipHydration: true },
   ),

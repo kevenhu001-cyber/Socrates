@@ -20,6 +20,7 @@ export const TOOL_NAMES = {
   webFetch: 'web_fetch',
   readAttachment: 'read_attachment',
   saveMemory: 'save_memory',
+  updateKnowledgeMap: 'update_knowledge_map',
   renderIntelligentUi: 'render_intelligent_ui',
   getUiContract: 'get_ui_contract',
   patchIntelligentUi: 'patch_intelligent_ui',

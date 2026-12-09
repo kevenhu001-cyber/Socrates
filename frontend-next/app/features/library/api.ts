@@ -12,15 +12,37 @@ import type {
 const FILES_PATH = '/api/v2/files';
 const ARTIFACTS_PATH = '/api/v2/artifacts';
 
-export async function fetchLibrary(): Promise<LibraryData> {
+export interface LibraryPageData extends LibraryData {
+  filesCursor: string | null;
+  artifactsCursor: string | null;
+}
+
+export async function fetchLibraryPage({
+  filesCursor,
+  artifactsCursor,
+}: {
+  filesCursor: string | null;
+  artifactsCursor: string | null;
+}): Promise<LibraryPageData> {
+  const filesQuery = new URLSearchParams({ limit: '200' });
+  if (filesCursor) filesQuery.set('cursor', filesCursor);
+  const artifactsQuery = new URLSearchParams({ limit: '200' });
+  if (artifactsCursor) artifactsQuery.set('cursor', artifactsCursor);
   const [filesResponse, artifactsResponse] = await Promise.all([
-    api<FilesResponse>(`${FILES_PATH}?limit=200`),
-    api<ArtifactsResponse>(`${ARTIFACTS_PATH}?limit=200`),
+    api<FilesResponse>(`${FILES_PATH}?${filesQuery}`),
+    api<ArtifactsResponse>(`${ARTIFACTS_PATH}?${artifactsQuery}`),
   ]);
   return {
     files: Array.isArray(filesResponse.files) ? filesResponse.files : [],
     artifacts: Array.isArray(artifactsResponse.artifacts) ? artifactsResponse.artifacts : [],
+    filesCursor: filesResponse.nextCursor ?? null,
+    artifactsCursor: artifactsResponse.nextCursor ?? null,
   };
+}
+
+export async function fetchLibrary(): Promise<LibraryData> {
+  const page = await fetchLibraryPage({ filesCursor: null, artifactsCursor: null });
+  return { files: page.files, artifacts: page.artifacts };
 }
 
 export function uploadFile(file: File): Promise<FileItem> {

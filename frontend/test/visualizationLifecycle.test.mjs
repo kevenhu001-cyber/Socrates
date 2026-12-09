@@ -42,6 +42,45 @@ test('static SVG cards embed without an action toolbar', async () => {
   assert.equal(card.querySelector('.visualization-data').hidden, true);
 });
 
+test('interactive cards resize only for authenticated messages from their own frame', async () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const card = await mountVisualization(
+    {
+      version: 1,
+      template: 'interactive_simulation',
+      title: 'Simulation',
+      payload: { source: '<p>Simulation</p>' },
+    },
+    host,
+    { toolCallId: 'simulation' },
+  );
+  const frame = card.querySelector('iframe');
+  const stage = card.querySelector('.visualization-stage');
+  const send = (height, nonce = frame.dataset.nonce, source = frame.contentWindow) =>
+    window.dispatchEvent(
+      new window.MessageEvent('message', {
+        source,
+        data: { type: 'socrates-viz-size', cardId: 'simulation', nonce, height },
+      }),
+    );
+  send(700, 'wrong');
+  assert.equal(stage.style.height, '');
+  send(700, frame.dataset.nonce, window);
+  assert.equal(stage.style.height, '');
+  send(700);
+  assert.equal(stage.style.height, '702px');
+  send(230);
+  assert.equal(stage.style.height, '232px');
+  send(Infinity);
+  assert.equal(stage.style.height, '232px');
+  send(5000);
+  assert.equal(stage.style.height, '1600px');
+  disposeVisualization(card);
+  send(300);
+  assert.equal(stage.style.height, '1600px');
+});
+
 test('cleanup failure is reported once and does not block card removal', async (context) => {
   const diagnostics = [];
   context.mock.method(console, 'warn', (...args) => diagnostics.push(args));

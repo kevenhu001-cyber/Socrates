@@ -1,5 +1,6 @@
 import { Box, Button, Group, Text } from '@mantine/core';
-import { useMemo, useReducer, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useContext, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
 import { learningUiIssues, normalizeLearningUiNode, type LearningUiNode } from '@socrates/core/learningUi';
 import {
@@ -7,6 +8,8 @@ import {
   parseAnswerKey, quizOptionMark, quizReducer, splitDerivationSteps,
 } from '@socrates/core/learn';
 import { useLanguage, usePreferences } from '../../../lib/language';
+import { apiLegacy } from '../../../lib/api';
+import { SessionIdContext } from '../sessionContext';
 import { RichText } from '../Markdown';
 import styles from '../chat.module.css';
 
@@ -16,8 +19,8 @@ import styles from '../chat.module.css';
  * The contract, the quiz state machine, the grading rule and the copy are the
  * shared `@socrates/core` ones, so a card grades and reads exactly as the
  * legacy tutor's. What differs is the host: these are compact cards inside a
- * surface, not the tutor's full-screen scaffolds, so grading stays local and
- * no practice attempt is posted back to the server.
+ * surface, not the tutor's full-screen scaffolds. Quiz grading stays shared;
+ * incorrect answers are also written to the cross-session mistake store.
  */
 
 function useStrings() {
@@ -38,16 +41,49 @@ function Frame({ kind, label, title, children }: {
 }
 
 function Quiz({ card }: { card: LearningUiNode }) {
+  const t = useLanguage();
   const strings = useStrings();
+  const sessionId = useContext(SessionIdContext);
+  const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
+  const [recordState, setRecordState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const savedMistakeId = useRef<string | null>(null);
   const key = useMemo(() => parseAnswerKey(card.correct), [card.correct]);
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
   const picked = options.filter((option) => state.selected.includes(option.letter));
+  const saveIncorrectAnswer = async (answer: readonly string[]) => {
+    if (savedMistakeId.current || recordState === 'saving') return;
+    setRecordState('saving');
+    const userAnswer = answer.map((letter) => {
+      const option = options.find((item) => item.letter === letter);
+      return option ? `${letter}. ${option.text}` : letter;
+    }).join('\n');
+    try {
+      const saved = await apiLegacy<{ id: string }>('/api/mistakes', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(sessionId ? { sessionId } : {}),
+          nodeName: card.title || card.term || null,
+          questionContent: card.q || card.title || 'Quiz question',
+          userAnswer,
+          correctAnswer: formatAnswerKey(key),
+          source: 'quiz',
+        }),
+      });
+      savedMistakeId.current = saved.id;
+      setRecordState('saved');
+      void queryClient.invalidateQueries({ queryKey: ['learning', 'mistakes'] });
+    } catch {
+      setRecordState('failed');
+    }
+  };
   const settle = () => {
+    const verdict = gradeQuiz(state.selected, key);
     dispatch({ type: 'submit' });
-    dispatch({ type: 'resolve', verdict: gradeQuiz(state.selected, key), feedback: '' });
+    dispatch({ type: 'resolve', verdict, feedback: '' });
+    if (verdict === 'incorrect') void saveIncorrectAnswer(state.selected);
   };
   const pick = (letter: string) => {
     if (answered) return;
@@ -59,6 +95,14 @@ function Quiz({ card }: { card: LearningUiNode }) {
       dispatch({ type: 'resolve', verdict: 'recorded', feedback: '' });
     }
   };
+  function tSaveLabel(kind: 'saving' | 'saved' | 'failed' | 'retry') {
+    return ({
+      saving: t({ en: 'Saving to Mistake Book…', zh: '正在保存到错题本…' }),
+      saved: t({ en: 'Saved to Mistake Book', zh: '已保存到错题本' }),
+      failed: t({ en: 'Could not save this answer.', zh: '未能保存这次答题。' }),
+      retry: t({ en: 'Retry', zh: '重试' }),
+    })[kind];
+  }
   return <Frame kind="quiz" label={strings.label.quiz}>
     {card.q && <div className={styles.surfaceLearnBody}><RichText text={card.q} /></div>}
     {multi && <Text size="xs" c="dimmed">{strings.quizMulti}</Text>}
@@ -92,6 +136,17 @@ function Quiz({ card }: { card: LearningUiNode }) {
         <Text size="xs" c="dimmed">{strings.quizExplanation}</Text>
         <RichText text={card.explanation} />
       </div>}
+      {recordState === 'saving' && <Text size="xs" c="dimmed" role="status">
+        {tSaveLabel('saving')}
+      </Text>}
+      {recordState === 'saved' && <Text size="xs" c="dimmed" role="status">
+        {tSaveLabel('saved')}
+      </Text>}
+      {recordState === 'failed' && <Group gap={6} role="status">
+        <Text size="xs" c="dimmed">{tSaveLabel('failed')}</Text>
+        <Button size="compact-xs" variant="subtle" radius="xl"
+          onClick={() => void saveIncorrectAnswer(state.selected)}>{tSaveLabel('retry')}</Button>
+      </Group>}
       {state.verdict === 'incorrect' && <Group gap={6}>
         <Button size="compact-xs" variant="subtle" radius="xl"
           onClick={() => dispatch({ type: 'retry' })}>{strings.quizRetry}</Button>

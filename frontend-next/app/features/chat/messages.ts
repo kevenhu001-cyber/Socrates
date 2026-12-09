@@ -64,6 +64,10 @@ export interface StoredMessage {
   parentId?: string | null;
   rawText?: string | null;
   content?: string | null;
+  /** Formatted-HTML answer payload (`entry.html` on the wire). Carried
+   *  separately from text so an HTML-only answer renders as a sandboxed
+   *  document instead of an empty bubble. */
+  html?: string | null;
   reasoningContent?: string | null;
   summary?: string | null;
   attachments?: StoredAttachment[] | null;
@@ -205,15 +209,26 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   /* A reopened turn keeps its timing in `turn_runtime`; carry it to the
      "Thought for Ns" label without widening the message wire shape. */
   const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
+  const custom: Record<string, unknown> = {};
+  if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
+  if (typeof message.html === 'string' && message.html) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,
-    ...(reasoningDurationSec ? { metadata: { custom: { reasoningDurationSec } } } : {}),
+    ...(Object.keys(custom).length ? { metadata: { custom } } : {}),
   };
+}
+
+/** Plain-text stand-in for an HTML-only row when history is replayed to the
+ *  provider: tags stripped, entities left raw (the model reads intent, and
+ *  the original row still renders as HTML for the user). */
+function htmlToText(html: string) {
+  return html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMessage[] {
   return messages.filter(isVisibleMessage).slice(-100).map((message) => {
-    const rawText = textOf(message);
+    const rawText = textOf(message) || (typeof message.html === 'string' ? htmlToText(message.html) : '');
     const pointers = (message.attachments ?? []).flatMap((file) => file.fileId
       ? [`[Attached file: "${file.name.replace(/[\r\n"]/g, ' ')}" (${file.mime}, ${file.size} bytes) — fileId: ${file.fileId}. Call read_attachment with this fileId to read its contents.]`]
       : []);

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { api, apiResponse } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
-import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toolId, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage } from './messages';
+import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage } from './messages';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
 
@@ -42,9 +42,32 @@ function resultPatch(result: ChatStreamResult): Partial<StoredMessage> {
     rawText: result.text,
     reasoningContent: result.reasoning,
     summary: result.summary,
+    /* An HTML-only answer must survive the round trip: the transport counts
+       it as an answer, so dropping it here rendered a blank bubble. */
+    ...(result.html ? { html: result.html } : {}),
     ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}),
     state: result.status === 'completed' ? undefined : result.status,
   };
+}
+
+/** Localized copy for transport failure codes; unknown codes keep the
+ *  server message so a new backend failure stays diagnosable. */
+function humanError(error: { message: string; code?: string | null }, t: (text: { en: string; zh: string }) => string) {
+  switch (error.code) {
+    case 'NO_STREAM_BODY':
+    case 'EMPTY_STREAM':
+      return t({ en: 'The model returned an empty response. Please try again.', zh: '模型返回了空响应，请重试。' });
+    case 'STREAM_INTERRUPTED':
+      return t({ en: 'The connection was interrupted. Please send again.', zh: '连接中断，请重新发送。' });
+    case 'RESUME_TIMEOUT':
+      return t({ en: 'Could not recover the interrupted response. Please send again.', zh: '无法恢复中断的回复，请重新发送。' });
+    case 'TURN_CONFLICT':
+      return t({ en: 'This conversation is already generating a response.', zh: '该对话已有进行中的回复。' });
+    case 'NO_ANSWER':
+      return t({ en: 'The model finished without an answer. Please try again.', zh: '模型未给出回复，请重试。' });
+    default:
+      return error.message;
+  }
 }
 
 export const learningModes = [
@@ -70,13 +93,21 @@ export function useConversation({
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
+  const cursorRef = useRef(cursor);
+  const earlierPageRequest = useRef<Promise<boolean> | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState(session?.id);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
   const [queued, setQueued] = useState<QueuedPrompt | null>(null);
   const queuedRef = useRef<QueuedPrompt | null>(null);
   const [learningMode, setLearningMode] = useState<string | null>(null);
+  const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(null);
+  const [approvalWaiting, setApprovalWaiting] = useState(false);
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const selectedMode = useChatOptions((store) => store.mode);
   const reasoning = useChatOptions((store) => store.reasoning);
+  const speed = useChatOptions((store) => store.speed);
+  const webSearch = useChatOptions((store) => store.webSearch);
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
   const preparing = useRef<AbortController | null>(null);
@@ -93,32 +124,70 @@ export function useConversation({
     ));
   }, []);
 
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
+
   const streamHandlers = useCallback((id: string): ChatStreamHandlers => {
     const tools = new Map<string, Record<string, unknown>>();
-    function tool(value: unknown) {
-      if (Array.isArray(value)) {
-        value.forEach(tool);
-        return;
+    /* Calls without any stable id used to merge by tool name, collapsing
+       two same-name calls into one row. Mint one ordinal per unnamed
+       tool_use and reuse it for that name's progress/result events. */
+    const anonymousOrdinal = new Map<string, number>();
+    const lastAnonymous = new Map<string, string>();
+    function keyFor(value: Record<string, unknown>, fresh: boolean) {
+      /* toolId() falls back to the tool name; only its id fields count as a
+         stable call identity here. */
+      const explicit = value.id ?? value.toolCallId ?? value.callId ?? value.tool_use_id ?? value.executionId;
+      if (typeof explicit === 'string' && explicit) return explicit;
+      const name = String(value.name ?? value.tool ?? value.toolName ?? 'tool');
+      if (fresh || !lastAnonymous.has(name)) {
+        const ordinal = (anonymousOrdinal.get(name) ?? 0) + 1;
+        anonymousOrdinal.set(name, ordinal);
+        const key = `${name}~anon-${ordinal}`;
+        lastAnonymous.set(name, key);
+        return key;
       }
-      if (!value || typeof value !== 'object') return;
-      const key = toolId(value);
-      if (!key) return;
-      tools.set(key, { ...tools.get(key), ...value });
-      publish(id, { toolCalls: [...tools.values()] });
+      return lastAnonymous.get(name)!;
+    }
+    function tool(fresh: boolean) {
+      return (value: unknown) => {
+        if (Array.isArray(value)) {
+          value.forEach((item) => tool(fresh)(item));
+          return;
+        }
+        if (!value || typeof value !== 'object') return;
+        const record = value as Record<string, unknown>;
+        const key = keyFor(record, fresh);
+        tools.set(key, { ...tools.get(key), ...record, id: tools.get(key)?.id ?? key });
+        publish(id, { toolCalls: [...tools.values()] });
+      };
     }
     return {
-      onDelta: (_delta, rawText) => publish(id, { rawText }),
+      onDelta: (_delta, rawText) => { setRetryNotice(null); publish(id, { rawText }); },
       onReasoning: (_delta, reasoningContent) => publish(id, { reasoningContent }),
       onTurnSummary: ({ summary }) => publish(id, { summary }),
-      onToolUse: tool,
-      onToolProgress: tool,
-      onToolResult: tool,
+      onToolUse: tool(true),
+      onToolProgress: tool(false),
+      onToolResult: tool(false),
+      onRetry: (notice) => setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts }),
+      onToolApproval: () => setApprovalWaiting(true),
     };
   }, [publish]);
 
   useEffect(() => {
     mounted.current = true;
     const id = session?.id;
+    if (id) {
+      sessionId.current = id;
+      setActiveSessionId(id);
+    }
     const pending = id ? pendingTurn(id) : null;
     if (id && pending) {
       const abort = new AbortController();
@@ -132,7 +201,7 @@ export function useConversation({
       }).then((result) => {
         if (abort.signal.aborted) return;
         publish(pending.assistantId, resultPatch(result));
-        if (result.error) setError(result.error.message);
+        if (result.error) setError(humanError(result.error, t));
         savePendingTurn(id);
       }).catch((err: unknown) => {
         if (!abort.signal.aborted) setError(err instanceof Error ? err.message : String(err));
@@ -152,30 +221,58 @@ export function useConversation({
       recovery.current = null;
       previousRecovery?.abort.abort();
     };
-  }, [session?.id, publish, streamHandlers]);
+  }, [session?.id, publish, streamHandlers, t]);
 
-  const loadEarlier = useCallback(async () => {
-    if (!session?.id || !cursor) return;
-    const query = new URLSearchParams({ before: cursor.createdAt, beforeId: cursor.id, limit: '40' });
-    try {
+  const fetchEarlierPage = useCallback(async () => {
+    const pageCursor = cursorRef.current;
+    if (!session?.id || !pageCursor) return false;
+    if (earlierPageRequest.current) return earlierPageRequest.current;
+
+    const request = (async () => {
+      const query = new URLSearchParams({ before: pageCursor.createdAt, beforeId: pageCursor.id, limit: '40' });
       const page = await api<{ messages: StoredMessage[]; cursor: HistoryCursor | null }>(
         `/api/v2/sessions/${encodeURIComponent(session.id)}/messages?${query}`,
       );
+      cursorRef.current = page.cursor;
+      setCursor(page.cursor);
       setMessages((current) => {
         const ids = new Set(current.map(messageId));
         return [...page.messages.filter((message) => isVisibleMessage(message) && !ids.has(messageId(message))), ...current];
       });
-      setCursor(page.cursor);
+      return !page.cursor || page.cursor.id !== pageCursor.id || page.cursor.createdAt !== pageCursor.createdAt;
+    })();
+    earlierPageRequest.current = request;
+    try {
+      return await request;
+    } finally {
+      if (earlierPageRequest.current === request) earlierPageRequest.current = null;
+    }
+  }, [session?.id]);
+
+  const loadEarlier = useCallback(async () => {
+    try {
+      await fetchEarlierPage();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
-  }, [cursor, session?.id]);
+  }, [fetchEarlierPage]);
+
+  const loadAllEarlier = useCallback(async () => {
+    while (cursorRef.current) {
+      const previous = cursorRef.current;
+      const advanced = await fetchEarlierPage();
+      const next = cursorRef.current;
+      if (!advanced || (next?.id === previous.id && next.createdAt === previous.createdAt)) break;
+    }
+  }, [fetchEarlierPage]);
 
   const start = useCallback(async (history: StoredMessage[], options: { fork?: boolean; assistantId?: string } = {}) => {
     if (!model || busy.current || !history.length) return;
     busy.current = true;
     setRunning(true);
     setError('');
+    setRetryNotice(null);
+    setApprovalWaiting(false);
     const assistantId = options.assistantId || crypto.randomUUID();
     const lastUser = history.at(-1);
     let id = sessionId.current;
@@ -201,19 +298,22 @@ export function useConversation({
                 role: message.role, clientId: messageId(message), rawText: textOf(message),
                 content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
                 summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
+                ...(message.html ? { html: message.html } : {}),
               })),
             } : {}),
           }),
         });
         id = saved.id;
-        if (!options.fork) sessionId.current = id;
+        sessionId.current = id;
+        setActiveSessionId(id);
         void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       }
       if (!id || !mounted.current || preparation.signal.aborted) return;
       const currentId = id;
       setMessages([...history, makeAssistant(assistantId)]);
       controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions),
+        messages: applyTurnInstructions(history, customInstructions, webSearch),
+        response_speed: speed,
         sessionId: currentId,
         ragSessionId: currentId,
         projectId,
@@ -238,9 +338,11 @@ export function useConversation({
       if (!mounted.current || active.current !== controller) return;
       if (!result.error?.retryable) savePendingTurn(currentId);
       publish(assistantId, resultPatch(result));
-      if (result.error) setError(result.error.message);
+      setRetryNotice(null);
+      if (result.error) setError(humanError(result.error, t));
       void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
+      if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
       if (opening && result.status === 'completed') void navigate(`/chat/${encodeURIComponent(currentId)}`);
     } catch (err) {
       if (mounted.current && !preparation.signal.aborted) {
@@ -253,7 +355,7 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, learningMode, mode, model, navigate, reasoning, projectId, publish, queryClient, session?.assistantId, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.title, streamHandlers, t, userId]);
 
   const append = useCallback(async (message: AppendMessage, editing: boolean) => {
     const at = message.parentId ? messages.findIndex((row) => messageId(row) === message.parentId) : -1;
@@ -329,7 +431,7 @@ export function useConversation({
     messages,
     convertMessage: toThreadMessage,
     isRunning: running,
-    isSendDisabled: !model,
+    isSendDisabled: !model || offline,
     hasEarlier: Boolean(cursor),
     onLoadEarlier: loadEarlier,
     onNew: (message) => append(message, false),
@@ -348,20 +450,40 @@ export function useConversation({
     }
   }
 
-  return { runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued };
+  return {
+    runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
+    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId,
+    retryNotice, approvalWaiting, offline,
+  };
 }
 
-function applyTurnInstructions(history: StoredMessage[], instructions?: string | null) {
+/* Register-only voice snippets for the non-default tone presets. The
+   settings surface persists the choice under `socrates-tone`; these texts
+   are the consumer. "default" adds nothing so the server voice stands. */
+const TONE_VOICE: Record<string, string> = {
+  friendly: 'Speak warmly and approachably, like a knowledgeable friend. Use plain language and analogies where they help; never condescend.',
+  efficient: 'Be direct and efficient: answer the question at hand with minimal preamble and no filler.',
+  professional: 'Write in a formal, precise register with exact terminology. Separate verified facts from inference and state material uncertainty.',
+  candid: 'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
+};
+
+function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, webSearch = true) {
   const messages = buildProviderHistory(history);
   let language: string | null = null;
+  let tone: string | null = null;
   try {
     language = localStorage.getItem('socrates-reply-language');
+    tone = localStorage.getItem('socrates-tone');
   } catch {
     // An unavailable preference defaults to following the user's input.
   }
   const directives = [
     instructions?.trim(),
+    tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
+    /* The composer toggle is the user's tool consent: off means this turn
+       must not call the web search/fetch tools at all. */
+    webSearch ? null : 'Do not use web search or web fetch tools in this reply; answer from your own knowledge.',
   ].filter(Boolean);
   return directives.length
     ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }, ...messages.slice(-99)]

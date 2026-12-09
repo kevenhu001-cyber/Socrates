@@ -7,6 +7,7 @@ import { IMAGE_SEARCH_TOOL, WEB_SEARCH_TOOL } from '../webSearch.js';
 import { WEB_FETCH_TOOL } from '../util/fetchBatch.js';
 import { READ_ATTACHMENT_TOOL } from '../embeddings/attachmentReader.js';
 import { SAVE_MEMORY_TOOL } from '../memoryTool.js';
+import { UPDATE_KNOWLEDGE_MAP_TOOL } from '../knowledgeMapTool.js';
 import { DOCUMENT_TOOL } from '../core/planning.js';
 import { CREATE_SITE_TOOL } from '../siteCreation.js';
 import { SCHEDULE_TASK_TOOL } from '../core/scheduledTaskCreation.js';
@@ -118,6 +119,12 @@ export function createToolRegistry({
     {
       modelDefinition: SAVE_MEMORY_TOOL,
       enabled: true,
+      pure: false,
+      sessionSerial: 'durable-writes',
+    },
+    {
+      modelDefinition: UPDATE_KNOWLEDGE_MAP_TOOL,
+      enabled: mode === 'tutor',
       pure: false,
       sessionSerial: 'durable-writes',
     },

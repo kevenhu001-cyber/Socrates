@@ -569,6 +569,7 @@ function mountExtensionRenderer(
       message?: string;
       id?: number;
       source?: string;
+      height?: number;
     }>,
   ) {
     const data = event.data || {};
@@ -604,6 +605,14 @@ function mountExtensionRenderer(
     }
     if (data.type === 'socrates-viz-ready') {
       frame.dataset.ready = 'true';
+      return;
+    }
+    if (data.type === 'socrates-viz-size' && spec.template === 'interactive_simulation') {
+      if (typeof data.height !== 'number' || !Number.isFinite(data.height) || data.height <= 0)
+        return;
+      // Bound model-authored content; larger simulations remain scrollable in
+      // their sandbox rather than consuming an unbounded amount of transcript.
+      stage.style.height = Math.min(1600, Math.max(160, Math.ceil(data.height) + 2)) + 'px';
       return;
     }
     if (data.type !== 'socrates-viz-error') return;

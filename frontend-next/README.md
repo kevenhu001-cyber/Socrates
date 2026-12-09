@@ -10,7 +10,8 @@ npm run dev
 
 The development application listens on port 5180. `npm run build` produces a static document
 and assets in `build/client`. The server must proxy `/api/v2` to the Socrates API and serve the
-generated document for client routes. Production deployment still builds `frontend/`.
+generated document for client routes. `deploy.sh` currently defaults to this app through
+`SPA_SOURCE=frontend-next`; set `SPA_SOURCE=frontend` to build the legacy Vite app instead.
 
 ## Architecture
 
@@ -55,22 +56,34 @@ with the 140ms motion token; layout and panels use the 220ms token. Honor reduce
 keyboard focus and native disclosure behavior. Use the existing Noto Sans SC subset for Chinese
 with system fallback for characters beyond the subset.
 
-## Feature comparison
+## Feature comparison with `frontend/`
 
-| Area | Integrated in this directory | Remaining before a production replacement |
+| Area | Integrated in `frontend-next/` | Remaining parity gaps |
 | --- | --- | --- |
-| Web shell and chat | Sign-in screen, nested workspace, recent sessions, chat and tutor prompts, SSE send and stop, reasoning, generic tool activity, Markdown, math, file selection and upload, history paging and virtual rows | Verify legacy account/OAuth/Clerk handoffs and mobile web session compatibility. Complete workspace navigation actions, per-message feedback, dictation and voice, context tools, and full vendor acceptance. |
-| Branches and sharing | Edit and regenerate through a new server session linked to its origin, conversation share links, shared chat and exam readers | Verify branch metadata and older history preservation against live storage. Match artifact sharing and all public aliases. |
-| Learning | Exam generation and saved answers through existing services, shared grading from core, tutor learning-mode selection | Tutor onboarding, diagnostic flow, knowledge map and classroom workflow parity. |
-| Reading and workspaces | Projects, scheduled tasks, plugin connectors, library uploads and document/media previews | Complete directory history pagination, custom plugin flows, all artifact viewers, Assistants, Sites and image tools. |
-| Tool output | SSE events and generic tool records survive streaming and history reads | Port dedicated visualization, code execution, approval and interactive learning card renderers, including restored states. |
-| Settings | Account, models, personalization, memory, notifications, data and permissions | Compare all legacy panels and verify writes/permissions with a live test account. |
+| Shell and account | Nested workspace, recent sessions, section/message search, pin/rename/delete, email and GitHub sign-in, email codes, verification and password recovery | `/admin`, `/profile`, `/assistants` and `/sites` are not routed here. Image creation remains outside the migration scope. Verify Clerk/browser-login handoffs and mobile web session compatibility. |
+| Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachments and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch | Port legacy composer context/extension actions. Verify branch metadata and preservation of older history against live storage. |
+| Sharing | Conversation links, shared chat and exam readers | Artifact sharing and every legacy public alias are not covered. |
+| Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Knowledge snapshots/history and classroom workflow remain gaps. |
+| Workspaces and files | Projects, scheduled tasks, plugin connectors, library uploads, image/video/audio/PDF/text previews | Assistants and Sites are absent. The library does not yet match the legacy DOCX/PPTX/XLSX and other office-format preview engines; custom plugin flows and directory-history parity need review. |
+| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns | Approval UI and the full set of artifact viewers are not ported. Code execution output is still a plain text sheet. |
+| Settings | Account, models, personalization, memory, notifications, data and permissions | Compare remaining legacy panels and verify writes and permission flows with a live test account. |
 
-The new shell has no Mount Registry, manually attached React root or Legacy Bridge import.
-The legacy debt report still applies to the production source tree. On the migration branch the
-report measured `0 / 0 / 0 / 1 / 0` across its five metrics, including the existing lookup in
-`SettingsPageChrome.tsx`. Run `node frontend/scripts/check-dual-stack.mjs --report` from the
-repository root to reproduce the count.
+`frontend-next/` does not import the legacy Mount Registry or Legacy Bridge. The legacy debt report
+measures only the `frontend/` tree; it is not a production-source status report after the
+`SPA_SOURCE` switch. Reproduce that legacy-tree count with
+`node frontend/scripts/check-dual-stack.mjs --report` from the repository root.
+
+The two trees also use separate component systems: `frontend-next/` uses Mantine and Lucide,
+while `frontend/` uses its local React UI primitives, Base UI overlays and centralized icon
+pipeline. When porting a surface, compare focus behavior, control sizing, menu/dialog lifecycle,
+theme states and mobile interaction explicitly; similar component names do not imply parity.
+
+## Migration gate gaps
+
+`deploy.sh` now defaults to `frontend-next/`, but the merge-gate workflow still installs, lints,
+builds and runs Playwright from `frontend/`. Add a `frontend-next/` CI lane before relying on the
+merge gate for production changes. Its current automated coverage is a chat transport unit test
+and a workspace Playwright spec; the route and feature parity above is not yet exercised broadly.
 
 ```sh
 npm run typecheck

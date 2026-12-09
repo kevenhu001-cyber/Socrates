@@ -1,13 +1,13 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Loader, Modal,
+  ActionIcon, Alert, Anchor, Button, Center, Group, Loader, Modal,
   Menu, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -26,6 +26,9 @@ export default function ChatPage() {
   const { chatId } = useParams();
   const [search] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const routeState = location.state as { composePrompt?: unknown } | null;
+  const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
   const account = useAccount();
   const t = useLanguage();
   const session = useQuery({
@@ -33,6 +36,11 @@ export default function ChatPage() {
     queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId ?? '')}?tail=40`, { signal }),
     enabled: Boolean(chatId && account.data),
   });
+
+  useEffect(() => {
+    if (!initialPrompt) return;
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [initialPrompt, location.pathname, location.search, navigate]);
 
   if (!account.data) {
     return <div className={styles.guestHome}>
@@ -45,7 +53,8 @@ export default function ChatPage() {
   if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
   return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}`}
-    session={session.data} userId={account.data.id} projectId={session.data?.projectId ?? search.get('project') ?? undefined} />;
+    session={session.data} userId={account.data.id} projectId={session.data?.projectId ?? search.get('project') ?? undefined}
+    initialPrompt={initialPrompt} />;
 }
 
 function HomeTitle() {
@@ -57,7 +66,12 @@ function HomeTitle() {
   </div>;
 }
 
-function ThreadHeader({ session }: { session: SessionDetail }) {
+function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
+  session: SessionDetail;
+  findOpen: boolean;
+  onFind: () => void;
+  setFindButton: (node: HTMLButtonElement | null) => void;
+}) {
   const t = useLanguage();
   const mobileThreadHeader = useOutletContext<{ mobileThreadHeader: HTMLElement | null } | undefined>()?.mobileThreadHeader;
   const mobile = useMediaQuery('(max-width: 47.999em)');
@@ -72,50 +86,108 @@ function ThreadHeader({ session }: { session: SessionDetail }) {
         {t({ en: 'Original conversation', zh: '原始对话' })}
       </Anchor>}
     </div>
-    <ShareConversation id={session.id} />
+    <Group gap={4} wrap="nowrap">
+      <ActionIcon ref={setFindButton} variant="subtle" color="gray" size={32}
+        aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+        aria-expanded={findOpen} onClick={onFind}>
+        <SearchIcon size={18} />
+      </ActionIcon>
+      <ShareConversation id={session.id} />
+    </Group>
   </Header>;
   return compact ? createPortal(content, compact) : content;
 }
 
-function Conversation({ session, userId, projectId }: {
+function Conversation({ session, userId, projectId, initialPrompt }: {
   session?: SessionDetail;
   userId: string;
   projectId?: string;
+  initialPrompt?: string;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const findButtonRef = useRef<HTMLButtonElement | null>(null);
+  const findReturnFocus = useRef<HTMLElement | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [pendingInitialPrompt, setPendingInitialPrompt] = useState(initialPrompt);
   const { model, pending } = useModels();
   const conversation = useConversation({ session, userId, model, projectId });
+  const openFind = () => {
+    const active = document.activeElement;
+    findReturnFocus.current = active instanceof HTMLElement && active !== document.body
+      ? active : findButtonRef.current;
+    setFindOpen(true);
+  };
+  const closeFind = () => {
+    setFindOpen(false);
+    const target = findReturnFocus.current ?? findButtonRef.current;
+    window.requestAnimationFrame(() => {
+      const destination = target?.isConnected ? target : findButtonRef.current;
+      if (destination?.isConnected) destination.focus({ preventScroll: true });
+    });
+  };
+
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
     <ThreadPrimitive.Root className={styles.thread}>
-      {session && <ThreadHeader session={session} />}
+      {session && <ThreadHeader session={session} findOpen={findOpen} onFind={openFind}
+        setFindButton={(node) => { findButtonRef.current = node; }} />}
       <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport}>
         <AuiIf condition={(state) => state.thread.isEmpty}>
           <div className={styles.home} data-empty-session={session ? true : undefined}>
             {!session && <HomeTitle />}
             <div className={styles.homeDock}>
               {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+              <TurnNotices conversation={conversation} />
               <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
               <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} followUp={Boolean(session)} mode={conversation.mode}
-                learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
+                learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
+                draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId}
+                initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
             </div>
           </div>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isEmpty}>
-          <Transcript viewport={viewport} sessionId={session?.id} storedMessages={session?.messages} />
+          <Transcript viewport={viewport} sessionId={conversation.activeSessionId ?? session?.id}
+            storedMessages={conversation.messages}
+            findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
+            loadAllEarlier={conversation.loadAllEarlier} />
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isEmpty}>
           <ThreadPrimitive.ViewportFooter className={styles.footer}>
             <ScrollToBottom />
             {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+            <TurnNotices conversation={conversation} />
             <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
             <ConversationComposer disabled={!model && !pending} canSwitchMode={false} followUp={Boolean(session)} mode={conversation.mode}
-              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
+              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
+              draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId}
+              initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
           </ThreadPrimitive.ViewportFooter>
         </AuiIf>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>
   </AssistantRuntimeProvider>;
+}
+
+function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConversation> }) {
+  const t = useLanguage();
+  return <>
+    {conversation.offline && <Alert color="yellow" variant="light" role="alert" mb="sm">
+      {t({ en: 'You are offline. Sending is paused; your draft is kept on this device.', zh: '当前离线，发送已暂停；草稿会保存在本机。' })}
+    </Alert>}
+    {conversation.retryNotice && <Alert color="gray" variant="light" role="status" mb="sm">
+      {t({
+        en: `Connection hiccup — retrying (${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts})…`,
+        zh: `连接波动，正在重试（${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts}）…`,
+      })}
+    </Alert>}
+    {conversation.approvalWaiting && <Alert color="yellow" variant="light" role="alert" mb="sm">
+      {t({
+        en: 'A tool is waiting for approval before it can run.',
+        zh: '有一个工具正在等待批准后才能运行。',
+      })}
+    </Alert>}
+  </>;
 }
 
 function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; onCancel: () => void }) {
@@ -133,7 +205,7 @@ function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; on
   </div>;
 }
 
-function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile }: {
+function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile, initialPrompt, onInitialPromptConsumed, draftKey, userId }: {
   disabled: boolean;
   canSwitchMode: boolean;
   followUp: boolean;
@@ -141,6 +213,10 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   learningMode: string | null;
   setLearningMode: (value: string | null) => void;
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
+  initialPrompt?: string;
+  onInitialPromptConsumed?: () => void;
+  draftKey?: string;
+  userId?: string;
 }) {
   const t = useLanguage();
   const root = useRef<HTMLFormElement | null>(null);
@@ -156,11 +232,51 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
+  useEffect(() => {
+    if (!initialPrompt) return;
+    setComposerText(root.current, initialPrompt);
+    root.current?.querySelector('textarea')?.focus();
+    onInitialPromptConsumed?.();
+  }, [initialPrompt, onInitialPromptConsumed]);
+
+  /* Draft persistence: the composer text is saved per conversation (and
+     per account) so a reload or accidental navigation does not lose an
+     unsent message. Restored once on mount; cleared on send. */
+  const draftStorageKey = draftKey && userId ? `socrates-next-draft:${userId}:${draftKey}` : null;
+  const draftRestored = useRef(false);
+  useEffect(() => {
+    if (!draftStorageKey || draftRestored.current) return;
+    draftRestored.current = true;
+    try {
+      const saved = localStorage.getItem(draftStorageKey);
+      if (saved) setComposerText(root.current, saved);
+    } catch {
+      // Storage unavailable: drafting stays in-memory only.
+    }
+  }, [draftStorageKey]);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onComposerInput = () => {
+    if (!draftStorageKey) return;
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = setTimeout(() => {
+      const textarea = root.current?.querySelector('textarea');
+      try {
+        if (textarea?.value) localStorage.setItem(draftStorageKey, textarea.value);
+        else localStorage.removeItem(draftStorageKey);
+      } catch {
+        // See above: persistence is best-effort.
+      }
+    }, 300);
+  };
+  const clearDraft = () => {
+    if (!draftStorageKey) return;
+    try { localStorage.removeItem(draftStorageKey); } catch { /* best-effort */ }
+  };
   const placeholder = followUp
     ? t({ en: 'Follow up', zh: '继续跟进' })
     : t({ en: 'Ask anything', zh: '有什么想问的？' });
   return <div className={styles.composeArea}>
-    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}>
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root} onInput={onComposerInput}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
         <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode} />
@@ -185,7 +301,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
+            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton} onClick={clearDraft}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} /></ActionIcon>
           </ComposerPrimitive.Send>
         </AuiIf>
@@ -250,6 +366,10 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
   mode: 'chat' | 'tutor';
 }) {
   const setMode = useChatOptions((state) => state.setMode);
+  const speed = useChatOptions((state) => state.speed);
+  const setSpeed = useChatOptions((state) => state.setSpeed);
+  const webSearch = useChatOptions((state) => state.webSearch);
+  const setWebSearch = useChatOptions((state) => state.setWebSearch);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
@@ -279,6 +399,23 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
             <span className={styles.menuRowSub}>{t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' })}</span>
           </span>
         </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item leftSection={<SearchIcon size={20} />} aria-current={webSearch ? 'true' : undefined}
+          rightSection={webSearch ? <CheckIcon size={14} aria-hidden /> : undefined}
+          onClick={() => setWebSearch(!webSearch)}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Let the model look things up online', zh: '允许模型在线查找资料' })}</span>
+          </span>
+        </Menu.Item>
+        <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
+        {(['standard', 'fast'] as const).map((value) => (
+          <Menu.Item key={value} aria-current={value === speed ? 'true' : undefined}
+            rightSection={value === speed ? <CheckIcon size={14} aria-hidden /> : undefined}
+            onClick={() => setSpeed(value)}>
+            {value === 'standard' ? t({ en: 'Standard', zh: '标准' }) : t({ en: 'Fast', zh: '快速' })}
+          </Menu.Item>
+        ))}
         {canSwitchMode && <>
           <Menu.Divider visibleFrom="sm" />
           <Menu.Label visibleFrom="sm">{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>

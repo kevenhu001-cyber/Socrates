@@ -186,6 +186,20 @@ test('function chart surfaces invalid expressions to the repair affordance', () 
   );
 });
 
+test('function charts fit positive domains without inventing logarithm annotations', () => {
+  const option = optionForChart(
+    {
+      template: 'function',
+      payload: { functions: [{ expression: 'ln(x) + 2', domain: [2, 10] }] },
+    },
+    colors,
+  );
+  assert.ok(option.xAxis.min > 0 && option.xAxis.min <= 2);
+  assert.ok(option.xAxis.max >= 10);
+  assert.equal(option.series[0].markPoint, undefined);
+  assert.equal(option.series[0].markLine, undefined);
+});
+
 test('scatter axis names sit centred along their axes so a narrow card does not clip them', () => {
   const option = optionForChart(
     {

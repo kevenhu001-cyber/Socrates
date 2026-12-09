@@ -5,6 +5,7 @@ import {
   Code,
   Group,
   Image,
+  SegmentedControl,
   Skeleton,
   Modal,
   ScrollArea,
@@ -14,6 +15,9 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Download } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
 import { fetchFileContent } from './api';
 import type { LibraryEntry, Translate } from './types';
 import {
@@ -38,8 +42,25 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Could not preview this file.', zh: '无法预览此文件。' });
 }
 
+const RENDERABLE_ARTIFACT_LANGUAGES = new Set(['html', 'htm', 'svg', 'mermaid']);
+
+function artifactDownload(entry: LibraryEntry) {
+  const language = (entry.language || '').toLowerCase();
+  const extension = language === 'html' || language === 'htm' ? 'html'
+    : language === 'svg' ? 'svg' : language === 'mermaid' ? 'mmd' : 'txt';
+  const name = entry.name.includes('.') ? entry.name : `${entry.name}.${extension}`;
+  const mime = extension === 'svg' ? 'image/svg+xml' : extension === 'html' ? 'text/html' : 'text/plain';
+  return { url: URL.createObjectURL(new Blob([entry.sourceText || ''], { type: mime })), name };
+}
+
 export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModalProps) {
   const kind = entry ? getPreviewKind(entry) : 'unsupported';
+  const [artifactView, setArtifactView] = useState<'preview' | 'source'>('preview');
+  useEffect(() => { setArtifactView('preview'); }, [entry?.id]);
+  const artifactLanguage = (entry?.language || '').toLowerCase();
+  const artifactRenderable = entry?.source === 'artifact'
+    && RENDERABLE_ARTIFACT_LANGUAGES.has(artifactLanguage)
+    && Boolean(entry.sourceText);
   const contentQuery = useQuery({
     queryKey: ['library', 'file-content', entry?.id],
     queryFn: () => {
@@ -52,7 +73,7 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
   let body = null;
   if (entry) {
     if (entry.source === 'artifact') {
-      body = (
+      const sourceBody = (
         <Stack gap="xs">
           <ScrollArea.Autosize style={{ maxHeight: '65vh' }}>
             <Code block style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
@@ -67,6 +88,22 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
           ) : null}
         </Stack>
       );
+      if (!artifactRenderable || artifactView === 'source') {
+        body = sourceBody;
+      } else if (artifactLanguage === 'mermaid') {
+        body = <Suspense fallback={<Skeleton height={160} />}>
+          <MermaidDiagram code={entry.sourceText || ''} />
+        </Suspense>;
+      } else {
+        /* HTML/SVG artifacts render in a sandboxed document, never in the
+           app origin — the same isolation chat fences use. SVG gets a
+           minimal document shell so it scales to the modal width. */
+        const doc = artifactLanguage === 'svg'
+          ? `<!doctype html><body style="margin:0;display:grid;place-items:center">${entry.sourceText}</body>`
+          : entry.sourceText || '';
+        body = <iframe title={entry.name} sandbox="allow-scripts" srcDoc={doc}
+          style={{ width: '100%', height: '60vh', border: 0, borderRadius: 8, background: 'var(--mantine-color-body)' }} />;
+      }
     } else if (kind === 'image') {
       body = (
         <Image
@@ -172,7 +209,7 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
           <div className={directory.previewBody} key={entry.key}>{body}</div>
 
           <Group justify="space-between" gap="sm">
-            <div>
+            <Group gap="sm">
               {entry.source === 'file' ? (
                 <Button
                   component="a"
@@ -183,8 +220,33 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
                 >
                   {t({ en: 'Download original', zh: '下载原文件' })}
                 </Button>
-              ) : null}
-            </div>
+              ) : (
+                <Button
+                  variant="light"
+                  leftSection={<Download size={16} />}
+                  disabled={!entry.sourceText}
+                  onClick={() => {
+                    const { url, name } = artifactDownload(entry);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = name;
+                    link.click();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }}
+                >
+                  {t({ en: 'Download', zh: '下载' })}
+                </Button>
+              )}
+              {artifactRenderable && (
+                <SegmentedControl size="xs" value={artifactView}
+                  onChange={(value) => setArtifactView(value === 'source' ? 'source' : 'preview')}
+                  data={[
+                    { value: 'preview', label: t({ en: 'Preview', zh: '预览' }) },
+                    { value: 'source', label: t({ en: 'Source', zh: '源码' }) },
+                  ]}
+                  aria-label={t({ en: 'Artifact view', zh: '产物视图' })} />
+              )}
+            </Group>
             <Button variant="default" onClick={onClose}>
               {t({ en: 'Close', zh: '关闭' })}
             </Button>

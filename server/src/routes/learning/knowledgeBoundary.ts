@@ -57,7 +57,9 @@ router.get('/', async (req, res, next) => {
       for (let nodeIndex = 0; nodeIndex < nodes.length; nodeIndex += 1) {
         const node = nodes[nodeIndex];
         if (!node || typeof node !== 'object') continue;
-        const nodeStatus = typeof node.status === 'string' ? node.status : 'blank';
+        const nodeStatus = node.status === 'fuzzy' || node.status === 'internalized'
+          ? node.status
+          : 'blank';
         const nodeName =
           typeof node.name === 'string'
             ? node.name
@@ -76,6 +78,21 @@ router.get('/', async (req, res, next) => {
             typeof node.confidence_score === 'number'
               ? Math.max(0, Math.min(5, node.confidence_score))
               : 0,
+          definition: typeof node.definition === 'string' ? node.definition : null,
+          lastEvidence: typeof node.lastEvidence === 'string' ? node.lastEvidence : null,
+          lastAssessedAt: typeof node.lastAssessedAt === 'string' ? node.lastAssessedAt : null,
+          links: Array.isArray(node.links)
+            ? node.links.slice(0, 24).flatMap((link: unknown) => {
+                if (!link || typeof link !== 'object') return [];
+                const value = link as Record<string, unknown>;
+                if (typeof value.target !== 'string' || typeof value.why !== 'string') return [];
+                return [{
+                  target: value.target.slice(0, 180),
+                  relation: typeof value.relation === 'string' ? value.relation.slice(0, 80) : '',
+                  why: value.why.slice(0, 500),
+                }];
+              })
+            : [],
           systemNote: typeof node.system_note === 'string' ? node.system_note : null,
           userNote: typeof node.user_note === 'string' ? node.user_note : null,
           history: Array.isArray(node.history) ? node.history.slice(-30) : [],

@@ -2,6 +2,7 @@ import { ActionIcon } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { useAccount } from '../auth/session';
 import styles from './chat.module.css';
 
 /* Web Speech API shapes are not in lib.dom yet; only the surface the
@@ -49,6 +50,11 @@ export function setComposerText(root: ParentNode | null, value: string) {
 export function DictationButton() {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
+  /* The saved voice-language preference wins; "auto" follows the UI language. */
+  const voiceLanguage = useAccount().data?.preferences?.voiceLanguage;
+  const recognitionLang = voiceLanguage === 'zh-CN' || voiceLanguage === 'en-US'
+    ? voiceLanguage
+    : language === 'zh' ? 'zh-CN' : 'en-US';
   const [recording, setRecording] = useState(false);
   const [denied, setDenied] = useState(false);
   const recognitionRef = useRef<RecognitionLike | null>(null);
@@ -72,7 +78,7 @@ export function DictationButton() {
     if (baseRef.current) baseRef.current += ' ';
     finalRef.current = '';
     const recognition = new Ctor();
-    recognition.lang = language === 'zh' ? 'zh-CN' : 'en-US';
+    recognition.lang = recognitionLang;
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.onresult = (event) => {

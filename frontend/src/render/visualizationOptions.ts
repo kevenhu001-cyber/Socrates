@@ -24,7 +24,6 @@ interface NormalizedFunctionSeries {
   name: string;
   role?: string;
   data: FunctionPoint[];
-  expression: string;
 }
 
 function colorFor(role: string | undefined, index: number, colors: VizColors): string {
@@ -90,7 +89,6 @@ function normalizeFunction(spec: VizSpec): {
       name: fn.label || fn.expression,
       role: fn.role,
       data: sample.points,
-      expression: fn.expression,
     });
   });
   const yExtent = robustExtent(allValues);
@@ -169,7 +167,6 @@ function functionChartOption(
   const normalized = normalizeFunction(spec);
   if (!normalized.series.length)
     throw new Error('No finite function values were produced for the requested domain.');
-  const hasLn = normalized.series.some((item) => /\b(?:ln|log)\s*\(/i.test(item.expression || ''));
   return {
     backgroundColor: 'transparent',
     textStyle,
@@ -196,7 +193,7 @@ function functionChartOption(
       name: spec.payload.xLabel || 'x',
       nameLocation: 'middle',
       nameGap: 26,
-      min: Math.min(0, normalized.xExtent[0]),
+      min: normalized.xExtent[0] === 0 ? 0 : niceBound(normalized.xExtent[0], -1),
       max: niceBound(normalized.xExtent[1], 1),
       nameTextStyle: { color: colors.text, fontFamily },
       axisLine: { lineStyle: { color: colors.line } },
@@ -217,7 +214,7 @@ function functionChartOption(
     },
     dataZoom: [{ type: 'inside', zoomOnMouseWheel: true, moveOnMouseMove: true }],
     series: normalized.series.map((item, index) => {
-      const series: ChartOption = {
+      return {
         type: 'line',
         name: item.name,
         data: item.data,
@@ -227,25 +224,6 @@ function functionChartOption(
         lineStyle: { width: 2.35, color: colorFor(item.role, index, colors) },
         emphasis: { focus: 'series' },
       };
-      if (index === 0 && hasLn) {
-        series.markPoint = {
-          symbolSize: 8,
-          data: [
-            {
-              coord: [1, 0],
-              name: '(1, 0)',
-              label: { formatter: '(1, 0)', color: colors.text, fontFamily },
-            },
-          ],
-        };
-        series.markLine = {
-          silent: true,
-          symbol: 'none',
-          lineStyle: { type: 'dashed', color: colors.baseline },
-          data: [{ xAxis: 0 }],
-        };
-      }
-      return series;
     }),
   };
 }

@@ -59,6 +59,8 @@ function SharedConversation({ session }: { session: SessionDetail }) {
     <header className={styles.readingHeader}>
       <Title order={1}>{session.title || session.topic || t({ en: 'Shared conversation', zh: '分享的对话' })}</Title>
     </header>
-    <AssistantRuntimeProvider runtime={runtime}><Transcript readOnly /></AssistantRuntimeProvider>
+    <AssistantRuntimeProvider runtime={runtime}>
+      <Transcript readOnly storedMessages={session.messages} />
+    </AssistantRuntimeProvider>
   </>;
 }

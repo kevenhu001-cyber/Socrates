@@ -22,7 +22,7 @@ import {
   ThemeIcon,
   UnstyledButton,
 } from '@mantine/core';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Download,
@@ -36,7 +36,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
-import { deleteEntry, fetchLibrary, renameEntry, uploadFile } from './api';
+import { deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { FilePreviewModal } from './FilePreviewModal';
 import type { ArtifactItem, FileItem, LibraryEntry, Translate } from './types';
 import {
@@ -188,7 +188,14 @@ export default function LibraryPage() {
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
 
-  const libraryQuery = useQuery({ queryKey: LIBRARY_QUERY_KEY, queryFn: fetchLibrary });
+  const libraryQuery = useInfiniteQuery({
+    queryKey: LIBRARY_QUERY_KEY,
+    initialPageParam: { filesCursor: null as string | null, artifactsCursor: null as string | null },
+    queryFn: ({ pageParam }) => fetchLibraryPage(pageParam),
+    getNextPageParam: (lastPage) => (lastPage.filesCursor || lastPage.artifactsCursor)
+      ? { filesCursor: lastPage.filesCursor, artifactsCursor: lastPage.artifactsCursor }
+      : undefined,
+  });
 
   const uploadMutation = useMutation({
     mutationFn: (files: File[]) => Promise.all(files.map((file) => uploadFile(file))),
@@ -217,11 +224,11 @@ export default function LibraryPage() {
   });
 
   const entries = useMemo(() => {
-    const data = libraryQuery.data;
-    if (!data) return [];
+    const pages = libraryQuery.data?.pages;
+    if (!pages) return [];
     return [
-      ...data.files.map((file) => toFileEntry(file, t)),
-      ...data.artifacts.map((artifact) => toArtifactEntry(artifact, t)),
+      ...pages.flatMap((page) => page.files.map((file) => toFileEntry(file, t))),
+      ...pages.flatMap((page) => page.artifacts.map((artifact) => toArtifactEntry(artifact, t))),
     ].sort((left, right) => entryTimestamp(right) - entryTimestamp(left));
   }, [libraryQuery.data, t]);
 
@@ -545,6 +552,14 @@ export default function LibraryPage() {
               );
             })}
           </SimpleGrid>
+        )}
+        {libraryQuery.hasNextPage && (
+          <Group justify="center" mt="md">
+            <Button variant="light" loading={libraryQuery.isFetchingNextPage}
+              onClick={() => void libraryQuery.fetchNextPage()}>
+              {t({ en: 'Load more', zh: '加载更多' })}
+            </Button>
+          </Group>
         )}
       </Stack>
 

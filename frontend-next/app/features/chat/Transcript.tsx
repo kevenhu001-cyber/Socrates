@@ -17,11 +17,14 @@ import { api } from '../../lib/api';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
 import type { StoredMessage, UiSurface } from './messages';
+import { FindInConversation } from './FindInConversation';
+import { SessionIdContext } from './sessionContext';
 import styles from './chat.module.css';
 
 const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
+const VizCard = lazy(() => import('./VizCard'));
 
 function MarkdownPart({ text }: { text: string }) {
   const role = useAuiState((state) => state.message.role);
@@ -72,6 +75,7 @@ const toolNames = {
   render_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
   patch_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
   render_visualization: { en: 'Visualization', zh: '可视化' },
+  update_knowledge_map: { en: 'Updating knowledge network', zh: '更新知识网络' },
 } as const;
 
 /** Older rows kept the argument snapshot as `{ __raw: "<json>" }` instead of
@@ -166,7 +170,14 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
-  const title = descriptiveName ? t(descriptiveName) : toolLabel(toolName);
+  const knowledgeMapUpdate = toolName === 'update_knowledge_map';
+  const title = knowledgeMapUpdate
+    ? t(isError
+      ? { en: 'Knowledge network update failed', zh: '知识网络更新失败' }
+      : running
+        ? { en: 'Updating knowledge network', zh: '正在更新知识网络' }
+        : { en: 'Knowledge network updated', zh: '知识网络已更新' })
+    : descriptiveName ? t(descriptiveName) : toolLabel(toolName);
   const searching = toolName === 'web_search' || toolName === 'arxiv_search';
   const web = searching || toolName === 'web_fetch';
   const sources = searching ? uniqueHosts(searchSources(result)) : [];
@@ -175,7 +186,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      says what it ran instead of only "Run code". A name with no preview rule
      serialises its arguments instead, and that is a document, not a header. */
   const preview = toolInputPreview(toolName, input);
-  const target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
+  const target = knowledgeMapUpdate ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   const Glyph = web ? GlobeIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
@@ -203,8 +214,8 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && (!searching || !sources.length);
-  const showOutput = Boolean(output) && !searching && !surface && !visualization;
+  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || !sources.length);
+  const showOutput = Boolean(output) && !searching && !surface && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
     onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className={styles.activityToggle}>
@@ -235,6 +246,13 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       </Text>}>
         <Visualization {...visualization} />
       </Suspense>}
+      {knowledgeMapUpdate && <Text size="sm" c="dimmed">
+        {isError || stopped
+          ? t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' })
+          : running
+            ? t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' })
+            : t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' })}
+      </Text>}
       {sources.length > 0 && <ul className={styles.toolChips}>
         {sources.map((source) => <li key={source.key}>{
           source.url
@@ -250,7 +268,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       </ul>}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {showOutput && <pre className={styles.toolJson}>{output}</pre>}
-      {!showArgs && !showOutput && !sources.length && !surface && !visualization && <Text size="sm" c="dimmed">
+      {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
         {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
       </Text>}
     </div>}
@@ -352,14 +370,25 @@ function FeedbackButtons({ messageId }: { messageId: string }) {
   const t = useLanguage();
   const sessionId = useContext(SessionIdContext);
   const [accepted, setAccepted] = useState<MessageRating>('none');
+  const acceptedRef = useRef(accepted);
+  acceptedRef.current = accepted;
   const vote = (input: 'up' | 'down') => {
-    const next: MessageRating = accepted === input ? 'none' : input;
+    const previous = acceptedRef.current;
+    const next: MessageRating = previous === input ? 'none' : input;
+    acceptedRef.current = next;
     setAccepted(next);
     const session = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
     void api(`/api/v2/messages/${encodeURIComponent(messageId)}/feedback${session}`, {
       method: 'PUT',
       body: JSON.stringify({ rating: next }),
-    }).catch(() => setAccepted('none'));
+    }).catch(() => {
+      /* Roll back only when this vote is still the latest one; a failed
+         older request must not clobber a newer vote. */
+      if (acceptedRef.current === next) {
+        acceptedRef.current = previous;
+        setAccepted(previous);
+      }
+    });
   };
   return <>
     <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
@@ -415,11 +444,22 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const id = useAuiState((state) => state.message.id);
   const text = useAuiState((state) => state.message.content
     .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
+  const html = useAuiState((state) => {
+    const value = state.message.metadata?.custom?.html;
+    return typeof value === 'string' && value ? value : null;
+  });
   return (
-    <MessagePrimitive.Root className={styles.message} data-author={role}>
+    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id}>
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
+        {/* A formatted-HTML answer has no text part; render it in the same
+            sandboxed frame as ```html fences instead of an empty bubble. */}
+        {html && role === 'assistant' && <Suspense fallback={<Text size="sm" c="dimmed">
+          {t({ en: 'Rendering…', zh: '正在渲染…' })}
+        </Text>}>
+          <VizCard language="html" source={html} />
+        </Suspense>}
         {pending && running && <div className={styles.waitingDots} role="status" aria-label={t({ en: 'Thinking…', zh: '正在思考…' })}>
           <span /><span /><span />
         </div>}
@@ -445,8 +485,6 @@ function ReadOnlyMessage() {
 const messages = { Message: MessageBody, EditComposer: EditMessage };
 const sharedMessages = { Message: ReadOnlyMessage };
 
-export const SessionIdContext = createContext<string | undefined>(undefined);
-
 /** The surfaces a message's turn committed, keyed by the tool call that
  *  produced them. `turn_runtime` is the durable record, so a reopened
  *  conversation renders the same panels the live turn showed. */
@@ -466,22 +504,43 @@ function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurf
   return index;
 }
 
-export function Transcript({ readOnly, viewport, sessionId, storedMessages }: {
+export function Transcript({ readOnly, viewport, sessionId, storedMessages, findOpen = false,
+  onFindClose, hasEarlier = false, loadAllEarlier }: {
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
+  findOpen?: boolean;
+  onFindClose?: () => void;
+  hasEarlier?: boolean;
+  loadAllEarlier?: () => Promise<void>;
 }) {
   const t = useLanguage();
   const count = useAuiState((state) => state.thread.messages.length);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [findQuery, setFindQuery] = useState('');
   const surfaces = useMemo(() => surfaceIndex(storedMessages), [storedMessages]);
+  const finding = Boolean(findOpen && findQuery.trim());
+  useEffect(() => {
+    if (!findOpen) setFindQuery('');
+  }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
     <SurfaceIndexContext.Provider value={surfaces}>
-    <div className={styles.transcript}>
+    <div className={styles.transcript} ref={rootRef} data-finding={finding || undefined}>
+    {findOpen && onFindClose && <FindInConversation
+      open={findOpen}
+      query={findQuery}
+      onQueryChange={setFindQuery}
+      onClose={onFindClose}
+      rootRef={rootRef}
+      messages={storedMessages ?? []}
+      hasEarlier={hasEarlier}
+      loadAllEarlier={loadAllEarlier ?? (async () => {})}
+    />}
     <AuiIf condition={(state) => state.thread.hasEarlier}>
       <ThreadPrimitive.LoadEarlier asChild>
         <Button variant="subtle" size="xs" mx="auto">{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
       </ThreadPrimitive.LoadEarlier>
     </AuiIf>
-    {viewport && count >= 100 ? (
+    {viewport && count >= 100 && !finding ? (
       <VirtualTranscript viewport={viewport} />
     ) : (
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />

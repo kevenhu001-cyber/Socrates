@@ -423,6 +423,7 @@ export const mistakes = pgTable(
     correctAnswer: text('correct_answer'),
     source: text('source').notNull().default('quiz'), // quiz | practice | manual
     isResolved: boolean('is_resolved').notNull().default(false),
+    isFavorite: boolean('is_favorite').notNull().default(false),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     collectedAt: timestamp('collected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -430,5 +431,6 @@ export const mistakes = pgTable(
   (table) => [
     index('mistakes_user_id_idx').on(table.userId),
     index('mistakes_user_resolved_idx').on(table.userId, table.isResolved),
+    index('mistakes_user_favorite_idx').on(table.userId, table.isFavorite),
   ],
 );

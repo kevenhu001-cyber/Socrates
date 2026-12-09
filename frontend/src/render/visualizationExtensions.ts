@@ -130,6 +130,23 @@ export function renderExtension(
     ',' +
     JSON.stringify(MATH_LABEL_TRIGGER.source).replace(/</g, String.raw`\u003c`) +
     ')</script>';
+  // Report the content's natural height, not the iframe viewport height. This
+  // lets long simulations grow and shrink as controls reveal or hide content.
+  const resizeScript = allowScripts
+    ? '<script>(function(){' +
+      'var pending=0,last=0;function measure(){pending=0;if(!document.body)return;' +
+      'var h=Math.ceil(Math.max(document.body.getBoundingClientRect().height,document.body.scrollHeight));' +
+      'if(h>0&&h!==last){last=h;window.parent.postMessage({type:"socrates-viz-size",cardId:' +
+      JSON.stringify(cardId).replace(/</g, String.raw`\u003c`) +
+      ',nonce:' +
+      JSON.stringify(nonce) +
+      ',height:h},"*")}}' +
+      'function schedule(){if(!pending)pending=requestAnimationFrame(measure)}' +
+      'function start(){if(!document.body)return;new ResizeObserver(schedule).observe(document.body);' +
+      'new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true});schedule()}' +
+      'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();' +
+      'window.addEventListener("load",schedule)})()</script>'
+    : '';
   const documentSource =
     '<!doctype html><meta http-equiv="Content-Security-Policy" content="' +
     csp +
@@ -137,9 +154,10 @@ export function renderExtension(
     fontPreload +
     headScript +
     mathScript +
-    renderSource;
+    renderSource +
+    resizeScript;
   return (
-    `<iframe class="visualization-extension" sandbox="${NATIVE_ISLAND_SANDBOX.visualization}" tabindex="-1" title="` +
+    `<iframe class="visualization-extension" sandbox="${NATIVE_ISLAND_SANDBOX.visualization}"${allowScripts ? '' : ' tabindex="-1"'} title="` +
     escapeHtml(spec.title) +
     '" data-card-id="' +
     escapeHtml(cardId) +

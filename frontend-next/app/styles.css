@@ -55,6 +55,33 @@ a {
   text-decoration-thickness: 1px;
 }
 
+::highlight(socrates-next-find) {
+  background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
+  color: var(--mantine-color-text);
+}
+
+::highlight(socrates-next-find-active) {
+  background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
+  color: var(--mantine-color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--sc-focus);
+  text-decoration-thickness: 2px;
+}
+
+/* Fallback marks where the CSS Highlight API is unavailable (Firefox/Safari). */
+mark[data-find-mark] {
+  background-color: color-mix(in srgb, var(--sc-focus) 24%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark[data-find-mark][data-find-active='1'] {
+  background-color: color-mix(in srgb, var(--sc-focus) 48%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--sc-focus);
+  text-decoration-thickness: 2px;
+}
+
 :focus-visible {
   outline: 2px solid var(--sc-focus, currentColor);
   outline-offset: 2px;
@@ -65,6 +92,10 @@ a {
 
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
+  ::highlight(socrates-next-find), ::highlight(socrates-next-find-active) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

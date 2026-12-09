@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { eq, and, desc, count } from 'drizzle-orm';
+import { eq, and, desc, count, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/index.js';
 import { mistakes } from '../../db/schema/index.js';
@@ -21,9 +21,24 @@ const CreateMistakeSchema = z
 const UpdateMistakeSchema = z
   .object({
     isResolved: z.boolean().optional(),
+    isFavorite: z.boolean().optional(),
     resolvedAt: z.string().datetime().optional().nullable(),
   })
   .passthrough();
+
+const BulkUpdateMistakesSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  isFavorite: z.boolean().optional(),
+  isResolved: z.boolean().optional(),
+}).strict().refine((value) => new Set(value.ids).size === value.ids.length, {
+  message: 'Mistake ids must be unique',
+});
+
+const BulkDeleteMistakesSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+}).strict().refine((value) => new Set(value.ids).size === value.ids.length, {
+  message: 'Mistake ids must be unique',
+});
 
 const router = Router();
 
@@ -97,6 +112,44 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+/* ─── Bulk update selected exercises (favorites / review state) ─── */
+router.patch('/bulk', async (req, res, next) => {
+  try {
+    const parsed = BulkUpdateMistakesSchema.parse(req.body);
+    if (parsed.isFavorite === undefined && parsed.isResolved === undefined) {
+      throw new BadRequest('At least one update field is required');
+    }
+    const patch: { isFavorite?: boolean; isResolved?: boolean; resolvedAt?: Date | null } = {};
+    if (parsed.isFavorite !== undefined) patch.isFavorite = parsed.isFavorite;
+    if (parsed.isResolved !== undefined) {
+      patch.isResolved = parsed.isResolved;
+      patch.resolvedAt = parsed.isResolved ? new Date() : null;
+    }
+    const updated = await getDb()
+      .update(mistakes)
+      .set(patch)
+      .where(and(eq(mistakes.userId, req.userId!), inArray(mistakes.id, parsed.ids)))
+      .returning({ id: mistakes.id });
+    return res.json({ updated: updated.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ─── Delete selected exercises owned by the current user ─── */
+router.delete('/bulk', async (req, res, next) => {
+  try {
+    const parsed = BulkDeleteMistakesSchema.parse(req.body);
+    const deleted = await getDb()
+      .delete(mistakes)
+      .where(and(eq(mistakes.userId, req.userId!), inArray(mistakes.id, parsed.ids)))
+      .returning({ id: mistakes.id });
+    return res.json({ deleted: deleted.length });
+  } catch (err) {
+    next(err);
+  }
+});
+
 /* ─── Update a mistake (mainly to mark resolved) ─── */
 router.patch('/:id', async (req, res, next) => {
   try {
@@ -124,6 +177,7 @@ router.patch('/:id', async (req, res, next) => {
         patch.resolvedAt = null;
       }
     }
+    if (parsed.isFavorite !== undefined) patch.isFavorite = parsed.isFavorite;
     if (parsed.resolvedAt !== undefined) {
       patch.resolvedAt = parsed.resolvedAt ? new Date(parsed.resolvedAt) : null;
     }

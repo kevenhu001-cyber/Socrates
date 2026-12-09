@@ -31,8 +31,20 @@ export function deleteProject(id: string): Promise<void> {
  * server does not expose a project-scoped session collection, so the recent
  * window is read and filtered by `projectId` on the client.
  */
-export function fetchRecentSessions(): Promise<SessionsResponse> {
-  return api<SessionsResponse>(`${SESSIONS_PATH}?limit=200`);
+export async function fetchRecentSessions(): Promise<SessionsResponse> {
+  /* The list endpoint has no project filter, so walk a bounded window of
+     cursor pages (5 × 200) and let the caller filter by projectId. */
+  const sessions: SessionsResponse['sessions'] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 5; page += 1) {
+    const query = new URLSearchParams({ limit: '200', cursorVersion: '2' });
+    if (cursor) query.set('cursor', cursor);
+    const result = await api<SessionsResponse>(`${SESSIONS_PATH}?${query}`);
+    sessions.push(...(result.sessions ?? []));
+    cursor = result.nextCursor ?? null;
+    if (!cursor) break;
+  }
+  return { sessions, nextCursor: cursor };
 }
 
 export function createProjectChat(projectId: string): Promise<CreatedSession> {

@@ -360,6 +360,56 @@ describe('chat transport', () => {
     expect(calls).toContain('/api/v2/chat-turns/turn-9/interrupt');
   });
 
+  it('honours the server retry-after delay over the local backoff', async () => {
+    const sleep = vi.fn(async () => {});
+    const onRetry = vi.fn();
+    let calls = 0;
+    const fetchMock: ChatFetch = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(JSON.stringify({
+          message: 'busy',
+          code: 'RATE_LIMITED',
+          retryable: true,
+          retryAfterMs: 1234,
+        }), { status: 503, headers: { 'content-type': 'application/json' } });
+      }
+      return sseResponse([
+        sseData({ choices: [{ delta: { content: 'ok' } }] }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      clientTurnId: 'client-turn-retry-after',
+      maxRetries: 1,
+      retryDelayMs: 7,
+      sleep,
+      onRetry,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(sleep).toHaveBeenCalledWith(1234, expect.anything());
+    expect(onRetry.mock.calls[0]![0]).toMatchObject({ attempt: 1, delayMs: 1234 });
+  });
+
+  it('preserves a formatted-html answer payload on the result', async () => {
+    const fetchMock: ChatFetch = async () => sseResponse([
+      sseData({ html: '<p>Rendered answer</p>' }),
+      'data: [DONE]\n\n',
+    ]);
+
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: fetchMock,
+      clientTurnId: 'client-turn-html',
+      maxRetries: 0,
+    });
+
+    expect(result.status).toBe('completed');
+    expect(result.html).toBe('<p>Rendered answer</p>');
+  });
+
   it('interrupts a turn through the durable-turn endpoint', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const fetchMock: ChatFetch = async (url, init) => {

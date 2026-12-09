@@ -522,17 +522,25 @@ async function executeAttempts(context: StreamContext): Promise<ChatStreamResult
       return failureResult(outcome.state, context.turn.current, outcome.error);
     }
 
+    /* The server's retry-after wins over the local backoff (capped so a
+       hostile header cannot park the turn indefinitely); otherwise the
+       delay doubles per attempt, also capped. */
+    const serverDelay = outcome.error.retryAfterMs;
+    const backoff = Math.min(context.config.retryDelayMs * 2 ** (attempt - 1), 30_000);
+    const delayMs = serverDelay != null && Number.isFinite(serverDelay) && serverDelay >= 0
+      ? Math.min(serverDelay, 60_000)
+      : backoff;
     safeCall(context.options.onRetry, {
       attempt,
       maxAttempts,
-      delayMs: context.config.retryDelayMs,
+      delayMs,
       reason: retryReason(outcome.error),
       error: outcome.error.toDetails(),
     });
     prepareNextAttempt(context, outcome.error);
 
     try {
-      await context.config.sleep(context.config.retryDelayMs, context.signal);
+      await context.config.sleep(delayMs, context.signal);
     } catch (error) {
       if (isCancellation(error, context.signal)) {
         return cancelledResult(outcome.state, context.turn.current);

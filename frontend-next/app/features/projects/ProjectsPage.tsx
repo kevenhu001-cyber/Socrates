@@ -306,8 +306,8 @@ function ProjectDetail({
         {sessionsQuery.isSuccess && sessionsQuery.data?.nextCursor ? (
           <Text size="xs" c="dimmed">
             {t({
-              en: 'Showing the 200 most recent chats. Older chats remain available from the sidebar.',
-              zh: '仅显示最近 200 个对话，更早的对话仍可在侧栏中找到。',
+              en: 'Showing a recent window of chats. Older chats remain available from the sidebar.',
+              zh: '仅显示近期的一部分对话，更早的对话仍可在侧栏中找到。',
             })}
           </Text>
         ) : null}

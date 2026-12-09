@@ -9,6 +9,7 @@ set -euo pipefail
 
 site=false
 frontend=false
+frontendnext=false
 server=false
 shared=false
 unknown=false
@@ -16,6 +17,7 @@ unknown=false
 set_all() {
   site=true
   frontend=true
+  frontendnext=true
   server=true
   shared=true
 }
@@ -63,10 +65,17 @@ else
         frontend=true
         ;;
 
+      # The React Router SPA is the production default (deploy.sh
+      # SPA_SOURCE); it has its own lane and must never fall into unknown.
+      frontend-next/*)
+        frontendnext=true
+        ;;
+
       # The server consumes the generated catalog; the SPA owns the generator
       # and checks that it stays in sync with the actual OpenUI library.
       server/src/services/openUiPrompt.generated.ts)
         frontend=true
+        frontendnext=true
         server=true
         ;;
 
@@ -81,15 +90,18 @@ else
       # both product lanes. Unknown packages stay conservative below.
       packages/ui/*|packages/theme/*)
         frontend=true
+        frontendnext=true
         shared=true
         ;;
       packages/contracts/*|packages/core/*)
         frontend=true
+        frontendnext=true
         server=true
         shared=true
         ;;
       packages/*)
         frontend=true
+        frontendnext=true
         server=true
         shared=true
         ;;
@@ -103,6 +115,7 @@ else
 
       scripts/check-packages-dom.mjs)
         frontend=true
+        frontendnext=true
         ;;
 
       scripts/check-drizzle-drift.mjs)
@@ -133,5 +146,6 @@ fi
 
 printf 'site=%s\n' "$site"
 printf 'frontend=%s\n' "$frontend"
+printf 'frontendnext=%s\n' "$frontendnext"
 printf 'server=%s\n' "$server"
 printf 'shared=%s\n' "$shared"

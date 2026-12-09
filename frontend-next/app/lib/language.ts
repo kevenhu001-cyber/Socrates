@@ -11,7 +11,9 @@ export const usePreferences = create<{
 }>()(
   persist(
     (set) => ({
-      language: 'en',
+      /* First visit follows the browser language; a persisted choice (or the
+         account-synced preference) overrides this via rehydration. */
+      language: typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en',
       setLanguage: (language) => set({ language }),
     }),
     { name: 'socrates-web-preferences', skipHydration: true },

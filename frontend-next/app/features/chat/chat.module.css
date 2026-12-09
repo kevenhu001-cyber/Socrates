@@ -366,6 +366,64 @@
   padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
 }
 
+.findBar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .3rem .6rem;
+  padding: .35rem .5rem;
+  border-bottom: 1px solid var(--sc-line);
+  background: color-mix(in srgb, var(--sc-panel) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.findField {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  color: var(--sc-dimmed);
+}
+
+.findInput {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: transparent;
+  color: var(--mantine-color-text);
+  font: inherit;
+  font-size: .9rem;
+}
+
+.findInput::placeholder { color: var(--sc-faint); }
+.findInput:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+
+.findCount {
+  min-width: 3.5rem;
+  color: var(--sc-dimmed);
+  text-align: end;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.findStatus {
+  grid-column: 1 / -1;
+  min-height: 1em;
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+}
+
+.findActions { display: flex; align-items: center; gap: 2px; }
+.findPrevious { transform: rotate(180deg); }
+.transcript[data-finding] > .message { animation: none; }
+
 .message { min-width: 0; }
 .transcript > .message { animation: turn-in var(--sc-motion-standard) var(--sc-ease-out); }
 
@@ -1606,4 +1664,105 @@
 .surfaceGeometryLabel {
   fill: var(--mantine-color-text);
   dominant-baseline: middle;
+}
+
+.surfaceVizPlotly {
+  width: 100%;
+  min-height: 320px;
+}
+
+.surfaceVizThree {
+  width: 100%;
+  height: 320px;
+  border-radius: 8px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.surfaceSemantic {
+  width: 100%;
+}
+
+.semanticTimelineRow {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding: 6px 0 14px 2px;
+}
+
+.semanticTimelineRow::before {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: -2px;
+  left: 9px;
+  width: 1px;
+  background: var(--sc-hairline, var(--mantine-color-gray-3));
+}
+
+.semanticTimelineRow[data-last='true']::before {
+  display: none;
+}
+
+.semanticTimelineDot {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--sc-brand-fill);
+}
+
+.semanticStep {
+  padding: 8px 12px;
+  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
+  border-radius: 8px;
+}
+
+.semanticCompare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.semanticCompareCard {
+  padding: 10px 12px;
+  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
+  border-radius: 8px;
+}
+
+.semanticNumberLine {
+  position: relative;
+  height: 56px;
+  margin: 8px 12px 0;
+}
+
+.semanticAxis {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--sc-dimmed);
+}
+
+.semanticTick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.semanticTickMark {
+  width: 1px;
+  height: 12px;
+  background: var(--sc-dimmed);
+}
+
+.semanticTickLabel {
+  font-size: 0.75rem;
+  white-space: nowrap;
 }

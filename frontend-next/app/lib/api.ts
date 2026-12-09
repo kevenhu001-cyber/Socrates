@@ -12,6 +12,7 @@ export class ApiError extends Error {
 }
 
 const csrfEndpoint = '/api/v2/auth/csrf-token';
+const legacyApiPaths = ['/api/mistakes', '/api/knowledge-boundary'];
 let csrfRequest: Promise<void> | undefined;
 
 function csrfToken() {
@@ -40,8 +41,7 @@ async function readError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, detail || body.message || response.statusText, code);
 }
 
-export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
-  if (!path.startsWith('/api/v2/')) throw new Error('Expected a same-origin /api/v2/ URL');
+async function requestApi(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const headers = new Headers(init.headers);
@@ -70,9 +70,26 @@ export async function apiResponse(path: string, init: RequestInit = {}): Promise
   return response;
 }
 
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  if (!path.startsWith('/api/v2/')) throw new Error('Expected a same-origin /api/v2/ URL');
+  return requestApi(path, init);
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiResponse(path, init);
   if (!response.ok) throw await readError(response);
   const data: T = response.status === 204 ? (undefined as T) : await response.json();
   return data;
+}
+
+/** Narrow compatibility boundary for learning endpoints not yet mounted at
+ * `/api/v2`. Keep new app requests on the versioned API by default. */
+export async function apiLegacy<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const allowed = legacyApiPaths.some((prefix) =>
+    path === prefix || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}/`),
+  );
+  if (!allowed) throw new Error('Unsupported legacy API path');
+  const response = await requestApi(path, init);
+  if (!response.ok) throw await readError(response);
+  return response.status === 204 ? (undefined as T) : await response.json();
 }

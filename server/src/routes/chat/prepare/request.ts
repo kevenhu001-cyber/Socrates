@@ -28,6 +28,7 @@ import { composeChatTurnPrompt, resolveAssistantInstructions } from './prompts.j
 import {
   buildLearningModeTurn,
   estimateToolSchemaTokens,
+  resolveTutorKnowledgeMapContext,
   resolveMemoryContext,
   resolveRagContext,
 } from './context.js';
@@ -119,6 +120,9 @@ export async function prepareChatRequest(
     undefined,
     context.conversation,
   );
+  const tutorMapPromise = mode === 'tutor'
+    ? resolveTutorKnowledgeMapContext(sessionId, req.userId ?? undefined)
+    : Promise.resolve(null);
   const teacherPromise = mode === 'tutor' ? getTeacherModePrompt() : Promise.resolve(null);
   const assistantPromise = resolveAssistantInstructions(
     parsed.assistantId,
@@ -141,6 +145,7 @@ export async function prepareChatRequest(
     ragBlock,
     learningTurn,
     memoryBlock,
+    tutorMap,
     teacherPrompt,
     assistantPrompt,
   ] = await Promise.all([
@@ -149,6 +154,7 @@ export async function prepareChatRequest(
     ragPromise,
     learningPromise.catch(() => null),
     memoryPromise,
+    tutorMapPromise,
     teacherPromise,
     assistantPromise,
   ]);
@@ -186,7 +192,7 @@ export async function prepareChatRequest(
     reasoningEffort: reasoning_effort,
     teacherPrompt,
     assistantPrompt,
-    recall: [ragBlock?.prompt, memoryBlock?.prompt],
+    recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap],
     learningTurn,
   });
   let outboundPrompt = systemPrompt;

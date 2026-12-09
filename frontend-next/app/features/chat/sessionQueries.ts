@@ -8,6 +8,7 @@ export interface SessionRow {
   mode?: string;
   kind?: string;
   pinned?: boolean;
+  tags?: string[];
 }
 
 export function recentSessions(user: string) {

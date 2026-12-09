@@ -12,6 +12,9 @@ import { visualizationRendererKind } from './rendererKind';
 import { installVisualizationMath } from './typesetMath';
 
 const MermaidDiagram = lazy(() => import('../Mermaid'));
+const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
+const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
+const SemanticFigure = lazy(() => import('./engines').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
 
 /**
  * Native renderer for `visualization` surface nodes.
@@ -370,11 +373,15 @@ export default function Visualization({ template, title, payload, caption, acces
     return <Text size="sm" c="dimmed">{t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}</Text>;
   }
   const kind = visualizationRendererKind(spec.template);
+  const engineFallback = <Text size="sm" c="dimmed">{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</Text>;
   const body = kind === 'echarts' ? <Chart spec={spec} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
-        : spec.template === 'geometry' ? <Geometry spec={spec} />
-          : null;
+        : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
+          : kind === 'three' ? <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>
+            : spec.template === 'geometry' ? <Geometry spec={spec} />
+              : kind === 'semantic' ? <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>
+                : null;
   if (!body) {
     return <Text size="sm" c="dimmed">
       {t({ en: `The "${spec.template}" figure needs a renderer this build does not ship yet.`, zh: `「${spec.template}」图形需要当前版本尚未包含的渲染器。` })}

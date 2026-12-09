@@ -79,6 +79,9 @@ test('interactive extensions execute only in an opaque-origin sandbox', () => {
   assert.match(html, /connect-src &#39;none&#39;/);
   assert.match(html, /font-src data:/);
   assert.match(html, /<iframe/);
+  assert.doesNotMatch(html, /tabindex="-1"/);
+  const staticHtml = renderExtension(spec('svg_illustration', '<svg></svg>'), 'card-svg', escapeHtml);
+  assert.match(staticHtml, /tabindex="-1"/);
 });
 
 test('extension failures route a bounded repair prompt through tool-retry', () => {
