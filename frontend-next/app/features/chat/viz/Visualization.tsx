@@ -15,6 +15,8 @@ const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
 const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
 const SemanticFigure = lazy(() => import('./engines').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
+const GeoConstruction = lazy(() => import('./engines').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
+const WhiteboardNotes = lazy(() => import('./engines').then(({ WhiteboardNotes }) => ({ default: WhiteboardNotes })));
 
 /**
  * Native renderer for `visualization` surface nodes.
@@ -379,9 +381,11 @@ export default function Visualization({ template, title, payload, caption, acces
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
           : kind === 'three' ? <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>
-            : spec.template === 'geometry' ? <Geometry spec={spec} />
-              : kind === 'semantic' ? <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>
-                : null;
+            : kind === 'geogebra' ? <Suspense fallback={engineFallback}><GeoConstruction spec={spec} /></Suspense>
+              : kind === 'tldraw' ? <Suspense fallback={engineFallback}><WhiteboardNotes spec={spec} /></Suspense>
+                : spec.template === 'geometry' ? <Geometry spec={spec} />
+                  : kind === 'semantic' ? <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>
+                    : null;
   if (!body) {
     return <Text size="sm" c="dimmed">
       {t({ en: `The "${spec.template}" figure needs a renderer this build does not ship yet.`, zh: `「${spec.template}」图形需要当前版本尚未包含的渲染器。` })}

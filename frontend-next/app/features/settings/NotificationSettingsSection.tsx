@@ -1,10 +1,20 @@
 import styles from './settings.module.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, Stack, Switch, Text } from '@mantine/core';
 import { Bell, BellOff, BellRing, Info } from 'lucide-react';
+import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
+
+const PUSH_ENDPOINT_KEY = 'socrates-push-endpoint';
+
+function urlBase64ToUint8Array(base64: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+  const normalized = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(normalized);
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
 
 type BrowserPermission = NotificationPermission | 'unsupported';
 
@@ -19,6 +29,70 @@ export function NotificationSettingsSection() {
   const [permission, setPermission] = useState<BrowserPermission>(readPermission);
   const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [pushKey, setPushKey] = useState<string | null>(null);
+  const [pushKeyChecked, setPushKeyChecked] = useState(false);
+  const [pushState, setPushState] = useState<'idle' | 'working' | 'subscribed' | 'unavailable'>('idle');
+  const pushAttemptedFor = useRef<string | null>(null);
+
+  /* The server reports its VAPID public key (or null when push delivery is
+     not configured); the subscribe affordance only appears with a key. */
+  useEffect(() => {
+    let cancelled = false;
+    api<{ publicKey: string | null }>('/api/v2/notifications/public-key')
+      .then((data) => { if (!cancelled) setPushKey(data.publicKey); })
+      .catch(() => { if (!cancelled) setPushKey(null); })
+      .finally(() => { if (!cancelled) setPushKeyChecked(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const subscribePush = async () => {
+    if (!pushKey || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushState('unavailable');
+      return;
+    }
+    setPushState('working');
+    try {
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      const existing = await registration.pushManager.getSubscription();
+      const subscription = existing ?? await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
+      });
+      const endpoint = subscription.endpoint;
+      let registered: string | null = null;
+      try { registered = localStorage.getItem(PUSH_ENDPOINT_KEY); } catch { registered = null; }
+      if (registered !== endpoint) {
+        await api('/api/v2/notifications/register', {
+          method: 'POST',
+          body: JSON.stringify({ token: JSON.stringify(subscription.toJSON()), platform: 'web' }),
+        });
+        try { localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint); } catch { /* best-effort */ }
+      }
+      pushAttemptedFor.current = endpoint;
+      setPushState('subscribed');
+    } catch {
+      setPushState('unavailable');
+      setRequestError(t({
+        en: 'Push subscription failed in this browser.',
+        zh: '此浏览器中推送订阅失败。',
+      }));
+    }
+  };
+
+  const unsubscribePush = async () => {
+    setPushState('working');
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      await subscription?.unsubscribe();
+      await api('/api/v2/notifications/unregister', { method: 'DELETE' });
+      try { localStorage.removeItem(PUSH_ENDPOINT_KEY); } catch { /* best-effort */ }
+      pushAttemptedFor.current = null;
+      setPushState('idle');
+    } catch {
+      setPushState('idle');
+    }
+  };
 
   useEffect(() => {
     const refresh = () => setPermission(readPermission());
@@ -34,6 +108,9 @@ export function NotificationSettingsSection() {
     try {
       const next = await Notification.requestPermission();
       setPermission(next);
+      if (next === 'granted' && account.data?.user.preferences.notifications !== false) {
+        void subscribePush();
+      }
     } catch {
       setRequestError(
         t({
@@ -59,6 +136,15 @@ export function NotificationSettingsSection() {
     permission === 'granted' ? 'teal' : permission === 'denied' ? 'red' : 'gray';
 
   const notificationsEnabled = account.data?.user.preferences.notifications !== false;
+
+  /* Already-granted permission + enabled preference: make sure this
+     browser actually holds a subscription (idempotent per endpoint). */
+  useEffect(() => {
+    if (permission !== 'granted' || !notificationsEnabled || !pushKey || pushAttemptedFor.current) return;
+    void subscribePush();
+    // subscribePush reads pushKey/permission from closure state at call time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permission, notificationsEnabled, pushKey]);
 
   return (
     <Stack gap="md">
@@ -130,10 +216,31 @@ export function NotificationSettingsSection() {
                   zh: '接收任务和账户通知。还需在浏览器中允许通知。',
                 })}
                 checked={notificationsEnabled}
-                onChange={(event) =>
-                  patchPreferences.mutate({ notifications: event.currentTarget.checked })
-                }
+                onChange={(event) => {
+                  const enabled = event.currentTarget.checked;
+                  patchPreferences.mutate({ notifications: enabled });
+                  if (enabled && permission === 'granted') void subscribePush();
+                  if (!enabled) void unsubscribePush();
+                }}
               />
+              {pushKeyChecked && !pushKey && permission === 'granted' && (
+                <Text size="xs" c="dimmed">
+                  {t({
+                    en: 'Browser permission is granted, but push delivery is not configured on this server yet (no VAPID key), so nothing will be sent.',
+                    zh: '浏览器已授权，但服务器尚未配置推送（无 VAPID 密钥），暂不会发送任何通知。',
+                  })}
+                </Text>
+              )}
+              {pushState === 'subscribed' && (
+                <Text size="xs" c="teal">
+                  {t({ en: 'This browser is subscribed to push notifications.', zh: '此浏览器已订阅推送通知。' })}
+                </Text>
+              )}
+              {pushState === 'unavailable' && pushKey && (
+                <Text size="xs" c="dimmed">
+                  {t({ en: 'Push is unavailable in this browser context (a secure context is required).', zh: '此浏览器上下文不支持推送（需要安全上下文）。' })}
+                </Text>
+              )}
               <MutationStatus
                 isPending={patchPreferences.isPending}
                 isError={patchPreferences.isError}

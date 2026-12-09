@@ -27,6 +27,7 @@ import {
   users,
 } from '../../db/schema/index.js';
 import { getActiveApiKey } from './apiKey.js';
+import { sendPushToUser } from './push.js';
 import { callChatCompletion } from './llm/complete.js';
 import {
   SERVER_SYSTEM_POLICY,
@@ -192,7 +193,7 @@ export async function runScheduledTaskNow(
     ) {
       throw new Conflict('Scheduled execution stopped without owning a valid lease');
     }
-    return await withScheduledTaskLease(lease, async (tx, current) => {
+    const updated = await withScheduledTaskLease(lease, async (tx, current) => {
       const now = new Date();
       let sessionId = outcome.sessionId || current.sessionId;
       if (!failure && !outcome.awaitingApproval) {
@@ -291,6 +292,16 @@ export async function runScheduledTaskNow(
         );
       return updated;
     });
+    /* The result is committed; a push failure must never fail the run. */
+    const notifyConfig = (task.notificationConfig ?? {}) as { enabled?: unknown };
+    if (!failure && notifyConfig.enabled !== false) {
+      await sendPushToUser(task.userId, {
+        title: task.title,
+        body: outcome.content?.slice(0, 160) ?? '',
+        url: updated.sessionId ? `/chat/${updated.sessionId}` : '/',
+      }).catch(() => undefined);
+    }
+    return updated;
   } catch (error) {
     /* The provider may already have completed. A failed result transaction
      * must not become an unbounded sequence of paid model replays on lease

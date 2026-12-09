@@ -88,6 +88,10 @@ function ExamSetup({ userId }: { userId: string }) {
   const [error, setError] = useState('');
   const run = useRef<ExamRun | null>(null);
   const [generating, setGenerating] = useState(false);
+  /* Questions generated before a stop/failure stay available as a draft
+     exam instead of being thrown away with the rest of the run. */
+  const [partial, setPartial] = useState<ExamQuestion[] | null>(null);
+  const [savingPartial, setSavingPartial] = useState(false);
 
   useEffect(() => () => run.current?.abort.abort(), []);
 
@@ -99,6 +103,7 @@ function ExamSetup({ userId }: { userId: string }) {
     setGenerating(true);
     setProgress(0);
     setError('');
+    setPartial(null);
     const enabled = examPromptTypes(types.filter((type): type is ExamQuestionType => EXAM_QUESTION_TYPES.some((known) => known === type)));
     const questions: ExamQuestion[] = [];
     const lang = detectExamLanguage(topic);
@@ -122,6 +127,7 @@ function ExamSetup({ userId }: { userId: string }) {
         const question = parseExamQuestionResponse(response.text, index);
         if (!question) throw new Error(t({ en: `Question ${index + 1} could not be read.`, zh: `无法解析第 ${index + 1} 道题。` }));
         questions.push(question);
+        setPartial([...questions]);
         setProgress((index + 1) / count * 100);
       }
       const saved = await saveExam({
@@ -137,6 +143,8 @@ function ExamSetup({ userId }: { userId: string }) {
       void navigate(`/exam/${encodeURIComponent(saved.id)}`);
     } catch (err) {
       if (!operation.abort.signal.aborted) setError(err instanceof Error ? err.message : String(err));
+      /* partial[] already holds whatever was generated; the form offers
+         to save it as a draft exam below. */
     } finally {
       if (run.current === operation) {
         run.current = null;
@@ -145,10 +153,52 @@ function ExamSetup({ userId }: { userId: string }) {
     }
   }
 
+  async function savePartialExam() {
+    if (!partial?.length || savingPartial) return;
+    setSavingPartial(true);
+    try {
+      const enabled = types.filter((type): type is ExamQuestionType =>
+        EXAM_QUESTION_TYPES.some((known) => known === type));
+      const saved = await saveExam({
+        topic: topic.trim(), difficulty, count: partial.length, lang: detectExamLanguage(topic),
+        types: enabled, answers: {}, submitted: false, generatedAt: Date.now(),
+        questions: partial.map((question) => ({
+          q: question.prompt, type: question.type,
+          opts: question.options.map(({ letter, text }) => ({ letter, text })),
+          answer: question.answer, answers: question.answers, explanation: question.explanation,
+        })),
+      });
+      void client.invalidateQueries({ queryKey: ['sessions', userId] });
+      void navigate(`/exam/${encodeURIComponent(saved.id)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingPartial(false);
+    }
+  }
+
   return <div className={directory.page}>
     <Stack>
       <DirectoryHeader title={t({ en: 'Create an exam', zh: '创建考试' })} action={<ModelSelector />} />
       {error && <Alert color="red" role="alert">{error}</Alert>}
+      {!generating && partial && partial.length > 0 && (
+        <Alert color="yellow" variant="light" role="status" title={t({ en: 'Partial exam ready', zh: '已有部分题目' })}>
+          <Stack gap="xs" align="flex-start">
+            <Text size="sm">
+              {t({ en: `${partial.length} question${partial.length === 1 ? '' : 's'} were generated before generation stopped.`,
+                zh: `生成停止前已生成 ${partial.length} 道题。` })}
+            </Text>
+            <Group>
+              <Button size="compact-sm" loading={savingPartial} onClick={() => void savePartialExam()}>
+                {t({ en: 'Save as draft exam', zh: '保存为草稿考卷' })}
+              </Button>
+              <Button size="compact-sm" variant="subtle" onClick={() => setPartial(null)}>
+                {t({ en: 'Discard', zh: '放弃' })}
+              </Button>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
       <form onSubmit={generate}>
         <Stack>
           <TextInput placeholder={t({ en: 'For example, Fourier series', zh: '例如：傅里叶级数' })} label={t({ en: 'Topic', zh: '主题' })} required value={topic}

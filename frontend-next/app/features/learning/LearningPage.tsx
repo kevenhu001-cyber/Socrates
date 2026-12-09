@@ -43,6 +43,119 @@ function formatDate(value: string, locale: string): string {
   }).format(date);
 }
 
+/** One knowledge-boundary snapshot. The server keeps only current node
+ *  state, so the journal lives on this device per account (latest 30);
+ *  each entry freezes the status counts plus the shakiest concept names
+ *  so progress stays comparable over time. */
+interface KnowledgeSnapshot {
+  at: string;
+  internalized: number;
+  fuzzy: number;
+  blank: number;
+  total: number;
+  shakiest: string[];
+}
+
+function snapshotKey(userId: string) {
+  return `socrates-next-kb-snapshots:${userId}`;
+}
+
+function readSnapshots(userId: string): KnowledgeSnapshot[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(snapshotKey(userId)) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is KnowledgeSnapshot =>
+      Boolean(entry && typeof entry === 'object' && 'at' in entry)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
+  const t = useLanguage();
+  const [topic, setTopic] = useState('');
+  return <Paper withBorder radius="md" p="md">
+    <Stack gap="sm">
+      <Group gap="xs">
+        <CircleHelp size={18} aria-hidden />
+        <Text fw={600}>{t({ en: 'Diagnose a topic', zh: '诊断一个主题' })}</Text>
+      </Group>
+      <Text size="sm" c="dimmed">
+        {t({ en: 'Name a topic and the tutor will probe it one question at a time, then write what it finds into your knowledge network.',
+          zh: '输入一个主题，导师会逐题探查你的理解，并把结论写入知识网络。' })}
+      </Text>
+      <Group align="flex-end" grow>
+        <TextInput label={t({ en: 'Topic', zh: '主题' })} placeholder={t({ en: 'e.g. limits and continuity', zh: '例如：极限与连续' })}
+          value={topic} maxLength={200} onChange={(e) => setTopic(e.currentTarget.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && topic.trim()) onStart(topic.trim()); }} />
+        <Button disabled={!topic.trim()} onClick={() => onStart(topic.trim())} style={{ flex: 'none' }}>
+          {t({ en: 'Start diagnosis', zh: '开始诊断' })}
+        </Button>
+      </Group>
+    </Stack>
+  </Paper>;
+}
+
+function SnapshotJournal({ userId, summary, items }: {
+  userId: string;
+  summary: KnowledgeList['summary'];
+  items: KnowledgeNode[];
+}) {
+  const t = useLanguage();
+  const locale = t({ en: 'en', zh: 'zh' });
+  const [snapshots, setSnapshots] = useState<KnowledgeSnapshot[]>(() => readSnapshots(userId));
+  const save = () => {
+    const shakiest = items
+      .filter((item) => item.status !== 'internalized')
+      .sort((a, b) => a.confidenceScore - b.confidenceScore)
+      .slice(0, 5)
+      .map((item) => item.nodeName)
+      .filter((name): name is string => Boolean(name));
+    const next: KnowledgeSnapshot = {
+      at: new Date().toISOString(),
+      internalized: summary.internalized, fuzzy: summary.fuzzy, blank: summary.blank,
+      total: summary.total, shakiest,
+    };
+    const updated = [next, ...snapshots].slice(0, 30);
+    setSnapshots(updated);
+    try { localStorage.setItem(snapshotKey(userId), JSON.stringify(updated)); } catch { /* best-effort */ }
+  };
+  const delta = (current: number, previous: number | undefined) =>
+    previous == null ? '' : ` (${current >= previous ? '+' : ''}${current - previous})`;
+  return <Paper withBorder radius="md" p="md">
+    <Stack gap="sm">
+      <Group justify="space-between" gap="sm">
+        <Text fw={600}>{t({ en: 'Progress snapshots', zh: '进步快照' })}</Text>
+        <Button variant="light" size="compact-sm" onClick={save}>
+          {t({ en: 'Save snapshot', zh: '保存快照' })}
+        </Button>
+      </Group>
+      {snapshots.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          {t({ en: 'No snapshots yet. Save one now and compare later as concepts move between states.',
+            zh: '暂无快照。先保存一份，日后即可对比各状态如何迁移。' })}
+        </Text>
+      ) : (
+        <Stack gap={4}>
+          {snapshots.slice(0, 5).map((snapshot, index) => {
+            const previous = snapshots[index + 1];
+            return <Group key={snapshot.at} gap="xs" wrap="wrap">
+              <Text size="sm" c="dimmed">{formatDate(snapshot.at, locale)}</Text>
+              <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {snapshot.internalized}{delta(snapshot.internalized, previous?.internalized)}</Badge>
+              <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {snapshot.fuzzy}{delta(snapshot.fuzzy, previous?.fuzzy)}</Badge>
+              <Badge color="gray" variant="light">{t({ en: 'Not assessed', zh: '未评估' })} {snapshot.blank}{delta(snapshot.blank, previous?.blank)}</Badge>
+              {snapshot.shakiest.length > 0 && (
+                <Text size="xs" c="dimmed">
+                  {t({ en: 'Shakiest: ', zh: '最不稳固：' })}{snapshot.shakiest.join('、')}
+                </Text>
+              )}
+            </Group>;
+          })}
+        </Stack>
+      )}
+    </Stack>
+  </Paper>;
+}
+
 function statusColor(status: string): string {
   if (status === 'internalized') return 'teal';
   if (status === 'fuzzy') return 'yellow';
@@ -172,6 +285,18 @@ export default function LearningPage() {
     void navigate('/', { state: { composePrompt: prompt } });
   };
 
+  const startDiagnosis = (topic: string) => {
+    const prompt = [
+      t({
+        en: 'Diagnose my understanding of the topic below. Ask one question at a time, starting from the foundations and increasing in depth only as I answer correctly. After each answer, tell me briefly what it shows, then continue. When you have enough evidence, summarize what is solid, what is shaky, and what is missing, and update the knowledge network with the concepts and evidence you found.',
+        zh: '请诊断我对下面主题的理解。每次只问一个问题，从基础开始，我答对了再逐步加深。每答完一题，先简要说明这说明了什么，再继续追问。证据足够后，总结哪些已掌握、哪些不稳固、哪些还缺失，并把发现的概念与依据写入知识网络。',
+      }),
+      `${t({ en: 'Topic', zh: '主题' })}: ${topic}`,
+    ].join('\n\n');
+    setMode('tutor');
+    void navigate('/', { state: { composePrompt: prompt } });
+  };
+
   const redoExercise = (item: Mistake) => {
     const prompt = [
       t({
@@ -261,6 +386,13 @@ export default function LearningPage() {
           <Badge color="gray" variant="light">{t({ en: 'Not assessed', zh: '未评估' })} {knowledge.data.summary.blank}</Badge>
         </Group>}
       </Group>
+
+      {activeSection === 'knowledge' && account.data && (
+        <DiagnoseStarter onStart={startDiagnosis} />
+      )}
+      {activeSection === 'knowledge' && account.data && knowledge.data && knowledge.data.summary.total > 0 && (
+        <SnapshotJournal userId={account.data.id} summary={knowledge.data.summary} items={knowledge.data.items} />
+      )}
 
       {loadError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
         <Stack gap="xs" align="flex-start">

@@ -67,6 +67,7 @@
     "pyodide": "^0.26.4",
     "rtf2text": "^1.0.1",
     "undici": "^8.14.0",
+    "web-push": "^4.0.0",
     "word-extractor": "1.0.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "xml2js": "^0.6.2",
@@ -81,6 +82,7 @@
     "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2"

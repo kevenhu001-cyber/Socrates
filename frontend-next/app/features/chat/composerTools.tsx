@@ -1,0 +1,329 @@
+import { Alert, Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { api } from '../../lib/api';
+import { useLanguage } from '../../lib/language';
+import styles from './chat.module.css';
+
+const RichText = lazy(() => import('./Markdown').then(({ RichText }) => ({ default: RichText })));
+
+/* ── Prompt templates (GET/POST/DELETE /api/v2/prompts) ──────────────────
+   The slash menu is the composer-native surface: typing `/name` at the
+   start of a fresh line offers matching templates; picking one replaces
+   the line with the template body. Management (create/delete own
+   templates) lives in the same module instead of a separate page. */
+
+export interface PromptTemplate {
+  id: string;
+  title: string;
+  description?: string | null;
+  body: string;
+  shortcut?: string | null;
+  isBuiltin?: boolean;
+  userId?: string | null;
+}
+
+export function builtinTemplates(t: (text: { en: string; zh: string }) => string): PromptTemplate[] {
+  return [
+    {
+      id: 'builtin-summarize',
+      title: t({ en: 'Summarize', zh: '总结' }),
+      description: t({ en: 'Condense the pasted text', zh: '提炼粘贴文本要点' }),
+      body: t({
+        en: 'Summarize the following text in a structured outline. Keep the key claims and evidence; drop repetition.',
+        zh: '请以结构化提纲总结以下文本，保留关键论点与依据，删去重复表述。',
+      }),
+      isBuiltin: true,
+    },
+    {
+      id: 'builtin-explain',
+      title: t({ en: 'Explain simply', zh: '通俗讲解' }),
+      description: t({ en: 'Explain like I just started', zh: '从零讲起' }),
+      body: t({
+        en: 'Explain this from first principles in plain language, with one concrete example and a quick self-check question at the end.',
+        zh: '请从基本原理出发，用通俗语言讲解，并给一个具体例子，最后出一个小问题检验我是否理解。',
+      }),
+      isBuiltin: true,
+    },
+    {
+      id: 'builtin-quiz',
+      title: t({ en: 'Quiz me', zh: '考考我' }),
+      description: t({ en: 'One question at a time', zh: '逐题提问' }),
+      body: t({
+        en: 'Quiz me on this topic one question at a time. Wait for my answer before revealing anything, then grade briefly and continue.',
+        zh: '逐题考我这个主题，每次只问一题并等我作答，不要提前透露答案；判定后简要讲解再继续。',
+      }),
+      isBuiltin: true,
+    },
+  ];
+}
+
+export function usePromptTemplates() {
+  return useQuery({
+    queryKey: ['prompt-templates'],
+    queryFn: ({ signal }) => api<{ templates: PromptTemplate[] }>('/api/v2/prompts?scope=all&limit=100', { signal }),
+    staleTime: 60_000,
+  });
+}
+
+export function SlashMenu({ query, onPick, onManage }: {
+  query: string;
+  onPick: (template: PromptTemplate) => void;
+  onManage: () => void;
+}) {
+  const t = useLanguage();
+  const templates = usePromptTemplates();
+  const builtins = builtinTemplates(t);
+  const mine = (templates.data?.templates ?? []).filter((entry) => !entry.isBuiltin);
+  const needle = query.toLowerCase();
+  const matches = (entry: PromptTemplate) =>
+    !needle || entry.title.toLowerCase().includes(needle) || entry.body.toLowerCase().includes(needle);
+  const shown = templates.isPending ? builtins.filter(matches) : [...builtins, ...mine].filter(matches).slice(0, 8);
+  return <div className={styles.slashMenu} role="listbox" aria-label={t({ en: 'Prompt templates', zh: '提示词模板' })}>
+    {shown.map((entry) => (
+      <button type="button" key={entry.id} className={styles.slashItem} role="option" aria-selected={false}
+        onMouseDown={(event) => { event.preventDefault(); onPick(entry); }}>
+        <span className={styles.slashTitle}>{entry.title}</span>
+        {entry.description && <span className={styles.slashDescription}>{entry.description}</span>}
+      </button>
+    ))}
+    {templates.isError && (
+      <Text size="xs" c="dimmed" px="sm" py={6}>
+        {t({ en: 'Your templates could not load; built-ins are shown.', zh: '你的模板加载失败，已显示内置模板。' })}
+      </Text>
+    )}
+    <button type="button" className={styles.slashManage}
+      onMouseDown={(event) => { event.preventDefault(); onManage(); }}>
+      {t({ en: 'Manage templates', zh: '管理模板' })}
+    </button>
+  </div>;
+}
+
+export function TemplatesManager({ currentUserId }: { currentUserId?: string | null }) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const templates = usePromptTemplates();
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const invalidate = () => void client.invalidateQueries({ queryKey: ['prompt-templates'] });
+  const create = useMutation({
+    mutationFn: () => api<PromptTemplate>('/api/v2/prompts', {
+      method: 'POST',
+      body: JSON.stringify({ title: title.trim(), body: body.trim(), category: 'other' }),
+    }),
+    onSuccess: () => { setTitle(''); setBody(''); invalidate(); },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`/api/v2/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+  const mine = (templates.data?.templates ?? []).filter((entry) =>
+    !entry.isBuiltin && (!currentUserId || !entry.userId || entry.userId === currentUserId));
+  return <Stack gap="md">
+    <Stack gap={2}>
+      <TextInput label={t({ en: 'Title', zh: '标题' })} placeholder="/summarize" value={title} maxLength={120}
+        onChange={(e) => setTitle(e.currentTarget.value)} />
+      <Textarea label={t({ en: 'Prompt body', zh: '提示词正文' })} autosize minRows={2} maxRows={6}
+        value={body} maxLength={8000} onChange={(e) => setBody(e.currentTarget.value)} />
+      {create.error && <Alert color="red">{create.error.message}</Alert>}
+      <Group justify="flex-end">
+        <Button size="compact-sm" disabled={!title.trim() || !body.trim()} loading={create.isPending}
+          onClick={() => create.mutate()}>
+          {t({ en: 'Add template', zh: '添加模板' })}
+        </Button>
+      </Group>
+    </Stack>
+    <Stack gap={4}>
+      <Text size="sm" fw={600}>{t({ en: 'Your templates', zh: '我的模板' })}</Text>
+      {templates.isPending && <Loader size="sm" />}
+      {!!mine.length && mine.map((entry) => (
+        <Group key={entry.id} justify="space-between" gap="sm" wrap="nowrap">
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text size="sm" truncate>{entry.title}</Text>
+            <Text size="xs" c="dimmed" truncate>{entry.body}</Text>
+          </Stack>
+          <Button variant="subtle" color="red" size="compact-sm" loading={remove.isPending}
+            onClick={() => remove.mutate(entry.id)}>
+            {t({ en: 'Delete', zh: '删除' })}
+          </Button>
+        </Group>
+      ))}
+      {templates.data && !mine.length && (
+        <Text size="sm" c="dimmed">{t({ en: 'No templates yet. Create one above; it will appear in the / menu.', zh: '暂无模板，在上方新建后会出现在 / 菜单中。' })}</Text>
+      )}
+    </Stack>
+  </Stack>;
+}
+
+/* ── Deep research ───────────────────────────────────────────────────────
+   A durable server job, not a composer mode flag: submitting creates the
+   job (idempotent key per attempt), the panel polls its public snapshot,
+   and the finished report renders from GET /:id/result. Polling over SSE
+   keeps this component free of the stream lifecycle; the job continues
+   server-side even if the panel closes (it reappears under the session's
+   job list query when reopened with the same session). */
+
+export interface ResearchJob {
+  id: string;
+  query: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  plan: string[];
+  searched: number;
+  sourceCount: number;
+  resultArtifactId: string | null;
+  error: string | null;
+  focus: string | null;
+}
+
+const RESEARCH_ACTIVE = new Set(['queued', 'running']);
+
+export function ResearchPanel({ sessionId, projectId, initialQuery }: {
+  sessionId?: string | null;
+  projectId?: string | null;
+  initialQuery?: string;
+}) {
+  const t = useLanguage();
+  const [queryText, setQueryText] = useState(initialQuery ?? '');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [refineText, setRefineText] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+
+  const job = useQuery({
+    queryKey: ['research-job', jobId],
+    queryFn: ({ signal }) => api<{ job: ResearchJob }>(`/api/v2/research-jobs/${encodeURIComponent(jobId!)}`, { signal }),
+    enabled: Boolean(jobId),
+    refetchInterval: (state) => {
+      const current = state.state.data?.job;
+      return current && RESEARCH_ACTIVE.has(current.status) ? 3000 : false;
+    },
+  });
+  const current = job.data?.job;
+
+  const result = useQuery({
+    queryKey: ['research-result', jobId],
+    queryFn: ({ signal }) => api<{ message: string }>(`/api/v2/research-jobs/${encodeURIComponent(jobId!)}/result`, { signal }),
+    enabled: Boolean(jobId) && current?.status === 'succeeded',
+    staleTime: Infinity,
+  });
+
+  const start = useMutation({
+    mutationFn: () => api<{ job: ResearchJob }>('/api/v2/research-jobs', {
+      method: 'POST',
+      body: JSON.stringify({
+        query: queryText.trim(),
+        sessionId: sessionId ?? null,
+        projectId: projectId ?? null,
+        idempotencyKey,
+      }),
+    }),
+    onSuccess: (data) => {
+      setJobId(data.job.id);
+      setIdempotencyKey(crypto.randomUUID());
+    },
+  });
+  const control = useMutation({
+    mutationFn: (action: 'cancel' | 'retry') =>
+      api<{ job: ResearchJob }>(`/api/v2/research-jobs/${encodeURIComponent(jobId!)}/${action}`, { method: 'POST' }),
+    onSuccess: (data) => setJobId(data.job.id),
+  });
+  const refine = useMutation({
+    mutationFn: () => api<{ job: ResearchJob }>(`/api/v2/research-jobs/${encodeURIComponent(jobId!)}/refine`, {
+      method: 'POST',
+      body: JSON.stringify({ instruction: refineText.trim() }),
+    }),
+    onSuccess: (data) => {
+      setRefineText('');
+      setJobId(data.job.id);
+    },
+  });
+
+  useEffect(() => {
+    if (initialQuery) setQueryText(initialQuery);
+  }, [initialQuery]);
+
+  const statusLabel = current ? {
+    queued: t({ en: 'Queued', zh: '排队中' }),
+    running: t({ en: 'Researching', zh: '调研中' }),
+    succeeded: t({ en: 'Done', zh: '已完成' }),
+    failed: t({ en: 'Failed', zh: '失败' }),
+    cancelled: t({ en: 'Cancelled', zh: '已取消' }),
+  }[current.status] : '';
+
+  return <Stack gap="md">
+    <Textarea label={t({ en: 'Research question', zh: '调研问题' })} autosize minRows={2} maxRows={5}
+      value={queryText} maxLength={1200}
+      placeholder={t({ en: 'What should be investigated in depth?', zh: '需要深入调研的问题是什么？' })}
+      onChange={(e) => setQueryText(e.currentTarget.value)} />
+    {start.error && <Alert color="red">{start.error.message}</Alert>}
+    <Group justify="flex-end">
+      <Button loading={start.isPending} disabled={!queryText.trim()}
+        onClick={() => start.mutate()}>
+        {t({ en: 'Start research', zh: '开始调研' })}
+      </Button>
+    </Group>
+
+    {job.isPending && jobId && <Loader size="sm" aria-label={t({ en: 'Loading research job', zh: '正在加载调研任务' })} />}
+    {job.error && <Alert color="red">{job.error.message}</Alert>}
+    {current && (
+      <Stack gap="sm">
+        <Group gap="xs" wrap="wrap">
+          <Text size="sm" fw={600}>{current.query}</Text>
+          <Text size="sm" c="dimmed" role="status">{statusLabel}</Text>
+          {current.sourceCount > 0 && (
+            <Text size="sm" c="dimmed">
+              {t({ en: `${current.sourceCount} source${current.sourceCount === 1 ? '' : 's'}`, zh: `${current.sourceCount} 个来源` })}
+            </Text>
+          )}
+        </Group>
+        {current.focus && <Text size="sm"><Text span fw={600}>{t({ en: 'Focus: ', zh: '焦点：' })}</Text>{current.focus}</Text>}
+        {current.plan.length > 0 && (
+          <Stack gap={2}>
+            <Text size="sm" fw={600}>{t({ en: 'Plan', zh: '调研计划' })}</Text>
+            {current.plan.map((step, index) => (
+              <Text key={index} size="sm" c="dimmed">{index + 1}. {step}</Text>
+            ))}
+          </Stack>
+        )}
+        {current.error && <Alert color="red">{current.error}</Alert>}
+        <Group gap="sm">
+          {RESEARCH_ACTIVE.has(current.status) && (
+            <Button variant="light" color="red" size="compact-sm" loading={control.isPending}
+              onClick={() => control.mutate('cancel')}>
+              {t({ en: 'Cancel', zh: '取消' })}
+            </Button>
+          )}
+          {(current.status === 'failed' || current.status === 'cancelled') && (
+            <Button variant="light" size="compact-sm" loading={control.isPending}
+              onClick={() => control.mutate('retry')}>
+              {t({ en: 'Retry', zh: '重试' })}
+            </Button>
+          )}
+        </Group>
+        {current.status === 'succeeded' && (
+          <Stack gap="sm">
+            <Group align="flex-end" grow>
+              <TextInput label={t({ en: 'Refine with a follow-up instruction', zh: '用补充指令继续细化' })}
+                value={refineText} maxLength={600}
+                onChange={(e) => setRefineText(e.currentTarget.value)} />
+              <Button variant="light" disabled={!refineText.trim()} loading={refine.isPending}
+                onClick={() => refine.mutate()} style={{ flex: 'none' }}>
+                {t({ en: 'Refine', zh: '细化' })}
+              </Button>
+            </Group>
+            {refine.error && <Alert color="red">{refine.error.message}</Alert>}
+            {result.isPending && <Loader size="sm" />}
+            {result.error && <Alert color="red">{result.error.message}</Alert>}
+            {result.data?.message && (
+              <Suspense fallback={<Loader size="sm" />}>
+                <div className={styles.researchReport}>
+                  <RichText text={result.data.message} />
+                </div>
+              </Suspense>
+            )}
+          </Stack>
+        )}
+      </Stack>
+    )}
+  </Stack>;
+}
+

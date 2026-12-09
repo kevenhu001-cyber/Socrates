@@ -5,6 +5,7 @@ import { getDb } from '../../db/index.js';
 import { notificationTokens } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { BadRequest } from '../../lib/errors.js';
+import { pushPublicKey } from '../../services/core/push.js';
 
 /*
  * Previous gap: POST /api/notifications/register accepted `req.body.token` and
@@ -26,6 +27,12 @@ const NotificationRegisterSchema = z
 
 const router = Router();
 router.use(requireAuth);
+
+/* GET /api/notifications/public-key — VAPID public key for browser push
+ * subscription, or null when push delivery is not configured. */
+router.get('/public-key', (_req, res) => {
+  return res.json({ publicKey: pushPublicKey() });
+});
 
 /* POST /api/notifications/register */
 router.post('/register', async (req, res, next) => {

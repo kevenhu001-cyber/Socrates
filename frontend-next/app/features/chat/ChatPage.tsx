@@ -16,6 +16,7 @@ import type { FilesResponse } from '../library/types';
 import { ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
+import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
 import { learningModes, useConversation } from './useConversation';
 import {
   BookOpenIcon, CheckIcon, ChevronDownIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
@@ -141,7 +142,7 @@ function Conversation({ session, userId, projectId, initialPrompt }: {
               <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
               <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} followUp={Boolean(session)} mode={conversation.mode}
                 learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
-                draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId}
+                draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId} sessionId={conversation.activeSessionId ?? session?.id} projectId={projectId}
                 initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
             </div>
           </div>
@@ -160,7 +161,7 @@ function Conversation({ session, userId, projectId, initialPrompt }: {
             <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
             <ConversationComposer disabled={!model && !pending} canSwitchMode={false} followUp={Boolean(session)} mode={conversation.mode}
               learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
-              draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId}
+              draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId} sessionId={conversation.activeSessionId ?? session?.id} projectId={projectId}
               initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
           </ThreadPrimitive.ViewportFooter>
         </AuiIf>
@@ -205,7 +206,7 @@ function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; on
   </div>;
 }
 
-function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile, initialPrompt, onInitialPromptConsumed, draftKey, userId }: {
+function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile, initialPrompt, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
   disabled: boolean;
   canSwitchMode: boolean;
   followUp: boolean;
@@ -217,6 +218,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
+  sessionId?: string;
+  projectId?: string;
 }) {
   const t = useLanguage();
   const root = useRef<HTMLFormElement | null>(null);
@@ -256,6 +259,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   }, [draftStorageKey]);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onComposerInput = () => {
+    syncSlashQuery();
     if (!draftStorageKey) return;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = setTimeout(() => {
@@ -272,14 +276,53 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     if (!draftStorageKey) return;
     try { localStorage.removeItem(draftStorageKey); } catch { /* best-effort */ }
   };
+
+  /* Slash menu: a lone `/token` at the start of the draft offers prompt
+     templates. Picking one replaces the draft with the template body. */
+  const [slashQuery, setSlashQuery] = useState<string | null>(null);
+  const [templatesOpened, templatesDisclosure] = useDisclosure(false);
+  const [researchOpened, researchDisclosure] = useDisclosure(false);
+  const [researchSeed, setResearchSeed] = useState('');
+  const syncSlashQuery = () => {
+    const value = root.current?.querySelector('textarea')?.value ?? '';
+    const match = /^\/([^\s/]*)$/.exec(value);
+    setSlashQuery(match ? match[1]! : null);
+  };
+  const pickTemplate = (template: PromptTemplate) => {
+    setComposerText(root.current, template.body);
+    setSlashQuery(null);
+    root.current?.querySelector('textarea')?.focus();
+  };
+  /* Markdown micro-formatting: wrap the current selection (or insert an
+     empty marker pair) without leaving the keyboard flow. */
+  const wrapSelection = (marker: string) => {
+    const textarea = root.current?.querySelector('textarea');
+    if (!(textarea instanceof HTMLTextAreaElement)) return;
+    const { selectionStart: start, selectionEnd: end, value } = textarea;
+    if (start == null || end == null) return;
+    const selected = value.slice(start, end) || 'text';
+    const next = `${value.slice(0, start)}${marker}${selected}${marker}${value.slice(end)}`;
+    setComposerText(root.current, next);
+    textarea.focus();
+    textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
+    syncSlashQuery();
+  };
   const placeholder = followUp
     ? t({ en: 'Follow up', zh: '继续跟进' })
     : t({ en: 'Ask anything', zh: '有什么想问的？' });
   return <div className={styles.composeArea}>
+    {slashQuery != null && (
+      <SlashMenu query={slashQuery} onPick={pickTemplate} onManage={templatesDisclosure.open} />
+    )}
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root} onInput={onComposerInput}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode} />
+        <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode}
+          onOpenResearch={() => {
+            setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
+            researchDisclosure.open();
+          }}
+          onOpenTemplates={templatesDisclosure.open} />
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
@@ -288,6 +331,12 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       </div>
       <div className={styles.composerOptions}>
         {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Bold', zh: '加粗' })}
+          onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></ActionIcon>
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Italic', zh: '斜体' })}
+          onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></ActionIcon>
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Code', zh: '代码' })}
+          onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></ActionIcon>
         <DictationButton />
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
@@ -307,6 +356,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         </AuiIf>
       </div>
     </ComposerPrimitive.Root>
+    <Modal opened={templatesOpened} onClose={templatesDisclosure.close}
+      title={t({ en: 'Prompt templates', zh: '提示词模板' })} size="lg">
+      <TemplatesManager currentUserId={userId} />
+    </Modal>
+    <Modal opened={researchOpened} onClose={researchDisclosure.close}
+      title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
+      <ResearchPanel sessionId={sessionId} projectId={projectId} initialQuery={researchSeed} />
+    </Modal>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
     </Anchor>}
@@ -360,10 +417,12 @@ function ReasoningMenu() {
   </Menu>;
 }
 
-function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
+function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   canSwitchMode: boolean;
   mode: 'chat' | 'tutor';
+  onOpenResearch: () => void;
+  onOpenTemplates: () => void;
 }) {
   const setMode = useChatOptions((state) => state.setMode);
   const speed = useChatOptions((state) => state.speed);
@@ -397,6 +456,18 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' })}</span>
+          </span>
+        </Menu.Item>
+        <Menu.Item leftSection={<BookOpenIcon size={20} />} onClick={onOpenResearch}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Deep research', zh: '深度调研' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'A sourced report, generated in the background', zh: '后台生成带来源的调研报告' })}</span>
+          </span>
+        </Menu.Item>
+        <Menu.Item leftSection={<PlusIcon size={20} />} onClick={onOpenTemplates}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Prompt templates', zh: '提示词模板' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Insert with / in the composer', zh: '在输入框打 / 插入' })}</span>
           </span>
         </Menu.Item>
         <Menu.Divider />
