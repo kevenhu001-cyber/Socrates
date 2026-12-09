@@ -1889,3 +1889,17 @@
   overflow-y: auto;
   padding-right: 4px;
 }
+
+.linkCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
+  border-radius: 8px;
+  max-width: 420px;
+}
+
+.linkCardHead {
+  justify-content: space-between;
+}

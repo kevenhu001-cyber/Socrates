@@ -13,8 +13,11 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
+
+const ClerkSignInOption = lazy(() => import('./ClerkBridge'));
+const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() || '';
 import logo from '../../../../frontend/public/logo.png?url';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -167,6 +170,11 @@ export default function AuthPage() {
                   <Button component="a" href="/api/v2/auth/oauth/github/start" size="md" radius="xl" variant="default" leftSection={<ExternalLink size={16} />}>
                     {t({ en: 'Continue with GitHub', zh: '使用 GitHub 继续' })}
                   </Button>
+                  {clerkPublishableKey && (
+                    <Suspense fallback={null}>
+                      <ClerkSignInOption publishableKey={clerkPublishableKey} redirectTo={target} />
+                    </Suspense>
+                  )}
                   <Button type="button" size="md" radius="xl" variant="default" onClick={() => changeMode('code')}>{headings.code}</Button>
                   <Group justify="center" gap={6}>
                     <Text size="sm" c="dimmed">{t({ en: "Don't have an account?", zh: '还没有账户？' })}</Text>

@@ -1,6 +1,6 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Group, Loader, Modal,
+  ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
@@ -19,7 +19,7 @@ import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
 import { learningModes, useConversation } from './useConversation';
 import {
-  BookOpenIcon, CheckIcon, ChevronDownIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
+  BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -150,6 +150,7 @@ function Conversation({ session, userId, projectId, initialPrompt }: {
         <AuiIf condition={(state) => !state.thread.isEmpty}>
           <Transcript viewport={viewport} sessionId={conversation.activeSessionId ?? session?.id}
             storedMessages={conversation.messages}
+            variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
             findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
             loadAllEarlier={conversation.loadAllEarlier} />
         </AuiIf>
@@ -280,6 +281,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const [slashQuery, setSlashQuery] = useState<string | null>(null);
+  const directive = useChatOptions((state) => state.directive);
+  const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [researchOpened, researchDisclosure] = useDisclosure(false);
   const [researchSeed, setResearchSeed] = useState('');
@@ -295,6 +298,43 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   };
   /* Markdown micro-formatting: wrap the current selection (or insert an
      empty marker pair) without leaving the keyboard flow. */
+  /* Canvas: a per-conversation scratch document beside the chat. Text
+     persists on-device; it can be handed to the composer as context or
+     saved into the library as a Markdown file. */
+  const [canvasOpened, canvasDisclosure] = useDisclosure(false);
+  const [canvasText, setCanvasText] = useState('');
+  const [canvasSaved, setCanvasSaved] = useState(false);
+  const canvasKey = userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
+  const openCanvas = () => {
+    if (canvasKey) {
+      try { setCanvasText(localStorage.getItem(canvasKey) ?? ''); } catch { setCanvasText(''); }
+    }
+    canvasDisclosure.open();
+  };
+  const changeCanvas = (value: string) => {
+    setCanvasText(value);
+    setCanvasSaved(false);
+    if (canvasKey) {
+      try { localStorage.setItem(canvasKey, value); } catch { /* best-effort */ }
+    }
+  };
+  const saveCanvasToLibrary = useMutation({
+    mutationFn: async () => {
+      const form = new FormData();
+      form.append('file', new File([canvasText], 'canvas.md', { type: 'text/markdown' }));
+      if (sessionId) form.append('sessionId', sessionId);
+      return api('/api/v2/files', { method: 'POST', body: form });
+    },
+    onSuccess: () => setCanvasSaved(true),
+  });
+  const askAboutCanvas = () => {
+    const draft = canvasText.trim();
+    if (!draft) return;
+    setComposerText(root.current, `${draft}\n\n---\n`);
+    canvasDisclosure.close();
+    root.current?.querySelector('textarea')?.focus();
+  };
+
   const wrapSelection = (marker: string) => {
     const textarea = root.current?.querySelector('textarea');
     if (!(textarea instanceof HTMLTextAreaElement)) return;
@@ -322,7 +362,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
           }}
-          onOpenTemplates={templatesDisclosure.open} />
+          onOpenTemplates={templatesDisclosure.open}
+          onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
@@ -331,6 +372,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       </div>
       <div className={styles.composerOptions}>
         {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+        {directive && (
+          <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.learningChip}`}
+            rightSection={<XmarkIcon size={12} aria-hidden />}
+            aria-label={t({ en: 'Clear writing mode', zh: '清除写作模式' })}
+            onClick={() => setDirective(null)}>
+            {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
+          </Button>
+        )}
         <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Bold', zh: '加粗' })}
           onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></ActionIcon>
         <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Italic', zh: '斜体' })}
@@ -364,6 +413,27 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
       <ResearchPanel sessionId={sessionId} projectId={projectId} initialQuery={researchSeed} />
     </Modal>
+    <Drawer opened={canvasOpened} onClose={canvasDisclosure.close} position="right" size="lg"
+      title={t({ en: 'Canvas', zh: '画布' })}>
+      <Stack gap="md">
+        <Textarea label={t({ en: 'Draft', zh: '草稿' })} autosize minRows={12} maxRows={22}
+          value={canvasText} placeholder={t({ en: 'Write or paste a draft here…', zh: '在这里写作或粘贴草稿…' })}
+          onChange={(e) => changeCanvas(e.currentTarget.value)} />
+        {saveCanvasToLibrary.error && <Alert color="red">{saveCanvasToLibrary.error.message}</Alert>}
+        {canvasSaved && (
+          <Text size="sm" c="teal" role="status">{t({ en: 'Saved to your library.', zh: '已存入资料库。' })}</Text>
+        )}
+        <Group grow>
+          <Button variant="light" disabled={!canvasText.trim()} onClick={askAboutCanvas}>
+            {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
+          </Button>
+          <Button disabled={!canvasText.trim()} loading={saveCanvasToLibrary.isPending}
+            onClick={() => saveCanvasToLibrary.mutate()}>
+            {t({ en: 'Save to library', zh: '存入资料库' })}
+          </Button>
+        </Group>
+      </Stack>
+    </Drawer>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
     </Anchor>}
@@ -417,18 +487,60 @@ function ReasoningMenu() {
   </Menu>;
 }
 
-function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates }: {
+const MODE_PRESETS = [
+  {
+    id: 'write',
+    label: { en: 'Write', zh: '写作' },
+    sub: { en: 'Draft a polished document', zh: '起草润色文档' },
+    instruction: {
+      en: 'Write the response as a polished, self-contained document with clear headings. Prefer prose over bullet lists unless the content is genuinely list-shaped.',
+      zh: '请以结构清晰的标题写成一篇完整润色的文档，散文优先，不要把所有内容都拆成列表。',
+    },
+  },
+  {
+    id: 'explore',
+    label: { en: 'Explore', zh: '探索' },
+    sub: { en: 'Survey broadly before going deep', zh: '先全面survey再深入' },
+    instruction: {
+      en: 'Explore this topic broadly first: map the main schools, key terms and open questions, then go deep on the most important thread and note what remains uncertain.',
+      zh: '先广度探索这个主题：梳理主要流派、关键概念与未决问题，再深入最重要的线索，并指出仍不确定的部分。',
+    },
+  },
+  {
+    id: 'analyze',
+    label: { en: 'Analyze', zh: '分析' },
+    sub: { en: 'Step-by-step reasoning', zh: '分步骤推理' },
+    instruction: {
+      en: 'Analyze this step by step: state the givens, break the problem into parts, work through each part explicitly, then give the conclusion and how you would check it.',
+      zh: '分步骤分析：先列已知条件，把问题拆解，逐项明确推理，最后给出结论与验证方法。',
+    },
+  },
+  {
+    id: 'study',
+    label: { en: 'Study outline', zh: '学习提纲' },
+    sub: { en: 'A structured study outline', zh: '结构化学习提纲' },
+    instruction: {
+      en: 'Turn this into a study outline: prerequisites first, concepts in dependency order, with the key formulas/definitions and one practice question per section.',
+      zh: '整理成学习提纲：前置知识优先，概念按依赖顺序排列，列出关键公式/定义，每节配一道练习题。',
+    },
+  },
+] as const;
+
+function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates, onOpenCanvas }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   canSwitchMode: boolean;
   mode: 'chat' | 'tutor';
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
+  onOpenCanvas: () => void;
 }) {
   const setMode = useChatOptions((state) => state.setMode);
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const webSearch = useChatOptions((state) => state.webSearch);
   const setWebSearch = useChatOptions((state) => state.setWebSearch);
+  const directive = useChatOptions((state) => state.directive);
+  const setDirective = useChatOptions((state) => state.setDirective);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
@@ -470,6 +582,26 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
             <span className={styles.menuRowSub}>{t({ en: 'Insert with / in the composer', zh: '在输入框打 / 插入' })}</span>
           </span>
         </Menu.Item>
+        <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Draft alongside the chat and save to your library', zh: '边聊边写草稿并存入资料库' })}</span>
+          </span>
+        </Menu.Item>
+        <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
+        {MODE_PRESETS.map((preset) => {
+          const active = directive === t(preset.instruction);
+          return (
+            <Menu.Item key={preset.id} aria-current={active ? 'true' : undefined}
+              rightSection={active ? <CheckIcon size={14} aria-hidden /> : undefined}
+              onClick={() => setDirective(active ? null : t(preset.instruction))}>
+              <span className={styles.menuRow}>
+                <span className={styles.menuRowTitle}>{t(preset.label)}</span>
+                <span className={styles.menuRowSub}>{t(preset.sub)}</span>
+              </span>
+            </Menu.Item>
+          );
+        })}
         <Menu.Divider />
         <Menu.Item leftSection={<SearchIcon size={20} />} aria-current={webSearch ? 'true' : undefined}
           rightSection={webSearch ? <CheckIcon size={14} aria-hidden /> : undefined}

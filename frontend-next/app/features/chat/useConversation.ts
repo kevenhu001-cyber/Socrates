@@ -10,6 +10,12 @@ import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
 
 type Pending = { turnId: string; assistantId: string };
+
+export interface VariantInfo {
+  index: number;
+  total: number;
+  parentKey: string;
+}
 type QueuedPrompt = { text: string; attachments: StoredAttachment[] };
 
 function pendingTurn(sessionId: string): Pending | null {
@@ -108,6 +114,7 @@ export function useConversation({
   const reasoning = useChatOptions((store) => store.reasoning);
   const speed = useChatOptions((store) => store.speed);
   const webSearch = useChatOptions((store) => store.webSearch);
+  const directive = useChatOptions((store) => store.directive);
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
   const preparing = useRef<AbortController | null>(null);
@@ -312,7 +319,7 @@ export function useConversation({
       const currentId = id;
       setMessages([...history, makeAssistant(assistantId)]);
       controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions, webSearch),
+        messages: applyTurnInstructions(history, customInstructions, webSearch, directive),
         response_speed: speed,
         sessionId: currentId,
         ragSessionId: currentId,
@@ -355,14 +362,59 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.title, streamHandlers, t, userId]);
+
+  /* Variant groups: assistant replies sharing one parent (explicit
+     parentId, else the preceding user row). Editing/regenerating in this
+     shell forks a new session, but sessions authored by the legacy client
+     carry in-session variants — only the chosen one renders. */
+  const variantGroups = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    let lastUserKey: string | undefined;
+    for (const row of messages) {
+      if (row.role === 'user') { lastUserKey = messageId(row); continue; }
+      if (row.role !== 'assistant') continue;
+      const key = row.parentId || lastUserKey || 'root';
+      const list = groups.get(key) ?? [];
+      list.push(messageId(row));
+      groups.set(key, list);
+    }
+    return groups;
+  }, [messages]);
+  const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
+  const visibleMessages = useMemo(() => {
+    const hidden = new Set<string>();
+    for (const [key, ids] of variantGroups) {
+      if (ids.length <= 1) continue;
+      const chosen = variantSelection[key] && ids.includes(variantSelection[key])
+        ? variantSelection[key] : ids[ids.length - 1]!;
+      for (const id of ids) if (id !== chosen) hidden.add(id);
+    }
+    return hidden.size ? messages.filter((row) => !hidden.has(messageId(row))) : messages;
+  }, [messages, variantGroups, variantSelection]);
+  const variantInfo = useMemo(() => {
+    const info = new Map<string, VariantInfo>();
+    for (const [key, ids] of variantGroups) {
+      if (ids.length <= 1) continue;
+      ids.forEach((id, index) => info.set(id, { index: index + 1, total: ids.length, parentKey: key }));
+    }
+    return info;
+  }, [variantGroups]);
+  const switchVariant = useCallback((parentKey: string, direction: 1 | -1) => {
+    const ids = variantGroups.get(parentKey);
+    if (!ids?.length) return;
+    const current = variantSelection[parentKey] && ids.includes(variantSelection[parentKey])
+      ? variantSelection[parentKey] : ids[ids.length - 1]!;
+    const next = ids[(ids.indexOf(current) + direction + ids.length) % ids.length]!;
+    setVariantSelection((state) => ({ ...state, [parentKey]: next }));
+  }, [variantGroups, variantSelection]);
 
   const append = useCallback(async (message: AppendMessage, editing: boolean) => {
-    const at = message.parentId ? messages.findIndex((row) => messageId(row) === message.parentId) : -1;
-    const history = editing ? messages.slice(0, at + 1) : messages;
+    const at = message.parentId ? visibleMessages.findIndex((row) => messageId(row) === message.parentId) : -1;
+    const history = editing ? visibleMessages.slice(0, at + 1) : visibleMessages;
     const text = message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n');
     const files = [
-      ...messages.flatMap((row) => row.attachments ?? []),
+      ...visibleMessages.flatMap((row) => row.attachments ?? []),
       ...uploadedFiles.current.values(),
     ];
     const attached = (message.attachments ?? []).flatMap((attachment) => {
@@ -380,7 +432,7 @@ export function useConversation({
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
     });
-  }, [messages, running, start]);
+  }, [visibleMessages, running, start]);
 
   const cancelQueued = useCallback(() => {
     queuedRef.current = null;
@@ -397,19 +449,19 @@ export function useConversation({
     queuedRef.current = null;
     setQueued(null);
     const id = crypto.randomUUID();
-    void start([...messages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }]);
-  }, [running, messages, start]);
+    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }]);
+  }, [running, visibleMessages, start]);
 
   const reload = useCallback(async (parentId: string | null) => {
-    const index = messages.findIndex((row) => messageId(row) === parentId);
+    const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
     if (index === -1) return;
-    const next = messages[index + 1];
+    const next = visibleMessages[index + 1];
     const continueFailed = next?.state === 'failed' || next?.state === 'cancelled';
-    await start(messages.slice(0, index + 1), {
+    await start(visibleMessages.slice(0, index + 1), {
       fork: !continueFailed && Boolean(sessionId.current),
       assistantId: continueFailed ? messageId(next) : undefined,
     });
-  }, [messages, start]);
+  }, [visibleMessages, start]);
 
   const cancel = useCallback(async () => {
     if (active.current) active.current.stop();
@@ -428,7 +480,7 @@ export function useConversation({
   }, [publish, session?.id]);
 
   const runtime = useExternalStoreRuntime({
-    messages,
+    messages: visibleMessages,
     convertMessage: toThreadMessage,
     isRunning: running,
     isSendDisabled: !model || offline,
@@ -453,7 +505,7 @@ export function useConversation({
   return {
     runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId,
-    retryNotice, approvalWaiting, offline,
+    retryNotice, approvalWaiting, offline, variantInfo, switchVariant,
   };
 }
 
@@ -467,7 +519,7 @@ const TONE_VOICE: Record<string, string> = {
   candid: 'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
 };
 
-function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, webSearch = true) {
+function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, webSearch = true, modeDirective?: string | null) {
   const messages = buildProviderHistory(history);
   let language: string | null = null;
   let tone: string | null = null;
@@ -479,6 +531,7 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
   }
   const directives = [
     instructions?.trim(),
+    modeDirective?.trim() || undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
     /* The composer toggle is the user's tool consent: off means this turn

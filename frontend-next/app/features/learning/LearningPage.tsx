@@ -156,6 +156,114 @@ function SnapshotJournal({ userId, summary, items }: {
   </Paper>;
 }
 
+/** Study plan derived from the knowledge network itself: the shakiest
+ *  concepts first (fuzzy by ascending confidence, then unassessed),
+ *  capped at five so the plan stays a today-list, not a syllabus. */
+function StudyPlan({ items, onPractice }: {
+  items: KnowledgeNode[];
+  onPractice: (node: KnowledgeNode) => void;
+}) {
+  const t = useLanguage();
+  const plan = [
+    ...items.filter((item) => item.status === 'fuzzy').sort((a, b) => a.confidenceScore - b.confidenceScore),
+    ...items.filter((item) => item.status === 'blank'),
+  ].filter((item) => item.nodeName).slice(0, 5);
+  if (!plan.length) return null;
+  return <Paper withBorder radius="md" p="md">
+    <Stack gap="sm">
+      <Text fw={600}>{t({ en: 'Today\u2019s study plan', zh: '今日学习计划' })}</Text>
+      {plan.map((node, index) => (
+        <Group key={`${node.sessionId}-${node.nodeIndex}`} justify="space-between" gap="sm" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
+            <Badge variant="light" color={node.status === 'fuzzy' ? 'yellow' : 'gray'}>{index + 1}</Badge>
+            <Stack gap={0} style={{ minWidth: 0 }}>
+              <Text size="sm" fw={500} truncate>{node.nodeName}</Text>
+              <Text size="xs" c="dimmed" truncate>
+                {node.status === 'fuzzy'
+                  ? t({ en: `Confidence ${node.confidenceScore}/5`, zh: `信心 ${node.confidenceScore}/5` })
+                  : t({ en: 'Not assessed yet', zh: '尚未评估' })}
+                {node.sessionTitle ? ` · ${node.sessionTitle}` : ''}
+              </Text>
+            </Stack>
+          </Group>
+          <Button variant="light" size="compact-sm" onClick={() => onPractice(node)} style={{ flex: 'none' }}>
+            {t({ en: 'Practice', zh: '练习' })}
+          </Button>
+        </Group>
+      ))}
+    </Stack>
+  </Paper>;
+}
+
+/** Recall deck: flashcard self-test over the shaky end of the knowledge
+ *  network. Flipping reveals the working definition; grading writes the
+ *  confidence score back through the same node patch the cards use. */
+function RecallDeck({ items, onGrade }: {
+  items: KnowledgeNode[];
+  onGrade: (item: KnowledgeNode, confidenceScore: number) => void;
+}) {
+  const t = useLanguage();
+  const [deck] = useState<KnowledgeNode[]>(() =>
+    items.filter((item) => item.nodeName && item.status !== 'internalized')
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 20));
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [done, setDone] = useState(0);
+  const current = deck[index];
+  if (!deck.length) return null;
+  const grade = (score: number) => {
+    if (!current) return;
+    onGrade(current, score);
+    setDone((value) => value + 1);
+    setFlipped(false);
+    setIndex((value) => value + 1);
+  };
+  return <Paper withBorder radius="md" p="md">
+    <Stack gap="sm">
+      <Group justify="space-between">
+        <Text fw={600}>{t({ en: 'Recall deck', zh: '回忆牌组' })}</Text>
+        <Text size="xs" c="dimmed">{Math.min(index + 1, deck.length)}/{deck.length}</Text>
+      </Group>
+      {current ? (
+        <>
+          <Paper withBorder radius="md" p="lg" onClick={() => setFlipped(true)}
+            role="button" tabIndex={0} aria-label={t({ en: 'Reveal answer', zh: '显示答案' })}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(true); } }}
+            style={{ cursor: flipped ? 'default' : 'pointer', textAlign: 'center' }}>
+            <Stack gap="xs" align="center">
+              <Text size="lg" fw={600}>{current.nodeName}</Text>
+              {flipped ? (
+                <>
+                  <Text size="sm">{current.definition || t({ en: 'No working definition saved yet.', zh: '尚无保存的定义。' })}</Text>
+                  {current.lastEvidence && <Text size="xs" c="dimmed">{current.lastEvidence}</Text>}
+                </>
+              ) : (
+                <Text size="xs" c="dimmed">{t({ en: 'Tap to reveal, then grade yourself honestly.', zh: '点开看答案，然后诚实评分。' })}</Text>
+              )}
+            </Stack>
+          </Paper>
+          <Group grow>
+            <Button variant="light" color="red" disabled={!flipped} onClick={() => grade(1)}>
+              {t({ en: 'Again', zh: '不会' })}
+            </Button>
+            <Button variant="light" color="yellow" disabled={!flipped} onClick={() => grade(3)}>
+              {t({ en: 'Hard', zh: '勉强' })}
+            </Button>
+            <Button variant="light" color="teal" disabled={!flipped} onClick={() => grade(5)}>
+              {t({ en: 'Got it', zh: '掌握' })}
+            </Button>
+          </Group>
+        </>
+      ) : (
+        <Text size="sm" c="dimmed">
+          {t({ en: `Deck complete — ${done} card${done === 1 ? '' : 's'} graded.`, zh: `牌组完成 — 已评分 ${done} 张。` })}
+        </Text>
+      )}
+    </Stack>
+  </Paper>;
+}
+
 function statusColor(status: string): string {
   if (status === 'internalized') return 'teal';
   if (status === 'fuzzy') return 'yellow';
@@ -392,6 +500,13 @@ export default function LearningPage() {
       )}
       {activeSection === 'knowledge' && account.data && knowledge.data && knowledge.data.summary.total > 0 && (
         <SnapshotJournal userId={account.data.id} summary={knowledge.data.summary} items={knowledge.data.items} />
+      )}
+      {activeSection === 'knowledge' && knowledge.data && (
+        <StudyPlan items={knowledge.data.items} onPractice={practiceKnowledgeNode} />
+      )}
+      {activeSection === 'knowledge' && knowledge.data && (
+        <RecallDeck items={knowledge.data.items}
+          onGrade={(item, confidenceScore) => updateKnowledge.mutate({ item, confidenceScore, userNote: item.userNote ?? '' })} />
       )}
 
       {loadError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>

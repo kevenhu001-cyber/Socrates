@@ -3,9 +3,11 @@ import {
   ThreadPrimitive, useAuiState, unstable_useThreadMessageIds, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useQuery } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Drawer, Group, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
+import { ActionIcon, Anchor, Button, Drawer, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { ChevronLeft, ChevronRight, Ellipsis, LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
+import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
   TerminalIcon, WrenchIcon, XmarkIcon,
@@ -445,6 +447,60 @@ function formatMessageTime(value: Date | undefined, locale: string): string {
     : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(value);
 }
 
+interface LinkPreviewResult {
+  url?: string;
+  title?: string;
+  content?: string;
+  ok?: boolean;
+  truncated?: boolean;
+  chars?: number;
+  reason?: string;
+}
+
+/** Bare URLs in a user message unfurl into cards (title + excerpt) via the
+ *  same fetch-batch endpoint the legacy client pre-reads for context.
+ *  Capped at three links per message; failures degrade to the plain link. */
+function LinkPreviews({ text }: { text: string }) {
+  const t = useLanguage();
+  const urls = [...new Set(text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? [])]
+    .map((url) => url.replace(/[.,;:!?]+$/, ''))
+    .slice(0, 3);
+  const preview = useQuery({
+    queryKey: ['link-previews', urls.join('\n')],
+    queryFn: ({ signal }) => api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
+      method: 'POST', signal, body: JSON.stringify({ urls }),
+    }),
+    enabled: urls.length > 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+  if (!urls.length) return null;
+  const byUrl = new Map((preview.data?.results ?? []).flatMap((entry) =>
+    entry?.url ? [[entry.url, entry] as const] : []));
+  return <Stack gap="xs" mt="xs">
+    {urls.map((url) => {
+      const fetched = byUrl.get(url);
+      const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } })();
+      const excerpt = fetched?.content ? `${fetched.content.slice(0, 220)}${fetched.content.length > 220 ? '…' : ''}` : '';
+      const status = fetched?.ok
+        ? t({ en: `${fetched.truncated ? 'excerpt' : 'full'} · ${fetched.chars ?? fetched.content?.length ?? 0} chars`,
+          zh: `${fetched.truncated ? '摘要' : '全文'} · ${fetched.chars ?? fetched.content?.length ?? 0} 字符` })
+        : preview.isPending ? t({ en: 'Loading preview…', zh: '正在加载预览…' })
+          : fetched?.reason || t({ en: 'Preview unavailable', zh: '预览不可用' });
+      return <div key={url} className={styles.linkCard} data-state={fetched?.ok ? 'ok' : 'err'}>
+        <Group gap={6} className={styles.linkCardHead}>
+          <Text size="xs" c="dimmed">{host}</Text>
+          <Text size="xs" c={fetched?.ok ? 'dimmed' : 'red'} role="status">{status}</Text>
+        </Group>
+        <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>
+          {fetched?.title || url}
+        </Anchor>
+        {excerpt && <Text size="xs" c="dimmed" lineClamp={2}>{excerpt}</Text>}
+      </div>;
+    })}
+  </Stack>;
+}
+
 function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
   const locale = t({ en: 'en', zh: 'zh' });
@@ -466,6 +522,8 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const createdAt = createdAtMs ? new Date(createdAtMs) : undefined;
   const timeLabel = formatMessageTime(createdAt, locale);
   const id = useAuiState((state) => state.message.id);
+  const variant = useContext(VariantContext).info.get(id);
+  const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) => state.message.content
     .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
   const html = useAuiState((state) => {
@@ -484,6 +542,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
         </Text>}>
           <VizCard language="html" source={html} />
         </Suspense>}
+        {role === 'user' && text && <LinkPreviews text={text} />}
         {pending && running && <div className={styles.waitingDots} role="status" aria-label={t({ en: 'Thinking…', zh: '正在思考…' })}>
           <span /><span /><span />
         </div>}
@@ -522,6 +581,47 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
         </> : (
           <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></ActionIcon></ActionBarPrimitive.Edit>
         )}
+        {variant && role === 'assistant' && (
+          <Group gap={2} align="center" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
+            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+              aria-label={t({ en: 'Previous version', zh: '上一个版本' })}
+              onClick={() => onSwitchVariant(variant.parentKey, -1)}>
+              <ChevronLeft size={15} />
+            </ActionIcon>
+            <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
+            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+              aria-label={t({ en: 'Next version', zh: '下一个版本' })}
+              onClick={() => onSwitchVariant(variant.parentKey, 1)}>
+              <ChevronRight size={15} />
+            </ActionIcon>
+          </Group>
+        )}
+        <Menu position="bottom-end" shadow="md" withinPortal>
+          <Menu.Target>
+            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+              aria-label={t({ en: 'More actions', zh: '更多操作' })} aria-haspopup="menu">
+              <Ellipsis size={16} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item onClick={() => { void navigator.clipboard.writeText(text).catch(() => undefined); }}>
+              {t({ en: 'Copy message', zh: '复制消息' })}
+            </Menu.Item>
+            {sources.length > 0 && (
+              <Menu.Item onClick={() => setSourcesOpen(true)}>
+                {t({ en: `View sources (${sources.length})`, zh: `查看来源（${sources.length}）` })}
+              </Menu.Item>
+            )}
+            {variant && (<>
+              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, -1)}>
+                {t({ en: 'Previous version', zh: '上一个版本' })}
+              </Menu.Item>
+              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, 1)}>
+                {t({ en: 'Next version', zh: '下一个版本' })}
+              </Menu.Item>
+            </>)}
+          </Menu.Dropdown>
+        </Menu>
         {timeLabel && (
           <Text component="time" size="xs" c="dimmed" dateTime={createdAt?.toISOString()}>
             {timeLabel}
@@ -544,6 +644,13 @@ const sharedMessages = { Message: ReadOnlyMessage };
  *  conversation renders the same panels the live turn showed. */
 const SurfaceIndexContext = createContext<Map<string, UiSurface>>(new Map());
 
+/** In-session reply variants (legacy-authored sessions): the visible
+ *  reply's position inside its sibling group plus the switch callback. */
+const VariantContext = createContext<{
+  info: Map<string, VariantInfo>;
+  onSwitch: (parentKey: string, direction: 1 | -1) => void;
+}>({ info: new Map(), onSwitch: () => {} });
+
 function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurface> {
   const index = new Map<string, UiSurface>();
   for (const message of messages ?? []) {
@@ -559,13 +666,15 @@ function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurf
 }
 
 export function Transcript({ readOnly, viewport, sessionId, storedMessages, findOpen = false,
-  onFindClose, hasEarlier = false, loadAllEarlier }: {
+  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant }: {
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
   findOpen?: boolean;
   onFindClose?: () => void;
   hasEarlier?: boolean;
   loadAllEarlier?: () => Promise<void>;
+  variantInfo?: Map<string, VariantInfo>;
+  onSwitchVariant?: (parentKey: string, direction: 1 | -1) => void;
 }) {
   const t = useLanguage();
   const count = useAuiState((state) => state.thread.messages.length);
@@ -577,6 +686,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     if (!findOpen) setFindQuery('');
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
+    <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <div className={styles.transcript} ref={rootRef} data-finding={finding || undefined}>
     {findOpen && onFindClose && <FindInConversation
@@ -601,6 +711,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     )}
     </div>
     </SurfaceIndexContext.Provider>
+    </VariantContext.Provider>
   </SessionIdContext.Provider>;
 }
 

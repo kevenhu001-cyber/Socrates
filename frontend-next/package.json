@@ -17,6 +17,7 @@
   "dependencies": {
     "@assistant-ui/react": "^0.15.38",
     "@assistant-ui/react-markdown": "^0.14.26",
+    "@clerk/react": "^6.20.1",
     "@mantine/core": "9.9.0",
     "@mantine/hooks": "9.9.0",
     "@react-router/node": "7.18.7",
