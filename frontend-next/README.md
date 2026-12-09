@@ -1,5 +1,12 @@
 # Socrates Web SPA migration
 
+> **Status: current production frontend.** `deploy.sh` has built this app by default
+> (`SPA_SOURCE=frontend-next`) since 2026-12-08 (commit `849a08226`). `../frontend/` is the
+> legacy Vite SPA, kept only as the `SPA_SOURCE=frontend` fallback. New feature work belongs
+> here; the legacy tree's design tokens, CSS owners, and architecture guards do not apply to
+> this app. (This distinction is also recorded in the root `AGENTS.md` and
+> `docs/architecture/README.md` so tooling agents do not target the wrong tree.)
+
 Run this application from `frontend-next/` with Node 22.12 or newer and an existing Socrates API
 on port 3037. Set `API_PORT` when that API uses a different local port.
 
@@ -60,11 +67,11 @@ with system fallback for characters beyond the subset.
 
 | Area | Integrated in `frontend-next/` | Remaining parity gaps |
 | --- | --- | --- |
-| Shell and account | Nested workspace, recent sessions, section/message search, pin/rename/delete, email and GitHub sign-in, email codes, verification and password recovery | `/admin`, `/profile`, `/assistants` and `/sites` are not routed here. Image creation remains outside the migration scope. Verify Clerk/browser-login handoffs and mobile web session compatibility. |
+| Shell and account | Nested workspace, recent sessions, section/message search, pin/rename/delete, email and GitHub sign-in, email codes, verification and password recovery, `/admin` operator console | Legacy `/profile` redirects to `/settings/account`. The creation surfaces (`/assistants`, `/sites`, `/images`) are intentionally not ported. Verify Clerk/browser-login handoffs and mobile web session compatibility. |
 | Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachments and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch | Port legacy composer context/extension actions. Verify branch metadata and preservation of older history against live storage. |
 | Sharing | Conversation links, shared chat and exam readers | Artifact sharing and every legacy public alias are not covered. |
 | Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Knowledge snapshots/history and classroom workflow remain gaps. |
-| Workspaces and files | Projects, scheduled tasks, plugin connectors, library uploads, image/video/audio/PDF/text previews | Assistants and Sites are absent. The library does not yet match the legacy DOCX/PPTX/XLSX and other office-format preview engines; custom plugin flows and directory-history parity need review. |
+| Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/PDF/text previews, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
 | Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns | Approval UI and the full set of artifact viewers are not ported. Code execution output is still a plain text sheet. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Compare remaining legacy panels and verify writes and permission flows with a live test account. |
 
@@ -80,17 +87,18 @@ theme states and mobile interaction explicitly; similar component names do not i
 
 ## Migration gate gaps
 
-`deploy.sh` now defaults to `frontend-next/`, but the merge-gate workflow still installs, lints,
-builds and runs Playwright from `frontend/`. Add a `frontend-next/` CI lane before relying on the
-merge gate for production changes. Its current automated coverage is a chat transport unit test
-and a workspace Playwright spec; the route and feature parity above is not yet exercised broadly.
+`deploy.sh` defaults to `frontend-next/`, and `.github/workflows/ci.yml` carries a dedicated
+`frontend-next` lane (install, typecheck, lint, unit tests, build, Playwright) in the merge gate.
+Automated coverage is the chat transport and library preview-kind unit tests plus the workspace
+and library office-preview Playwright specs; the route and feature parity above is not yet
+exercised broadly.
 
 ```sh
 npm run typecheck
 npm run lint
-npm test -- app/features/chat/transport.test.ts
+npm test
 npm run build
-npm run test:e2e -- e2e/workspace.spec.ts
+npm run test:e2e
 ```
 
 The Playwright spec serves the compiled SPA and intercepts API calls inside the test browser.

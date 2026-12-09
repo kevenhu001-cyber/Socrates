@@ -20,6 +20,23 @@ do, and why did we change it" read `docs/audits/` and `docs/plans/` — and
 always check the date in the filename, because several of those documents
 describe structures that no longer exist.
 
+## Which frontend is current (read first)
+
+The repository has **two frontend trees**, and this directory describes the legacy one:
+
+- `frontend-next/` — **the current production frontend** (React Router + Mantine). `deploy.sh`
+  builds it by default (`SPA_SOURCE=frontend-next`) since 2026-12-08 (commit `849a08226`). Its
+  architecture, conventions, and parity gaps are documented in
+  [`frontend-next/README.md`](../../frontend-next/README.md) and its theme lives in
+  `frontend-next/app/lib/theme.ts`.
+- `frontend/` — the original Vite SPA, retained only as the `SPA_SOURCE=frontend` fallback.
+  **Everything in this directory (mental model, UI structure, design system, debt ledger) and
+  the architecture guards in root `AGENTS.md` describe this legacy tree.**
+
+Do not apply this directory's paths, tokens, CSS owners, or guard baselines to `frontend-next/`,
+and do not treat legacy-tree counts as production-frontend status. When a task says "the
+frontend" without qualification, it means `frontend-next/`.
+
 ## Files in this directory
 
 - [`mental-model.md`](./mental-model.md) — the shortest accurate map of the

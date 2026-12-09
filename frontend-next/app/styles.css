@@ -154,3 +154,201 @@ mark[data-find-mark][data-find-active='1'] {
   font-size: 0.85rem;
   cursor: pointer;
 }
+
+/* Office document previews (library modal). The engines in
+   features/library/preview emit these global class names; docx/pptx content
+   was authored on constant paper, so it keeps a fixed light sheet in both
+   color schemes, exactly like an embedded image. */
+.doc-preview-docx {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.docx-body {
+  box-sizing: border-box;
+  padding: 1.5rem 1.25rem;
+  border: 1px solid rgb(33 33 33 / 12%);
+  border-radius: 1rem;
+  background: #fff;
+  color: #212121;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+.docx-body h1,
+.docx-body h2,
+.docx-body h3,
+.docx-body h4 {
+  margin: 1.25rem 0 0.5rem;
+  line-height: 1.4;
+}
+
+.docx-body h1:first-child,
+.docx-body h2:first-child,
+.docx-body h3:first-child,
+.docx-body p:first-child {
+  margin-top: 0;
+}
+
+.docx-body h1 { font-size: 1.25rem; font-weight: 600; }
+.docx-body h2 { font-size: 1rem; font-weight: 600; }
+.docx-body h3 { font-size: 0.875rem; font-weight: 600; }
+.docx-body h4 { font-size: 0.875rem; font-weight: 500; }
+
+.docx-body p {
+  margin: 0 0 0.5rem;
+}
+
+.docx-body ul,
+.docx-body ol {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
+.docx-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.docx-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 0.5rem;
+}
+
+.docx-body th,
+.docx-body td {
+  border: 1px solid rgb(33 33 33 / 16%);
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+}
+
+.docx-body a {
+  color: #212121;
+  text-decoration: underline;
+}
+
+.doc-preview-pptx {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.pptx-slide {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--sc-line, var(--mantine-color-gray-3));
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #212121;
+}
+
+.pptx-shape {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+
+.pptx-paragraph {
+  margin: 0;
+  font-size: calc(var(--pptx-scale, 1) * 24px);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.pptx-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pptx-shape--table {
+  display: block;
+}
+
+.pptx-table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  font-size: calc(var(--pptx-scale, 1) * 18px);
+}
+
+.pptx-table td {
+  border: 1px solid var(--sc-line, var(--mantine-color-gray-3));
+  padding: calc(var(--pptx-scale, 1) * 6px) calc(var(--pptx-scale, 1) * 10px);
+  vertical-align: top;
+}
+
+.doc-preview-xlsx {
+  display: flex;
+  flex-direction: column;
+}
+
+.xlsx-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--sc-line, var(--mantine-color-gray-3));
+}
+
+.xlsx-tab {
+  height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--sc-line, var(--mantine-color-gray-3));
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--sc-dimmed, var(--mantine-color-dimmed));
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.xlsx-tab:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled, #228be6);
+  outline-offset: 1px;
+}
+
+.xlsx-tab[aria-selected='true'] {
+  background: var(--sc-soft, var(--mantine-color-gray-1));
+  border-color: var(--sc-line-strong, var(--mantine-color-gray-4));
+  color: var(--mantine-color-text);
+}
+
+.xlsx-grid {
+  overflow: auto;
+  padding: 1rem;
+}
+
+.xlsx-table {
+  border-collapse: collapse;
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-size: 0.75rem;
+}
+
+.xlsx-table th,
+.xlsx-table td {
+  border: 1px solid var(--sc-line, var(--mantine-color-gray-3));
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+  white-space: nowrap;
+  max-width: 24em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xlsx-table th {
+  position: sticky;
+  top: 0;
+  background: var(--sc-soft, var(--mantine-color-gray-1));
+  font-weight: 500;
+}

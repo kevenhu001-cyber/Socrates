@@ -48,5 +48,17 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': `http://127.0.0.1:${apiPort}` },
   },
-  build: { assetsInlineLimit: 0 },
+  build: {
+    assetsInlineLimit: 0,
+    rollupOptions: {
+      output: {
+        /* rehype-katex (chat/exam markdown) and the viz math pass both import
+           KaTeX; without an explicit home the route split duplicated the
+           ~260 kB parser into one chunk per route graph. */
+        manualChunks(id) {
+          return id.includes('node_modules/katex/') ? 'katex' : undefined;
+        },
+      },
+    },
+  },
 });

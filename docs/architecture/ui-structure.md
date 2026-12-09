@@ -1,6 +1,6 @@
 # UI 结构与迁移边界
 
-更新：2026-12-02。本文描述当前代码的职责、生命周期协议和剩余迁移债务。
+更新：2026-12-02（范围注记 2026-12-10）。本文描述 **legacy `frontend/` 树**的职责、生命周期协议和剩余迁移债务。生产源已于 2026-12-08 切换为 `frontend-next/`（React Router，deploy.sh 默认 `SPA_SOURCE=frontend-next`，commit `849a08226`）；`frontend/` 仅余 `SPA_SOURCE=frontend` 回退构建。本文的宿主 ID、守卫基线与样式所有权只适用于 legacy 树，不要套用到 `frontend-next/`（其约定见该目录 README）。
 历史迁移计划中的旧目录 / 旧工作流不能作为当前入口清单。
 前端 JavaScript → TypeScript 迁移已完成；窗口桥接和旧 DOM 写入者仍按领域逐步退役。
 2026-11-23：ADR 0027 将 **React DOM 定为唯一 UI 栈**。`packages/ui` 组件是普通 React DOM
@@ -10,13 +10,14 @@
 2026-11-17：字符串键状态 facade `state/store.ts` 及其浏览器全局 `window.stateStore` 已退役（文件已删除）；
 状态访问只经 `frontend/src/store/index.ts` 的类型化 hooks 与 bridge，代码树里残留的 `stateStore` 字样只是过期注释。
 2026-11-16：Expo Universal App（`apps/socrates/`）及其专属包、barrel、CI lane 已删除；
-`frontend/` 是唯一生产 Web 客户端。
+`frontend/` 是原有（legacy）Vite SPA，自 2026-12-08 起不再是生产源；当前生产 Web 客户端是 `frontend-next/`。
 
 ## 客户端职责
 
 | 目录 | 当前职责 | 共享与隔离边界 |
 |---|---|---|
-| `frontend/` | 唯一生产 Vite SPA，视觉与功能基准，React DOM 迁移目标 | React 渐进接管静态 shell；共享组件经窄子路径 + Web host adapter 挂载 |
+| `frontend/` | Legacy Vite SPA（`SPA_SOURCE=frontend` 回退源），历史视觉与功能基准 | React 渐进接管静态 shell；共享组件经窄子路径 + Web host adapter 挂载（仅 legacy 树内成立） |
+| `frontend-next/` | **当前生产前端**：React Router SPA（Mantine + TanStack Query + assistant-ui），自包含、无 legacy Mount Registry/Bridge | 令牌与约定见 `frontend-next/app/lib/theme.ts` 与其 README；不适用本文的守卫与样式所有权 |
 | `packages/ui/` | 共享 React DOM 呈现组件（仅子模块，无根 barrel） | DOM-free；SPA 经 Web host adapter 使用，不读 DOM 逻辑 |
 | `packages/theme/` | 共享 token 与 RN 色值；新 UI token 生成源 | `ui.ts` 生成新 UI CSS 变量；SPA 现有几何仍归 tokens.css，最终调色板及别名桥接归 themes.css |
 | `apps/socrates-android/` | 独立 Kotlin + Compose Android | ADR 0021 例外，共享 `/api/v2` 协议与 `@socrates/core` |
@@ -25,7 +26,7 @@
 `mobile/`、`capacitor/`、`apps/socrates/`（Expo Universal App）均已删除。
 `desktop/` 导出物也已删除，仓库不再保留桌面端代码。
 
-SPA 是唯一生产 Web 端；React DOM 是唯一 UI 栈。`react-web` shim 已退役，不能作为新组件的
+在 legacy 树内，SPA 是唯一 Web 端、React DOM 是唯一 UI 栈；该结论不适用于已切换为生产源的 `frontend-next/`（React Router + Mantine 栈）。`react-web` shim 已退役，不能作为新组件的
 依赖，也不能重新引入 RN 形状的 props。未移交表面继续保留现有宿主 ID、密度、截图与样式优先级契约。
 `packages/ui` 只持有共享呈现，Web 宿主、认证时序、DOM 测量和兼容动作仍留在 frontend 的适配边界。
 

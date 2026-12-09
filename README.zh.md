@@ -83,6 +83,7 @@ cd Socrates
 
 npm ci
 npm --prefix server ci
+npm --prefix frontend-next ci
 npm --prefix frontend ci
 ```
 
@@ -104,10 +105,12 @@ npm run dev
 另开一个终端启动 Web：
 
 ```bash
-cd frontend
+cd frontend-next
 API_PORT=8080 npm run dev
-# Web：http://localhost:5173
+# Web：http://localhost:5180
 ```
+
+`frontend-next/` 是当前生产 Web 应用（React Router；`deploy.sh` 默认构建它）。原 Vite SPA（`frontend/`）仅保留为 `SPA_SOURCE=frontend` 回退源。
 
 如果 API 尚未启动，Vite 开发服务器可以使用本地模拟接口；需要完整功能时，请连接真实后端。
 
@@ -117,7 +120,7 @@ API_PORT=8080 npm run dev
 
 ```mermaid
 flowchart LR
-  W["Web · React / Vite"] --> E["API · Express / Node.js"]
+  W["Web · React Router (frontend-next)"] --> E["API · Express / Node.js"]
   A["Android · Kotlin / Compose"] --> E
   E --> D[("PostgreSQL · Drizzle")]
   E --> M["模型服务商"]
@@ -128,7 +131,7 @@ Socrates 使用 SSE 实时传输对话。后端负责组装上下文、执行模
 
 | 模块 | 主要技术 |
 | :--- | :--- |
-| Web | React 19、TypeScript、Vite、Zustand、TipTap、KaTeX |
+| Web | React 19、TypeScript、React Router 7、Mantine、TanStack Query、Zustand（遗留 `frontend/`：Vite + TipTap，仅回退源） |
 | API | Node.js、Express 5、TypeScript |
 | 数据 | PostgreSQL、Drizzle ORM、可选 pgvector 检索 |
 | Android | Kotlin、Jetpack Compose |
@@ -138,7 +141,8 @@ Socrates 使用 SSE 实时传输对话。后端负责组装上下文、执行模
 ### 仓库结构
 
 ```text
-frontend/                Web 应用
+frontend-next/           当前生产 Web 应用（React Router）
+frontend/                遗留 Vite Web 应用（SPA_SOURCE=frontend 回退源）
 server/                  API、领域服务、数据库迁移
 apps/socrates-android/   原生 Android 客户端
 packages/                共享协议、核心逻辑、主题与 UI

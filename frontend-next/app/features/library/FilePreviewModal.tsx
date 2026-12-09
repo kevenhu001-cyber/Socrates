@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Download } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
 import { fetchFileContent } from './api';
@@ -51,6 +51,78 @@ function artifactDownload(entry: LibraryEntry) {
   const name = entry.name.includes('.') ? entry.name : `${entry.name}.${extension}`;
   const mime = extension === 'svg' ? 'image/svg+xml' : extension === 'html' ? 'text/html' : 'text/plain';
   return { url: URL.createObjectURL(new Blob([entry.sourceText || ''], { type: mime })), name };
+}
+
+type OfficeKind = 'docx' | 'pptx' | 'xlsx';
+
+/** OOXML preview: fetch the file bytes once, then hand them to the matching
+    lazy engine (mammoth/fflate stay out of the library list chunk). The
+    engine owns its DOM subtree and destroys it on unmount/entry change. */
+function OfficePreview({ entry, kind, t }: { entry: LibraryEntry; kind: OfficeKind; t: Translate }) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const sheetsLabel = t({ en: 'Sheets', zh: '工作表' });
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let cancelled = false;
+    let engine: { destroy(): void } | null = null;
+    setError(null);
+    setReady(false);
+    void (async () => {
+      const response = await fetch(rawFileUrl(entry.id), { credentials: 'include' });
+      if (!response.ok) throw new Error(t({ en: 'Could not load this file.', zh: '无法加载此文件。' }));
+      const data = await response.arrayBuffer();
+      if (cancelled) return;
+      const callbacks = {
+        onReady: () => { if (!cancelled) setReady(true); },
+        onError: (_code: 'load', message?: string) => {
+          if (!cancelled) setError(message || t({ en: 'Could not preview this file.', zh: '无法预览此文件。' }));
+        },
+      };
+      if (kind === 'docx') {
+        const { loadDocxEngine } = await import('./preview/docxEngine');
+        engine = await loadDocxEngine(data, host, callbacks);
+      } else if (kind === 'pptx') {
+        const { loadPptxEngine } = await import('./preview/pptxEngine');
+        engine = await loadPptxEngine(data, host, callbacks);
+      } else {
+        const { loadXlsxEngine } = await import('./preview/xlsxEngine');
+        engine = await loadXlsxEngine(data, host, callbacks, { sheetsLabel });
+      }
+      if (cancelled) engine?.destroy();
+    })().catch((cause: unknown) => {
+      if (!cancelled) setError(readableError(cause, t));
+    });
+    return () => {
+      cancelled = true;
+      engine?.destroy();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entry/kind identity is the reload key; labels are read at load time
+  }, [entry.id, kind]);
+
+  if (error) {
+    return (
+      <Alert color="red" icon={<AlertCircle size={18} />}>
+        {error}
+      </Alert>
+    );
+  }
+  return (
+    <Stack gap="xs">
+      {!ready && (
+        <Stack role="status" gap="sm" py="xl">
+          <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
+          <Skeleton height={12} width="68%" />
+          <Skeleton height={10} width="95%" />
+          <Skeleton height={10} width="87%" />
+        </Stack>
+      )}
+      <div ref={hostRef} style={{ maxHeight: '65vh', overflow: 'auto' }} hidden={!ready} />
+    </Stack>
+  );
 }
 
 export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModalProps) {
@@ -142,6 +214,8 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
           style={{ width: '100%', height: '70vh', border: 0 }}
         />
       );
+    } else if (kind === 'docx' || kind === 'pptx' || kind === 'xlsx') {
+      body = <OfficePreview entry={entry} kind={kind} t={t} />;
     } else if (kind === 'text') {
       if (contentQuery.isPending) {
         body = (

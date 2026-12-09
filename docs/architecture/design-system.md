@@ -2,6 +2,8 @@
 
 本文是 SPA 设计实现的查找入口，描述当前产品的视觉语言与代码归属。具体令牌值和组件行为以代码为准；修改它们时同步维护本文。客户端边界及样式加载顺序见 [UI 结构](ui-structure.md)，工程约束与验证预算见 [AGENTS.md](../../AGENTS.md)。
 
+> **范围（2026-12-10）：本文只约束 legacy `frontend/` 树。** 当前生产前端 `frontend-next/` 使用独立的 Mantine 主题（`frontend-next/app/lib/theme.ts`）、全局样式（`frontend-next/app/styles.css`）与自身 UI 约定（其 README 的 “UI conventions” 一节）；两套令牌、密度阶梯与主题维度（legacy 为模式 × socrates/philosophy 双维）互不通用，legacy 的守卫（surface ladder、focus ring 等）也不适用于 `frontend-next/`。改新前端样式时以其主题文件为准，不要套用本文的 parity owner 与令牌。
+
 ## 设计方向与参考
 
 Socrates 采用中性、克制的界面：阅读内容优先，导航和工具保持清晰但不喧宾夺主。用留白、字号和少量表面层次组织内容；交互控件需要明确的状态和足够的点击区域。品牌、真实数据和 Socrates 的功能结构始终属于产品自身。

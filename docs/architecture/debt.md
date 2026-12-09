@@ -3,6 +3,8 @@
 > 这是**唯一**的债务台账。任何"清理完成 / 收敛完成 / 债务清零"的汇报，都必须引用这里的数字和复核命令；没有数字的"完成"不算结论。
 >
 > 数字以脚本输出为准。下表是 2026-12-05 的快照，刷新方式见每一节。
+>
+> **范围：仅 legacy `frontend/` 树。** 2026-12-08 起生产源为 `frontend-next/`（deploy.sh 默认 `SPA_SOURCE=frontend-next`），其质量门禁是自身 `package.json` 的 typecheck/lint/test/build/e2e 与 CI 的 `frontend-next` lane。本台账数字不代表当前生产前端状态；不要用 legacy 树的归零结论替代对 `frontend-next/` 的核查。
 
 ## 为什么需要这个文件
 

@@ -8,10 +8,24 @@ to verify a change.
 
 ## Task entrypoints and ownership
 
-- `frontend/` owns the Vite SPA: chat and tutor flows, exam UI, visualization and learning cards, the
-  typed state layer, and the Playwright suites. Start at `frontend/src/main.ts`, then follow the
-  extracted modules under `frontend/src/`. Verify with `npm run lint`, focused
-  `npm run test:one -- test/<file>.test.mjs` files, `npm run build`, and the relevant Playwright spec.
+- `frontend/` **(legacy — superseded as the production source on 2026-12-08)** owns the original
+  Vite SPA: chat and tutor flows, exam UI, visualization and learning cards, the typed state
+  layer, and the Playwright suites. Start at `frontend/src/main.ts`, then follow the extracted
+  modules under `frontend/src/`. It remains buildable as the `SPA_SOURCE=frontend` fallback in
+  `deploy.sh` and still carries the architecture-guard baselines below, but new product work
+  belongs in `frontend-next/` unless the task explicitly targets the legacy tree. Verify with
+  `npm run lint`, focused `npm run test:one -- test/<file>.test.mjs` files, `npm run build`, and
+  the relevant Playwright spec.
+- `frontend-next/` **(current production frontend)** owns the React Router SPA (Mantine +
+  TanStack Query + assistant-ui) that `deploy.sh` builds by default (`SPA_SOURCE=frontend-next`,
+  commit `849a08226`). **There are two frontend trees: `frontend/` is the original Vite SPA and
+  `frontend-next/` is the rewritten production frontend — do not confuse them, and do not apply
+  this file's legacy `frontend/` paths, tokens, or guards to `frontend-next/`.** Start at
+  `frontend-next/app/routes.ts` and `app/root.tsx`; conventions and the parity/gap table live in
+  `frontend-next/README.md`. The tree is self-contained (no legacy Mount Registry/Bridge) with its
+  own Mantine theme (`app/lib/theme.ts`). Verify from that directory with `npm run typecheck`,
+  `npm run lint`, `npm test`, `npm run build`, and `npm run test:e2e` (CI lane `frontend-next` in
+  `ci.yml` runs all five).
 - `server/` owns the Express API, Drizzle/PostgreSQL persistence, LLM and tool execution,
   authentication, the Python sandbox and the workspace agent. The source entry is
   `server/src/index.runtime.ts`; `server/src/index.js` is only a compatibility shim for existing
@@ -88,7 +102,8 @@ them — those files are dated snapshots, not current state.
   editing the frontend entrypoint.
 - Other files that warrant the same caution: `frontend/src/styles/index.css` (cascade manifest for the split HTML entry), `frontend/src/i18n/index.ts` (locale tables live in `frontend/src/i18n/{en,zh}.ts`),
   `frontend/src/chat/turn/` (the streaming-turn core), and `frontend/src/render/{markdown.ts,viz.ts}`.
-- **CSS contract.** `frontend/src/styles/themes.css` is imported exactly once and last; it is the sole
+- **CSS contract (legacy `frontend/` tree only; `frontend-next/` uses the Mantine theme in
+  `app/lib/theme.ts` plus `app/styles.css`).** `frontend/src/styles/themes.css` is imported exactly once and last; it is the sole
   active palette. The old `--cg-*`, `--chatgpt-*`,
   `--conversation-*`, `--chat-*` and Lobe families were retired on 2026-11-26. The `legacy/` and `restore/` trees
   have been retired. Current desktop surface owners

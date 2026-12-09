@@ -14,7 +14,32 @@ import {
 } from 'lucide-react';
 import type { LibraryEntry, Translate } from './types';
 
-export type PreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'unsupported';
+export type PreviewKind =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'pdf'
+  | 'docx'
+  | 'pptx'
+  | 'xlsx'
+  | 'text'
+  | 'unsupported';
+
+/** OOXML office formats render through local preview engines (see
+    `preview/`); everything else keeps its media/text path. Checked before
+    the text-extension fallback so docx/xlsx/pptx are never flattened to the
+    server-extracted text. */
+const OFFICE_EXTENSION_KINDS: Readonly<Record<string, PreviewKind>> = {
+  docx: 'docx',
+  pptx: 'pptx',
+  xlsx: 'xlsx',
+};
+
+const OFFICE_MIME_KINDS: Readonly<Record<string, PreviewKind>> = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+};
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -135,8 +160,12 @@ export function getPreviewKind(entry: LibraryEntry): PreviewKind {
   if (mime.startsWith('video/')) return 'video';
   if (mime.startsWith('audio/')) return 'audio';
   if (mime === 'application/pdf') return 'pdf';
+  const officeMime = OFFICE_MIME_KINDS[mime];
+  if (officeMime) return officeMime;
   const extension = fileExtension(entry.name);
   if (extension === 'pdf') return 'pdf';
+  const officeKind = OFFICE_EXTENSION_KINDS[extension];
+  if (officeKind) return officeKind;
   if (TEXT_EXTENSIONS.has(extension)) return 'text';
   if (
     entry.kind === 'text' ||

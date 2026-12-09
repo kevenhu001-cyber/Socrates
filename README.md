@@ -83,6 +83,7 @@ cd Socrates
 
 npm ci
 npm --prefix server ci
+npm --prefix frontend-next ci
 npm --prefix frontend ci
 ```
 
@@ -104,10 +105,12 @@ npm run dev
 In a second terminal:
 
 ```bash
-cd frontend
+cd frontend-next
 API_PORT=8080 npm run dev
-# Web: http://localhost:5173
+# Web: http://localhost:5180
 ```
+
+`frontend-next/` is the current production web app (React Router; `deploy.sh` builds it by default). The original Vite SPA in `frontend/` remains only as the `SPA_SOURCE=frontend` fallback.
 
 The Vite development server can use a local API stub when the server is unavailable. For a complete local setup, connect to the running API.
 
@@ -117,7 +120,7 @@ The Vite development server can use a local API stub when the server is unavaila
 
 ```mermaid
 flowchart LR
-  W["Web · React / Vite"] --> E["API · Express / Node.js"]
+  W["Web · React Router (frontend-next)"] --> E["API · Express / Node.js"]
   A["Android · Kotlin / Compose"] --> E
   E --> D[("PostgreSQL · Drizzle")]
   E --> M["Model providers"]
@@ -128,7 +131,7 @@ Socrates uses SSE for streaming chat. The server prepares each turn, orchestrate
 
 | Area | Main technologies |
 | :--- | :--- |
-| Web | React 19, TypeScript, Vite, Zustand, TipTap, KaTeX |
+| Web | React 19, TypeScript, React Router 7, Mantine, TanStack Query, Zustand (legacy `frontend/`: Vite + TipTap, fallback source only) |
 | API | Node.js, Express 5, TypeScript |
 | Data | PostgreSQL, Drizzle ORM, optional pgvector retrieval |
 | Android | Kotlin, Jetpack Compose |
@@ -138,7 +141,8 @@ Socrates uses SSE for streaming chat. The server prepares each turn, orchestrate
 ### Repository guide
 
 ```text
-frontend/                Web application
+frontend-next/           Current production web application (React Router)
+frontend/                Legacy Vite web application (SPA_SOURCE=frontend fallback)
 server/                  API, services, database migrations
 apps/socrates-android/   Native Android client
 packages/                Shared contracts, core, theme, UI

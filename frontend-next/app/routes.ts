@@ -14,6 +14,7 @@ export default [
     route('exam/:examId?', 'features/exam/ExamPage.tsx'),
     route('scheduled/:section?', 'features/tasks/TasksPage.tsx'),
     route('settings/:section?', 'features/settings/SettingsPage.tsx'),
+    route('profile', 'routes/profile.tsx'),
     route('*', 'routes/not-found.tsx'),
   ]),
 ] satisfies RouteConfig;
