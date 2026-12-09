@@ -1,3 +1,4 @@
+import { asArray } from './intelligentUiNormalize.js';
 import { normalizeIntelligentUiControl } from './intelligentUiControls.js';
 import { normalizeLearningUiNode } from './learningUi.js';
 import { validateIntelligentUi } from './intelligentUiValidation.js';
@@ -465,8 +466,12 @@ function resolveArgs(
   value: Record<string, unknown>,
   context: IntelligentUiValueContext,
 ): unknown[] {
-  const args = Array.isArray(value.args) ? value.args : [];
-  return args.map((arg) => resolveIntelligentUiValue(arg, context));
+  /* Models emit expression arguments as either a plain array or the
+     `{ item: [...] }` wrapper the normalizer already unwraps for nodes.
+     Accepting only the array form silently blanked every computed value
+     (`round(div(add(warmth, …), 3))` rendered as an empty cell). */
+  const args = asArray(value.args);
+  return Array.isArray(args) ? args.map((arg) => resolveIntelligentUiValue(arg, context)) : [];
 }
 
 function numericPair(args: unknown[]): [number, number] | null {
@@ -505,6 +510,19 @@ export function resolveIntelligentUiValue(
     case 'round': {
       const number = finiteNumber(args[0]);
       return number == null ? undefined : Math.round(number);
+    }
+    case 'sqrt': {
+      const number = finiteNumber(args[0]);
+      return number == null || number < 0 ? undefined : Math.sqrt(number);
+    }
+    case 'pow': {
+      const base = finiteNumber(args[0]);
+      const exponent = finiteNumber(args[1]);
+      return base == null || exponent == null ? undefined : Math.pow(base, exponent);
+    }
+    case 'abs': {
+      const number = finiteNumber(args[0]);
+      return number == null ? undefined : Math.abs(number);
     }
     case 'floor': {
       const number = finiteNumber(args[0]);

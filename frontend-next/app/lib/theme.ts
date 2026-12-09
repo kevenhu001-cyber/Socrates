@@ -61,7 +61,7 @@ export const theme = createTheme({
 
 export const themeVariables: CSSVariablesResolver = () => ({
   variables: {
-    '--sc-radius-composer': '26px',
+    '--sc-radius-composer': '28px',
     '--sc-radius-bubble': '22px',
     /* Reference column: a 48rem (768px) measure shared by transcript and
        composer, matching the vendored sample and the design notes. */
@@ -81,13 +81,13 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--mantine-color-default-hover': 'rgb(0 0 0 / 5%)',
     /* Light sidebar: #fafafa against a white page, one #e5e5e5 hairline, rows
        at 90% ink and labels at 50%. */
-    '--sc-sidebar': '#fafafa',
+    '--sc-sidebar': '#f9f9f9',
     '--sc-sidebar-line': '#e5e5e5',
-    '--sc-sidebar-fill': 'rgb(0 0 0 / 10%)',
+    '--sc-sidebar-fill': 'rgb(0 0 0 / 8%)',
     '--sc-sidebar-hover': 'rgb(0 0 0 / 5%)',
     '--sc-sidebar-muted': 'rgb(0 0 0 / 50%)',
     '--sc-nav-text': 'rgb(0 0 0 / 90%)',
-    '--sc-rail': '#f4f4f4',
+    '--sc-rail': '#f3f3f3',
     '--sc-panel': '#ffffff',
     '--sc-float': '#ffffff',
     '--sc-line': 'rgb(0 0 0 / 8%)',
@@ -112,16 +112,16 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-composer-bg': '#ffffff',
     /* The ChatGPT composer is a white pill with no border or shadow on a
        #fcfcfc canvas; the two-unit step is what draws its outline. */
-    '--sc-canvas': '#fcfcfc',
+    '--sc-canvas': '#ffffff',
     '--sc-composer-icon': '#8f8f8f',
     '--sc-placeholder': '#8f8f8f',
-    '--sc-bubble': '#e8f3fe',
-    '--sc-bubble-text': '#0c274a',
+    '--sc-bubble': '#f3f3f3',
+    '--sc-bubble-text': '#111111',
     '--sc-code': '#e8e8e8',
-    '--sc-shadow-float': '0 0 1px rgb(0 0 0 / 20%), 0 0 4px rgb(0 0 0 / 2%), 0 12px 32px rgb(0 0 0 / 8%)',
+    '--sc-shadow-float': '0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%)',
   },
   dark: {
-    '--mantine-color-body': '#171717',
+    '--mantine-color-body': '#0d0d0d',
     '--mantine-color-text': '#f5f5f5',
     '--mantine-color-dimmed': '#b3b3b3',
     '--mantine-color-default-border': 'rgb(255 255 255 / 12%)',
@@ -129,15 +129,15 @@ export const themeVariables: CSSVariablesResolver = () => ({
     /* Dark canvas #171717 with the sidebar one step lighter at #212121, so the
        column separates by tone instead of by a hairline. Selected rows, floating
        layers and hover fills sit above both. */
-    '--sc-sidebar': '#212121',
+    '--sc-sidebar': '#171717',
     '--sc-sidebar-line': 'rgb(255 255 255 / 8%)',
-    '--sc-sidebar-fill': '#303030',
+    '--sc-sidebar-fill': 'rgb(255 255 255 / 8%)',
     '--sc-sidebar-hover': 'rgb(255 255 255 / 8%)',
     '--sc-sidebar-muted': '#b4b4b4',
     '--sc-nav-text': 'rgb(237 237 237 / 88%)',
     '--sc-rail': '#212121',
     '--sc-panel': '#212121',
-    '--sc-float': '#262626',
+    '--sc-float': '#212121',
     '--sc-line': 'rgb(255 255 255 / 10%)',
     '--sc-line-soft': 'rgb(255 255 255 / 7%)',
     '--sc-line-strong': 'rgb(255 255 255 / 20%)',
@@ -148,8 +148,8 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-link': '#79b8ff',
     '--sc-focus': '#79b8ff',
     '--sc-brand': '#f5f5f5',
-    '--sc-brand-fill': '#5686fe',
-    '--sc-brand-hover': '#4a79f0',
+    '--sc-brand-fill': '#4baffb',
+    '--sc-brand-hover': '#3ba3ea',
     '--sc-brand-text': '#79b8ff',
     '--sc-nav-hover': '#2a2a2a',
     '--sc-nav-active': '#303030',
@@ -157,19 +157,19 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-pill': '#242424',
     '--sc-pill-shadow': 'inset 0 1px 1px rgb(255 255 255 / 8%), 0 2px 4px rgb(0 0 0 / 24%)',
     '--sc-pill-shadow-hover': 'inset 0 1px 1px rgb(255 255 255 / 10%), 0 2px 6px rgb(0 0 0 / 32%)',
-    '--sc-composer-bg': '#262626',
-    '--sc-canvas': '#171717',
+    '--sc-composer-bg': '#212121',
+    '--sc-canvas': '#0e0e0e',
     '--sc-composer-icon': '#8a8a8a',
     '--sc-placeholder': '#8f8f8f',
-    '--sc-bubble': '#2f5cbf',
-    '--sc-bubble-text': '#ffffff',
+    '--sc-bubble': '#0c2434',
+    '--sc-bubble-text': '#f5f5f5',
     '--sc-code': '#212121',
     /* Dark elevated surfaces: Mantine reads dark-4 for borders and dark-6/7 for
        overlay bodies (Menu, Popover, Combobox). Pin them to the token scale so
        every floating layer shares one shade instead of drifting with the palette. */
     '--mantine-color-dark-4': 'rgb(255 255 255 / 20%)',
-    '--mantine-color-dark-6': '#262626',
-    '--mantine-color-dark-7': '#262626',
-    '--sc-shadow-float': '0 8px 24px rgb(0 0 0 / 48%)',
+    '--mantine-color-dark-6': '#212121',
+    '--mantine-color-dark-7': '#212121',
+    '--sc-shadow-float': '0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%)',
   },
 });

@@ -58,6 +58,10 @@
       "types": "./src/intelligentUiNormalize.d.ts",
       "import": "./src/intelligentUiNormalize.js"
     },
+    "./intelligentUi": {
+      "types": "./src/intelligentUi.ts",
+      "import": "./src/intelligentUi.ts"
+    },
     "./demonstration": {
       "types": "./src/demonstration.d.ts",
       "import": "./src/demonstration.js"

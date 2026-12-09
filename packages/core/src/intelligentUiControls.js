@@ -24,6 +24,9 @@ const OPS = new Set([
   'not',
   'if',
   'concat',
+  'sqrt',
+  'pow',
+  'abs',
 ]);
 const expression = (value) =>
   record(value) &&

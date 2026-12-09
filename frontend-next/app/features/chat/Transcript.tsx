@@ -3,22 +3,32 @@ import {
   ThreadPrimitive, useAuiState, unstable_useThreadMessageIds, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Code, Group, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { LoaderCircle } from 'lucide-react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { ActionIcon, Anchor, Button, Group, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
 import {
-  AlertIcon, ArrowDownIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
+  AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
   TerminalIcon, WrenchIcon, XmarkIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
-import { toolLabel } from '@socrates/core/toolModel';
-import { useLanguage } from '../../lib/language';
+import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
+import type { JsonValue } from '@socrates/contracts';
+import { api } from '../../lib/api';
+import { useLanguage, usePreferences } from '../../lib/language';
+import { stripCitationMarkers } from './citations';
+import type { StoredMessage, UiSurface } from './messages';
 import styles from './chat.module.css';
 
 const Markdown = lazy(() => import('./Markdown'));
+const Surface = lazy(() => import('./surface/Surface'));
+const Visualization = lazy(() => import('./viz/Visualization'));
 
 function MarkdownPart({ text }: { text: string }) {
-  return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}><Markdown /></Suspense>;
+  const role = useAuiState((state) => state.message.role);
+  /* Search markers are model noise in an answer; a user's own brackets stay. */
+  return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
+    <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
+  </Suspense>;
 }
 
 function Reasoning({ text }: { text: string }) {
@@ -26,6 +36,9 @@ function Reasoning({ text }: { text: string }) {
   const thinking = useAuiState((state) => state.message.status?.type === 'running'
     && !state.message.content.some((part) => part.type === 'text' && part.text));
   const finished = useAuiState((state) => state.message.status?.type === 'complete');
+  const seconds = useAuiState((state) => state.message.metadata.custom?.reasoningDurationSec);
+  const settledSeconds = typeof seconds === 'number' && Number.isFinite(seconds)
+    ? Math.max(1, Math.round(seconds)) : 0;
   const wasThinking = useRef(false);
   const [completed, setCompleted] = useState(false);
   useEffect(() => {
@@ -36,7 +49,11 @@ function Reasoning({ text }: { text: string }) {
     <details className={styles.activity}>
       <summary className={styles.activityToggle}>
         <span className={thinking ? styles.thinking : undefined}>
-          {thinking ? t({ en: 'Thinking', zh: '正在思考' }) : t({ en: 'Thoughts', zh: '思考' })}
+          {thinking
+            ? t({ en: 'Thinking', zh: '正在思考' })
+            : settledSeconds
+              ? t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` })
+              : t({ en: 'Thoughts', zh: '思考' })}
         </span>
         <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
@@ -52,7 +69,45 @@ const toolNames = {
   web_search: { en: 'Web search', zh: '搜索网页' }, web_fetch: { en: 'Read page', zh: '阅读网页' },
   read_attachment: { en: 'Read file', zh: '读取文件' }, code_interpreter: { en: 'Run code', zh: '运行代码' },
   create_document: { en: 'Draft document', zh: '创建文档' }, arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
+  render_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
+  patch_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
+  render_visualization: { en: 'Visualization', zh: '可视化' },
 } as const;
+
+/** Older rows kept the argument snapshot as `{ __raw: "<json>" }` instead of
+ *  a parsed object. The legacy client reads the same field, so a rejected
+ *  call still names its own title. */
+function inputOf(args: unknown): Record<string, JsonValue> | undefined {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return undefined;
+  const record = args as Record<string, JsonValue>;
+  const raw = record.__raw;
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, JsonValue>;
+    } catch {
+      // A snapshot cut off mid-write is not arguments; keep the wrapper.
+    }
+  }
+  return record;
+}
+
+/** The direct `render_visualization` tool carries its spec as its arguments,
+ *  so a stored call still draws the figure it produced. Later sessions route
+ *  the same spec through `render_intelligent_ui` and `turn_runtime`. */
+function visualizationOf(input: Record<string, JsonValue> | undefined) {
+  if (!input) return null;
+  const template = typeof input.template === 'string' ? input.template.trim() : '';
+  const payload = input.payload;
+  if (!template || !payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  return {
+    template,
+    title: typeof input.title === 'string' ? input.title : '',
+    payload: payload as Record<string, unknown>,
+    caption: typeof input.caption === 'string' ? input.caption : undefined,
+    accessibilitySummary: typeof input.accessibilitySummary === 'string' ? input.accessibilitySummary : undefined,
+  };
+}
 
 function searchSources(result: unknown) {
   const items = Array.isArray(result) ? result
@@ -73,59 +128,129 @@ function SiteMark({ source }: { source: SourceCardView }) {
   </span>;
 }
 
-function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePartProps) {
+/** One chip per site: several results from one domain are one site. */
+function uniqueHosts(sources: SourceCardView[]) {
+  const seen = new Set<string>();
+  return sources.filter((source) => {
+    const key = source.host || source.url || source.key;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function prettyArgs(args: unknown, argsText: string | undefined) {
+  /* A row that only kept the raw argument text shows that text, not the
+     escaped string wrapped around it. */
+  if (args && typeof args === 'object' && Object.keys(args).length === 1) {
+    const raw = (args as Record<string, unknown>).__raw;
+    if (typeof raw === 'string' && raw.trim()) return raw;
+  }
+  if (args && typeof args === 'object' && Object.keys(args).length > 0) {
+    try {
+      return JSON.stringify(args, null, 2);
+    } catch {
+      // A cyclic or otherwise unserialisable preview falls back to raw text.
+    }
+  }
+  return argsText && argsText !== '{}' ? argsText : '';
+}
+
+function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
-  const [open, setOpen] = useState(false);
+  const surface = useContext(SurfaceIndexContext).get(toolCallId);
+  const input = inputOf(args);
+  const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
+  const [open, setOpen] = useState(Boolean(surface?.nodes.length || visualization));
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const title = descriptiveName ? t(descriptiveName) : toolLabel(toolName);
-  const web = toolName === 'web_search' || toolName === 'web_fetch' || toolName === 'arxiv_search';
-  const sources = web ? searchSources(result) : [];
-  const target = toolTargetOf(toolName, args);
+  const searching = toolName === 'web_search' || toolName === 'arxiv_search';
+  const web = searching || toolName === 'web_fetch';
+  const sources = searching ? uniqueHosts(searchSources(result)) : [];
+  /* The shared target rules cover search/fetch/file tools; the rest fall back
+     to the same one-line input preview the legacy card shows, so a code row
+     says what it ran instead of only "Run code". A name with no preview rule
+     serialises its arguments instead, and that is a document, not a header. */
+  const preview = toolInputPreview(toolName, input);
+  const target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   const Glyph = web ? GlobeIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
-    : stopped ? t({ en: 'Stopped', zh: '已停止' })
-      : running ? t({ en: 'Running', zh: '运行中' })
-        : result === undefined ? t({ en: 'No output', zh: '无输出' }) : '';
-  const hasArguments = Boolean(argsText && argsText !== '{}');
+    : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
+  const argsJson = prettyArgs(input, argsText);
   const output = open && result !== undefined
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
-  return <details className={styles.activity} onToggle={(event) => setOpen(event.currentTarget.open)}>
+  /* A web row reports the sites it leaned on, not the verb again: while
+     running the favicon stack fills in as results land, and the count is the
+     headline either way. */
+  const count = sources.length;
+  const searchLabel = running
+    ? count
+      ? t({ en: `Searching ${count} site${count === 1 ? '' : 's'}`, zh: `正在搜索 ${count} 个网站` })
+      : t({ en: 'Searching the web', zh: '正在搜索网页' })
+    : count
+      ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+      : t({ en: 'Search finished', zh: '搜索完成' });
+  const marks = searching ? (running ? sources.slice(0, 2) : sources.slice(0, 1)) : [];
+  /* A code row shows the code that ran, not the JSON envelope around it:
+     the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
+     Other tools keep their arguments as plain mono text. A search row's
+     chips are its detail; the raw result JSON adds nothing a reader can use,
+     so it stays out of the expanded sheet. A committed surface is its own
+     detail: the node document in `args` would repeat the rendered panel
+     verbatim. A visualization's payload is likewise the chart. */
+  const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
+  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && (!searching || !sources.length);
+  const showOutput = Boolean(output) && !searching && !surface && !visualization;
+  return <details className={styles.activity} open={open}
+    onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className={styles.activityToggle}>
-      {isError ? <AlertIcon size={15} aria-hidden /> : running
-        ? <LoaderCircle size={15} className={styles.spin} aria-hidden />
-        : <Glyph size={15} aria-hidden />}
-      <span>{title}</span>
-      {sources.length ? <span className={styles.sourceStack} aria-hidden>
-        {sources.slice(0, 2).map((source) => <SiteMark key={source.key} source={source} />)}
-      </span> : target && <span className={styles.toolTarget}>{target}</span>}
-      {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
-      <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
-    </summary>
-    {open && <div className={styles.activityBody}>
-      {sources.length > 0 && <ul className={styles.sources}>
-        {sources.map((source) => <li key={source.key}><a href={source.url!} target="_blank" rel="noopener noreferrer">
-          <SiteMark source={source} />
-          <span className={styles.sourceCopy}>
-            <span>{source.title}</span>
-            {source.host && source.host !== source.title && <small>{source.host}</small>}
+      {isError ? <AlertIcon size={18} aria-hidden /> : web
+        ? marks.length
+          ? <span className={styles.sourceStack} aria-hidden>
+            {marks.map((source) => <SiteMark key={source.key} source={source} />)}
           </span>
-        </a></li>)}
+          : <Glyph size={18} aria-hidden />
+        : running
+          ? <LoaderCircle size={18} className={styles.spin} aria-hidden />
+          : <Glyph size={18} aria-hidden />}
+      <span className={styles.toolLabel}>
+        {searching ? searchLabel : title}
+        {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
+      </span>
+      {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
+      <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
+    </summary>
+    {open && <div className={styles.toolBody}>
+      {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
+        {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
+      </Text>}>
+        <Surface source={JSON.stringify({ version: 1, nodes: surface.nodes })} />
+      </Suspense>}
+      {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
+        {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
+      </Text>}>
+        <Visualization {...visualization} />
+      </Suspense>}
+      {sources.length > 0 && <ul className={styles.toolChips}>
+        {sources.map((source) => <li key={source.key}>{
+          source.url
+            ? <a className={styles.toolChip} href={source.url} target="_blank" rel="noopener noreferrer">
+              <SiteMark source={source} />
+              <span>{source.host || source.title}</span>
+            </a>
+            : <span className={styles.toolChip}>
+              <SiteMark source={source} />
+              <span>{source.host || source.title}</span>
+            </span>
+        }</li>)}
       </ul>}
-      {sources.length > 0 && (hasArguments || output) ? (
-        <details className={styles.rawOutput}>
-          <summary>{t({ en: 'Technical details', zh: '技术详情' })}</summary>
-          {hasArguments && <Code block>{argsText}</Code>}
-          {output && <Code block>{output}</Code>}
-        </details>
-      ) : <>
-        {hasArguments && <Code block>{argsText}</Code>}
-        {output && <Code block>{output}</Code>}
-      </>}
-      {!output && !hasArguments && !sources.length && <Text size="sm" c="dimmed">
+      {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
+      {showOutput && <pre className={styles.toolJson}>{output}</pre>}
+      {!showArgs && !showOutput && !sources.length && !surface && !visualization && <Text size="sm" c="dimmed">
         {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
       </Text>}
     </div>}
@@ -134,22 +259,38 @@ function Tool({ toolName, args, argsText, result, isError }: ToolCallMessagePart
 
 const parts = { Text: MarkdownPart, Reasoning, tools: { Fallback: Tool } };
 
+/** Message/composer attachment chip. Images render as a thumbnail (the row
+ *  is what the reader recognises); every other kind stays an icon + name. */
 export function FileChip({ removable = false }: { removable?: boolean }) {
   const t = useLanguage();
   const file = useAuiState((state) => state.attachment);
-  const uri = file.content?.find((part) => part.type === 'file')?.data;
+  const imagePart = file.content?.find((part) => part.type === 'image');
+  const filePart = file.content?.find((part) => part.type === 'file');
+  const uri = filePart?.data;
+  const [brokenImage, setBrokenImage] = useState(false);
+  const image = imagePart && 'image' in imagePart ? String(imagePart.image) : '';
+  const href = uri?.startsWith('/api/v2/files/') ? uri : image || undefined;
+  const remove = removable && (
+    <AttachmentPrimitive.Remove asChild>
+      <ActionIcon variant="subtle" size="sm" aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
+        <XmarkIcon size={13} />
+      </ActionIcon>
+    </AttachmentPrimitive.Remove>
+  );
+  if (image && !brokenImage) return <Group gap={8} align="center" className={styles.chipImage}
+    wrap="nowrap" data-attachment-image>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={styles.chipThumb}>
+      <img src={image} alt={file.name} loading="lazy" onError={() => setBrokenImage(true)} />
+    </a>
+    <Text size="xs" className={styles.chipName}>{file.name}</Text>
+    {remove}
+  </Group>;
   return <Group gap={6} className={styles.chip} wrap="nowrap">
     <FileTextIcon size={15} aria-hidden />
     {uri?.startsWith('/api/v2/files/') ? <Anchor href={uri} target="_blank" rel="noopener noreferrer" size="xs">
       <AttachmentPrimitive.Name />
     </Anchor> : <Text size="xs"><AttachmentPrimitive.Name /></Text>}
-    {removable && (
-      <AttachmentPrimitive.Remove asChild>
-        <ActionIcon variant="subtle" size="sm" aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
-          <XmarkIcon size={13} />
-        </ActionIcon>
-      </AttachmentPrimitive.Remove>
-    )}
+    {remove}
   </Group>;
 }
 
@@ -159,6 +300,99 @@ function ComposerFile() {
 
 export const composerAttachments = { Attachment: ComposerFile };
 const messageAttachments = { Attachment: FileChip };
+
+type MessageRating = 'up' | 'down' | 'none';
+
+/** Persists a vote through the shared feedback endpoint. The row keeps the
+ * accepted value locally; a late response can never undo a newer vote because
+ * the id is compared before applying. */
+/* One utterance at a time: starting a read stops any other, and the message
+ * row that owns the current utterance shows the stop control. */
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+
+function ReadAloudButton({ text }: { text: string }) {
+  const t = useLanguage();
+  const language = usePreferences((state) => state.language);
+  const [playing, setPlaying] = useState(false);
+  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  useEffect(() => () => {
+    if (playing) window.speechSynthesis.cancel();
+  }, [playing]);
+  if (!supported || !text.trim()) return null;
+  const toggle = () => {
+    if (playing) {
+      window.speechSynthesis.cancel();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = language === 'zh' ? 'zh-CN' : 'en-US';
+    const settle = () => {
+      if (activeUtterance === utterance) {
+        activeUtterance = null;
+        setPlaying(false);
+      }
+    };
+    utterance.onend = settle;
+    utterance.onerror = settle;
+    activeUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
+    setPlaying(true);
+  };
+  const label = playing ? t({ en: 'Stop reading', zh: '停止朗读' }) : t({ en: 'Read aloud', zh: '朗读' });
+  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+    className={`${styles.feedbackButton} ${styles.readAloudButton}`}
+    data-active={playing || undefined} aria-pressed={playing} aria-label={label} title={label}
+    onClick={toggle}>
+    {playing ? <VolumeX size={16} /> : <Volume2 size={16} />}
+  </ActionIcon>;
+}
+
+function FeedbackButtons({ messageId }: { messageId: string }) {
+  const t = useLanguage();
+  const sessionId = useContext(SessionIdContext);
+  const [accepted, setAccepted] = useState<MessageRating>('none');
+  const vote = (input: 'up' | 'down') => {
+    const next: MessageRating = accepted === input ? 'none' : input;
+    setAccepted(next);
+    const session = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+    void api(`/api/v2/messages/${encodeURIComponent(messageId)}/feedback${session}`, {
+      method: 'PUT',
+      body: JSON.stringify({ rating: next }),
+    }).catch(() => setAccepted('none'));
+  };
+  return <>
+    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+      className={styles.feedbackButton} data-active={accepted === 'up' || undefined}
+      aria-pressed={accepted === 'up'} aria-label={t({ en: 'Good response', zh: '回答有用' })}
+      onClick={() => vote('up')}><ThumbsUp size={16} /></ActionIcon>
+    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+      className={styles.feedbackButton} data-active={accepted === 'down' || undefined}
+      aria-pressed={accepted === 'down'} aria-label={t({ en: 'Poor response', zh: '回答欠佳' })}
+      onClick={() => vote('down')}><ThumbsDown size={16} /></ActionIcon>
+  </>;
+}
+
+/** Copy with the chat-demo acknowledgement: the icon flips to a check for one
+ * second and further clicks are ignored until it flips back. */
+function CopyMessageButton({ text }: { text: string }) {
+  const t = useLanguage();
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    if (copied || !text) return;
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1000);
+    }).catch(() => {
+      // Clipboard denial keeps the icon; the text stays selectable.
+    });
+  };
+  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+    aria-label={t({ en: 'Copy message', zh: '复制消息' })}
+    title={t({ en: 'Copy message', zh: '复制消息' })} onClick={copy}>
+    {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+  </ActionIcon>;
+}
 
 function EditMessage() {
   const t = useLanguage();
@@ -178,19 +412,26 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => state.message.content.length === 0);
+  const id = useAuiState((state) => state.message.id);
+  const text = useAuiState((state) => state.message.content
+    .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
   return (
     <MessagePrimitive.Root className={styles.message} data-author={role}>
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
-        {pending && running && <Text size="sm" c="dimmed" role="status" className={styles.thinking}>{t({ en: 'Thinking…', zh: '正在思考…' })}</Text>}
+        {pending && running && <div className={styles.waitingDots} role="status" aria-label={t({ en: 'Thinking…', zh: '正在思考…' })}>
+          <span /><span /><span />
+        </div>}
       </div>
-      {!readOnly && <ActionBarPrimitive.Root className={styles.actions} hideWhenRunning>
-        <ActionBarPrimitive.Copy asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Copy message', zh: '复制消息' })}><CopyIcon size={15} /></ActionIcon></ActionBarPrimitive.Copy>
-        {role === 'assistant' ? (
-          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={15} /></ActionIcon></ActionBarPrimitive.Reload>
-        ) : (
-          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={32} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={15} /></ActionIcon></ActionBarPrimitive.Edit>
+      {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} hideWhenRunning>
+        <CopyMessageButton text={text} />
+        {role === 'assistant' ? <>
+          <ReadAloudButton text={text} />
+          <FeedbackButtons messageId={id} />
+          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></ActionIcon></ActionBarPrimitive.Reload>
+        </> : (
+          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></ActionIcon></ActionBarPrimitive.Edit>
         )}
       </ActionBarPrimitive.Root>}
     </MessagePrimitive.Root>
@@ -204,10 +445,37 @@ function ReadOnlyMessage() {
 const messages = { Message: MessageBody, EditComposer: EditMessage };
 const sharedMessages = { Message: ReadOnlyMessage };
 
-export function Transcript({ readOnly, viewport }: { readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null> }) {
+export const SessionIdContext = createContext<string | undefined>(undefined);
+
+/** The surfaces a message's turn committed, keyed by the tool call that
+ *  produced them. `turn_runtime` is the durable record, so a reopened
+ *  conversation renders the same panels the live turn showed. */
+const SurfaceIndexContext = createContext<Map<string, UiSurface>>(new Map());
+
+function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurface> {
+  const index = new Map<string, UiSurface>();
+  for (const message of messages ?? []) {
+    const surfaces = message.turnRuntime?.uiSurfaces;
+    if (!Array.isArray(surfaces)) continue;
+    for (const surface of surfaces) {
+      if (!surface || surface.phase !== 'committed' || !Array.isArray(surface.nodes)) continue;
+      if (!surface.nodes.length || !surface.toolCallId) continue;
+      index.set(surface.toolCallId, surface);
+    }
+  }
+  return index;
+}
+
+export function Transcript({ readOnly, viewport, sessionId, storedMessages }: {
+  readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
+  storedMessages?: StoredMessage[];
+}) {
   const t = useLanguage();
   const count = useAuiState((state) => state.thread.messages.length);
-  return <div className={styles.transcript}>
+  const surfaces = useMemo(() => surfaceIndex(storedMessages), [storedMessages]);
+  return <SessionIdContext.Provider value={sessionId}>
+    <SurfaceIndexContext.Provider value={surfaces}>
+    <div className={styles.transcript}>
     <AuiIf condition={(state) => state.thread.hasEarlier}>
       <ThreadPrimitive.LoadEarlier asChild>
         <Button variant="subtle" size="xs" mx="auto">{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
@@ -218,7 +486,9 @@ export function Transcript({ readOnly, viewport }: { readOnly?: boolean; viewpor
     ) : (
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />
     )}
-  </div>;
+    </div>
+    </SurfaceIndexContext.Provider>
+  </SessionIdContext.Provider>;
 }
 
 function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | null> }) {

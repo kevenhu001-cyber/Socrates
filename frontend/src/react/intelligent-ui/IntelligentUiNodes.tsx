@@ -532,13 +532,41 @@ function chartPointsProps(
   };
 }
 
+/* A bound widget's payload carries live references ({state}/{op} records and
+   "{key}" placeholders inside expression strings). Resolve them against
+   surface state here too, so a slider-bound chart draws the same curve in
+   this client as in frontend-next instead of failing to parse. */
+function resolveVisualizationPayload(value: unknown, context: RenderContext): unknown {
+  if (Array.isArray(value)) return value.map((item) => resolveVisualizationPayload(item, context));
+  if (isRecord(value)) {
+    const isReference =
+      (typeof value.state === 'string' && Object.keys(value).length <= 2) ||
+      typeof value.op === 'string';
+    if (isReference) return resolve(value, context);
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      out[key] = resolveVisualizationPayload(entry, context);
+    }
+    return out;
+  }
+  if (typeof value === 'string' && value.includes('{')) {
+    return value.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key: string) => {
+      const bound = context.state[key];
+      return bound == null ? whole : String(bound);
+    });
+  }
+  return value;
+}
+
 function visualizationPropsOf(
   node: IntelligentUiNode,
   context: RenderContext,
 ): VisualizationProps | null {
   const title = asProse(resolve(node.title, context));
   const template = visualizationTemplateOf(node);
-  const payload = isRecord(node.payload) ? node.payload : isRecord(node.data) ? node.data : null;
+  const rawPayload = isRecord(node.payload) ? node.payload : isRecord(node.data) ? node.data : null;
+  const resolved = rawPayload ? resolveVisualizationPayload(rawPayload, context) : null;
+  const payload = isRecord(resolved) ? resolved : null;
   if (template && payload) {
     const caption = asProse(resolve(node.caption, context));
     return {

@@ -44,6 +44,12 @@ rather than adding Apps SDK UI or ChatKit as a second renderer.
 
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
+Tool activity is a borderless muted disclosure row whose result sits flush in the column — source
+chips on a hairline, code in one soft sheet, output as plain mono text, never a raw JSON dump.
+Visualizations and interactive surfaces draw directly on the transcript canvas: spacing and
+hairlines separate regions instead of nested cards or tinted washes, titles and captions stay on
+the secondary text rung, and chart axes, legends and gridlines sit one step quieter than the data.
+Only a bounded exercise (a quiz or flashcard), a code sheet, or a selected state carries a fill.
 Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. A control responds
 with the 140ms motion token; layout and panels use the 220ms token. Honor reduced motion and retain
 keyboard focus and native disclosure behavior. Use the existing Noto Sans SC subset for Chinese

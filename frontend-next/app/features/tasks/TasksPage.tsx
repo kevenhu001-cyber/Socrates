@@ -15,7 +15,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { ArrowUpRight, BookOpen, CalendarClock, CircleAlert, Plus, Search } from 'lucide-react';
+import { CalendarClock, CircleAlert, Plus, Search } from 'lucide-react';
 import { useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { TaskFormModal } from './TaskFormModal';
@@ -236,12 +236,11 @@ export default function TasksPage() {
               <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
                 className={directory.starter} radius={0}>
                 <Group wrap="nowrap">
-                  <BookOpen size={20} strokeWidth={1.7} />
-                  <Stack gap={3} flex={1}>
+                  <span className={directory.starterEmoji} aria-hidden="true">{preset.emoji}</span>
+                  <Stack gap={3} flex={1} className={directory.starterText}>
                     <Text fw={600}>{t(preset.title)}</Text>
                     <Text size="sm" c="dimmed">{t(preset.description)}</Text>
                   </Stack>
-                  <ArrowUpRight size={17} />
                 </Group>
               </Paper>
             ))}

@@ -1,0 +1,227 @@
+import { Box, Button, Group, Text } from '@mantine/core';
+import { useMemo, useReducer, useState, type ReactNode } from 'react';
+import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
+import { learningUiIssues, normalizeLearningUiNode, type LearningUiNode } from '@socrates/core/learningUi';
+import {
+  derivationStepSource, formatAnswerKey, gradeQuiz, hintLevels, initialQuizState, learnStrings,
+  parseAnswerKey, quizOptionMark, quizReducer, splitDerivationSteps,
+} from '@socrates/core/learn';
+import { useLanguage, usePreferences } from '../../../lib/language';
+import { RichText } from '../Markdown';
+import styles from '../chat.module.css';
+
+/**
+ * Learning cards (`type: "learning"`).
+ *
+ * The contract, the quiz state machine, the grading rule and the copy are the
+ * shared `@socrates/core` ones, so a card grades and reads exactly as the
+ * legacy tutor's. What differs is the host: these are compact cards inside a
+ * surface, not the tutor's full-screen scaffolds, so grading stays local and
+ * no practice attempt is posted back to the server.
+ */
+
+function useStrings() {
+  const language = usePreferences((state) => state.language);
+  return useMemo(() => learnStrings(language === 'zh' ? 'zh' : 'en'), [language]);
+}
+
+function Frame({ kind, label, title, children }: {
+  kind: string; label: string; title?: string; children: ReactNode;
+}) {
+  return <Box className={styles.surfaceLearn} data-learn-kind={kind}>
+    <Group gap={8} wrap="nowrap" className={styles.surfaceLearnHead}>
+      <span className={styles.surfaceLearnKind}>{label}</span>
+      {title && <Text className={styles.surfaceLearnTitle}>{title}</Text>}
+    </Group>
+    {children}
+  </Box>;
+}
+
+function Quiz({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  const [state, dispatch] = useReducer(quizReducer, initialQuizState);
+  const key = useMemo(() => parseAnswerKey(card.correct), [card.correct]);
+  const options = card.options ?? [];
+  const multi = Boolean(card.multi);
+  const answered = state.phase === 'answered';
+  const picked = options.filter((option) => state.selected.includes(option.letter));
+  const settle = () => {
+    dispatch({ type: 'submit' });
+    dispatch({ type: 'resolve', verdict: gradeQuiz(state.selected, key), feedback: '' });
+  };
+  const pick = (letter: string) => {
+    if (answered) return;
+    dispatch({ type: 'toggle', letter, multi });
+    /* With no answer key there is nothing to grade, so a single pick is the
+       answer and the explanation is the whole payoff. */
+    if (!multi && !key.length) {
+      dispatch({ type: 'submit' });
+      dispatch({ type: 'resolve', verdict: 'recorded', feedback: '' });
+    }
+  };
+  return <Frame kind="quiz" label={strings.label.quiz}>
+    {card.q && <div className={styles.surfaceLearnBody}><RichText text={card.q} /></div>}
+    {multi && <Text size="xs" c="dimmed">{strings.quizMulti}</Text>}
+    <div className={styles.surfaceLearnOptions}>
+      {options.map((option) => {
+        const mark = quizOptionMark(option.letter, state, key);
+        return <button key={option.letter} type="button" className={styles.surfaceLearnOption}
+          data-mark={mark} aria-pressed={state.selected.includes(option.letter)}
+          onClick={() => pick(option.letter)}>
+          <span className={styles.surfaceLearnLetter}>{option.letter}</span>
+          <span className={styles.surfaceLearnOptionText}><RichText text={option.text} inline /></span>
+        </button>;
+      })}
+    </div>
+    {!answered && (key.length > 0 || multi) && <Group gap={6}>
+      <Button size="compact-sm" radius="xl" disabled={!state.selected.length} onClick={settle}>
+        {strings.quizSubmit}
+      </Button>
+    </Group>}
+    {answered && <div className={styles.surfaceLearnFeedback}>
+      {state.verdict === 'correct' && <Text size="sm" c="teal">{strings.quizCorrect}</Text>}
+      {state.verdict === 'incorrect' && <Text size="sm" c="red">{strings.quizIncorrect}</Text>}
+      {key.length > 0 && <Text size="sm">{strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}</Text>}
+      {picked.map((option) => option.explanation
+        ? <div key={option.letter} className={styles.surfaceLearnNote}>
+          <Text size="xs" c="dimmed">{strings.quizExplanation} · {option.letter}</Text>
+          <RichText text={option.explanation} />
+        </div>
+        : null)}
+      {card.explanation && <div className={styles.surfaceLearnNote}>
+        <Text size="xs" c="dimmed">{strings.quizExplanation}</Text>
+        <RichText text={card.explanation} />
+      </div>}
+      {state.verdict === 'incorrect' && <Group gap={6}>
+        <Button size="compact-xs" variant="subtle" radius="xl"
+          onClick={() => dispatch({ type: 'retry' })}>{strings.quizRetry}</Button>
+      </Group>}
+    </div>}
+  </Frame>;
+}
+
+function Flashcard({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  const [back, setBack] = useState(false);
+  return <Frame kind="flashcard" label={strings.label.flashcard}>
+    <button type="button" className={styles.surfaceLearnFlash} data-face={back ? 'back' : 'front'}
+      aria-label={back ? strings.flashcardFlipBack : strings.flashcardFlip}
+      onClick={() => setBack((value) => !value)}>
+      <Text size="xs" c="dimmed">{back ? strings.flashcardBack : strings.flashcardFront}</Text>
+      <div className={styles.surfaceLearnBody}><RichText text={(back ? card.back : card.front) ?? ''} /></div>
+      <Text size="xs" c="dimmed">{back ? strings.flashcardFlipBack : strings.flashcardPrompt}</Text>
+    </button>
+  </Frame>;
+}
+
+function Practice({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  const hints = hintLevels({ hint: card.hint, hints: card.hints });
+  const [shown, setShown] = useState(0);
+  return <Frame kind="practice" label={strings.label.practice} title={card.title}>
+    {card.problem && <div className={styles.surfaceLearnBody}><RichText text={card.problem} /></div>}
+    {hints.slice(0, shown).map((hint, index) => <div key={index} className={styles.surfaceLearnNote}>
+      <Text size="xs" c="dimmed">{strings.hintLevel.replace('{n}', String(index + 1))}</Text>
+      <RichText text={hint} />
+    </div>)}
+    <Group gap={6}>
+      {shown < hints.length && <Button size="compact-xs" variant="subtle" radius="xl"
+        onClick={() => setShown((value) => value + 1)}>
+        {shown
+          ? strings.hintNext.replace('{n}', String(shown + 1)).replace('{total}', String(hints.length))
+          : strings.hintShow}
+      </Button>}
+      {card.solution && <details className={styles.surfaceLearnDetails}>
+        <summary>{strings.solutionShow}</summary>
+        <div className={styles.surfaceLearnBody}><RichText text={card.solution} /></div>
+      </details>}
+    </Group>
+  </Frame>;
+}
+
+function Example({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  const hints = hintLevels({ hint: card.hint, hints: card.hints });
+  return <Frame kind="example" label={strings.label.example} title={card.title}>
+    {card.problem && <div className={styles.surfaceLearnBody}><RichText text={card.problem} /></div>}
+    {hints.map((hint, index) => <div key={index} className={styles.surfaceLearnNote}>
+      <Text size="xs" c="dimmed">{strings.hintLevel.replace('{n}', String(index + 1))}</Text>
+      <RichText text={hint} />
+    </div>)}
+    {card.solution && <details className={styles.surfaceLearnDetails}>
+      <summary>{strings.solutionShow}</summary>
+      <div className={styles.surfaceLearnBody}><RichText text={card.solution} /></div>
+    </details>}
+  </Frame>;
+}
+
+function Proof({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  return <Frame kind="proof" label={strings.label.proof} title={card.title}>
+    <details className={styles.surfaceLearnDetails}>
+      <summary>{strings.proofShow}</summary>
+      <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
+    </details>
+  </Frame>;
+}
+
+function Derivation({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  const body = card.body ?? '';
+  /* A body the model already numbered or bulleted carries its own steps; the
+     card's badges would number them a second time. */
+  const numbered = /^\s*(?:\d+[.)]|[-*])\s+\S/m.test(body);
+  const steps = numbered ? [] : splitDerivationSteps(body);
+  return <Frame kind="derivation" label={strings.label.derivation} title={card.title}>
+    {steps.length > 1
+      ? <ol className={styles.surfaceLearnSteps}>
+        {steps.map((step, index) => <li key={index}>
+          <span className={styles.surfaceStepIndex}>{index + 1}</span>
+          <div className={styles.surfaceLearnBody}><RichText text={derivationStepSource(step)} /></div>
+        </li>)}
+      </ol>
+      : <div className={styles.surfaceLearnBody}><RichText text={body} /></div>}
+  </Frame>;
+}
+
+function Card({ card }: { card: LearningUiNode }) {
+  const strings = useStrings();
+  switch (card.kind) {
+    case 'quiz': return <Quiz card={card} />;
+    case 'flashcard': return <Flashcard card={card} />;
+    case 'practice': return <Practice card={card} />;
+    case 'example': return <Example card={card} />;
+    case 'proof': return <Proof card={card} />;
+    case 'derivation': return <Derivation card={card} />;
+    case 'theorem':
+      return <Frame kind="theorem" label={strings.label.theorem} title={card.title}>
+        <div className={styles.surfaceLearnBody}><RichText text={card.statement ?? card.body ?? ''} /></div>
+      </Frame>;
+    case 'definition':
+      return <Frame kind="definition" label={strings.label.definition} title={card.term || card.title}>
+        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
+      </Frame>;
+    case 'step':
+      return <Frame kind="step" label={strings.label.step} title={card.title}>
+        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
+      </Frame>;
+    case 'key-point':
+      return <Frame kind="key-point" label={strings.label.keyPoint} title={card.title}>
+        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
+      </Frame>;
+    default:
+      return null;
+  }
+}
+
+export default function Learning({ node }: { node: IntelligentUiNode }) {
+  const t = useLanguage();
+  const card = useMemo(() => {
+    const normalized = normalizeLearningUiNode(node);
+    return learningUiIssues(normalized).length ? null : normalized as LearningUiNode;
+  }, [node]);
+  if (!card) return <Text size="sm" c="dimmed">
+    {t({ en: 'This learning card could not be read.', zh: '这张学习卡片无法解析。' })}
+  </Text>;
+  return <Card card={card} />;
+}

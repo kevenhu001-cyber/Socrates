@@ -13,6 +13,50 @@ export interface StoredAttachment {
   dataUrl?: string;
 }
 
+/** One `render_intelligent_ui` surface, as the server persists it in
+ *  `turn_runtime.uiSurfaces`. `nodes` is the raw document; the shared core
+ *  parser validates and normalizes it. */
+export interface UiSurface {
+  id: string;
+  toolCallId: string;
+  phase: 'pending' | 'committed' | 'aborted' | string;
+  textOffset?: number;
+  nodes: unknown[];
+}
+
+export interface TurnActivityView {
+  kind?: string;
+  phase?: string;
+  startedAt?: number;
+  endedAt?: number;
+  text?: string;
+}
+
+export interface TurnRuntimeView {
+  turnId?: string;
+  lifecycle?: string;
+  durationMs?: number;
+  activities?: TurnActivityView[];
+  uiSurfaces?: UiSurface[];
+}
+
+/** Seconds spent in provider reasoning, from the durable activity ranges.
+ *  A retry can overlap the previous range, so ranges are unioned, not summed. */
+export function reasoningSecondsOf(runtime: TurnRuntimeView | null | undefined): number | undefined {
+  const ranges = (runtime?.activities ?? [])
+    .filter((entry) => (entry.kind === 'reasoning' || entry.kind === 'reasoning_summary')
+      && typeof entry.startedAt === 'number' && typeof entry.endedAt === 'number')
+    .map((entry) => [entry.startedAt!, entry.endedAt!] as const)
+    .sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let end = 0;
+  for (const [start, finish] of ranges) {
+    total += Math.max(0, finish - Math.max(end, start));
+    end = Math.max(end, finish);
+  }
+  return total > 0 ? total / 1000 : undefined;
+}
+
 export interface StoredMessage {
   id: string;
   clientId?: string | null;
@@ -24,6 +68,7 @@ export interface StoredMessage {
   summary?: string | null;
   attachments?: StoredAttachment[] | null;
   toolCalls?: unknown[] | null;
+  turnRuntime?: TurnRuntimeView | null;
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
 }
@@ -157,7 +202,13 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       : message.state === 'cancelled'
         ? { type: 'incomplete' as const, reason: 'cancelled' as const }
         : { type: 'complete' as const, reason: 'stop' as const };
-  return { id, role: 'assistant', createdAt, content, status };
+  /* A reopened turn keeps its timing in `turn_runtime`; carry it to the
+     "Thought for Ns" label without widening the message wire shape. */
+  const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
+  return {
+    id, role: 'assistant', createdAt, content, status,
+    ...(reasoningDurationSec ? { metadata: { custom: { reasoningDurationSec } } } : {}),
+  };
 }
 
 export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMessage[] {

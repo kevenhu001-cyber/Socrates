@@ -17,6 +17,11 @@ export default defineConfig({
     fs: { allow: [resolve(import.meta.dirname, '..')] },
     proxy: { '/api': `http://127.0.0.1:${apiPort}` },
   },
-  preview: { host: '127.0.0.1', port: 5181, strictPort: true },
+  preview: {
+    host: '127.0.0.1',
+    port: 5181,
+    strictPort: true,
+    proxy: { '/api': `http://127.0.0.1:${apiPort}` },
+  },
   build: { assetsInlineLimit: 0 },
 });

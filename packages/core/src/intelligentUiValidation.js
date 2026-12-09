@@ -51,7 +51,11 @@ export function validateIntelligentUi(value) {
     return { ok: false, error: 'Expected version 1 and 1–80 nodes', kind: 'document' };
   let budget = 10000;
   const unsafe = (data, depth = 0) => {
-    if (--budget < 0 || depth > 16) return true;
+    /* Depth 24 (was 16): a bound widget's derived quantities legitimately
+       nest arithmetic expressions ~20 deep (sqrt of a sum of products of a
+       state reference). The 10000-entry budget above still bounds total
+       work, so depth alone is not the resource risk. */
+    if (--budget < 0 || depth > 24) return true;
     if (typeof data === 'number' && !Number.isFinite(data)) return true;
     if (!data || typeof data !== 'object') return false;
     return Object.entries(data).some(([key, item]) => {

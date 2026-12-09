@@ -5,7 +5,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -15,9 +15,10 @@ import type { SessionDetail, StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
 import { ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
+import { DictationButton, setComposerText } from './Dictation';
 import { learningModes, useConversation } from './useConversation';
 import {
-  BookOpenIcon, CheckIcon, ChevronDownIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon,
+  BookOpenIcon, CheckIcon, ChevronDownIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -94,17 +95,21 @@ function Conversation({ session, userId, projectId }: {
             {!session && <HomeTitle />}
             <div className={styles.homeDock}>
               {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
-              <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} mode={conversation.mode}
+              <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
+              <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} followUp={Boolean(session)} mode={conversation.mode}
                 learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
             </div>
           </div>
         </AuiIf>
-        <AuiIf condition={(state) => !state.thread.isEmpty}><Transcript viewport={viewport} /></AuiIf>
+        <AuiIf condition={(state) => !state.thread.isEmpty}>
+          <Transcript viewport={viewport} sessionId={session?.id} storedMessages={session?.messages} />
+        </AuiIf>
         <AuiIf condition={(state) => !state.thread.isEmpty}>
           <ThreadPrimitive.ViewportFooter className={styles.footer}>
             <ScrollToBottom />
             {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
-            <ConversationComposer disabled={!model && !pending} canSwitchMode={false} mode={conversation.mode}
+            <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
+            <ConversationComposer disabled={!model && !pending} canSwitchMode={false} followUp={Boolean(session)} mode={conversation.mode}
               learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile} />
           </ThreadPrimitive.ViewportFooter>
         </AuiIf>
@@ -113,18 +118,49 @@ function Conversation({ session, userId, projectId }: {
   </AssistantRuntimeProvider>;
 }
 
-function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, setLearningMode, addLibraryFile }: {
+function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; onCancel: () => void }) {
+  const t = useLanguage();
+  if (!queued) return null;
+  return <div className={styles.queueBanner} role="status">
+    <span className={styles.queueLabel}>
+      {t({ en: 'Queued', zh: '已排队' })}
+      <strong>{queued.text}</strong>
+    </span>
+    <ActionIcon variant="subtle" color="gray" size="sm" onClick={onCancel}
+      aria-label={t({ en: 'Cancel queued message', zh: '取消排队消息' })}>
+      <XmarkIcon size={14} />
+    </ActionIcon>
+  </div>;
+}
+
+function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile }: {
   disabled: boolean;
   canSwitchMode: boolean;
+  followUp: boolean;
   mode: 'chat' | 'tutor';
   learningMode: string | null;
   setLearningMode: (value: string | null) => void;
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
 }) {
   const t = useLanguage();
-  const placeholder = t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const root = useRef<HTMLFormElement | null>(null);
+  /* A surface's `prompt` button hands its text to the composer instead of
+     sending immediately, so the reader can edit before it goes out. */
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      const prompt = (event as CustomEvent<{ prompt?: string }>).detail?.prompt;
+      if (!prompt) return;
+      setComposerText(root.current, prompt);
+      root.current?.querySelector('textarea')?.focus();
+    };
+    document.addEventListener('socrates:compose-prompt', onPrompt);
+    return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
+  }, []);
+  const placeholder = followUp
+    ? t({ en: 'Follow up', zh: '继续跟进' })
+    : t({ en: 'Ask anything', zh: '有什么想问的？' });
   return <div className={styles.composeArea}>
-    <ComposerPrimitive.Root className={styles.composer}>
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
         <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode} />
@@ -136,6 +172,7 @@ function ConversationComposer({ disabled, canSwitchMode, mode, learningMode, set
       </div>
       <div className={styles.composerOptions}>
         {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+        <DictationButton />
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
       </div>
@@ -224,7 +261,7 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode }: {
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return <>
-    <Menu position="bottom-start" width={460} radius="md" shadow="md" withinPortal
+    <Menu position="bottom-start" radius="1.5rem" width={460} shadow="md" withinPortal
       styles={{ dropdown: { padding: 6, maxWidth: 'calc(100vw - 2rem)' } }}>
       <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />

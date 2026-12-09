@@ -93,19 +93,25 @@
 .previewBody :is(iframe, video, img) { display: block; border-radius: .5rem; }
 .previewCaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; font-size: .8125rem; color: var(--sc-dimmed); }
 .sheet { border-block-start: 1px solid var(--sc-line); background: transparent; border-radius: 0; padding: 1.5rem 0 .25rem; }
+/* Starter cards read like the reference's suggestion list: separate
+   dashed-border cards with an emoji leading the title. */
 .starter {
   width: 100%;
   text-align: start;
   color: inherit;
   background: transparent;
-  border: 0;
-  border-block-end: 1px solid var(--sc-line);
-  padding: .9rem .25rem;
+  border: 1px dashed var(--sc-line-strong, var(--sc-line));
+  border-radius: 1rem;
+  padding: 1.1rem 1.25rem;
   cursor: pointer;
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
-.starter:last-of-type { border-block-end: 0; }
+.starter + .starter { margin-block-start: 1rem; }
+.starterEmoji { font-size: 1.375rem; line-height: 1; }
+.starterText { min-width: 0; }
 @media (hover: hover) {
-  .starter:hover, .row:has(.interactive:hover) { background: var(--sc-soft); }
+  .starter:hover { background: var(--sc-soft); }
+  .row:has(.interactive:hover) { background: var(--sc-soft); }
 }
 @media (max-width: 40em) {
   .page { padding-block-start: 1.35rem; }

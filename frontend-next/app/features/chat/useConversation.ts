@@ -10,6 +10,7 @@ import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
 
 type Pending = { turnId: string; assistantId: string };
+type QueuedPrompt = { text: string; attachments: StoredAttachment[] };
 
 function pendingTurn(sessionId: string): Pending | null {
   try {
@@ -71,6 +72,8 @@ export function useConversation({
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
+  const [queued, setQueued] = useState<QueuedPrompt | null>(null);
+  const queuedRef = useRef<QueuedPrompt | null>(null);
   const [learningMode, setLearningMode] = useState<string | null>(null);
   const selectedMode = useChatOptions((store) => store.mode);
   const reasoning = useChatOptions((store) => store.reasoning);
@@ -264,11 +267,36 @@ export function useConversation({
       const file = files.find((stored) => (stored.fileId || stored.id) === attachment.id);
       return file ? [file] : [];
     });
+    if (!editing && (busy.current || running)) {
+      /* A follow-up while the model is streaming is queued, not dropped and
+         not a stream abort: it leaves once the live turn finishes. */
+      queuedRef.current = { text, attachments: attached };
+      setQueued(queuedRef.current);
+      return;
+    }
     const id = crypto.randomUUID();
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
     });
-  }, [messages, start]);
+  }, [messages, running, start]);
+
+  const cancelQueued = useCallback(() => {
+    queuedRef.current = null;
+    setQueued(null);
+  }, []);
+
+  /* Drain the queued prompt once the live turn settles. The effect re-reads
+   * `messages`, so the follow-up is sent against the completed transcript
+   * rather than the stale closure of the turn that just finished. */
+  useEffect(() => {
+    if (running || busy.current) return;
+    const next = queuedRef.current;
+    if (!next) return;
+    queuedRef.current = null;
+    setQueued(null);
+    const id = crypto.randomUUID();
+    void start([...messages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }]);
+  }, [running, messages, start]);
 
   const reload = useCallback(async (parentId: string | null) => {
     const index = messages.findIndex((row) => messageId(row) === parentId);
@@ -301,7 +329,7 @@ export function useConversation({
     messages,
     convertMessage: toThreadMessage,
     isRunning: running,
-    isSendDisabled: !model || running,
+    isSendDisabled: !model,
     hasEarlier: Boolean(cursor),
     onLoadEarlier: loadEarlier,
     onNew: (message) => append(message, false),
@@ -320,7 +348,7 @@ export function useConversation({
     }
   }
 
-  return { runtime, mode, learningMode, setLearningMode, error, addLibraryFile };
+  return { runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued };
 }
 
 function applyTurnInstructions(history: StoredMessage[], instructions?: string | null) {

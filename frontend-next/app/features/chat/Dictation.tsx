@@ -1,0 +1,116 @@
+import { ActionIcon } from '@mantine/core';
+import { useEffect, useRef, useState } from 'react';
+import { Mic, Square } from 'lucide-react';
+import { useLanguage, usePreferences } from '../../lib/language';
+import styles from './chat.module.css';
+
+/* Web Speech API shapes are not in lib.dom yet; only the surface the
+ * composer dictation path uses is declared here. */
+interface SpeechResultLike { isFinal: boolean; length: number; 0: { transcript: string } }
+interface SpeechEventLike {
+  resultIndex: number;
+  results: { length: number; [index: number]: SpeechResultLike };
+}
+interface RecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: SpeechEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+type RecognitionCtor = new () => RecognitionLike;
+
+function recognitionConstructor(): RecognitionCtor | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: RecognitionCtor;
+    webkitSpeechRecognition?: RecognitionCtor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
+
+/** Dictation inserts into the live composer by setting the textarea value
+ * through the native setter and replaying the input event, so the
+ * composer runtime sees exactly what a keystroke produces. Shared with
+ * surface `prompt` buttons, which hand their text to the composer. */
+export function setComposerText(root: ParentNode | null, value: string) {
+  const textarea = root?.querySelector('textarea');
+  if (!(textarea instanceof HTMLTextAreaElement)) return;
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+  if (!setter) return;
+  setter.call(textarea, value);
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+export function DictationButton() {
+  const t = useLanguage();
+  const language = usePreferences((state) => state.language);
+  const [recording, setRecording] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const recognitionRef = useRef<RecognitionLike | null>(null);
+  const baseRef = useRef('');
+  const finalRef = useRef('');
+  const [Ctor] = useState(recognitionConstructor);
+
+  useEffect(() => () => recognitionRef.current?.abort(), []);
+
+  if (!Ctor || denied) return null;
+
+  function stop() {
+    recognitionRef.current?.stop();
+  }
+
+  function start(event: React.MouseEvent<HTMLButtonElement>) {
+    if (!Ctor) return;
+    const root = event.currentTarget.closest('[data-composer-root]');
+    const textarea = root?.querySelector('textarea');
+    baseRef.current = textarea instanceof HTMLTextAreaElement ? textarea.value.trim() : '';
+    if (baseRef.current) baseRef.current += ' ';
+    finalRef.current = '';
+    const recognition = new Ctor();
+    recognition.lang = language === 'zh' ? 'zh-CN' : 'en-US';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      let final = '';
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const transcript = result[0].transcript;
+        if (result.isFinal) final += transcript;
+        else interim += transcript;
+      }
+      if (final) finalRef.current += final;
+      const combined = `${finalRef.current} ${interim}`.trim();
+      setComposerText(root, (baseRef.current + combined).trim());
+    };
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'unsupported') {
+        setDenied(true);
+      }
+      setRecording(false);
+    };
+    recognition.onend = () => setRecording(false);
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setRecording(true);
+    } catch {
+      setRecording(false);
+    }
+  }
+
+  const label = recording
+    ? t({ en: 'Stop dictation', zh: '停止听写' })
+    : t({ en: 'Dictate', zh: '语音输入' });
+  return <ActionIcon variant="subtle" color="gray" size={32} radius="xl"
+    className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
+    aria-pressed={recording} aria-label={label} title={label}
+    onClick={(event) => (recording ? stop() : start(event))}>
+    {recording ? <Square size={14} /> : <Mic size={16} />}
+  </ActionIcon>;
+}

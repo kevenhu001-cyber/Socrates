@@ -171,7 +171,7 @@
   padding-block: 0;
   padding-inline: 8px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: inherit;
   text-decoration: none;
@@ -253,6 +253,9 @@
 .recentRow:has([aria-current='page']) { background: var(--sc-sidebar-fill, rgb(0 0 0 / 10%)); }
 
 .recentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: 1;
   min-width: 0;
   padding-inline: 8px 3px;
@@ -261,10 +264,9 @@
   text-decoration: none;
   font-size: 0.875rem;
   line-height: 35px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+
+.recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .recentAction {
   --ai-color: var(--sc-dimmed);
@@ -414,6 +416,37 @@
   color: var(--sc-dimmed);
   font-size: 0.875rem;
 }
+
+/* Remote matches open with a small section label and a two-line row:
+   conversation title over the server snippet, with the hit marked. */
+.paletteSection {
+  margin: 6px 8px 2px;
+  color: var(--sc-dimmed);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.paletteHit { align-items: flex-start; }
+.paletteHit > span { display: grid; gap: 2px; min-width: 0; }
+.paletteHit > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paletteHit small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--sc-dimmed);
+  font-size: 0.8125rem;
+}
+.paletteHit mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--sc-nav-active, #e5e5e5);
+  color: inherit;
+}
+
+/* A pinned conversation keeps its glyph before the title. */
+.pinMark { flex: none; color: var(--sc-dimmed); }
 
 /* The search palette is a plain sheet near the top with a borderless field,
    so the modal drops its header and the input loses its chrome. */

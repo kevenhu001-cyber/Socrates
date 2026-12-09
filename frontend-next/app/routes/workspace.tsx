@@ -1,11 +1,12 @@
 import {
-  ActionIcon, Alert, AppShell, Button, Center, Drawer, Loader, Menu, Modal, SegmentedControl,
+  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal, SegmentedControl,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useMediaQuery, useReducedMotion } from '@mantine/hooks';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  CircleUserRound, Languages, LogIn, LogOut, MessageSquare, Moon, Sun,
+  CircleUserRound, Ellipsis, Languages, LogIn, LogOut, MessageSquare, Moon, Pencil, Pin, PinOff,
+  Sun, Trash2,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -62,7 +63,7 @@ export default function Workspace() {
     <AppShell className={styles.shell} withBorder={false}
       transitionDuration={reduceMotion ? 0 : 220} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 64 : 288, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      navbar={{ width: collapsed ? 64 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <AppShell.Header className={styles.header} hiddenFrom="sm">
         <ActionIcon variant="subtle" color="gray" className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
@@ -196,18 +197,54 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
   );
 }
 
+interface SearchHit {
+  kind: 'session' | 'message';
+  id: string;
+  sessionId: string;
+  title?: string | null;
+  topic?: string | null;
+  snippet?: string | null;
+}
+
+/** The endpoint wraps matches in <mark>; rebuild it as plain React children
+ * so the snippet can highlight without ever parsing HTML. */
+function Highlighted({ snippet }: { snippet: string }) {
+  const parts = snippet.split(/<\/?mark>/);
+  return <>{parts.map((part, index) => index % 2
+    ? <mark key={index}>{part}</mark>
+    : <span key={index}>{part}</span>)}</>;
+}
+
 function SearchPalette({ opened, onClose, onNavigate, account }: {
   opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
 }) {
   const t = useLanguage();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [remoteQuery, setRemoteQuery] = useState('');
   const sessions = useInfiniteQuery({
     ...recentSessions(account?.id ?? ''),
     enabled: opened && Boolean(account?.id),
   });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const needle = query.trim().toLowerCase();
+  useEffect(() => {
+    const timer = setTimeout(() => setRemoteQuery(query.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const remote = useQuery({
+    queryKey: ['search-palette', remoteQuery],
+    queryFn: ({ signal }) => api<{ hits: SearchHit[] }>('/api/v2/search', {
+      method: 'POST', signal, body: JSON.stringify({ q: remoteQuery, limit: 6 }),
+    }),
+    enabled: opened && remoteQuery.length >= 2,
+    staleTime: 30_000,
+  });
+  const localIds = new Set(rows.map((row) => row.id));
+  const titles = new Map(rows.filter((row) => row.title || row.topic).map((row) => [row.id, row.title || row.topic!]));
+  const hits = (remote.data?.hits ?? [])
+    .filter((hit) => hit.sessionId && (hit.kind === 'message' || !localIds.has(hit.id)))
+    .slice(0, 6);
   const sections = navigation.filter(({ title }) =>
     !needle || t(title).toLowerCase().includes(needle));
   const conversations = rows.filter((row) =>
@@ -233,12 +270,30 @@ function SearchPalette({ opened, onClose, onNavigate, account }: {
         ))}
         {conversations.map((row) => (
           <button type="button" key={row.id} className={styles.paletteResult}
-            onClick={() => go(`/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`)}>
+            onClick={() => go(sessionHref(row))}>
             <MessageSquare size={16} strokeWidth={1.7} />
             {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
           </button>
         ))}
-        {!sections.length && !conversations.length && (
+        {hits.length > 0 && <>
+          <p className={styles.paletteSection}>{t({ en: 'In messages', zh: '消息内容' })}</p>
+          {hits.map((hit) => (
+            <button type="button" key={hit.id} className={`${styles.paletteResult} ${styles.paletteHit}`}
+              onClick={() => go(`/chat/${encodeURIComponent(hit.sessionId)}`)}>
+              <MessageSquare size={16} strokeWidth={1.7} />
+              <span>
+                {hit.kind === 'session' || titles.has(hit.sessionId)
+                  ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span>
+                  : null}
+                {hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}
+              </span>
+            </button>
+          ))}
+        </>}
+        {remoteQuery.length >= 2 && remote.isPending && (
+          <p className={styles.paletteEmpty}>{t({ en: 'Searching…', zh: '正在搜索…' })}</p>
+        )}
+        {!sections.length && !conversations.length && !hits.length && !remote.isPending && (
           <p className={styles.paletteEmpty}>{t({ en: 'No matches', zh: '没有匹配项' })}</p>
         )}
       </Stack>
@@ -250,13 +305,14 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   const t = useLanguage();
   const sessions = useInfiniteQuery(recentSessions(user));
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
+  const ordered = [...rows.filter((row) => row.pinned), ...rows.filter((row) => !row.pinned)];
   if (!sessions.isPending && !sessions.error && !rows.length) return null;
   const label = t({ en: 'Recent chats', zh: '最近对话' });
   return (
     <nav className={styles.recents} aria-label={label}>
       <p className={styles.sectionLabel}>{label}</p>
       {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
-      {rows.map((row) => <RecentLink key={row.id} row={row} close={close} />)}
+      {ordered.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)}
       {sessions.error && !rows.length ? (
         <Button variant="subtle" color="gray" size="compact-sm" onClick={() => void sessions.refetch()}>
           {t({ en: 'Retry conversations', zh: '重新加载对话' })}
@@ -271,19 +327,112 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   );
 }
 
-function RecentLink({ row, close }: { row: SessionRow; close: () => void }) {
+function sessionHref(row: SessionRow) {
+  return `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
+}
+
+function RecentLink({ row, user, close }: { row: SessionRow; user: string; close: () => void }) {
   const t = useLanguage();
   const clipboard = useClipboard({ timeout: 1600 });
-  const title = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
-  const href = `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
-  const label = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [menuOpened, setMenuOpened] = useState(false);
+  const [renaming, setRenaming] = useDisclosure(false);
+  const [confirming, setConfirming] = useDisclosure(false);
+  const [title, setTitle] = useState(row.title || row.topic || '');
+  const href = sessionHref(row);
+  const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
+  const copyLabel = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
     : t({ en: 'Copy conversation link', zh: '复制对话链接' });
-  return <div className={styles.recentRow}>
-    <NavLink to={href} onClick={close} className={styles.recentLink} title={title}>{title}</NavLink>
+  const invalidate = () => void client.invalidateQueries({ queryKey: ['sessions', user] });
+  const rename = useMutation({
+    mutationFn: (next: string) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
+      method: 'PATCH', body: JSON.stringify({ title: next }),
+    }),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ['sessions', user] }); void client.invalidateQueries({ queryKey: ['conversation'] }); },
+  });
+  const pin = useMutation({
+    mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
+      method: 'PATCH', body: JSON.stringify({ pinned: !row.pinned }),
+    }),
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['sessions', user] });
+      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+      setMenuOpened(false);
+      if (window.location.pathname === href) void navigate('/', { replace: true });
+    },
+  });
+  return <div className={styles.recentRow} data-pinned={row.pinned || undefined}>
+    <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
+      {row.pinned && <Pin size={12} aria-hidden className={styles.pinMark} />}
+      <span className={styles.recentTitle}>{baseTitle}</span>
+    </NavLink>
     <ActionIcon className={styles.recentAction} variant="subtle" color="gray"
-      aria-label={label} title={label} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
+      aria-label={copyLabel} title={copyLabel} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
       {clipboard.copied ? <CheckIcon size={15} /> : <LinkIcon size={15} />}
     </ActionIcon>
+    <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
+      <Menu.Target>
+        <ActionIcon className={styles.recentAction} variant="subtle" color="gray"
+          aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
+          aria-expanded={menuOpened} aria-haspopup="menu">
+          <Ellipsis size={15} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<Pencil size={15} />} onClick={setRenaming.open}>
+          {t({ en: 'Rename', zh: '重命名' })}
+        </Menu.Item>
+        <Menu.Item leftSection={row.pinned ? <PinOff size={15} /> : <Pin size={15} />} onClick={() => pin.mutate()}>
+          {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
+        </Menu.Item>
+        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
+          {copyLabel}
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Item color="red" leftSection={<Trash2 size={15} />} onClick={setConfirming.open}>
+          {t({ en: 'Delete', zh: '删除' })}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
+    <Modal opened={renaming} onClose={setRenaming.close} title={t({ en: 'Rename conversation', zh: '重命名对话' })} size="sm">
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const next = title.trim();
+        if (!next) return;
+        rename.mutate(next);
+        setRenaming.close();
+      }}>
+        <TextInput value={title} onChange={(event) => setTitle(event.currentTarget.value)}
+          data-autofocus maxLength={200} aria-label={t({ en: 'Conversation name', zh: '对话名称' })} mb="sm" />
+        <Group justify="flex-end">
+          <Button variant="default" size="compact-sm" onClick={setRenaming.close}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </Button>
+          <Button type="submit" size="compact-sm" loading={rename.isPending}>
+            {t({ en: 'Save', zh: '保存' })}
+          </Button>
+        </Group>
+      </form>
+    </Modal>
+    <Modal opened={confirming} onClose={setConfirming.close} title={t({ en: 'Delete conversation', zh: '删除对话' })} size="sm">
+      <Text size="sm" mb="md">
+        {t({ en: 'Delete “' + baseTitle + '”? Messages, artifacts and share links of this conversation are removed too.',
+          zh: '删除「' + baseTitle + '」？对话的消息、产物和分享链接都会一并移除。' })}
+      </Text>
+      <Group justify="flex-end">
+        <Button variant="default" size="compact-sm" onClick={setConfirming.close}>
+          {t({ en: 'Cancel', zh: '取消' })}
+        </Button>
+        <Button color="red" size="compact-sm" loading={remove.isPending} onClick={() => remove.mutate()}>
+          {t({ en: 'Delete', zh: '删除' })}
+        </Button>
+      </Group>
+    </Modal>
   </div>;
 }
 

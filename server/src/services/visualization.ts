@@ -324,7 +324,7 @@ const COMMON_NUMERIC_PAYLOAD = {
 export const VISUALIZATION_TEMPLATE_CONTRACTS = {
   function: {
     guidance:
-      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, and named functions such as sin(x), ln(x), sqrt(x); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max.',
+      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, and named functions such as sin(x), ln(x), sqrt(x); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max. In a bound panel, an expression may embed {key} placeholders (e.g. "sin(x*{k})") that live slider/choice state substitutes at render; keep domain literal numbers. Optional payload.annotations draw teaching callouts on the first curve: [{kind:"point",x,y,label?,color?}, {kind:"line",axis:"x"|"y",value,label?,color?}, {kind:"band",x1,x2,color?}] with color a palette role (primary, secondary, comparison, highlight, baseline, success, danger). Annotation numbers may be literals, {state:key} / {op,args} expressions, or "{key}" placeholder strings.',
     payload: {
       functions: [{ expression: 'sin(x)', label: '$\\sin(x)$', domain: [-6.28, 6.28] }],
       xLabel: '$x$',
@@ -332,7 +332,7 @@ export const VISUALIZATION_TEMPLATE_CONTRACTS = {
     },
   },
   line: {
-    guidance: `payload is {categories?,series:[{name?,role?,data:[numbers]}],xLabel?,yLabel?}. series is always an array of objects. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. ${POINT_RULE}`,
+    guidance: `payload is {categories?,series:[{name?,role?,data:[numbers]}],xLabel?,yLabel?,annotations?}. series is always an array of objects. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. ${POINT_RULE} Optional annotations (point/line/band callouts on the first series) follow the function-template contract.`,
     payload: COMMON_NUMERIC_PAYLOAD,
   },
   area: {
@@ -671,8 +671,12 @@ export function validateVisualizationSpec(input: unknown) {
         return;
       }
       try {
-        parseFunctionExpression(fn.expression);
-        const sample = sampleFunction(fn.expression, fn.domain, 760);
+        /* A bound panel embeds {key} placeholders in the expression; the
+           client substitutes live slider state at render. Validate the
+           shape with a neutral stand-in instead of rejecting the widget. */
+        const evaluable = fn.expression.replace(/\{[A-Za-z0-9._:-]+\}/g, '1');
+        parseFunctionExpression(evaluable);
+        const sample = sampleFunction(evaluable, fn.domain, 760);
         if (!sample.points.some((point) => Number.isFinite(point[1]))) {
           addIssue(
             `payload.functions.${index}.expression`,
