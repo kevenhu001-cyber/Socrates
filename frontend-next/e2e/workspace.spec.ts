@@ -91,7 +91,7 @@ test('desktop uses an API-backed chat and restores the generated conversation', 
   const { errors, wasSent } = await fixture(page);
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to learn?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to learn, Student?');
   await page.getByRole('button', { name: 'Reasoning effort' }).click();
   await page.getByRole('menuitem', { name: 'Medium' }).click();
   await page.getByRole('textbox', { name: 'Ask anything' }).fill('How do I differentiate x²?');

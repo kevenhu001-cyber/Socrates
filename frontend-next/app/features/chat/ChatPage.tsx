@@ -54,15 +54,18 @@ export default function ChatPage() {
   if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
   return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}`}
-    session={session.data} userId={account.data.id} projectId={session.data?.projectId ?? search.get('project') ?? undefined}
+    session={session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
+    projectId={session.data?.projectId ?? search.get('project') ?? undefined}
     initialPrompt={initialPrompt} />;
 }
 
-function HomeTitle() {
+function HomeTitle({ name }: { name?: string }) {
   const t = useLanguage();
   return <div className={styles.homeGreeting}>
     <Title order={1} className={styles.homeTitle}>
-      {t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
+      {name
+        ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
+        : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
     </Title>
   </div>;
 }
@@ -99,9 +102,10 @@ function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
   return compact ? createPortal(content, compact) : content;
 }
 
-function Conversation({ session, userId, projectId, initialPrompt }: {
+function Conversation({ session, userId, userName, projectId, initialPrompt }: {
   session?: SessionDetail;
   userId: string;
+  userName?: string;
   projectId?: string;
   initialPrompt?: string;
 }) {
@@ -135,7 +139,7 @@ function Conversation({ session, userId, projectId, initialPrompt }: {
       <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport}>
         <AuiIf condition={(state) => state.thread.isEmpty}>
           <div className={styles.home} data-empty-session={session ? true : undefined}>
-            {!session && <HomeTitle />}
+            {!session && <HomeTitle name={userName} />}
             <div className={styles.homeDock}>
               {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
               <TurnNotices conversation={conversation} />
@@ -380,11 +384,11 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
             {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
         )}
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Bold', zh: '加粗' })}
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
           onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Italic', zh: '斜体' })}
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
           onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Code', zh: '代码' })}
+        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
           onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></ActionIcon>
         <DictationButton />
         <ReasoningMenu />

@@ -95,6 +95,9 @@
   height: 100dvh;
   border: 0;
   border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
+  /* Width is driven by the AppShell navbar prop (260px / 64px collapsed);
+     animate the step so collapsing reads as the panel gliding shut. */
+  transition: width var(--sc-motion-standard, 220ms) var(--sc-ease-panel, ease-out);
 }
 
 .drawer {
@@ -171,7 +174,7 @@
   padding-block: 0;
   padding-inline: 8px 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   text-decoration: none;

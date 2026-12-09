@@ -4,15 +4,21 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  background: var(--sc-canvas);
+  animation: thread-enter var(--sc-motion-standard, 220ms) var(--sc-ease-out, ease-out) both;
 }
 
-/* Screenshots: the conversation canvas is true black on dark, and the
-   follow-up composer sits one step above it (#303030). */
-:global(html[data-mantine-color-scheme='dark']) .thread { background: #000; }
-:global(html[data-mantine-color-scheme='dark']) .thread .footer {
-  background: linear-gradient(to top, #000 66%, transparent);
+@keyframes thread-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
-:global(html[data-mantine-color-scheme='dark']) .thread .composer { background: #303030; }
+
+/* The follow-up composer fades the canvas into its gradient foot; in both
+   schemes the gradient starts from the canvas tone so the capsule reads as
+   sitting on the page, not on a separate band. */
+.thread .footer {
+  background: linear-gradient(to top, var(--sc-canvas) 66%, transparent);
+}
 
 .threadHeader,
 .mobileThreadHeader {
@@ -226,6 +232,13 @@
   gap: 4px;
   overflow: hidden;
 }
+
+/* Markdown micro-formatting is a focus-time affordance: the reference
+   composer shows a clean rail (attach, dictate, model, send) until the
+   editor is active, so the wrap-selection keys only appear while the
+   composer holds focus. */
+.composer .formatButton { display: none; }
+.composer:focus-within .formatButton { display: inline-flex; }
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {

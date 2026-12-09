@@ -2,10 +2,13 @@ import { createTheme, type CSSVariablesResolver } from '@mantine/core';
 
 /**
  * Typography, spacing and the light palette follow the vendored chat-demo
- * sample; the deep-black dark canvas and the flat 52px composer follow the
- * shipped `frontend/` contract. Neutral-bluish ladder, 14px UI type with 16px
- * message text, a 28px composer, 22px message bubbles and one blue brand
- * accent reserved for primary actions, links and the selected sidebar row.
+ * sample; the flat 52px composer follows the shipped `frontend/` contract.
+ * The dark ladder follows the ChatGPT reference hierarchy: a #212121 canvas
+ * with the sidebar one step darker (#171717) and raised surfaces (composer,
+ * menus, panels) one step above at #2f2f2f. Neutral-bluish ladder, 14px UI
+ * type with 16px message text, a 28px composer, 22px message bubbles and one
+ * blue brand accent reserved for primary actions, links and the selected
+ * sidebar row.
  */
 export const theme = createTheme({
   fontFamily: 'var(--sc-font-ui)',
@@ -112,7 +115,7 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-composer-bg': '#ffffff',
     /* The ChatGPT composer is a white pill with no border or shadow on a
        #fcfcfc canvas; the two-unit step is what draws its outline. */
-    '--sc-canvas': '#ffffff',
+    '--sc-canvas': '#fcfcfc',
     '--sc-composer-icon': '#8f8f8f',
     '--sc-placeholder': '#8f8f8f',
     '--sc-bubble': '#f3f3f3',
@@ -121,27 +124,29 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-shadow-float': '0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%)',
   },
   dark: {
-    '--mantine-color-body': '#0d0d0d',
+    '--mantine-color-body': '#212121',
     '--mantine-color-text': '#f5f5f5',
     '--mantine-color-dimmed': '#b3b3b3',
     '--mantine-color-default-border': 'rgb(255 255 255 / 12%)',
     '--mantine-color-default-hover': 'rgb(255 255 255 / 8%)',
-    /* Dark canvas #171717 with the sidebar one step lighter at #212121, so the
-       column separates by tone instead of by a hairline. Selected rows, floating
-       layers and hover fills sit above both. */
+    /* Reference hierarchy: the #212121 canvas carries the conversation, the
+       #171717 sidebar sits one step darker, and raised surfaces (composer,
+       floating layers, panels) sit one step above the canvas at #2f2f2f.
+       Separation is by tone between sidebar/canvas and by step above the
+       canvas for everything interactive. */
     '--sc-sidebar': '#171717',
     '--sc-sidebar-line': 'rgb(255 255 255 / 8%)',
     '--sc-sidebar-fill': 'rgb(255 255 255 / 8%)',
     '--sc-sidebar-hover': 'rgb(255 255 255 / 8%)',
     '--sc-sidebar-muted': '#b4b4b4',
     '--sc-nav-text': 'rgb(237 237 237 / 88%)',
-    '--sc-rail': '#212121',
-    '--sc-panel': '#212121',
-    '--sc-float': '#212121',
+    '--sc-rail': '#171717',
+    '--sc-panel': '#2f2f2f',
+    '--sc-float': '#2f2f2f',
     '--sc-line': 'rgb(255 255 255 / 10%)',
     '--sc-line-soft': 'rgb(255 255 255 / 7%)',
     '--sc-line-strong': 'rgb(255 255 255 / 20%)',
-    '--sc-soft': '#212121',
+    '--sc-soft': '#2f2f2f',
     '--sc-active': 'rgb(255 255 255 / 10%)',
     '--sc-dimmed': '#b8b8b8',
     '--sc-faint': '#8f8f8f',
@@ -154,22 +159,24 @@ export const themeVariables: CSSVariablesResolver = () => ({
     '--sc-nav-hover': '#2a2a2a',
     '--sc-nav-active': '#303030',
     '--sc-nav-active-text': '#f2f2f2',
-    '--sc-pill': '#242424',
+    '--sc-pill': '#2f2f2f',
     '--sc-pill-shadow': 'inset 0 1px 1px rgb(255 255 255 / 8%), 0 2px 4px rgb(0 0 0 / 24%)',
     '--sc-pill-shadow-hover': 'inset 0 1px 1px rgb(255 255 255 / 10%), 0 2px 6px rgb(0 0 0 / 32%)',
-    '--sc-composer-bg': '#212121',
-    '--sc-canvas': '#0e0e0e',
+    '--sc-composer-bg': '#2f2f2f',
+    '--sc-canvas': '#212121',
     '--sc-composer-icon': '#8a8a8a',
     '--sc-placeholder': '#8f8f8f',
-    '--sc-bubble': '#0c2434',
+    /* Neutral raised bubble, matching the reference's dark user bubble
+       instead of a blue tint. */
+    '--sc-bubble': '#2f2f2f',
     '--sc-bubble-text': '#f5f5f5',
-    '--sc-code': '#212121',
+    '--sc-code': '#2f2f2f',
     /* Dark elevated surfaces: Mantine reads dark-4 for borders and dark-6/7 for
        overlay bodies (Menu, Popover, Combobox). Pin them to the token scale so
        every floating layer shares one shade instead of drifting with the palette. */
     '--mantine-color-dark-4': 'rgb(255 255 255 / 20%)',
-    '--mantine-color-dark-6': '#212121',
-    '--mantine-color-dark-7': '#212121',
+    '--mantine-color-dark-6': '#2f2f2f',
+    '--mantine-color-dark-7': '#2f2f2f',
     '--sc-shadow-float': '0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%)',
   },
 });

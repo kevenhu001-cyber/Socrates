@@ -25,6 +25,15 @@
   --sc-font-ui: Geist, 'Noto Sans SC', system-ui, sans-serif;
 }
 
+/* Lucide covers the glyphs the reference sprite sheet (ui/icons.tsx) has no
+   artwork for. Its library default stroke (2) reads heavier than the filled
+   sprite glyphs next to it, so pin every Lucide stroke to the same 1.7 rung
+   the explicit call sites already use. CSS wins over the presentation
+   attribute Lucide sets on the <svg>. */
+svg.lucide {
+  stroke-width: 1.7;
+}
+
 :root:lang(zh) {
   --sc-font-ui: 'Noto Sans SC', Geist, 'Microsoft YaHei', system-ui, sans-serif;
 }
