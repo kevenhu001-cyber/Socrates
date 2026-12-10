@@ -1,3 +1,7 @@
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Plus, Search } from '@openai/apps-sdk-ui/components/Icon';
 import { DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,13 +13,11 @@ import {
   Loader,
   Modal,
   Paper,
-  SegmentedControl,
   Stack,
   Text,
-  TextInput,
   Title,
 } from '@mantine/core';
-import { CalendarClock, CircleAlert, Plus, Search } from 'lucide-react';
+import { CalendarClock, CircleAlert } from 'lucide-react';
 import { useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { TaskFormModal } from './TaskFormModal';
@@ -155,9 +157,10 @@ export default function TasksPage() {
       <Stack gap="lg">
         <DirectoryHeader
           title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
-          action={<Button radius="xl" leftSection={<Plus size={16} />} onClick={() => openCreate()}>
+          action={<SdkButton color="primary" size="lg" pill onClick={() => openCreate()}>
+            <Plus aria-hidden />
             {t({ en: 'New task', zh: '新建任务' })}
-          </Button>}
+          </SdkButton>}
         />
 
         {banner ? (
@@ -174,26 +177,22 @@ export default function TasksPage() {
 
         {hasTasks ? (
           <Group className={directory.toolbar}>
-            <TextInput
+            <Input
               aria-label={t({ en: 'Search tasks', zh: '搜索任务' })}
               placeholder={t({ en: 'Search tasks', zh: '搜索任务' })}
-              leftSection={<Search size={16} />}
+              startAdornment={<Search width={16} height={16} aria-hidden />}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
               className={directory.search}
               type="search"
-              radius="xl"
+              size="2xl"
+              pill
             />
-            <Group gap="sm">
-              <SegmentedControl
-                value={scope}
-                data={[
-                  { value: 'all', label: t({ en: 'All', zh: '全部' }) },
-                  { value: 'active', label: t({ en: 'Active', zh: '运行中' }) },
-                ]}
-                onChange={(value) => setScope(value === 'active' ? 'active' : 'all')}
-              />
-            </Group>
+            <SegmentedControl value={scope} onChange={setScope} pill size="2xl"
+              aria-label={t({ en: 'Task filter', zh: '任务筛选' })}>
+              <SegmentedControl.Option value="all">{t({ en: 'All', zh: '全部' })}</SegmentedControl.Option>
+              <SegmentedControl.Option value="active">{t({ en: 'Active', zh: '运行中' })}</SegmentedControl.Option>
+            </SegmentedControl>
           </Group>
         ) : null}
 

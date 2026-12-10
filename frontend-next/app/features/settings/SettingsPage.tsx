@@ -1,6 +1,6 @@
 import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
-import { AvatarProfile, BackSmall, Bell, Chat, ColorTheme, Cube, Search, SettingsCog, ShieldCheck, Storage } from '@openai/apps-sdk-ui/components/Icon';
+import { AvatarProfile, BackSmall, Bell, Chat, ChevronRight, ColorTheme, Cube, Search, SettingsCog, ShieldCheck, Storage } from '@openai/apps-sdk-ui/components/Icon';
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router';
@@ -67,6 +67,8 @@ export default function SettingsPage() {
   const returnTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
   const heading = useRef<HTMLHeadingElement>(null);
   const pane = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLElement>(null);
+  const lastDetail = useRef<SettingsSectionId | null>(null);
   const needle = search.trim().toLowerCase();
   const matches = (entry: Section) =>
     !needle || `${entry.label.en} ${entry.label.zh} ${entry.search}`.toLowerCase().includes(needle);
@@ -74,9 +76,18 @@ export default function SettingsPage() {
   const { View } = detail;
 
   useEffect(() => {
-    pane.current?.scrollTo(0, 0);
-    if (showPane) heading.current?.focus({ preventScroll: true });
-  }, [active, showPane]);
+    if (mobile === undefined) return;
+    if (showPane) {
+      if (section && isSettingsSection(section)) lastDetail.current = section;
+      pane.current?.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    } else if (lastDetail.current) {
+      // Returning to the phone index keeps the search and restores its actual row.
+      const link = rail.current?.querySelector<HTMLAnchorElement>(`[data-section="${lastDetail.current}"]`);
+      (link ?? heading.current)?.focus();
+      lastDetail.current = null;
+    }
+  }, [active, mobile, section, showPane]);
 
   return (
     <div className={styles.page} data-index={index || undefined}>
@@ -89,9 +100,9 @@ export default function SettingsPage() {
           </ButtonLink>
           <span className={styles.topbarLabel}>{title}</span>
         </div>
-        <h1 ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
+        <h1 id="settings-heading" ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
       </header>
-      <nav className={styles.rail} aria-label={title}>
+      <nav ref={rail} className={styles.rail} aria-label={title}>
         <Input className={styles.settingsSearch} type="search" variant="soft" pill size="lg" startAdornment={<Search width={18} height={18} aria-hidden="true" />}
           aria-label={searchLabel} placeholder={searchLabel} value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
@@ -108,8 +119,9 @@ export default function SettingsPage() {
             {visible.map(({ id, label: entryLabel, Icon }) => (
               <NavLink key={id} to={`/settings/${id}`} state={location.state}
                 aria-current={id === active && showPane ? 'page' : undefined} end
-                data-selected={id === active && showPane || undefined} className={styles.tab}>
-                <Icon width={18} height={18} aria-hidden="true" />{t(entryLabel)}
+                data-section={id} data-selected={id === active && showPane || undefined} className={styles.tab}>
+                <Icon width={18} height={18} aria-hidden="true" /><span>{t(entryLabel)}</span>
+                <ChevronRight width={14} height={14} className={styles.categoryChevron} aria-hidden="true" />
               </NavLink>
             ))}
           </section>;
@@ -118,7 +130,7 @@ export default function SettingsPage() {
           {t({ en: 'No matching settings', zh: '没有匹配的设置' })}
         </p>}
       </nav>
-      {showPane && <div className={styles.panel} ref={pane} aria-label={t(detail.label)}>
+      {showPane && <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
         <div className={styles.panelContent}><View key={active} /></div>
       </div>}
     </div>

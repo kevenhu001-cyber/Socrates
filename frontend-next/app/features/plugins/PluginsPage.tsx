@@ -1,3 +1,6 @@
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { ArrowRotateCw, Search as SearchIcon } from '@openai/apps-sdk-ui/components/Icon';
 import { DirectoryEmpty } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -296,12 +299,12 @@ export default function PluginsPage() {
   const heading = (
     <header className={styles.header}>
       <Title order={1} className={styles.title}>{t({ en: 'Plugins', zh: '插件' })}</Title>
-      <ActionIcon className={styles.rowAction} variant="subtle" color="gray" radius="xl"
+      <SdkButton variant="ghost" color="secondary" pill uniform size="2xl"
         aria-label={t({ en: 'Refresh plugins', zh: '刷新插件' })}
         title={t({ en: 'Refresh plugins', zh: '刷新插件' })}
         loading={connectorsQuery.isFetching} onClick={() => void connectorsQuery.refetch()}>
-        <RefreshCw size={18} strokeWidth={1.7} />
-      </ActionIcon>
+        <ArrowRotateCw aria-hidden />
+      </SdkButton>
     </header>
   );
   return (
@@ -377,12 +380,12 @@ export default function PluginsPage() {
           </Alert>
         ) : null}
 
-        <TextInput
-          classNames={{ input: styles.search }}
+        <Input
+          size="2xl"
+          pill
           placeholder={t({ en: 'Search plugins', zh: '搜索插件' })}
           aria-label={t({ en: 'Search plugins', zh: '搜索插件' })}
-          leftSection={<Search size={16} />}
-          radius="xl"
+          startAdornment={<SearchIcon width={16} height={16} aria-hidden />}
           type="search"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}

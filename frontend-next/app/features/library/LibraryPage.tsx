@@ -1,17 +1,19 @@
 import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { ArrowUp, BookOpen, DotsHorizontal, Download, EditPencil, Eye, Search, Trash } from '@openai/apps-sdk-ui/components/Icon';
+import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  ActionIcon,
   Alert,
-  Button,
   Card,
   FileButton,
   Group,
   Image,
   Menu,
   Modal,
-  SegmentedControl,
   SimpleGrid,
   Skeleton,
   Stack,
@@ -23,18 +25,7 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  Download,
-  Eye,
-  LayoutGrid,
-  List,
-  MoreHorizontal,
-  Pencil,
-  Search,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { FilePreviewModal } from './FilePreviewModal';
@@ -108,7 +99,8 @@ function UploadButton({
   return (
     <FileButton multiple onChange={onFiles}>
       {(props) => (
-        <Button {...props} radius="xl" leftSection={<Upload size={16} />} loading={loading}>
+        <Button {...props} color="primary" pill size="lg" loading={loading}>
+          <ArrowUp aria-hidden />
           {label}
         </Button>
       )}
@@ -132,21 +124,23 @@ function EntryMenu({
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <ActionIcon
-          variant="subtle"
-          size={44}
-          radius="xl"
-          color="gray"
+        <Button
+          color="secondary"
+          variant="ghost"
+          uniform
+          pill
+          size="md"
+          className={styles.itemMenu}
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
-          <MoreHorizontal size={18} />
-        </ActionIcon>
+          <DotsHorizontal aria-hidden />
+        </Button>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Eye size={16} />} onClick={onPreview}>
+        <Menu.Item leftSection={<Eye width={16} height={16} aria-hidden />} onClick={onPreview}>
           {t({ en: 'Preview', zh: '预览' })}
         </Menu.Item>
-        <Menu.Item leftSection={<Pencil size={16} />} onClick={onRename}>
+        <Menu.Item leftSection={<EditPencil width={16} height={16} aria-hidden />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
         {entry.source === 'file' ? (
@@ -154,13 +148,13 @@ function EntryMenu({
             component="a"
             href={rawFileUrl(entry.id)}
             download={entry.name}
-            leftSection={<Download size={16} />}
+            leftSection={<Download width={16} height={16} aria-hidden />}
           >
             {t({ en: 'Download original', zh: '下载原文件' })}
           </Menu.Item>
         ) : null}
         <Menu.Divider />
-        <Menu.Item leftSection={<Trash2 size={16} />} color="red" onClick={onDelete}>
+        <Menu.Item leftSection={<Trash width={16} height={16} aria-hidden />} color="red" onClick={onDelete}>
           {t({ en: 'Delete', zh: '删除' })}
         </Menu.Item>
       </Menu.Dropdown>
@@ -295,48 +289,31 @@ export default function LibraryPage() {
 
         {showFilters && (
           <>
-            <Group className={directory.toolbar}>
-              <TextInput
-                className={directory.search}
+            <div className={styles.toolbar}>
+              <Input
+                className={styles.search}
                 type="search"
-                radius="xl"
+                size="2xl"
+                pill
+                variant="outline"
                 placeholder={t({ en: 'Search library', zh: '搜索资料库' })}
                 aria-label={t({ en: 'Search library', zh: '搜索资料库' })}
-                leftSection={<Search size={16} />}
+                startAdornment={<Search width={16} height={16} aria-hidden />}
                 value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
-              <SegmentedControl
-                value={view}
-                onChange={(value) => setView(value === 'grid' ? 'grid' : 'list')}
-                data={[
-                  {
-                    value: 'list',
-                    label: (
-                      <Group gap={6} wrap="nowrap">
-                        <List size={15} />
-                        <span>{t({ en: 'List', zh: '列表' })}</span>
-                      </Group>
-                    ),
-                  },
-                  {
-                    value: 'grid',
-                    label: (
-                      <Group gap={6} wrap="nowrap">
-                        <LayoutGrid size={15} />
-                        <span>{t({ en: 'Grid', zh: '网格' })}</span>
-                      </Group>
-                    ),
-                  },
-                ]}
-              />
-            </Group>
+              <SegmentedControl pill size="2xl" value={view} onChange={setView}
+                aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
+                <SegmentedControl.Option value="list">{t({ en: 'List', zh: '列表' })}</SegmentedControl.Option>
+                <SegmentedControl.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</SegmentedControl.Option>
+              </SegmentedControl>
+            </div>
             <Tabs value={tab} onChange={(value) => setTab(isLibraryTab(value) ? value : 'all')}>
               <Tabs.List className={directory.filterTabs}>
                 <Tabs.Tab
                   value="all"
                   rightSection={
-                    <span className={directory.filterCount}>{counts.all}</span>
+                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.all}</span>
                   }
                 >
                   {t({ en: 'All', zh: '全部' })}
@@ -344,7 +321,7 @@ export default function LibraryPage() {
                 <Tabs.Tab
                   value="files"
                   rightSection={
-                    <span className={directory.filterCount}>{counts.files}</span>
+                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.files}</span>
                   }
                 >
                   {t({ en: 'Files', zh: '文件' })}
@@ -352,7 +329,7 @@ export default function LibraryPage() {
                 <Tabs.Tab
                   value="artifacts"
                   rightSection={
-                    <span className={directory.filterCount}>{counts.artifacts}</span>
+                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.artifacts}</span>
                   }
                 >
                   {t({ en: 'Artifacts', zh: '产物' })}
@@ -360,7 +337,7 @@ export default function LibraryPage() {
                 <Tabs.Tab
                   value="images"
                   rightSection={
-                    <span className={directory.filterCount}>{counts.images}</span>
+                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.images}</span>
                   }
                 >
                   {t({ en: 'Images', zh: '图片' })}
@@ -404,14 +381,14 @@ export default function LibraryPage() {
           >
             <Stack gap="xs" align="flex-start">
               <Text size="sm">{readableError(libraryQuery.error, t)}</Text>
-              <Button size="xs" variant="light" onClick={() => void libraryQuery.refetch()}>
+              <Button size="sm" color="secondary" variant="soft" pill onClick={() => void libraryQuery.refetch()}>
                 {t({ en: 'Retry', zh: '重试' })}
               </Button>
             </Stack>
           </Alert>
         ) : entries.length === 0 ? (
           <DirectoryEmpty
-            icon={<Upload size={24} />}
+            icon={<BookOpen width={24} height={24} aria-hidden />}
             title={t({ en: 'Your library is empty', zh: '资料库还是空的' })}
             description={t({
               en: 'Upload a document, image, or dataset. Files and generated artifacts will appear here.',
@@ -420,7 +397,7 @@ export default function LibraryPage() {
           />
         ) : visibleEntries.length === 0 ? (
           <DirectoryEmpty
-            icon={<Search size={24} />}
+            icon={<Search width={24} height={24} aria-hidden />}
             title={t({ en: 'No matching items', zh: '没有匹配的内容' })}
             description={t({
               en: 'Try a different search or switch back to all items.',
@@ -428,7 +405,7 @@ export default function LibraryPage() {
             })}
             action={
               <Button
-                variant="default"
+                color="secondary" variant="outline" pill
                 onClick={() => {
                   setQuery('');
                   setTab('all');
@@ -452,21 +429,21 @@ export default function LibraryPage() {
               {visibleEntries.map((entry) => (
                 <Table.Tr key={entry.key}>
                   <Table.Td>
-                    <Group gap="sm" wrap="nowrap">
+                    <UnstyledButton className={styles.previewRow} onClick={() => setPreviewTarget(entry)}>
                       <EntryIcon entry={entry} />
-                      <UnstyledButton className={directory.interactive} onClick={() => setPreviewTarget(entry)}>
-                        <Text fw={500} lineClamp={1}>
+                      <span className={styles.itemLabel}>
+                        <Text component="span" fw={500} lineClamp={1}>
                           {entry.name}
                         </Text>
-                        <Text size="xs" c="dimmed" lineClamp={1}>
+                        <Text component="span" size="xs" c="dimmed" lineClamp={1}>
                           {entryTypeLabel(entry, t)}
                           <span className={directory.mobileMeta}>
                             {' · '}{formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
                             {entry.source === 'file' ? ` · ${formatBytes(entry.size)}` : entry.version ? ` · v${entry.version}` : ''}
                           </span>
                         </Text>
-                      </UnstyledButton>
-                    </Group>
+                      </span>
+                    </UnstyledButton>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
@@ -555,7 +532,7 @@ export default function LibraryPage() {
         )}
         {libraryQuery.hasNextPage && (
           <Group justify="center" mt="md">
-            <Button variant="light" loading={libraryQuery.isFetchingNextPage}
+            <Button color="secondary" variant="soft" pill loading={libraryQuery.isFetchingNextPage}
               onClick={() => void libraryQuery.fetchNextPage()}>
               {t({ en: 'Load more', zh: '加载更多' })}
             </Button>
@@ -592,11 +569,13 @@ export default function LibraryPage() {
               onChange={(event) => setRenameValue(event.currentTarget.value)}
             />
             <Group justify="flex-end" gap="sm">
-              <Button variant="default" type="button" onClick={closeRename}>
+              <Button color="secondary" variant="outline" pill type="button" onClick={closeRename}>
                 {t({ en: 'Cancel', zh: '取消' })}
               </Button>
               <Button
                 type="submit"
+                color="primary"
+                pill
                 loading={renameMutation.isPending}
                 disabled={!renameValue.trim()}
               >
@@ -632,7 +611,7 @@ export default function LibraryPage() {
           ) : null}
           <Group justify="flex-end" gap="sm">
             <Button
-              variant="default"
+              color="secondary" variant="outline" pill
               onClick={() => {
                 deleteMutation.reset();
                 setDeleteTarget(null);
@@ -641,7 +620,8 @@ export default function LibraryPage() {
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button
-              color="red"
+              color="danger"
+              pill
               loading={deleteMutation.isPending}
               onClick={() => {
                 if (deleteTarget) deleteMutation.mutate(deleteTarget);

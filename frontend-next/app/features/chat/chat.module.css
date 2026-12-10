@@ -713,11 +713,9 @@
 }
 .sourceCopy { display: grid; gap: .0625rem; min-width: 0; }
 .sourceTitle { font-size: .875rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.sourceHost, .sourceQuery, .sourceCount { color: var(--sc-dimmed); }
+.sourceHost, .sourceQuery { color: var(--sc-dimmed); }
 .sourceHost { font-size: .75rem; line-height: 1.35; overflow-wrap: anywhere; }
 .sourceQuery { margin: 0; font-size: .8125rem; }
-.turnSources { margin-block-start: .375rem; }
-.sourceCount { font-variant-numeric: tabular-nums; }
 .earlierButton { align-self: center; margin-inline: auto; }
 @media (hover: hover) {
   .sourceLink:hover { background: var(--sc-soft); }
@@ -781,7 +779,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  padding-block: 16px 8px;
+  padding-block: 6px 2px;
   color: var(--sc-dimmed);
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
@@ -792,11 +790,10 @@
 
 @media (hover: hover) and (pointer: fine) {
   .message .bottom { opacity: 0; }
-  .message:hover .bottom, .message:focus-within .bottom, .message:has([aria-expanded=true]) .bottom,
+  .message:hover .bottom, .message:focus-within .bottom, .message .bottom[data-speaking],
   .transcript > .message:last-child .bottom,
   .virtualRow[data-last] .message .bottom { opacity: 1; }
 }
-.message[data-running] .bottom { opacity: 0; pointer-events: none; }
 
 .footer {
   position: sticky;
@@ -844,7 +841,7 @@
   .transcript { gap: .875rem; }
   .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
-  .activityToggle, .turnSources { min-height: var(--sc-control-touch); }
+  .activityToggle { min-height: var(--sc-control-touch); }
   .composer {
     grid-template-areas:
       "files files files"

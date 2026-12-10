@@ -2,7 +2,7 @@ import {
   ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useOs, useReducedMotion } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
@@ -125,7 +125,7 @@ export default function Workspace() {
         <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>
       ))}
 
-      <AppShell.Main className={styles.main} id="workspace-main" tabIndex={-1}>
+      <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
         {!mobile && homePage && account.data
           ? <div className={styles.modeDock}><ModeSwitch className={styles.modeSwitch} /></div> : null}
         {account.isPending ? (
@@ -163,6 +163,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
   const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
+  const os = useOs();
   useHotkeys([['mod+K', openSearch]]);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
@@ -203,8 +204,9 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
           </Link>)}
         {rowTip(search,
           <button type="button" className={styles.navLink} onClick={openSearch} aria-label={search}
-            data-autofocus={mobile || undefined}>
-            <SearchIcon size={20} /><span>{search}</span><kbd className={styles.shortcut}>Ctrl K</kbd>
+            aria-keyshortcuts="Control+K Meta+K" data-autofocus={mobile || undefined}>
+            <SearchIcon size={20} /><span>{search}</span>
+            <kbd aria-hidden className={styles.shortcut}>{os === 'macos' || os === 'ios' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>)}
         {navigation.map(({ path, title, Icon }) => rowTip(t(title),
           <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
@@ -235,18 +237,14 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
           <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
             <LogIn size={18} strokeWidth={1.7} /><span>{signInLabel}</span>
           </Link>)}
-        <AccountMenu account={account} close={onNavigate} />
-        {!collapsed && <>
+        <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
+        {!mobile && !collapsed && (
           <ActionIcon variant="subtle" color="gray" className={styles.footerAction}
             aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
             onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
             {dark ? <Moon size={16} /> : <Sun size={16} />}
           </ActionIcon>
-          <ActionIcon component={Link} to="/settings/display" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
-            className={styles.footerAction} aria-label={t({ en: 'Display settings', zh: '显示设置' })}>
-            <SlidersHorizontal size={16} />
-          </ActionIcon>
-        </>}
+        )}
         <Tooltip label={settings} position="top" withArrow={false}
           events={{ hover: true, focus: true, touch: false }}>
           <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
@@ -325,12 +323,16 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
       aria-label={t({ en: 'Search', zh: '搜索' })}
       classNames={{ content: styles.paletteSheet, body: styles.paletteBody }}>
-      <TextInput value={query} onChange={(event) => setQuery(event.currentTarget.value)}
-        classNames={{ input: styles.paletteInput }} size="md" variant="unstyled"
-        placeholder={t({ en: 'Search sections and conversations', zh: '搜索分区和对话' })}
-        leftSection={<SearchIcon size={18} />} data-autofocus
-        aria-label={t({ en: 'Search', zh: '搜索' })} />
-      <Stack gap={2}>
+      <div className={styles.paletteHeader}>
+        <TextInput value={query} onChange={(event) => setQuery(event.currentTarget.value)}
+          className={styles.paletteField} classNames={{ input: styles.paletteInput }} size="md" variant="unstyled"
+          placeholder={t({ en: 'Search sections and conversations', zh: '搜索分区和对话' })}
+          leftSection={<SearchIcon size={18} />} data-autofocus
+          aria-label={t({ en: 'Search', zh: '搜索' })} />
+        <SdkButton uniform size="lg" color="secondary" variant="ghost" aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
+          className={styles.paletteClose} onClick={onClose}><X /></SdkButton>
+      </div>
+      <Stack gap={2} className={styles.paletteResults}>
         {matchingSections.map(({ path, title, Icon }) => (
           <button type="button" key={path} className={styles.paletteResult} onClick={() => go(path)}>
             <Icon size={16} />{t(title)}
@@ -340,7 +342,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
           <button type="button" key={row.id} className={styles.paletteResult}
             onClick={() => go(sessionHref(row))}>
             <MessageSquare size={16} strokeWidth={1.7} />
-            {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
+            <span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span>
           </button>
         ))}
         {hits.length > 0 && <>
@@ -624,7 +626,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
       if (window.location.pathname === href) void navigate('/', { replace: true });
     },
   });
-  return <div className={styles.recentRow} data-pinned={row.pinned || undefined}>
+  return <div className={styles.recentRow} data-menu-open={menuOpened || undefined}>
     <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
       {row.pinned && <PinIcon width={12} height={12} aria-hidden className={styles.pinMark} />}
       <span className={styles.recentTitle}>{baseTitle}</span>
@@ -726,8 +728,8 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   </div>;
 }
 
-function AccountMenu({ account, close }: {
-  account: Account | null | undefined; close: () => void;
+function AccountMenu({ account, close, settingsLinkState }: {
+  account: Account | null | undefined; close: () => void; settingsLinkState: { settingsFrom: string };
 }) {
   const t = useLanguage();
   const client = useQueryClient();
@@ -765,10 +767,13 @@ function AccountMenu({ account, close }: {
       </Menu.Target>
       <Menu.Dropdown>
         {account && <Menu.Label>{account.email}</Menu.Label>}
-        <Menu.Item component={Link} to="/settings" onClick={close} leftSection={<GearIcon size={16} />}>
+        <Menu.Item component={Link} to="/settings" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
           {t({ en: 'Settings', zh: '设置' })}
         </Menu.Item>
-        {account && <Menu.Item component={Link} to="/settings/account" onClick={close} leftSection={<CircleUserRound size={16} />}>
+        <Menu.Item component={Link} to="/settings/display" state={settingsLinkState} onClick={close} leftSection={<SlidersHorizontal size={16} />}>
+          {t({ en: 'Display settings', zh: '显示设置' })}
+        </Menu.Item>
+        {account && <Menu.Item component={Link} to="/settings/account" state={settingsLinkState} onClick={close} leftSection={<CircleUserRound size={16} />}>
           {t({ en: 'Account settings', zh: '账户设置' })}
         </Menu.Item>}
         <Menu.Item component={Link} to="/admin" onClick={close} leftSection={<ShieldCheck size={16} />}>

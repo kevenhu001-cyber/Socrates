@@ -5,8 +5,9 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Anchor, Drawer, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   ChevronLeft, DotsHorizontalMoreMenu, SoundOffSpeaker, SoundOnReadOutLoudSpeaker, ThumbDown, ThumbUp,
 } from '@openai/apps-sdk-ui/components/Icon';
@@ -20,7 +21,7 @@ import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
-import { copyText, useCopyFeedback } from '../../lib/clipboard';
+import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
@@ -358,7 +359,7 @@ type MessageRating = 'up' | 'down' | 'none';
 // not fire onend for a cancelled utterance, and an old row must not stop the new one.
 let activeReading: { utterance: SpeechSynthesisUtterance; settle: () => void } | null = null;
 
-function ReadAloudButton({ text }: { text: string }) {
+function useReadAloud(text: string) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const [playing, setPlaying] = useState(false);
@@ -370,7 +371,6 @@ function ReadAloudButton({ text }: { text: string }) {
       window.speechSynthesis.cancel();
     }
   }, []);
-  if (!supported || !text.trim()) return null;
   const toggle = () => {
     if (activeReading) {
       const stopOnly = activeReading.utterance === ownUtterance.current;
@@ -394,15 +394,10 @@ function ReadAloudButton({ text }: { text: string }) {
     window.speechSynthesis.speak(utterance);
   };
   const label = playing ? t({ en: 'Stop reading', zh: '停止朗读' }) : t({ en: 'Read aloud', zh: '朗读' });
-  return <Button {...turnAction}
-    selected={playing} aria-pressed={playing} aria-label={label} title={label}
-    onClick={toggle}>
-    {playing ? <SoundOffSpeaker aria-hidden /> : <SoundOnReadOutLoudSpeaker aria-hidden />}
-  </Button>;
+  return { available: supported && Boolean(text.trim()), playing, toggle, label };
 }
 
-function FeedbackButtons({ messageId }: { messageId: string }) {
-  const t = useLanguage();
+function useMessageRating(messageId: string) {
   const sessionId = useContext(SessionIdContext);
   const [accepted, setAccepted] = useState<MessageRating>('none');
   const acceptedRef = useRef(accepted);
@@ -425,28 +420,84 @@ function FeedbackButtons({ messageId }: { messageId: string }) {
       }
     });
   };
-  return <>
-    <Button {...turnAction}
-      selected={accepted === 'up'}
-      aria-pressed={accepted === 'up'} aria-label={t({ en: 'Good response', zh: '回答有用' })}
-      onClick={() => vote('up')}><ThumbUp aria-hidden /></Button>
-    <Button {...turnAction}
-      selected={accepted === 'down'}
-      aria-pressed={accepted === 'down'} aria-label={t({ en: 'Poor response', zh: '回答欠佳' })}
-      onClick={() => vote('down')}><ThumbDown aria-hidden /></Button>
-  </>;
+  return { accepted, vote };
 }
 
-function CopyMessageButton({ text }: { text: string }) {
+/* Touch history has no hover. Keep a discoverable More target instead of a
+   permanent toolbar under every bubble; its actions use the same handlers. */
+const TouchActions = createContext(false);
+
+function MessageActions({ text, variant, switchVariant }: {
+  text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
+}) {
   const t = useLanguage();
-  const { status, copy } = useCopyFeedback();
-  const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
-    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
-      : t({ en: 'Copy message', zh: '复制消息' });
-  return <Button {...turnAction}
-    aria-label={label} title={label} onClick={() => void copy(text)}>
-    {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-  </Button>;
+  const touch = useContext(TouchActions);
+  const id = useAuiState((s) => s.message.id);
+  const assistant = useAuiState((s) => s.message.role === 'assistant');
+  const latest = useAuiState((s) => {
+    const rows = s.thread.messages;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].role === s.message.role) return rows[i].id === s.message.id;
+    }
+    return false;
+  });
+  const running = useAuiState((s) => s.message.status?.type === 'running');
+  const createdAtMs = useAuiState((s) => s.message.createdAt?.getTime() ?? null);
+  const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
+  const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
+  const speech = useReadAloud(text);
+  const rating = useMessageRating(id);
+  const { copy, status } = useCopyFeedback();
+  const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
+    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
+  const copyGlyph = status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />;
+  const speechGlyph = speech.playing ? <SoundOffSpeaker aria-hidden /> : <SoundOnReadOutLoudSpeaker aria-hidden />;
+  const reading = assistant && speech.available;
+  const history = touch && !latest;
+  const showSpeech = reading && (!touch || speech.playing);
+  const edit = t({ en: 'Edit message', zh: '编辑消息' });
+  const retry = t({ en: 'Regenerate', zh: '重新生成' });
+  const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
+  const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
+  const previous = t({ en: 'Previous version', zh: '上一个版本' });
+  const next = t({ en: 'Next version', zh: '下一个版本' });
+  if (running) return null;
+  return <ActionBarPrimitive.Root className={styles.bottom} data-speaking={speech.playing || undefined}>
+    {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
+    {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
+      onClick={speech.toggle}>{speechGlyph}</Button>}
+    {!touch && (assistant ? <>
+      <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => rating.vote('up')}><ThumbUp aria-hidden /></Button>
+      <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => rating.vote('down')}><ThumbDown aria-hidden /></Button>
+      <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>
+    </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
+    {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
+      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeft aria-hidden /></Button>}
+      <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
+      {!touch && <Button {...turnAction} aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}><ChevronRightIcon size={16} aria-hidden /></Button>}
+    </Group>}
+    {touch && <Menu position="bottom-end" shadow="md" withinPortal>
+      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><DotsHorizontalMoreMenu aria-hidden /></Button></Menu.Target>
+      <Menu.Dropdown>
+        {timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
+        {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
+        {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
+        {assistant ? <>
+          <Menu.Item leftSection={<ThumbUp width={16} height={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
+          <Menu.Item leftSection={<ThumbDown width={16} height={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
+          <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>
+        </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {assistant && variant && <>
+          <Menu.Divider />
+          <Menu.Item leftSection={<ChevronLeft width={16} height={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
+          <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
+        </>}
+      </Menu.Dropdown>
+    </Menu>}
+    {!touch && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
+  </ActionBarPrimitive.Root>;
 }
 
 function EditMessage() {
@@ -527,23 +578,9 @@ function LinkPreviews({ text }: { text: string }) {
 
 function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
-  const locale = t({ en: 'en', zh: 'zh' });
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => state.message.content.length === 0);
-  /* Selectors must return stable references or primitives: a fresh array
-     or Date per call loops useAuiState forever. Select the stable content
-     array and the timestamp number, derive everything else with useMemo. */
-  const content = useAuiState((state) => state.message.content);
-  const createdAtMs = useAuiState((state) => state.message.createdAt?.getTime() ?? null);
-  const [sourcesOpen, setSourcesOpen] = useState(false);
-  /* Keep the optional turn-level reader and the inline tool details on the same page list. */
-  const sources = useMemo(() => uniquePages(content.flatMap((part) =>
-    part.type === 'tool-call' && isSearchTool(part.toolName)
-      ? searchSources(part.result)
-      : [])), [content]);
-  const createdAt = createdAtMs ? new Date(createdAtMs) : undefined;
-  const timeLabel = formatMessageTime(createdAt, locale);
   const id = useAuiState((state) => state.message.id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
@@ -570,78 +607,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <span /><span /><span />
         </div>}
       </div>
-      {sources.length > 0 && <>
-        <Button color="secondary" variant="ghost" size="sm" pill className={styles.turnSources}
-          aria-label={t({ en: `Sources (${sources.length})`, zh: `来源（${sources.length}）` })}
-          aria-haspopup="dialog" aria-expanded={sourcesOpen} onClick={() => setSourcesOpen(true)}>
-          <span className={styles.sourceStack} aria-hidden>
-            {uniqueHosts(sources).slice(0, 3).map((source) => <SiteMark key={source.url} source={source} />)}
-          </span>
-          <span>{t({ en: 'Sources', zh: '来源' })}</span>
-          <span className={styles.sourceCount}>{sources.length}</span>
-        </Button>
-        <Drawer opened={sourcesOpen} onClose={() => setSourcesOpen(false)} position="right" size="md"
-          title={t({ en: 'Sources', zh: '来源' })}
-          closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}>
-          <SourceList sources={sources} />
-        </Drawer>
-      </>}
-      {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} inert={running} aria-hidden={running || undefined}>
-        <CopyMessageButton text={text} />
-        {role === 'assistant' ? <>
-          <ReadAloudButton text={text} />
-          <FeedbackButtons messageId={id} />
-          <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>
-        </> : (
-          <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>
-        )}
-        {variant && role === 'assistant' && (
-          <Group gap={2} align="center" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-            <Button {...turnAction}
-              aria-label={t({ en: 'Previous version', zh: '上一个版本' })}
-              onClick={() => onSwitchVariant(variant.parentKey, -1)}>
-              <ChevronLeft aria-hidden />
-            </Button>
-            <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
-            <Button {...turnAction}
-              aria-label={t({ en: 'Next version', zh: '下一个版本' })}
-              onClick={() => onSwitchVariant(variant.parentKey, 1)}>
-              <ChevronRightIcon size={16} aria-hidden />
-            </Button>
-          </Group>
-        )}
-        <Menu position="bottom-end" shadow="md" withinPortal>
-          <Menu.Target>
-            <Button {...turnAction}
-              aria-label={t({ en: 'More actions', zh: '更多操作' })} aria-haspopup="menu">
-              <DotsHorizontalMoreMenu aria-hidden />
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item onClick={() => { void copyText(text); }}>
-              {t({ en: 'Copy message', zh: '复制消息' })}
-            </Menu.Item>
-            {sources.length > 0 && (
-              <Menu.Item onClick={() => setSourcesOpen(true)}>
-                {t({ en: `View sources (${sources.length})`, zh: `查看来源（${sources.length}）` })}
-              </Menu.Item>
-            )}
-            {variant && (<>
-              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, -1)}>
-                {t({ en: 'Previous version', zh: '上一个版本' })}
-              </Menu.Item>
-              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, 1)}>
-                {t({ en: 'Next version', zh: '下一个版本' })}
-              </Menu.Item>
-            </>)}
-          </Menu.Dropdown>
-        </Menu>
-        {timeLabel && role === 'user' && (
-          <Text component="time" size="xs" c="dimmed" dateTime={createdAt?.toISOString()}>
-            {timeLabel}
-          </Text>
-        )}
-      </ActionBarPrimitive.Root>}
+      {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}
     </MessagePrimitive.Root>
   );
 }
@@ -691,6 +657,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   onSwitchVariant?: (parentKey: string, direction: 1 | -1) => void;
 }) {
   const t = useLanguage();
+  const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
@@ -701,6 +668,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
+    <TouchActions.Provider value={Boolean(touch)}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <div className={styles.transcript} ref={rootRef} data-finding={finding || undefined}>
     {findOpen && onFindClose && <FindInConversation
@@ -725,6 +693,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     )}
     </div>
     </SurfaceIndexContext.Provider>
+    </TouchActions.Provider>
     </VariantContext.Provider>
   </SessionIdContext.Provider>;
 }

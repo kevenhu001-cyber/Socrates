@@ -16,16 +16,6 @@
   line-height: 1.25;
 }
 
-.search {
-  min-height: var(--sc-control-touch);
-  padding-inline-start: 2.5rem;
-  border-color: var(--sc-line);
-  background: var(--sc-canvas);
-  font-size: 1rem;
-}
-
-.search:focus { border-color: var(--sc-line-strong); }
-.search:focus-visible { outline-offset: 2px; }
 .tabs { gap: .375rem; }
 
 .tab {

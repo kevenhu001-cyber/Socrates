@@ -1,3 +1,6 @@
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { ComposeEditSquare, Plus, Search } from '@openai/apps-sdk-ui/components/Icon';
 import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useMemo, useState } from 'react';
@@ -15,7 +18,6 @@ import {
   Skeleton,
   Stack,
   Text,
-  TextInput,
   ThemeIcon,
   Title,
 } from '@mantine/core';
@@ -29,8 +31,6 @@ import {
   MessageSquare,
   MoreHorizontal,
   Pencil,
-  Plus,
-  Search,
   Trash2,
 } from 'lucide-react';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
@@ -217,10 +217,11 @@ function ProjectDetail({
 
       <DirectoryHeader title={project.name} action={
         <Group gap="xs">
-          <Button radius="xl" leftSection={<MessageSquare size={16} />} loading={createChat.isPending}
+          <SdkButton color="primary" pill size="lg" loading={createChat.isPending}
             onClick={() => createChat.mutate(project.id)}>
+            <ComposeEditSquare aria-hidden />
             {t({ en: 'New chat', zh: '新对话' })}
-          </Button>
+          </SdkButton>
           <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
         </Group>
       } />
@@ -426,16 +427,18 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           <>
             <DirectoryHeader
               title={t({ en: 'Projects', zh: '项目' })}
-              action={<Button radius="xl" leftSection={<Plus size={16} />} onClick={openCreate}>
+              action={<SdkButton color="primary" pill size="lg" onClick={openCreate}>
+                <Plus aria-hidden />
                 {t({ en: 'Create project', zh: '创建项目' })}
-              </Button>}
+              </SdkButton>}
             />
-            {(projects.length > 0 || query) && <TextInput
+            {(projects.length > 0 || query) && <Input
               type="search"
-              radius="xl"
+              size="2xl"
+              pill
               placeholder={t({ en: 'Search projects', zh: '搜索项目' })}
               aria-label={t({ en: 'Search projects', zh: '搜索项目' })}
-              leftSection={<Search size={16} />}
+              startAdornment={<Search width={16} height={16} aria-hidden />}
               value={query}
               onChange={(event) => setQuery(event.currentTarget.value)}
             />}
@@ -461,7 +464,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               </Alert>
             ) : projects.length === 0 ? (
               <DirectoryEmpty
-                icon={<Plus size={24} />}
+                icon={<Plus width={24} height={24} aria-hidden />}
                 title={t({ en: 'No projects yet', zh: '还没有项目' })}
                 description={t({
                   en: 'Create a project to group related chats and keep instructions in one place.',
@@ -470,7 +473,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               />
             ) : visibleProjects.length === 0 ? (
               <DirectoryEmpty
-                icon={<Search size={24} />}
+                icon={<Search width={24} height={24} aria-hidden />}
                 title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
                 description={t({
                   en: 'Try a different search.',

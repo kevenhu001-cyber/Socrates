@@ -215,14 +215,6 @@
 }
 .nav[data-collapsed] .shortcut { display: none; }
 
-.newChat:hover {
-  background: var(--sc-nav-hover, rgb(0 0 0 / 5%));
-}
-
-.navLink:is([aria-current='page'], [data-active]) {
-  background: var(--sc-sidebar-hover, rgb(0 0 0 / 5%));
-}
-
 .navScroll {
   flex: 1;
   min-height: 0;
@@ -275,9 +267,6 @@
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
-.recentRow:hover { background: var(--sc-nav-hover, rgb(0 0 0 / 5%)); }
-.recentRow:has([aria-current='page']) { background: var(--sc-sidebar-fill, rgb(0 0 0 / 10%)); }
-
 .recentLink {
   display: inline-flex;
   align-items: center;
@@ -295,7 +284,7 @@
 .recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .recentAction {
-  --ai-color: var(--sc-dimmed);
+  --color-text-secondary-ghost: var(--sc-sidebar-muted);
   flex: none;
   width: 28px;
   height: 28px;
@@ -397,6 +386,7 @@
 .nav[data-collapsed] .newChat > span { display: none; }
 .nav[data-collapsed] .navScroll { display: none; }
 .nav[data-collapsed] .navFooter {
+  margin-block-start: auto;
   flex-direction: column;
   height: auto;
   gap: 6px;
@@ -410,8 +400,7 @@
   gap: 0;
   justify-content: center;
 }
-.nav[data-collapsed] .accountTrigger > strong,
-.nav[data-collapsed] .accountTrigger > span,
+.nav[data-collapsed] .accountIdentity,
 .nav[data-collapsed] .accountChevron { display: none; }
 .nav[data-collapsed] .footerAction { margin-inline-start: 0; width: 40px; height: 40px; }
 
@@ -432,10 +421,7 @@
   cursor: pointer;
 }
 
-.paletteResult:hover,
-.paletteResult:focus-visible {
-  background: var(--sc-nav-hover, rgb(0 0 0 / 6%));
-}
+.paletteResult > svg { flex: none; }
 
 .paletteEmpty {
   margin: 0;
@@ -478,12 +464,25 @@
 /* The search palette is a plain sheet near the top with a borderless field,
    so the modal drops its header and the input loses its chrome. */
 .paletteSheet {
-  margin-block-start: 12vh;
+  margin-block-start: clamp(0rem, 7dvh, 4rem);
   overflow: hidden;
 }
 
 .paletteBody {
   padding: 6px 8px 10px;
+}
+
+.paletteHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.paletteField { flex: 1; min-width: 0; }
+.paletteResults {
+  max-height: min(50dvh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .paletteInput {
@@ -493,9 +492,10 @@
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
+  .newChat:hover,
   .recentRow:hover,
   .accountTrigger:hover,
-  .accountTrigger[aria-expanded='true'] { background: var(--sc-sidebar-hover, rgb(0 0 0 / 5%)); }
+  .paletteResult:hover { background: var(--sc-nav-hover); }
 
   .recentAction { opacity: 0; }
   .recentRow:hover .recentAction,
@@ -503,8 +503,27 @@
   .recentAction[aria-expanded='true'] { opacity: 1; }
 }
 
+/* A portalled menu moves focus off its row; keep its origin visible. */
+.navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
+.recentRow:has([aria-current='page']),
+.recentRow[data-menu-open],
+.accountTrigger[aria-expanded='true'] {
+  background: var(--sc-nav-active);
+  color: var(--sc-nav-active-text);
+}
+
+:is(.navLink, .newChat, .recentLink, .accountTrigger, .paletteResult):focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  :is(.navLink, .newChat, .accountTrigger, .paletteResult):active,
+  .recentRow:has(.recentLink:active) { background: var(--sc-nav-active); }
+}
+
 @media (max-width: 47.999em) {
-  .main {
+  .main[data-shell-header] {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
   }
 
@@ -522,22 +541,24 @@
   .navLink,
   .newChat { height: 44px; font-size: 0.9375rem; }
   .recentLink { font-size: 0.9375rem; line-height: 44px; }
-  .navFooter { height: 56px; }
-  .accountTrigger { height: 40px; font-size: 0.9375rem; }
+  .navFooter {
+    min-height: calc(56px + env(safe-area-inset-bottom));
+    padding-block-end: calc(6px + env(safe-area-inset-bottom));
+  }
+  .accountTrigger { min-height: 44px; font-size: 0.9375rem; }
   .recentAction,
   .recents .chromeButton { min-width: 44px; min-height: 44px; }
-  .footerAction { width: 36px; height: 36px; }
+  .footerAction,
+  .paletteClose { min-width: 44px; min-height: 44px; }
+  .paletteSheet { margin-block-start: 0; }
+  .paletteResult { min-height: 44px; }
+  .nav .shortcut { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
+  .rail, .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
     transition: none;
   }
-}
-
-@media (max-width: 47.999em) {
-  .header .chromeButton { width: var(--sc-control-touch); height: var(--sc-control-touch); }
-  .nav .shortcut { display: none; }
 }
 
 .srOnly {

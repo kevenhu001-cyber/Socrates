@@ -18,7 +18,7 @@ export function SettingsSection({
     <section className={styles.section}>
       <header className={styles.sectionHeader}>
         <div className={styles.sectionIntro}>
-          <h3>{title}</h3>
+          <h2>{title}</h2>
           {description && <p>{description}</p>}
         </div>
         {action}

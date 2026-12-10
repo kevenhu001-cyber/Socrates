@@ -102,7 +102,8 @@ const componentsByLanguage = {
 
 export default function Markdown({ preprocess }: { preprocess?: (text: string) => string }) {
   const showMath = useDisplayPrefs((state) => state.showMath);
-  const streaming = useAuiState((state) => state.message.role === 'assistant' && state.message.status?.type === 'running');
+  const streaming = useAuiState((state) => state.message.role === 'assistant' && state.part.status.type === 'running'
+    && state.part.type === 'text' && /\S/.test(state.part.text));
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
