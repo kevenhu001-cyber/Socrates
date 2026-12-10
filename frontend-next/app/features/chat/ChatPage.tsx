@@ -3,7 +3,7 @@ import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
-import { Camera, Ellipsis, Image } from 'lucide-react';
+import { Camera, Ellipsis, Image, Telescope } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -12,6 +12,8 @@ import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, 
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { motion } from '../../lib/theme';
+import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import type { SessionDetail, StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
@@ -21,7 +23,7 @@ import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
 import { learningModes, useConversation } from './useConversation';
 import {
-  BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PlusIcon, ProjectsIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
+  CheckIcon, ChevronDownIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PlusIcon, ProjectsIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -63,12 +65,14 @@ export default function ChatPage() {
 
 function HomeTitle({ name }: { name?: string }) {
   const t = useLanguage();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const greeting = mobile
+    ? t({ en: 'What’s on your mind?', zh: '今天想聊什么？' })
+    : name
+      ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
+      : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return <div className={styles.homeGreeting}>
-    <Title order={1} className={styles.homeTitle}>
-      {name
-        ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
-        : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })}
-    </Title>
+    <Title order={1} className={styles.homeTitle}>{greeting}</Title>
   </div>;
 }
 
@@ -79,9 +83,9 @@ function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
   setFindButton: (node: HTMLButtonElement | null) => void;
 }) {
   const t = useLanguage();
-  const mobileThreadHeader = useOutletContext<{ mobileThreadHeader: HTMLElement | null } | undefined>()?.mobileThreadHeader;
+  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const compact = mobile && mobileThreadHeader;
+  const compact = mobile && mobileHeaderSlot;
   const Header = compact ? 'div' : 'header';
   const content = <Header className={compact ? styles.mobileThreadHeader : styles.threadHeader}>
     <div className={styles.threadHeading}>
@@ -562,6 +566,8 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const aui = useAui();
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const [mobileMenuOffset, setMobileMenuOffset] = useState(8);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [attachmentError, setAttachmentError] = useState(false);
@@ -578,10 +584,32 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
     {attachmentError && <span role="alert" className={styles.attachmentError}>
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
-    <Menu position="top-start" offset={8} middlewares={{ shift: { padding: 16 } }}
-      width={mobile ? 'calc(100vw - 2rem)' : 400}
+    <Menu position="top-start"
+      offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -8 } : 8}
+      transitionProps={mobile ? {
+        transition: 'fade', duration: motion.overlay,
+        timingFunction: 'var(--sc-ease-out)',
+      } : undefined}
+      onOpen={() => {
+        const trigger = toolsTrigger.current;
+        const composer = trigger?.closest('[data-composer-root]');
+        if (mobile && trigger && composer) {
+          setMobileMenuOffset(trigger.getBoundingClientRect().top - composer.getBoundingClientRect().top + 8);
+        }
+      }}
+      middlewares={mobile ? {
+        flip: false,
+        shift: { padding: 16 },
+        size: {
+          padding: { top: 52, bottom: 12 },
+          apply: ({ availableHeight, elements }) => {
+            elements.floating.style.setProperty('--tool-menu-available', `${Math.max(0, availableHeight)}px`);
+          },
+        },
+      } : { shift: { padding: 16 } }}
+      width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
       classNames={{ dropdown: styles.composerMenu }}>
-      <Menu.Target><ActionIcon size="var(--sc-control)" radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+      <Menu.Target><ActionIcon ref={toolsTrigger} size="var(--sc-control)" radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </ActionIcon></Menu.Target>
       <Menu.Dropdown>
@@ -594,29 +622,30 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         <Menu.Item onClick={show} leftSection={<FileTextIcon size={20} />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Search your saved files', zh: '搜索已保存的文件' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
         <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}>
           <span className={styles.menuRow}>
-            <GlobeIcon size={20} className={styles.menuGlyph} />
+            <GlobeIcon size={20} className={styles.menuAccentGlyph} />
             <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Find current information on the web', zh: '查找网上的最新信息' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Find recent information', zh: '查找最新信息' })}</span>
           </span>
         </Menu.CheckboxItem>
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
           {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
         </Menu.Item>
-        <Menu.Item leftSection={<BookOpenIcon size={20} />} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<Telescope size={20} className={styles.menuAccentGlyph} />} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Plan → search → read → report', zh: '规划 → 搜索 → 阅读 → 报告' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
         {mobile && <Menu.Item leftSection={<Camera size={19} />} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
-        <Menu.Sub position={mobile ? 'top-start' : 'right-end'} offset={4} width={mobile ? 235 : 220}>
+        <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
+          offset={4} width={mobile ? 235 : 220}>
           <Menu.Sub.Target>
             <Menu.Sub.Item leftSection={<Ellipsis size={19} />}>{t({ en: 'More tools', zh: '更多工具' })}</Menu.Sub.Item>
           </Menu.Sub.Target>

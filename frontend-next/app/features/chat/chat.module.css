@@ -172,7 +172,6 @@
 /* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
 .composerIconButton { --ai-color: var(--sc-composer-icon, var(--sc-dimmed)); }
 
-/* The + menu draws a title over a dimmed subtitle, one 20px glyph per row. */
 .composerMenu {
   max-width: calc(100vw - 2rem);
   padding: 6px;
@@ -204,7 +203,7 @@
   white-space: nowrap;
   color: var(--sc-dimmed);
 }
-.menuGlyph { flex: none; }
+.menuAccentGlyph { flex: none; color: var(--sc-link); }
 .attachmentError { color: var(--mantine-color-red-text); font-size: .8125rem; }
 
 .shareTrigger {
@@ -216,11 +215,21 @@
 .shareActions button { min-height: var(--sc-control-small); }
 
 @media (max-width: 47.999em) {
-  .composerMenu { border-radius: var(--sc-radius-dialog); }
-  .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
-    min-height: 40px;
+  .composerMenu {
+    max-width: calc(100vw - 2 * var(--sc-view-gutter));
+    max-height: min(24rem, var(--tool-menu-available, 58dvh));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-radius: var(--sc-radius-menu);
   }
-  .menuRowTitle { flex: 0 1 auto; }
+  .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+    min-height: var(--sc-control-touch);
+    font-size: .9375rem;
+  }
+  .menuRow { flex-wrap: wrap; gap: .125rem .55rem; }
+  .menuRowSub { flex: 0 1 auto; font-size: .8125rem; white-space: normal; }
+  .composerIconButton[aria-expanded='true'] { background: var(--sc-active); }
 }
 
 .composerOptions {
@@ -803,8 +812,9 @@
     justify-content: stretch;
     justify-items: center;
     gap: 1rem;
-    padding-block: 1rem max(.625rem, env(safe-area-inset-bottom));
+    padding-block: .75rem max(1rem, env(safe-area-inset-bottom));
   }
+  .homeGreeting { --greeting-size: clamp(1.375rem, 5.8vw, 1.625rem); }
   .homeDock { grid-row: 2; }
   .guestHome { padding-block: 1rem; }
   .transcript { gap: .875rem; }
@@ -812,22 +822,43 @@
   .activity { margin-block: 0; }
   .activityToggle { min-height: 40px; }
   .toolChip { min-height: 36px; }
-  /* Phone keeps the shipped two-row frame: editor on top, controls below. */
   .composer {
     grid-template-areas:
       "files files files"
       "input input input"
       "add options send";
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 4px;
+    gap: 3px 2px;
+    padding: 8px;
+    border-color: var(--sc-line-soft);
+    border-radius: var(--sc-radius-dialog);
   }
-  .input textarea { padding: 3px 6px; }
+  .input textarea { padding: 4px 6px; }
   .bottom button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
-  .addControl, .sendControl, .composerOptions { min-height: 36px; }
-  .addControl button { width: 36px; height: 36px; }
-  .sendControl { position: relative; width: 36px; }
-  .sendButton::after { position: absolute; content: ''; inset: -6px; }
-  .footer { padding-block-end: max(.625rem, env(safe-area-inset-bottom)); }
+  .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
+  .addControl button, .sendControl .sendButton, .dictationButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    flex-shrink: 0;
+  }
+  .composerChip { min-height: var(--sc-control-touch); font-size: .875rem; }
+  .reasoningChip { --button-pr: .375rem; }
+  .reasoningChip :global(.mantine-Button-section[data-position='right']) {
+    position: static;
+    margin-inline-start: .1875rem;
+    opacity: 1;
+  }
+  .composer:focus-within .formatButton { display: none; }
+  .composerOptions { gap: 2px; flex-wrap: wrap; overflow: visible; }
+  .addControl, .sendControl { align-self: end; }
+  .sendControl .sendButton:not(:disabled) {
+    color: var(--sc-on-composer-action);
+    background: var(--sc-composer-action);
+  }
+  .sendControl .sendButton:not(:disabled):hover {
+    background: color-mix(in srgb, var(--sc-composer-action), var(--sc-on-composer-action) 12%);
+  }
+  .footer { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

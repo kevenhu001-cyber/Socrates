@@ -43,6 +43,19 @@
   position: absolute;
   inset-inline-start: 50%;
   transform: translateX(-50%);
+  width: min(48vw, 11rem);
+  padding: 3px;
+  border: 1px solid var(--sc-line-soft);
+  background: var(--sc-soft);
+}
+
+.mobileMode :global(.mantine-SegmentedControl-label) {
+  padding-inline: .375rem;
+  font-size: .875rem;
+}
+
+.mobileMode :global(.mantine-SegmentedControl-indicator) {
+  box-shadow: inset 0 0 0 1px var(--sc-line);
 }
 
 /* The mode switch floats at the top center of the reading column. The wrapper
@@ -79,7 +92,7 @@
   border-radius: 999px;
 }
 
-.threadSlot {
+.headerSlot {
   display: flex;
   align-items: center;
   flex: 1;
@@ -514,6 +527,11 @@
 @media (max-width: 47.999em) {
   .main {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
+  }
+
+  .header .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
   }
 
   .nav {

@@ -52,6 +52,8 @@
   --sc-float: #fff;
   --sc-dialog: #fff;
   --sc-composer-bg: #fff;
+  --sc-composer-action: #116756;
+  --sc-on-composer-action: #fff;
   --sc-composer-line: var(--sc-line);
   --sc-bubble: #f3f3f3;
   --sc-code: #f3f3f3;
@@ -85,6 +87,8 @@
   --sc-float: #212121;
   --sc-dialog: #2a2a2a;
   --sc-composer-bg: #212121;
+  --sc-composer-action: #87d7bd;
+  --sc-on-composer-action: #102822;
   --sc-composer-line: transparent;
   --sc-bubble: #303030;
   --sc-code: #0a0a0a;

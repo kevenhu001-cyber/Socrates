@@ -1,7 +1,9 @@
-import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -14,13 +16,22 @@ import {
   Tabs,
   Text,
   TextInput,
-  ThemeIcon,
+  Title,
   UnstyledButton,
+  VisuallyHidden,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
-import { AlertCircle, Link2, Plug, RefreshCw, Search, Unplug } from 'lucide-react';
+import { useOutletContext, useSearchParams } from 'react-router';
+import { AlertCircle, Ellipsis, Info, Link2, Plug, Plus, RefreshCw, Search, Unplug } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
+import type { WorkspaceOutletContext } from '../../routes/workspace';
+import gmailMark from '../../../../frontend/src/assets/connector-icons/gmail.svg?url';
+import driveMark from '../../../../frontend/src/assets/connector-icons/googledrive.svg?url';
+import calendarMark from '../../../../frontend/src/assets/connector-icons/googlecalendar.svg?url';
+import slackMark from '../../../../frontend/src/assets/connector-icons/slack.svg?url';
+import outlookMark from '../../../../frontend/src/assets/connector-icons/outlook.svg?url';
+import linearMark from '../../../../frontend/src/assets/connector-icons/linear.svg?url';
 import {
   connectConnector,
   disconnectConnector,
@@ -41,10 +52,20 @@ import {
   isConnected,
   isRecoverableStatus,
 } from './utils';
+import styles from './plugins.module.css';
 
 const CONNECTORS_QUERY_KEY = ['plugins', 'connectors'] as const;
 
 type PluginsTab = 'all' | 'connected';
+
+const connectorMarks = new Map([
+  ['gmail', gmailMark],
+  ['googledrive', driveMark],
+  ['googlecalendar', calendarMark],
+  ['slack', slackMark],
+  ['outlook', outlookMark],
+  ['linear', linearMark],
+]);
 
 function readableError(error: unknown, t: Translate): string {
   return error instanceof Error && error.message
@@ -60,10 +81,11 @@ function connectorInitial(connector: Connector): string {
   return (connector.name || connector.id).trim().slice(0, 1).toUpperCase() || '?';
 }
 
-function ConnectorCard({
+function ConnectorRow({
   connector,
   t,
   connectable,
+  connecting,
   refreshing,
   onOpen,
   onConnect,
@@ -72,104 +94,57 @@ function ConnectorCard({
   connector: Connector;
   t: Translate;
   connectable: boolean;
+  connecting: boolean;
   refreshing: boolean;
   onOpen: () => void;
   onConnect: () => void;
   onRefresh: () => void;
 }) {
-  const badge = connectionBadge(connector, t);
-  const actionCount = connector.chatActions?.length ?? 0;
-  const account = connectorAccount(connector);
-
-  let action: ReactNode;
-  if (isConnected(connector)) {
-    action = (
-      <Button variant="light" size="sm" onClick={onOpen}>
-        {t({ en: 'Manage', zh: '管理' })}
-      </Button>
-    );
+  const status = connectionBadge(connector, t)?.label;
+  const mark = connectorMarks.get((connector.service || connector.id).toLowerCase().replace(/^oc_?/, '').replace(/[^a-z0-9]/g, ''));
+  const name = connector.name;
+  const connected = isConnected(connector);
+  let action = {
+    Icon: Info, label: t({ en: `${name} unavailable, view details`, zh: `${name} 暂不可连接，查看详情` }), activate: onOpen,
+  };
+  if (connected) {
+    action = { Icon: Ellipsis, label: t({ en: `Manage ${name}`, zh: `管理 ${name}` }), activate: onOpen };
   } else if (isAwaitingAuthorization(connector)) {
-    action = (
-      <Button
-        variant="light"
-        size="sm"
-        leftSection={<RefreshCw size={15} />}
-        loading={refreshing}
-        onClick={onRefresh}
-      >
-        {t({ en: 'Refresh status', zh: '刷新状态' })}
-      </Button>
-    );
+    action = { Icon: RefreshCw, label: t({ en: `Refresh ${name} status`, zh: `刷新 ${name} 状态` }), activate: onRefresh };
   } else if (connectable) {
-    action = (
-      <Button
-        size="sm"
-        variant="default"
-        radius="xl"
-        leftSection={<Link2 size={15} />}
-        onClick={onConnect}
-      >
-        {isRecoverableStatus(connector.connection?.status)
-          ? t({ en: 'Reconnect', zh: '重新连接' })
-          : t({ en: 'Connect', zh: '连接' })}
-      </Button>
-    );
-  } else {
-    action = (
-      <Badge variant="light" color="gray">
-        {t({ en: 'Unavailable', zh: '不可用' })}
-      </Badge>
-    );
+    action = {
+      Icon: Plus,
+      label: isRecoverableStatus(connector.connection?.status)
+        ? t({ en: `Reconnect ${name}`, zh: `重新连接 ${name}` })
+        : t({ en: `Connect ${name}`, zh: `连接 ${name}` }),
+      activate: onConnect,
+    };
   }
-
   return (
-    <Paper className={directory.row}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
-        <UnstyledButton onClick={onOpen} style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-          <Group align="flex-start" wrap="nowrap" gap="sm">
-            <ThemeIcon size={44} radius="md" variant="light" color="gray">
-              <Text fw={700} size="sm">
-                {connectorInitial(connector)}
-              </Text>
-            </ThemeIcon>
-            <Stack gap={4} style={{ minWidth: 0 }}>
-              <Group gap="xs" wrap="wrap">
-                <Text fw={600}>{connector.name}</Text>
-                {badge ? (
-                  <Badge size="sm" variant="light" color={badge.color}>
-                    {badge.label}
-                  </Badge>
-                ) : null}
-              </Group>
-              <Text size="sm" c="dimmed" lineClamp={2}>
-                {connector.description ||
-                  t({ en: 'Connect this app to Socrates.', zh: '将此应用连接到 Socrates。' })}
-              </Text>
-              <Group gap="xs" wrap="wrap">
-                <Text size="xs" c="dimmed">{authMethodLabel(connector, t)}</Text>
-                {actionCount > 0 ? (
-                  <Text size="xs" c="dimmed">
-                    {t({ en: `${actionCount} chat actions`, zh: `${actionCount} 项聊天操作` })}
-                  </Text>
-                ) : null}
-                {account ? (
-                  <Text size="xs" c="dimmed" lineClamp={1}>
-                    {account}
-                  </Text>
-                ) : null}
-              </Group>
-            </Stack>
-          </Group>
-        </UnstyledButton>
-        {action}
-      </Group>
-    </Paper>
+    <li className={styles.row}>
+      <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
+        <span className={styles.mark} data-connected={connected || undefined} aria-hidden>
+          {mark ? <img src={mark} loading="lazy" alt="" /> : connectorInitial(connector)}
+        </span>
+        <span className={styles.rowText}>
+          <span className={styles.rowName}>{name}</span>
+          {connector.description && <span className={styles.description}>{connector.description}</span>}
+          {status && <VisuallyHidden>{status}</VisuallyHidden>}
+        </span>
+      </UnstyledButton>
+      <ActionIcon className={styles.rowAction} variant="subtle" color="gray" radius="xl"
+        loading={connecting || refreshing} onClick={action.activate} aria-label={action.label} title={action.label}>
+        <action.Icon size={20} strokeWidth={1.7} />
+      </ActionIcon>
+    </li>
   );
 }
 
 export default function PluginsPage() {
   const t = useLanguage();
   const queryClient = useQueryClient();
+  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const [searchParams] = useSearchParams();
   const returnConnectorId = searchParams.get('connector');
   const [tab, setTab] = useState<PluginsTab>('all');
@@ -240,8 +215,6 @@ export default function PluginsPage() {
     [data],
   );
   const configured = Boolean(data?.configured);
-
-  const connectionCount = connectors.filter((connector) => hasConnection(connector)).length;
 
   const visibleConnectors = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -320,10 +293,21 @@ export default function PluginsPage() {
         ? t({ en: 'Connector authorization failed', zh: '连接器授权失败' })
         : t({ en: 'Waiting for connector authorization', zh: '等待连接器授权' });
 
+  const heading = (
+    <header className={styles.header}>
+      <Title order={1} className={styles.title}>{t({ en: 'Plugins', zh: '插件' })}</Title>
+      <ActionIcon className={styles.rowAction} variant="subtle" color="gray" radius="xl"
+        aria-label={t({ en: 'Refresh plugins', zh: '刷新插件' })}
+        title={t({ en: 'Refresh plugins', zh: '刷新插件' })}
+        loading={connectorsQuery.isFetching} onClick={() => void connectorsQuery.refetch()}>
+        <RefreshCw size={18} strokeWidth={1.7} />
+      </ActionIcon>
+    </header>
+  );
   return (
-    <div className={directory.page}>
+    <div className={`${directory.page} ${styles.page}`}>
       <Stack gap="lg">
-        <DirectoryHeader title={t({ en: 'Plugins', zh: '插件' })} />
+        {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
 
         {data && !configured ? (
           <Alert
@@ -394,6 +378,7 @@ export default function PluginsPage() {
         ) : null}
 
         <TextInput
+          classNames={{ input: styles.search }}
           placeholder={t({ en: 'Search plugins', zh: '搜索插件' })}
           aria-label={t({ en: 'Search plugins', zh: '搜索插件' })}
           leftSection={<Search size={16} />}
@@ -403,103 +388,96 @@ export default function PluginsPage() {
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
 
-        <Tabs value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
-          <Tabs.List className={directory.filterTabs}>
-            <Tabs.Tab
-              value="all"
-              rightSection={
-                <span className={directory.filterCount}>{connectors.length}</span>
-              }
-            >
+        <Tabs variant="pills" value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
+          <Tabs.List className={styles.tabs} aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
+            <Tabs.Tab className={styles.tab} value="all">
               {t({ en: 'All apps', zh: '全部应用' })}
             </Tabs.Tab>
-            <Tabs.Tab
-              value="connected"
-              rightSection={
-                <span className={directory.filterCount}>{connectionCount}</span>
-              }
-            >
+            <Tabs.Tab className={styles.tab} value="connected">
               {t({ en: 'My connections', zh: '我的连接' })}
             </Tabs.Tab>
           </Tabs.List>
-        </Tabs>
 
-        {connectorsQuery.isPending ? (
-          <Stack gap="sm">
-            <Skeleton height={104} radius="md" />
-            <Skeleton height={104} radius="md" />
-            <Skeleton height={104} radius="md" />
-            <Skeleton height={104} radius="md" />
-          </Stack>
-        ) : connectorsQuery.isError ? (
-          <Alert
-            color="red"
-            icon={<AlertCircle size={18} />}
-            title={t({ en: 'Could not load plugins', zh: '无法加载插件' })}
-          >
-            <Stack gap="xs" align="flex-start">
-              <Text size="sm">{readableError(connectorsQuery.error, t)}</Text>
-              <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
-                {t({ en: 'Retry', zh: '重试' })}
-              </Button>
-            </Stack>
-          </Alert>
-        ) : connectors.length === 0 ? (
-          <DirectoryEmpty
-            icon={<Plug size={24} />}
-            title={t({ en: 'No plugins available', zh: '暂无可用插件' })}
-            description={t({
-              en: 'The server returned an empty connector catalog. Check the connector service configuration.',
-              zh: '服务器返回了空的连接器目录。请检查连接器服务配置。',
-            })}
-          />
-        ) : visibleConnectors.length === 0 ? (
-          <DirectoryEmpty
-            icon={<Search size={24} />}
-            title={
-              tab === 'connected' && !query.trim()
-                ? t({ en: 'No connected apps yet', zh: '还没有已连接的应用' })
-                : t({ en: 'No matching plugins', zh: '没有匹配的插件' })
-            }
-            description={
-              tab === 'connected' && !query.trim()
-                ? t({
-                    en: 'Browse all apps and connect one to use it in a chat.',
-                    zh: '浏览全部应用并连接一个，即可在对话中使用。',
-                  })
-                : t({
-                    en: 'Try a different search.',
-                    zh: '请尝试其他关键词。',
-                  })
-            }
-            action={
-              tab === 'connected' && !query.trim() ? (
-                <Button variant="default" onClick={() => setTab('all')}>
-                  {t({ en: 'Browse all apps', zh: '浏览全部应用' })}
-                </Button>
-              ) : (
-                <Button variant="default" onClick={() => setQuery('')}>
-                  {t({ en: 'Clear search', zh: '清除搜索' })}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <Stack gap={0}>
-            {visibleConnectors.map((connector) => (
-              <ConnectorCard
-                key={connector.id}
-                connector={connector}
-                t={t}
-                connectable={canConnect(connector)}
-                refreshing={statusMutation.isPending && statusMutation.variables === connector.id}
-                onOpen={() => setSelectedId(connector.id)}
-                onConnect={() => startConnect(connector)}
-                onRefresh={() => refresh(connector)}
+          <Tabs.Panel value={tab} className={styles.results}>
+            {connectorsQuery.isPending ? (
+              <Stack gap="sm">
+                <Skeleton height={104} radius="md" />
+                <Skeleton height={104} radius="md" />
+                <Skeleton height={104} radius="md" />
+                <Skeleton height={104} radius="md" />
+              </Stack>
+            ) : connectorsQuery.isError ? (
+              <Alert
+                color="red"
+                icon={<AlertCircle size={18} />}
+                title={t({ en: 'Could not load plugins', zh: '无法加载插件' })}
+              >
+                <Stack gap="xs" align="flex-start">
+                  <Text size="sm">{readableError(connectorsQuery.error, t)}</Text>
+                  <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
+                    {t({ en: 'Retry', zh: '重试' })}
+                  </Button>
+                </Stack>
+              </Alert>
+            ) : connectors.length === 0 ? (
+              <DirectoryEmpty
+                icon={<Plug size={24} />}
+                title={t({ en: 'No plugins available', zh: '暂无可用插件' })}
+                description={t({
+                  en: 'The server returned an empty connector catalog. Check the connector service configuration.',
+                  zh: '服务器返回了空的连接器目录。请检查连接器服务配置。',
+                })}
               />
-            ))}
-          </Stack>
-        )}
+            ) : visibleConnectors.length === 0 ? (
+              <DirectoryEmpty
+                icon={<Search size={24} />}
+                title={
+                  tab === 'connected' && !query.trim()
+                    ? t({ en: 'No connected apps yet', zh: '还没有已连接的应用' })
+                    : t({ en: 'No matching plugins', zh: '没有匹配的插件' })
+                }
+                description={
+                  tab === 'connected' && !query.trim()
+                    ? t({
+                        en: 'Browse all apps and connect one to use it in a chat.',
+                        zh: '浏览全部应用并连接一个，即可在对话中使用。',
+                      })
+                    : t({
+                        en: 'Try a different search.',
+                        zh: '请尝试其他关键词。',
+                      })
+                }
+                action={
+                  tab === 'connected' && !query.trim() ? (
+                    <Button variant="default" onClick={() => setTab('all')}>
+                      {t({ en: 'Browse all apps', zh: '浏览全部应用' })}
+                    </Button>
+                  ) : (
+                    <Button variant="default" onClick={() => setQuery('')}>
+                      {t({ en: 'Clear search', zh: '清除搜索' })}
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <ul className={styles.list}>
+                {visibleConnectors.map((connector) => (
+                  <ConnectorRow
+                    key={connector.id}
+                    connector={connector}
+                    t={t}
+                    connectable={canConnect(connector)}
+                    connecting={connectMutation.isPending && connectMutation.variables?.connector.id === connector.id}
+                    refreshing={statusMutation.isPending && statusMutation.variables === connector.id}
+                    onOpen={() => setSelectedId(connector.id)}
+                    onConnect={() => startConnect(connector)}
+                    onRefresh={() => refresh(connector)}
+                  />
+                ))}
+              </ul>
+            )}
+          </Tabs.Panel>
+        </Tabs>
       </Stack>
 
       <Modal

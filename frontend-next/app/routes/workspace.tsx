@@ -35,6 +35,10 @@ const secondaryNavigation = [
 ];
 const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: BookOpenCheck };
 
+export interface WorkspaceOutletContext {
+  mobileHeaderSlot: HTMLDivElement | null;
+}
+
 export default function Workspace() {
   const t = useLanguage();
   const account = useAccount();
@@ -43,10 +47,12 @@ export default function Workspace() {
   const reduceMotion = useReducedMotion();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [railCollapsed, { toggle: toggleRail }] = useDisclosure(false);
-  const [mobileThreadHeader, setMobileThreadHeader] = useState<HTMLDivElement | null>(null);
+  const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
   const activeThread = location.pathname.startsWith('/chat/');
+  const homePage = location.pathname === '/';
+  const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
@@ -81,10 +87,17 @@ export default function Workspace() {
         {activeThread ? <>
           <ActionIcon component={Link} to="/" variant="subtle" color="gray" className={styles.chromeButton}
             aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
-          <div className={styles.threadSlot} ref={setMobileThreadHeader} />
+          <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
+        </> : pluginsPage ? <>
+          <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
         </> : <>
-          {location.pathname === '/' && account.data ? <ModeSwitch className={styles.mobileMode} /> : null}
-          {account.data ? (
+          {homePage && account.data ? <ModeSwitch className={styles.mobileMode} /> : null}
+          {account.data && homePage ? (
+            <ActionIcon component={Link} to="/plugins" variant="subtle" color="gray"
+              className={styles.chromeButton} aria-label={t({ en: 'Plugins', zh: '插件' })}>
+              <PluginsIcon size={21} />
+            </ActionIcon>
+          ) : account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
               className={styles.chromeButton} aria-label={newChat}>
               <NewChatIcon size={20} />
@@ -108,7 +121,7 @@ export default function Workspace() {
       ))}
 
       <AppShell.Main className={styles.main} id="workspace-main" tabIndex={-1}>
-        {!mobile && location.pathname === '/' && account.data
+        {!mobile && homePage && account.data
           ? <div className={styles.modeDock}><ModeSwitch className={styles.modeSwitch} /></div> : null}
         {account.isPending ? (
           <Center h="100%"><Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>
@@ -116,7 +129,7 @@ export default function Workspace() {
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
           </Alert></Center>
-        ) : <Outlet context={{ mobileThreadHeader }} />}
+        ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
     </AppShell>
   );
@@ -129,8 +142,8 @@ function ModeSwitch({ className }: { className: string }) {
   return <SegmentedControl size="xs" radius="xl" className={className} value={mode}
     onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}
     aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-    data={[{ value: 'chat', label: t({ en: 'Chat', zh: '对话' }) },
-      { value: 'tutor', label: t({ en: 'Tutor', zh: '导师' }) }]} />;
+    data={[{ value: 'chat', label: t({ en: 'Chat', zh: '聊天' }) },
+      { value: 'tutor', label: t({ en: 'Tutor', zh: '辅导' }) }]} />;
 }
 
 function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }: {

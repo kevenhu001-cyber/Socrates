@@ -23,6 +23,7 @@ function history(start: number, size: number) {
 async function fixture(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
   let nextPage = 0;
   let userText = '';
   let sent = false;
@@ -140,20 +141,39 @@ test('desktop uses an API-backed chat and restores the generated conversation', 
   expect(errors).toEqual([]);
 });
 
-test('mobile dark mode keeps composer in view and opens the attachment and navigation menus', async ({ page }) => {
+test('mobile dark mode keeps composer in view and opens the attachment and navigation menus', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind?');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  const composer = await page.getByRole('textbox', { name: 'Ask anything' }).boundingBox();
+  const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await tools.click();
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  await expect.poll(async () => {
+    const bounds = await menu.boundingBox();
+    return bounds ? bounds.y + bounds.height : Infinity;
+  }).toBeLessThan(composer!.y);
+  await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByText('No files found')).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 460 });
+  await tools.click();
+  await expect(menu).toBeInViewport();
+  const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
+  expect(scrollable).toBe(true);
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Canvas' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Scheduled tasks' }).click();
@@ -161,6 +181,48 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflows).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('the phone plugin directory searches, filters and opens connection details', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  let driveConnected = false;
+  await page.route('**/api/v2/project-connectors', (route) => route.fulfill({
+    json: {
+      configured: true,
+      connectors: [
+        { id: 'gmail', name: 'Gmail', description: 'Read and manage mail', connection: { status: 'connected' } },
+        { id: 'googledrive', name: 'Google Drive', description: 'Find documents and spreadsheets', authType: 'no_auth',
+          connection: driveConnected ? { status: 'connected' } : null },
+        { id: 'linear', name: 'Linear', description: 'Find issues and projects', available: false },
+      ],
+    },
+  }));
+  await page.route('**/api/v2/project-connectors/googledrive/connect', (route) => {
+    driveConnected = true;
+    return route.fulfill({ json: { status: 'connected' } });
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Plugins', exact: true }).click();
+  await expect(page).toHaveURL('/plugins');
+  await expect(page.getByRole('heading', { name: 'Plugins' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('mobile-plugins.png'), animations: 'disabled' });
+  const search = page.getByRole('searchbox', { name: 'Search plugins' });
+  await search.fill('spreadsheets');
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Connect Google Drive' }).click();
+  await expect(page.getByRole('button', { name: 'Manage Google Drive' })).toBeVisible();
+  await search.clear();
+  await page.getByRole('tab', { name: 'My connections' }).click();
+  await expect(page.getByRole('listitem')).toHaveCount(2);
+  const manage = page.getByRole('button', { name: 'Manage Gmail' });
+  await manage.click();
+  await expect(page.getByRole('dialog', { name: 'Gmail' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(manage).toBeFocused();
   expect(errors).toEqual([]);
 });
 
