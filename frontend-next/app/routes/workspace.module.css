@@ -44,18 +44,6 @@
   inset-inline-start: 50%;
   transform: translateX(-50%);
   width: min(48vw, 11rem);
-  padding: 3px;
-  border: 1px solid var(--sc-line-soft);
-  background: var(--sc-soft);
-}
-
-.mobileMode :global(.mantine-SegmentedControl-label) {
-  padding-inline: .375rem;
-  font-size: .875rem;
-}
-
-.mobileMode :global(.mantine-SegmentedControl-indicator) {
-  box-shadow: inset 0 0 0 1px var(--sc-line);
 }
 
 /* The mode switch floats at the top center of the reading column. The wrapper
@@ -74,22 +62,7 @@
 
 .modeSwitch {
   pointer-events: auto;
-  height: 36px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--sc-soft, #f0f0f0);
-}
-
-.modeSwitch :global(.mantine-SegmentedControl-label) {
-  height: 30px;
-  padding-inline: 14px;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-}
-
-.modeSwitch :global(.mantine-SegmentedControl-indicator) {
-  border-radius: 999px;
+  width: auto;
 }
 
 .headerSlot {
@@ -266,9 +239,14 @@
   gap: 1px;
 }
 .recentGroup > p {
-  margin: 4px 8px;
-  font-size: .875rem;
-  color: var(--sc-nav-text);
+  margin: 6px 8px 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--sc-dimmed);
 }
 .recentGroup + .recentGroup { margin-block-start: .625rem; }
 
@@ -521,7 +499,8 @@
 
   .recentAction { opacity: 0; }
   .recentRow:hover .recentAction,
-  .recentRow:focus-within .recentAction { opacity: 1; }
+  .recentRow:focus-within .recentAction,
+  .recentAction[aria-expanded='true'] { opacity: 1; }
 }
 
 @media (max-width: 47.999em) {
@@ -542,10 +521,11 @@
   .navHeader { height: 52px; }
   .navLink,
   .newChat { height: 44px; font-size: 0.9375rem; }
-  .recentLink { font-size: 0.9375rem; line-height: 40px; }
+  .recentLink { font-size: 0.9375rem; line-height: 44px; }
   .navFooter { height: 56px; }
   .accountTrigger { height: 40px; font-size: 0.9375rem; }
   .recentAction,
+  .recents .chromeButton { min-width: 44px; min-height: 44px; }
   .footerAction { width: 36px; height: 36px; }
 }
 
@@ -558,4 +538,13 @@
 @media (max-width: 47.999em) {
   .header .chromeButton { width: var(--sc-control-touch); height: var(--sc-control-touch); }
   .nav .shortcut { display: none; }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

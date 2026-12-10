@@ -171,6 +171,10 @@ export function toolId(value: unknown) {
   return String(tool.id ?? tool.toolCallId ?? tool.callId ?? tool.tool_use_id ?? tool.executionId ?? tool.name ?? '');
 }
 
+export function isSearchTool(name: unknown) {
+  return name === 'web_search' || name === 'arxiv_search';
+}
+
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
   const text = textOf(message);
@@ -189,13 +193,22 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       try { input = JSON.parse(input); } catch { input = { input }; }
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
+    const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
+    let result = tool.output ?? tool.result;
+    // Both the server's SSE and saved sessions put public page data in
+    // results, alongside the long provider-facing output string.
+    if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {
+      if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
+      else if (isError) result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
+      else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
+    }
     content.push({
       type: 'tool-call',
       toolCallId: toolId(item) || `${id}-tool-${index}`,
       toolName: typeof name === 'string' ? name : 'Tool',
       argsText: JSON.stringify(input ?? {}),
-      result: tool.output ?? tool.result,
-      isError: tool.isError === true,
+      result,
+      isError,
     });
   }
   if (text) content.push({ type: 'text', text });

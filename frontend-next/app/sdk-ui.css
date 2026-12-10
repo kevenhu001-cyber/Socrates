@@ -1,0 +1,32 @@
+/* Keep the app's existing browser reset; only add the SDK and its utilities. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import '@openai/apps-sdk-ui/css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source '../node_modules/@openai/apps-sdk-ui/dist/es';
+
+:root[data-theme] {
+  --color-ring: var(--sc-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] {
+    --transition-duration-basic: 0ms;
+  }
+}
+
+/* The SDK's native buttons assume a reset. Keep it local to its controls. */
+@layer base {
+  :where(button[data-color][data-variant][data-size]),
+  :where([role="radiogroup"][data-size]) > button[data-state] {
+    background: transparent;
+    border: 0;
+    font-family: inherit;
+  }
+}
+
+/* The app's prose link treatment does not apply to SDK button links. */
+a[data-color][data-variant][data-size] {
+  color: var(--button-text-color, var(--sc-text));
+  text-decoration: none;
+}

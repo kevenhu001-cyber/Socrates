@@ -1,5 +1,6 @@
+import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -29,8 +30,40 @@ function brandAssets(): Plugin {
   };
 }
 
+// PDF character maps, fonts, color profiles and decoders stay on this
+// origin. Copy them without pulling them into the app's entry chunks.
+function pdfRuntimeAssets(): Plugin {
+  const directories = ['cmaps', 'standard_fonts', 'wasm', 'iccs'];
+  const source = resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
+  const destination = resolve(import.meta.dirname, 'build/client/assets/pdfjs');
+  return {
+    name: 'socrates-pdf-runtime-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.\w+)$/.exec(req.url?.split('?')[0] ?? '');
+        if (!file) return next();
+        try {
+          const body = readFileSync(resolve(source, file[1], file[2]));
+          res.setHeader('Content-Type', file[2].endsWith('.wasm') ? 'application/wasm'
+            : file[2].endsWith('.js') || file[2].endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream');
+          res.end(body);
+        } catch {
+          res.statusCode = 404;
+          res.end();
+        }
+      });
+    },
+    closeBundle() {
+      for (const dir of directories) {
+        cpSync(resolve(source, dir), resolve(destination, dir), { recursive: true });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [reactRouter(), brandAssets()],
+  plugins: [tailwindcss(), reactRouter(), brandAssets(), pdfRuntimeAssets()],
+  ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     dedupe: ['react', 'react-dom'],
     alias: { '@socrates/core': resolve(import.meta.dirname, '../packages/core/src') },

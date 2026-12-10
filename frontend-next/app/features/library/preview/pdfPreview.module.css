@@ -1,0 +1,30 @@
+.reader { min-width: 0; }
+.toolbar, .group { display: flex; align-items: center; }
+.toolbar { justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem; padding-bottom: .375rem; }
+.group { gap: .125rem; }
+.counter {
+  min-inline-size: 3.25rem; text-align: center; font-size: .8125rem;
+  color: var(--sc-dimmed); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.frame {
+  position: relative; height: min(59vh, 42rem); height: min(59svh, 42rem);
+  overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  border: 1px solid var(--sc-line-soft); border-radius: var(--sc-radius-panel);
+  background: var(--sc-soft);
+}
+.frame:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+.sheet { width: max-content; min-width: 100%; box-sizing: border-box; padding: .75rem; }
+.sheet canvas { display: block; max-width: none; margin-inline: auto; box-shadow: 0 1px 3px var(--sc-line); }
+.skeleton {
+  position: absolute; inset: .75rem .75rem auto; min-height: 100%; overflow: hidden;
+  padding: 12% 9%; box-sizing: border-box; background: var(--sc-panel); pointer-events: none;
+}
+.skeleton i { display: block; height: .6rem; width: 94%; margin-block-end: .7rem; border-radius: var(--sc-radius-pill); background: var(--sc-line-soft); }
+.skeleton i:first-child { width: 48%; height: .9rem; margin-block-end: 1.6rem; }
+.skeleton i:last-child { width: 70%; }
+.srOnly { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (pointer: coarse) { .group button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); } }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 36%, var(--sc-line-soft) 50%, transparent 64%); animation: sweep 1.8s ease-in-out infinite; }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+}

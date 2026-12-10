@@ -1,12 +1,16 @@
 import {
-  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal, SegmentedControl,
+  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
+import { Archive as ArchiveIcon, Pin as PinIcon, Unpin, Unarchive, X } from '@openai/apps-sdk-ui/components/Icon';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Archive, ArchiveRestore, BookOpenCheck, CircleUserRound, Ellipsis, SlidersHorizontal, Languages, LogIn, LogOut, MessageSquare, Moon, Pencil, Pin, PinOff,
-  ShieldCheck, Sun, Tag, Trash2,
+  BookOpenCheck, CircleUserRound, SlidersHorizontal, Languages, LogIn, LogOut, MessageSquare, Moon,
+  ShieldCheck, Sun, Tag,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -14,12 +18,13 @@ import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
+import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import {
-  CheckIcon, ChevronDownIcon, ExamsIcon, GearIcon, LibraryIcon, LinkIcon, NewChatIcon, PluginsIcon,
+  CheckIcon, ChevronDownIcon, EllipsisIcon, ExamsIcon, PencilIcon, TrashIcon, GearIcon, LibraryIcon, LinkIcon, NewChatIcon, PluginsIcon,
   ProjectsIcon, ScheduledIcon, SearchIcon, SidebarCollapseIcon, SidebarIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
@@ -139,11 +144,11 @@ function ModeSwitch({ className }: { className: string }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const setMode = useChatOptions((state) => state.setMode);
-  return <SegmentedControl size="xs" radius="xl" className={className} value={mode}
-    onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}
-    aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
-    data={[{ value: 'chat', label: t({ en: 'Chat', zh: '聊天' }) },
-      { value: 'tutor', label: t({ en: 'Tutor', zh: '辅导' }) }]} />;
+  return <SegmentedControl size="lg" pill block gutterSize="lg" className={className} value={mode}
+    onChange={setMode} aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
+    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
+    <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
+  </SegmentedControl>;
 }
 
 function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }: {
@@ -177,13 +182,16 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
           <img src={logo} width={20} height={20} alt="" /><span>Socrates</span>
         </Link>
         <div className={styles.navHeaderActions}>
-          {!mobile && (
+          {mobile ? (
+            <SdkButton color="secondary" variant="ghost" uniform size="2xl" iconSize="lg"
+              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><X /></SdkButton>
+          ) : (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
-              <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+              <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
                 onClick={onToggle} aria-label={collapseLabel} aria-expanded={!collapsed}>
                 {collapsed ? <SidebarIcon size={20} /> : <SidebarCollapseIcon size={20} />}
-              </ActionIcon>
+              </SdkButton>
             </Tooltip>
           )}
         </div>
@@ -207,7 +215,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
             <button type="button" className={styles.navLink}
               aria-label={t({ en: 'More', zh: '更多' })}
               data-active={moreNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-              <Ellipsis size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
+              <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
             </button>
           </Menu.Target>
           <Menu.Dropdown>
@@ -288,17 +296,20 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     return () => clearTimeout(timer);
   }, [query]);
   const remote = useQuery({
-    queryKey: ['search-palette', remoteQuery],
+    queryKey: ['search-palette', account?.id, remoteQuery],
     queryFn: ({ signal }) => api<{ hits: SearchHit[] }>('/api/v2/search', {
       method: 'POST', signal, body: JSON.stringify({ q: remoteQuery, limit: 6 }),
     }),
-    enabled: opened && remoteQuery.length >= 2,
+    enabled: opened && Boolean(account) && remoteQuery.length >= 2,
     staleTime: 30_000,
   });
-  const sections = showTutor ? [...navigation, tutorNavigation] : navigation;
+  const sections = [...navigation, ...(needle ? secondaryNavigation : []), ...(showTutor ? [tutorNavigation] : [])];
   const localIds = new Set(rows.map((row) => row.id));
   const titles = new Map(rows.filter((row) => row.title || row.topic).map((row) => [row.id, row.title || row.topic!]));
-  const hits = (remote.data?.hits ?? [])
+  const currentSearch = Boolean(account) && remoteQuery.length >= 2 && remoteQuery.toLocaleLowerCase() === needle;
+  const searching = Boolean(account) && needle.length >= 2 && (!currentSearch || remote.isFetching);
+  const searchFailed = currentSearch && remote.isError;
+  const hits = (currentSearch ? remote.data?.hits ?? [] : [])
     .filter((hit) => hit.sessionId && (hit.kind === 'message' || !localIds.has(hit.id)))
     .slice(0, 6);
   const matchingSections = sections.filter(({ title }) =>
@@ -312,6 +323,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
   };
   return (
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
+      aria-label={t({ en: 'Search', zh: '搜索' })}
       classNames={{ content: styles.paletteSheet, body: styles.paletteBody }}>
       <TextInput value={query} onChange={(event) => setQuery(event.currentTarget.value)}
         classNames={{ input: styles.paletteInput }} size="md" variant="unstyled"
@@ -346,10 +358,13 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
             </button>
           ))}
         </>}
-        {remoteQuery.length >= 2 && remote.isPending && (
+        {searching && !hits.length && (
           <p className={styles.paletteEmpty}>{t({ en: 'Searching…', zh: '正在搜索…' })}</p>
         )}
-        {!matchingSections.length && !conversations.length && !hits.length && !remote.isPending && (
+        {searchFailed && <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
+          {t({ en: 'Retry message search', zh: '重新搜索消息' })}
+        </SdkButton>}
+        {!matchingSections.length && !conversations.length && !hits.length && !searching && !searchFailed && (
           <p className={styles.paletteEmpty}>{t({ en: 'No matches', zh: '没有匹配项' })}</p>
         )}
       </Stack>
@@ -357,18 +372,24 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
   );
 }
 
-/** Archived sessions live outside the recent list; this manager is the
- *  only surface that can restore them (the server keeps them for the
- *  account's retention window and still answers archivedOnly). */
-function ArchivedSessions({ user }: { user: string }) {
+type Organization = 'list' | 'projects';
+
+function ConversationListOptions({ user, organization, organize }: {
+  user: string; organization: Organization; organize: (value: Organization) => void;
+}) {
   const t = useLanguage();
   const client = useQueryClient();
   const [opened, { open, close }] = useDisclosure(false);
-  const archived = useQuery({
-    queryKey: ['sessions-archived', user],
-    queryFn: ({ signal }) => api<{ sessions: SessionRow[] }>('/api/v2/sessions?archivedOnly=true&limit=100', { signal }),
-    enabled: opened,
+  const archived = useInfiniteQuery({
+    queryKey: ['sessions-archived', user], initialPageParam: '', enabled: opened,
+    queryFn: ({ pageParam, signal }) => {
+      const search = new URLSearchParams({ archivedOnly: 'true', limit: '40', cursorVersion: '2' });
+      if (pageParam) search.set('cursor', pageParam);
+      return api<{ sessions: SessionRow[]; nextCursor?: string | null }>(`/api/v2/sessions?${search}`, { signal });
+    },
+    getNextPageParam: (page) => page.nextCursor || undefined,
   });
+  const archivedRows = archived.data?.pages.flatMap((page) => page.sessions);
   const restore = useMutation({
     mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -379,34 +400,48 @@ function ArchivedSessions({ user }: { user: string }) {
   return <>
     <Menu position="bottom-end" withinPortal={false}>
       <Menu.Target>
-        <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+        <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
           aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
-          <Ellipsis size={18} />
-        </ActionIcon>
+          <EllipsisIcon size={18} />
+        </SdkButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Archive size={16} />} onClick={open}>
+        <Menu.RadioGroup value={organization} onChange={(value) => organize(value === 'projects' ? 'projects' : 'list')}>
+          <Menu.RadioItem value="list" closeMenuOnClick checkIcon={<CheckIcon size={16} />}>
+            {t({ en: 'By date', zh: '按时间排列' })}
+          </Menu.RadioItem>
+          <Menu.RadioItem value="projects" closeMenuOnClick checkIcon={<CheckIcon size={16} />}>
+            {t({ en: 'Group by project', zh: '按项目分组' })}
+          </Menu.RadioItem>
+        </Menu.RadioGroup>
+        <Menu.Divider />
+        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={open}>
           {t({ en: 'Archived conversations', zh: '已归档的对话' })}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
     <Modal opened={opened} onClose={close} title={t({ en: 'Archived conversations', zh: '已归档的对话' })} size="md">
       <Stack gap="xs">
+        {restore.error && <Alert color="red" role="alert">{restore.error.message}</Alert>}
         {archived.isPending && <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />}
         {archived.error && <Alert color="red">{archived.error.message}</Alert>}
-        {archived.data?.sessions.length === 0 && (
+        {archivedRows?.length === 0 && (
           <Text size="sm" c="dimmed">{t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}</Text>
         )}
-        {(archived.data?.sessions ?? []).map((row) => (
+        {archivedRows?.map((row) => (
           <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
             <Text size="sm" truncate>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
-            <Button variant="light" size="compact-sm" leftSection={<ArchiveRestore size={14} />}
+            <SdkButton color="secondary" variant="ghost" size="sm"
               loading={restore.isPending && restore.variables === row.id}
               onClick={() => restore.mutate(row.id)}>
-              {t({ en: 'Restore', zh: '恢复' })}
-            </Button>
+              <Unarchive />{t({ en: 'Restore', zh: '恢复' })}
+            </SdkButton>
           </Group>
         ))}
+        {archived.hasNextPage && <SdkButton color="secondary" variant="ghost"
+          loading={archived.isFetchingNextPage} onClick={() => void archived.fetchNextPage()}>
+          {t({ en: 'Show more', zh: '加载更多' })}
+        </SdkButton>}
       </Stack>
     </Modal>
   </>;
@@ -448,14 +483,29 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   const visible = rows.filter((row) =>
     (!tagFilter || row.tags?.includes(tagFilter)) &&
     (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)));
+  const [organization, organize] = useLocalStorage<Organization>({
+    key: 'socrates-sidebar-organization-v1', defaultValue: 'list',
+    serialize: (value) => value, deserialize: (value) => value === 'projects' ? 'projects' : 'list',
+  });
+  const byProject = organization === 'projects';
+  const projects = useQuery({ ...sidebarProjects(user), enabled: byProject && rows.some((row) => row.projectId) });
+  const names = new Map(projects.data?.projects.map((project) => [project.id, project.name]));
   const today = calendarDay(new Date());
-  const groups = new Map<RecentGroup, SessionRow[]>();
+  const groups = new Map<string, SessionRow[]>();
   for (const row of visible) {
-    const group = recentGroup(row, today);
+    const group = byProject && !row.pinned ? row.projectId || 'unsorted' : recentGroup(row, today);
     const items = groups.get(group);
     if (items) items.push(row);
     else groups.set(group, [row]);
   }
+  const groupOrder = byProject
+    ? ['pinned', ...[...groups.keys()].filter((key) => key !== 'pinned' && key !== 'unsorted'), 'unsorted']
+    : Object.keys(recentLabels);
+  const groupLabel = (key: string) => {
+    if (!byProject || key === 'pinned') return t(recentLabels[key as RecentGroup]);
+    return key === 'unsorted' ? t({ en: 'No project', zh: '未归入项目' })
+      : names.get(key) || t({ en: 'Project', zh: '项目' });
+  };
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
   const label = t({ en: 'Conversations', zh: '对话' });
   return (
@@ -463,32 +513,35 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
         <Group gap={2}>
-          <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+          <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
-            onClick={() => { if (filterOpen) setQuery(''); filter.toggle(); }}>
+            onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
-          </ActionIcon>
-          <ArchivedSessions user={user} />
+          </SdkButton>
+          <ConversationListOptions user={user} organization={organization} organize={organize} />
         </Group>
       </Group>
-      {filterOpen && <TextInput type="search" size="xs" autoFocus value={query}
+      {filterOpen && <SdkInput type="search" size="md" autoFocus value={query}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
         placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
-      {allTags.length > 0 && (
+      {filterOpen && allTags.length > 0 && (
         <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
           {allTags.map((tag) => (
-            <Button key={tag} variant={tagFilter === tag ? 'filled' : 'subtle'} size="compact-xs" radius="xl"
+            <SdkButton key={tag} color="secondary" variant="ghost" size="sm" selected={tagFilter === tag}
               aria-pressed={tagFilter === tag}
-              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}>{tag}</Button>
+              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}>{tag}</SdkButton>
           ))}
         </Group>
       )}
       {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
-      {(Object.keys(recentLabels) as RecentGroup[]).map((group) => {
+      {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
+        {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
+      </SdkButton>}
+      {groupOrder.map((group) => {
         const items = groups.get(group);
         if (!items?.length) return null;
-        return <section key={group} className={styles.recentGroup} aria-label={t(recentLabels[group])}>
-          <p>{t(recentLabels[group])}</p>
+        return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
+          <p>{groupLabel(group)}</p>
           {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)}
         </section>;
       })}
@@ -521,6 +574,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   const [menuOpened, setMenuOpened] = useState(false);
   const [renaming, setRenaming] = useDisclosure(false);
   const [confirming, setConfirming] = useDisclosure(false);
+  const [moving, setMoving] = useDisclosure(false);
   const [title, setTitle] = useState(row.title || row.topic || '');
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
@@ -531,7 +585,12 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
     mutationFn: (next: string) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
       method: 'PATCH', body: JSON.stringify({ title: next }),
     }),
-    onSuccess: () => { void client.invalidateQueries({ queryKey: ['sessions', user] }); void client.invalidateQueries({ queryKey: ['conversation'] }); },
+    onSuccess: () => {
+      invalidate();
+      void client.invalidateQueries({ queryKey: ['sessions', 'recent'] });
+      void client.invalidateQueries({ queryKey: ['conversation', user, row.id] });
+      setRenaming.close();
+    },
   });
   const pin = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
@@ -567,62 +626,65 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   });
   return <div className={styles.recentRow} data-pinned={row.pinned || undefined}>
     <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
-      {row.pinned && <Pin size={12} aria-hidden className={styles.pinMark} />}
+      {row.pinned && <PinIcon width={12} height={12} aria-hidden className={styles.pinMark} />}
       <span className={styles.recentTitle}>{baseTitle}</span>
     </NavLink>
-    <ActionIcon className={styles.recentAction} variant="subtle" color="gray"
-      aria-label={copyLabel} title={copyLabel} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
-      {clipboard.copied ? <CheckIcon size={15} /> : <LinkIcon size={15} />}
-    </ActionIcon>
     <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
       <Menu.Target>
-        <ActionIcon className={styles.recentAction} variant="subtle" color="gray"
+        <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
           aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
           aria-expanded={menuOpened} aria-haspopup="menu">
-          <Ellipsis size={15} />
-        </ActionIcon>
+          <EllipsisIcon size={16} />
+        </SdkButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Pencil size={15} />} onClick={setRenaming.open}>
+        <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
+          setTitle(row.title || row.topic || ''); rename.reset(); setRenaming.open();
+        }}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        <Menu.Item leftSection={row.pinned ? <PinOff size={15} /> : <Pin size={15} />} onClick={() => pin.mutate()}>
+        <Menu.Item leftSection={row.pinned ? <Unpin width={16} height={16} /> : <PinIcon width={16} height={16} />} onClick={() => pin.mutate()}>
           {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
         </Menu.Item>
         <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
           {copyLabel}
         </Menu.Item>
+        <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
+          {t({ en: 'Move to project', zh: '移至项目' })}
+        </Menu.Item>
         <Menu.Item leftSection={<Tag size={15} />} onClick={openTagging}>
           {t({ en: 'Tags', zh: '标签' })}
           {row.tags?.length ? ` · ${row.tags.join(', ')}` : ''}
         </Menu.Item>
-        <Menu.Item leftSection={<Archive size={15} />} disabled={archive.isPending} onClick={() => archive.mutate()}>
+        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} disabled={archive.isPending} onClick={() => archive.mutate()}>
           {t({ en: 'Archive', zh: '归档' })}
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item color="red" leftSection={<Trash2 size={15} />} onClick={setConfirming.open}>
+        <Menu.Item color="red" leftSection={<TrashIcon size={15} />} onClick={setConfirming.open}>
           {t({ en: 'Delete', zh: '删除' })}
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
+    {moving && <MoveConversation row={row} user={user} close={setMoving.close} />}
     <Modal opened={renaming} onClose={setRenaming.close} title={t({ en: 'Rename conversation', zh: '重命名对话' })} size="sm">
       <form onSubmit={(event) => {
         event.preventDefault();
         const next = title.trim();
-        if (!next) return;
-        rename.mutate(next);
-        setRenaming.close();
+        if (next && !rename.isPending) rename.mutate(next);
       }}>
-        <TextInput value={title} onChange={(event) => setTitle(event.currentTarget.value)}
-          data-autofocus maxLength={200} aria-label={t({ en: 'Conversation name', zh: '对话名称' })} mb="sm" />
-        <Group justify="flex-end">
-          <Button variant="default" size="compact-sm" onClick={setRenaming.close}>
-            {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button type="submit" size="compact-sm" loading={rename.isPending}>
-            {t({ en: 'Save', zh: '保存' })}
-          </Button>
-        </Group>
+        <Stack gap="sm">
+          <SdkInput size="lg" value={title} onChange={(event) => setTitle(event.currentTarget.value)}
+            data-autofocus maxLength={200} aria-label={t({ en: 'Conversation name', zh: '对话名称' })} />
+          {rename.error && <Alert color="red" role="alert">{rename.error.message}</Alert>}
+          <Group justify="flex-end" gap="xs">
+            <SdkButton color="secondary" variant="ghost" onClick={setRenaming.close}>
+              {t({ en: 'Cancel', zh: '取消' })}
+            </SdkButton>
+            <SdkButton color="primary" type="submit" disabled={!title.trim()} loading={rename.isPending}>
+              {t({ en: 'Save', zh: '保存' })}
+            </SdkButton>
+          </Group>
+        </Stack>
       </form>
     </Modal>
     <Modal opened={tagging} onClose={closeTagging} title={t({ en: 'Conversation tags', zh: '对话标签' })} size="sm">
@@ -660,6 +722,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
         </Button>
       </Group>
     </Modal>
+    <span className={styles.srOnly} role="status">{clipboard.copied ? copyLabel : null}</span>
   </div>;
 }
 

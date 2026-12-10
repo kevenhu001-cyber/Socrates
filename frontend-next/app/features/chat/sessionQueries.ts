@@ -8,6 +8,7 @@ export interface SessionRow {
   mode?: string;
   kind?: string;
   pinned?: boolean;
+  projectId?: string | null;
   tags?: string[];
   createdAt?: string | null;
   updatedAt?: string | null;

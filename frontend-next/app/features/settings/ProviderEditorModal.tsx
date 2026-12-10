@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import {
-  Alert,
-  Button,
   Group,
   Modal,
   PasswordInput,
   Select,
   Stack,
-  Switch,
   Text,
-  TextInput,
 } from '@mantine/core';
-import { CircleAlert, KeyRound } from 'lucide-react';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { ChevronDown, Key } from '@openai/apps-sdk-ui/components/Icon';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+import { PreferenceRow } from './SettingsShared';
+import styles from './settings.module.css';
 import { useLanguage } from '../../lib/language';
 import { useCreateApiKeyMutation, useUpdateApiKeyMutation } from './settings.queries';
 import { readErrorMessage } from './settings.utils';
+import { ProviderMark } from '../../ui/ProviderMark';
 import type {
   ApiKeyCreateInput,
   ApiKeyRow,
@@ -123,6 +126,8 @@ function ProviderEditorForm({
               zh: '仅支持列表中的服务商预设，不接受自定义基础地址。',
             })}
             data={presets.map((preset) => ({ value: preset.id, label: preset.label }))}
+            leftSection={<ProviderMark providerId={presetId} />}
+            renderOption={({ option }) => <Group gap="sm" wrap="nowrap"><ProviderMark providerId={option.value} />{option.label}</Group>}
             value={presetId}
             onChange={(value) => setPresetId(value ?? '')}
             allowDeselect={false}
@@ -142,26 +147,6 @@ function ProviderEditorForm({
           </Stack>
         ) : null}
 
-        <TextInput
-          label={t({ en: 'Label', zh: '名称' })}
-          description={t({
-            en: 'A name for this connection. The server falls back to the provider name.',
-            zh: '用于识别此连接；留空时使用服务商名称。',
-          })}
-          placeholder={t({ en: 'My provider', zh: '我的服务商' })}
-          value={label}
-          maxLength={120}
-          onChange={(event) => setLabel(event.currentTarget.value)}
-        />
-
-        <TextInput
-          label={t({ en: 'Model ID', zh: '模型 ID' })}
-          placeholder="model-id"
-          value={model}
-          required
-          onChange={(event) => setModel(event.currentTarget.value)}
-        />
-
         <PasswordInput
           label={t({ en: 'API key', zh: 'API 密钥' })}
           description={
@@ -176,7 +161,7 @@ function ProviderEditorForm({
                 })
           }
           placeholder={mode === 'edit' ? '••••••••' : t({ en: 'Paste the key', zh: '粘贴密钥' })}
-          leftSection={<KeyRound size={16} />}
+          leftSection={<Key width={16} height={16} aria-hidden="true" />}
           value={key}
           autoComplete="new-password"
           required={mode === 'create'}
@@ -190,55 +175,59 @@ function ProviderEditorForm({
           </Text>
         ) : null}
 
-        <Switch
-          label={t({ en: 'Vision capable', zh: '支持视觉输入' })}
-          description={t({
-            en: 'Only enable this when the selected model accepts image input.',
-            zh: '仅当所选模型支持图片输入时启用。',
-          })}
-          checked={isMultimodal}
-          onChange={(event) => setIsMultimodal(event.currentTarget.checked)}
-        />
+        <div className={styles.field}>
+          <label htmlFor="provider-model-id">{t({ en: 'Model ID', zh: '模型 ID' })}</label>
+          <Input id="provider-model-id" placeholder="model-id" value={model} required
+            onChange={(event) => setModel(event.currentTarget.value)} />
+        </div>
 
-        {mode === 'edit' ? (
-          <Switch
-            label={t({ en: 'Use this provider', zh: '使用此服务商' })}
-            description={t({
-              en: 'Turning this off falls back to the built-in model or another saved active provider.',
-              zh: '关闭后会回退到内置模型或其他已保存的启用服务商。',
-            })}
-            checked={isActive}
-            onChange={(event) => setIsActive(event.currentTarget.checked)}
-          />
-        ) : null}
+        {mode === 'edit' && (
+          <PreferenceRow htmlFor="provider-active" title={t({ en: 'Use this provider', zh: '使用此服务商' })}
+            description={t({ en: 'Use this connection for chat.', zh: '在对话中使用这个连接。' })}>
+            <Switch id="provider-active" checked={isActive} onCheckedChange={setIsActive} />
+          </PreferenceRow>
+        )}
 
-        <Select
-          label={t({ en: 'Instant-answer encoding', zh: '即时回答编码' })}
-          description={t({
-            en: 'Optional override for how this provider represents "no thinking". Leave the default to use the capability registry.',
-            zh: '可选：指定此服务商如何表示“不思考”。留空使用能力注册表的默认值。',
-          })}
-          data={INSTANT_ENCODINGS.map((option) => ({
-            value: option.value,
-            label:
-              option.value === '' ? t({ en: 'Provider default', zh: '服务商默认' }) : option.label,
-          }))}
-          value={instantEncoding}
-          onChange={(value) => setInstantEncoding(value ?? '')}
-          allowDeselect={false}
-        />
+        <details className={styles.advanced}>
+          <summary>{t({ en: 'Optional settings', zh: '可选设置' })}<ChevronDown width={14} height={14} aria-hidden="true" /></summary>
+          <Stack gap="sm">
+            <div className={styles.field}>
+              <label htmlFor="provider-label">{t({ en: 'Connection name', zh: '连接名称' })}</label>
+              <Input id="provider-label" maxLength={120} value={label}
+                placeholder={t({ en: 'Defaults to the provider name', zh: '默认使用服务商名称' })}
+                onChange={(event) => setLabel(event.currentTarget.value)} />
+            </div>
+            <PreferenceRow htmlFor="provider-vision" title={t({ en: 'Vision capable', zh: '支持视觉输入' })}
+              description={t({ en: 'Enable if this model accepts images.', zh: '模型支持图片输入时启用。' })}>
+              <Switch id="provider-vision" checked={isMultimodal} onCheckedChange={setIsMultimodal} />
+            </PreferenceRow>
+            <Select
+              label={t({ en: 'Instant-answer encoding', zh: '即时回答编码' })}
+              description={t({
+                en: 'Optional override for how this provider represents "no thinking". Leave the default to use the capability registry.',
+                zh: '可选：指定此服务商如何表示“不思考”。留空使用能力注册表的默认值。',
+              })}
+              data={INSTANT_ENCODINGS.map((option) => ({
+                value: option.value,
+                label:
+                  option.value === '' ? t({ en: 'Provider default', zh: '服务商默认' }) : option.label,
+              }))}
+              value={instantEncoding}
+              onChange={(value) => setInstantEncoding(value ?? '')}
+              allowDeselect={false}
+            />
+          </Stack>
+        </details>
 
         {formError ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
-            {formError}
-          </Alert>
+          <Alert color="danger" variant="soft" description={formError} />
         ) : null}
 
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={pending}>
+          <Button color="secondary" variant="ghost" onClick={onClose} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
-          <Button type="submit" loading={pending}>
+          <Button color="primary" type="submit" loading={pending}>
             {mode === 'create'
               ? t({ en: 'Add provider', zh: '添加服务商' })
               : t({ en: 'Save provider', zh: '保存服务商' })}

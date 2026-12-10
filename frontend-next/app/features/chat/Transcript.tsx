@@ -5,8 +5,12 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Drawer, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { ChevronLeft, ChevronRight, Ellipsis, LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
+import { Anchor, Drawer, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import {
+  ChevronLeft, DotsHorizontalMoreMenu, SoundOffSpeaker, SoundOnReadOutLoudSpeaker, ThumbDown, ThumbUp,
+} from '@openai/apps-sdk-ui/components/Icon';
+import { LoaderCircle } from 'lucide-react';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
@@ -19,10 +23,12 @@ import { api } from '../../lib/api';
 import { copyText, useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
-import type { StoredMessage, UiSurface } from './messages';
+import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
 import { FindInConversation } from './FindInConversation';
 import { SessionIdContext } from './sessionContext';
 import styles from './chat.module.css';
+
+const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
 
 const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
@@ -116,34 +122,63 @@ function visualizationOf(input: Record<string, JsonValue> | undefined) {
   };
 }
 
+type LinkedSource = SourceCardView & { url: string };
+
+function uniquePages(sources: SourceCardView[]): LinkedSource[] {
+  const seen = new Set<string>();
+  return sources.filter((source): source is LinkedSource => {
+    if (!source.url || seen.has(source.url)) return false;
+    seen.add(source.url);
+    return true;
+  });
+}
+
 function searchSources(result: unknown) {
   const items = Array.isArray(result) ? result
     : result && typeof result === 'object' && 'results' in result && Array.isArray(result.results)
       ? result.results : [];
-  return sourceCardsOf(items.filter((item): item is { title?: string; url: string } =>
-    item !== null && typeof item === 'object' && typeof item.url === 'string'
-    && (item.title === undefined || typeof item.title === 'string'))
-    .slice(0, 10).map(({ title, url }) => ({ title, url })))
-    .filter((source) => source.url);
+  return uniquePages(sourceCardsOf(items.flatMap((item) => {
+    if (!item || typeof item !== 'object' || typeof item.url !== 'string') return [];
+    let url: URL;
+    try { url = new URL(item.url); } catch { return []; }
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return [];
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    // A missing title must not make two different pages on one site look identical.
+    return [{ url: url.href, title: title || url.href.replace(/^https?:\/\/(?:www\.)?/i, '') }];
+  })));
 }
 
 function SiteMark({ source }: { source: SourceCardView }) {
   const [failed, setFailed] = useState(false);
   return <span className={styles.siteMark} aria-hidden>
     {failed || !source.favicon ? source.monogram :
-      <img src={source.favicon} loading="lazy" alt="" onError={() => setFailed(true)} />}
+      <img src={source.favicon} loading="lazy" decoding="async" alt="" onError={() => setFailed(true)} />}
   </span>;
 }
 
-/** One chip per site: several results from one domain are one site. */
-function uniqueHosts(sources: SourceCardView[]) {
+/** The closed summary counts sites; the expanded evidence lists pages. */
+function uniqueHosts(sources: LinkedSource[]) {
   const seen = new Set<string>();
   return sources.filter((source) => {
-    const key = source.host || source.url || source.key;
-    if (!key || seen.has(key)) return false;
+    const key = source.host || source.url;
+    if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+function SourceList({ sources }: { sources: LinkedSource[] }) {
+  return <ul className={styles.sourceList}>
+    {sources.map((source) => <li key={source.url}>
+      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
+        <SiteMark source={source} />
+        <span className={styles.sourceCopy}>
+          <span className={styles.sourceTitle}>{source.title}</span>
+          <span className={styles.sourceHost}>{source.host}</span>
+        </span>
+      </a>
+    </li>)}
+  </ul>;
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -182,9 +217,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         ? { en: 'Updating knowledge network', zh: '正在更新知识网络' }
         : { en: 'Knowledge network updated', zh: '知识网络已更新' })
     : descriptiveName ? t(descriptiveName) : toolLabel(toolName);
-  const searching = toolName === 'web_search' || toolName === 'arxiv_search';
+  const searching = isSearchTool(toolName);
   const web = searching || toolName === 'web_fetch';
-  const sources = searching ? uniqueHosts(searchSources(result)) : [];
+  const sources = searching ? searchSources(result) : [];
+  const sites = uniqueHosts(sources);
   /* The shared target rules cover search/fetch/file tools; the rest fall back
      to the same one-line input preview the legacy card shows, so a code row
      says what it ran instead of only "Run code". A name with no preview rule
@@ -195,31 +231,29 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
-  const output = openedOnce && result !== undefined
+  const output = openedOnce && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
   /* A web row reports the sites it leaned on, not the verb again: while
      running the favicon stack fills in as results land, and the count is the
      headline either way. */
-  const count = sources.length;
-  const searchLabel = running
-    ? count
-      ? t({ en: `Searching ${count} site${count === 1 ? '' : 's'}`, zh: `正在搜索 ${count} 个网站` })
-      : t({ en: 'Searching the web', zh: '正在搜索网页' })
-    : count
-      ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
-      : t({ en: 'Search finished', zh: '搜索完成' });
-  const marks = searching ? (running ? sources.slice(0, 2) : sources.slice(0, 1)) : [];
+  const count = sites.length;
+  const searchLabel = isError ? t({ en: 'Search failed', zh: '搜索失败' })
+    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
+    : running ? t({ en: 'Searching the web', zh: '正在搜索网页' })
+    : count ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+    : t({ en: 'Search finished', zh: '搜索完成' });
+  const marks = sites.slice(0, 3);
   /* A code row shows the code that ran, not the JSON envelope around it:
      the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
      Other tools keep their arguments as plain mono text. A search row's
-     chips are its detail; the raw result JSON adds nothing a reader can use,
+     links are its detail; the raw result JSON adds nothing a reader can use,
      so it stays out of the expanded sheet. A committed surface is its own
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || !sources.length);
-  const showOutput = Boolean(output) && !searching && !surface && !visualization && !knowledgeMapUpdate;
+  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
+  const showOutput = Boolean(output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
@@ -240,7 +274,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         {searching ? searchLabel : title}
         {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
       </span>
-      {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
+      {caption && !searching && <span className={styles.toolStatus} role="status">{caption}</span>}
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
     {openedOnce && <div className={styles.toolBody} inert={!open}>
@@ -261,23 +295,14 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
             ? t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' })
             : t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' })}
       </Text>}
-      {sources.length > 0 && <ul className={styles.toolChips}>
-        {sources.map((source) => <li key={source.key}>{
-          source.url
-            ? <a className={styles.toolChip} href={source.url} target="_blank" rel="noopener noreferrer">
-              <SiteMark source={source} />
-              <span>{source.host || source.title}</span>
-            </a>
-            : <span className={styles.toolChip}>
-              <SiteMark source={source} />
-              <span>{source.host || source.title}</span>
-            </span>
-        }</li>)}
-      </ul>}
+      {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
+      {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {showOutput && <pre className={styles.toolJson}>{output}</pre>}
       {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
-        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
+        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
+          : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
+            : t({ en: 'No further details.', zh: '没有更多详情。' })}
       </Text>}
     </div>}
   </details>;
@@ -298,9 +323,9 @@ export function FileChip({ removable = false }: { removable?: boolean }) {
   const href = uri?.startsWith('/api/v2/files/') ? uri : image || undefined;
   const remove = removable && (
     <AttachmentPrimitive.Remove asChild>
-      <ActionIcon variant="subtle" size="sm" aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
+      <Button {...turnAction} aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
         <XmarkIcon size={13} />
-      </ActionIcon>
+      </Button>
     </AttachmentPrimitive.Remove>
   );
   if (image && !brokenImage) return <Group gap={8} align="center" className={styles.chipImage}
@@ -329,49 +354,51 @@ const messageAttachments = { Attachment: FileChip };
 
 type MessageRating = 'up' | 'down' | 'none';
 
-/** Persists a vote through the shared feedback endpoint. The row keeps the
- * accepted value locally; a late response can never undo a newer vote because
- * the id is compared before applying. */
-/* One utterance at a time: starting a read stops any other, and the message
- * row that owns the current utterance shows the stop control. */
-let activeUtterance: SpeechSynthesisUtterance | null = null;
+// The browser has one speech queue. Transfer ownership explicitly: engines need
+// not fire onend for a cancelled utterance, and an old row must not stop the new one.
+let activeReading: { utterance: SpeechSynthesisUtterance; settle: () => void } | null = null;
 
 function ReadAloudButton({ text }: { text: string }) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const [playing, setPlaying] = useState(false);
+  const ownUtterance = useRef<SpeechSynthesisUtterance | null>(null);
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   useEffect(() => () => {
-    if (playing) window.speechSynthesis.cancel();
-  }, [playing]);
+    if (activeReading && activeReading.utterance === ownUtterance.current) {
+      activeReading = null;
+      window.speechSynthesis.cancel();
+    }
+  }, []);
   if (!supported || !text.trim()) return null;
   const toggle = () => {
-    if (playing) {
+    if (activeReading) {
+      const stopOnly = activeReading.utterance === ownUtterance.current;
+      activeReading.settle();
       window.speechSynthesis.cancel();
-      return;
+      if (stopOnly) return;
     }
-    window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language === 'zh' ? 'zh-CN' : 'en-US';
     const settle = () => {
-      if (activeUtterance === utterance) {
-        activeUtterance = null;
-        setPlaying(false);
-      }
+      if (activeReading?.utterance !== utterance) return;
+      activeReading = null;
+      ownUtterance.current = null;
+      setPlaying(false);
     };
     utterance.onend = settle;
     utterance.onerror = settle;
-    activeUtterance = utterance;
-    window.speechSynthesis.speak(utterance);
+    activeReading = { utterance, settle };
+    ownUtterance.current = utterance;
     setPlaying(true);
+    window.speechSynthesis.speak(utterance);
   };
   const label = playing ? t({ en: 'Stop reading', zh: '停止朗读' }) : t({ en: 'Read aloud', zh: '朗读' });
-  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-    className={`${styles.feedbackButton} ${styles.readAloudButton}`}
-    data-active={playing || undefined} aria-pressed={playing} aria-label={label} title={label}
+  return <Button {...turnAction}
+    selected={playing} aria-pressed={playing} aria-label={label} title={label}
     onClick={toggle}>
-    {playing ? <VolumeX size={16} /> : <Volume2 size={16} />}
-  </ActionIcon>;
+    {playing ? <SoundOffSpeaker aria-hidden /> : <SoundOnReadOutLoudSpeaker aria-hidden />}
+  </Button>;
 }
 
 function FeedbackButtons({ messageId }: { messageId: string }) {
@@ -399,14 +426,14 @@ function FeedbackButtons({ messageId }: { messageId: string }) {
     });
   };
   return <>
-    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-      className={styles.feedbackButton} data-active={accepted === 'up' || undefined}
+    <Button {...turnAction}
+      selected={accepted === 'up'}
       aria-pressed={accepted === 'up'} aria-label={t({ en: 'Good response', zh: '回答有用' })}
-      onClick={() => vote('up')}><ThumbsUp size={16} /></ActionIcon>
-    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-      className={styles.feedbackButton} data-active={accepted === 'down' || undefined}
+      onClick={() => vote('up')}><ThumbUp aria-hidden /></Button>
+    <Button {...turnAction}
+      selected={accepted === 'down'}
       aria-pressed={accepted === 'down'} aria-label={t({ en: 'Poor response', zh: '回答欠佳' })}
-      onClick={() => vote('down')}><ThumbsDown size={16} /></ActionIcon>
+      onClick={() => vote('down')}><ThumbDown aria-hidden /></Button>
   </>;
 }
 
@@ -416,10 +443,10 @@ function CopyMessageButton({ text }: { text: string }) {
   const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
       : t({ en: 'Copy message', zh: '复制消息' });
-  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+  return <Button {...turnAction}
     aria-label={label} title={label} onClick={() => void copy(text)}>
     {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-  </ActionIcon>;
+  </Button>;
 }
 
 function EditMessage() {
@@ -429,8 +456,8 @@ function EditMessage() {
       <Textarea autosize minRows={2} aria-label={t({ en: 'Edit message', zh: '编辑消息' })} />
     </ComposerPrimitive.Input>
     <Group justify="flex-end" mt="xs">
-      <ComposerPrimitive.Cancel asChild><Button variant="default" size="xs">{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
-      <ComposerPrimitive.Send asChild><Button size="xs">{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
+      <ComposerPrimitive.Cancel asChild><Button color="secondary" variant="ghost" size="sm" pill>{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
+      <ComposerPrimitive.Send asChild><Button color="primary" size="sm" pill>{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
     </Group>
   </ComposerPrimitive.Root>;
 }
@@ -510,10 +537,9 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const content = useAuiState((state) => state.message.content);
   const createdAtMs = useAuiState((state) => state.message.createdAt?.getTime() ?? null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  /* Sources cited by this turn's search tools, deduped by host — the same
-     cards the tool rows show inline, collected into one drawer. */
-  const sources = useMemo(() => uniqueHosts(content.flatMap((part) =>
-    part.type === 'tool-call' && (part.toolName === 'web_search' || part.toolName === 'arxiv_search')
+  /* Keep the optional turn-level reader and the inline tool details on the same page list. */
+  const sources = useMemo(() => uniquePages(content.flatMap((part) =>
+    part.type === 'tool-call' && isSearchTool(part.toolName)
       ? searchSources(part.result)
       : [])), [content]);
   const createdAt = createdAtMs ? new Date(createdAtMs) : undefined;
@@ -544,61 +570,52 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <span /><span /><span />
         </div>}
       </div>
-      {sources.length > 0 && <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-        className={styles.feedbackButton}
-        aria-label={t({ en: `Sources (${sources.length})`, zh: `来源（${sources.length}）` })}
-        title={t({ en: 'Sources', zh: '来源' })}
-        onClick={() => setSourcesOpen(true)}>
-        <GlobeIcon size={16} />
-      </ActionIcon>}
-      <Drawer opened={sourcesOpen} onClose={() => setSourcesOpen(false)} position="right" size="md"
-        title={t({ en: 'Sources', zh: '来源' })}>
-        <Stack gap="sm">
-          {sources.map((source) => (
-            <Group key={source.key} gap="sm" wrap="nowrap" align="flex-start">
-              <SiteMark source={source} />
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                {source.url ? (
-                  <Anchor href={source.url} target="_blank" rel="noopener noreferrer" size="sm" lineClamp={2}>
-                    {source.title || source.host}
-                  </Anchor>
-                ) : <Text size="sm">{source.title || source.host}</Text>}
-                <Text size="xs" c="dimmed" truncate>{source.host || source.url}</Text>
-              </Stack>
-            </Group>
-          ))}
-        </Stack>
-      </Drawer>
+      {sources.length > 0 && <>
+        <Button color="secondary" variant="ghost" size="sm" pill className={styles.turnSources}
+          aria-label={t({ en: `Sources (${sources.length})`, zh: `来源（${sources.length}）` })}
+          aria-haspopup="dialog" aria-expanded={sourcesOpen} onClick={() => setSourcesOpen(true)}>
+          <span className={styles.sourceStack} aria-hidden>
+            {uniqueHosts(sources).slice(0, 3).map((source) => <SiteMark key={source.url} source={source} />)}
+          </span>
+          <span>{t({ en: 'Sources', zh: '来源' })}</span>
+          <span className={styles.sourceCount}>{sources.length}</span>
+        </Button>
+        <Drawer opened={sourcesOpen} onClose={() => setSourcesOpen(false)} position="right" size="md"
+          title={t({ en: 'Sources', zh: '来源' })}
+          closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}>
+          <SourceList sources={sources} />
+        </Drawer>
+      </>}
       {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} inert={running} aria-hidden={running || undefined}>
         <CopyMessageButton text={text} />
         {role === 'assistant' ? <>
           <ReadAloudButton text={text} />
           <FeedbackButtons messageId={id} />
-          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></ActionIcon></ActionBarPrimitive.Reload>
+          <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>
         </> : (
-          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></ActionIcon></ActionBarPrimitive.Edit>
+          <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>
         )}
         {variant && role === 'assistant' && (
           <Group gap={2} align="center" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+            <Button {...turnAction}
               aria-label={t({ en: 'Previous version', zh: '上一个版本' })}
               onClick={() => onSwitchVariant(variant.parentKey, -1)}>
-              <ChevronLeft size={15} />
-            </ActionIcon>
+              <ChevronLeft aria-hidden />
+            </Button>
             <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+            <Button {...turnAction}
               aria-label={t({ en: 'Next version', zh: '下一个版本' })}
               onClick={() => onSwitchVariant(variant.parentKey, 1)}>
-              <ChevronRight size={15} />
-            </ActionIcon>
+              <ChevronRightIcon size={16} aria-hidden />
+            </Button>
           </Group>
         )}
         <Menu position="bottom-end" shadow="md" withinPortal>
           <Menu.Target>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
+            <Button {...turnAction}
               aria-label={t({ en: 'More actions', zh: '更多操作' })} aria-haspopup="menu">
-              <Ellipsis size={16} />
-            </ActionIcon>
+              <DotsHorizontalMoreMenu aria-hidden />
+            </Button>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Item onClick={() => { void copyText(text); }}>
@@ -698,11 +715,11 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     />}
     <AuiIf condition={(state) => state.thread.hasEarlier}>
       <ThreadPrimitive.LoadEarlier asChild>
-        <Button variant="subtle" size="xs" mx="auto">{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
+        <Button color="secondary" variant="ghost" size="sm" pill className={styles.earlierButton}>{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
       </ThreadPrimitive.LoadEarlier>
     </AuiIf>
     {viewport && count >= 100 && !finding ? (
-      <VirtualTranscript viewport={viewport} />
+      <VirtualTranscript viewport={viewport} readOnly={readOnly} />
     ) : (
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />
     )}
@@ -712,7 +729,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   </SessionIdContext.Provider>;
 }
 
-function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | null> }) {
+function VirtualTranscript({ viewport, readOnly }: { viewport: RefObject<HTMLDivElement | null>; readOnly?: boolean }) {
   const ids = unstable_useThreadMessageIds();
   const getScrollElement = useCallback(() => viewport.current, [viewport]);
   const getItemKey = useCallback((index: number) => ids[index], [ids]);
@@ -729,7 +746,7 @@ function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | 
       <div className={styles.virtualRow} key={row.key} data-index={row.index} data-last={row.index === ids.length - 1 || undefined}
         ref={rows.measureElement}
         style={{ transform: `translateY(${row.start}px)` }}>
-        <ThreadPrimitive.Unstable_MessageById messageId={ids[row.index]} components={messages} />
+        <ThreadPrimitive.Unstable_MessageById messageId={ids[row.index]} components={readOnly ? sharedMessages : messages} />
       </div>
     ))}
   </div>;
@@ -738,7 +755,7 @@ function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | 
 export function ScrollToBottom() {
   const t = useLanguage();
   return <ThreadPrimitive.ScrollToBottom asChild>
-    <ActionIcon className={styles.scrollToBottom} variant="default" radius="xl" size={36}
-      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></ActionIcon>
+    <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
+      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>
   </ThreadPrimitive.ScrollToBottom>;
 }

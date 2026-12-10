@@ -3,6 +3,7 @@ import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Camera, Ellipsis, Image, Telescope } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -349,6 +350,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     root.current?.querySelector('textarea')?.focus();
   };
 
+  const [hasSelection, setHasSelection] = useState(false);
   const wrapSelection = (marker: string) => {
     const textarea = root.current?.querySelector('textarea');
     if (!(textarea instanceof HTMLTextAreaElement)) return;
@@ -380,7 +382,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
-          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel} />
+          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
+            onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)} />
         </ComposerPrimitive.Input>
       </div>
       <div className={styles.composerOptions}>
@@ -393,12 +396,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
             {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
         )}
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
-          onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
-          onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
-          onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></ActionIcon>
+        {hasSelection && <>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
+            onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
+            onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
+            onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
+        </>}
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
         <DictationButton />
@@ -406,14 +411,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
-            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={13} /></ActionIcon>
+            <SdkButton color="primary" size="lg" uniform className={styles.sendButton}
+              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={13} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton} onClick={clearDraft}
-              aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} /></ActionIcon>
+            <SdkButton color="primary" size="lg" uniform className={styles.sendButton} onClick={clearDraft}
+              aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Send>
         </AuiIf>
       </div>
@@ -609,9 +614,9 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
       } : { shift: { padding: 16 } }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
       classNames={{ dropdown: styles.composerMenu }}>
-      <Menu.Target><ActionIcon ref={toolsTrigger} size="var(--sc-control)" radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+      <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
-      </ActionIcon></Menu.Target>
+      </SdkButton></Menu.Target>
       <Menu.Dropdown>
         {mobile && <Menu.Item leftSection={<Image size={19} />} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}

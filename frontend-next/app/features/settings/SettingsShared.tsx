@@ -1,20 +1,18 @@
-import { Alert, Button, Center, Group, Loader, Stack, Text } from '@mantine/core';
-import { CircleAlert, RefreshCw } from 'lucide-react';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Reload } from '@openai/apps-sdk-ui/components/Icon';
+import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { Select } from '@openai/apps-sdk-ui/components/Select';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
 import { readErrorMessage } from './settings.utils';
 import styles from './settings.module.css';
 
 export function SettingsSection({
-  title,
-  description,
-  action,
-  children,
+  title, description, action, children,
 }: {
-  title: string;
-  description?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
+  title: string; description?: ReactNode; action?: ReactNode; children: ReactNode;
 }) {
   return (
     <section className={styles.section}>
@@ -30,13 +28,13 @@ export function SettingsSection({
   );
 }
 
-export function PreferenceRow({ title, description, children }: {
-  title: string; description?: string; children: ReactNode;
+export function PreferenceRow({ title, description, htmlFor, children }: {
+  title: string; description?: string; htmlFor?: string; children: ReactNode;
 }) {
   return (
     <div className={styles.preference}>
       <div className={styles.preferenceCopy}>
-        <span>{title}</span>
+        {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
         {description && <p>{description}</p>}
       </div>
       <div className={styles.preferenceControl}>{children}</div>
@@ -44,96 +42,58 @@ export function PreferenceRow({ title, description, children }: {
   );
 }
 
-export function QueryBoundary({
-  loading,
-  error,
-  onRetry,
-  children,
-  loadingLabel,
-}: {
-  loading: boolean;
-  error: unknown;
-  onRetry?: () => void;
-  children: ReactNode;
-  loadingLabel: string;
+type Choice<T extends string> = { value: T; label: string };
+
+// The choice value is stored, never the translated label.
+export function PreferenceSegments<T extends string>({ label, value, options, onChange }: {
+  label: string; value: T; options: Choice<T>[]; onChange: (value: T) => void;
+}) {
+  return (
+    <SegmentedControl aria-label={label} value={value} onChange={onChange} size="md" pill className={styles.segments}>
+      {options.map((option) => (
+        <SegmentedControl.Option key={option.value} value={option.value}>{option.label}</SegmentedControl.Option>
+      ))}
+    </SegmentedControl>
+  );
+}
+
+export function PreferenceSelect<T extends string>({ id, label, value, options, onChange }: {
+  id: string; label: string; value: T; options: Choice<T>[]; onChange: (value: T) => void;
+}) {
+  return (
+    <Select id={id} value={value} options={options} onChange={(option) => onChange(option.value)}
+      TriggerView={(option) => <><span className={styles.srOnly}>{label}: </span>{option.label}</>}
+      variant="ghost" dropdownIconType="chevronDown" size="md" align="end" />
+  );
+}
+
+export function QueryBoundary({ loading, error, onRetry, children, loadingLabel }: {
+  loading: boolean; error: unknown; onRetry?: () => void; children: ReactNode; loadingLabel: string;
 }) {
   const t = useLanguage();
-  if (loading) {
-    return (
-      <Center py="md" role="status">
-        <Stack align="center" gap="xs">
-          <Loader size="sm" />
-          <Text size="sm" c="dimmed">
-            {loadingLabel}
-          </Text>
-        </Stack>
-      </Center>
-    );
-  }
-  if (error) {
-    return (
-      <Alert color="red" variant="light" icon={<CircleAlert size={18} />} title={t({ en: 'Could not load settings', zh: '设置加载失败' })}>
-        <Stack gap="sm" align="flex-start">
-          <Text size="sm">
-            {readErrorMessage(
-              error,
-              t({ en: 'The request failed. Try again.', zh: '请求失败，请重试。' }),
-            )}
-          </Text>
-          {onRetry ? (
-            <Button
-              size="xs"
-              variant="light"
-              leftSection={<RefreshCw size={14} />}
-              onClick={onRetry}
-            >
-              {t({ en: 'Retry', zh: '重试' })}
-            </Button>
-          ) : null}
-        </Stack>
-      </Alert>
-    );
-  }
+  if (loading) return <div className={styles.status} role="status">
+    <LoadingIndicator size={16} aria-hidden="true" />{loadingLabel}
+  </div>;
+  if (error) return (
+    <Alert color="danger" variant="soft" title={t({ en: 'Could not load settings', zh: '设置加载失败' })}
+      description={readErrorMessage(error, t({ en: 'The request failed. Try again.', zh: '请求失败，请重试。' }))}
+      actions={onRetry && <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>
+        <Reload aria-hidden="true" />{t({ en: 'Retry', zh: '重试' })}
+      </Button>} />
+  );
   return <>{children}</>;
 }
 
-export function MutationStatus({
-  isPending,
-  isError,
-  isSuccess,
-  error,
-  savedLabel,
-}: {
-  isPending: boolean;
-  isError: boolean;
-  isSuccess: boolean;
-  error: unknown;
-  savedLabel: string;
+export function MutationStatus({ isPending, isError, isSuccess, error, savedLabel, onRetry }: {
+  isPending: boolean; isError: boolean; isSuccess: boolean; error: unknown; savedLabel: string; onRetry?: () => void;
 }) {
   const t = useLanguage();
-  if (isPending) {
-    return (
-      <Group gap={6} role="status">
-        <Loader size={14} />
-        <Text size="sm" c="dimmed">
-          {t({ en: 'Saving…', zh: '正在保存…' })}
-        </Text>
-      </Group>
-    );
-  }
-  if (isError) {
-    return (
-      <Text size="sm" c="red" role="alert">
-        {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
-      </Text>
-    );
-  }
-  if (isSuccess) {
-    return (
-      <Text size="sm" c="dimmed" role="status">
-        {savedLabel}
-      </Text>
-    );
-  }
-  return null;
+  if (isPending) return <div className={styles.status} role="status">
+    <LoadingIndicator size={14} aria-hidden="true" />{t({ en: 'Saving…', zh: '正在保存…' })}
+  </div>;
+  if (isError) return <div className={styles.status} data-error role="alert">
+    {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
+    {onRetry && <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>{t({ en: 'Retry', zh: '重试' })}</Button>}
+  </div>;
+  return isSuccess ? <div className={styles.status} role="status">{savedLabel}</div> : null;
 }

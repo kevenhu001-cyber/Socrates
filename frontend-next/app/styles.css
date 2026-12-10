@@ -120,22 +120,7 @@ mark[data-find-mark][data-find-active='1'] {
   gap: 8px;
 }
 
-.cookieConsentActions button {
-  min-height: var(--sc-control-small);
-  padding: 0 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
 
-.cookieConsentActions button:last-child {
-  background: var(--sc-brand-fill);
-  color: var(--sc-on-action);
-}
 
 /* Office document previews (library modal). The engines in
    features/library/preview emit these global class names; docx/pptx content

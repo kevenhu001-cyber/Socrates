@@ -304,7 +304,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('settings-light.png'), animations: 'disabled' });
-  await page.getByRole('combobox', { name: 'Theme style' }).click();
+  await page.getByRole('button', { name: /Theme style/ }).click();
   await page.getByRole('option', { name: 'Philosophy' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 238)');
   await page.getByRole('link', { name: 'Close settings' }).click();

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useLanguage } from '../../lib/language';
 import { accountQuery } from '../auth/session';
 import type {
   AccountUser,
@@ -42,48 +43,53 @@ export function useAccountUsageQuery(enabled: boolean) {
   });
 }
 
-export function usePatchPreferencesMutation() {
-  const queryClient = useQueryClient();
+// These endpoints return complete account snapshots. Serialize a person's edits
+// and reconcile only the submitted fields: a late response must not undo a
+// newer language, notification choice, or instruction from a different form.
+function useAccountPatch<Patch, Response>(
+  path: string,
+  apply: (user: AccountUser, data: Response, patch: Patch) => AccountUser,
+) {
+  const client = useQueryClient();
+  const owner = useAccountQuery().data?.user.id;
+  const t = useLanguage();
   return useMutation({
-    mutationFn: (patch: PreferencesPatch) =>
-      api<PreferencesResponse>('/api/v2/users/me/preferences', {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      }),
-    onSuccess: (data) => {
-      queryClient.setQueryData<AccountUser | null>(settingsKeys.account, (current) =>
-        current
-          ? { ...current, preferences: { ...current.preferences, ...data.preferences } }
-          : current,
+    mutationKey: ['settings', owner, path],
+    scope: { id: `settings-account:${owner}` },
+    mutationFn: (patch: Patch) => {
+      if (!owner || owner !== client.getQueryData<AccountUser | null>(settingsKeys.account)?.id) {
+        throw new Error(t({ en: 'Your account changed. Reopen settings to save.', zh: '账户已切换，请重新打开设置后保存。' }));
+      }
+      return api<Response>(path, { method: 'PATCH', body: JSON.stringify(patch) });
+    },
+    onSuccess: (data, patch) => {
+      client.setQueryData<AccountUser | null>(settingsKeys.account, (current) =>
+        current && current.id === owner ? apply(current, data, patch) : current,
       );
     },
   });
 }
 
-export function useUpdateProfileMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (patch: ProfilePatch) =>
-      api<ProfileUpdateResponse>('/api/v2/users/me', {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      }),
-    onSuccess: (data) => {
-      queryClient.setQueryData<AccountUser | null>(settingsKeys.account, (current) =>
-        current
-          ? {
-              ...current,
-              displayName: data.displayName,
-              customInstructions: data.customInstructions,
-              preferences: data.preferences ?? current.preferences,
-              defaultModel: data.defaultModel ?? current.defaultModel,
-              tier: data.tier ?? current.tier,
-              isGuest: data.isGuest,
-            }
-          : current,
-      );
+export function usePatchPreferencesMutation() {
+  return useAccountPatch<PreferencesPatch, PreferencesResponse>(
+    '/api/v2/users/me/preferences',
+    (user, data, patch) => {
+      const preferences = { ...user.preferences };
+      for (const key of Object.keys(patch)) preferences[key] = data.preferences[key];
+      return { ...user, preferences };
     },
-  });
+  );
+}
+
+export function useUpdateProfileMutation() {
+  return useAccountPatch<ProfilePatch, ProfileUpdateResponse>(
+    '/api/v2/users/me',
+    (user, data, patch) => ({
+      ...user,
+      ...(patch.displayName !== undefined && { displayName: data.displayName }),
+      ...(patch.customInstructions !== undefined && { customInstructions: data.customInstructions }),
+    }),
+  );
 }
 
 export function useApiKeysQuery(enabled = true) {
