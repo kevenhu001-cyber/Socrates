@@ -172,7 +172,11 @@
 .sendControl { grid-area: send; }
 
 /* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
-.composerIconButton { --color-text-secondary-ghost: var(--sc-composer-icon, var(--sc-dimmed)); }
+.composerIconButton, .dictationButton {
+  --color-text-secondary-ghost: var(--sc-text);
+  --color-background-secondary-ghost-hover: var(--sc-hover);
+  --color-background-secondary-ghost-active: var(--sc-active);
+}
 
 .composerMenu {
   max-width: calc(100vw - 2rem);
@@ -183,6 +187,12 @@
   border-radius: var(--sc-radius-row);
 }
 .composerMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
+.composerMenu .menuChecked { order: 1; margin-inline: .5rem 0; }
+.composerMenu :global(.mantine-Menu-itemSection[data-position='left']) {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+}
 .composerSubMenu {
   background: var(--sc-float);
   max-height: min(72dvh, 30rem);
@@ -229,8 +239,8 @@
     min-height: var(--sc-control-touch);
     font-size: .9375rem;
   }
-  .menuRow { flex-wrap: wrap; gap: .125rem .55rem; }
-  .menuRowSub { flex: 0 1 auto; font-size: .8125rem; white-space: normal; }
+  .menuRow { gap: .6rem; }
+  .menuRowSub { font-size: .8125rem; }
   .composerIconButton[aria-expanded='true'] { background: var(--sc-active); }
 }
 
@@ -831,7 +841,10 @@
   .composerChip { min-height: var(--sc-control-touch); font-size: .875rem; }
   .reasoningChip { --button-pr: .875rem; }
   .composer .formatButton { display: none; }
-  .composerOptions { gap: 2px; flex-wrap: wrap; overflow: visible; }
+  .composerOptions { gap: 2px; flex-wrap: nowrap; overflow: visible; }
+  /* Give the glyphs the same optical weight without moving their 44px targets. */
+  .composerIconButton { --button-icon-size: 22px; }
+  .dictationButton:not([aria-pressed='true']) { --button-icon-size: 20px; }
   .addControl, .sendControl { align-self: end; }
   .sendControl .sendButton {
     --color-background-primary-solid: var(--sc-composer-action);

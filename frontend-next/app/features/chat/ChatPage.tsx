@@ -4,7 +4,8 @@ import {
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { Camera, Ellipsis, Image, Telescope } from 'lucide-react';
+import { Camera, DeepSearchTelescope, ImageSquarePictureLibrary, Stack as StackIcon } from '@openai/apps-sdk-ui/components/Icon';
+import { Ellipsis } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -613,24 +614,26 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         },
       } : { shift: { padding: 16 } }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
-      classNames={{ dropdown: styles.composerMenu }}>
+      classNames={{ dropdown: styles.composerMenu }}
+      styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
       <Menu.Dropdown>
-        {mobile && <Menu.Item leftSection={<Image size={19} />} onClick={() => images.current?.click()}>
+        {mobile && <Menu.Item leftSection={<ImageSquarePictureLibrary width={20} height={20} aria-hidden />} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
           {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<FileTextIcon size={20} />}>
+        <Menu.Item onClick={show} leftSection={<StackIcon width={20} height={20} aria-hidden />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
-        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}>
+        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}
+          classNames={{ itemIndicator: styles.menuChecked }}>
           <span className={styles.menuRow}>
             <GlobeIcon size={20} className={styles.menuAccentGlyph} />
             <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
@@ -638,15 +641,20 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
           </span>
         </Menu.CheckboxItem>
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
-          {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
+            {mobile && <span className={styles.menuRowSub}>
+              {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
+            </span>}
+          </span>
         </Menu.Item>
-        <Menu.Item leftSection={<Telescope size={20} className={styles.menuAccentGlyph} />} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<DeepSearchTelescope width={20} height={20} className={styles.menuAccentGlyph} aria-hidden />} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<Camera size={19} />} onClick={() => camera.current?.click()}>
+        {mobile && <Menu.Item leftSection={<Camera width={20} height={20} aria-hidden />} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
         <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
