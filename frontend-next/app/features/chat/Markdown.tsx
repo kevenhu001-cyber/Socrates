@@ -8,13 +8,14 @@ import { ActionIcon, Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
 import { Maximize, CircleAlert } from 'lucide-react';
-import { lazy, Suspense, type ComponentPropsWithoutRef, type FC } from 'react';
+import { lazy, Suspense, useMemo, type ComponentPropsWithoutRef, type FC } from 'react';
 import 'katex/dist/katex.min.css';
 import { CheckIcon, CopyIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
+import { remarkVerifiedCitations, type CitationPart } from './citations';
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -104,11 +105,21 @@ export default function Markdown({ preprocess }: { preprocess?: (text: string) =
   const showMath = useDisplayPrefs((state) => state.showMath);
   const streaming = useAuiState((state) => state.message.role === 'assistant' && state.part.status.type === 'running'
     && state.part.type === 'text' && /\S/.test(state.part.text));
+  const part = useAuiState((state) => {
+    if (state.part.type !== 'text') return undefined;
+    const text = state.part.text;
+    const parts = state.message.metadata.custom?.citationParts as CitationPart[] | undefined;
+    return parts?.find((candidate) => candidate.text === text);
+  });
+  const plugins = useMemo<NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>>(() => {
+    const base = showMath ? remarkPlugins : plainRemarkPlugins;
+    return part ? [...base, [remarkVerifiedCitations, part.ranges, styles.citationLink]] : base;
+  }, [part, showMath]);
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
-    preprocess={preprocess}
-    remarkPlugins={showMath ? remarkPlugins : plainRemarkPlugins}
+    preprocess={part ? undefined : preprocess}
+    remarkPlugins={plugins}
     rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
     components={markdownComponents}
     defer

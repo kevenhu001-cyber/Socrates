@@ -52,6 +52,7 @@ function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>
        it as an answer, so dropping it here rendered a blank bubble. */
     ...(result.html ? { html: result.html } : {}),
     ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}),
+    ...(result.turnRuntime ? { turnRuntime: result.turnRuntime } : {}),
     state: result.status === 'completed' ? undefined : result.status,
     failure: result.status === 'failed' && result.error ? humanError(result.error, t) : undefined,
   };
@@ -181,6 +182,7 @@ export function useConversation({
       onDelta: (_delta, rawText) => { setRetryNotice(null); publish(id, { rawText }); },
       onReasoning: (_delta, reasoningContent) => publish(id, { reasoningContent }),
       onTurnSummary: ({ summary }) => publish(id, { summary }),
+      onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
       onToolUse: tool(true),
       onToolProgress: tool(false),
       onToolResult: tool(false),
@@ -309,6 +311,7 @@ export function useConversation({
                 role: message.role, clientId: messageId(message), rawText: textOf(message),
                 content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
                 summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
+                turnRuntime: message.turnRuntime,
                 ...(message.html ? { html: message.html } : {}),
               })),
             } : {}),

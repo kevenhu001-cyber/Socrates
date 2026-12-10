@@ -91,7 +91,10 @@ measures only the `frontend/` tree; it is not a production-source status report 
 ### Next parity work
 
 Tool rows use the turn's text offsets. They land between Markdown blocks, never inside a
-code fence, table or equation. Older tools without offsets remain before the answer.
+code fence, table or equation. Older tools without offsets remain before the answer. Source chips
+belong to paragraphs with server-verified quote ranges; a model's numeric markers never invent a
+link. The public reader receives those associations only for URLs already present in its shared
+web-search results, not private runtime or connector data.
 
 1. Restore per-message extension selection. The Web search toggle already suppresses public
    web, image, and arXiv tools in the server registry for each direct chat turn; it is not

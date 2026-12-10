@@ -1,3 +1,6 @@
+import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
+import type { TurnRuntime } from '@socrates/contracts';
+import { normalizeTurnSource } from '@socrates/core/turnEvidence';
 import { Router } from 'express';
 import { eq, and, isNull } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
@@ -27,6 +30,43 @@ export function checkShareAccess(
     return 'forbidden';
   }
   return 'forbidden';
+}
+
+/** Only link words and destinations the shared response already contained.
+ * Do not return the private runtime, connector records, source snippets,
+ * UI surfaces or additional source URLs. */
+export function sharedCitationEvidence(runtime: unknown, text: string, calls: unknown) {
+  const evidence: TurnRuntime | null = normalizeTurnRuntime(runtime);
+  if (!evidence?.claims?.length || !Array.isArray(calls)) return undefined;
+  const visible = new Set<string>();
+  const add = (input: unknown) => {
+    const page = normalizeTurnSource({ id: 'page', url: input });
+    if (page) visible.add(page.url);
+  };
+  for (const call of calls) {
+    if (call?.name !== 'web_search') continue;
+    if (Array.isArray(call.results)) for (const page of call.results) add(page?.url);
+    // Older saved search rows printed URLs in the already-shared tool output.
+    if (typeof call.output === 'string') {
+      for (const match of call.output.matchAll(/^\s*URL:\s*(https?:\/\/[^\s<>]+)\s*$/gm)) add(match[1]);
+    }
+  }
+  const sources = (evidence.sources ?? []).filter((source) => visible.has(source.url));
+  const citations = (evidence.citations ?? []).filter(({ sourceId }) => sources.some(({ id }) => id === sourceId));
+  const claims = evidence.claims.flatMap((claim) => {
+    const citationIds = claim.citationIds.filter((id) => citations.some((citation) => citation.id === id));
+    return citationIds.length && text.slice(claim.start, claim.end) === claim.quote
+      ? [{ ...claim, citationIds }]
+      : [];
+  });
+  if (!claims.length) return undefined;
+  const used = citations.filter(({ id }) => claims.some((claim) => claim.citationIds.includes(id)));
+  return {
+    claims,
+    citations: used,
+    sources: sources.filter(({ id }) => used.some(({ sourceId }) => id === sourceId))
+      .map(({ id, url }) => ({ id, url, title: new URL(url).hostname, snippet: '' })),
+  };
 }
 
 /* GET /api/shares/:token — public read-only view of a shared session.
@@ -112,6 +152,7 @@ router.get('/:token', async (req, res, next) => {
         parentId: messages.parentId,
         createdAt: messages.createdAt,
         toolCalls: messages.toolCalls,
+        turnRuntime: messages.turnRuntime,
       })
       .from(messages)
       .where(eq(messages.sessionId, session.id))
@@ -135,7 +176,10 @@ router.get('/:token', async (req, res, next) => {
       examData: session.examData,
       createdAt: session.createdAt,
       visibility: share.visibility,
-      messages: msgs,
+      messages: msgs.map(({ turnRuntime, ...message }) => ({
+        ...message,
+        turnRuntime: sharedCitationEvidence(turnRuntime, message.rawText ?? '', message.toolCalls),
+      })),
     });
   } catch (err) {
     next(err);

@@ -27,6 +27,8 @@
  * Frame boundaries are shared with the existing web and Android clients.
  */
 
+import type { TurnRuntime } from '@socrates/contracts';
+import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
   ChatTransportError,
@@ -124,6 +126,7 @@ export interface ChatStreamHandlers {
   onToolApproval?: (payload: unknown) => void;
   onTurnActivity?: (payload: unknown) => void;
   onTurnEvent?: (payload: unknown) => void;
+  onTurnRuntime?: (runtime: TurnRuntime) => void;
   onTurnSummary?: (payload: { summary: string }) => void;
   onTurnBound?: (turnId: string) => void;
   onPreferenceFallback?: (payload: unknown) => void;
@@ -185,6 +188,7 @@ export interface ChatStreamResult {
   summary: string | null;
   usage: unknown;
   toolCalls: unknown[];
+  turnRuntime: TurnRuntime | null;
   error: ChatTransportError | null;
 }
 
@@ -256,6 +260,7 @@ interface StreamState {
   summary: string | null;
   usage: unknown;
   toolCalls: unknown[];
+  turnRuntime: TurnRuntime | null;
   turnId: string | null;
   lastSequence: number;
   replayContentLength: number;
@@ -1006,6 +1011,11 @@ function applyTurnSnapshot(snapshot: TurnSnapshotPayload, state: StreamState): b
     applySnapshotToolCalls(state, state.toolCalls);
   }
   if (turn.usage !== undefined) state.usage = turn.usage;
+  const runtime = normalizeTurnRuntime(turn.turnRuntime);
+  if (runtime && (!state.turnRuntime || runtime.seq > state.turnRuntime.seq)) {
+    state.turnRuntime = runtime;
+    safeCall(state.handlers.onTurnRuntime, runtime);
+  }
 
   const status = typeof turn.status === 'string' ? turn.status : '';
   if (status === 'completed') {
@@ -1065,6 +1075,14 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
   }
 }
 
+function applyTurnEvent(state: StreamState, payload: unknown) {
+  safeCall(state.handlers.onTurnEvent, payload);
+  const runtime = reduceTurnEvent(state.turnRuntime, payload);
+  if (!runtime || runtime === state.turnRuntime) return;
+  state.turnRuntime = runtime;
+  safeCall(state.handlers.onTurnRuntime, runtime);
+}
+
 function applyDurableFrame(frame: ChatTurnEventFrame, state: StreamState): void {
   const sequence = typeof frame.sequence === 'number' ? frame.sequence : null;
   if (sequence !== null) {
@@ -1092,7 +1110,7 @@ function applyDurableFrame(frame: ChatTurnEventFrame, state: StreamState): void 
       safeCall(state.handlers.onExecutionStart, data);
       break;
     case 'turn_event':
-      safeCall(state.handlers.onTurnEvent, data);
+      applyTurnEvent(state, data);
       break;
     case 'turn_summary':
       if (typeof data.summary === 'string') {
@@ -1182,6 +1200,7 @@ function createStreamState(
     summary: null,
     usage: null,
     toolCalls: [],
+    turnRuntime: null,
     turnId,
     lastSequence: 0,
     replayContentLength: 0,
@@ -1249,7 +1268,7 @@ function processLiveFrame(state: StreamState, eventName: string | null, payload:
   if (eventName === 'turn_event') {
     const parsed = parseJson(payload);
     if (isTurnEventFrame(parsed)) applyDurableFrame(parsed, state);
-    else safeCall(state.handlers.onTurnEvent, parsed);
+    else applyTurnEvent(state, parsed);
     return;
   }
 
@@ -1266,7 +1285,7 @@ function processResumeFrame(state: StreamState, eventName: string | null, payloa
   if (eventName === 'turn_event') {
     const parsed = parseJson(payload);
     if (isTurnEventFrame(parsed)) applyDurableFrame(parsed, state);
-    else safeCall(state.handlers.onTurnEvent, parsed);
+    else applyTurnEvent(state, parsed);
     return;
   }
   if (eventName === 'error') {
@@ -1562,6 +1581,7 @@ function resultFromState(
     summary: state.summary,
     usage: state.usage,
     toolCalls: state.toolCalls,
+    turnRuntime: state.turnRuntime,
     error,
   };
 }

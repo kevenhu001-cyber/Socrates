@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { api } from '../../lib/api';
 import type { ChatRequestMessage } from './transport';
+import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
 export interface StoredAttachment {
   id: string;
@@ -36,7 +37,7 @@ export interface TurnActivityView {
   text?: string;
 }
 
-export interface TurnRuntimeView {
+export interface TurnRuntimeView extends TurnEvidenceView {
   turnId?: string;
   lifecycle?: string;
   durationMs?: number;
@@ -212,14 +213,30 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (message.summary) {
     content.push({ type: 'reasoning', text: message.summary });
   }
-  const calls = message.toolCalls ?? [];
+  const verified = verifiedCitationRanges(message.turnRuntime);
+  const citationParts: CitationPart[] = [];
+  const appendText = (start: number, end: number) => {
+    const part = text.slice(start, end);
+    if (!part.trim()) return;
+    content.push({ type: 'text', text: part });
+    if (verified.length) {
+      const ranges = verified.filter((claim) => claim.start >= start && claim.end <= end)
+        .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
+      if (ranges.length) citationParts.push({ text: part, ranges });
+    }
+  };
+  // This tool annotates the prose itself. Do not print its arguments or
+  // duplicate its output as an execution row.
+  const calls = (message.toolCalls ?? []).filter((item) => {
+    const tool = record(item);
+    return (tool.name ?? tool.tool ?? tool.toolName) !== 'cite_sources';
+  });
   const placements = toolPlacement(text, calls);
   const order = placements.map((offset, index) => ({ offset, index }))
     .sort((a, b) => a.offset - b.offset);
   let cursor = 0;
   for (const { offset, index } of order) {
-    const prose = text.slice(cursor, offset);
-    if (prose.trim()) content.push({ type: 'text', text: prose });
+    appendText(cursor, offset);
     cursor = offset;
     const item = calls[index];
     const tool = record(item);
@@ -246,7 +263,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       isError,
     });
   }
-  if (cursor < text.length) content.push({ type: 'text', text: text.slice(cursor) });
+  if (cursor < text.length) appendText(cursor, text.length);
   const status = message.state === 'working'
     ? { type: 'running' as const }
     : message.state === 'failed'
@@ -258,6 +275,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
      "Thought for Ns" label without widening the message wire shape. */
   const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
   const custom: Record<string, unknown> = {};
+  const unambiguous = citationParts.filter(({ text: part }) =>
+    content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1);
+  if (unambiguous.length) custom.citationParts = unambiguous;
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (typeof message.html === 'string' && message.html) custom.html = message.html;
