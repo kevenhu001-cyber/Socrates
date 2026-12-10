@@ -136,9 +136,8 @@ belong to paragraphs with server-verified quote ranges; a model's numeric marker
 link. The public reader receives those associations only for URLs already present in its shared
 web-search results, not private runtime or connector data.
 
-1. The Web search chip shows the active opt-in. When off (the default for new preferences),
-   direct chat suppresses public web, image and arXiv search tools, not all external tools.
-   Existing saved choices are respected. Connected-app chips ask the model to use connected
+1. Public search tools are available to the model automatically when relevant.
+   Connected-app chips ask the model to use connected
    apps when relevant to the next message; they do not change permissions or restrict the
    account's tool registry. The selection is not replayed from saved history on regeneration.
    Do not add approval UI without a live server contract.

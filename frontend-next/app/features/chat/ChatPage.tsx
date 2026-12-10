@@ -25,7 +25,7 @@ import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTo
 import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PhotosIcon, PluginsIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, FileTextIcon, PaperclipIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
@@ -338,8 +338,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
-  const webSearch = useChatOptions((state) => state.webSearch);
-  const setWebSearch = useChatOptions((state) => state.setWebSearch);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
   const [researchOpened, researchDisclosure] = useDisclosure(false);
@@ -351,11 +349,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     },
     onManage: templatesDisclosure.open,
   });
-  useHotkeys([['mod+shift+F', (event) => {
-    if (event.isComposing || event.keyCode === 229 || document.querySelector('[aria-modal="true"]')) return;
-    event.preventDefault();
-    setWebSearch(!webSearch);
-  }, { preventDefault: false }]], []);
   /* Markdown micro-formatting: wrap the current selection (or insert an
      empty marker pair) without leaving the keyboard flow. */
   /* Canvas: a per-conversation scratch document beside the chat. Text
@@ -407,9 +400,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     textarea.focus();
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
   };
-  const placeholder = webSearch ? t({ en: 'Search the web', zh: '搜索网页' }) : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+  const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
-  const contextCount = Number(mode === 'tutor') + Number(webSearch) + Number(Boolean(directive)) + selectedConnectors.length;
+  const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
     {slash.menu}
     <ComposerPrimitive.AttachmentDropzone asChild>
@@ -442,10 +435,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           }} />
       </div>
       <div className={styles.composerContext}>
-        {webSearch && <Button size="compact-sm" variant="subtle" className={`${styles.composerChip} ${styles.contextChip}`}
-          leftSection={<GlobeIcon size={16} />} rightSection={<XmarkIcon size={12} />}
-          aria-label={t({ en: 'Turn off web search', zh: '关闭联网搜索' })}
-          onClick={() => setWebSearch(false)}>{t({ en: 'Search', zh: '搜索' })}</Button>}
         {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
         {directive && (
           <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.contextChip}`}
@@ -602,8 +591,6 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
 }) {
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
-  const webSearch = useChatOptions((state) => state.webSearch);
-  const setWebSearch = useChatOptions((state) => state.setWebSearch);
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const t = useLanguage();
@@ -681,14 +668,6 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
-        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch} closeMenuOnClick
-          classNames={{ itemIndicator: styles.menuChecked }}>
-          <span className={styles.menuRow}>
-            <GlobeIcon size={20} className={styles.menuAccentGlyph} />
-            <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Find recent information', zh: '查找最新信息' })}</span>
-          </span>
-        </Menu.CheckboxItem>
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>

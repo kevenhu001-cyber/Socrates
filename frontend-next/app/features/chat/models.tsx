@@ -36,13 +36,11 @@ export const useChatOptions = create<{
   mode: 'chat' | 'tutor';
   reasoning: ReasoningLevel;
   speed: 'standard' | 'fast';
-  webSearch: boolean;
   directive: string | null;
   setModel: (modelId: string) => void;
   setMode: (mode: 'chat' | 'tutor') => void;
   setReasoning: (reasoning: ReasoningLevel) => void;
   setSpeed: (speed: 'standard' | 'fast') => void;
-  setWebSearch: (webSearch: boolean) => void;
   setDirective: (directive: string | null) => void;
 }>()(
   persist(
@@ -51,13 +49,11 @@ export const useChatOptions = create<{
       mode: 'chat',
       reasoning: 'auto',
       speed: 'standard',
-      webSearch: false,
       directive: null,
       setModel: (modelId) => set({ modelId }),
       setMode: (mode) => set({ mode }),
       setReasoning: (reasoning) => set({ reasoning }),
       setSpeed: (speed) => set({ speed }),
-      setWebSearch: (webSearch) => set({ webSearch }),
       setDirective: (directive) => set({ directive }),
     }),
     { name: 'socrates-web-chat-options', skipHydration: true },

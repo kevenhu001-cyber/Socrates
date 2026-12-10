@@ -158,9 +158,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(nav).toHaveCSS('width', '52px');
   await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await chooseMediumEffort(page);
-  await composer.press('Control+Shift+F');
-  await expect(page.getByRole('button', { name: 'Turn off web search' })).toBeVisible();
-  await expect(composer).toHaveAttribute('placeholder', 'Search the web');
+  await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   await page.getByRole('menuitem', { name: 'More tools' }).click();
@@ -295,7 +293,7 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('draft in progress');
   await expect(page.getByRole('button', { name: 'Search chats' })).toBeVisible();
-  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('button', { name: 'Search chats' }).click();
   const dialog = page.getByRole('dialog', { name: 'Search' });
   await expect(dialog).toBeVisible();
   const input = dialog.getByRole('combobox', { name: 'Search' });
@@ -304,9 +302,9 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
-  await expect(composer).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Search chats' })).toBeFocused();
   await expect(composer).toHaveValue('draft in progress');
-  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('button', { name: 'Search chats' }).click();
   await expect(input).toBeFocused();
   await input.fill('long');
   const option = dialog.getByRole('option', { name: /Long conversation/ });
@@ -385,17 +383,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   }).toBe(true);
   await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
-  const search = menu.getByRole('menuitemcheckbox', { name: 'Web search' });
-  await expect(search).not.toBeChecked();
-  await search.click();
-  const activeSearch = page.getByRole('button', { name: 'Turn off web search' });
-  await expect(activeSearch).toBeInViewport({ ratio: 1 });
-  await tools.press('Enter');
-  await expect(search).toBeChecked();
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
-  await activeSearch.click();
   await tools.click();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
@@ -636,7 +627,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
-  await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await expect.poll(async () => {
     const bounds = await menu.boundingBox();
     return Boolean(bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 416);

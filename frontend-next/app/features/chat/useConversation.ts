@@ -119,7 +119,6 @@ export function useConversation({
   const selectedMode = useChatOptions((store) => store.mode);
   const reasoning = useChatOptions((store) => store.reasoning);
   const speed = useChatOptions((store) => store.speed);
-  const webSearch = useChatOptions((store) => store.webSearch);
   const directive = useChatOptions((store) => store.directive);
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
@@ -338,7 +337,7 @@ export function useConversation({
       options.onAccepted?.();
       controller = createChatStream({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
-        webSearch,
+        webSearch: true,
         response_speed: speed,
         sessionId: currentId,
         ragSessionId: currentId,
@@ -389,7 +388,7 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
 
   /* Variant groups: assistant replies sharing one parent (explicit
      parentId, else the preceding user row). Editing/regenerating in this

@@ -2,7 +2,7 @@ import {
   ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useOs, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ import { IconButton } from '../ui/IconButton';
 import {
   AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
   LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
-  ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarCollapseIcon, SidebarIcon,
+  ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
@@ -148,8 +148,8 @@ export default function Workspace() {
       {!settingsPage && (mobile ? (
         <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(85vw, 20rem)"
           transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
-          <Drawer.Overlay backgroundOpacity={0.38} />
-          <Drawer.Content aria-label={navLabel} className={styles.drawer}>
+          <Drawer.Overlay className={styles.drawerOverlay} />
+          <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
             <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
           </Drawer.Content>
         </Drawer.Root>
@@ -182,12 +182,6 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
   const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
-  const os = useOs();
-  useHotkeys([['mod+K', (event) => {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
-    event.preventDefault();
-    openSearch();
-  }, { preventDefault: false }]], ['SELECT']);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
@@ -214,7 +208,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
               events={{ hover: true, focus: true, touch: false }}>
               <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
                 onClick={onToggle} aria-label={collapseLabel} aria-expanded={!collapsed}>
-                {collapsed ? <SidebarIcon size={20} /> : <SidebarCollapseIcon size={20} />}
+                <SidebarIcon size={20} />
               </SdkButton>
             </Tooltip>
           )}
@@ -227,9 +221,8 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
           </Link>)}
         {rowTip(search,
           <button type="button" className={styles.navLink} onClick={openSearch} aria-label={search}
-            aria-keyshortcuts="Control+K Meta+K" data-autofocus={mobile || undefined}>
+            data-autofocus={mobile || undefined}>
             <SearchIcon size={20} /><span>{search}</span>
-            <kbd aria-hidden className={styles.shortcut}>{os === 'macos' || os === 'ios' ? '⌘ K' : 'Ctrl K'}</kbd>
           </button>)}
         {navigation.map(({ path, title, Icon }) => rowTip(t(title),
           <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
@@ -576,7 +569,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
           <ConversationListOptions user={user} organization={organization} organize={organize} />
         </Group>
       </Group>
-      {filterOpen && <SdkInput type="search" size="md" autoFocus value={query}
+      {filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
         placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
       {filterOpen && allTags.length > 0 && (

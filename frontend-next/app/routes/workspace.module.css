@@ -70,6 +70,12 @@
   background: var(--sc-sidebar, #fafafa);
 }
 
+.drawerOverlay {
+  background: rgb(0 0 0 / 22%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
 .rail {
   inset-block: 0;
   height: 100dvh;
@@ -172,10 +178,8 @@
   width: 20px;
   height: 20px;
   flex: none;
-  stroke-width: 1.7;
-  /* Glyphs rest one ink step below their labels; they take the primary
-     ink on hover, focus, or when their row is the current page. */
-  color: var(--sc-dimmed);
+  stroke-width: 1.9;
+  color: var(--sc-text);
   transition: color var(--sc-motion-fast, 140ms) var(--sc-ease-out);
 }
 .navLink:hover > svg,
@@ -196,20 +200,6 @@
   text-overflow: ellipsis;
 }
 
-.shortcut {
-  margin-inline-start: auto;
-  margin-inline-end: .35rem;
-  padding: 0 .35rem;
-  color: var(--sc-dimmed);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: 6px;
-  font-family: var(--sc-font-ui);
-  font-size: .625rem;
-  line-height: 14px;
-  white-space: nowrap;
-}
-.nav[data-collapsed] .shortcut { display: none; }
-
 .navScroll {
   flex: 1;
   min-height: 0;
@@ -224,6 +214,15 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+.recentFilter { border-radius: 10px; }
+.recentFilter input { border-radius: inherit; }
+.recents .chromeButton {
+  border-radius: 50%;
+}
+.recents .chromeButton::before,
+.recents .chromeButton::after {
+  border-radius: 50%;
 }
 .recentGroup > p {
   margin: 6px 8px 2px;
@@ -309,7 +308,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   min-height: var(--sc-control);
   padding-inline: 8px 2px;
@@ -324,6 +323,8 @@
   font-weight: 435;
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
+
+.accountTrigger + .footerAction { margin-inline-start: auto; }
 
 .accountIdentity { display: grid; min-width: 0; gap: 1px; }
 .accountIdentity > strong {
@@ -360,22 +361,24 @@
   border-radius: var(--sc-radius-row);
 }
 
-/* Rail: 64px of glyphs. The wordmark, the recent list and the header's search
-   action fold away, every surviving row becomes a square target, and the footer
+/* The wordmark and recent list fold away in the compact rail, and the footer
    stacks the avatar over the gear. */
 .nav[data-collapsed] .brand { display: none; }
 .nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
 .nav[data-collapsed] .navHeaderActions { margin-inline: auto; }
-.nav[data-collapsed] .navHeaderActions .chromeButton { width: 40px; height: 40px; }
+.nav[data-collapsed] .navHeaderActions .chromeButton { width: 36px; height: 36px; border-radius: 50%; }
+.nav[data-collapsed] .navHeaderActions .chromeButton::before,
+.nav[data-collapsed] .navHeaderActions .chromeButton::after { border-radius: 50%; }
 .nav[data-collapsed] .navRows { gap: 2px; padding: 4px 0 0; }
 .nav[data-collapsed] .navLink,
 .nav[data-collapsed] .newChat {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   margin-inline: auto;
   padding: 0;
   gap: 0;
   justify-content: center;
+  border-radius: 50%;
 }
 .nav[data-collapsed] .navLink > span,
 .nav[data-collapsed] .newChat > span { display: none; }
@@ -397,7 +400,7 @@
 }
 .nav[data-collapsed] .accountIdentity,
 .nav[data-collapsed] .accountChevron { display: none; }
-.nav[data-collapsed] .footerAction { margin-inline-start: 0; width: 40px; height: 40px; }
+.nav[data-collapsed] .footerAction { margin-inline-start: 0; width: 36px; height: 36px; border-radius: 50%; }
 
 /* Search palette */
 .paletteResult {
@@ -532,6 +535,7 @@
   .header .chromeButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
+    border-radius: 50%;
   }
 
   .nav {
@@ -550,11 +554,12 @@
   .accountTrigger { min-height: 44px; font-size: 0.9375rem; }
   .recentAction,
   .recents .chromeButton { min-width: 44px; min-height: 44px; }
+  .recents .chromeButton::before,
+  .recents .chromeButton::after { inset: 6px; }
   .footerAction,
   .paletteClose { min-width: 44px; min-height: 44px; }
   .paletteSheet { margin-block-start: 0; }
   .paletteResult { min-height: 44px; }
-  .nav .shortcut { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
