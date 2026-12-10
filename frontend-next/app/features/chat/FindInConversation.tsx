@@ -1,5 +1,5 @@
-import { ActionIcon } from '@mantine/core';
 import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type KeyboardEvent, type RefObject } from 'react';
+import { IconButton } from '../../ui/IconButton';
 import { ChevronDownIcon, SearchIcon, XmarkIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import type { StoredMessage } from './messages';
@@ -267,21 +267,21 @@ export function FindInConversation({
     </div>
     <span className={styles.findStatus} role="status">{status}</span>
     <div className={styles.findActions}>
-      <ActionIcon variant="subtle" color="gray" size="sm" disabled={!matchCount || historyStatus === 'loading'}
+      <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Previous match', zh: '上一处' })} title={t({ en: 'Previous match', zh: '上一处' })}
         onClick={movePrevious}>
         <ChevronDownIcon size={16} className={styles.findPrevious} />
-      </ActionIcon>
-      <ActionIcon variant="subtle" color="gray" size="sm" disabled={!matchCount || historyStatus === 'loading'}
+      </IconButton>
+      <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Next match', zh: '下一处' })} title={t({ en: 'Next match', zh: '下一处' })}
         onClick={moveNext}>
         <ChevronDownIcon size={16} />
-      </ActionIcon>
-      <ActionIcon variant="subtle" color="gray" size="sm"
+      </IconButton>
+      <IconButton compact
         aria-label={t({ en: 'Close find', zh: '关闭查找' })} title={t({ en: 'Close find', zh: '关闭查找' })}
         onClick={onClose}>
         <XmarkIcon size={15} />
-      </ActionIcon>
+      </IconButton>
     </div>
   </div>;
 }

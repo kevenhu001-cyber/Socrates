@@ -1,31 +1,32 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
+  Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { Camera, DeepSearchTelescope, ImageSquarePictureLibrary, Stack as StackIcon } from '@openai/apps-sdk-ui/components/Icon';
-import { Ellipsis } from 'lucide-react';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { motion } from '../../lib/theme';
+import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
-import type { SessionDetail, StoredAttachment } from './messages';
+import { textOf, type SessionDetail, type StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
-import { MobileModelControls, ModelSelector, reasoningLevels, useChatOptions, useModels } from './models';
+import { ChatModeSwitch, MobileModelControls, ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
-import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
+import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
+import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import {
-  CheckIcon, ChevronDownIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PlusIcon, ProjectsIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PhotosIcon, PluginsIcon,
+  PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -78,8 +79,9 @@ function HomeTitle({ name }: { name?: string }) {
   </div>;
 }
 
-function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
-  session: SessionDetail;
+function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: {
+  session?: SessionDetail;
+  modeLocked: boolean;
   findOpen: boolean;
   onFind: () => void;
   setFindButton: (node: HTMLButtonElement | null) => void;
@@ -87,31 +89,36 @@ function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
   const t = useLanguage();
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const compact = mobile && mobileHeaderSlot;
-  const Header = compact ? 'div' : 'header';
-  const content = <Header className={compact ? styles.mobileThreadHeader : styles.threadHeader}>
-    <div className={styles.threadHeading}>
-      <Title order={1} className={styles.threadTitle}>
-        {session.title || session.topic || t({ en: 'Conversation', zh: '对话' })}
-      </Title>
-      {session.branchedFrom?.sessionId && <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
-        {t({ en: 'Original conversation', zh: '原始对话' })}
-      </Anchor>}
-    </div>
-    {compact ? (
+  const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
+  const original = session?.branchedFrom?.sessionId && (
+    <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
+      {t({ en: 'Original conversation', zh: '原始对话' })}
+    </Anchor>
+  );
+  if (mobile) {
+    if (!mobileHeaderSlot) return null;
+    if (!session) return modeLocked ? null : createPortal(<ChatModeSwitch />, mobileHeaderSlot);
+    return createPortal(<div className={styles.mobileThreadHeader}>
+      <div className={styles.threadHeading}><Title order={1} className={styles.threadTitle}>{title}</Title>{original}</div>
       <ShareConversation id={session.id} onFind={onFind} setFindButton={setFindButton} />
-    ) : (
-      <Group gap={4} wrap="nowrap">
-        <ActionIcon ref={setFindButton} variant="subtle" color="gray" size="var(--sc-control-small)"
+    </div>, mobileHeaderSlot);
+  }
+  return <header className={styles.threadHeader}>
+    <ModelSelector chatHeader />
+    {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
+    {session && <>
+      <Title order={1} className={styles.threadTitle}>{title}</Title>
+      <Group gap={4} wrap="nowrap" className={styles.threadActions}>
+        {original}
+        <IconButton ref={setFindButton}
           aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
           aria-expanded={findOpen} onClick={onFind}>
           <SearchIcon size={18} />
-        </ActionIcon>
+        </IconButton>
         <ShareConversation id={session.id} />
       </Group>
-    )}
-  </Header>;
-  return compact ? createPortal(content, compact) : content;
+    </>}
+  </header>;
 }
 
 function Conversation({ session, userId, userName, projectId, initialPrompt }: {
@@ -121,13 +128,58 @@ function Conversation({ session, userId, userName, projectId, initialPrompt }: {
   projectId?: string;
   initialPrompt?: string;
 }) {
+  const { model, pending } = useModels();
+  const conversation = useConversation({ session, userId, model, projectId });
+  if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
+  return <AssistantRuntimeProvider runtime={conversation.runtime}>
+    <ConversationBody session={session} userId={userId} userName={userName} projectId={projectId}
+      initialPrompt={initialPrompt} conversation={conversation} noModel={!model && !pending} />
+  </AssistantRuntimeProvider>;
+}
+
+function ConversationBody({ session, userId, userName, projectId, initialPrompt, conversation, noModel }: {
+  session?: SessionDetail;
+  userId: string;
+  userName?: string;
+  projectId?: string;
+  initialPrompt?: string;
+  conversation: ReturnType<typeof useConversation>;
+  noModel: boolean;
+}) {
   const viewport = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const homeDockTop = useRef<number | null>(null);
+  const isEmpty = useAuiState((state) => state.thread.isEmpty);
+  const sessionId = conversation.activeSessionId ?? session?.id;
+  const draftKey = session?.id ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [pendingInitialPrompt, setPendingInitialPrompt] = useState(initialPrompt);
-  const { model, pending } = useModels();
-  const conversation = useConversation({ session, userId, model, projectId });
+  useLayoutEffect(() => {
+    const element = dock.current;
+    const scrollport = viewport.current;
+    if (!element || !scrollport) return;
+    if (isEmpty) {
+      const measure = () => { homeDockTop.current = element.getBoundingClientRect().top; };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      observer.observe(scrollport);
+      return () => observer.disconnect();
+    }
+    // The same composer moves to the thread footer instead of losing its
+    // editor, focus and open UI to a second independently mounted composer.
+    const previous = homeDockTop.current;
+    homeDockTop.current = null;
+    if (previous == null || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
+    const delta = previous - element.getBoundingClientRect().top;
+    if (Math.abs(delta) < 12) return;
+    const flight = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+      duration: motion.panel, easing: getComputedStyle(element).getPropertyValue('--sc-ease-panel').trim() || 'ease-out',
+    });
+    return () => flight.cancel();
+  }, [isEmpty]);
   const openFind = () => {
     const active = document.activeElement;
     findReturnFocus.current = active instanceof HTMLElement && active !== document.body
@@ -142,50 +194,39 @@ function Conversation({ session, userId, userName, projectId, initialPrompt }: {
       if (destination?.isConnected) destination.focus({ preventScroll: true });
     });
   };
+  useHotkeys([['mod+F', (event) => {
+    if (isEmpty || !session || event.isComposing || event.keyCode === 229 || document.querySelector('[aria-modal="true"]')) return;
+    event.preventDefault();
+    if (findOpen) viewport.current?.querySelector<HTMLInputElement>('[data-find-control] input')?.focus();
+    else openFind();
+  }, { preventDefault: false }]], []);
 
-  if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
-  return <AssistantRuntimeProvider runtime={conversation.runtime}>
-    <ConversationDraft storageKey={`socrates-next-draft:${userId}:${session?.id ?? (projectId ? `project:${projectId}` : 'new')}`} />
+  return <>
+    <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} />
     <ThreadPrimitive.Root className={styles.thread}>
-      {session && <ThreadHeader session={session} findOpen={findOpen} onFind={openFind}
-        setFindButton={(node) => { findButtonRef.current = node; }} />}
-      <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport}>
-        <AuiIf condition={(state) => state.thread.isEmpty}>
-          <div className={styles.home} data-empty-session={session ? true : undefined}>
-            {!session && <HomeTitle name={userName} />}
-            <div className={styles.homeDock}>
-              {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
-              <TurnNotices conversation={conversation} />
-              <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
-              <ConversationComposer disabled={!model && !pending} canSwitchMode={!session} followUp={Boolean(session)} mode={conversation.mode}
-                learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
-                draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId} sessionId={conversation.activeSessionId ?? session?.id} projectId={projectId}
-                initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
-            </div>
-          </div>
-        </AuiIf>
-        <AuiIf condition={(state) => !state.thread.isEmpty}>
-          <Transcript viewport={viewport} sessionId={conversation.activeSessionId ?? session?.id}
+      <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
+        setFindButton={(node) => { findButtonRef.current = node; }} />
+      <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-empty={isEmpty || undefined}>
+        {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
+          : <Transcript viewport={viewport} sessionId={sessionId}
             storedMessages={conversation.messages}
             variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
             findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
-            loadAllEarlier={conversation.loadAllEarlier} />
-        </AuiIf>
-        <AuiIf condition={(state) => !state.thread.isEmpty}>
-          <ThreadPrimitive.ViewportFooter className={styles.footer}>
-            <ScrollToBottom />
+            loadAllEarlier={conversation.loadAllEarlier} />}
+        <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
+          {!isEmpty && <ScrollToBottom />}
+          <div ref={dock}>
             {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
             <TurnNotices conversation={conversation} />
             <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
-            <ConversationComposer disabled={!model && !pending} canSwitchMode={false} followUp={Boolean(session)} mode={conversation.mode}
-              learningMode={conversation.learningMode} setLearningMode={conversation.setLearningMode} addLibraryFile={conversation.addLibraryFile}
-              draftKey={conversation.activeSessionId ?? session?.id ?? 'new'} userId={userId} sessionId={conversation.activeSessionId ?? session?.id} projectId={projectId}
+            <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
+              draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
               initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
-          </ThreadPrimitive.ViewportFooter>
-        </AuiIf>
+          </div>
+        </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>
-  </AssistantRuntimeProvider>;
+  </>;
 }
 
 function ConversationDraft({ storageKey }: { storageKey: string }) {
@@ -245,26 +286,22 @@ function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConv
 function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; onCancel: () => void }) {
   const t = useLanguage();
   if (!queued) return null;
-  return <div className={styles.queueBanner} role="status">
-    <span className={styles.queueLabel}>
+  return <div className={styles.queueBanner}>
+    <span className={styles.queueLabel} role="status">
       {t({ en: 'Queued', zh: '已排队' })}
       <strong>{queued.text}</strong>
     </span>
-    <ActionIcon variant="subtle" color="gray" size="sm" onClick={onCancel}
+    <IconButton compact onClick={onCancel}
       aria-label={t({ en: 'Cancel queued message', zh: '取消排队消息' })}>
       <XmarkIcon size={14} />
-    </ActionIcon>
+    </IconButton>
   </div>;
 }
 
-function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learningMode, setLearningMode, addLibraryFile, initialPrompt, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
   disabled: boolean;
-  canSwitchMode: boolean;
   followUp: boolean;
-  mode: 'chat' | 'tutor';
-  learningMode: string | null;
-  setLearningMode: (value: string | null) => void;
-  addLibraryFile: (file: StoredAttachment) => Promise<void>;
+  conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
@@ -273,6 +310,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   projectId?: string;
 }) {
   const t = useLanguage();
+  const { mode, learningMode, setLearningMode, addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
   /* A surface's `prompt` button hands its text to the composer instead of
      sending immediately, so the reader can edit before it goes out. */
@@ -295,17 +333,29 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
 
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
-  const slashQuery = useAuiState((state) => /^\/([^\s/]*)$/.exec(state.composer.text)?.[1] ?? null);
+  const draft = useAuiState((state) => state.composer.text);
+  const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
+  const webSearch = useChatOptions((state) => state.webSearch);
+  const setWebSearch = useChatOptions((state) => state.setWebSearch);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
+  const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
   const [researchOpened, researchDisclosure] = useDisclosure(false);
   const [researchSeed, setResearchSeed] = useState('');
-  const pickTemplate = (template: PromptTemplate) => {
-    setComposerText(root.current, template.body);
-    root.current?.querySelector('textarea')?.focus();
-  };
+  const slash = useSlashTemplates(slashQuery, {
+    onPick: (template) => {
+      setComposerText(root.current, template.body);
+      root.current?.querySelector('textarea')?.focus();
+    },
+    onManage: templatesDisclosure.open,
+  });
+  useHotkeys([['mod+shift+F', (event) => {
+    if (event.isComposing || event.keyCode === 229 || document.querySelector('[aria-modal="true"]')) return;
+    event.preventDefault();
+    setWebSearch(!webSearch);
+  }, { preventDefault: false }]], []);
   /* Markdown micro-formatting: wrap the current selection (or insert an
      empty marker pair) without leaving the keyboard flow. */
   /* Canvas: a per-conversation scratch document beside the chat. Text
@@ -357,39 +407,61 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     textarea.focus();
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
   };
-  const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+  const placeholder = webSearch ? t({ en: 'Search the web', zh: '搜索网页' }) : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const contextCount = Number(mode === 'tutor') + Number(webSearch) + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
-    {slashQuery != null && (
-      <SlashMenu query={slashQuery} onPick={pickTemplate} onManage={templatesDisclosure.open} />
-    )}
-    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}>
+    {slash.menu}
+    <ComposerPrimitive.AttachmentDropzone asChild>
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
+      data-stacked={contextCount > 0 || draft.includes('\n') || undefined}
+      data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode}
+        <AttachmentMenu addLibraryFile={addLibraryFile}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
           }}
+          onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
           onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input asChild>
-          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
-            onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)} />
-        </ComposerPrimitive.Input>
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
+          submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu} unstable_focusOnScrollToBottom={false}
+          onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
+          onKeyDown={(event) => {
+            slash.inputProps.onKeyDown(event);
+            if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== 'ArrowUp'
+              || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || draft || !followUp) return;
+            const last = conversation.messages.slice().reverse().find((message) => message.role === 'user');
+            if (!last) return;
+            event.preventDefault();
+            setComposerText(root.current, textOf(last));
+          }} />
       </div>
-      <div className={styles.composerOptions}>
+      <div className={styles.composerContext}>
+        {webSearch && <Button size="compact-sm" variant="subtle" className={`${styles.composerChip} ${styles.contextChip}`}
+          leftSection={<GlobeIcon size={16} />} rightSection={<XmarkIcon size={12} />}
+          aria-label={t({ en: 'Turn off web search', zh: '关闭联网搜索' })}
+          onClick={() => setWebSearch(false)}>{t({ en: 'Search', zh: '搜索' })}</Button>}
         {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
         {directive && (
-          <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.learningChip}`}
+          <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.contextChip}`}
             rightSection={<XmarkIcon size={12} aria-hidden />}
             aria-label={t({ en: 'Clear writing mode', zh: '清除写作模式' })}
             onClick={() => setDirective(null)}>
             {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
         )}
+        {selectedConnectors.map((connector) => <Button size="compact-sm" variant="subtle" key={connector.id}
+          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<PluginsIcon size={14} />}
+          rightSection={<XmarkIcon size={12} />}
+          aria-label={t({ en: `Remove ${connector.name} from next message`, zh: `不在下一条消息中使用 ${connector.name}` })}
+          onClick={() => toggleConnector(connector)}>{connector.name}</Button>)}
+      </div>
+      <div className={styles.composerOptions}>
         {hasSelection && <>
           <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
             onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></SdkButton>
@@ -398,10 +470,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
           <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
             onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
         </>}
-        {mobile ? <MobileModelControls /> : <>
-          <ReasoningMenu />
-          <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
-        </>}
+        {mobile && <MobileModelControls />}
         <DictationButton />
       </div>
       <div className={styles.sendControl}>
@@ -419,6 +488,9 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         </AuiIf>
       </div>
     </ComposerPrimitive.Root>
+    </ComposerPrimitive.AttachmentDropzone>
+    <ComposerConnectors opened={connectorsOpened} onClose={connectorsDisclosure.close}
+      selected={selectedConnectors} onToggle={toggleConnector} />
     <Modal opened={templatesOpened} onClose={templatesDisclosure.close}
       title={t({ en: 'Prompt templates', zh: '提示词模板' })} size="lg">
       <TemplatesManager currentUserId={userId} />
@@ -464,7 +536,7 @@ function LearningModeChip({ value, onChange }: {
     ...learningModes.map((item) => ({ id: item.value, label: item.label })),
   ];
   const current = items.find((item) => item.id === value) ?? items[0];
-  return <Menu position="bottom-start" shadow="md" withinPortal>
+  return <Menu position="top-start" shadow="md" withinPortal>
     <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.learningChip}`}
       rightSection={<ChevronDownIcon size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
       {t(current.label)}
@@ -472,24 +544,6 @@ function LearningModeChip({ value, onChange }: {
     <Menu.Dropdown>
       {items.map((item) => <Menu.Item key={item.id ?? 'default'} aria-current={item.id === value ? 'true' : undefined}
         rightSection={item.id === value && <CheckIcon size={14} aria-hidden />} onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
-    </Menu.Dropdown>
-  </Menu>;
-}
-
-function ReasoningMenu() {
-  const t = useLanguage();
-  const reasoning = useChatOptions((state) => state.reasoning);
-  const setReasoning = useChatOptions((state) => state.setReasoning);
-  return <Menu position="bottom-end" width={168} shadow="md" withinPortal>
-    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.reasoningChip}`}
-      rightSection={<ChevronDownIcon size={12} aria-hidden />}
-      aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}>
-      {t(reasoningLevels.find((level) => level.id === reasoning)?.label ?? reasoningLevels[0].label)}
-    </Button></Menu.Target>
-    <Menu.Dropdown>
-      <Menu.Label>{t({ en: 'Reasoning effort', zh: '推理强度' })}</Menu.Label>
-      {reasoningLevels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
-        rightSection={level.id === reasoning && <CheckIcon size={14} aria-hidden />} onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
 }
@@ -533,15 +587,19 @@ const MODE_PRESETS = [
   },
 ] as const;
 
-function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates, onOpenCanvas }: {
+const toolsTransition = {
+  in: { opacity: 1, transform: 'none' },
+  out: { opacity: 0, transform: 'translateY(var(--tool-menu-nudge, -4px))' },
+  transitionProperty: 'opacity, transform',
+};
+
+function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
-  canSwitchMode: boolean;
-  mode: 'chat' | 'tutor';
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
+  onOpenConnectors: () => void;
   onOpenCanvas: () => void;
 }) {
-  const setMode = useChatOptions((state) => state.setMode);
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const webSearch = useChatOptions((state) => state.webSearch);
@@ -559,8 +617,10 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const forcedColors = useMediaQuery('(forced-colors: active)');
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileMenuOffset, setMobileMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -579,11 +639,12 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
     <Menu position="top-start" floatingStrategy={mobile ? 'fixed' : 'absolute'}
+      opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
-      transitionProps={mobile ? {
-        transition: 'fade', duration: motion.overlay,
+      transitionProps={{
+        transition: toolsTransition, duration: forcedColors ? 0 : motion.overlay, exitDuration: forcedColors ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
-      } : undefined}
+      }}
       onOpen={() => {
         const trigger = toolsTrigger.current;
         const composer = trigger?.closest('[data-composer-root]');
@@ -601,26 +662,26 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
           },
         },
       } : { shift: { padding: 16 } }}
-      width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
+      width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 320}
       classNames={{ dropdown: styles.composerMenu }}
       styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
-      <Menu.Dropdown>
-        {mobile && <Menu.Item leftSection={<ImageSquarePictureLibrary width={20} height={20} aria-hidden />} onClick={() => images.current?.click()}>
+      <Menu.Dropdown inert={!toolsOpen}>
+        {mobile && <Menu.Item leftSection={<PhotosIcon />} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
           {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<StackIcon width={20} height={20} aria-hidden />}>
+        <Menu.Item onClick={show} leftSection={<StackIcon />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
-        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}
+        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch} closeMenuOnClick
           classNames={{ itemIndicator: styles.menuChecked }}>
           <span className={styles.menuRow}>
             <GlobeIcon size={20} className={styles.menuAccentGlyph} />
@@ -636,13 +697,13 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
             </span>}
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<DeepSearchTelescope width={20} height={20} className={styles.menuAccentGlyph} aria-hidden />} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<Camera width={20} height={20} aria-hidden />} onClick={() => camera.current?.click()}>
+        {mobile && <Menu.Item leftSection={<CameraIcon />} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
         {mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
@@ -654,9 +715,12 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
           offset={4} width={mobile ? 235 : 220}>
           <Menu.Sub.Target>
-            <Menu.Sub.Item leftSection={<Ellipsis size={19} />}>{t({ en: 'More tools', zh: '更多工具' })}</Menu.Sub.Item>
+            <Menu.Sub.Item leftSection={<EllipsisIcon />}>{t({ en: 'More tools', zh: '更多工具' })}</Menu.Sub.Item>
           </Menu.Sub.Target>
-          <Menu.Sub.Dropdown className={styles.composerSubMenu}>
+        <Menu.Sub.Dropdown className={styles.composerSubMenu}>
+            <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
+              {t({ en: 'Connected apps', zh: '已连接的应用' })}
+            </Menu.Item>
             <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
               {t({ en: 'Prompt templates', zh: '提示词模板' })}
             </Menu.Item>
@@ -669,22 +733,14 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
               return <Menu.CheckboxItem key={preset.id} checked={directive === instruction}
                 onChange={(checked) => setDirective(checked ? instruction : null)}>{t(preset.label)}</Menu.CheckboxItem>;
             })}
-            <Menu.Divider />
-            <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
-            <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
-              <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
-              <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
-            </Menu.RadioGroup>
-            {canSwitchMode && !mobile && (
-              <>
-                <Menu.Divider />
-                <Menu.Label>{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>
-                <Menu.RadioGroup value={mode} onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}>
-                  <Menu.RadioItem value="chat">{t({ en: 'Chat', zh: '对话' })}</Menu.RadioItem>
-                  <Menu.RadioItem value="tutor">{t({ en: 'Tutor', zh: '导师' })}</Menu.RadioItem>
-                </Menu.RadioGroup>
-              </>
-            )}
+            {mobile && <>
+              <Menu.Divider />
+              <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
+              <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
+                <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
+                <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
+              </Menu.RadioGroup>
+            </>}
           </Menu.Sub.Dropdown>
         </Menu.Sub>
       </Menu.Dropdown>
@@ -742,10 +798,10 @@ function ShareConversation({ id, onFind, setFindButton }: {
     {onFind ? (
       <Menu position="bottom-end">
         <Menu.Target>
-          <ActionIcon ref={setFindButton} variant="subtle" color="gray" size="var(--sc-control-touch)"
+          <IconButton ref={setFindButton}
             aria-label={t({ en: 'More conversation actions', zh: '更多对话操作' })}>
-            <Ellipsis size={20} />
-          </ActionIcon>
+            <EllipsisIcon />
+          </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Item leftSection={<SearchIcon size={18} />} onClick={onFind}>

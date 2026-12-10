@@ -4,13 +4,13 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { ActionIcon, Group, Modal, VisuallyHidden } from '@mantine/core';
+import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
-import { Maximize, CircleAlert } from 'lucide-react';
 import { lazy, Suspense, useMemo, type ComponentPropsWithoutRef, type FC } from 'react';
 import 'katex/dist/katex.min.css';
-import { CheckIcon, CopyIcon } from '../../ui/icons';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, CheckIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useDisplayPrefs } from '../../lib/display';
@@ -40,12 +40,12 @@ function CodeHeader({ language, code }: { language?: string; code: string }) {
   return <div className={headerClass} data-language={language || undefined}>
     <span className={styles.codeLanguage}>{hljs.getLanguage(language ?? '')?.name ?? language}</span>
     <Group gap={2} wrap="nowrap">
-      <ActionIcon type="button" className={styles.codeAction} variant="subtle" color="gray"
+      <IconButton compact className={styles.codeAction}
         aria-label={expand} title={expand} onClick={modal.open}>
-        <Maximize size={14} aria-hidden />
-      </ActionIcon>
+        <ExpandIcon size={16} />
+      </IconButton>
       <button type="button" className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
-        {status === 'copied' ? <CheckIcon size={16} /> : status === 'failed' ? <CircleAlert size={16} /> : <CopyIcon size={16} />}
+        {status === 'copied' ? <CheckIcon size={16} /> : status === 'failed' ? <AlertIcon size={16} /> : <CopyIcon size={16} />}
         <span className={styles.codeActionLabel}>{label}</span>
       </button>
     </Group>

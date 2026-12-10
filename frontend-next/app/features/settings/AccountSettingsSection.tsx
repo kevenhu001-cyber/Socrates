@@ -14,7 +14,7 @@ import {
   Title,
 } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { CalendarDays, CircleAlert, MailCheck, ShieldCheck } from 'lucide-react';
+import { AlertIcon, CalendarIcon, MailIcon, SecurityIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
 import { PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
@@ -208,7 +208,7 @@ export function AccountSettingsSection() {
         title={t({ en: 'Account', zh: '账户' })}
         description={t({ en: 'Account status', zh: '账户状态' })}
       >
-        <Alert color="gray" variant="light" icon={<CircleAlert size={18} />}>
+        <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
           <Stack gap="sm" align="flex-start">
             <Text size="sm">
               {t({
@@ -271,7 +271,7 @@ export function AccountSettingsSection() {
 
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
             <Group gap={8}>
-              <MailCheck size={16} />
+              <MailIcon size={16} />
               <div>
                 <Text size="xs" c="dimmed">
                   {t({ en: 'Email verification', zh: '邮箱验证' })}
@@ -284,7 +284,7 @@ export function AccountSettingsSection() {
               </div>
             </Group>
             <Group gap={8}>
-              <CalendarDays size={16} />
+              <CalendarIcon size={16} />
               <div>
                 <Text size="xs" c="dimmed">
                   {t({ en: 'Joined', zh: '加入时间' })}
@@ -293,7 +293,7 @@ export function AccountSettingsSection() {
               </div>
             </Group>
             <Group gap={8}>
-              <ShieldCheck size={16} />
+              <SecurityIcon size={16} />
               <div>
                 <Text size="xs" c="dimmed">
                   {t({ en: 'Plan tier', zh: '方案等级' })}

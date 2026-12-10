@@ -19,8 +19,47 @@
 .threadHeader {
   flex: none;
   min-height: var(--sc-topbar-height);
-  grid-template-columns: minmax(0, 1fr) auto;
-  padding-inline: var(--sc-view-gutter);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding-inline: 12px;
+}
+
+.headerModel {
+  min-width: 0;
+  max-width: min(100%, 18rem);
+  justify-self: start;
+  color: var(--sc-text);
+  font-size: 1.125rem;
+}
+
+.headerModel :global(.mantine-Button-label) {
+  display: block;
+  height: auto;
+  text-overflow: ellipsis;
+}
+
+.headerModel svg, .composerIconButton svg {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+.headerModel[aria-expanded='true'] svg { transform: rotate(180deg); }
+.composerIconButton[aria-expanded='true'] svg { transform: rotate(45deg); }
+
+.headerMode {
+  --segmented-control-background: var(--sc-group);
+  grid-column: 2;
+  min-width: 8rem;
+}
+
+.modelMenuValue {
+  display: inline-block;
+  min-width: 3rem;
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+}
+
+.threadActions {
+  grid-column: 3;
+  min-width: 0;
+  justify-self: end;
 }
 
 .threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
@@ -59,12 +98,10 @@
   scrollbar-gutter: stable both-edges;
 }
 
-/* The last lines soften into the composer instead of ending on a hard cut. */
-@media (forced-colors: none) {
-  .viewport {
-    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), transparent);
-    mask-image: linear-gradient(to bottom, black calc(100% - 1.5rem), transparent);
-  }
+.viewport[data-empty] {
+  justify-content: safe center;
+  gap: clamp(21px, 2.35vw, 32px);
+  padding-block: var(--sc-view-gutter) clamp(4rem, 12dvh, 8rem);
 }
 
 .home, .transcript, .footer {
@@ -75,21 +112,19 @@
 
 .home, .guestHome {
   display: flex;
-  flex: 1 0 auto;
-  min-height: min-content;
+  flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(21px, 2.35vw, 32px);
-  padding-block: var(--sc-view-gutter) clamp(4rem, 9.83dvh, 7rem);
 }
+
+.home:empty { display: none; }
 
 .guestHome {
   min-height: 100%;
-  padding-inline: var(--sc-view-gutter);
+  gap: clamp(21px, 2.35vw, 32px);
+  padding: var(--sc-view-gutter);
 }
-
-.homeDock { width: 100%; min-width: 0; }
 
 /* The greeting is a plain sans line, as the reference draws it. */
 .homeGreeting {
@@ -98,6 +133,11 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
+  animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both;
+}
+
+@keyframes greeting-in {
+  from { opacity: 0; transform: translateY(5px); }
 }
 
 .homeTitle {
@@ -114,6 +154,7 @@
 
 .composeArea {
   container: compose / inline-size;
+  position: relative;
   width: 100%;
   min-width: 0;
 }
@@ -137,6 +178,20 @@
               border-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
+.composer[data-stacked] {
+  grid-template-areas:
+    "files files files files"
+    "input input input input"
+    "add context options send";
+  row-gap: 3px;
+}
+
+.composer[data-dragging] {
+  border-color: var(--sc-link);
+  outline: 2px dashed var(--sc-link);
+  outline-offset: 2px;
+}
+
 .attachmentList {
   display: flex;
   flex-wrap: wrap;
@@ -149,21 +204,23 @@
 .message > .attachmentList { margin-block-end: .375rem; }
 .message[data-author='user'] > .attachmentList { justify-content: flex-end; }
 
-/* One row: the writing line, the model menu and the send disc share a centre
-   line, exactly as the reference's empty state draws them. */
 .input { grid-area: input; min-width: 0; align-self: center; }
 
-/* 16 / 26, centred in the 36px control row with no inset of its own. */
 .input textarea {
   display: block;
+  width: 100%;
   min-height: 26px;
   padding: 0;
   border: none;
+  resize: none;
+  background: transparent;
   font: inherit;
   font-size: 1rem;
   line-height: 1.625rem;
   color: var(--mantine-color-text);
 }
+
+.composer[data-stacked] .input textarea { padding-inline: 8px; }
 
 .input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
 .input textarea:focus-visible { outline: none; box-shadow: none; }
@@ -190,15 +247,18 @@
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
 }
+.composerIconButton[aria-expanded='true']::before { background: var(--sc-active); }
 
 .composerMenu {
   max-width: calc(100vw - 2rem);
   padding: 6px;
 }
+.composerMenu[data-position^='top'] { --tool-menu-nudge: 4px; }
 .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
   min-height: var(--sc-control);
   border-radius: var(--sc-radius-row);
 }
+.composerMenu [aria-checked='true'] { background-color: var(--sc-active); }
 .composerMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
 .composerMenu .menuChecked { order: 1; margin-inline: .5rem 0; }
 .composerMenu :global(.mantine-Menu-itemSection[data-position='left']) {
@@ -232,7 +292,7 @@
 .attachmentError { color: var(--mantine-color-red-text); font-size: .8125rem; }
 
 .shareTrigger {
-  min-height: var(--sc-control-small);
+  min-height: var(--sc-control);
   --button-color: var(--sc-text);
 }
 .shareVisibility :global(.mantine-RadioGroup-label) { font-weight: var(--sc-weight-medium); }
@@ -256,7 +316,6 @@
   }
   .menuRow { gap: .6rem; }
   .menuRowSub { font-size: .8125rem; }
-  .composerIconButton[aria-expanded='true']::before { background: var(--sc-active); }
 }
 
 .composerOptions {
@@ -271,6 +330,16 @@
   overflow: hidden;
 }
 
+.composerContext {
+  grid-area: context;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.composerContext:empty { display: none; }
+
 /* Format controls appear for a text selection, never for simple focus. */
 .composer:not(:focus-within) .formatButton { display: none; }
 
@@ -283,7 +352,7 @@
   min-height: 36px;
   border: 0;
   border-radius: 999px;
-  font-size: 1rem;
+  font-size: .875rem;
   font-weight: 400;
 }
 
@@ -295,41 +364,15 @@
   white-space: nowrap;
 }
 
-.modelChip {
-  max-width: 8rem;
-  --button-color: var(--mantine-color-text);
+.contextChip {
+  --button-color: var(--sc-link);
+  --button-hover-color: var(--sc-link);
+  max-width: 10rem;
 }
-
-/* Keep the measured label and chevron slot stable while the menu opens. */
-.modelChip :global(.mantine-Button-section[data-position="right"]) {
-  margin-inline-start: .25rem;
-  opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
-}
-.modelChip[aria-expanded='true'] :global(.mantine-Button-section[data-position="right"]) { opacity: 1; }
-.learningChip { max-width: 7rem; }
-
-.reasoningChip {
-  position: relative;
-  --button-pl: .825rem;
-  --button-pr: .825rem;
-  min-width: 3.35rem;
-}
-
-.reasoningChip :global(.mantine-Button-section[data-position='right']) {
-  position: absolute;
-  inset-inline-end: 4px;
-  margin: 0;
-  opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out),
-              transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.reasoningChip[aria-expanded='true'] {
-  color: var(--mantine-color-text);
-  background: var(--sc-active);
-}
-.reasoningChip[aria-expanded='true'] :global(.mantine-Button-section[data-position='right']) { opacity: 1; transform: rotate(180deg); }
+.contextChip :global(.mantine-Button-section) { flex: none; }
+.contextChip :global(.mantine-Button-section[data-position='right']) { margin-inline-start: .25rem; }
+.contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: .25rem; }
+.learningChip { max-width: 10rem; }
 
 .mobileSettingsTrigger {
   display: flex;
@@ -409,19 +452,6 @@
 }
 
 .configureModel { display: block; text-align: center; margin-top: .5rem; }
-
-@container compose (max-width: 39rem) {
-  .composerChip { --button-pr: .5rem; --button-pl: .5rem; }
-  .modelChip { max-width: 6.5rem; }
-  .learningChip { max-width: 6rem; }
-}
-
-@container compose (max-width: 25rem) {
-  .composerChip { --button-pr: .375rem; --button-pl: .375rem; }
-  .learningChip { flex: 0 1 auto; max-width: 5.5rem; }
-  .modelChip { flex: 0 1 auto; }
-  .reasoningChip { --button-pl: .6875rem; --button-pr: .6875rem; min-width: 3.25rem; }
-}
 
 .chip {
   max-width: 100%;
@@ -534,15 +564,7 @@
 
 .findActions { display: flex; align-items: center; gap: 2px; }
 .findPrevious { transform: rotate(180deg); }
-.transcript[data-finding] > .message { animation: none; }
-
 .message { min-width: 0; }
-.transcript > .message[data-running] { animation: turn-in var(--sc-motion-fast) var(--sc-ease-out); }
-
-@keyframes turn-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
 
 .message[data-author='user'] {
   align-self: flex-end;
@@ -838,28 +860,23 @@
 .spin { animation: tool-spin .9s linear infinite; }
 @keyframes tool-spin { to { transform: rotate(360deg); } }
 
-/* chat-demo's waiting row: three 6px dots fading in a 0.9s round-robin. */
-.waitingDots {
+/* Use the same baseline as the first line of answer prose. */
+.waiting {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
+  block-size: 1lh;
 }
 
-.waitingDots span {
-  width: 6px;
-  height: 6px;
+.waiting::before {
+  content: '';
+  inline-size: .625rem;
+  block-size: .625rem;
   border-radius: 50%;
-  background: var(--sc-dimmed);
-  animation: dot-fade 0.9s linear infinite;
+  background: currentColor;
 }
 
-.waitingDots span:nth-child(2) { animation-delay: 0.1s; }
-.waitingDots span:nth-child(3) { animation-delay: 0.2s; }
-
-@keyframes dot-fade {
-  0%, 100% { opacity: 0.3; }
-  33%, 66% { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .waiting::before { animation: breathe 1.6s ease-in-out 3; }
 }
 .thinking { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .65; } }
@@ -880,9 +897,9 @@
   .turnRetry { min-height: var(--sc-control-touch); }
 }
 
-/* chat-demo message footer: one row, buttons 10px apart, the assistant row
-   nudged 6px left so the first icon centre-lines with the text edge. */
+/* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
+  --turn-action-size: var(--sc-control-small);
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -892,8 +909,11 @@
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-.message[data-author='assistant'] .bottom { margin-inline-start: -6px; }
-.bottom button { min-width: var(--sc-control-small); min-height: var(--sc-control-small); }
+.message[data-author='assistant'] .bottom {
+  margin-inline-start: -6px;
+  min-block-size: calc(var(--turn-action-size) + 8px);
+}
+.bottom button { min-width: var(--turn-action-size); min-height: var(--turn-action-size); }
 .message[data-author='user'] .bottom { justify-content: end; padding-block: 6px 0; }
 
 @media (hover: hover) and (pointer: fine) {
@@ -903,13 +923,33 @@
   .virtualRow[data-last] .message .bottom { opacity: 1; }
 }
 
+.message .bottom[data-pending] { opacity: 0; transition: none; }
+
 .footer {
+  flex: none;
   position: sticky;
   z-index: 1;
   bottom: 0;
   margin-block-start: auto;
   padding-block: .5rem max(26px, env(safe-area-inset-bottom));
   background: var(--sc-canvas);
+}
+
+.footer[data-empty] {
+  position: relative;
+  margin-block-start: 0;
+  padding-block: 0;
+}
+
+@media (forced-colors: none) {
+  .footer:not([data-empty])::before {
+    content: '';
+    position: absolute;
+    inset: -.75rem 0 auto;
+    height: .75rem;
+    background: linear-gradient(transparent, var(--sc-canvas));
+    pointer-events: none;
+  }
 }
 
 .scrollToBottom {
@@ -932,44 +972,55 @@
 
 
 @media (max-width: 47.999em) {
+  .threadHeader { display: none; }
   .viewport { scrollbar-gutter: auto; }
-  .viewport .home {
-    min-height: 100%;
-    display: grid;
-    grid-template-rows: minmax(min-content, 1fr) auto;
-    align-content: stretch;
-    justify-content: stretch;
-    justify-items: center;
-    gap: 1rem;
-    padding-block: .75rem max(1.5rem, env(safe-area-inset-bottom));
+  .viewport[data-empty] {
+    justify-content: flex-end;
+    gap: 0;
+    padding: 0;
   }
-  .viewport .home .homeGreeting { padding-block-end: min(6dvh, 3rem); }
+  .home { flex: 1 0 auto; padding-block: .75rem min(6dvh, 3rem); }
   .homeGreeting { --greeting-size: clamp(1.375rem, 5.8vw, 1.625rem); }
-  .homeDock { grid-row: 2; }
   .guestHome { padding-block: 1rem; }
   .transcript { gap: .875rem; }
   .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
   .activityToggle { min-height: var(--sc-control-touch); }
-  .composer {
+  .composer, .composer[data-stacked] {
     grid-template-areas:
-      "files files files"
-      "input input input"
-      "add options send";
-    grid-template-columns: auto minmax(0, 1fr) auto;
+      "files files files files"
+      "input input input input"
+      "add context options send";
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0 2px;
     padding: 7px 8px;
     border-radius: var(--sc-radius-composer);
     box-shadow: none;
   }
+  .composer[data-many-contexts] {
+    grid-template-areas:
+      "files files files files"
+      "input input input input"
+      "context context context context"
+      "add options options send";
+  }
+  @container compose (max-width: 20rem) {
+    .composer[data-has-context] {
+      grid-template-areas:
+        "files files files files"
+        "input input input input"
+        "context context context context"
+        "add options options send";
+    }
+  }
   :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-line-soft); }
   .composer:has(> .attachmentList:not(:empty)) { row-gap: 3px; }
   .input textarea {
     padding: 0 6px;
-    max-height: clamp(34px, 40dvh, 216px);
+    max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
     overflow-y: auto;
   }
-  .bottom button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
+  .bottom { --turn-action-size: var(--sc-control-touch); }
   .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
   .addControl button, .sendControl .sendButton, .dictationButton {
     width: var(--sc-control-touch);
@@ -977,10 +1028,8 @@
     flex-shrink: 0;
   }
   .composerChip { min-height: var(--sc-control-touch); font-size: .875rem; }
-  .reasoningChip { --button-pl: .6875rem; --button-pr: .6875rem; }
-  @container compose (max-width: 25rem) {
-    .reasoningChip { --button-pl: .625rem; --button-pr: .625rem; }
-  }
+  .composerContext > button { max-width: 100%; }
+  :is(.composer[data-many-contexts], .composer[data-has-context]) .composerContext { padding-inline-start: .125rem; }
   .composer .formatButton { display: none; }
   .composerOptions { gap: 2px; flex-wrap: nowrap; overflow: visible; }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
@@ -1001,15 +1050,14 @@
     --color-text-primary-solid: var(--sc-on-composer-action);
   }
   .footer { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
+  .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .transcript > .message, .virtualRow[data-last] > .message, .activityBody,
-  .spin, .thinking, .mermaidPending, .scrollToBottom, .queueBanner,
-  .dictationRecording, .waitingDots span { animation: none; }
-  .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
-  .activity::details-content, .sourceLink, .surfaceAccordionItem > button::after,
-  :is(.reasoningChip, .modelChip) :global(.mantine-Button-section[data-position='right']) { transition: none; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .activityBody, .spin, .thinking, .mermaidPending, .scrollToBottom, .queueBanner,
+  .dictationRecording { animation: none; }
+  .bottom, .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
+  .activity::details-content, .sourceLink, .surfaceAccordionItem > button::after { transition: none; }
 }
 
 /* Code fences draw a header strip (language + copy) fused to the pre below:
@@ -1232,7 +1280,11 @@
   border-radius: 14px;
   background: var(--sc-rail);
   font-size: 0.8125rem;
-  animation: pill-in var(--sc-motion-fast) var(--sc-ease-out);
+  animation: queue-in var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@keyframes queue-in {
+  from { opacity: 0; transform: translateY(4px); }
 }
 
 .queueLabel {
@@ -2030,7 +2082,9 @@
 .geoCurve {
   fill: none;
   stroke: var(--sc-brand-fill);
-  stroke-width: 2;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .geoCurve {
@@ -2040,17 +2094,16 @@
 .geoPolygon {
   fill: color-mix(in srgb, var(--sc-brand-fill) 12%, transparent);
   stroke: var(--sc-brand-fill);
-  stroke-width: 2;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .geoShape {
   fill: none;
   stroke: var(--sc-brand-fill);
-  stroke-width: 2;
-}
-
-.geoVector {
-  marker-end: url(#socrates-geo-arrow);
+  stroke-width: 1.75;
+  vector-effect: non-scaling-stroke;
 }
 
 .geoArrowHead {
@@ -2063,7 +2116,10 @@
 
 .geoLabel {
   fill: var(--mantine-color-text);
-  font-size: 14px;
+  stroke: var(--sc-canvas);
+  stroke-width: 3;
+  paint-order: stroke;
+  font-size: 19px;
 }
 
 .whiteboardGrid {
@@ -2080,17 +2136,23 @@
 }
 
 .slashMenu {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 260px;
-  overflow-y: auto;
-  margin-bottom: 8px;
+  position: absolute;
+  z-index: 2;
+  inset: auto auto calc(100% + 6px) 0;
+  width: min(100%, 24rem);
+  max-height: min(16rem, calc(var(--sc-chat-screen, 100dvh) * .4));
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 6px;
-  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
-  border-radius: 12px;
-  background: var(--mantine-color-body);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-float);
+  animation: slash-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+}
+
+@keyframes slash-in {
+  from { opacity: 0; transform: translateY(4px); }
 }
 
 .slashItem {
@@ -2098,19 +2160,20 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
+  width: 100%;
   padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
   font: inherit;
+  font-size: .875rem;
 }
 
-.slashItem:hover,
-.slashItem:focus-visible {
-  background: var(--mantine-color-default-hover);
+.slashItem:is(:hover, [aria-selected='true']) {
+  background: var(--sc-active);
 }
 
 .slashTitle {
@@ -2123,17 +2186,8 @@
   color: var(--mantine-color-dimmed);
 }
 
-.slashManage {
-  padding: 7px 10px;
-  border: 0;
-  border-top: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
-  border-radius: 8px;
-  background: transparent;
-  color: var(--mantine-color-dimmed);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8rem;
+@media (max-width: 47.999em) {
+  .slashItem { min-height: var(--sc-control-touch); justify-content: center; }
 }
 
 .researchReport {

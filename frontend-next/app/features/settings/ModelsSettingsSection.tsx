@@ -1,7 +1,6 @@
 import styles from './settings.module.css';
 import { useEffect, useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -14,18 +13,10 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import {
-  CheckCircle2,
-  CircleAlert,
-  Image as ImageIcon,
-  KeyRound,
-  Mic,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, CheckCircleIcon, ImageIcon, KeyIcon, MicIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons';
 import { ProviderMark } from '../../ui/ProviderMark';
 import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
@@ -279,7 +270,7 @@ export function ModelsSettingsSection() {
         action={
           <Button
             size="xs"
-            leftSection={<Plus size={14} />}
+            leftSection={<PlusIcon size={16} />}
             disabled={!presets.length}
             onClick={() => setEditor({ mode: 'create', provider: null })}
           >
@@ -289,7 +280,7 @@ export function ModelsSettingsSection() {
       >
         <Stack gap="md">
           {actionError ? (
-            <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               {actionError}
             </Alert>
           ) : null}
@@ -326,7 +317,7 @@ export function ModelsSettingsSection() {
                             : provider.model}
                         </Text>
                         {provider.isActive ? (
-                          <Badge size="xs" color="teal" leftSection={<CheckCircle2 size={10} />}>
+                          <Badge size="xs" color="teal" leftSection={<CheckCircleIcon size={12} />}>
                             {t({ en: 'Active', zh: '当前' })}
                           </Badge>
                         ) : null}
@@ -346,40 +337,37 @@ export function ModelsSettingsSection() {
                         {provider.model ? ` · ${provider.model}` : ''}
                       </Text>
                       <Text size="xs" c="dimmed">
-                        <KeyRound size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
+                        <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
                         {provider.keyHint || '—'}…
                       </Text>
                     </Stack>
                     <Group gap={4} wrap="nowrap">
                       {!provider.isActive ? (
                         <Tooltip label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
-                          <ActionIcon
-                            variant="subtle"
+                          <IconButton compact
                             aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
                             onClick={() => activate(provider)}
                           >
-                            <CheckCircle2 size={16} />
-                          </ActionIcon>
+                            <CheckCircleIcon size={16} />
+                          </IconButton>
                         </Tooltip>
                       ) : null}
                       <Tooltip label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
-                        <ActionIcon
-                          variant="subtle"
+                        <IconButton compact
                           aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
                           onClick={() => setEditor({ mode: 'edit', provider })}
                         >
-                          <Pencil size={16} />
-                        </ActionIcon>
+                          <PencilIcon size={16} />
+                        </IconButton>
                       </Tooltip>
                       <Tooltip label={t({ en: 'Delete provider', zh: '删除服务商' })}>
-                        <ActionIcon
-                          variant="subtle"
+                        <IconButton compact
                           color="red"
                           aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
                           onClick={() => setConfirmDelete(provider)}
                         >
-                          <Trash2 size={16} />
-                        </ActionIcon>
+                          <TrashIcon size={16} />
+                        </IconButton>
                       </Tooltip>
                     </Group>
                   </Group>
@@ -462,7 +450,7 @@ export function ModelsSettingsSection() {
                   en: 'Used by voice input.',
                   zh: '用于语音输入。',
                 })}
-                leftSection={<Mic size={16} />}
+                leftSection={<MicIcon size={16} />}
                 value={preferenceString(preferences, 'voiceLanguage', 'auto')}
                 data={[
                   { value: 'auto', label: t({ en: 'Automatic', zh: '自动' }) },

@@ -1,5 +1,5 @@
 import { useComputedColorScheme } from '@mantine/core';
-import { Cube } from '@openai/apps-sdk-ui/components/Icon';
+import { ModelIcon } from './icons';
 
 // The assets and their attribution live with the existing first-party bundle;
 // never derive an image URL from an API endpoint or user-entered label.
@@ -14,5 +14,5 @@ export function ProviderMark({ providerId, size = 18 }: { providerId?: string | 
   const mark = (scheme === 'dark' && marks[`${prefix}-dark.svg`]) || marks[`${prefix}.svg`];
   return mark
     ? <img src={mark} alt="" width={size} height={size} />
-    : <Cube aria-hidden="true" width={size} height={size} />;
+    : <ModelIcon size={size} />;
 }

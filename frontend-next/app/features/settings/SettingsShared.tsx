@@ -1,11 +1,11 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Reload } from '@openai/apps-sdk-ui/components/Icon';
 import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { Select } from '@openai/apps-sdk-ui/components/Select';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
+import { ReloadIcon } from '../../ui/icons';
 import { readErrorMessage } from './settings.utils';
 import styles from './settings.module.css';
 
@@ -78,7 +78,7 @@ export function QueryBoundary({ loading, error, onRetry, children, loadingLabel 
     <Alert color="danger" variant="soft" title={t({ en: 'Could not load settings', zh: '设置加载失败' })}
       description={readErrorMessage(error, t({ en: 'The request failed. Try again.', zh: '请求失败，请重试。' }))}
       actions={onRetry && <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>
-        <Reload aria-hidden="true" />{t({ en: 'Retry', zh: '重试' })}
+        <ReloadIcon size={16} />{t({ en: 'Retry', zh: '重试' })}
       </Button>} />
   );
   return <>{children}</>;

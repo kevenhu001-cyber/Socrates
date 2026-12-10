@@ -47,9 +47,10 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-phone layout places mode selection in the header and the composer at the bottom. The model and
-attachment menus open beside that composer. The palette, wordmark and visual controls belong to
-Socrates. The favicon and logo use the existing repository assets.
+desktop header groups model, reasoning and speed under one trigger, with Chat/Tutor in the center
+for new chats. Phone mode selection stays in the header; the model and attachment menus open
+beside the bottom-docked composer. The palette, wordmark and visual controls belong to Socrates.
+The favicon and logo use the existing repository assets.
 
 ## UI conventions
 
@@ -63,8 +64,39 @@ action. The default light/dark surface, text, border and action tokens alias the
 semantic palette; the optional Philosophy palette remains a separate user choice. Keep
 Socrates branding, fonts, and provider marks.
 
-For visual polish, keep the established control silhouettes and existing layout. Tune surface colors,
-outline contrast and subtle shadows through the theme tokens before changing radii or geometry.
+Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
+[December mobile web captures](../docs/ref/chatgpt-parity-mobile-web-2026-12-06.md) as separate
+baselines. Desktop has a 260px sidebar and 52px collapsed rail, a centered greeting and a compact
+composer that opens a second row for explicit line breaks and active context. The same editor
+docks under the transcript after the first message without remounting during generation. Mobile
+starts with two rows, 16px view gutters at 320 and 390px, and 44px targets for attachment, dictation
+and send. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
+not for replaying history or animating each streaming token. Reduce motion through the shared
+motion tokens for CSS, Mantine's theme for overlays, and the media query for the dock.
+
+The [ChatGPT web release notes](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)
+describe making room for reading during generation and keeping controls close to the composer.
+Here the tools menu moves a few pixels from the trigger side; checked tools retain both a
+highlight and a checkmark. Before content arrives, a single dot and an accessible status occupy
+one line. Reserve the reply action row until generation settles so revealing controls does not
+move the reader. Do not take over scrolling when the reader has moved into history; only the
+explicit jump to the latest message uses smooth scrolling. Follow
+[W3C C39](https://www.w3.org/WAI/WCAG22/Techniques/css/C39.html) to keep these transitions and the
+scroll jump immediate with reduced motion. These are Socrates behaviors and timings, not
+measurements of ChatGPT's internal implementation.
+
+Interface glyphs come from `app/ui/icons.tsx`: prefer Apps SDK UI paths and share them
+between the shell, composer, settings and directories. The SVG is decorative; put the
+localized name on the control. Use 16px for menu actions and inline indicators, 18-20px
+for controls, and 24px for empty-state glyphs. `IconButton` uses 32/36px targets on desktop
+and 44px on mobile or coarse pointers, independent of the glyph. Keep provider and connector
+brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
+scale on both axes and scope SVG references such as arrow markers to the figure.
+
+Search fields in Library, Projects, Plugins and Scheduled tasks share `DirectorySearch`.
+Mobile settings use grouped rows with a visible disclosure indicator; the desktop rail
+retains its compact navigation. Preserve the route and return keyboard focus to the row
+when coming back from a settings detail page.
 
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
@@ -84,7 +116,7 @@ with system fallback for characters beyond the subset.
 | Area | Integrated in `frontend-next/` | Remaining parity gaps |
 | --- | --- | --- |
 | Shell and account | Nested workspace, recent sessions (time or project groups), move between projects, section/message search, pin/rename/delete, email and GitHub sign-in, email codes, verification and password recovery, `/admin` operator console | Legacy `/profile` redirects to `/settings/account`. The creation surfaces (`/assistants`, `/sites`, `/images`) are intentionally not ported. Verify Clerk/browser-login handoffs and mobile web session compatibility. |
-| Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachments and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch | Port legacy composer context/extension actions. Verify branch metadata and preservation of older history against live storage. |
+| Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachment drop and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch; keyboard prompt templates, previous-prompt recall, and connected-app context for the next message | Remaining extension workflows and rich Canvas editing are not equivalent to the legacy implementation. Verify branch metadata and preservation of older history against live storage. |
 | Sharing | Conversation links, shared chat and exam readers | Artifact sharing and every legacy public alias are not covered. |
 | Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
@@ -104,10 +136,12 @@ belong to paragraphs with server-verified quote ranges; a model's numeric marker
 link. The public reader receives those associations only for URLs already present in its shared
 web-search results, not private runtime or connector data.
 
-1. Restore per-message extension selection. The Web search toggle already suppresses public
-   web, image, and arXiv tools in the server registry for each direct chat turn; it is not
-   an offline mode and does not change account-level connected-app permissions. Do not add
-   approval UI without a live server contract.
+1. The Web search chip shows the active opt-in. When off (the default for new preferences),
+   direct chat suppresses public web, image and arXiv search tools, not all external tools.
+   Existing saved choices are respected. Connected-app chips ask the model to use connected
+   apps when relevant to the next message; they do not change permissions or restrict the
+   account's tool registry. The selection is not replayed from saved history on regeneration.
+   Do not add approval UI without a live server contract.
 2. Restore published artifact links. The shared reader handles conversations and exams; a legacy
    published artifact can also use `/a/:token` but needs a reader for its own public token contract.
 
@@ -119,9 +153,11 @@ storage, or deployment.
 
 `deploy.sh` defaults to `frontend-next/`, and `.github/workflows/ci.yml` carries a dedicated
 `frontend-next` lane (install, typecheck, lint, unit tests, build, Playwright) in the merge gate.
-Automated coverage is the chat transport and library preview-kind unit tests plus the workspace
-and library office-preview Playwright specs; the route and feature parity above is not yet
-exercised broadly.
+The workspace Playwright spec covers the desktop composer dock during a held stream, the
+outgoing search and connected-app context, keyboard navigation and draft recovery, 320/390px
+mobile layouts, and light/dark and reduced-motion states. Narrow and short Chromium viewports
+are not a substitute for testing the soft keyboard on a physical phone. The Playwright spec
+uses an intercepted API; it does not verify a signed-in ChatGPT layout or live provider behavior.
 
 ```sh
 npm run typecheck

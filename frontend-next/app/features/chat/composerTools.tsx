@@ -1,6 +1,6 @@
 import { Select, Alert, Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import styles from './chat.module.css';
@@ -58,45 +58,89 @@ export function builtinTemplates(t: (text: { en: string; zh: string }) => string
   ];
 }
 
-export function usePromptTemplates() {
+function usePromptTemplates(enabled = true) {
   return useQuery({
     queryKey: ['prompt-templates'],
     queryFn: ({ signal }) => api<{ templates: PromptTemplate[] }>('/api/v2/prompts?scope=all&limit=100', { signal }),
+    enabled,
     staleTime: 60_000,
   });
 }
 
-export function SlashMenu({ query, onPick, onManage }: {
-  query: string;
+export function useSlashTemplates(query: string | null, { onPick, onManage }: {
   onPick: (template: PromptTemplate) => void;
   onManage: () => void;
 }) {
   const t = useLanguage();
-  const templates = usePromptTemplates();
+  const menuId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ query: string; index: number }>();
+  const open = query != null && query !== dismissed;
+  const templates = usePromptTemplates(open);
   const builtins = builtinTemplates(t);
   const mine = (templates.data?.templates ?? []).filter((entry) => !entry.isBuiltin);
-  const needle = query.toLowerCase();
+  const needle = query?.toLowerCase() ?? '';
   const matches = (entry: PromptTemplate) =>
     !needle || entry.title.toLowerCase().includes(needle) || entry.body.toLowerCase().includes(needle);
-  const shown = templates.isPending ? builtins.filter(matches) : [...builtins, ...mine].filter(matches).slice(0, 8);
-  return <div className={styles.slashMenu} role="listbox" aria-label={t({ en: 'Prompt templates', zh: '提示词模板' })}>
-    {shown.map((entry) => (
-      <button type="button" key={entry.id} className={styles.slashItem} role="option" aria-selected={false}
-        onMouseDown={(event) => { event.preventDefault(); onPick(entry); }}>
-        <span className={styles.slashTitle}>{entry.title}</span>
-        {entry.description && <span className={styles.slashDescription}>{entry.description}</span>}
+  const shown = [...builtins, ...mine].filter(matches).slice(0, 8);
+  const index = selection && selection.query === query ? Math.min(selection.index, shown.length) : 0;
+  useEffect(() => {
+    if (!open || !scrollRef.current) return;
+    const scroll = scrollRef.current;
+    const item = document.getElementById(`${menuId}-${index}`)?.getBoundingClientRect();
+    const bounds = scroll.getBoundingClientRect();
+    if (item && item.top < bounds.top) scroll.scrollTop += item.top - bounds.top;
+    else if (item && item.bottom > bounds.bottom) scroll.scrollTop += item.bottom - bounds.bottom;
+  }, [open, index, menuId]);
+  const pick = (entry: PromptTemplate) => { setSelection(undefined); onPick(entry); };
+  const manage = () => { setDismissed(query); onManage(); };
+  const menu = open && <div ref={scrollRef} className={styles.slashMenu}>
+    <div id={menuId} role="listbox" aria-label={t({ en: 'Prompt templates', zh: '提示词模板' })}>
+      {shown.map((entry, i) => (
+        <button type="button" key={entry.id} id={`${menuId}-${i}`} className={styles.slashItem} role="option"
+          aria-selected={i === index} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(entry)}>
+          <span className={styles.slashTitle}>{entry.title}</span>
+          {entry.description && <span className={styles.slashDescription}>{entry.description}</span>}
+        </button>
+      ))}
+      <button type="button" id={`${menuId}-${shown.length}`} className={styles.slashItem} role="option"
+        aria-selected={shown.length === index} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={manage}>
+        {t({ en: 'Manage templates', zh: '管理模板' })}
       </button>
-    ))}
+    </div>
     {templates.isError && (
       <Text size="xs" c="dimmed" px="sm" py={6}>
         {t({ en: 'Your templates could not load; built-ins are shown.', zh: '你的模板加载失败，已显示内置模板。' })}
       </Text>
     )}
-    <button type="button" className={styles.slashManage}
-      onMouseDown={(event) => { event.preventDefault(); onManage(); }}>
-      {t({ en: 'Manage templates', zh: '管理模板' })}
-    </button>
   </div>;
+  return {
+    menu,
+    inputProps: {
+      'aria-controls': open ? menuId : undefined,
+      'aria-haspopup': open ? 'listbox' as const : undefined,
+      'aria-activedescendant': open ? `${menuId}-${index}` : undefined,
+      onChange: () => setDismissed(null),
+      onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (!open || query == null || event.nativeEvent.isComposing || event.keyCode === 229
+          || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          event.preventDefault();
+          const count = shown.length + 1;
+          setSelection({ query, index: (index + (event.key === 'ArrowDown' ? 1 : -1) + count) % count });
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          const entry = shown[index];
+          if (entry) pick(entry); else manage();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          setDismissed(query);
+          setSelection(undefined);
+        }
+      },
+    },
+  };
 }
 
 export function TemplatesManager({ currentUserId }: { currentUserId?: string | null }) {
@@ -343,4 +387,3 @@ export function ResearchPanel({ sessionId, projectId, initialQuery }: {
     )}
   </Stack>;
 }
-

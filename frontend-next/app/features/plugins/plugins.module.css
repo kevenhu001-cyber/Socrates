@@ -130,13 +130,6 @@
   content: '';
 }
 
-.rowAction {
-  --ai-color: var(--sc-dimmed);
-  --ai-hover: var(--sc-active);
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-}
-
 @media (hover: hover) {
   .rowDetails:hover .rowName { text-decoration: underline; text-underline-offset: .2em; }
 }
@@ -151,4 +144,9 @@
   .row { padding-block: .25rem; border: 0; gap: .5rem; }
   .rowDetails { gap: .75rem; min-height: 64px; }
   .mark { flex-basis: var(--sc-control); height: var(--sc-control); background: transparent; }
+}
+
+@media (forced-colors: active) {
+  .tab[data-active] { outline: 1px solid Highlight; outline-offset: -1px; }
+  .tab:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }

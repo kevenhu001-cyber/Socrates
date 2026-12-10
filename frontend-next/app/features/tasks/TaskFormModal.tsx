@@ -11,7 +11,7 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { CircleAlert } from 'lucide-react';
+import { AlertIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCreateTaskMutation, useProjectsQuery, useUpdateTaskMutation } from './tasks.queries';
 import { defaultNextRun, isoFromDateTimeLocal, readErrorMessage, toDateTimeLocal } from './tasks.utils';
@@ -222,7 +222,7 @@ function TaskForm({
         </Text>
 
         {formError ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             {formError}
           </Alert>
         ) : null}

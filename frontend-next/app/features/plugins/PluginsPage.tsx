@@ -1,12 +1,9 @@
-import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { ArrowRotateCw, Search as SearchIcon } from '@openai/apps-sdk-ui/components/Icon';
-import { DirectoryEmpty } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -27,9 +24,9 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext, useSearchParams } from 'react-router';
-import { AlertCircle, Ellipsis, Info, Link2, Plug, Plus, RefreshCw, Search, Unplug } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
-import { GearIcon, PlusIcon } from '../../ui/icons';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, EllipsisIcon, GearIcon, InfoIcon, LinkIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, UnlinkIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import gmailMark from '../../../../frontend/src/assets/connector-icons/gmail.svg?url';
 import driveMark from '../../../../frontend/src/assets/connector-icons/googledrive.svg?url';
@@ -39,6 +36,7 @@ import outlookMark from '../../../../frontend/src/assets/connector-icons/outlook
 import linearMark from '../../../../frontend/src/assets/connector-icons/linear.svg?url';
 import todoistMark from '../../../../frontend/src/assets/connector-icons/todoist.svg?url';
 import {
+  CONNECTORS_QUERY_KEY,
   connectConnector,
   disconnectConnector,
   fetchConnectorStatus,
@@ -59,8 +57,6 @@ import {
   isRecoverableStatus,
 } from './utils';
 import styles from './plugins.module.css';
-
-const CONNECTORS_QUERY_KEY = ['plugins', 'connectors'] as const;
 
 type PluginsTab = 'all' | 'connected';
 
@@ -112,15 +108,15 @@ function ConnectorRow({
   const name = connector.name;
   const connected = isConnected(connector);
   let action = {
-    Icon: Info, label: t({ en: `${name} unavailable, view details`, zh: `${name} 暂不可连接，查看详情` }), activate: onOpen,
+    Icon: InfoIcon, label: t({ en: `${name} unavailable, view details`, zh: `${name} 暂不可连接，查看详情` }), activate: onOpen,
   };
   if (connected) {
-    action = { Icon: Ellipsis, label: t({ en: `Manage ${name}`, zh: `管理 ${name}` }), activate: onOpen };
+    action = { Icon: EllipsisIcon, label: t({ en: `Manage ${name}`, zh: `管理 ${name}` }), activate: onOpen };
   } else if (isAwaitingAuthorization(connector)) {
-    action = { Icon: RefreshCw, label: t({ en: `Refresh ${name} status`, zh: `刷新 ${name} 状态` }), activate: onRefresh };
+    action = { Icon: ReloadIcon, label: t({ en: `Refresh ${name} status`, zh: `刷新 ${name} 状态` }), activate: onRefresh };
   } else if (connectable) {
     action = {
-      Icon: Plus,
+      Icon: PlusIcon,
       label: isRecoverableStatus(connector.connection?.status)
         ? t({ en: `Reconnect ${name}`, zh: `重新连接 ${name}` })
         : t({ en: `Connect ${name}`, zh: `连接 ${name}` }),
@@ -139,10 +135,10 @@ function ConnectorRow({
           {status && <VisuallyHidden>{status}</VisuallyHidden>}
         </span>
       </UnstyledButton>
-      <ActionIcon className={styles.rowAction} variant="subtle" color="gray" radius="xl"
+      <IconButton
         loading={connecting || refreshing} onClick={action.activate} aria-label={action.label} title={action.label}>
-        <action.Icon size={20} strokeWidth={1.7} />
-      </ActionIcon>
+        <action.Icon />
+      </IconButton>
     </li>
   );
 }
@@ -307,15 +303,15 @@ export default function PluginsPage() {
       <Title order={1} className={styles.title}>{t({ en: 'Plugins', zh: '插件' })}</Title>
       <div className={styles.headerActions}>
         <Menu position="bottom-end" width={200}>
-          <Menu.Target><SdkButton variant="ghost" color="secondary" pill uniform size="2xl"
+          <Menu.Target><IconButton
             aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
             <GearIcon size={20} />
-          </SdkButton></Menu.Target>
+          </IconButton></Menu.Target>
           <Menu.Dropdown>
-            <Menu.Item leftSection={<ArrowRotateCw aria-hidden width={16} height={16} />} onClick={() => void connectorsQuery.refetch()}>
+            <Menu.Item leftSection={<ReloadIcon size={16} />} onClick={() => void connectorsQuery.refetch()}>
               {t({ en: 'Refresh plugins', zh: '刷新插件' })}
             </Menu.Item>
-            <Menu.Item leftSection={<Plug size={16} aria-hidden />} onClick={() => { setQuery(''); setTab('connected'); }}>
+            <Menu.Item leftSection={<PluginsIcon size={16} />} onClick={() => { setQuery(''); setTab('connected'); }}>
               {connectionsLabel}
             </Menu.Item>
           </Menu.Dropdown>
@@ -346,7 +342,7 @@ export default function PluginsPage() {
         {data && !configured ? (
           <Alert
             color="yellow"
-            icon={<AlertCircle size={18} />}
+            icon={<AlertIcon size={18} />}
             title={t({ en: 'Connector service is not configured', zh: '连接器服务尚未配置' })}
           >
             {t({
@@ -359,7 +355,7 @@ export default function PluginsPage() {
         {returnConnectorId ? (
           <Alert
             color={returnStatusQuery.isError ? 'red' : returnColor}
-            icon={<AlertCircle size={18} />}
+            icon={<AlertIcon size={18} />}
             title={
               returnStatusQuery.isError
                 ? t({ en: 'Could not check the connection', zh: '无法检查连接' })
@@ -385,7 +381,7 @@ export default function PluginsPage() {
               <Button
                 size="xs"
                 variant="light"
-                leftSection={<RefreshCw size={14} />}
+                leftSection={<ReloadIcon size={16} />}
                 loading={returnStatusQuery.isFetching}
                 onClick={() => void returnStatusQuery.refetch()}
               >
@@ -396,33 +392,23 @@ export default function PluginsPage() {
         ) : null}
 
         {statusMutation.isError ? (
-          <Alert color="red" icon={<AlertCircle size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {readableError(statusMutation.error, t)}
           </Alert>
         ) : null}
         {connectMutation.isError && !credentialTarget && !selectedConnector ? (
-          <Alert color="red" icon={<AlertCircle size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {readableError(connectMutation.error, t)}
           </Alert>
         ) : null}
         {disconnectMutation.isError && !disconnectTarget ? (
-          <Alert color="red" icon={<AlertCircle size={18} />}>
+          <Alert color="red" icon={<AlertIcon size={18} />}>
             {readableError(disconnectMutation.error, t)}
           </Alert>
         ) : null}
 
-        <Input
-          size={mobile ? 'lg' : '2xl'}
-          pill
-          name="plugin-search"
-          autoComplete="off"
-          placeholder={t({ en: 'Search plugins', zh: '搜索插件' })}
-          aria-label={t({ en: 'Search plugins', zh: '搜索插件' })}
-          startAdornment={<SearchIcon width={16} height={16} aria-hidden />}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+        <DirectorySearch compact={mobile} label={t({ en: 'Search plugins', zh: '搜索插件' })}
+          value={query} onChange={setQuery} />
 
         <Tabs variant="pills" value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
           <Tabs.List className={styles.tabs} aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
@@ -445,7 +431,7 @@ export default function PluginsPage() {
             ) : connectorsQuery.isError ? (
               <Alert
                 color="red"
-                icon={<AlertCircle size={18} />}
+                icon={<AlertIcon size={18} />}
                 title={t({ en: 'Could not load plugins', zh: '无法加载插件' })}
               >
                 <Stack gap="xs" align="flex-start">
@@ -457,7 +443,7 @@ export default function PluginsPage() {
               </Alert>
             ) : connectors.length === 0 ? (
               <DirectoryEmpty
-                icon={<Plug size={24} />}
+                icon={<PluginsIcon size={24} />}
                 title={t({ en: 'No plugins available', zh: '暂无可用插件' })}
                 description={t({
                   en: 'The server returned an empty connector catalog. Check the connector service configuration.',
@@ -466,7 +452,7 @@ export default function PluginsPage() {
               />
             ) : visibleConnectors.length === 0 ? (
               <DirectoryEmpty
-                icon={<Search size={24} />}
+                icon={<SearchIcon size={24} />}
                 title={
                   tab === 'connected' && !query.trim()
                     ? t({ en: 'No connected apps yet', zh: '还没有已连接的应用' })
@@ -569,7 +555,7 @@ export default function PluginsPage() {
                     {formatConnectionDate(selectedConnector.connection?.updatedAt, t)}
                   </Text>
                   {selectedConnector.connection?.lastError ? (
-                    <Alert color="red" icon={<AlertCircle size={18} />}>
+                    <Alert color="red" icon={<AlertIcon size={18} />}>
                       {selectedConnector.connection.lastError}
                     </Alert>
                   ) : null}
@@ -623,7 +609,7 @@ export default function PluginsPage() {
             </Stack>
 
             {connectMutation.isError ? (
-              <Alert color="red" icon={<AlertCircle size={18} />}>
+              <Alert color="red" icon={<AlertIcon size={18} />}>
                 {readableError(connectMutation.error, t)}
               </Alert>
             ) : null}
@@ -641,7 +627,7 @@ export default function PluginsPage() {
               {hasConnection(selectedConnector) ? (
                 <Button
                   variant="light"
-                  leftSection={<RefreshCw size={16} />}
+                  leftSection={<ReloadIcon size={16} />}
                   loading={
                     statusMutation.isPending && statusMutation.variables === selectedConnector.id
                   }
@@ -654,7 +640,7 @@ export default function PluginsPage() {
               !isConnected(selectedConnector) &&
               !isAwaitingAuthorization(selectedConnector) ? (
                 <Button
-                  leftSection={<Link2 size={16} />}
+                  leftSection={<LinkIcon size={16} />}
                   onClick={() => startConnect(selectedConnector)}
                 >
                   {isRecoverableStatus(selectedConnector.connection?.status)
@@ -674,7 +660,7 @@ export default function PluginsPage() {
                 <Button
                   variant="light"
                   color="red"
-                  leftSection={<Unplug size={16} />}
+                  leftSection={<UnlinkIcon size={16} />}
                   onClick={() => {
                     disconnectMutation.reset();
                     setDisconnectTarget(selectedConnector);
@@ -705,12 +691,12 @@ export default function PluginsPage() {
                 {authMethodDescription(credentialTarget, t)}
               </Text>
               {connectMutation.isError ? (
-                <Alert color="red" icon={<AlertCircle size={18} />}>
+                <Alert color="red" icon={<AlertIcon size={18} />}>
                   {readableError(connectMutation.error, t)}
                 </Alert>
               ) : null}
               {credentialFields.length === 0 ? (
-                <Alert color="red" icon={<AlertCircle size={18} />}>
+                <Alert color="red" icon={<AlertIcon size={18} />}>
                   {t({
                     en: 'The server did not describe the credential fields for this connector.',
                     zh: '服务器未说明此连接器所需的凭据字段。',
@@ -771,7 +757,7 @@ export default function PluginsPage() {
               : null}
           </Text>
           {disconnectMutation.isError ? (
-            <Alert color="red" icon={<AlertCircle size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(disconnectMutation.error, t)}
             </Alert>
           ) : null}

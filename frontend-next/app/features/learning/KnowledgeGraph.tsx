@@ -1,8 +1,9 @@
-import { ActionIcon, Badge, Button, Group, Stack, Text } from '@mantine/core';
+import { Badge, Button, Group, Stack, Text } from '@mantine/core';
 import { buildKnowledgeGraph, clampZoom, fitZoom, GRAPH_ZOOM_STEP } from '@socrates/core/studyModel';
-import { LocateFixed, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
+import { IconButton } from '../../ui/IconButton';
+import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import styles from './knowledgeGraph.module.css';
 
 const MAP_HEIGHT = 292;
@@ -133,19 +134,19 @@ export function KnowledgeGraph({ nodes, onPractice }: {
           : t({ en: 'Lines follow the topic order. Select a node to inspect it.', zh: '连线表示知识点顺序。选择节点可查看详情。' })}
       </Text>
       <Group gap={4} wrap="nowrap" role="group" aria-label={t({ en: 'Map zoom controls', zh: '地图缩放' })}>
-        <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t({ en: 'Zoom out', zh: '缩小' })}
+        <IconButton compact aria-label={t({ en: 'Zoom out', zh: '缩小' })}
           onClick={() => setZoom(clampZoom(scale / GRAPH_ZOOM_STEP))}>
-          <ZoomOut size={16} />
-        </ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t({ en: 'Fit map to view', zh: '适合视图' })}
+          <ZoomOutIcon size={16} />
+        </IconButton>
+        <IconButton compact aria-label={t({ en: 'Fit map to view', zh: '适合视图' })}
           onClick={fitView}>
-          <LocateFixed size={15} />
-        </ActionIcon>
+          <ExpandIcon size={16} />
+        </IconButton>
         <Text size="xs" c="dimmed" className={styles.zoomLabel}>{Math.round(scale * 100)}%</Text>
-        <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t({ en: 'Zoom in', zh: '放大' })}
+        <IconButton compact aria-label={t({ en: 'Zoom in', zh: '放大' })}
           onClick={() => setZoom(clampZoom(scale * GRAPH_ZOOM_STEP))}>
-          <ZoomIn size={16} />
-        </ActionIcon>
+          <ZoomInIcon size={16} />
+        </IconButton>
       </Group>
     </Group>
     {selectedNode && <div className={styles.detail} aria-live="polite">

@@ -4,15 +4,9 @@ import {
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useOs, useReducedMotion } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
-import { Archive as ArchiveIcon, Pin as PinIcon, Unpin, Unarchive, X } from '@openai/apps-sdk-ui/components/Icon';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpenCheck, CircleUserRound, SlidersHorizontal, Languages, LogIn, LogOut, MessageSquare, Moon,
-  ShieldCheck, Sun, Tag,
-} from 'lucide-react';
-import { Fragment, useEffect, useId, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
@@ -23,9 +17,12 @@ import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { IconButton } from '../ui/IconButton';
 import {
-  CheckIcon, ChevronDownIcon, EllipsisIcon, ExamsIcon, PencilIcon, TrashIcon, GearIcon, LibraryIcon, LinkIcon, NewChatIcon, PluginsIcon,
-  ProjectsIcon, ScheduledIcon, SearchIcon, SidebarCollapseIcon, SidebarIcon,
+  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
+  ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarCollapseIcon, SidebarIcon,
+  SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
@@ -38,7 +35,7 @@ const secondaryNavigation = [
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
-const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: BookOpenCheck };
+const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
 
 export interface WorkspaceOutletContext {
   mobileHeaderSlot: HTMLDivElement | null;
@@ -48,10 +45,12 @@ export default function Workspace() {
   const t = useLanguage();
   const account = useAccount();
   const location = useLocation();
+  const navigate = useNavigate();
+  const shellRef = useRef<HTMLDivElement>(null);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useReducedMotion();
   const [drawerOpened, { open, close }] = useDisclosure(false);
-  const [railCollapsed, { toggle: toggleRail }] = useDisclosure(false);
+  const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
@@ -59,6 +58,7 @@ export default function Workspace() {
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+  const keyboardAware = mobile && (homePage || activeThread);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
@@ -70,6 +70,38 @@ export default function Workspace() {
     if (accountTheme === 'system') setColorScheme('auto');
   }, [accountTheme, setColorScheme]);
   useEffect(close, [location.key, mobile, close]);
+  useEffect(() => {
+    const shell = shellRef.current;
+    const visual = window.visualViewport;
+    if (!keyboardAware || !shell || !visual) return;
+    // Some mobile browsers resize only the visual viewport for the keyboard.
+    const sync = () => {
+      if (visual.scale === 1 && visual.height + 1 < document.documentElement.clientHeight) {
+        shell.style.setProperty('--sc-chat-screen', `${visual.height}px`);
+      } else shell.style.removeProperty('--sc-chat-screen');
+    };
+    sync();
+    visual.addEventListener('resize', sync);
+    return () => {
+      visual.removeEventListener('resize', sync);
+      shell.style.removeProperty('--sc-chat-screen');
+    };
+  }, [keyboardAware]);
+
+  const toggleRail = () => setRailCollapsed((previous) => !previous);
+  useHotkeys([
+    ['mod+\\', (event) => {
+      if (settingsPage || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (mobile) { if (drawerOpened) close(); else open(); }
+      else toggleRail();
+    }, { preventDefault: false }],
+    ['mod+shift+O', (event) => {
+      if (!account.data || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      void navigate('/');
+    }, { preventDefault: false }],
+  ], []);
 
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
@@ -78,17 +110,17 @@ export default function Workspace() {
   );
 
   return (
-    <AppShell className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
+    <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 64 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
       {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm">
-        <ActionIcon variant="subtle" color="gray" className={styles.chromeButton} onClick={open}
+        <IconButton className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
           <SidebarIcon size={20} />
-        </ActionIcon>
+        </IconButton>
         {activeThread ? <>
           <ActionIcon component={Link} to="/" variant="subtle" color="gray" className={styles.chromeButton}
             aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
@@ -96,7 +128,7 @@ export default function Workspace() {
         </> : pluginsPage ? <>
           <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
         </> : <>
-          {homePage && account.data ? <ModeSwitch className={styles.mobileMode} /> : null}
+          {homePage && account.data && <div className={styles.mobileMode} ref={setMobileHeaderSlot} />}
           {account.data && homePage ? (
             <ActionIcon component={Link} to="/plugins" variant="subtle" color="gray"
               className={styles.chromeButton} aria-label={t({ en: 'Plugins', zh: '插件' })}>
@@ -126,8 +158,6 @@ export default function Workspace() {
       ))}
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        {!mobile && homePage && account.data
-          ? <div className={styles.modeDock}><ModeSwitch className={styles.modeSwitch} /></div> : null}
         {account.isPending ? (
           <Center h="100%"><Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>
         ) : account.error ? (
@@ -138,17 +168,6 @@ export default function Workspace() {
       </AppShell.Main>
     </AppShell>
   );
-}
-
-function ModeSwitch({ className }: { className: string }) {
-  const t = useLanguage();
-  const mode = useChatOptions((state) => state.mode);
-  const setMode = useChatOptions((state) => state.setMode);
-  return <SegmentedControl size="lg" pill block gutterSize="lg" className={className} value={mode}
-    onChange={setMode} aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
-    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
-    <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
-  </SegmentedControl>;
 }
 
 function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }: {
@@ -189,7 +208,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
         <div className={styles.navHeaderActions}>
           {mobile ? (
             <SdkButton color="secondary" variant="ghost" uniform size="2xl" iconSize="lg"
-              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><X /></SdkButton>
+              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><XmarkIcon /></SdkButton>
           ) : (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
@@ -239,15 +258,15 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
       <div className={styles.navFooter}>
         {account === null && rowTip(signInLabel,
           <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
-            <LogIn size={18} strokeWidth={1.7} /><span>{signInLabel}</span>
+            <SignInIcon size={18} /><span>{signInLabel}</span>
           </Link>)}
         <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
         {!mobile && !collapsed && (
-          <ActionIcon variant="subtle" color="gray" className={styles.footerAction}
+          <IconButton compact className={styles.footerAction}
             aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
             onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
-            {dark ? <Moon size={16} /> : <Sun size={16} />}
-          </ActionIcon>
+            {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+          </IconButton>
         )}
         <Tooltip label={settings} position="top" withArrow={false}
           events={{ hover: true, focus: true, touch: false }}>
@@ -330,11 +349,11 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     })),
     ...conversations.map((row) => ({
       key: `chat:${row.id}`, href: sessionHref(row),
-      content: <><MessageSquare size={16} strokeWidth={1.7} /><span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span></>,
+      content: <><ChatIcon size={18} /><span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span></>,
     })),
     ...hits.map((hit) => ({
       key: `hit:${hit.kind}:${hit.id}`, href: `/chat/${encodeURIComponent(hit.sessionId)}`, remote: true,
-      content: <><MessageSquare size={16} strokeWidth={1.7} /><span>{hit.kind === 'session' || titles.has(hit.sessionId) ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span> : null}{hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}</span></>,
+      content: <><ChatIcon size={18} /><span>{hit.kind === 'session' || titles.has(hit.sessionId) ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span> : null}{hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}</span></>,
     })),
   ];
   const resultsId = useId();
@@ -373,7 +392,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
           onKeyDown={onSearchKeyDown}
           aria-label={t({ en: 'Search', zh: '搜索' })} />
         <SdkButton uniform size="lg" color="secondary" variant="ghost" aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
-          className={styles.paletteClose} onClick={onClose}><X /></SdkButton>
+          className={styles.paletteClose} onClick={onClose}><XmarkIcon /></SdkButton>
       </div>
       <div className={styles.paletteResults}>
         <Stack gap={2} id={resultsId} role="listbox" aria-label={t({ en: 'Search results', zh: '搜索结果' })}>
@@ -470,7 +489,7 @@ function ConversationListOptions({ user, organization, organize }: {
             <SdkButton color="secondary" variant="ghost" size="sm"
               loading={restore.isPending && restore.variables === row.id}
               onClick={() => restore.mutate(row.id)}>
-              <Unarchive />{t({ en: 'Restore', zh: '恢复' })}
+              <RestoreIcon size={16} />{t({ en: 'Restore', zh: '恢复' })}
             </SdkButton>
           </Group>
         ))}
@@ -662,7 +681,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   });
   return <div className={styles.recentRow} data-menu-open={menuOpened || undefined}>
     <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
-      {row.pinned && <PinIcon width={12} height={12} aria-hidden className={styles.pinMark} />}
+      {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
       <span className={styles.recentTitle}>{baseTitle}</span>
     </NavLink>
     <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
@@ -679,7 +698,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
         }}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        <Menu.Item leftSection={row.pinned ? <Unpin width={16} height={16} /> : <PinIcon width={16} height={16} />} onClick={() => pin.mutate()}>
+        <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} onClick={() => pin.mutate()}>
           {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
         </Menu.Item>
         <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
@@ -688,7 +707,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
         <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
           {t({ en: 'Move to project', zh: '移至项目' })}
         </Menu.Item>
-        <Menu.Item leftSection={<Tag size={15} />} onClick={openTagging}>
+        <Menu.Item leftSection={<TagIcon size={16} />} onClick={openTagging}>
           {t({ en: 'Tags', zh: '标签' })}
           {row.tags?.length ? ` · ${row.tags.join(', ')}` : ''}
         </Menu.Item>
@@ -791,7 +810,7 @@ function AccountMenu({ account, close, settingsLinkState }: {
       width={232} offset={5} shadow="md" withinPortal={false}>
       <Menu.Target>
         <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
-          {account ? <ProfileAvatar name={name} size={28} /> : <CircleUserRound size={20} strokeWidth={1.6} />}
+          {account ? <ProfileAvatar name={name} size={28} /> : <AccountIcon />}
           <span className={styles.accountIdentity}>
             <strong>{name}</strong>
             {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
@@ -804,26 +823,26 @@ function AccountMenu({ account, close, settingsLinkState }: {
         <Menu.Item component={Link} to="/settings" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
           {t({ en: 'Settings', zh: '设置' })}
         </Menu.Item>
-        <Menu.Item component={Link} to="/settings/display" state={settingsLinkState} onClick={close} leftSection={<SlidersHorizontal size={16} />}>
+        <Menu.Item component={Link} to="/settings/display" state={settingsLinkState} onClick={close} leftSection={<DisplayIcon size={16} />}>
           {t({ en: 'Display settings', zh: '显示设置' })}
         </Menu.Item>
-        {account && <Menu.Item component={Link} to="/settings/account" state={settingsLinkState} onClick={close} leftSection={<CircleUserRound size={16} />}>
+        {account && <Menu.Item component={Link} to="/settings/account" state={settingsLinkState} onClick={close} leftSection={<AccountIcon size={16} />}>
           {t({ en: 'Account settings', zh: '账户设置' })}
         </Menu.Item>}
-        <Menu.Item component={Link} to="/admin" onClick={close} leftSection={<ShieldCheck size={16} />}>
+        <Menu.Item component={Link} to="/admin" onClick={close} leftSection={<SecurityIcon size={16} />}>
           {t({ en: 'Admin console', zh: '管理控制台' })}
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item leftSection={dark ? <Sun size={16} /> : <Moon size={16} />}
+        <Menu.Item leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
           onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
           {dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
         </Menu.Item>
-        <Menu.Item leftSection={<Languages size={16} />} onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
+        <Menu.Item leftSection={<LanguageIcon size={16} />} onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
           {language === 'zh' ? 'Switch to English' : '切换为中文'}
         </Menu.Item>
         {account && <>
           <Menu.Divider />
-          <Menu.Item leftSection={<LogOut size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
+          <Menu.Item leftSection={<SignOutIcon size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
             onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
         </>}
         {logout.error && <Menu.Label c="red" role="alert">{logout.error.message}</Menu.Label>}

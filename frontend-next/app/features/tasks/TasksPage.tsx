@@ -1,8 +1,6 @@
-import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { Plus, Search } from '@openai/apps-sdk-ui/components/Icon';
-import { DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -17,9 +15,9 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { CalendarClock, CircleAlert } from 'lucide-react';
 import { useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { AlertIcon, PlusIcon, ScheduledIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
 import { TaskRow } from './TaskRow';
 import { TASK_TEMPLATES, type TaskTemplate } from './taskTemplates';
@@ -158,7 +156,7 @@ export default function TasksPage() {
         <DirectoryHeader
           title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
           action={<SdkButton color="primary" size="lg" pill onClick={() => openCreate()}>
-            <Plus aria-hidden />
+            <PlusIcon size={18} />
             {t({ en: 'New task', zh: '新建任务' })}
           </SdkButton>}
         />
@@ -169,7 +167,7 @@ export default function TasksPage() {
             variant="light"
             withCloseButton
             onClose={() => setBanner(null)}
-            icon={banner.color === 'red' ? <CircleAlert size={18} /> : <CalendarClock size={18} />}
+            icon={banner.color === 'red' ? <AlertIcon size={18} /> : <ScheduledIcon size={18} />}
           >
             {banner.message}
           </Alert>
@@ -177,17 +175,7 @@ export default function TasksPage() {
 
         {hasTasks ? (
           <Group className={directory.toolbar}>
-            <Input
-              aria-label={t({ en: 'Search tasks', zh: '搜索任务' })}
-              placeholder={t({ en: 'Search tasks', zh: '搜索任务' })}
-              startAdornment={<Search width={16} height={16} aria-hidden />}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              className={directory.search}
-              type="search"
-              size="2xl"
-              pill
-            />
+            <DirectorySearch label={t({ en: 'Search tasks', zh: '搜索任务' })} value={query} onChange={setQuery} />
             <SegmentedControl value={scope} onChange={setScope} pill size="2xl"
               aria-label={t({ en: 'Task filter', zh: '任务筛选' })}>
               <SegmentedControl.Option value="all">{t({ en: 'All', zh: '全部' })}</SegmentedControl.Option>
@@ -206,7 +194,7 @@ export default function TasksPage() {
             </Stack>
           </Center>
         ) : tasks.error ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             <Stack gap="sm" align="flex-start">
               <Text size="sm">
                 {readErrorMessage(
@@ -225,7 +213,7 @@ export default function TasksPage() {
         ) : !hasTasks ? (
           <Stack gap={0} maw={560} w="100%" mx="auto">
             <div className={directory.empty} data-task-starter-heading>
-              <span className={directory.emptyIcon} aria-hidden="true"><CalendarClock size={24} strokeWidth={1.7} /></span>
+              <span className={directory.emptyIcon} aria-hidden="true"><ScheduledIcon size={24} /></span>
               <Title order={2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
               <Text size="sm" c="dimmed" ta="center">
                 {t({ en: 'Choose a starter or write a task of your own.', zh: '从以下示例开始，或编写自己的任务。' })}

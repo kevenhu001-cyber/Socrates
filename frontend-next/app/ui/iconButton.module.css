@@ -1,0 +1,17 @@
+.root {
+  --sc-icon-target: var(--sc-control);
+  flex: none;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.root[data-compact] { --sc-icon-target: var(--sc-control-small); }
+.root:not(:disabled):is([aria-expanded='true'], [aria-pressed='true']) { background-color: var(--sc-active); }
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .root, .root[data-compact] { --sc-icon-target: var(--sc-control-touch); }
+}
+
+@media (forced-colors: active) {
+  .root:not(:disabled):is([aria-expanded='true'], [aria-pressed='true']) { outline: 1px solid Highlight; }
+  .root:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

@@ -20,13 +20,14 @@ function history(start: number, size: number) {
   });
 }
 
-async function fixture(page: Page) {
+async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId = newId) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
   let nextPage = 0;
   let userText = '';
   let sent = false;
+  let lastRequest: { webSearch?: boolean; messages: { role: string; content: string }[] } | undefined;
   let visibility: string | null = null;
   let runningResearch = false;
   const researchJob = {
@@ -90,12 +91,14 @@ async function fixture(page: Page) {
         ] } });
       case '/api/v2/chat/stream': {
         const body = request.postDataJSON();
-        expect(body.sessionId).toBe(newId);
+        expect(body.sessionId).toBe(streamSessionId);
         expect(body.providerId).toBe('beagle-built-in');
         expect(body.reasoning_effort).toBe('medium');
         expect(body.messages.at(-1).role).toBe('user');
         userText = body.messages.at(-1).content;
+        lastRequest = body;
         sent = true;
+        await holdResponse;
         return route.fulfill({
           status: 200,
           contentType: 'text/event-stream',
@@ -122,19 +125,66 @@ async function fixture(page: Page) {
         return route.fulfill({ status: 404, json: { message: 'Unknown fixture endpoint' } });
     }
   });
-  return { errors, wasSent: () => sent, shareVisibility: () => visibility };
+  return { errors, wasSent: () => sent, request: () => lastRequest, shareVisibility: () => visibility };
 }
 
-test('desktop uses an API-backed chat and restores the generated conversation', async ({ page }) => {
+async function chooseMediumEffort(page: Page) {
+  await page.getByRole('button', { name: /Model selection: Beagle/ }).click();
+  await page.getByRole('menuitem', { name: 'Reasoning effort' }).click();
+  await page.getByRole('menuitemradio', { name: 'Medium' }).click();
+  if (await page.getByRole('menuitem', { name: 'Reasoning effort' }).isVisible()) await page.keyboard.press('Escape');
+}
+
+test('desktop keeps the composer while docking and sends the selected context', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { errors, wasSent } = await fixture(page);
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => { finishResponse = resolve; });
+  const { errors, wasSent, request } = await fixture(page, holdResponse);
+  await page.route('**/api/v2/project-connectors', (route) => route.fulfill({ json: { connectors: [
+    { id: 'gdrive', name: 'Google Drive', connection: { status: 'connected' } },
+    { id: 'notion', name: 'Notion', connection: { status: 'disconnected' } },
+  ] } }));
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to learn, Student?');
-  await page.getByRole('button', { name: 'Reasoning effort' }).click();
-  await page.getByRole('menuitem', { name: 'Medium' }).click();
-  await page.getByRole('textbox', { name: 'Ask anything' }).fill('How do I differentiate x²?');
-  await page.getByRole('button', { name: 'Send message' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  const form = page.locator('[data-composer-root]');
+  const homeBox = await form.boundingBox();
+  await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
+  await page.keyboard.press('Control+\\');
+  const nav = page.getByRole('navigation', { name: 'Navigation' });
+  await expect(nav).toHaveCSS('width', '52px');
+  await page.reload();
+  await expect(nav).toHaveCSS('width', '52px');
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  await chooseMediumEffort(page);
+  await composer.press('Control+Shift+F');
+  await expect(page.getByRole('button', { name: 'Turn off web search' })).toBeVisible();
+  await expect(composer).toHaveAttribute('placeholder', 'Search the web');
+  const editor = await composer.elementHandle();
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.getByRole('menuitem', { name: 'More tools' }).click();
+  await page.getByRole('menuitem', { name: 'Connected apps' }).click();
+  const picker = page.getByRole('dialog', { name: 'Connected apps' });
+  await picker.getByRole('checkbox', { name: 'Google Drive' }).check();
+  await expect(picker.getByRole('checkbox', { name: 'Notion' })).toHaveCount(0);
+  await picker.getByRole('button', { name: 'Done' }).click();
+  const connector = page.getByRole('button', { name: 'Remove Google Drive from next message' });
+  await expect(connector).toBeVisible();
+  await composer.fill('How do I differentiate x²?');
+  try {
+    await composer.press('Enter');
+    await expect.poll(wasSent).toBe(true);
+    expect(request()?.webSearch).toBe(true);
+    expect(request()?.messages[0].content).toContain('Google Drive');
+    expect(request()?.messages.at(-1)?.content).toBe('How do I differentiate x²?');
+    await expect(connector).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    expect(await editor.evaluate((node) => node.isConnected)).toBe(true);
+    await expect.poll(async () => (await form.boundingBox())!.y).toBeGreaterThan(homeBox!.y + 200);
+  } finally {
+    finishResponse();
+  }
   await expect(page).toHaveURL(`/chat/${newId}`);
   await expect(page.getByText('The slope is')).toBeVisible();
   await page.getByText('Thoughts', { exact: true }).click();
@@ -142,6 +192,58 @@ test('desktop uses an API-backed chat and restores the generated conversation', 
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await followUp.press('ArrowUp');
+  await expect(followUp).toHaveValue('How do I differentiate x²?');
+  await followUp.press('ControlOrMeta+f');
+  const find = page.getByRole('searchbox', { name: 'Find in conversation' });
+  await expect(find).toBeFocused();
+  await find.press('Escape');
+  await expect(followUp).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('settling a reply keeps its action row and does not pull the reader from history', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => { finishResponse = resolve; });
+  const { errors, wasSent } = await fixture(page, holdResponse, chatId);
+  await page.goto(`/chat/${chatId}`);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await chooseMediumEffort(page);
+  const composer = page.getByRole('textbox', { name: 'Follow up' });
+  const reply = page.locator('[data-author="assistant"]').last();
+  const actions = reply.locator('[data-turn-actions]');
+  const earlier = page.getByText('History entry 125', { exact: true });
+  const latest = page.getByRole('button', { name: 'Jump to latest message' });
+  let actionHeight: number;
+  try {
+    await composer.fill('Show me the derivative of x².');
+    await composer.press('Enter');
+    await expect.poll(wasSent).toBe(true);
+    const waiting = reply.getByRole('status').filter({ hasText: 'Waiting for a response' });
+    await expect(waiting).toBeVisible();
+    expect(await waiting.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('none');
+    await expect(actions).toHaveAttribute('inert', '');
+    await expect(reply.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
+    actionHeight = (await actions.boundingBox())!.height;
+    expect(actionHeight).toBeGreaterThan(0);
+    await earlier.scrollIntoViewIfNeeded();
+    await expect(earlier).toBeInViewport({ ratio: 1 });
+    await expect(latest).toBeVisible();
+  } finally {
+    finishResponse();
+  }
+  await expect(reply).toContainText('The slope is');
+  await expect(actions).not.toHaveAttribute('inert');
+  expect((await actions.boundingBox())!.height).toBe(actionHeight);
+  await expect(earlier).toBeInViewport({ ratio: 1 });
+  await latest.click();
+  await expect(reply.getByText('The slope is')).toBeInViewport();
+  await expect(reply.getByRole('button', { name: 'Copy message' })).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('settled-reply.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 
@@ -155,8 +257,7 @@ test('restores the composer when the first send fails', async ({ page }) => {
     await route.fulfill({ status: 503, json: { message: 'Could not create conversation' } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Reasoning effort' }).click();
-  await page.getByRole('menuitem', { name: 'Medium' }).click();
+  await chooseMediumEffort(page);
   const prompt = 'How do I differentiate x²?';
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill(prompt);
@@ -176,7 +277,14 @@ test('restores the composer when the first send fails', async ({ page }) => {
   await expect(composer).toHaveValue('/explain');
   const templates = page.getByRole('listbox', { name: 'Prompt templates' });
   await expect(templates).toBeVisible();
-  await expect(templates.getByText('Explain simply')).toBeVisible();
+  await composer.press('ArrowDown');
+  await expect(templates.getByRole('option', { name: 'Manage templates' })).toHaveAttribute('aria-selected', 'true');
+  await composer.press('ArrowUp');
+  await composer.press('Enter');
+  await expect(composer).toHaveValue(/Explain this from first principles/);
+  await composer.fill('/explain');
+  await composer.press('Escape');
+  await expect(templates).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -277,6 +385,18 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   }).toBe(true);
   await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
+  const search = menu.getByRole('menuitemcheckbox', { name: 'Web search' });
+  await expect(search).not.toBeChecked();
+  await search.click();
+  const activeSearch = page.getByRole('button', { name: 'Turn off web search' });
+  await expect(activeSearch).toBeInViewport({ ratio: 1 });
+  await tools.press('Enter');
+  await expect(search).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(tools).toBeFocused();
+  await activeSearch.click();
+  await tools.click();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
@@ -342,7 +462,12 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('link', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL('/plugins');
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
+  const connect = page.getByRole('button', { name: 'Connect Google Drive' });
+  await expect(connect).toBeVisible();
+  await expect(connect).toHaveCSS('width', '44px');
+  await expect(connect).toHaveCSS('height', '44px');
+  await expect(connect.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+  await expect(connect.locator('svg')).toHaveAttribute('focusable', 'false');
   await page.getByRole('button', { name: 'Add plugin' }).click();
   await page.getByRole('menuitem', { name: 'Google Drive' }).click();
   await expect(page.getByRole('dialog', { name: 'Google Drive' })).toBeVisible();
@@ -363,8 +488,56 @@ test('the phone plugin directory searches, filters and opens connection details'
   const manage = page.getByRole('button', { name: 'Manage Gmail' });
   await manage.click();
   await expect(page.getByRole('dialog', { name: 'Gmail' })).toBeVisible();
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   await page.keyboard.press('Escape');
   await expect(manage).toBeFocused();
+  await expect(manage).toHaveCSS('outline-style', 'solid');
+  await expect(manage).toHaveCSS('outline-width', '2px');
+  await expect(manage).toHaveCSS('transition-duration', '0s, 0s');
+  await expect(page.getByRole('tab', { name: 'My connections', selected: true })).toHaveCSS('outline-width', '1px');
+  await page.screenshot({ path: testInfo.outputPath('mobile-plugins-forced-colors.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('geometry SVGs preserve equal units and scope each arrow to its own figure', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Geometry', messages: [
+      { id: 'geometry-user', role: 'user', rawText: 'Draw two geometric constructions.' },
+      { id: 'geometry-reply', role: 'assistant', rawText: 'Here are the constructions.', toolCalls: [1, 2].map((index) => ({
+        id: `construction-${index}`, name: 'render_visualization',
+        input: {
+          template: 'math_construction', title: `Construction ${index}`,
+          payload: { commands: ['A=(0,0)', 'B=(1,1)', 'C=(8,0)', 'Vector(A,B)', 'Segment(A,C)', 'Circle(C,2)'] },
+        },
+      })) },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const arrowIds = new Set<string>();
+  for (const index of [1, 2]) {
+    const figure = page.getByRole('img', { name: `Construction ${index}` });
+    await expect(figure).toBeVisible();
+    const arrowId = await figure.locator('marker').getAttribute('id');
+    expect(arrowId).toBeTruthy();
+    arrowIds.add(arrowId!);
+    const vector = figure.locator('line[marker-end]');
+    await expect(vector).toHaveAttribute('marker-end', `url(#${arrowId})`);
+    const { dx, dy } = await vector.evaluate((line: SVGLineElement) => ({
+      dx: line.x2.baseVal.value - line.x1.baseVal.value,
+      dy: line.y1.baseVal.value - line.y2.baseVal.value,
+    }));
+    expect(dx).toBeCloseTo(dy);
+    expect(dx).toBeGreaterThan(0);
+    const circle = await figure.locator('circle[r]:not(g circle)').evaluate((element: SVGCircleElement) => ({
+      right: element.cx.baseVal.value + element.r.baseVal.value,
+      limit: element.ownerSVGElement!.viewBox.baseVal.width,
+    }));
+    expect(circle.right).toBeLessThan(circle.limit);
+  }
+  expect(arrowIds.size).toBe(2);
+  await page.screenshot({ path: testInfo.outputPath('geometry-phone.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 
@@ -445,6 +618,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: testInfo.outputPath('settings-light.png'), animations: 'disabled' });
   await page.getByRole('button', { name: /Theme style/ }).click();
   await page.getByRole('option', { name: 'Philosophy' }).click();
@@ -470,5 +644,14 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(page.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/settings');
+  const displayLink = page.getByRole('link', { name: 'Display', exact: true });
+  await expect(displayLink).toHaveCSS('min-height', '44px');
+  await page.screenshot({ path: testInfo.outputPath('settings-phone.png'), animations: 'disabled' });
+  await displayLink.click();
+  await page.getByRole('link', { name: 'Back to settings' }).click();
+  await expect(displayLink).toBeFocused();
   expect(errors).toEqual([]);
 });

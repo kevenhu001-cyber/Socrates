@@ -3,10 +3,10 @@ import { Group, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Badge } from '@openai/apps-sdk-ui/components/Badge';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Bell, NotificationOffBell } from '@openai/apps-sdk-ui/components/Icon';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
+import { NotificationIcon, NotificationOffIcon } from '../../ui/icons';
 import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
 
@@ -155,8 +155,8 @@ export function NotificationSettingsSection() {
         <Stack gap="md">
           <Group>
             {permission === 'denied'
-              ? <NotificationOffBell width={20} height={20} aria-hidden="true" />
-              : <Bell width={20} height={20} aria-hidden="true" />}
+              ? <NotificationOffIcon />
+              : <NotificationIcon />}
             <Text size="sm" style={{ flex: 1 }}>
               {permission === 'unsupported'
                 ? t({

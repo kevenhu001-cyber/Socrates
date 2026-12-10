@@ -11,7 +11,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle } from 'lucide-react';
+import { AlertIcon } from '../../ui/icons';
 import { saveProject } from './api';
 import type { Project, ProjectInput, ProjectMemoryMode, Translate } from './types';
 
@@ -96,7 +96,7 @@ export function ProjectFormModal({ opened, project, t, onClose }: ProjectFormMod
           {mutation.isError ? (
             <Alert
               color="red"
-              icon={<AlertCircle size={18} />}
+              icon={<AlertIcon size={18} />}
               title={t({ en: 'Save failed', zh: '保存失败' })}
             >
               {readableError(mutation.error, t)}

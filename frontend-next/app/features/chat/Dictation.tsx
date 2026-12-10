@@ -1,7 +1,7 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Stop } from '@openai/apps-sdk-ui/components/Icon';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { MicIcon, StopIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
 import styles from './chat.module.css';
 
@@ -119,6 +119,6 @@ export function DictationButton() {
     className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
     aria-pressed={recording} aria-label={label} title={label}
     onClick={(event) => (recording ? stop() : start(event))}>
-    {recording ? <Stop aria-hidden /> : <Mic aria-hidden />}
+    {recording ? <StopIcon /> : <MicIcon />}
   </Button>;
 }

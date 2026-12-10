@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Group, Modal, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
-import { CircleAlert } from 'lucide-react';
+import { AlertIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { readErrorMessage } from './settings.utils';
@@ -120,7 +120,7 @@ export function ChangePasswordModal({
             onChange={(event) => setConfirmPassword(event.currentTarget.value)}
           />
           {error ? (
-            <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               {error}
             </Alert>
           ) : null}
@@ -180,7 +180,7 @@ export function SignOutModal({ opened, onClose }: { opened: boolean; onClose: ()
           })}
         </Text>
         {error ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             {error}
           </Alert>
         ) : null}
@@ -249,7 +249,7 @@ export function DeleteAccountModal({
       centered
     >
       <Stack gap="md">
-        <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+        <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
           {t({
             en: 'This deletes your account, chats, memories, files, projects, and saved API keys. It cannot be undone.',
             zh: '这会删除你的账户、对话、记忆、文件、项目和已保存的 API 密钥，且无法撤销。',
@@ -262,7 +262,7 @@ export function DeleteAccountModal({
           onChange={(event) => setConfirmation(event.currentTarget.value)}
         />
         {error ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             {error}
           </Alert>
         ) : null}

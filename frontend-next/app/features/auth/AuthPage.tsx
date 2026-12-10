@@ -12,7 +12,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLinkIcon } from '../../ui/icons';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 
@@ -181,7 +181,7 @@ export default function AuthPage() {
               {mode === 'password' && (
                 <Stack gap="sm">
                   <Divider label={t({ en: 'or', zh: '或' })} labelPosition="center" />
-                  <Button component="a" href="/api/v2/auth/oauth/github/start" size="md" radius="xl" variant="default" leftSection={<ExternalLink size={16} />}>
+                  <Button component="a" href="/api/v2/auth/oauth/github/start" size="md" radius="xl" variant="default" leftSection={<ExternalLinkIcon size={16} />}>
                     {t({ en: 'Continue with GitHub', zh: '使用 GitHub 继续' })}
                   </Button>
                   {clerkPublishableKey && (

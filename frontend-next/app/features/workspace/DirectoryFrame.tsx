@@ -1,5 +1,7 @@
 import { Text, Title } from '@mantine/core';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
 import type { ReactNode } from 'react';
+import { SearchIcon } from '../../ui/icons';
 import styles from './directory.module.css';
 
 export function DirectoryHeader({ title, action }: { title: string; action?: ReactNode }) {
@@ -9,6 +11,14 @@ export function DirectoryHeader({ title, action }: { title: string; action?: Rea
       {action}
     </header>
   );
+}
+
+export function DirectorySearch({ label, value, onChange, compact }: {
+  label: string; value: string; onChange: (value: string) => void; compact?: boolean;
+}) {
+  return <Input className={styles.search} type="search" autoComplete="off" variant="soft" pill
+    size={compact ? 'lg' : '2xl'} aria-label={label} placeholder={label} value={value}
+    startAdornment={<SearchIcon size={16} />} onChange={(event) => onChange(event.currentTarget.value)} />;
 }
 
 export function DirectoryEmpty({ icon, title, description, action }: {

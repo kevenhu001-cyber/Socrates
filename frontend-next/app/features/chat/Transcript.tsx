@@ -8,14 +8,11 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
-import {
-  ChevronLeft, DotsHorizontalMoreMenu, SoundOffSpeaker, SoundOnReadOutLoudSpeaker, ThumbDown, ThumbUp,
-} from '@openai/apps-sdk-ui/components/Icon';
-import { LoaderCircle } from 'lucide-react';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
-  TerminalIcon, WrenchIcon, XmarkIcon,
+  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  PencilIcon, ReadAloudIcon, ReloadIcon, SpinnerIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
+  WrenchIcon, XmarkIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
@@ -269,7 +266,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
           </span>
           : <Glyph size={18} aria-hidden />
         : running
-          ? <LoaderCircle size={18} className={styles.spin} aria-hidden />
+          ? <SpinnerIcon size={18} className={styles.spin} />
           : <Glyph size={18} aria-hidden />}
       <span className={styles.toolLabel}>
         {searching ? searchLabel : title}
@@ -473,7 +470,7 @@ function MessageActions({ text, variant, switchVariant }: {
   const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
   const copyGlyph = status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />;
-  const speechGlyph = speech.playing ? <SoundOffSpeaker aria-hidden /> : <SoundOnReadOutLoudSpeaker aria-hidden />;
+  const speechGlyph = speech.playing ? <StopReadingIcon size={16} /> : <ReadAloudIcon size={16} />;
   const reading = assistant && speech.available;
   const history = touch && !latest;
   const showSpeech = reading && (!touch || speech.playing);
@@ -483,37 +480,38 @@ function MessageActions({ text, variant, switchVariant }: {
   const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
-  if (running) return null;
-  return <ActionBarPrimitive.Root className={styles.bottom} data-speaking={speech.playing || undefined}>
+  const bar = { className: styles.bottom, 'data-turn-actions': true };
+  if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
+  return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
     {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
     {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
     {!touch && (assistant ? <>
       <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => rating.vote('up')}><ThumbUp aria-hidden /></Button>
+        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>
       <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => rating.vote('down')}><ThumbDown aria-hidden /></Button>
+        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>
       {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
     </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
     {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeft aria-hidden /></Button>}
+      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeftIcon size={16} /></Button>}
       <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
       {!touch && <Button {...turnAction} aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}><ChevronRightIcon size={16} aria-hidden /></Button>}
     </Group>}
     {touch && <Menu position="bottom-end" shadow="md" withinPortal>
-      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><DotsHorizontalMoreMenu aria-hidden /></Button></Menu.Target>
+      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><EllipsisIcon size={16} /></Button></Menu.Target>
       <Menu.Dropdown>
         {timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
         {assistant ? <>
-          <Menu.Item leftSection={<ThumbUp width={16} height={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
-          <Menu.Item leftSection={<ThumbDown width={16} height={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
+          <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
+          <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
           {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
         {assistant && variant && <>
           <Menu.Divider />
-          <Menu.Item leftSection={<ChevronLeft width={16} height={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
+          <Menu.Item leftSection={<ChevronLeftIcon size={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
           <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
         </>}
       </Menu.Dropdown>
@@ -602,7 +600,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
-  const pending = useAuiState((state) => state.message.content.length === 0);
+  const pending = useAuiState((state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()));
   const id = useAuiState((state) => state.message.id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
@@ -625,8 +623,8 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <VizCard language="html" source={html} />
         </Suspense>}
         {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && <div className={styles.waitingDots} role="status" aria-label={t({ en: 'Thinking…', zh: '正在思考…' })}>
-          <span /><span /><span />
+        {pending && running && !html && <div className={styles.waiting} role="status">
+          <VisuallyHidden>{t({ en: 'Waiting for a response', zh: '正在等待回复' })}</VisuallyHidden>
         </div>}
       </div>
       {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
@@ -693,7 +691,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
     <SurfaceIndexContext.Provider value={surfaces}>
-    <div className={styles.transcript} ref={rootRef} data-finding={finding || undefined}>
+    <div className={styles.transcript} ref={rootRef}>
     {findOpen && onFindClose && <FindInConversation
       open={findOpen}
       query={findQuery}
@@ -746,7 +744,8 @@ function VirtualTranscript({ viewport, readOnly }: { viewport: RefObject<HTMLDiv
 
 export function ScrollToBottom() {
   const t = useLanguage();
-  return <ThreadPrimitive.ScrollToBottom asChild>
+  const allowMotion = useMediaQuery('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+  return <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
     <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
       aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>
   </ThreadPrimitive.ScrollToBottom>;

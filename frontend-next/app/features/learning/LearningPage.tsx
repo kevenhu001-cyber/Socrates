@@ -1,10 +1,11 @@
 import {
-  ActionIcon, Alert, Badge, Button, Center, Checkbox, Group, Loader, Modal, NumberInput, Paper, SegmentedControl,
+  Alert, Badge, Button, Center, Checkbox, Group, Loader, Modal, NumberInput, Paper, SegmentedControl,
   Stack, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpenCheck, CircleAlert, CircleCheck, CircleHelp, RotateCcw, Search, Star, Trash2 } from 'lucide-react';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, CheckCircleIcon, HelpIcon, LearningIcon, SearchIcon, StarFilledIcon, StarIcon, TrashIcon, UndoIcon } from '../../ui/icons';
 import { Link, useNavigate, useParams } from 'react-router';
 import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -76,7 +77,7 @@ function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
   return <Paper withBorder radius="md" p="md">
     <Stack gap="sm">
       <Group gap="xs">
-        <CircleHelp size={18} aria-hidden />
+        <HelpIcon size={18} />
         <Text fw={600}>{t({ en: 'Diagnose a topic', zh: '诊断一个主题' })}</Text>
       </Group>
       <Text size="sm" c="dimmed">
@@ -435,7 +436,7 @@ export default function LearningPage() {
     <Stack gap="lg">
       <DirectoryHeader title={t({ en: 'Learning', zh: '学习中心' })} />
       <DirectoryEmpty
-        icon={<BookOpenCheck size={22} />}
+        icon={<LearningIcon size={24} />}
         title={t({ en: 'Sign in to view your learning data', zh: '登录后查看学习数据' })}
         description={t({ en: 'Mistakes and knowledge notes are saved to your account.', zh: '错题与知识笔记会保存在你的账户中。' })}
         action={<Button component={Link} to={`/sign-in?next=${encodeURIComponent('/learning')}`} radius="xl">
@@ -460,7 +461,7 @@ export default function LearningPage() {
           <Button variant="subtle" color="gray" onClick={() => setDeleteDialogOpen(false)}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
-          <Button color="red" leftSection={<Trash2 size={15} />} loading={deleteMistakes.isPending}
+          <Button color="red" leftSection={<TrashIcon size={16} />} loading={deleteMistakes.isPending}
             disabled={!selectedMistakes.length}
             onClick={() => deleteMistakes.mutate(selectedMistakes.map((item) => item.id))}>
             {t({ en: 'Delete', zh: '删除' })}
@@ -472,7 +473,7 @@ export default function LearningPage() {
       <DirectoryHeader title={activeSection === 'mistakes'
         ? t({ en: 'Exercise center', zh: '习题中心' })
         : t({ en: 'Learning', zh: '学习中心' })}
-        action={<Button radius="xl" leftSection={<BookOpenCheck size={16} />} onClick={startTutor}>
+        action={<Button radius="xl" leftSection={<LearningIcon size={16} />} onClick={startTutor}>
           {t({ en: 'Start tutoring', zh: '开始辅导' })}
         </Button>} />
       <Text c="dimmed" size="sm">
@@ -509,7 +510,7 @@ export default function LearningPage() {
           onGrade={(item, confidenceScore) => updateKnowledge.mutate({ item, confidenceScore, userNote: item.userNote ?? '' })} />
       )}
 
-      {loadError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+      {loadError && <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
         <Stack gap="xs" align="flex-start">
           <Text size="sm">{loadError instanceof Error ? loadError.message : t({ en: 'Could not load learning data.', zh: '无法加载学习数据。' })}</Text>
           <Button variant="light" size="compact-sm" onClick={() => void (activeSection === 'mistakes' ? mistakes.refetch() : knowledge.refetch())}>
@@ -517,7 +518,7 @@ export default function LearningPage() {
           </Button>
         </Stack>
       </Alert>}
-      {activeSection === 'mistakes' && actionError && <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+      {activeSection === 'mistakes' && actionError && <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
         {actionError instanceof Error ? actionError.message : t({ en: 'Could not update exercises.', zh: '无法更新习题。' })}
       </Alert>}
       {loading && <Center py="xl"><Stack align="center" gap="xs">
@@ -529,7 +530,7 @@ export default function LearningPage() {
         {(mistakes.data?.total ?? 0) > 0 && <Group className={directory.toolbar}>
           <TextInput aria-label={t({ en: 'Search exercises', zh: '搜索习题' })}
             placeholder={t({ en: 'Search exercises', zh: '搜索习题' })}
-            leftSection={<Search size={16} />} value={query}
+            leftSection={<SearchIcon size={16} />} value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             className={directory.search} type="search" radius="xl" />
           <SegmentedControl value={scope} onChange={(value) => setScope(value as typeof scope)} data={[
@@ -549,14 +550,14 @@ export default function LearningPage() {
               <Text size="sm" fw={500}>{t({ en: `${selectedMistakes.length} selected`, zh: `已选择 ${selectedMistakes.length} 道` })}</Text>
               <Group gap="xs">
                 <Button size="compact-sm" variant="subtle" color="gray"
-                  leftSection={<Star size={15} fill={allSelectedFavorite ? 'currentColor' : 'none'} />}
+                  leftSection={allSelectedFavorite ? <StarFilledIcon size={16} /> : <StarIcon size={16} />}
                   loading={setMistakesFavorite.isPending}
                   onClick={() => setMistakesFavorite.mutate({
                     ids: selectedMistakes.map((item) => item.id), isFavorite: !allSelectedFavorite,
                   })}>
                   {allSelectedFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '收藏所选' })}
                 </Button>
-                <Button size="compact-sm" variant="light" color="red" leftSection={<Trash2 size={15} />}
+                <Button size="compact-sm" variant="light" color="red" leftSection={<TrashIcon size={16} />}
                   onClick={() => setDeleteDialogOpen(true)}>
                   {t({ en: 'Delete selected', zh: '删除所选' })}
                 </Button>
@@ -575,7 +576,7 @@ export default function LearningPage() {
                   <Badge color={item.isResolved ? 'teal' : 'orange'} variant="light">
                     {item.isResolved ? t({ en: 'Reviewed', zh: '已复习' }) : t({ en: 'To practice', zh: '待练习' })}
                   </Badge>
-                  {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<Star size={11} fill="currentColor" />}>
+                  {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<StarFilledIcon size={12} />}>
                     {t({ en: 'Favorite', zh: '已收藏' })}
                   </Badge>}
                   {item.nodeName && <Text size="sm" fw={600}>{item.nodeName}</Text>}
@@ -607,18 +608,18 @@ export default function LearningPage() {
                 </Group>
               </Stack>
               <Group gap="xs" justify="flex-end" wrap="wrap">
-                <ActionIcon variant="subtle" color={item.isFavorite ? 'yellow' : 'gray'} size="md"
+                <IconButton compact color={item.isFavorite ? 'yellow' : undefined}
                   aria-label={item.isFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '加入收藏' })}
                   loading={setMistakesFavorite.isPending && setMistakesFavorite.variables?.ids.includes(item.id)}
                   onClick={() => setMistakesFavorite.mutate({ ids: [item.id], isFavorite: !item.isFavorite })}>
-                  <Star size={17} fill={item.isFavorite ? 'currentColor' : 'none'} />
-                </ActionIcon>
-                <Button variant="subtle" color="blue" size="compact-sm" leftSection={<RotateCcw size={15} />}
+                  {item.isFavorite ? <StarFilledIcon size={18} /> : <StarIcon size={18} />}
+                </IconButton>
+                <Button variant="subtle" color="blue" size="compact-sm" leftSection={<UndoIcon size={16} />}
                   onClick={() => redoExercise(item)}>
                   {t({ en: 'Redo', zh: '重做' })}
                 </Button>
                 <Button variant="subtle" color={item.isResolved ? 'gray' : 'teal'} size="compact-sm"
-                  leftSection={item.isResolved ? <RotateCcw size={15} /> : <CircleCheck size={15} />}
+                  leftSection={item.isResolved ? <UndoIcon size={16} /> : <CheckCircleIcon size={16} />}
                   loading={markMistake.isPending && markMistake.variables?.id === item.id}
                   onClick={() => markMistake.mutate({ id: item.id, isResolved: !item.isResolved })}>
                   {item.isResolved ? t({ en: 'Reopen', zh: '重新练习' }) : t({ en: 'Mark reviewed', zh: '标记已复习' })}
@@ -627,7 +628,7 @@ export default function LearningPage() {
             </Group>
           </Paper>)}
         </Stack> : <DirectoryEmpty
-          icon={scope === 'open' ? <CircleCheck size={22} /> : <CircleHelp size={22} />}
+          icon={scope === 'open' ? <CheckCircleIcon size={24} /> : <HelpIcon size={24} />}
           title={query ? t({ en: 'No matching exercises', zh: '没有匹配的习题' }) : scope === 'favorite'
             ? t({ en: 'No favorite exercises yet', zh: '还没有收藏的习题' })
             : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })}
@@ -642,7 +643,7 @@ export default function LearningPage() {
         {(knowledge.data?.summary.total ?? 0) > 0 && <TextInput
           aria-label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
           placeholder={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-          leftSection={<Search size={16} />} value={query}
+          leftSection={<SearchIcon size={16} />} value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
           className={directory.search} type="search" radius="xl" />}
         {visibleKnowledge.length > 0 && <KnowledgeNetwork items={visibleKnowledge} onPractice={practiceKnowledgeNode} />}
@@ -652,7 +653,7 @@ export default function LearningPage() {
             saving={updateKnowledge.isPending && updateKnowledge.variables?.item.sessionId === item.sessionId && updateKnowledge.variables.item.nodeIndex === item.nodeIndex}
             onSave={(confidenceScore, userNote) => updateKnowledge.mutate({ item, confidenceScore, userNote })} />)}
         </Stack> : <DirectoryEmpty
-          icon={<BookOpenCheck size={22} />}
+          icon={<LearningIcon size={24} />}
           title={query ? t({ en: 'No matching topics', zh: '没有匹配的知识点' }) : t({ en: 'No knowledge notes yet', zh: '暂无知识边界记录' })}
           description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
             : t({ en: 'Knowledge notes appear as you study topics with the tutor.', zh: '开始与导师学习后，知识点记录会显示在这里。' })}

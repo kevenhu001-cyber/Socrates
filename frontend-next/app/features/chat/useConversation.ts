@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { api, apiResponse } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
+import type { ComposeConnector } from './ComposerConnectors';
 import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage } from './messages';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
@@ -16,7 +17,7 @@ export interface VariantInfo {
   total: number;
   parentKey: string;
 }
-type QueuedPrompt = { text: string; attachments: StoredAttachment[] };
+type QueuedPrompt = { text: string; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
 
 function pendingTurn(sessionId: string): Pending | null {
   try {
@@ -109,6 +110,9 @@ export function useConversation({
   const [queued, setQueued] = useState<QueuedPrompt | null>(null);
   const queuedRef = useRef<QueuedPrompt | null>(null);
   const [learningMode, setLearningMode] = useState<string | null>(null);
+  const [selectedConnectors, setSelectedConnectors] = useState<readonly ComposeConnector[]>([]);
+  const toggleConnector = (connector: ComposeConnector) => setSelectedConnectors((items) =>
+    items.some((item) => item.id === connector.id) ? items.filter((item) => item.id !== connector.id) : [...items, connector]);
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(null);
   const [approvalWaiting, setApprovalWaiting] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
@@ -278,7 +282,10 @@ export function useConversation({
     }
   }, [fetchEarlierPage]);
 
-  const start = useCallback(async (history: StoredMessage[], options: { fork?: boolean; assistantId?: string; restoreDraft?: boolean } = {}) => {
+  const start = useCallback(async (history: StoredMessage[], options: {
+    fork?: boolean; assistantId?: string; restoreDraft?: boolean;
+    connectors?: readonly ComposeConnector[]; onAccepted?: () => void;
+  } = {}) => {
     if (!model || busy.current || !history.length) return;
     busy.current = true;
     setRunning(true);
@@ -328,8 +335,9 @@ export function useConversation({
       const currentId = id;
       setMessages([...history, makeAssistant(assistantId)]);
       hasAssistant = true;
+      options.onAccepted?.();
       controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions, directive),
+        messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
         webSearch,
         response_speed: speed,
         sessionId: currentId,
@@ -360,7 +368,9 @@ export function useConversation({
       void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
       if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
-      if ((opening || !session?.id) && result.status === 'completed') void navigate(`/chat/${encodeURIComponent(currentId)}`);
+      if ((opening || !session?.id) && result.status === 'completed' && !queuedRef.current) {
+        void navigate(`/chat/${encodeURIComponent(currentId)}`);
+      }
     } catch (err) {
       if (!mounted.current) return;
       if (preparation.signal.aborted) {
@@ -438,19 +448,26 @@ export function useConversation({
       const file = files.find((stored) => (stored.fileId || stored.id) === attachment.id);
       return file ? [file] : [];
     });
+    const connectors = editing ? [] : selectedConnectors;
+    const clearSelection = () => {
+      if (connectors.length) setSelectedConnectors((items) => items === connectors ? [] : items);
+    };
     if (!editing && (busy.current || running)) {
       /* A follow-up while the model is streaming is queued, not dropped and
          not a stream abort: it leaves once the live turn finishes. */
-      queuedRef.current = { text, attachments: attached };
+      queuedRef.current = { text, attachments: attached, connectors };
       setQueued(queuedRef.current);
+      clearSelection();
       return;
     }
     const id = crypto.randomUUID();
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
       restoreDraft: true,
+      connectors,
+      onAccepted: clearSelection,
     });
-  }, [visibleMessages, running, start]);
+  }, [visibleMessages, running, start, selectedConnectors]);
 
   const cancelQueued = useCallback(() => {
     queuedRef.current = null;
@@ -467,7 +484,7 @@ export function useConversation({
     queuedRef.current = null;
     setQueued(null);
     const id = crypto.randomUUID();
-    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }]);
+    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors });
   }, [running, visibleMessages, start]);
 
   const reload = useCallback(async (parentId: string | null) => {
@@ -526,7 +543,7 @@ export function useConversation({
   return {
     runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId,
-    retryNotice, approvalWaiting, offline, variantInfo, switchVariant,
+    retryNotice, approvalWaiting, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
   };
 }
 
@@ -540,7 +557,8 @@ const TONE_VOICE: Record<string, string> = {
   candid: 'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
 };
 
-function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, modeDirective?: string | null) {
+function applyTurnInstructions(history: StoredMessage[], instructions?: string | null,
+  modeDirective?: string | null, connectors?: readonly ComposeConnector[]) {
   const messages = buildProviderHistory(history);
   let language: string | null = null;
   let tone: string | null = null;
@@ -553,6 +571,9 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
   const directives = [
     instructions?.trim(),
     modeDirective?.trim() || undefined,
+    connectors?.length
+      ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
+      : undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);

@@ -1,7 +1,6 @@
 import { Group, Modal, Text, useComputedColorScheme } from '@mantine/core';
-import { Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckIcon, CopyIcon, ReloadIcon } from '../../ui/icons';
+import { CheckIcon, CopyIcon, ExpandIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import styles from './chat.module.css';
 
@@ -331,7 +330,7 @@ export default function VizCard({ language, source }: { language: string; source
         </button>
         <button type="button" className={styles.vizIconButton} onClick={() => setExpanded(true)}
           aria-label={t({ en: 'Expand', zh: '展开' })} title={t({ en: 'Expand', zh: '展开' })}>
-          <Maximize2 size={14} aria-hidden />
+          <ExpandIcon size={16} />
         </button>
       </div>
     </div>

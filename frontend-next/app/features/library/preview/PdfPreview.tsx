@@ -1,6 +1,6 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { ChevronLeft, ChevronRight, Minus, Plus } from '@openai/apps-sdk-ui/components/Icon';
+import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
@@ -117,14 +117,14 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
   return <section className={styles.reader}>
     <div role="group" aria-label={t({ en: 'PDF controls', zh: 'PDF 阅读工具' })} className={styles.toolbar}>
       <div className={styles.group}>
-        <Button color="secondary" variant="ghost" size="lg" uniform title={previous} aria-label={previous} disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
+        <Button color="secondary" variant="ghost" size="lg" uniform title={previous} aria-label={previous} disabled={page <= 1} onClick={() => setPage(page - 1)}><ChevronLeftIcon size={18} /></Button>
         <span aria-live="polite" className={styles.counter}><span className={styles.srOnly}>{pageLabel}: </span>{pages ? `${page} / ${pages}` : '– / –'}</span>
-        <Button color="secondary" variant="ghost" size="lg" uniform title={next} aria-label={next} disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
+        <Button color="secondary" variant="ghost" size="lg" uniform title={next} aria-label={next} disabled={page >= pages} onClick={() => setPage(page + 1)}><ChevronRightIcon size={18} /></Button>
       </div>
       <div className={styles.group}>
-        <Button color="secondary" variant="ghost" size="lg" uniform title={zoomOut} aria-label={zoomOut} disabled={!pages || !zoomIndex} onClick={() => setZoomIndex(zoomIndex - 1)}><Minus /></Button>
+        <Button color="secondary" variant="ghost" size="lg" uniform title={zoomOut} aria-label={zoomOut} disabled={!pages || !zoomIndex} onClick={() => setZoomIndex(zoomIndex - 1)}><MinusIcon size={18} /></Button>
         <span aria-live="polite" className={styles.counter}>{Math.round(100 * zoom)}%</span>
-        <Button color="secondary" variant="ghost" size="lg" uniform title={zoomIn} aria-label={zoomIn} disabled={!pages || zoomIndex === zoomSteps.length - 1} onClick={() => setZoomIndex(zoomIndex + 1)}><Plus /></Button>
+        <Button color="secondary" variant="ghost" size="lg" uniform title={zoomIn} aria-label={zoomIn} disabled={!pages || zoomIndex === zoomSteps.length - 1} onClick={() => setZoomIndex(zoomIndex + 1)}><PlusIcon size={18} /></Button>
       </div>
     </div>
     {busy && <span className={styles.srOnly} role="status">{t({ en: 'Loading preview', zh: '正在加载预览' })}</span>}

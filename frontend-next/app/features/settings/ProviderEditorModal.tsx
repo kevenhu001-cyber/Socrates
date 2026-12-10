@@ -9,7 +9,7 @@ import {
 } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { ChevronDown, Key } from '@openai/apps-sdk-ui/components/Icon';
+import { ChevronDownIcon, KeyIcon } from '../../ui/icons';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { PreferenceRow } from './SettingsShared';
@@ -161,7 +161,7 @@ function ProviderEditorForm({
                 })
           }
           placeholder={mode === 'edit' ? '••••••••' : t({ en: 'Paste the key', zh: '粘贴密钥' })}
-          leftSection={<Key width={16} height={16} aria-hidden="true" />}
+          leftSection={<KeyIcon size={16} />}
           value={key}
           autoComplete="new-password"
           required={mode === 'create'}
@@ -189,7 +189,7 @@ function ProviderEditorForm({
         )}
 
         <details className={styles.advanced}>
-          <summary>{t({ en: 'Optional settings', zh: '可选设置' })}<ChevronDown width={14} height={14} aria-hidden="true" /></summary>
+          <summary>{t({ en: 'Optional settings', zh: '可选设置' })}<ChevronDownIcon size={14} /></summary>
           <Stack gap="sm">
             <div className={styles.field}>
               <label htmlFor="provider-label">{t({ en: 'Connection name', zh: '连接名称' })}</label>

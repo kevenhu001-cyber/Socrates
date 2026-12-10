@@ -1,12 +1,12 @@
 import { Avatar, Button, Group, Menu, Popover, Slider, Text, UnstyledButton } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
-import { CircleHelp } from 'lucide-react';
 import { ProviderMark } from '../../ui/ProviderMark';
 import { Link } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ChevronDownIcon, ChevronRightIcon, CheckIcon } from '../../ui/icons';
+import { ChevronDownIcon, ChevronRightIcon, CheckIcon, HelpIcon } from '../../ui/icons';
 import styles from './chat.module.css';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -51,7 +51,7 @@ export const useChatOptions = create<{
       mode: 'chat',
       reasoning: 'auto',
       speed: 'standard',
-      webSearch: true,
+      webSearch: false,
       directive: null,
       setModel: (modelId) => set({ modelId }),
       setMode: (mode) => set({ mode }),
@@ -92,24 +92,40 @@ export function useModels() {
   };
 }
 
-export function ModelSelector({ compact = false, className }: { compact?: boolean; className?: string }) {
+export function ChatModeSwitch({ className }: { className?: string }) {
+  const t = useLanguage();
+  const mode = useChatOptions((state) => state.mode);
+  const setMode = useChatOptions((state) => state.setMode);
+  return <SegmentedControl size="lg" pill block className={className} value={mode}
+    onChange={setMode} aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
+    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
+    <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
+  </SegmentedControl>;
+}
+
+export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
+  const reasoning = useChatOptions((state) => state.reasoning);
+  const setReasoning = useChatOptions((state) => state.setReasoning);
+  const speed = useChatOptions((state) => state.speed);
+  const setSpeed = useChatOptions((state) => state.setSpeed);
+  const effort = reasoningLevels.find((option) => option.id === reasoning) ?? reasoningLevels[0];
+  const speedLabel = speed === 'fast' ? t({ en: 'Fast', zh: '快速' }) : t({ en: 'Standard', zh: '标准' });
   return (
-    <Menu width={compact ? 240 : 280} position={compact ? 'bottom-end' : 'bottom-start'} shadow="md" withinPortal={compact}>
+    <Menu width={280} position="bottom-start" offset={6} withinPortal>
       <Menu.Target>
         <Button
-          variant={compact ? 'subtle' : 'default'}
-          color={compact ? 'gray' : undefined}
-          size={compact ? 'compact-sm' : 'sm'}
-          className={className}
-          leftSection={!compact && model && <ProviderMark providerId={model.providerId} size={17} />}
-          rightSection={<ChevronDownIcon size={compact ? 12 : 13} aria-hidden />}
+          variant={chatHeader ? 'subtle' : 'default'}
+          size="sm"
+          className={chatHeader ? styles.headerModel : undefined}
+          leftSection={!chatHeader && model && <ProviderMark providerId={model.providerId} size={17} />}
+          rightSection={<ChevronDownIcon size={14} />}
           loading={pending && !model}
-          aria-label={compact ? t({ en: 'Model selection', zh: '模型选择' }) : undefined}
+          aria-label={chatHeader ? `${t({ en: 'Model selection', zh: '模型选择' })}: ${model?.label ?? 'Socrates'}` : undefined}
         >
-          {model?.label ?? t({ en: 'Choose a model', zh: '选择模型' })}
+          {model?.label ?? (chatHeader ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' }))}
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
@@ -138,8 +154,41 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
             {t({ en: 'No configured model is available', zh: '暂无可用模型' })}
           </Menu.Label>
         )}
+        {chatHeader && <>
+          <Menu.Divider />
+          <Menu.Sub position="right-start" width={180}>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}
+                leftSection={<span className={styles.modelMenuValue}>{t(effort.label)}</span>}>
+                {t({ en: 'Reasoning effort', zh: '推理强度' })}
+              </Menu.Sub.Item>
+            </Menu.Sub.Target>
+            <Menu.Sub.Dropdown>
+              <Menu.RadioGroup value={reasoning} onChange={(value) => {
+                const next = reasoningLevels.find((option) => option.id === value);
+                if (next) setReasoning(next.id);
+              }}>
+                {reasoningLevels.map((option) => <Menu.RadioItem key={option.id} value={option.id}>{t(option.label)}</Menu.RadioItem>)}
+              </Menu.RadioGroup>
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+          <Menu.Sub position="right-start" width={180}>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item aria-label={t({ en: 'Response speed', zh: '响应速度' })}
+                leftSection={<span className={styles.modelMenuValue}>{speedLabel}</span>}>
+                {t({ en: 'Response speed', zh: '响应速度' })}
+              </Menu.Sub.Item>
+            </Menu.Sub.Target>
+            <Menu.Sub.Dropdown>
+              <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
+                <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
+                <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
+              </Menu.RadioGroup>
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+        </>}
         <Menu.Divider />
-        <Menu.Item component={Link} to="/settings/models" leftSection={<CircleHelp size={16} />}>
+        <Menu.Item component={Link} to="/settings/models" leftSection={<HelpIcon size={16} />}>
           {t({ en: 'Manage models', zh: '管理模型' })}
         </Menu.Item>
       </Menu.Dropdown>

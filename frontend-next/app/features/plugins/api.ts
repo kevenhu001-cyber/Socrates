@@ -2,6 +2,7 @@ import { api } from '../../lib/api';
 import type { ConnectResponse, Connector, ConnectorsResponse, StatusResponse } from './types';
 
 const CONNECTORS_PATH = '/api/v2/project-connectors';
+export const CONNECTORS_QUERY_KEY = ['plugins', 'connectors'] as const;
 
 export function fetchConnectors(): Promise<ConnectorsResponse> {
   return api<ConnectorsResponse>(CONNECTORS_PATH);

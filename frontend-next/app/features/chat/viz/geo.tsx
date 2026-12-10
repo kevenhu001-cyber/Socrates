@@ -1,4 +1,5 @@
 import { Box, Text } from '@mantine/core';
+import { useId } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import styles from '../chat.module.css';
@@ -119,7 +120,10 @@ function parseGeoCommands(commands: unknown): GeoScene {
 
     const coordinate = /^\((-?[\d.]+)\s*,\s*(-?[\d.]+)\)$/.exec(rhs);
     if (lhs && coordinate) {
-      scene.points.set(lhs, { label: lhs, x: Number(coordinate[1]), y: Number(coordinate[2]) });
+      const x = Number(coordinate[1]);
+      const y = Number(coordinate[2]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) { scene.unsupported.push(command); continue; }
+      scene.points.set(lhs, { label: lhs, x, y });
       continue;
     }
     const fn = /^([A-Za-z]+)\(([\s\S]*)\)$/.exec(rhs);
@@ -148,7 +152,7 @@ function parseGeoCommands(commands: unknown): GeoScene {
       const radius = onCircle
         ? Math.hypot(onCircle.x - center.x, onCircle.y - center.y)
         : Number(second);
-      if (!Number.isFinite(radius)) { scene.unsupported.push(command); continue; }
+      if (!Number.isFinite(radius) || radius <= 0) { scene.unsupported.push(command); continue; }
       scene.circles.push({ center, radius });
       continue;
     }
@@ -189,12 +193,18 @@ function parseGeoCommands(commands: unknown): GeoScene {
 
 export function GeoConstruction({ spec }: { spec: VizSpec }) {
   const t = useLanguage();
+  const arrowId = `geo-arrow-${useId()}`;
   const scene = parseGeoCommands(spec.payload.commands);
   const allPoints: GeoPoint[] = [
     ...scene.points.values(),
     ...scene.segments.flat(),
     ...scene.lines.flat(),
-    ...scene.circles.map((c) => c.center),
+    ...scene.rays.flat(),
+    ...scene.vectors.flat(),
+    ...scene.polygons.flat(),
+    ...scene.circles.flatMap(({ center, radius }) => [
+      { x: center.x - radius, y: center.y - radius }, { x: center.x + radius, y: center.y + radius },
+    ]),
     ...scene.curves.flat(),
   ];
   if (!allPoints.length) {
@@ -205,30 +215,33 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
   const xs = allPoints.map((p) => p.x);
   const ys = allPoints.map((p) => p.y);
   const pad = (values: number[]) => {
-    const min = Math.min(...values, 0);
-    const max = Math.max(...values, 0);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
     const span = max - min || 1;
-    return { min: min - span * 0.15, max: max + span * 0.15 };
+    return { center: min + (max - min) / 2, span: span * 1.3 };
   };
   const xRange = pad(xs);
   const yRange = pad(ys);
   const width = 640;
   const height = 400;
-  const sx = (x: number) => ((x - xRange.min) / (xRange.max - xRange.min || 1)) * width;
-  const sy = (y: number) => height - ((y - yRange.min) / (yRange.max - yRange.min || 1)) * height;
+  // One unit must have the same length in both directions to preserve angles.
+  const scale = Math.min(width / xRange.span, height / yRange.span);
+  const sx = (x: number) => width / 2 + (x - xRange.center) * scale;
+  const sy = (y: number) => height / 2 - (y - yRange.center) * scale;
+  const extension = Math.hypot(width, height) / scale;
   const extendLine = ([a, b]: [GeoPoint, GeoPoint]) => {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const scale = 1000 / Math.max(Math.hypot(dx, dy), 1e-9);
+    const reach = extension / (Math.hypot(dx, dy) || 1);
     return [
-      { x: a.x - dx * scale, y: a.y - dy * scale },
-      { x: a.x + dx * 2 * scale, y: a.y + dy * 2 * scale },
+      { x: a.x - dx * reach, y: a.y - dy * reach },
+      { x: a.x + dx * reach, y: a.y + dy * reach },
     ] as const;
   };
 
-  return <Box className={styles.surfaceSemantic} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined}>
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
+  return <Box className={styles.surfaceSemantic}>
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" role="img" focusable="false"
+      aria-label={spec.accessibilitySummary || spec.title || t({ en: 'Geometric construction', zh: '几何构造' })}
       className={styles.geoSvg}>
       {scene.polygons.map((polygon, index) => (
         <polygon key={`poly-${index}`} className={styles.geoPolygon}
@@ -237,7 +250,7 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
       {scene.circles.map((circle, index) => (
         <circle key={`circle-${index}`} className={styles.geoShape}
           cx={sx(circle.center.x)} cy={sy(circle.center.y)}
-          r={(circle.radius / (xRange.max - xRange.min || 1)) * width} />
+          r={circle.radius * scale} />
       ))}
       {scene.lines.map(([a, b], index) => {
         const [p, q] = extendLine([a, b]);
@@ -247,9 +260,9 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
       {scene.rays.map(([a, b], index) => {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const scale = 1000 / Math.max(Math.hypot(dx, dy), 1e-9);
+        const reach = extension / (Math.hypot(dx, dy) || 1);
         return <line key={`ray-${index}`} className={styles.geoStroke}
-          x1={sx(a.x)} y1={sy(a.y)} x2={sx(a.x + dx * scale)} y2={sy(a.y + dy * scale)} />;
+          x1={sx(a.x)} y1={sy(a.y)} x2={sx(a.x + dx * reach)} y2={sy(a.y + dy * reach)} />;
       })}
       {scene.segments.map(([a, b], index) => (
         <line key={`seg-${index}`} className={styles.geoStroke}
@@ -257,7 +270,7 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
       ))}
       {scene.vectors.map(([a, b], index) => (
         <line key={`vec-${index}`} className={styles.geoVector}
-          x1={sx(a.x)} y1={sy(a.y)} x2={sx(b.x)} y2={sy(b.y)} markerEnd="url(#socrates-geo-arrow)" />
+          x1={sx(a.x)} y1={sy(a.y)} x2={sx(b.x)} y2={sy(b.y)} markerEnd={`url(#${arrowId})`} />
       ))}
       {scene.curves.map((curve, index) => (
         <path key={`curve-${index}`} className={styles.geoCurve}
@@ -272,8 +285,8 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
         </g>
       ))}
       <defs>
-        <marker id="socrates-geo-arrow" viewBox="0 0 10 10" refX="9" refY="5"
-          markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <marker id={arrowId} viewBox="0 0 10 10" refX="9" refY="5"
+          markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
           <path d="M0,0 L10,5 L0,10 z" className={styles.geoArrowHead} />
         </marker>
       </defs>

@@ -1,6 +1,5 @@
 import directory from '../workspace/directory.module.css';
 import {
-  ActionIcon,
   Badge,
   Group,
   Menu,
@@ -9,6 +8,7 @@ import {
   Text,
   Tooltip,
 } from '@mantine/core';
+import { IconButton } from '../../ui/IconButton';
 import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { formatDateTime, isTaskActive, taskStatusColor } from './tasks.utils';
@@ -108,23 +108,20 @@ export function TaskRow({
         </Stack>
         <Group gap={4} wrap="nowrap">
           <Tooltip label={t({ en: 'Run now', zh: '立即运行' })}>
-            <ActionIcon
-              variant="subtle"
-              size={44}
-              radius="xl"
+            <IconButton
               aria-label={t({ en: 'Run now', zh: '立即运行' })}
               loading={running}
               onClick={() => onRun(task)}
             >
               <PlayIcon size={16} />
-            </ActionIcon>
+            </IconButton>
           </Tooltip>
           <Menu position="bottom-end" withinPortal>
             <Menu.Target>
-              <ActionIcon variant="subtle" color="gray" radius="xl" size={44}
+              <IconButton
                 aria-label={t({ en: `More actions for ${task.title}`, zh: `${task.title}的更多操作` })}>
                 <EllipsisIcon size={18} />
-              </ActionIcon>
+              </IconButton>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => onEdit(task)}>

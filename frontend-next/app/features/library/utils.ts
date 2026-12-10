@@ -1,17 +1,7 @@
 import {
-  Code2,
-  File,
-  FileArchive,
-  FileAudio,
-  FileCode,
-  FileImage,
-  FileSpreadsheet,
-  FileText,
-  FileVideo,
-  Shapes,
-  Workflow,
-  type LucideIcon,
-} from 'lucide-react';
+  CodeIcon, DiagramIcon, FileArchiveIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileImageIcon,
+  FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, type UiIcon,
+} from '../../ui/icons';
 import type { LibraryEntry, Translate } from './types';
 
 export type PreviewKind =
@@ -182,24 +172,24 @@ export function isImageEntry(entry: LibraryEntry): boolean {
   return getPreviewKind(entry) === 'image';
 }
 
-export function libraryEntryIcon(entry: LibraryEntry): LucideIcon {
+export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
   if (entry.source === 'artifact') {
-    if (entry.kind === 'svg') return Shapes;
-    if (entry.kind === 'mermaid') return Workflow;
-    if (entry.kind === 'html' || entry.kind === 'react') return Code2;
-    if (entry.kind === 'code') return FileCode;
-    return FileText;
+    if (entry.kind === 'svg') return ImageIcon;
+    if (entry.kind === 'mermaid') return DiagramIcon;
+    if (entry.kind === 'html' || entry.kind === 'react') return CodeIcon;
+    if (entry.kind === 'code') return FileCodeIcon;
+    return FileTextIcon;
   }
   const extension = fileExtension(entry.name);
-  if (entry.kind === 'image') return FileImage;
-  if (entry.kind === 'video') return FileVideo;
-  if (entry.kind === 'audio') return FileAudio;
-  if (entry.kind === 'pdf' || extension === 'pdf') return FileText;
-  if (entry.kind === 'csv' || SPREADSHEET_EXTENSIONS.has(extension)) return FileSpreadsheet;
-  if (entry.kind === 'code' || CODE_EXTENSIONS.has(extension)) return FileCode;
-  if (ARCHIVE_EXTENSIONS.has(extension)) return FileArchive;
-  if (entry.kind === 'text' || entry.kind === 'chart') return FileText;
-  return File;
+  if (entry.kind === 'image') return FileImageIcon;
+  if (entry.kind === 'video') return FileVideoIcon;
+  if (entry.kind === 'audio') return FileAudioIcon;
+  if (entry.kind === 'pdf' || extension === 'pdf') return FileTextIcon;
+  if (entry.kind === 'csv' || SPREADSHEET_EXTENSIONS.has(extension)) return FileSpreadsheetIcon;
+  if (entry.kind === 'code' || CODE_EXTENSIONS.has(extension)) return FileCodeIcon;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return FileArchiveIcon;
+  if (entry.kind === 'text' || entry.kind === 'chart') return FileTextIcon;
+  return FileIcon;
 }
 
 export function entryTypeLabel(entry: LibraryEntry, t: Translate): string {

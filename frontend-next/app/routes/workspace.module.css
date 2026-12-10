@@ -1,11 +1,11 @@
 .shell {
-  height: 100dvh;
+  height: var(--sc-chat-screen, 100dvh);
   overflow: hidden;
   position: relative;
 }
 
 .main {
-  height: 100dvh;
+  height: 100%;
   min-height: 0;
   min-width: 0;
   padding-block-start: 0;
@@ -47,25 +47,6 @@
   --segmented-control-background: var(--sc-group);
 }
 
-/* The mode switch floats at the top center of the reading column. The wrapper
-   is sticky and zero-height so it centers on the content column and never
-   pushes the conversation down. */
-.modeDock {
-  position: sticky;
-  z-index: 3;
-  inset-block-start: max(10px, env(safe-area-inset-top));
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  height: 0;
-  pointer-events: none;
-}
-
-.modeSwitch {
-  pointer-events: auto;
-  width: auto;
-}
-
 .headerSlot {
   display: flex;
   align-items: center;
@@ -94,7 +75,7 @@
   height: 100dvh;
   border: 0;
   border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
-  /* Width is driven by the AppShell navbar prop (260px / 64px collapsed);
+  /* Width is driven by the AppShell navbar prop (260px / 52px collapsed);
      animate the step so collapsing reads as the panel gliding shut. */
   transition: width var(--sc-motion-standard, 220ms) var(--sc-ease-panel, ease-out);
 }

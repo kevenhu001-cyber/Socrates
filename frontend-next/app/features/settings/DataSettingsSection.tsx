@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Group, PasswordInput, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { BookOpen, Download, Plugin } from '@openai/apps-sdk-ui/components/Icon';
+import { DownloadIcon, LibraryIcon, PluginsIcon } from '../../ui/icons';
 import { Link } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -112,7 +112,7 @@ export function DataSettingsSection() {
                       loading={pending}
                       disabled={!password}
                     >
-                      <Download aria-hidden="true" />{t({ en: 'Download export', zh: '下载导出文件' })}
+                      <DownloadIcon size={16} />{t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
                   </Group>
                   {error ? (
@@ -136,10 +136,10 @@ export function DataSettingsSection() {
       <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
         <Group gap="xs">
           <ButtonLink as={Link} to="/library" color="secondary" variant="outline">
-            <BookOpen aria-hidden="true" />{t({ en: 'Open Library', zh: '打开资料库' })}
+            <LibraryIcon size={18} />{t({ en: 'Open Library', zh: '打开资料库' })}
           </ButtonLink>
           <ButtonLink as={Link} to="/plugins" color="secondary" variant="outline">
-            <Plugin aria-hidden="true" />{t({ en: 'Manage connections', zh: '管理连接' })}
+            <PluginsIcon size={18} />{t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>
         </Group>
       </SettingsSection>

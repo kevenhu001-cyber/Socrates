@@ -1,7 +1,6 @@
 import styles from './settings.module.css';
 import { useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -15,7 +14,8 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { Check, CircleAlert, Copy, KeyRound, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, CheckIcon, CopyIcon, KeyIcon, PlusIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage, type Localized } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
@@ -227,7 +227,7 @@ function MintAgentKeyModal({
             onChange={(event) => setExpiresAt(event.currentTarget.value)}
           />
           {error ? (
-            <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               {error}
             </Alert>
           ) : null}
@@ -261,7 +261,7 @@ function AgentKeyCredentialModal({
       centered
     >
       <Stack gap="md">
-        <Alert color="orange" variant="light" icon={<ShieldAlert size={18} />}>
+        <Alert color="orange" variant="light" icon={<AlertIcon size={18} />}>
           {t({
             en: 'This is the only time the full credential is shown. Store it somewhere safe; it cannot be recovered later.',
             zh: '这是唯一一次显示完整凭证。请妥善保存，之后无法恢复。',
@@ -279,7 +279,7 @@ function AgentKeyCredentialModal({
               {({ copied, copy }) => (
                 <Button
                   variant="light"
-                  leftSection={copied ? <Check size={16} /> : <Copy size={16} />}
+                  leftSection={copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                   onClick={copy}
                 >
                   {copied
@@ -334,7 +334,7 @@ export function PermissionsSettingsSection() {
         action={
           <Button
             size="xs"
-            leftSection={<Plus size={14} />}
+            leftSection={<PlusIcon size={16} />}
             disabled={!account.data}
             onClick={() => setMintOpen(true)}
           >
@@ -344,13 +344,13 @@ export function PermissionsSettingsSection() {
       >
         <Stack gap="md">
           {actionError ? (
-            <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               {actionError}
             </Alert>
           ) : null}
 
           {!account.isPending && !account.data ? (
-            <Alert color="gray" variant="light" icon={<CircleAlert size={18} />}>
+            <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
               {t({
                 en: 'Sign in to create and manage agent keys.',
                 zh: '登录后可创建和管理代理密钥。',
@@ -409,7 +409,7 @@ export function PermissionsSettingsSection() {
                             </Badge>
                           </Group>
                           <Text size="xs" c="dimmed">
-                            <KeyRound size={11} style={{ verticalAlign: -1, marginRight: 4 }} />
+                            <KeyIcon size={12} style={{ verticalAlign: -1, marginInlineEnd: 4 }} />
                             <code>{key.keyId}</code>
                           </Text>
                           <Group gap={4}>
@@ -432,14 +432,13 @@ export function PermissionsSettingsSection() {
                         </Stack>
                         {status === 'active' ? (
                           <Tooltip label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
-                            <ActionIcon
+                            <IconButton compact
                               color="red"
-                              variant="subtle"
                               aria-label={t({ en: 'Revoke key', zh: '撤销密钥' })}
                               onClick={() => setRevokeTarget(key)}
                             >
-                              <Trash2 size={16} />
-                            </ActionIcon>
+                              <TrashIcon size={16} />
+                            </IconButton>
                           </Tooltip>
                         ) : null}
                       </Group>

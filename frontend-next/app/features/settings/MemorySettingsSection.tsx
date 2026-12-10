@@ -1,7 +1,6 @@
 import styles from './settings.module.css';
 import { useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -15,7 +14,8 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { Brain, CircleAlert, Trash2 } from 'lucide-react';
+import { IconButton } from '../../ui/IconButton';
+import { AlertIcon, MemoryIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { QueryBoundary, SettingsSection } from './SettingsShared';
 import {
@@ -90,7 +90,7 @@ export function MemorySettingsSection() {
       })}
       action={
         <Group gap="xs">
-          <Badge color="gray" leftSection={<Brain size={12} />}>
+          <Badge color="gray" leftSection={<MemoryIcon size={12} />}>
             {memories.hasNextPage
               ? t({ en: `${rows.length}+ saved`, zh: `${rows.length}+ 条` })
               : t({ en: `${rows.length} saved`, zh: `${rows.length} 条` })}
@@ -131,7 +131,7 @@ export function MemorySettingsSection() {
         </Stack>
 
         {actionError ? (
-          <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
+          <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             {actionError}
           </Alert>
         ) : null}
@@ -209,9 +209,8 @@ export function MemorySettingsSection() {
                       />
                     </Tooltip>
                     <Tooltip label={t({ en: 'Delete memory', zh: '删除记忆' })}>
-                      <ActionIcon
+                      <IconButton compact
                         color="red"
-                        variant="subtle"
                         aria-label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         loading={busy}
                         onClick={() =>
@@ -229,8 +228,8 @@ export function MemorySettingsSection() {
                           })
                         }
                       >
-                        <Trash2 size={16} />
-                      </ActionIcon>
+                        <TrashIcon size={16} />
+                      </IconButton>
                     </Tooltip>
                   </Group>
                 );

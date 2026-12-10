@@ -1,11 +1,8 @@
-import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { ComposeEditSquare, Plus, Search } from '@openai/apps-sdk-ui/components/Icon';
-import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useMemo, useState } from 'react';
 import {
-  ActionIcon,
   Alert,
   Anchor,
   Badge,
@@ -24,15 +21,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { IconButton } from '../../ui/IconButton';
 import {
-  AlertCircle,
-  ArrowLeft,
-  Folder,
-  MessageSquare,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
+  AlertIcon, ArrowLeftIcon, ChatIcon, EllipsisIcon, NewChatIcon, PencilIcon, PlusIcon, ProjectsIcon, SearchIcon, TrashIcon,
+} from '../../ui/icons';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
 import { ProjectFormModal } from './ProjectFormModal';
 import type { Project, SessionSummary, Translate } from './types';
@@ -73,17 +65,17 @@ function ProjectMenu({ name, t, onEdit, onDelete }: {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <ActionIcon variant="subtle" color="gray" radius="xl" size={44}
+        <IconButton
           aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
-          <MoreHorizontal size={18} />
-        </ActionIcon>
+          <EllipsisIcon size={18} />
+        </IconButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Pencil size={16} />} onClick={onEdit}>
+        <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onEdit}>
           {t({ en: 'Edit project', zh: '编辑项目' })}
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item leftSection={<Trash2 size={16} />} color="red" onClick={onDelete}>
+        <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={onDelete}>
           {t({ en: 'Delete project', zh: '删除项目' })}
         </Menu.Item>
       </Menu.Dropdown>
@@ -108,7 +100,7 @@ function ProjectCard({
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <Group align="flex-start" wrap="nowrap" gap="sm" style={{ minWidth: 0 }}>
           <span className={directory.rowMark} aria-hidden="true">
-            <Folder size={20} color={color ?? undefined} strokeWidth={1.7} />
+            <ProjectsIcon style={{ color: color ?? undefined }} />
           </span>
           <Stack gap={4} style={{ minWidth: 0 }}>
             <Anchor
@@ -149,7 +141,7 @@ function SessionRow({ session, t }: { session: SessionSummary; t: Translate }) {
       >
         <Group wrap="nowrap" align="flex-start" gap="sm">
           <ThemeIcon size={34} radius="md" variant="light" color="gray">
-            <MessageSquare size={16} />
+            <ChatIcon size={18} />
           </ThemeIcon>
           <Stack gap={2} style={{ minWidth: 0 }}>
             <Text fw={500} lineClamp={1}>
@@ -210,7 +202,7 @@ function ProjectDetail({
         size="sm"
       >
         <Group gap={4} component="span">
-          <ArrowLeft size={16} />
+          <ArrowLeftIcon size={16} />
           {t({ en: 'All projects', zh: '所有项目' })}
         </Group>
       </Anchor>
@@ -219,7 +211,7 @@ function ProjectDetail({
         <Group gap="xs">
           <SdkButton color="primary" pill size="lg" loading={createChat.isPending}
             onClick={() => createChat.mutate(project.id)}>
-            <ComposeEditSquare aria-hidden />
+            <NewChatIcon size={18} />
             {t({ en: 'New chat', zh: '新对话' })}
           </SdkButton>
           <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
@@ -233,7 +225,7 @@ function ProjectDetail({
       </Stack>
 
       {createChat.isError ? (
-        <Alert color="red" icon={<AlertCircle size={18} />}>
+        <Alert color="red" icon={<AlertIcon size={18} />}>
           {readableError(createChat.error, t)}
         </Alert>
       ) : null}
@@ -274,7 +266,7 @@ function ProjectDetail({
         ) : sessionsQuery.isError ? (
           <Alert
             color="red"
-            icon={<AlertCircle size={18} />}
+            icon={<AlertIcon size={18} />}
             title={t({ en: 'Could not load chats', zh: '无法加载对话' })}
           >
             <Stack gap="xs" align="flex-start">
@@ -286,7 +278,7 @@ function ProjectDetail({
           </Alert>
         ) : sessions.length === 0 ? (
           <DirectoryEmpty
-            icon={<MessageSquare size={24} />}
+            icon={<ChatIcon size={24} />}
             title={t({ en: 'No chats yet', zh: '还没有对话' })}
             description={t({
               en: 'Start a conversation and it will stay grouped with this project.',
@@ -387,7 +379,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           ) : projectsQuery.isError ? (
             <Alert
               color="red"
-              icon={<AlertCircle size={18} />}
+              icon={<AlertIcon size={18} />}
               title={t({ en: 'Could not load this project', zh: '无法加载此项目' })}
             >
               <Stack gap="xs" align="flex-start">
@@ -406,7 +398,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             />
           ) : (
             <DirectoryEmpty
-              icon={<AlertCircle size={24} />}
+              icon={<AlertIcon size={24} />}
               title={t({ en: 'Project not found', zh: '未找到项目' })}
               description={t({
                 en: 'It may have been deleted. Open the project directory to pick another one.',
@@ -415,7 +407,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               action={
                 <Button
                   variant="default"
-                  leftSection={<ArrowLeft size={16} />}
+                  leftSection={<ArrowLeftIcon size={16} />}
                   onClick={() => navigate('/projects')}
                 >
                   {t({ en: 'Back to projects', zh: '返回项目' })}
@@ -428,20 +420,12 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             <DirectoryHeader
               title={t({ en: 'Projects', zh: '项目' })}
               action={<SdkButton color="primary" pill size="lg" onClick={openCreate}>
-                <Plus aria-hidden />
+                <PlusIcon size={18} />
                 {t({ en: 'Create project', zh: '创建项目' })}
               </SdkButton>}
             />
-            {(projects.length > 0 || query) && <Input
-              type="search"
-              size="2xl"
-              pill
-              placeholder={t({ en: 'Search projects', zh: '搜索项目' })}
-              aria-label={t({ en: 'Search projects', zh: '搜索项目' })}
-              startAdornment={<Search width={16} height={16} aria-hidden />}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-            />}
+            {(projects.length > 0 || query) && <DirectorySearch
+              label={t({ en: 'Search projects', zh: '搜索项目' })} value={query} onChange={setQuery} />}
 
             {projectsQuery.isPending ? (
               <Stack gap="sm">
@@ -452,7 +436,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             ) : projectsQuery.isError ? (
               <Alert
                 color="red"
-                icon={<AlertCircle size={18} />}
+                icon={<AlertIcon size={18} />}
                 title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
               >
                 <Stack gap="xs" align="flex-start">
@@ -464,7 +448,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               </Alert>
             ) : projects.length === 0 ? (
               <DirectoryEmpty
-                icon={<Plus width={24} height={24} aria-hidden />}
+                icon={<ProjectsIcon size={24} />}
                 title={t({ en: 'No projects yet', zh: '还没有项目' })}
                 description={t({
                   en: 'Create a project to group related chats and keep instructions in one place.',
@@ -473,7 +457,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               />
             ) : visibleProjects.length === 0 ? (
               <DirectoryEmpty
-                icon={<Search width={24} height={24} aria-hidden />}
+                icon={<SearchIcon size={24} />}
                 title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
                 description={t({
                   en: 'Try a different search.',
@@ -523,7 +507,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               : null}
           </Text>
           {deleteMutation.isError ? (
-            <Alert color="red" icon={<AlertCircle size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(deleteMutation.error, t)}
             </Alert>
           ) : null}

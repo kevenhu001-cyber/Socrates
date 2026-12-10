@@ -1,7 +1,7 @@
 import directory from '../workspace/directory.module.css';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { Download, ExternalLink } from '@openai/apps-sdk-ui/components/Icon';
+import { DownloadIcon, ExternalLinkIcon } from '../../ui/icons';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import {
   Code,
@@ -283,7 +283,7 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
                   href={rawFileUrl(entry.id)}
                   download={entry.name}
                 >
-                  <Download aria-hidden="true" />
+                  <DownloadIcon size={16} />
                   {isPdf ? t({ en: 'Download', zh: '下载' }) : t({ en: 'Download original', zh: '下载原文件' })}
                 </ButtonLink>
               ) : (
@@ -299,14 +299,14 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
                     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                   }}
                 >
-                  <Download aria-hidden="true" />
+                  <DownloadIcon size={16} />
                   {t({ en: 'Download', zh: '下载' })}
                 </Button>
               )}
               {isPdf && (
                 <ButtonLink as="a" href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
                   color="secondary" variant="ghost" size="lg">
-                  <ExternalLink aria-hidden="true" />
+                  <ExternalLinkIcon size={16} />
                   {t({ en: 'Open original', zh: '打开原文件' })}
                 </ButtonLink>
               )}

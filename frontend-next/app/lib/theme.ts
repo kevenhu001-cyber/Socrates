@@ -26,7 +26,15 @@ const primaryVariants: VariantColorsResolver = (input) => {
   return colors;
 };
 
-const overlayTransition = { transition: 'fade' as const, duration: motion.overlay, timingFunction: 'var(--sc-ease-out)' };
+const overlayTransition = {
+  transition: {
+    in: { opacity: 1, transform: 'scale(1)' },
+    out: { opacity: 0, transform: 'scale(.98)' },
+    transitionProperty: 'transform, opacity',
+  },
+  duration: motion.overlay,
+  timingFunction: 'var(--sc-ease-out)',
+};
 const surface = {
   backgroundColor: 'var(--sc-float)',
   borderColor: 'var(--sc-line)',

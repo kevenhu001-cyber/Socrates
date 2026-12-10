@@ -1,11 +1,3 @@
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-}
-
-.search { flex: 1; min-width: 0; }
-
 .previewRow {
   display: flex;
   align-items: center;
@@ -19,7 +11,3 @@
 
 .itemLabel { display: block; min-width: 0; }
 .previewRow:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
-
-@media (max-width: 47.999em) {
-  .itemMenu { width: var(--sc-control-touch); height: var(--sc-control-touch); }
-}

@@ -1,9 +1,7 @@
-import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { ArrowUp, BookOpen, DotsHorizontal, Download, EditPencil, Eye, Search, Trash } from '@openai/apps-sdk-ui/components/Icon';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
@@ -25,8 +23,11 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
+import { IconButton } from '../../ui/IconButton';
+import {
+  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, SendIcon, TrashIcon,
+} from '../../ui/icons';
 import { deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { FilePreviewModal } from './FilePreviewModal';
 import type { ArtifactItem, FileItem, LibraryEntry, Translate } from './types';
@@ -100,7 +101,7 @@ function UploadButton({
     <FileButton multiple onChange={onFiles}>
       {(props) => (
         <Button {...props} color="primary" pill size="lg" loading={loading}>
-          <ArrowUp aria-hidden />
+          <SendIcon size={16} />
           {label}
         </Button>
       )}
@@ -124,23 +125,17 @@ function EntryMenu({
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <Button
-          color="secondary"
-          variant="ghost"
-          uniform
-          pill
-          size="md"
-          className={styles.itemMenu}
+        <IconButton compact
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
-          <DotsHorizontal aria-hidden />
-        </Button>
+          <EllipsisIcon size={18} />
+        </IconButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Eye width={16} height={16} aria-hidden />} onClick={onPreview}>
+        <Menu.Item leftSection={<PreviewIcon size={16} />} onClick={onPreview}>
           {t({ en: 'Preview', zh: '预览' })}
         </Menu.Item>
-        <Menu.Item leftSection={<EditPencil width={16} height={16} aria-hidden />} onClick={onRename}>
+        <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
         {entry.source === 'file' ? (
@@ -148,13 +143,13 @@ function EntryMenu({
             component="a"
             href={rawFileUrl(entry.id)}
             download={entry.name}
-            leftSection={<Download width={16} height={16} aria-hidden />}
+            leftSection={<DownloadIcon size={16} />}
           >
             {t({ en: 'Download original', zh: '下载原文件' })}
           </Menu.Item>
         ) : null}
         <Menu.Divider />
-        <Menu.Item leftSection={<Trash width={16} height={16} aria-hidden />} color="red" onClick={onDelete}>
+        <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={onDelete}>
           {t({ en: 'Delete', zh: '删除' })}
         </Menu.Item>
       </Menu.Dropdown>
@@ -289,19 +284,8 @@ export default function LibraryPage() {
 
         {showFilters && (
           <>
-            <div className={styles.toolbar}>
-              <Input
-                className={styles.search}
-                type="search"
-                size="2xl"
-                pill
-                variant="outline"
-                placeholder={t({ en: 'Search library', zh: '搜索资料库' })}
-                aria-label={t({ en: 'Search library', zh: '搜索资料库' })}
-                startAdornment={<Search width={16} height={16} aria-hidden />}
-                value={query}
-                onChange={(event) => setQuery(event.currentTarget.value)}
-              />
+            <div className={directory.toolbar}>
+              <DirectorySearch label={t({ en: 'Search library', zh: '搜索资料库' })} value={query} onChange={setQuery} />
               <SegmentedControl pill size="2xl" value={view} onChange={setView}
                 aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
                 <SegmentedControl.Option value="list">{t({ en: 'List', zh: '列表' })}</SegmentedControl.Option>
@@ -350,7 +334,7 @@ export default function LibraryPage() {
         {uploadMutation.isError ? (
           <Alert
             color="red"
-            icon={<AlertCircle size={18} />}
+            icon={<AlertIcon size={18} />}
             title={t({ en: 'Upload failed', zh: '上传失败' })}
           >
             {readableError(uploadMutation.error, t)}
@@ -376,7 +360,7 @@ export default function LibraryPage() {
         ) : libraryQuery.isError ? (
           <Alert
             color="red"
-            icon={<AlertCircle size={18} />}
+            icon={<AlertIcon size={18} />}
             title={t({ en: 'Could not load the library', zh: '无法加载资料库' })}
           >
             <Stack gap="xs" align="flex-start">
@@ -388,7 +372,7 @@ export default function LibraryPage() {
           </Alert>
         ) : entries.length === 0 ? (
           <DirectoryEmpty
-            icon={<BookOpen width={24} height={24} aria-hidden />}
+            icon={<LibraryIcon size={24} />}
             title={t({ en: 'Your library is empty', zh: '资料库还是空的' })}
             description={t({
               en: 'Upload a document, image, or dataset. Files and generated artifacts will appear here.',
@@ -397,7 +381,7 @@ export default function LibraryPage() {
           />
         ) : visibleEntries.length === 0 ? (
           <DirectoryEmpty
-            icon={<Search width={24} height={24} aria-hidden />}
+            icon={<SearchIcon size={24} />}
             title={t({ en: 'No matching items', zh: '没有匹配的内容' })}
             description={t({
               en: 'Try a different search or switch back to all items.',
@@ -556,7 +540,7 @@ export default function LibraryPage() {
         <form onSubmit={submitRename}>
           <Stack gap="md">
             {renameMutation.isError ? (
-              <Alert color="red" icon={<AlertCircle size={18} />}>
+              <Alert color="red" icon={<AlertIcon size={18} />}>
                 {readableError(renameMutation.error, t)}
               </Alert>
             ) : null}
@@ -605,7 +589,7 @@ export default function LibraryPage() {
               : null}
           </Text>
           {deleteMutation.isError ? (
-            <Alert color="red" icon={<AlertCircle size={18} />}>
+            <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(deleteMutation.error, t)}
             </Alert>
           ) : null}
