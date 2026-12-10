@@ -114,6 +114,10 @@ async function fixture(page: Page) {
         return route.fulfill({ json: { configured: true, connectors: [], openConnector: false } });
       case '/api/v2/files':
         return route.fulfill({ json: { files: [] } });
+      case '/api/v2/search':
+        return route.fulfill({ json: { hits: [] } });
+      case '/api/v2/prompts':
+        return route.fulfill({ json: { templates: [] } });
       default:
         return route.fulfill({ status: 404, json: { message: 'Unknown fixture endpoint' } });
     }
@@ -141,6 +145,109 @@ test('desktop uses an API-backed chat and restores the generated conversation', 
   expect(errors).toEqual([]);
 });
 
+test('restores the composer when the first send fails', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  let failed = false;
+  await page.route('**/api/v2/sessions', async (route) => {
+    if (route.request().method() !== 'POST' || failed) return route.fallback();
+    failed = true;
+    await route.fulfill({ status: 503, json: { message: 'Could not create conversation' } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Reasoning effort' }).click();
+  await page.getByRole('menuitem', { name: 'Medium' }).click();
+  const prompt = 'How do I differentiate x²?';
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill(prompt);
+  await composer.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Could not create conversation');
+  await expect(composer).toHaveValue(prompt);
+  await page.reload();
+  await expect(composer).toHaveValue(prompt);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await expect(composer).toHaveValue('');
+  await composer.fill('/explain');
+  await page.getByRole('link', { name: 'Long conversation' }).click();
+  await expect(page).toHaveURL(`/chat/${chatId}`);
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await expect(composer).toHaveValue('/explain');
+  const templates = page.getByRole('listbox', { name: 'Prompt templates' });
+  await expect(templates).toBeVisible();
+  await expect(templates.getByText('Explain simply')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('searches and opens a conversation by keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('draft in progress');
+  await expect(page.getByRole('button', { name: 'Search chats' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByRole('combobox', { name: 'Search' });
+  await expect(input).toBeFocused();
+  await input.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue('draft in progress');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(input).toBeFocused();
+  await input.fill('long');
+  const option = dialog.getByRole('option', { name: /Long conversation/ });
+  await expect(option).toBeVisible();
+  await input.press('ArrowDown');
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await expect(input).toHaveAttribute('aria-activedescendant', (await option.getAttribute('id'))!);
+  await expect(input).toBeFocused();
+  await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(dialog).toBeVisible();
+  await input.press('Enter');
+  await expect(page).toHaveURL(`/chat/${chatId}`);
+  expect(errors).toEqual([]);
+});
+
+test('mobile reasoning and model picker uses the configured models', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 769 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/api-keys', (route) => route.fulfill({
+    json: { providers: [{ id: 'test-provider', label: 'Study model', model: 'study-v1', hasKey: true }] },
+  }));
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
+  await trigger.click();
+  const slider = page.getByRole('slider');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Instant');
+  await slider.press('ArrowRight');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Model selection' }).click();
+  await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
+  const study = page.getByRole('button', { name: /Study model/ });
+  await expect(study).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
+  await study.click();
+  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Medium' });
+  await expect(mediumTrigger).toBeFocused();
+  await mediumTrigger.click();
+  await page.getByRole('button', { name: 'Model selection' }).click();
+  await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(mediumTrigger).toBeFocused();
+  await expect(page.getByRole('slider')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('mobile dark mode keeps composer in view and opens the attachment and navigation menus', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -151,16 +258,30 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
+  expect(composer?.height).toBe(86);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  for (const control of [tools, page.getByRole('button', { name: 'Send message' })]) {
+    const bounds = await control.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
   await expect.poll(async () => {
     const bounds = await menu.boundingBox();
-    return bounds ? bounds.y + bounds.height : Infinity;
-  }).toBeLessThan(composer!.y);
+    if (!bounds) return false;
+    const gap = composer!.y - (bounds.y + bounds.height);
+    return gap >= 2 && gap <= 6;
+  }).toBe(true);
+  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
+  await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
+  await menu.getByRole('menuitem', { name: 'Canvas' }).click();
+  await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await tools.click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByText('No files found')).toBeVisible();
@@ -171,7 +292,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
   expect(scrollable).toBe(true);
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Canvas' })).toBeInViewport();
+  await expect(page.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -181,6 +302,19 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflows).toBe(false);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
+  expect(narrowComposer?.x).toBe(16);
+  expect(narrowComposer?.height).toBe(86);
+  for (const name of ['Tools and attachments', 'Send message']) {
+    const bounds = await page.getByRole('button', { name }).boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  }
+  const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(narrowOverflow).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -207,7 +341,15 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.goto('/');
   await page.getByRole('link', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL('/plugins');
-  await expect(page.getByRole('heading', { name: 'Plugins' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add plugin' }).click();
+  await page.getByRole('menuitem', { name: 'Google Drive' }).click();
+  await expect(page.getByRole('dialog', { name: 'Google Drive' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Plugin settings' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Refresh plugins' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Refresh plugins' }).click();
   await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-plugins.png'), animations: 'disabled' });
   const search = page.getByRole('searchbox', { name: 'Search plugins' });
@@ -321,12 +463,12 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toBeVisible();
-  const bounds = await menu.boundingBox();
-  expect(bounds?.x).toBeGreaterThanOrEqual(12);
-  expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(381);
-  expect(bounds?.height).toBeLessThan(400);
+  await expect.poll(async () => {
+    const bounds = await menu.boundingBox();
+    return Boolean(bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 416);
+  }).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Canvas' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
   expect(errors).toEqual([]);
 });

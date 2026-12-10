@@ -12,7 +12,7 @@ import {
   BookOpenCheck, CircleUserRound, SlidersHorizontal, Languages, LogIn, LogOut, MessageSquare, Moon,
   ShieldCheck, Sun, Tag,
 } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { Fragment, useEffect, useId, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
@@ -78,7 +78,7 @@ export default function Workspace() {
   );
 
   return (
-    <AppShell className={styles.shell} withBorder={false} disabled={settingsPage}
+    <AppShell className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{ width: collapsed ? 64 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
@@ -164,7 +164,11 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
   const { changeColorScheme } = useAppearance();
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
   const os = useOs();
-  useHotkeys([['mod+K', openSearch]]);
+  useHotkeys([['mod+K', (event) => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    openSearch();
+  }, { preventDefault: false }]], ['SELECT']);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
@@ -319,57 +323,87 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     onNavigate();
     void navigate(href);
   };
+  const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
+    ...matchingSections.map(({ path, title, Icon }) => ({
+      key: `section:${path}`, href: path,
+      content: <><Icon size={16} />{t(title)}</>,
+    })),
+    ...conversations.map((row) => ({
+      key: `chat:${row.id}`, href: sessionHref(row),
+      content: <><MessageSquare size={16} strokeWidth={1.7} /><span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span></>,
+    })),
+    ...hits.map((hit) => ({
+      key: `hit:${hit.kind}:${hit.id}`, href: `/chat/${encodeURIComponent(hit.sessionId)}`, remote: true,
+      content: <><MessageSquare size={16} strokeWidth={1.7} /><span>{hit.kind === 'session' || titles.has(hit.sessionId) ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span> : null}{hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}</span></>,
+    })),
+  ];
+  const resultsId = useId();
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const activeIndex = options.findIndex(({ key }) => key === activeKey);
+  const activeId = activeIndex < 0 ? undefined : `${resultsId}-${activeIndex}`;
+  useEffect(() => {
+    if (!opened) setActiveKey(null);
+  }, [opened]);
+  useEffect(() => {
+    if (opened && activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [opened, activeId]);
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!options.length || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = activeIndex < 0 ? (event.key === 'ArrowDown' ? 0 : options.length - 1)
+        : (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      setActiveKey(options[next]!.key);
+    } else if (event.key === 'Enter' && (activeIndex >= 0 || needle)) {
+      event.preventDefault();
+      go(options[Math.max(0, activeIndex)]!.href);
+    }
+  };
   return (
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
-      aria-label={t({ en: 'Search', zh: '搜索' })}
-      classNames={{ content: styles.paletteSheet, body: styles.paletteBody }}>
+      title={t({ en: 'Search', zh: '搜索' })}
+      classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}>
       <div className={styles.paletteHeader}>
-        <TextInput value={query} onChange={(event) => setQuery(event.currentTarget.value)}
+        <TextInput value={query} onChange={(event) => { setQuery(event.currentTarget.value); setActiveKey(null); }}
           className={styles.paletteField} classNames={{ input: styles.paletteInput }} size="md" variant="unstyled"
           placeholder={t({ en: 'Search sections and conversations', zh: '搜索分区和对话' })}
           leftSection={<SearchIcon size={18} />} data-autofocus
+          role="combobox" aria-expanded={opened} aria-controls={resultsId}
+          aria-activedescendant={activeId} aria-autocomplete="list"
+          onKeyDown={onSearchKeyDown}
           aria-label={t({ en: 'Search', zh: '搜索' })} />
         <SdkButton uniform size="lg" color="secondary" variant="ghost" aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
           className={styles.paletteClose} onClick={onClose}><X /></SdkButton>
       </div>
-      <Stack gap={2} className={styles.paletteResults}>
-        {matchingSections.map(({ path, title, Icon }) => (
-          <button type="button" key={path} className={styles.paletteResult} onClick={() => go(path)}>
-            <Icon size={16} />{t(title)}
-          </button>
-        ))}
-        {conversations.map((row) => (
-          <button type="button" key={row.id} className={styles.paletteResult}
-            onClick={() => go(sessionHref(row))}>
-            <MessageSquare size={16} strokeWidth={1.7} />
-            <span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span>
-          </button>
-        ))}
-        {hits.length > 0 && <>
-          <p className={styles.paletteSection}>{t({ en: 'In messages', zh: '消息内容' })}</p>
-          {hits.map((hit) => (
-            <button type="button" key={hit.id} className={`${styles.paletteResult} ${styles.paletteHit}`}
-              onClick={() => go(`/chat/${encodeURIComponent(hit.sessionId)}`)}>
-              <MessageSquare size={16} strokeWidth={1.7} />
-              <span>
-                {hit.kind === 'session' || titles.has(hit.sessionId)
-                  ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span>
-                  : null}
-                {hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}
-              </span>
-            </button>
+      <div className={styles.paletteResults}>
+        <Stack gap={2} id={resultsId} role="listbox" aria-label={t({ en: 'Search results', zh: '搜索结果' })}>
+          {options.map((option, index) => (
+            <Fragment key={option.key}>
+              {option.remote && !options[index - 1]?.remote && (
+                <p className={styles.paletteSection} role="presentation" aria-hidden="true">
+                  {t({ en: 'In messages', zh: '消息内容' })}
+                </p>
+              )}
+              <button type="button" role="option" tabIndex={-1}
+                id={`${resultsId}-${index}`}
+                aria-selected={index === activeIndex}
+                className={option.remote ? `${styles.paletteResult} ${styles.paletteHit}` : styles.paletteResult}
+                onClick={() => go(option.href)}>
+                {option.content}
+              </button>
+            </Fragment>
           ))}
-        </>}
+        </Stack>
         {searching && !hits.length && (
-          <p className={styles.paletteEmpty}>{t({ en: 'Searching…', zh: '正在搜索…' })}</p>
+          <p className={styles.paletteEmpty} role="status">{t({ en: 'Searching…', zh: '正在搜索…' })}</p>
         )}
         {searchFailed && <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
           {t({ en: 'Retry message search', zh: '重新搜索消息' })}
         </SdkButton>}
         {!matchingSections.length && !conversations.length && !hits.length && !searching && !searchFailed && (
-          <p className={styles.paletteEmpty}>{t({ en: 'No matches', zh: '没有匹配项' })}</p>
+          <p className={styles.paletteEmpty} role="status">{t({ en: 'No matches', zh: '没有匹配项' })}</p>
         )}
-      </Stack>
+      </div>
     </Modal>
   );
 }

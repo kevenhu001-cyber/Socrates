@@ -43,7 +43,8 @@
   position: absolute;
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  width: min(48vw, 11rem);
+  width: min(48vw, 12rem);
+  --segmented-control-background: var(--sc-group);
 }
 
 /* The mode switch floats at the top center of the reading column. The wrapper
@@ -516,6 +517,8 @@
   .recentAction[aria-expanded='true'] { opacity: 1; }
 }
 
+.paletteResult[aria-selected='true'] { background: var(--sc-nav-active); }
+
 /* A portalled menu moves focus off its row; keep its origin visible. */
 .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
 .recentRow:has([aria-current='page']),
@@ -538,6 +541,11 @@
 @media (max-width: 47.999em) {
   .main[data-shell-header] {
     padding-block-start: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
+  }
+
+  .shell[data-reference-chrome] { --sc-topbar-height: 52px; }
+  .shell[data-reference-chrome] .header {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
   }
 
   .header .chromeButton {

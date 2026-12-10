@@ -1,4 +1,4 @@
-import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui } from '@assistant-ui/react';
+import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
@@ -8,7 +8,7 @@ import { Camera, DeepSearchTelescope, ImageSquarePictureLibrary, Stack as StackI
 import { Ellipsis } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -19,7 +19,7 @@ import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import type { SessionDetail, StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
-import { ModelSelector, useChatOptions, useModels } from './models';
+import { MobileModelControls, ModelSelector, reasoningLevels, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
@@ -69,7 +69,7 @@ function HomeTitle({ name }: { name?: string }) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const greeting = mobile
-    ? t({ en: 'What’s on your mind?', zh: '今天想聊什么？' })
+    ? t({ en: 'What’s on your mind?', zh: '今天想聊点什么？' })
     : name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
@@ -145,6 +145,7 @@ function Conversation({ session, userId, userName, projectId, initialPrompt }: {
 
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
+    <ConversationDraft storageKey={`socrates-next-draft:${userId}:${session?.id ?? (projectId ? `project:${projectId}` : 'new')}`} />
     <ThreadPrimitive.Root className={styles.thread}>
       {session && <ThreadHeader session={session} findOpen={findOpen} onFind={openFind}
         setFindButton={(node) => { findButtonRef.current = node; }} />}
@@ -185,6 +186,39 @@ function Conversation({ session, userId, userName, projectId, initialPrompt }: {
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>
   </AssistantRuntimeProvider>;
+}
+
+function ConversationDraft({ storageKey }: { storageKey: string }) {
+  const aui = useAui();
+  const pending = useRef<{ key: string; text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const flush = useCallback(() => {
+    const draft = pending.current;
+    if (!draft) return;
+    clearTimeout(draft.timer);
+    pending.current = null;
+    try {
+      if (draft.text) localStorage.setItem(draft.key, draft.text);
+      else localStorage.removeItem(draft.key);
+    } catch { /* Storage is best-effort. */ }
+  }, []);
+  useAuiEvent('composer.textChange', ({ messageId, text }) => {
+    if (messageId) return;
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = { key: storageKey, text, timer: setTimeout(flush, 300) };
+  });
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const composer = aui.composer();
+      if (saved && !composer.getState().text) composer.setText(saved);
+    } catch { /* Storage is best-effort. */ }
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [aui, storageKey, flush]);
+  return null;
 }
 
 function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConversation> }) {
@@ -259,57 +293,17 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     onInitialPromptConsumed?.();
   }, [initialPrompt, onInitialPromptConsumed]);
 
-  /* Draft persistence: the composer text is saved per conversation (and
-     per account) so a reload or accidental navigation does not lose an
-     unsent message. Restored once on mount; cleared on send. */
-  const draftStorageKey = draftKey && userId ? `socrates-next-draft:${userId}:${draftKey}` : null;
-  const draftRestored = useRef(false);
-  useEffect(() => {
-    if (!draftStorageKey || draftRestored.current) return;
-    draftRestored.current = true;
-    try {
-      const saved = localStorage.getItem(draftStorageKey);
-      if (saved) setComposerText(root.current, saved);
-    } catch {
-      // Storage unavailable: drafting stays in-memory only.
-    }
-  }, [draftStorageKey]);
-  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onComposerInput = () => {
-    syncSlashQuery();
-    if (!draftStorageKey) return;
-    if (draftTimer.current) clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => {
-      const textarea = root.current?.querySelector('textarea');
-      try {
-        if (textarea?.value) localStorage.setItem(draftStorageKey, textarea.value);
-        else localStorage.removeItem(draftStorageKey);
-      } catch {
-        // See above: persistence is best-effort.
-      }
-    }, 300);
-  };
-  const clearDraft = () => {
-    if (!draftStorageKey) return;
-    try { localStorage.removeItem(draftStorageKey); } catch { /* best-effort */ }
-  };
-
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
-  const [slashQuery, setSlashQuery] = useState<string | null>(null);
+  const slashQuery = useAuiState((state) => /^\/([^\s/]*)$/.exec(state.composer.text)?.[1] ?? null);
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [researchOpened, researchDisclosure] = useDisclosure(false);
   const [researchSeed, setResearchSeed] = useState('');
-  const syncSlashQuery = () => {
-    const value = root.current?.querySelector('textarea')?.value ?? '';
-    const match = /^\/([^\s/]*)$/.exec(value);
-    setSlashQuery(match ? match[1]! : null);
-  };
   const pickTemplate = (template: PromptTemplate) => {
     setComposerText(root.current, template.body);
-    setSlashQuery(null);
     root.current?.querySelector('textarea')?.focus();
   };
   /* Markdown micro-formatting: wrap the current selection (or insert an
@@ -362,7 +356,6 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     setComposerText(root.current, next);
     textarea.focus();
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
-    syncSlashQuery();
   };
   const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
@@ -370,7 +363,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     {slashQuery != null && (
       <SlashMenu query={slashQuery} onPick={pickTemplate} onManage={templatesDisclosure.open} />
     )}
-    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root} onInput={onComposerInput}>
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
         <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode}
@@ -405,8 +398,10 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
           <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
             onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
         </>}
-        <ReasoningMenu />
-        <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
+        {mobile ? <MobileModelControls /> : <>
+          <ReasoningMenu />
+          <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
+        </>}
         <DictationButton />
       </div>
       <div className={styles.sendControl}>
@@ -418,7 +413,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton} onClick={clearDraft}
+            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Send>
         </AuiIf>
@@ -485,22 +480,15 @@ function ReasoningMenu() {
   const t = useLanguage();
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
-  const levels = [
-    { id: 'auto', label: { en: 'Auto', zh: '自动' } },
-    { id: 'none', label: { en: 'Instant', zh: '即时' } },
-    { id: 'low', label: { en: 'Low', zh: '低' } },
-    { id: 'medium', label: { en: 'Medium', zh: '中' } },
-    { id: 'high', label: { en: 'High', zh: '高' } },
-  ] as const;
   return <Menu position="bottom-end" width={168} shadow="md" withinPortal>
     <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.reasoningChip}`}
       rightSection={<ChevronDownIcon size={12} aria-hidden />}
       aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}>
-      {t(levels.find((level) => level.id === reasoning)?.label ?? levels[0].label)}
+      {t(reasoningLevels.find((level) => level.id === reasoning)?.label ?? reasoningLevels[0].label)}
     </Button></Menu.Target>
     <Menu.Dropdown>
       <Menu.Label>{t({ en: 'Reasoning effort', zh: '推理强度' })}</Menu.Label>
-      {levels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
+      {reasoningLevels.map((level) => <Menu.Item key={level.id} aria-current={level.id === reasoning ? 'true' : undefined}
         rightSection={level.id === reasoning && <CheckIcon size={14} aria-hidden />} onClick={() => setReasoning(level.id)}>{t(level.label)}</Menu.Item>)}
     </Menu.Dropdown>
   </Menu>;
@@ -573,7 +561,7 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
-  const [mobileMenuOffset, setMobileMenuOffset] = useState(8);
+  const [mobileMenuOffset, setMobileMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [attachmentError, setAttachmentError] = useState(false);
@@ -590,8 +578,8 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
     {attachmentError && <span role="alert" className={styles.attachmentError}>
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
-    <Menu position="top-start"
-      offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -8 } : 8}
+    <Menu position="top-start" floatingStrategy={mobile ? 'fixed' : 'absolute'}
+      offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={mobile ? {
         transition: 'fade', duration: motion.overlay,
         timingFunction: 'var(--sc-ease-out)',
@@ -600,7 +588,7 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         const trigger = toolsTrigger.current;
         const composer = trigger?.closest('[data-composer-root]');
         if (mobile && trigger && composer) {
-          setMobileMenuOffset(trigger.getBoundingClientRect().top - composer.getBoundingClientRect().top + 8);
+          setMobileMenuOffset(trigger.getBoundingClientRect().top - composer.getBoundingClientRect().top + 4);
         }
       }}
       middlewares={mobile ? {
@@ -657,6 +645,12 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         {mobile && <Menu.Item leftSection={<Camera width={20} height={20} aria-hidden />} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
+        {mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}</span>
+          </span>
+        </Menu.Item>}
         <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
           offset={4} width={mobile ? 235 : 220}>
           <Menu.Sub.Target>
@@ -666,9 +660,9 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
             <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
               {t({ en: 'Prompt templates', zh: '提示词模板' })}
             </Menu.Item>
-            <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
+            {!mobile && <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
               {t({ en: 'Canvas', zh: '画布' })}
-            </Menu.Item>
+            </Menu.Item>}
             <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
             {MODE_PRESETS.map((preset) => {
               const instruction = t(preset.instruction);

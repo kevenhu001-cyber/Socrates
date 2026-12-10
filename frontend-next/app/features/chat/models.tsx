@@ -1,11 +1,13 @@
-import { Avatar, Button, Group, Menu, Text } from '@mantine/core';
+import { Avatar, Button, Group, Menu, Popover, Slider, Text, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { CircleHelp } from 'lucide-react';
 import { ProviderMark } from '../../ui/ProviderMark';
 import { Link } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ChevronDownIcon, CheckIcon } from '../../ui/icons';
+import { ChevronDownIcon, ChevronRightIcon, CheckIcon } from '../../ui/icons';
+import styles from './chat.module.css';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
@@ -19,16 +21,26 @@ export interface Model {
   isActive?: boolean;
 }
 
+export const reasoningLevels = [
+  { id: 'auto', label: { en: 'Auto', zh: '自动' } },
+  { id: 'none', label: { en: 'Instant', zh: '即时' } },
+  { id: 'low', label: { en: 'Low', zh: '低' } },
+  { id: 'medium', label: { en: 'Medium', zh: '中' } },
+  { id: 'high', label: { en: 'High', zh: '高' } },
+] as const;
+
+type ReasoningLevel = (typeof reasoningLevels)[number]['id'];
+
 export const useChatOptions = create<{
   modelId: string | null;
   mode: 'chat' | 'tutor';
-  reasoning: 'auto' | 'none' | 'low' | 'medium' | 'high';
+  reasoning: ReasoningLevel;
   speed: 'standard' | 'fast';
   webSearch: boolean;
   directive: string | null;
   setModel: (modelId: string) => void;
   setMode: (mode: 'chat' | 'tutor') => void;
-  setReasoning: (reasoning: 'auto' | 'none' | 'low' | 'medium' | 'high') => void;
+  setReasoning: (reasoning: ReasoningLevel) => void;
   setSpeed: (speed: 'standard' | 'fast') => void;
   setWebSearch: (webSearch: boolean) => void;
   setDirective: (directive: string | null) => void;
@@ -133,6 +145,70 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
       </Menu.Dropdown>
     </Menu>
   );
+}
+
+export function MobileModelControls() {
+  const t = useLanguage();
+  const { model, models, pending } = useModels();
+  const select = useChatOptions((state) => state.setModel);
+  const reasoning = useChatOptions((state) => state.reasoning);
+  const setReasoning = useChatOptions((state) => state.setReasoning);
+  const [opened, setOpened] = useState(false);
+  const [showModels, setShowModels] = useState(false);
+  const forward = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const index = Math.max(0, reasoningLevels.findIndex((level) => level.id === reasoning));
+  const label = t(reasoningLevels[index]!.label);
+  const effortLabel = t({ en: 'Reasoning effort', zh: '推理强度' });
+  const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
+  useEffect(() => {
+    if (opened) (showModels ? back : forward).current?.focus({ preventScroll: true });
+  }, [opened, showModels]);
+  return <Popover opened={opened} onChange={setOpened} onDismiss={() => setOpened(false)}
+    position="top-end" width={248} offset={4} floatingStrategy="fixed"
+    middlewares={{ shift: { padding: 16 }, flip: true }} trapFocus returnFocus>
+    <Popover.Target>
+      <UnstyledButton type="button" className={styles.mobileSettingsTrigger} aria-label={`${effortLabel}: ${label}`}
+        onClick={() => {
+          if (!opened) setShowModels(false);
+          setOpened(!opened);
+        }}>
+        <span>{label}<ChevronDownIcon size={14} /></span>
+      </UnstyledButton>
+    </Popover.Target>
+    <Popover.Dropdown className={styles.mobileSettingsPopover}>
+      {showModels ? <>
+        <UnstyledButton type="button" ref={back} className={styles.mobileSettingsHeading}
+          aria-label={t({ en: 'Back to reasoning effort', zh: '返回推理强度' })} onClick={() => setShowModels(false)}>
+          <ChevronRightIcon size={14} className={styles.settingsBack} />{modelLabel}
+        </UnstyledButton>
+        <div role="group" aria-label={modelLabel}>
+          {models.map((item) => (
+            <UnstyledButton type="button" key={item.id} className={styles.mobileModelRow} aria-pressed={item.id === model?.id}
+              onClick={() => { select(item.id); setOpened(false); }}>
+              <span>{item.label}{item.model && item.model !== item.label && <small>{item.model}</small>}</span>
+              {item.id === model?.id && <CheckIcon size={16} />}
+            </UnstyledButton>
+          ))}
+          {!models.length && <Text size="sm" c="dimmed" p="xs" role="status">{pending
+            ? t({ en: 'Loading models…', zh: '正在加载模型…' })
+            : t({ en: 'No configured model is available', zh: '暂无可用模型' })}</Text>}
+        </div>
+        <UnstyledButton component={Link} to="/settings/models" className={styles.mobileModelRow} onClick={() => setOpened(false)}>
+          {t({ en: 'Manage models', zh: '管理模型' })}<ChevronRightIcon size={14} />
+        </UnstyledButton>
+      </> : <>
+        <UnstyledButton type="button" ref={forward} className={styles.mobileSettingsHeading} data-autofocus
+          aria-label={modelLabel} title={model?.label ?? modelLabel} onClick={() => setShowModels(true)}>
+          {label}<ChevronRightIcon size={14} />
+        </UnstyledButton>
+        <Slider className={styles.effortSlider} min={0} max={reasoningLevels.length - 1} step={1}
+          value={index} onChange={(value) => setReasoning(reasoningLevels[value]!.id)}
+          color="var(--sc-accent)" size={24} thumbSize={28} label={null} thumbLabel={effortLabel}
+          thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
+      </>}
+    </Popover.Dropdown>
+  </Popover>;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

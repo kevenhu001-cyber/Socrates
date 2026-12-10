@@ -1,4 +1,4 @@
-import { useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
+import { MessageNotSentError, useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -278,7 +278,7 @@ export function useConversation({
     }
   }, [fetchEarlierPage]);
 
-  const start = useCallback(async (history: StoredMessage[], options: { fork?: boolean; assistantId?: string } = {}) => {
+  const start = useCallback(async (history: StoredMessage[], options: { fork?: boolean; assistantId?: string; restoreDraft?: boolean } = {}) => {
     if (!model || busy.current || !history.length) return;
     busy.current = true;
     setRunning(true);
@@ -322,7 +322,9 @@ export function useConversation({
         setActiveSessionId(id);
         void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       }
-      if (!id || !mounted.current || preparation.signal.aborted) return;
+      if (!mounted.current) return;
+      if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
+      if (!id || preparation.signal.aborted) return;
       const currentId = id;
       setMessages([...history, makeAssistant(assistantId)]);
       hasAssistant = true;
@@ -360,10 +362,16 @@ export function useConversation({
       if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
       if ((opening || !session?.id) && result.status === 'completed') void navigate(`/chat/${encodeURIComponent(currentId)}`);
     } catch (err) {
-      if (mounted.current && !preparation.signal.aborted) {
-        const failure = err instanceof Error ? err.message : String(err);
-        if (hasAssistant) publish(assistantId, { state: 'failed', failure });
-        else setError(failure);
+      if (!mounted.current) return;
+      if (preparation.signal.aborted) {
+        if (options.restoreDraft && !hasAssistant) throw new MessageNotSentError();
+        return;
+      }
+      const failure = err instanceof Error ? err.message : String(err);
+      if (hasAssistant) publish(assistantId, { state: 'failed', failure });
+      else {
+        setError(failure);
+        if (options.restoreDraft) throw new MessageNotSentError(failure);
       }
     } finally {
       busy.current = false;
@@ -440,6 +448,7 @@ export function useConversation({
     const id = crypto.randomUUID();
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
+      restoreDraft: true,
     });
   }, [visibleMessages, running, start]);
 

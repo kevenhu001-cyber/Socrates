@@ -12,6 +12,7 @@ import {
   Button,
   Divider,
   Group,
+  Menu,
   Modal,
   Paper,
   Skeleton,
@@ -28,6 +29,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext, useSearchParams } from 'react-router';
 import { AlertCircle, Ellipsis, Info, Link2, Plug, Plus, RefreshCw, Search, Unplug } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
+import { GearIcon, PlusIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import gmailMark from '../../../../frontend/src/assets/connector-icons/gmail.svg?url';
 import driveMark from '../../../../frontend/src/assets/connector-icons/googledrive.svg?url';
@@ -35,6 +37,7 @@ import calendarMark from '../../../../frontend/src/assets/connector-icons/google
 import slackMark from '../../../../frontend/src/assets/connector-icons/slack.svg?url';
 import outlookMark from '../../../../frontend/src/assets/connector-icons/outlook.svg?url';
 import linearMark from '../../../../frontend/src/assets/connector-icons/linear.svg?url';
+import todoistMark from '../../../../frontend/src/assets/connector-icons/todoist.svg?url';
 import {
   connectConnector,
   disconnectConnector,
@@ -68,6 +71,7 @@ const connectorMarks = new Map([
   ['slack', slackMark],
   ['outlook', outlookMark],
   ['linear', linearMark],
+  ['todoist', todoistMark],
 ]);
 
 function readableError(error: unknown, t: Translate): string {
@@ -127,7 +131,7 @@ function ConnectorRow({
     <li className={styles.row}>
       <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
         <span className={styles.mark} data-connected={connected || undefined} aria-hidden>
-          {mark ? <img src={mark} loading="lazy" alt="" /> : connectorInitial(connector)}
+          {mark ? <img src={mark} width={22} height={22} loading="lazy" alt="" /> : connectorInitial(connector)}
         </span>
         <span className={styles.rowText}>
           <span className={styles.rowName}>{name}</span>
@@ -296,20 +300,47 @@ export default function PluginsPage() {
         ? t({ en: 'Connector authorization failed', zh: '连接器授权失败' })
         : t({ en: 'Waiting for connector authorization', zh: '等待连接器授权' });
 
+  const connectionCandidates = connectors.filter((connector) => canConnect(connector) && !isConnected(connector) && !isAwaitingAuthorization(connector));
+  const connectionsLabel = t({ en: 'My connections', zh: '我的连接' });
   const heading = (
     <header className={styles.header}>
       <Title order={1} className={styles.title}>{t({ en: 'Plugins', zh: '插件' })}</Title>
-      <SdkButton variant="ghost" color="secondary" pill uniform size="2xl"
-        aria-label={t({ en: 'Refresh plugins', zh: '刷新插件' })}
-        title={t({ en: 'Refresh plugins', zh: '刷新插件' })}
-        loading={connectorsQuery.isFetching} onClick={() => void connectorsQuery.refetch()}>
-        <ArrowRotateCw aria-hidden />
-      </SdkButton>
+      <div className={styles.headerActions}>
+        <Menu position="bottom-end" width={200}>
+          <Menu.Target><SdkButton variant="ghost" color="secondary" pill uniform size="2xl"
+            aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
+            <GearIcon size={20} />
+          </SdkButton></Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item leftSection={<ArrowRotateCw aria-hidden width={16} height={16} />} onClick={() => void connectorsQuery.refetch()}>
+              {t({ en: 'Refresh plugins', zh: '刷新插件' })}
+            </Menu.Item>
+            <Menu.Item leftSection={<Plug size={16} aria-hidden />} onClick={() => { setQuery(''); setTab('connected'); }}>
+              {connectionsLabel}
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+        <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
+          <Menu.Target><SdkButton color="primary" pill uniform size="2xl" className={styles.addPlugin}
+            aria-label={t({ en: 'Add plugin', zh: '添加插件' })}>
+            <PlusIcon size={20} />
+          </SdkButton></Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Label>{t({ en: 'Connect a plugin', zh: '连接插件' })}</Menu.Label>
+            {connectionCandidates.map((connector) => <Menu.Item key={connector.id} onClick={() => setSelectedId(connector.id)}>
+              {connector.name}
+            </Menu.Item>)}
+            {!connectionCandidates.length && <Menu.Label>{connectorsQuery.isFetching
+              ? t({ en: 'Loading plugins…', zh: '正在加载插件…' })
+              : t({ en: 'No plugins to connect', zh: '没有可连接的插件' })}</Menu.Label>}
+          </Menu.Dropdown>
+        </Menu>
+      </div>
     </header>
   );
   return (
     <div className={`${directory.page} ${styles.page}`}>
-      <Stack gap="lg">
+      <Stack gap={mobile ? '1.25rem' : 'lg'}>
         {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
 
         {data && !configured ? (
@@ -381,8 +412,10 @@ export default function PluginsPage() {
         ) : null}
 
         <Input
-          size="2xl"
+          size={mobile ? 'lg' : '2xl'}
           pill
+          name="plugin-search"
+          autoComplete="off"
           placeholder={t({ en: 'Search plugins', zh: '搜索插件' })}
           aria-label={t({ en: 'Search plugins', zh: '搜索插件' })}
           startAdornment={<SearchIcon width={16} height={16} aria-hidden />}
@@ -394,10 +427,10 @@ export default function PluginsPage() {
         <Tabs variant="pills" value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
           <Tabs.List className={styles.tabs} aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
             <Tabs.Tab className={styles.tab} value="all">
-              {t({ en: 'All apps', zh: '全部应用' })}
+              {t({ en: 'All apps', zh: '目录' })}
             </Tabs.Tab>
             <Tabs.Tab className={styles.tab} value="connected">
-              {t({ en: 'My connections', zh: '我的连接' })}
+              {connectionsLabel}
             </Tabs.Tab>
           </Tabs.List>
 
@@ -463,21 +496,26 @@ export default function PluginsPage() {
                 }
               />
             ) : (
-              <ul className={styles.list}>
-                {visibleConnectors.map((connector) => (
-                  <ConnectorRow
-                    key={connector.id}
-                    connector={connector}
-                    t={t}
-                    connectable={canConnect(connector)}
-                    connecting={connectMutation.isPending && connectMutation.variables?.connector.id === connector.id}
-                    refreshing={statusMutation.isPending && statusMutation.variables === connector.id}
-                    onOpen={() => setSelectedId(connector.id)}
-                    onConnect={() => startConnect(connector)}
-                    onRefresh={() => refresh(connector)}
-                  />
-                ))}
-              </ul>
+              <>
+                <Title order={2} className={styles.sectionTitle}>{query.trim()
+                  ? t({ en: 'Search results', zh: '搜索结果' })
+                  : tab === 'connected' ? connectionsLabel : t({ en: 'Browse plugins', zh: '浏览插件' })}</Title>
+                <ul className={styles.list}>
+                  {visibleConnectors.map((connector) => (
+                    <ConnectorRow
+                      key={connector.id}
+                      connector={connector}
+                      t={t}
+                      connectable={canConnect(connector)}
+                      connecting={connectMutation.isPending && connectMutation.variables?.connector.id === connector.id}
+                      refreshing={statusMutation.isPending && statusMutation.variables === connector.id}
+                      onOpen={() => setSelectedId(connector.id)}
+                      onConnect={() => startConnect(connector)}
+                      onRefresh={() => refresh(connector)}
+                    />
+                  ))}
+                </ul>
+              </>
             )}
           </Tabs.Panel>
         </Tabs>
