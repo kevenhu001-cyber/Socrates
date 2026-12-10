@@ -1,14 +1,16 @@
-import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive } from '@assistant-ui/react';
+import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui } from '@assistant-ui/react';
 import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
-  Menu, Stack, Text, TextInput, Textarea, Title,
+  Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
+import { Camera, Ellipsis, Image } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
+import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import type { SessionDetail, StoredAttachment } from './messages';
@@ -19,7 +21,7 @@ import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, SlashMenu, TemplatesManager, type PromptTemplate } from './composerTools';
 import { learningModes, useConversation } from './useConversation';
 import {
-  BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, PaperclipIcon, PlusIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
+  BookOpenIcon, CheckIcon, ChevronDownIcon, FileTextIcon, GlobeIcon, PaperclipIcon, PlusIcon, ProjectsIcon, SearchIcon, SendIcon, ShareIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -90,14 +92,18 @@ function ThreadHeader({ session, findOpen, onFind, setFindButton }: {
         {t({ en: 'Original conversation', zh: '原始对话' })}
       </Anchor>}
     </div>
-    <Group gap={4} wrap="nowrap">
-      <ActionIcon ref={setFindButton} variant="subtle" color="gray" size={32}
-        aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-        aria-expanded={findOpen} onClick={onFind}>
-        <SearchIcon size={18} />
-      </ActionIcon>
-      <ShareConversation id={session.id} />
-    </Group>
+    {compact ? (
+      <ShareConversation id={session.id} onFind={onFind} setFindButton={setFindButton} />
+    ) : (
+      <Group gap={4} wrap="nowrap">
+        <ActionIcon ref={setFindButton} variant="subtle" color="gray" size="var(--sc-control-small)"
+          aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+          aria-expanded={findOpen} onClick={onFind}>
+          <SearchIcon size={18} />
+        </ActionIcon>
+        <ShareConversation id={session.id} />
+      </Group>
+    )}
   </Header>;
   return compact ? createPortal(content, compact) : content;
 }
@@ -351,9 +357,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
     syncSlashQuery();
   };
-  const placeholder = followUp
-    ? t({ en: 'Follow up', zh: '继续跟进' })
-    : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+  const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   return <div className={styles.composeArea}>
     {slashQuery != null && (
       <SlashMenu query={slashQuery} onPick={pickTemplate} onManage={templatesDisclosure.open} />
@@ -371,7 +376,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
-          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={placeholder} />
+          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel} />
         </ComposerPrimitive.Input>
       </div>
       <div className={styles.composerOptions}>
@@ -390,9 +395,9 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
           onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></ActionIcon>
         <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
           onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></ActionIcon>
-        <DictationButton />
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
+        <DictationButton />
       </div>
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
@@ -555,84 +560,97 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
     staleTime: 0,
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const aui = useAui();
+  const images = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [attachmentError, setAttachmentError] = useState(false);
+  const addImages = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    setAttachmentError(false);
+    const results = await Promise.allSettled(selected.map((file) => aui.composer().addAttachment(file)));
+    setAttachmentError(results.some(({ status }) => status === 'rejected'));
+  };
   return <>
-    <Menu position="bottom-start" radius="1.5rem" width={460} shadow="md" withinPortal
-      styles={{ dropdown: { padding: 6, maxWidth: 'calc(100vw - 2rem)' } }}>
-      <Menu.Target><ActionIcon size={36} radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+    <input type="file" ref={images} hidden accept="image/*" multiple onChange={(event) => void addImages(event)} />
+    <input type="file" ref={camera} hidden accept="image/*" capture="environment" onChange={(event) => void addImages(event)} />
+    {attachmentError && <span role="alert" className={styles.attachmentError}>
+      {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
+    </span>}
+    <Menu position="top-start" offset={8} middlewares={{ shift: { padding: 16 } }}
+      width={mobile ? 'calc(100vw - 2rem)' : 400}
+      classNames={{ dropdown: styles.composerMenu }}>
+      <Menu.Target><ActionIcon size="var(--sc-control)" radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </ActionIcon></Menu.Target>
       <Menu.Dropdown>
+        {mobile && <Menu.Item leftSection={<Image size={19} />} onClick={() => images.current?.click()}>
+          {t({ en: 'Photos', zh: '照片' })}
+        </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
-          <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Attach photos and files', zh: '添加照片和文件' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Upload from this computer', zh: '从计算机上传' })}</span>
-          </span>
+          {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<BookOpenIcon size={20} />}>
+        <Menu.Item onClick={show} leftSection={<FileTextIcon size={20} />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Search your saved files', zh: '搜索已保存的文件' })}</span>
           </span>
+        </Menu.Item>
+        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}>
+          <span className={styles.menuRow}>
+            <GlobeIcon size={20} className={styles.menuGlyph} />
+            <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Find current information on the web', zh: '查找网上的最新信息' })}</span>
+          </span>
+        </Menu.CheckboxItem>
+        <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
+          {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
         </Menu.Item>
         <Menu.Item leftSection={<BookOpenIcon size={20} />} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Deep research', zh: '深度调研' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'A sourced report, generated in the background', zh: '后台生成带来源的调研报告' })}</span>
+            <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Plan → search → read → report', zh: '规划 → 搜索 → 阅读 → 报告' })}</span>
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<PlusIcon size={20} />} onClick={onOpenTemplates}>
-          <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Prompt templates', zh: '提示词模板' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Insert with / in the composer', zh: '在输入框打 / 插入' })}</span>
-          </span>
-        </Menu.Item>
-        <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-          <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Draft alongside the chat and save to your library', zh: '边聊边写草稿并存入资料库' })}</span>
-          </span>
-        </Menu.Item>
-        <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
-        {MODE_PRESETS.map((preset) => {
-          const active = directive === t(preset.instruction);
-          return (
-            <Menu.Item key={preset.id} aria-current={active ? 'true' : undefined}
-              rightSection={active ? <CheckIcon size={14} aria-hidden /> : undefined}
-              onClick={() => setDirective(active ? null : t(preset.instruction))}>
-              <span className={styles.menuRow}>
-                <span className={styles.menuRowTitle}>{t(preset.label)}</span>
-                <span className={styles.menuRowSub}>{t(preset.sub)}</span>
-              </span>
+        {mobile && <Menu.Item leftSection={<Camera size={19} />} onClick={() => camera.current?.click()}>
+          {t({ en: 'Camera', zh: '相机' })}
+        </Menu.Item>}
+        <Menu.Sub position={mobile ? 'top-start' : 'right-end'} offset={4} width={mobile ? 235 : 220}>
+          <Menu.Sub.Target>
+            <Menu.Sub.Item leftSection={<Ellipsis size={19} />}>{t({ en: 'More tools', zh: '更多工具' })}</Menu.Sub.Item>
+          </Menu.Sub.Target>
+          <Menu.Sub.Dropdown className={styles.composerSubMenu}>
+            <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
+              {t({ en: 'Prompt templates', zh: '提示词模板' })}
             </Menu.Item>
-          );
-        })}
-        <Menu.Divider />
-        <Menu.Item leftSection={<SearchIcon size={20} />} aria-current={webSearch ? 'true' : undefined}
-          rightSection={webSearch ? <CheckIcon size={14} aria-hidden /> : undefined}
-          onClick={() => setWebSearch(!webSearch)}>
-          <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Let the model look things up online', zh: '允许模型在线查找资料' })}</span>
-          </span>
-        </Menu.Item>
-        <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
-        {(['standard', 'fast'] as const).map((value) => (
-          <Menu.Item key={value} aria-current={value === speed ? 'true' : undefined}
-            rightSection={value === speed ? <CheckIcon size={14} aria-hidden /> : undefined}
-            onClick={() => setSpeed(value)}>
-            {value === 'standard' ? t({ en: 'Standard', zh: '标准' }) : t({ en: 'Fast', zh: '快速' })}
-          </Menu.Item>
-        ))}
-        {canSwitchMode && <>
-          <Menu.Divider visibleFrom="sm" />
-          <Menu.Label visibleFrom="sm">{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>
-          {(['chat', 'tutor'] as const).map((value) => <Menu.Item key={value} visibleFrom="sm"
-            aria-current={value === mode ? 'true' : undefined}
-            rightSection={value === mode && <CheckIcon size={14} aria-hidden />}
-            onClick={() => setMode(value)}>
-            {value === 'chat' ? t({ en: 'Chat', zh: '对话' }) : t({ en: 'Tutor', zh: '导师' })}
-          </Menu.Item>)}
-        </>}
+            <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
+              {t({ en: 'Canvas', zh: '画布' })}
+            </Menu.Item>
+            <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
+            {MODE_PRESETS.map((preset) => {
+              const instruction = t(preset.instruction);
+              return <Menu.CheckboxItem key={preset.id} checked={directive === instruction}
+                onChange={(checked) => setDirective(checked ? instruction : null)}>{t(preset.label)}</Menu.CheckboxItem>;
+            })}
+            <Menu.Divider />
+            <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
+            <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
+              <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
+              <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
+            </Menu.RadioGroup>
+            {canSwitchMode && !mobile && (
+              <>
+                <Menu.Divider />
+                <Menu.Label>{t({ en: 'Conversation mode', zh: '对话模式' })}</Menu.Label>
+                <Menu.RadioGroup value={mode} onChange={(value) => setMode(value === 'tutor' ? 'tutor' : 'chat')}>
+                  <Menu.RadioItem value="chat">{t({ en: 'Chat', zh: '对话' })}</Menu.RadioItem>
+                  <Menu.RadioItem value="tutor">{t({ en: 'Tutor', zh: '导师' })}</Menu.RadioItem>
+                </Menu.RadioGroup>
+              </>
+            )}
+          </Menu.Sub.Dropdown>
+        </Menu.Sub>
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>
@@ -652,9 +670,17 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
   </>;
 }
 
-function ShareConversation({ id }: { id: string }) {
+type ShareVisibility = 'unlisted' | 'private';
+
+function ShareConversation({ id, onFind, setFindButton }: {
+  id: string;
+  onFind?: () => void;
+  setFindButton?: (node: HTMLButtonElement | null) => void;
+}) {
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
+  const [visibility, setVisibility] = useState<ShareVisibility>('unlisted');
+  const { copy, status } = useCopyFeedback();
   const client = useQueryClient();
   const route = `/api/v2/sessions/${encodeURIComponent(id)}/share`;
   const queryKey = ['session-share', id];
@@ -665,25 +691,79 @@ function ShareConversation({ id }: { id: string }) {
   });
   const change = useMutation({
     mutationFn: async (add: boolean) => {
-      if (add) await api(route, { method: 'POST', body: JSON.stringify({ visibility: 'unlisted' }) });
-      else await api(route, { method: 'DELETE' });
+      if (add) {
+        return api<{ token: string; visibility: string }>(route, { method: 'POST', body: JSON.stringify({ visibility }) });
+      }
+      await api(route, { method: 'DELETE' });
+      return { token: null, visibility: 'private' };
     },
-    onSuccess: () => client.invalidateQueries({ queryKey }),
+    onSuccess: (record) => client.setQueryData(queryKey, record),
   });
+  const title = t({ en: 'Share conversation', zh: '分享对话' });
   const token = share.data?.token;
+  const href = token ? `/a/${encodeURIComponent(token)}` : null;
   return <>
-    <ActionIcon onClick={show} size={40} variant="subtle" color="gray" aria-label={t({ en: 'Share', zh: '分享' })}><ShareIcon size={18} /></ActionIcon>
-    <Modal opened={open} onClose={close} title={t({ en: 'Share conversation', zh: '分享对话' })}>
-      <Stack>
+    {onFind ? (
+      <Menu position="bottom-end">
+        <Menu.Target>
+          <ActionIcon ref={setFindButton} variant="subtle" color="gray" size="var(--sc-control-touch)"
+            aria-label={t({ en: 'More conversation actions', zh: '更多对话操作' })}>
+            <Ellipsis size={20} />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item leftSection={<SearchIcon size={18} />} onClick={onFind}>
+            {t({ en: 'Find in conversation', zh: '查找对话内容' })}
+          </Menu.Item>
+          <Menu.Item leftSection={<ShareIcon size={18} />} onClick={show}>{title}</Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    ) : (
+      <Button onClick={show} size="compact-sm" variant="subtle" color="gray"
+        className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
+        aria-label={t({ en: 'Share this conversation', zh: '分享此对话' })}>
+        {t({ en: 'Share', zh: '分享' })}
+      </Button>
+    )}
+    <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
+      closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
+      <Stack gap="md">
         {share.isPending && <Loader size="sm" />}
         {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
-        {token && <Anchor href={`/a/${encodeURIComponent(token)}`} target="_blank" rel="noopener noreferrer">
-          {t({ en: 'Open share link', zh: '打开分享链接' })}
-        </Anchor>}
-        {share.data && <Button color={token ? 'red' : undefined} variant={token ? 'light' : 'filled'}
-          loading={change.isPending} onClick={() => change.mutate(!token)}>
-          {token ? t({ en: 'Revoke link', zh: '撤销链接' }) : t({ en: 'Create link', zh: '创建链接' })}
-        </Button>}
+        {href ? <>
+          <Text size="sm">{share.data?.visibility === 'private'
+            ? t({ en: 'Only you can use this link.', zh: '只有你可以使用这个链接。' })
+            : t({ en: 'Anyone with the link can view this conversation.', zh: '任何拥有链接的人都可以查看此对话。' })}</Text>
+          <Anchor href={href} target="_blank" rel="noopener noreferrer">
+            {t({ en: 'Open share link', zh: '打开分享链接' })}
+          </Anchor>
+          <Group justify="space-between" className={styles.shareActions}>
+            <Button color="red" variant="subtle" size="compact-sm" loading={change.isPending}
+              onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Button>
+            <Button size="compact-sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
+              {status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
+                : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
+                  : t({ en: 'Copy link', zh: '复制链接' })}
+            </Button>
+          </Group>
+        </> : share.data && <>
+          <Radio.Group className={styles.shareVisibility} label={t({ en: 'Link access', zh: '链接访问权限' })} value={visibility}
+            onChange={(value) => setVisibility(value === 'private' ? 'private' : 'unlisted')}>
+            <Stack gap="lg" mt="sm">
+              <Radio size="xs" value="unlisted" label={t({ en: 'Anyone with the link', zh: '任何拥有链接的人' })}
+                description={t({ en: 'No sign-in required. Anyone who has the link can view this conversation.',
+                  zh: '无需登录。任何拥有链接的人都可以查看此对话。' })} />
+              <Radio size="xs" value="private" label={t({ en: 'Only you', zh: '仅自己' })}
+                description={t({ en: 'Sign in to your account to view this conversation through the link.',
+                  zh: '仍可通过链接打开此对话，但需要先登录你的账户。' })} />
+            </Stack>
+          </Radio.Group>
+          <Group justify="flex-end" mt="xs" className={styles.shareActions}>
+            <Button size="compact-sm" loading={change.isPending} onClick={() => change.mutate(true)}>
+              {t({ en: 'Create share link', zh: '创建分享链接' })}
+            </Button>
+          </Group>
+        </>}
       </Stack>
     </Modal>
   </>;

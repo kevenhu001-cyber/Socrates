@@ -5,19 +5,6 @@
   display: flex;
   flex-direction: column;
   background: var(--sc-canvas);
-  animation: thread-enter var(--sc-motion-standard, 220ms) var(--sc-ease-out, ease-out) both;
-}
-
-@keyframes thread-enter {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-
-/* The follow-up composer fades the canvas into its gradient foot; in both
-   schemes the gradient starts from the canvas tone so the capsule reads as
-   sitting on the page, not on a separate band. */
-.thread .footer {
-  background: linear-gradient(to top, var(--sc-canvas) 66%, transparent);
 }
 
 .threadHeader,
@@ -33,10 +20,10 @@
   flex: none;
   min-height: var(--sc-topbar-height);
   grid-template-columns: minmax(0, 1fr) auto;
-  padding-inline: 18px;
+  padding-inline: var(--sc-view-gutter);
 }
 
-.threadHeader .threadHeading { grid-column: auto; }
+.threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .mobileThreadHeader { width: 100%; }
 
 .threadHeading {
@@ -50,7 +37,7 @@
   white-space: nowrap;
   margin: 0;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: var(--sc-weight-bold);
   line-height: 1.4;
   letter-spacing: 0;
 }
@@ -111,14 +98,12 @@
   font-size: var(--greeting-size);
   line-height: 1.2;
   letter-spacing: 0;
-  font-weight: 500;
-  color: var(--mantine-color-text);
+  font-family: var(--sc-font-display);
+  font-weight: var(--sc-weight-medium);
+  color: var(--sc-text);
   text-wrap: balance;
 }
 
-/* The ChatGPT composer: a 52px white capsule with no border and no shadow, read
-   against the #fcfcfc canvas. Tools, editor, options and send share one 36px
-   row at 8px padding and 8px gap; the editor grows upward. */
 .composeArea {
   container: compose / inline-size;
   width: 100%;
@@ -134,18 +119,12 @@
   align-items: center;
   gap: 0 8px;
   width: 100%;
-  min-height: 56px;
-  padding: 8px 10px;
-  border: 0;
+  min-height: 52px;
+  padding: 7px 8px;
+  border: 1px solid var(--sc-composer-line);
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-/* The light field is paper on paper, so its edge is the hairline the legacy
-   surface draws; in dark the lighter tone alone establishes the boundary. */
-:global(html[data-mantine-color-scheme='light']) .composer {
-  border: 1px solid var(--sc-line);
 }
 
 .attachmentList {
@@ -177,7 +156,8 @@
 }
 
 .input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
-.input textarea:focus-visible { outline: none; }
+.input textarea:focus-visible { outline: none; box-shadow: none; }
+.composer:focus-within { border-color: var(--sc-line); }
 
 .addControl, .sendControl {
   display: grid;
@@ -193,23 +173,29 @@
 .composerIconButton { --ai-color: var(--sc-composer-icon, var(--sc-dimmed)); }
 
 /* The + menu draws a title over a dimmed subtitle, one 20px glyph per row. */
+.composerMenu {
+  max-width: calc(100vw - 2rem);
+  padding: 6px;
+}
+.composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+  min-height: var(--sc-control);
+  border-radius: var(--sc-radius-row);
+}
+.composerMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
+.composerSubMenu {
+  background: var(--sc-float);
+  max-height: min(72dvh, 30rem);
+  overflow-y: auto;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-menu);
+}
 .menuRow {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: .625rem;
   min-width: 0;
-  padding-block: 2px;
 }
-
-.menuRowTitle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 1rem;
-  line-height: 1.35;
-}
-
+.menuRowTitle { flex: none; }
 .menuRowSub {
   flex: 1;
   min-width: 0;
@@ -217,8 +203,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sc-dimmed);
-  font-size: 0.875rem;
-  line-height: 1.35;
+}
+.menuGlyph { flex: none; }
+.attachmentError { color: var(--mantine-color-red-text); font-size: .8125rem; }
+
+.shareTrigger {
+  min-height: var(--sc-control-small);
+  --button-color: var(--sc-text);
+}
+.shareVisibility :global(.mantine-RadioGroup-label) { font-weight: var(--sc-weight-medium); }
+.shareVisibility :global(:is(.mantine-Radio-label, .mantine-Radio-description)) { font-size: .875rem; line-height: 1.5; }
+.shareActions button { min-height: var(--sc-control-small); }
+
+@media (max-width: 47.999em) {
+  .composerMenu { border-radius: var(--sc-radius-dialog); }
+  .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+    min-height: 40px;
+  }
+  .menuRowTitle { flex: 0 1 auto; }
 }
 
 .composerOptions {
@@ -244,7 +246,7 @@
 .composerChip {
   --button-pr: .5rem;
   --button-pl: .5rem;
-  --button-color: var(--sc-composer-icon, var(--sc-dimmed));
+  --button-color: var(--sc-composer-icon);
   min-width: 0;
   min-height: 36px;
   border: 0;
@@ -291,22 +293,20 @@
 .reasoningChip[aria-expanded='true'] :global(.mantine-Button-section[data-position='right']) { opacity: 1; transform: rotate(180deg); }
 
 .sendButton {
-  color: #ffffff;
-  background: var(--sc-brand-fill, var(--mantine-color-text));
-  border-radius: 999px;
-  box-shadow: none;
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out),
-              background-color var(--sc-motion-fast) var(--sc-ease-out);
+  --ai-bg: var(--sc-brand-fill);
+  --ai-color: var(--sc-on-action);
+  --ai-hover: var(--sc-brand-hover);
+  background: var(--sc-brand-fill);
+  color: var(--sc-on-action);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out), opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.sendButton:not(:disabled):hover { background: var(--sc-brand-hover, var(--sc-brand-fill)); }
-.sendButton:not(:disabled):active { transform: scale(.94); }
-/* Behaves like the reference's empty-state circle: still a filled blue disc,
-   dimmed so it reads as unavailable. */
+.sendButton:not(:disabled):hover { background: var(--sc-brand-hover); }
+.sendButton:not(:disabled):active { opacity: .8; }
 .sendButton:disabled {
-  background: var(--sc-brand-fill, var(--mantine-color-text));
-  color: #ffffff;
-  opacity: .45;
+  background: var(--sc-active);
+  border-color: transparent;
+  color: var(--sc-placeholder);
 }
 
 .configureModel { display: block; text-align: center; margin-top: .5rem; }
@@ -438,7 +438,7 @@
 .transcript[data-finding] > .message { animation: none; }
 
 .message { min-width: 0; }
-.transcript > .message { animation: turn-in var(--sc-motion-standard) var(--sc-ease-out); }
+.transcript > .message[data-running] { animation: turn-in var(--sc-motion-fast) var(--sc-ease-out); }
 
 @keyframes turn-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -448,8 +448,7 @@
 .message[data-author='user'] {
   align-self: flex-end;
   width: fit-content;
-  /* chat-demo measure: 88px of column reserved on wide screens, 68px under 440px. */
-  max-width: calc(100% - 88px);
+  max-width: min(88%, 42rem);
 }
 
 
@@ -477,32 +476,62 @@
   line-height: 1.625;
 }
 
-.markdown :where(p, ul, ol, blockquote, pre, table) { margin-block: 1em; }
-.markdown :where(h1, h2, h3) { margin-block: 2em 1em; font-weight: 700; letter-spacing: 0; }
-.markdown :where(h4, h5, h6) { margin-block: 1em; font-weight: 600; letter-spacing: 0; }
-.markdown h1 { font-size: 1.5em; line-height: 1.42; }
-.markdown h2 { font-size: 1.375em; line-height: 1.45; }
-.markdown h3 { font-size: 1.25em; line-height: 1.5; }
-.markdown :where(h4, h5, h6) { font-size: 1em; line-height: 1.75; }
-.markdown :where(ol, ul) { padding-inline-start: 18px; }
-.markdown li + li { margin-top: 6px; }
+.markdown :where(p, ul, ol, blockquote, pre, .tableScroll) { margin-block: 1em; }
+.markdown :where(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.15em .45em;
+  font-weight: var(--sc-weight-bold);
+  letter-spacing: normal;
+  text-wrap: pretty;
+}
+.markdown h1 { font-size: 1.5em; line-height: 1.35; }
+.markdown h2 { font-size: 1.25em; line-height: 1.35; }
+.markdown h3 { font-size: 1.125em; line-height: 1.45; }
+.markdown :where(h4, h5, h6) { font-size: 1em; line-height: 1.55; }
+.markdown :where(ol, ul) { padding-inline-start: 1.35em; }
+.markdown li + li { margin-top: .2em; }
+.markdown li > :where(p, ul, ol) { margin-block: .25em; }
 .markdown li::marker { color: var(--sc-dimmed); }
-.markdown blockquote { margin-inline: 0; padding-inline-start: 14px; border-inline-start: 2px solid var(--sc-faint, var(--sc-dimmed)); color: var(--mantine-color-text); }
-.markdown hr { margin-block: 2rem; border: 0; border-top: 1px solid var(--sc-line); }
+.markdown blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--sc-line-strong);
+  color: var(--sc-dimmed);
+}
+.markdown hr { margin-block: 1.5rem; border: 0; border-top: 1px solid var(--sc-line); }
 .markdown > :first-child { margin-block-start: 0; }
 .markdown > :last-child { margin-block-end: 0; }
-.markdown pre, .markdown table, .markdown :global(.katex-display) { max-width: 100%; overflow: auto; }
-.markdown pre {
-  padding: .75rem 1rem;
-  border: 0;
-  border-radius: 12px;
-  background: var(--sc-rail);
-  line-height: 1.5;
+.markdown > :is(p, h1, h2, h3):last-child::after {
+  content: '';
+  position: absolute;
+  width: .4em;
+  height: .4em;
+  margin: .55em 0 0 .3em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-.markdown :not(pre) > code { padding: 0 5px; border-radius: 6px; background: var(--sc-code, var(--sc-soft)); font-size: .875em; }
-.markdown table { display: block; width: fit-content; border-collapse: collapse; }
-.markdown :where(th, td) { padding: .625em 1em; border-block-end: 1px solid var(--sc-line); text-align: start; }
-.markdown th { border-block-end-color: var(--sc-line-strong); font-weight: 500; }
+.markdown[aria-busy=true] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
+.markdown :is(pre, .tableScroll, :global(.katex-display)) {
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.markdown pre, .expandedCode {
+  margin: 0;
+  padding: .875rem 1rem;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-code);
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.markdown :not(pre) > code { padding: 0 .3em; border-radius: 6px; background: var(--sc-soft); font-size: .875em; }
+.markdown table { width: 100%; border-collapse: collapse; }
+.markdown :where(th, td) { min-width: 72px; padding: .75em 1em .75em 0; border-block-end: 1px solid var(--sc-line-soft); text-align: start; }
+.markdown th { font-weight: var(--sc-weight-bold); }
+.markdown tbody tr:last-child td { border-block-end: 0; }
 .markdown img { max-width: 100%; height: auto; border-radius: 12px; vertical-align: middle; }
 .verbatim, .reasoningBody { white-space: pre-wrap; }
 
@@ -581,10 +610,20 @@
   margin: .375rem 0 .75rem .35rem;
   padding-inline-start: .875rem;
   border-inline-start: 1px solid var(--sc-line);
-  animation: body-in var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-@keyframes body-in { from { opacity: 0; transform: translateY(-2px); } }
+@supports selector(details::details-content) {
+  .activity::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    interpolate-size: allow-keywords;
+    transition: block-size var(--sc-motion-overlay) var(--sc-ease-out),
+      opacity var(--sc-motion-fast) var(--sc-ease-out),
+      content-visibility var(--sc-motion-overlay) allow-discrete;
+  }
+  .activity[open]::details-content { block-size: auto; opacity: 1; }
+}
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
 .toolTarget { margin-inline-start: .35em; color: var(--sc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -616,7 +655,6 @@
   gap: .625rem;
   min-width: 0;
   margin: .5rem 0 .875rem;
-  animation: body-in var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .toolChips {
@@ -709,29 +747,31 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding-block: 12px 10px;
+  gap: 2px;
+  padding-block: 16px 8px;
   color: var(--sc-dimmed);
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-.message[data-author='assistant'] .bottom { position: relative; left: -6px; }
+.message[data-author='assistant'] .bottom { margin-inline-start: -6px; }
+.bottom button { min-width: var(--sc-control-small); min-height: var(--sc-control-small); }
 .message[data-author='user'] .bottom { justify-content: end; padding-block: 6px 0; }
 .bottom .feedbackButton { --ai-color: var(--sc-dimmed); }
 @media (hover: hover) and (pointer: fine) {
   .message .bottom { opacity: 0; }
-  .message:hover .bottom, .message:focus-within .bottom,
+  .message:hover .bottom, .message:focus-within .bottom, .message:has([aria-expanded=true]) .bottom,
   .transcript > .message:last-child .bottom,
   .virtualRow[data-last] .message .bottom { opacity: 1; }
 }
+.message[data-running] .bottom { opacity: 0; pointer-events: none; }
 
 .footer {
   position: sticky;
   z-index: 1;
   bottom: 0;
   margin-block-start: auto;
-  padding-block: .5rem max(.875rem, env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--sc-canvas, var(--mantine-color-body)) 66%, transparent);
+  padding-block: .5rem max(26px, env(safe-area-inset-bottom));
+  background: var(--sc-canvas);
 }
 
 .scrollToBottom {
@@ -751,9 +791,7 @@
 .scrollToBottom:disabled { visibility: hidden; }
 .virtualTranscript { position: relative; width: 100%; }
 .virtualRow { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; }
-/* Windowed rows remount while scrolling; only the newest row gets the
-   turn-in entrance so paging through history never replays animations. */
-.virtualRow[data-last] > .message { animation: turn-in var(--sc-motion-standard) var(--sc-ease-out); }
+
 
 @media (max-width: 47.999em) {
   .viewport { scrollbar-gutter: auto; }
@@ -770,7 +808,7 @@
   .homeDock { grid-row: 2; }
   .guestHome { padding-block: 1rem; }
   .transcript { gap: .875rem; }
-  .message[data-author='user'] { max-width: calc(100% - 68px); }
+  .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
   .activityToggle { min-height: 40px; }
   .toolChip { min-height: 36px; }
@@ -783,7 +821,8 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 4px;
   }
-  .input textarea { padding: 2px 8px; }
+  .input textarea { padding: 3px 6px; }
+  .bottom button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
   .addControl, .sendControl, .composerOptions { min-height: 36px; }
   .addControl button { width: 36px; height: 36px; }
   .sendControl { position: relative; width: 36px; }
@@ -795,7 +834,7 @@
   .transcript > .message, .virtualRow[data-last] > .message, .activityBody,
   .spin, .thinking, .mermaidPending, .scrollToBottom, .queueBanner,
   .dictationRecording, .waitingDots span { animation: none; }
-  .composer, .activityToggle, .chevron, .actions, .sendButton, .codeCopy, .vizTab, .vizIconButton,
+  .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
   .toolChip, .surfaceAccordionItem > button::after,
   .reasoningChip :global(.mantine-Button-section[data-position='right']) { transition: none; }
 }
@@ -808,36 +847,63 @@
   justify-content: space-between;
   gap: .5rem;
   margin-block: 1em 0;
-  padding: .5rem .625rem .375rem;
-  border-radius: 12px 12px 0 0;
-  background: var(--sc-rail);
+  padding: .15rem .625rem .15rem .875rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-panel) var(--sc-radius-panel) 0 0;
+  background: var(--sc-code);
   color: var(--sc-dimmed);
-  font-size: .75rem;
-  line-height: 1.4;
+  font-size: .875rem;
 }
+.codeLanguage { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-.codeLanguage { text-transform: lowercase; letter-spacing: .02em; }
-
-.codeCopy {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 26px;
-  block-size: 26px;
-  padding: 0;
+.codeAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  min-inline-size: var(--sc-control-small);
+  min-block-size: var(--sc-control-small);
+  padding-inline: .4rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
-  color: var(--sc-dimmed);
+  color: var(--sc-text);
+  font: inherit;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
-
-.codeCopy:hover { background: var(--sc-soft); color: var(--mantine-color-text); }
-
+.codeAction:hover { background: var(--sc-hover); }
+.codeActionLabel { min-inline-size: 4.5rem; text-align: start; }
 .codeHeader + pre {
   margin-block-start: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border: 1px solid var(--sc-line);
+  border-block-start: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.expandedCode { max-height: 70dvh; overflow: auto; white-space: pre; }
+
+:global([data-mantine-color-scheme='light']) :is(.markdown, .expandedCode) {
+  --sc-code-keyword: #8839b3;
+  --sc-code-string: #176638;
+  --sc-code-number: #8a4708;
+  --sc-code-title: #005e9a;
+}
+:global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
+  --sc-code-keyword: #cf78df;
+  --sc-code-string: #8bc78e;
+  --sc-code-number: #d99a5c;
+  --sc-code-title: #57b2e9;
+}
+:is(.markdown, .expandedCode) :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula)) { color: var(--sc-code-keyword); }
+:is(.markdown, .expandedCode) :global(:is(.hljs-string, .hljs-regexp, .hljs-addition)) { color: var(--sc-code-string); }
+:is(.markdown, .expandedCode) :global(:is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in)) { color: var(--sc-code-number); }
+:is(.markdown, .expandedCode) :global(:is(.hljs-title, .hljs-name, .hljs-section)) { color: var(--sc-code-title); }
+:is(.markdown, .expandedCode) :global(:is(.hljs-comment, .hljs-meta)) { color: var(--sc-dimmed); }
+
+@media (max-width: 47.999em) {
+  .codeActionLabel { display: none; }
+  .codeAction { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
 }
 
 /* Mermaid output draws directly on the transcript canvas, like a chart:
@@ -846,6 +912,7 @@
   margin-block-end: 0;
   padding-inline: .25rem;
   background: transparent;
+  border: 0;
 }
 
 .mermaidHost {

@@ -16,6 +16,7 @@ import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
+import { copyText, useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
 import type { StoredMessage, UiSurface } from './messages';
@@ -168,6 +169,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const input = inputOf(args);
   const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
   const [open, setOpen] = useState(Boolean(surface?.nodes.length || visualization));
+  const [openedOnce, setOpenedOnce] = useState(open);
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
@@ -193,7 +195,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
-  const output = open && result !== undefined
+  const output = openedOnce && result !== undefined
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
   /* A web row reports the sites it leaned on, not the verb again: while
@@ -219,7 +221,11 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || !sources.length);
   const showOutput = Boolean(output) && !searching && !surface && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
-    onToggle={(event) => setOpen(event.currentTarget.open)}>
+    onToggle={(event) => {
+      const expanded = event.currentTarget.open;
+      setOpen(expanded);
+      if (expanded) setOpenedOnce(true);
+    }}>
     <summary className={styles.activityToggle}>
       {isError ? <AlertIcon size={18} aria-hidden /> : web
         ? marks.length
@@ -237,7 +243,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
-    {open && <div className={styles.toolBody}>
+    {openedOnce && <div className={styles.toolBody} inert={!open}>
       {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
       </Text>}>
@@ -404,24 +410,15 @@ function FeedbackButtons({ messageId }: { messageId: string }) {
   </>;
 }
 
-/** Copy with the chat-demo acknowledgement: the icon flips to a check for one
- * second and further clicks are ignored until it flips back. */
 function CopyMessageButton({ text }: { text: string }) {
   const t = useLanguage();
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    if (copied || !text) return;
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1000);
-    }).catch(() => {
-      // Clipboard denial keeps the icon; the text stays selectable.
-    });
-  };
+  const { status, copy } = useCopyFeedback();
+  const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
+    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
+      : t({ en: 'Copy message', zh: '复制消息' });
   return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-    aria-label={t({ en: 'Copy message', zh: '复制消息' })}
-    title={t({ en: 'Copy message', zh: '复制消息' })} onClick={copy}>
-    {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+    aria-label={label} title={label} onClick={() => void copy(text)}>
+    {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
   </ActionIcon>;
 }
 
@@ -531,7 +528,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
     return typeof value === 'string' && value ? value : null;
   });
   return (
-    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id}>
+    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined}>
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
@@ -572,7 +569,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           ))}
         </Stack>
       </Drawer>
-      {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} hideWhenRunning>
+      {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} inert={running} aria-hidden={running || undefined}>
         <CopyMessageButton text={text} />
         {role === 'assistant' ? <>
           <ReadAloudButton text={text} />
@@ -604,7 +601,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
             </ActionIcon>
           </Menu.Target>
           <Menu.Dropdown>
-            <Menu.Item onClick={() => { void navigator.clipboard.writeText(text).catch(() => undefined); }}>
+            <Menu.Item onClick={() => { void copyText(text); }}>
               {t({ en: 'Copy message', zh: '复制消息' })}
             </Menu.Item>
             {sources.length > 0 && (
@@ -622,7 +619,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
             </>)}
           </Menu.Dropdown>
         </Menu>
-        {timeLabel && (
+        {timeLabel && role === 'user' && (
           <Text component="time" size="xs" c="dimmed" dateTime={createdAt?.toISOString()}>
             {timeLabel}
           </Text>

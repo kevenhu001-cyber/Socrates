@@ -9,6 +9,8 @@ export interface SessionRow {
   kind?: string;
   pinned?: boolean;
   tags?: string[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export function recentSessions(user: string) {

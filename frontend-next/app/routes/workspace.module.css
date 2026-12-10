@@ -14,6 +14,19 @@
 }
 
 /* Conversation owns its desktop toolbar. A second, empty bar moves everything down. */
+.skipLink {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: .5rem;
+  inset-inline-start: .5rem;
+  transform: translateY(-150%);
+  padding: .5rem .75rem;
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-dialog);
+  color: var(--sc-text);
+}
+.skipLink:focus-visible { transform: none; }
+
 .header {
   display: flex;
   align-items: center;
@@ -21,7 +34,7 @@
   gap: 4px;
   height: calc(var(--sc-topbar-height, 56px) + env(safe-area-inset-top));
   padding-block-start: env(safe-area-inset-top);
-  padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
 }
@@ -75,16 +88,15 @@
 }
 
 .chromeButton {
-  --ai-color: var(--sc-dimmed);
+  --ai-color: var(--sc-text);
   --ai-hover: var(--sc-nav-hover, var(--sc-active));
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  border-radius: var(--sc-radius-row);
 }
 
-/* One 288px column: #fafafa against a white page, a single hairline on the
-   right, and 35px rows. */
+/* The docked rail and phone drawer share the navigation geometry. */
 .rail,
 .drawer {
   background: var(--sc-sidebar, #fafafa);
@@ -101,6 +113,7 @@
 }
 
 .drawer {
+  background: var(--sc-float);
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
@@ -130,7 +143,7 @@
   justify-content: space-between;
   flex: none;
   height: 52px;
-  padding-inline: 12px;
+  padding-inline: 16px 10px;
 }
 
 .navHeaderActions {
@@ -146,17 +159,16 @@
   gap: 8px;
   min-width: 0;
   min-height: 32px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   color: var(--mantine-color-text);
   text-decoration: none;
-  font-size: 1.375rem;
-  line-height: 1.75rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: var(--sc-weight-bold);
 }
 
 .brand img { object-fit: contain; }
 
-/* New chat is the only filled row, exactly as the reference draws it. */
 .navRows {
   display: grid;
   gap: 1px;
@@ -169,12 +181,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 35px;
+  height: var(--sc-control);
   min-width: 0;
   padding-block: 0;
   padding-inline: 8px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   text-decoration: none;
@@ -203,11 +215,25 @@
   text-overflow: ellipsis;
 }
 
+.shortcut {
+  margin-inline-start: auto;
+  margin-inline-end: .35rem;
+  padding: 0 .35rem;
+  color: var(--sc-dimmed);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: 6px;
+  font-family: var(--sc-font-ui);
+  font-size: .625rem;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.nav[data-collapsed] .shortcut { display: none; }
+
 .newChat:hover {
   background: var(--sc-nav-hover, rgb(0 0 0 / 5%));
 }
 
-.navLink[aria-current='page'] {
+.navLink:is([aria-current='page'], [data-active]) {
   background: var(--sc-sidebar-hover, rgb(0 0 0 / 5%));
 }
 
@@ -217,7 +243,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 7px 8px 8px;
+  padding: 18px 8px 8px;
   scrollbar-width: thin;
 }
 
@@ -226,6 +252,12 @@
   flex-direction: column;
   gap: 1px;
 }
+.recentGroup > p {
+  margin: 4px 8px;
+  font-size: .875rem;
+  color: var(--sc-nav-text);
+}
+.recentGroup + .recentGroup { margin-block-start: .625rem; }
 
 .sectionLabel {
   display: flex;
@@ -248,7 +280,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
@@ -276,7 +308,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   transition: opacity var(--sc-motion-fast, 140ms) ease-out;
 }
 
@@ -293,20 +325,21 @@
   align-items: center;
   gap: 4px;
   flex: none;
-  height: 45px;
-  padding: 8px 10px 8px 8px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-block-start: 1px solid var(--sc-line-soft);
 }
 
 .accountTrigger {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: none;
+  flex: 1;
   min-width: 0;
-  height: 28px;
-  padding-inline: 8px 0;
+  min-height: var(--sc-control);
+  padding-inline: 8px 2px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -317,19 +350,21 @@
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
-.accountTrigger > strong {
+.accountIdentity { display: grid; min-width: 0; gap: 1px; }
+.accountIdentity > strong {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-weight: 435;
+  font-weight: var(--sc-weight-medium);
 }
 
 .accountTier {
   flex: none;
   color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
   font-size: 0.75rem;
-  line-height: 1.25rem;
+  line-height: 1;
+  text-transform: capitalize;
 }
 
 .accountChevron {
@@ -345,10 +380,9 @@
 .footerAction {
   --ai-color: var(--sc-nav-text, var(--sc-dimmed));
   flex: none;
-  margin-inline-start: auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  border-radius: var(--sc-radius-row);
 }
 
 /* Rail: 64px of glyphs. The wordmark, the recent list and the header's search
@@ -357,7 +391,6 @@
 .nav[data-collapsed] .brand { display: none; }
 .nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
 .nav[data-collapsed] .navHeaderActions { margin-inline: auto; }
-.nav[data-collapsed] .navHeaderActions > :first-child { display: none; }
 .nav[data-collapsed] .navHeaderActions .chromeButton { width: 40px; height: 40px; }
 .nav[data-collapsed] .navRows { gap: 2px; padding: 4px 0 0; }
 .nav[data-collapsed] .navLink,
@@ -399,7 +432,7 @@
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: var(--mantine-color-text);
   text-align: start;
@@ -502,4 +535,9 @@
   .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
     transition: none;
   }
+}
+
+@media (max-width: 47.999em) {
+  .header .chromeButton { width: var(--sc-control-touch); height: var(--sc-control-touch); }
+  .nav .shortcut { display: none; }
 }

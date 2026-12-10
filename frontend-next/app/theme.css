@@ -1,0 +1,212 @@
+/* Socrates surface roles for the application and Mantine's portaled controls. */
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+3000-30FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+@font-face {
+  font-family: Newsreader;
+  src: url('../../site/media/fonts/newsreader-latin-400.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+}
+
+:root {
+  --sc-font-ui: 'Noto Sans SC', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+  --sc-font-mono: 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sc-font-display: var(--sc-font-ui);
+  --sc-weight-medium: 500;
+  --sc-weight-bold: 700;
+
+  --sc-content-width: 48rem;
+  --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
+  --sc-topbar-height: 52px;
+  --sc-control-small: 32px;
+  --sc-control: 36px;
+  --sc-control-touch: 44px;
+  --sc-radius-row: 8px;
+  --sc-radius-control: 10px;
+  --sc-radius-panel: 12px;
+  --sc-radius-menu: 16px;
+  --sc-radius-dialog: 24px;
+  --sc-radius-composer: 28px;
+  --sc-radius-bubble: 24px;
+  --sc-radius-pill: 999px;
+  --sc-motion-fast: 150ms;
+  --sc-motion-standard: 220ms;
+  --sc-motion-overlay: 180ms;
+  --sc-motion-drawer: 240ms;
+  --sc-motion-reveal: 350ms;
+  --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --sc-ease-panel: var(--sc-ease-out);
+}
+
+:root[data-mantine-color-scheme='light'] {
+  --sc-canvas: #fff;
+  --sc-sidebar: #f9f9f9;
+  --sc-soft: #f3f3f3;
+  --sc-panel: #fff;
+  --sc-float: #fff;
+  --sc-dialog: #fff;
+  --sc-composer-bg: #fff;
+  --sc-composer-line: var(--sc-line);
+  --sc-bubble: #f3f3f3;
+  --sc-code: #f3f3f3;
+  --sc-text: #0d0d0d;
+  --sc-dimmed: #5d5d5d;
+  --sc-faint: #666;
+  --sc-placeholder: #8f8f8f;
+  --sc-line: rgb(0 0 0 / 10%);
+  --sc-line-soft: rgb(0 0 0 / 6%);
+  --sc-line-strong: rgb(0 0 0 / 21%);
+  --sc-active: rgb(0 0 0 / 8%);
+  --sc-hover: rgb(0 0 0 / 5%);
+  --sc-focus: #7d7d7d;
+  --sc-link: #2451da;
+  --sc-brand-fill: #0d0d0d;
+  --sc-on-action: #fff;
+  --sc-brand-text: #0d0d0d;
+  --sc-accent: #3a83f7;
+  --sc-avatar: #0f7f6b;
+  --sc-avatar-text: #fff;
+  --sc-shadow-float: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
+  --sc-shadow-dialog: 0 18px 48px rgb(0 0 0 / 12%);
+  --sc-mask: rgb(0 0 0 / 44%);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --sc-canvas: #0d0d0d;
+  --sc-sidebar: #171717;
+  --sc-soft: #212121;
+  --sc-panel: #212121;
+  --sc-float: #212121;
+  --sc-dialog: #2a2a2a;
+  --sc-composer-bg: #212121;
+  --sc-composer-line: transparent;
+  --sc-bubble: #303030;
+  --sc-code: #0a0a0a;
+  --sc-text: #fff;
+  --sc-dimmed: #afafaf;
+  --sc-faint: #999;
+  --sc-placeholder: var(--sc-faint);
+  --sc-line: rgb(255 255 255 / 10%);
+  --sc-line-soft: rgb(255 255 255 / 6%);
+  --sc-line-strong: rgb(255 255 255 / 24%);
+  --sc-active: rgb(255 255 255 / 8%);
+  --sc-hover: rgb(255 255 255 / 6%);
+  --sc-focus: #7d7d7d;
+  --sc-link: #79b8ff;
+  --sc-brand-fill: #fff;
+  --sc-on-action: #0d0d0d;
+  --sc-brand-text: #fff;
+  --sc-accent: #3a83f7;
+  --sc-avatar: #1fc7a8;
+  --sc-avatar-text: #0d0d0d;
+  --sc-shadow-float: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+  --sc-shadow-dialog: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
+  --sc-mask: rgb(0 0 0 / 44%);
+  --sc-weight-medium: 450;
+  --sc-weight-bold: 600;
+}
+
+:root[data-theme-style='philosophy'] {
+  --sc-font-display: 'Noto Sans SC', Newsreader, 'PingFang SC', 'Microsoft YaHei', serif;
+  --sc-composer-line: var(--sc-line);
+  --sc-focus: var(--sc-brand-fill);
+  --sc-link: var(--sc-brand-fill);
+  --sc-accent: var(--sc-brand-fill);
+  --sc-avatar: var(--sc-brand-fill);
+  --sc-avatar-text: var(--sc-on-action);
+}
+
+:root[data-theme-style='philosophy'][data-mantine-color-scheme='light'] {
+  --sc-canvas: #f7f4ee;
+  --sc-sidebar: #f0ece1;
+  --sc-soft: #e8e3d6;
+  --sc-panel: #fcfbf9;
+  --sc-float: var(--sc-panel);
+  --sc-dialog: var(--sc-panel);
+  --sc-composer-bg: var(--sc-panel);
+  --sc-bubble: #efe9db;
+  --sc-code: var(--sc-soft);
+  --sc-text: #1c1a17;
+  --sc-dimmed: #5e574d;
+  --sc-faint: #6c6458;
+  --sc-placeholder: #9a9284;
+  --sc-line: rgb(120 100 80 / 14%);
+  --sc-line-soft: rgb(120 100 80 / 8%);
+  --sc-line-strong: rgb(120 100 80 / 24%);
+  --sc-brand-fill: #a85832;
+}
+
+:root[data-theme-style='philosophy'][data-mantine-color-scheme='dark'] {
+  --sc-canvas: #121110;
+  --sc-sidebar: #181715;
+  --sc-soft: #262420;
+  --sc-panel: #201e1b;
+  --sc-float: #282622;
+  --sc-dialog: var(--sc-float);
+  --sc-composer-bg: var(--sc-float);
+  --sc-bubble: #252320;
+  --sc-code: var(--sc-canvas);
+  --sc-text: #f2ede4;
+  --sc-dimmed: #a8a092;
+  --sc-faint: #888072;
+  --sc-placeholder: var(--sc-faint);
+  --sc-line: rgb(230 215 190 / 12%);
+  --sc-line-soft: rgb(230 215 190 / 8%);
+  --sc-line-strong: rgb(230 215 190 / 22%);
+  --sc-brand-fill: #d48255;
+  --sc-on-action: var(--sc-canvas);
+}
+
+:root[data-mantine-color-scheme] {
+  --sc-rail: var(--sc-sidebar);
+  --sc-sidebar-line: var(--sc-line-soft);
+  --sc-sidebar-fill: var(--sc-active);
+  --sc-sidebar-hover: var(--sc-hover);
+  --sc-sidebar-muted: var(--sc-dimmed);
+  --sc-nav-text: var(--sc-text);
+  --sc-nav-hover: var(--sc-hover);
+  --sc-nav-active: var(--sc-active);
+  --sc-nav-active-text: var(--sc-text);
+  --sc-composer-icon: var(--sc-text);
+  --sc-bubble-text: var(--sc-text);
+  --sc-brand: var(--sc-text);
+  --sc-brand-hover: color-mix(in srgb, var(--sc-brand-fill) 87%, var(--sc-canvas));
+  --sc-pill: var(--sc-panel);
+  --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
+  --sc-pill-shadow-hover: var(--sc-shadow-float);
+
+  --mantine-color-body: var(--sc-canvas);
+  --mantine-color-text: var(--sc-text);
+  --mantine-color-dimmed: var(--sc-dimmed);
+  --mantine-color-placeholder: var(--sc-placeholder);
+  --mantine-color-default: var(--sc-panel);
+  --mantine-color-default-color: var(--sc-text);
+  --mantine-color-default-border: var(--sc-line);
+  --mantine-color-default-hover: var(--sc-hover);
+  --mantine-color-anchor: var(--sc-link);
+}
+
+@media (max-width: 47.999em) {
+  :root { --sc-topbar-height: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :root {
+    --sc-motion-fast: 0ms;
+    --sc-motion-standard: 0ms;
+    --sc-motion-overlay: 0ms;
+    --sc-motion-drawer: 0ms;
+    --sc-motion-reveal: 0ms;
+  }
+}
+
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: var(--sc-motion-overlay);
+  animation-timing-function: var(--sc-ease-out);
+}

@@ -2,10 +2,10 @@ import {
   ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal, SegmentedControl,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Archive, ArchiveRestore, BookOpenCheck, CircleUserRound, Ellipsis, Languages, LogIn, LogOut, MessageSquare, Moon, Pencil, Pin, PinOff,
+  Archive, ArchiveRestore, BookOpenCheck, CircleUserRound, Ellipsis, SlidersHorizontal, Languages, LogIn, LogOut, MessageSquare, Moon, Pencil, Pin, PinOff,
   ShieldCheck, Sun, Tag, Trash2,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
@@ -15,6 +15,8 @@ import { accountQuery, useAccount, type Account } from '../features/auth/session
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
 import { api } from '../lib/api';
+import { hasLocalColorScheme, useAppearance } from '../lib/display';
+import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import {
   CheckIcon, ChevronDownIcon, ExamsIcon, GearIcon, LibraryIcon, LinkIcon, NewChatIcon, PluginsIcon,
@@ -23,8 +25,10 @@ import {
 import styles from './workspace.module.css';
 
 const navigation = [
-  { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon },
   { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon },
+  { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon },
+];
+const secondaryNavigation = [
   { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon },
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
@@ -43,12 +47,14 @@ export default function Workspace() {
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
   const activeThread = location.pathname.startsWith('/chat/');
+  const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
   useEffect(() => { void useChatOptions.persist.rehydrate(); }, []);
   useEffect(() => {
+    if (hasLocalColorScheme()) return;
     if (accountTheme === 'light' || accountTheme === 'dark') setColorScheme(accountTheme);
     if (accountTheme === 'system') setColorScheme('auto');
   }, [accountTheme, setColorScheme]);
@@ -61,17 +67,22 @@ export default function Workspace() {
   );
 
   return (
-    <AppShell className={styles.shell} withBorder={false}
-      transitionDuration={reduceMotion ? 0 : 220} transitionTimingFunction="var(--sc-ease-panel)"
+    <AppShell className={styles.shell} withBorder={false} disabled={settingsPage}
+      transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{ width: collapsed ? 64 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
-      <AppShell.Header className={styles.header} hiddenFrom="sm">
+      <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
+      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm">
         <ActionIcon variant="subtle" color="gray" className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
           <SidebarIcon size={20} />
         </ActionIcon>
-        {activeThread ? <div className={styles.threadSlot} ref={setMobileThreadHeader} /> : <>
+        {activeThread ? <>
+          <ActionIcon component={Link} to="/" variant="subtle" color="gray" className={styles.chromeButton}
+            aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
+          <div className={styles.threadSlot} ref={setMobileThreadHeader} />
+        </> : <>
           {location.pathname === '/' && account.data ? <ModeSwitch className={styles.mobileMode} /> : null}
           {account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
@@ -82,11 +93,11 @@ export default function Workspace() {
             {t({ en: 'Sign in', zh: '登录' })}
           </Button>}
         </>}
-      </AppShell.Header>
+      </AppShell.Header>}
 
-      {mobile ? (
+      {!settingsPage && (mobile ? (
         <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(85vw, 20rem)"
-          transitionProps={{ duration: reduceMotion ? 0 : 220, timingFunction: 'var(--sc-ease-panel)' }}>
+          transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
           <Drawer.Overlay backgroundOpacity={0.38} />
           <Drawer.Content aria-label={navLabel} className={styles.drawer}>
             <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
@@ -94,9 +105,9 @@ export default function Workspace() {
         </Drawer.Root>
       ) : (
         <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>
-      )}
+      ))}
 
-      <AppShell.Main className={styles.main}>
+      <AppShell.Main className={styles.main} id="workspace-main" tabIndex={-1}>
         {!mobile && location.pathname === '/' && account.data
           ? <div className={styles.modeDock}><ModeSwitch className={styles.modeSwitch} /></div> : null}
         {account.isPending ? (
@@ -128,10 +139,15 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
 }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
-  const visibleNavigation = mode === 'tutor' ? [...navigation, tutorNavigation] : navigation;
+  const moreNavigation = mode === 'tutor' ? [...secondaryNavigation, tutorNavigation] : secondaryNavigation;
+  const location = useLocation();
+  const settingsLinkState = { settingsFrom: location.pathname + location.search };
+  const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
+  const { changeColorScheme } = useAppearance();
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
+  useHotkeys([['mod+K', openSearch]]);
   const newChat = t({ en: 'New chat', zh: '新对话' });
-  const search = t({ en: 'Search', zh: '搜索' });
+  const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
   const settings = t({ en: 'Settings', zh: '设置' });
   const collapseLabel = collapsed ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
@@ -145,14 +161,9 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
         <Link className={styles.brand} to="/" onClick={onNavigate}>
-          <img src={logo} width={25} height={25} alt="" /><span>Socrates</span>
+          <img src={logo} width={20} height={20} alt="" /><span>Socrates</span>
         </Link>
         <div className={styles.navHeaderActions}>
-          {rowTip(search,
-            <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
-              onClick={openSearch} aria-label={search} aria-haspopup="dialog">
-              <SearchIcon size={20} />
-            </ActionIcon>)}
           {!mobile && (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
@@ -172,12 +183,28 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
         {rowTip(search,
           <button type="button" className={styles.navLink} onClick={openSearch} aria-label={search}
             data-autofocus={mobile || undefined}>
-            <SearchIcon size={20} /><span>{search}</span>
+            <SearchIcon size={20} /><span>{search}</span><kbd className={styles.shortcut}>Ctrl K</kbd>
           </button>)}
-        {visibleNavigation.map(({ path, title, Icon }) => rowTip(t(title),
+        {navigation.map(({ path, title, Icon }) => rowTip(t(title),
           <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
             <Icon size={20} /><span>{t(title)}</span>
           </NavLink>))}
+        <Menu position="bottom-start" width={180} withinPortal={!mobile}>
+          <Menu.Target>
+            <button type="button" className={styles.navLink}
+              aria-label={t({ en: 'More', zh: '更多' })}
+              data-active={moreNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
+              <Ellipsis size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
+            </button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {moreNavigation.map(({ path, title, Icon }) => (
+              <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
+                {t(title)}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
       </div>
       <div className={styles.navScroll}>
         {account && <RecentConversations user={account.id} close={onNavigate} />}
@@ -188,9 +215,20 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
             <LogIn size={18} strokeWidth={1.7} /><span>{signInLabel}</span>
           </Link>)}
         <AccountMenu account={account} close={onNavigate} />
+        {!collapsed && <>
+          <ActionIcon variant="subtle" color="gray" className={styles.footerAction}
+            aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
+            onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
+            {dark ? <Moon size={16} /> : <Sun size={16} />}
+          </ActionIcon>
+          <ActionIcon component={Link} to="/settings/display" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
+            className={styles.footerAction} aria-label={t({ en: 'Display settings', zh: '显示设置' })}>
+            <SlidersHorizontal size={16} />
+          </ActionIcon>
+        </>}
         <Tooltip label={settings} position="top" withArrow={false}
           events={{ hover: true, focus: true, touch: false }}>
-          <ActionIcon component={Link} to="/settings" onClick={onNavigate} variant="subtle" color="gray"
+          <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
             className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
         </Tooltip>
       </div>
@@ -326,9 +364,19 @@ function ArchivedSessions({ user }: { user: string }) {
     },
   });
   return <>
-    <Button variant="subtle" color="gray" size="compact-xs" leftSection={<Archive size={13} />} onClick={open}>
-      {t({ en: 'Archived', zh: '已归档' })}
-    </Button>
+    <Menu position="bottom-end" withinPortal={false}>
+      <Menu.Target>
+        <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+          aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
+          <Ellipsis size={18} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<Archive size={16} />} onClick={open}>
+          {t({ en: 'Archived conversations', zh: '已归档的对话' })}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
     <Modal opened={opened} onClose={close} title={t({ en: 'Archived conversations', zh: '已归档的对话' })} size="md">
       <Stack gap="xs">
         {archived.isPending && <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />}
@@ -351,22 +399,68 @@ function ArchivedSessions({ user }: { user: string }) {
   </>;
 }
 
+type RecentGroup = 'pinned' | 'today' | 'yesterday' | 'week' | 'month' | 'older';
+
+const recentLabels = {
+  pinned: { en: 'Pinned', zh: '置顶' },
+  today: { en: 'Today', zh: '今天' },
+  yesterday: { en: 'Yesterday', zh: '昨天' },
+  week: { en: 'Previous 7 days', zh: '过去 7 天' },
+  month: { en: 'Previous 30 days', zh: '过去 30 天' },
+  older: { en: 'Older', zh: '更早' },
+} satisfies Record<RecentGroup, { en: string; zh: string }>;
+
+function calendarDay(date: Date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+}
+
+function recentGroup(row: SessionRow, today: number): RecentGroup {
+  if (row.pinned) return 'pinned';
+  const age = today - calendarDay(new Date(row.updatedAt || row.createdAt || ''));
+  if (age <= 0) return 'today';
+  if (age === 1) return 'yesterday';
+  if (age <= 7) return 'week';
+  if (age <= 30) return 'month';
+  return 'older';
+}
+
 function RecentConversations({ user, close }: { user: string; close: () => void }) {
   const t = useLanguage();
   const sessions = useInfiniteQuery(recentSessions(user));
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
-  const ordered = [...rows.filter((row) => row.pinned), ...rows.filter((row) => !row.pinned)];
   const [tagFilter, setTagFilter] = useState<string | null>(null);
-  const visible = tagFilter ? ordered.filter((row) => row.tags?.includes(tagFilter)) : ordered;
+  const [filterOpen, filter] = useDisclosure(false);
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = rows.filter((row) =>
+    (!tagFilter || row.tags?.includes(tagFilter)) &&
+    (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)));
+  const today = calendarDay(new Date());
+  const groups = new Map<RecentGroup, SessionRow[]>();
+  for (const row of visible) {
+    const group = recentGroup(row, today);
+    const items = groups.get(group);
+    if (items) items.push(row);
+    else groups.set(group, [row]);
+  }
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
-  if (!sessions.isPending && !sessions.error && !rows.length) return null;
-  const label = t({ en: 'Recent chats', zh: '最近对话' });
+  const label = t({ en: 'Conversations', zh: '对话' });
   return (
     <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
-        <ArchivedSessions user={user} />
+        <Group gap={2}>
+          <ActionIcon variant="subtle" color="gray" className={styles.chromeButton}
+            aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
+            onClick={() => { if (filterOpen) setQuery(''); filter.toggle(); }}>
+            <SearchIcon size={17} />
+          </ActionIcon>
+          <ArchivedSessions user={user} />
+        </Group>
       </Group>
+      {filterOpen && <TextInput type="search" size="xs" autoFocus value={query}
+        aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
+        placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
       {allTags.length > 0 && (
         <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
           {allTags.map((tag) => (
@@ -377,9 +471,16 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
         </Group>
       )}
       {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
-      {visible.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)}
-      {tagFilter && !visible.length && (
-        <Text size="xs" c="dimmed">{t({ en: 'No loaded conversations carry this tag.', zh: '已加载的对话中没有此标签。' })}</Text>
+      {(Object.keys(recentLabels) as RecentGroup[]).map((group) => {
+        const items = groups.get(group);
+        if (!items?.length) return null;
+        return <section key={group} className={styles.recentGroup} aria-label={t(recentLabels[group])}>
+          <p>{t(recentLabels[group])}</p>
+          {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)}
+        </section>;
+      })}
+      {(tagFilter || needle) && !visible.length && (
+        <Text size="xs" c="dimmed">{t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}</Text>
       )}
       {sessions.error && !rows.length ? (
         <Button variant="subtle" color="gray" size="compact-sm" onClick={() => void sessions.refetch()}>
@@ -556,7 +657,7 @@ function AccountMenu({ account, close }: {
   const client = useQueryClient();
   const navigate = useNavigate();
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
-  const { setColorScheme } = useMantineColorScheme();
+  const { changeColorScheme } = useAppearance();
   const language = usePreferences((state) => state.language);
   const setLanguage = usePreferences((state) => state.setLanguage);
   const [opened, setOpened] = useState(false);
@@ -578,9 +679,11 @@ function AccountMenu({ account, close }: {
       width={232} offset={5} shadow="md" withinPortal={false}>
       <Menu.Target>
         <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
-          {account ? <ProfileAvatar name={name} size={20} /> : <CircleUserRound size={20} strokeWidth={1.6} />}
-          <strong>{name}</strong>
-          {account?.tier && <span className={styles.accountTier}>· {account.tier}</span>}
+          {account ? <ProfileAvatar name={name} size={28} /> : <CircleUserRound size={20} strokeWidth={1.6} />}
+          <span className={styles.accountIdentity}>
+            <strong>{name}</strong>
+            {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
+          </span>
           <ChevronDownIcon className={styles.accountChevron} size={12} />
         </UnstyledButton>
       </Menu.Target>
@@ -597,7 +700,7 @@ function AccountMenu({ account, close }: {
         </Menu.Item>
         <Menu.Divider />
         <Menu.Item leftSection={dark ? <Sun size={16} /> : <Moon size={16} />}
-          onClick={() => setColorScheme(dark ? 'light' : 'dark')}>
+          onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
           {dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
         </Menu.Item>
         <Menu.Item leftSection={<Languages size={16} />} onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>

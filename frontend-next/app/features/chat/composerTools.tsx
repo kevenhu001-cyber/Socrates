@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Select, Alert, Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { api } from '../../lib/api';
@@ -184,10 +184,21 @@ export function ResearchPanel({ sessionId, projectId, initialQuery }: {
 }) {
   const t = useLanguage();
   const [queryText, setQueryText] = useState(initialQuery ?? '');
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [selectedJobId, setJobId] = useState<string | null>(null);
+  const client = useQueryClient();
   const [refineText, setRefineText] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
+  const jobsKey = ['research-jobs', sessionId];
+  const jobs = useQuery({
+    queryKey: jobsKey,
+    queryFn: ({ signal }) => api<{ jobs: ResearchJob[] }>(
+      `/api/v2/research-jobs?sessionId=${encodeURIComponent(sessionId ?? '')}`, { signal }),
+    enabled: Boolean(sessionId),
+    staleTime: 0,
+  });
+  const items = Array.isArray(jobs.data?.jobs) ? jobs.data.jobs : [];
+  const jobId = selectedJobId ?? items.find((entry) => RESEARCH_ACTIVE.has(entry.status))?.id ?? items[0]?.id;
   const job = useQuery({
     queryKey: ['research-job', jobId],
     queryFn: ({ signal }) => api<{ job: ResearchJob }>(`/api/v2/research-jobs/${encodeURIComponent(jobId!)}`, { signal }),
@@ -219,6 +230,7 @@ export function ResearchPanel({ sessionId, projectId, initialQuery }: {
     onSuccess: (data) => {
       setJobId(data.job.id);
       setIdempotencyKey(crypto.randomUUID());
+      void client.invalidateQueries({ queryKey: jobsKey });
     },
   });
   const control = useMutation({
@@ -262,6 +274,11 @@ export function ResearchPanel({ sessionId, projectId, initialQuery }: {
       </Button>
     </Group>
 
+    {jobs.error && <Alert color="red">{jobs.error.message}</Alert>}
+    {items.length > 1 && <Select label={t({ en: 'Research jobs in this conversation', zh: '此对话中的调研任务' })}
+      data={items.map((entry) => ({ value: entry.id, label: entry.query }))}
+      value={items.some((entry) => entry.id === jobId) ? jobId : null}
+      onChange={setJobId} allowDeselect={false} />}
     {job.isPending && jobId && <Loader size="sm" aria-label={t({ en: 'Loading research job', zh: '正在加载调研任务' })} />}
     {job.error && <Alert color="red">{job.error.message}</Alert>}
     {current && (

@@ -5,6 +5,13 @@ const newId = '0a1bfc9d-6511-452d-abee-b7327f45ed7a';
 const turnId = 'baf06ba5-4565-4c3f-b486-fda26e9dd80a';
 const answer = 'The slope is **2**. The derivative is $2x$.';
 const cursor = { id: chatId, createdAt: '2026-12-08T00:00:00.000Z' };
+const richId = 'dafaaace-4212-4e79-9355-c910c6cf6ee8';
+const richAnswer = [
+  'A **derivative** measures how quickly a function changes. For $f(x)=x^2$, the slope at any point is $f′(x)=2x$.',
+  '', '## Example', '', 'At $x=3$, the slope is **6**.', '', '> Think of the derivative as the slope of a tangent line.',
+  '', '```python', 'def slope(x):', '    return 2 * x', '```',
+  '', '| x | slope |', '|---|---|', '| 2 | 4 |', '| 3 | 6 |',
+].join('\n');
 
 function history(start: number, size: number) {
   return Array.from({ length: size }, (_, index) => {
@@ -19,6 +26,12 @@ async function fixture(page: Page) {
   let nextPage = 0;
   let userText = '';
   let sent = false;
+  let visibility: string | null = null;
+  let runningResearch = false;
+  const researchJob = {
+    id: 'job-fixture', query: 'How should I learn calculus?', status: 'running',
+    plan: ['Review prerequisites'], searched: 0, sourceCount: 0,
+  };
   await page.route('**/api/v2/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -36,7 +49,28 @@ async function fixture(page: Page) {
           expect(request.headers()['x-csrf-token']).toBe('fixture-token');
           return route.fulfill({ json: { id: newId }, status: 201 });
         }
-        return route.fulfill({ json: { sessions: [{ id: chatId, title: 'Long conversation' }] } });
+        return route.fulfill({ json: { sessions: [
+          { id: chatId, title: 'Long conversation', updatedAt: cursor.createdAt },
+          { id: richId, title: 'Understanding derivatives', updatedAt: new Date().toISOString() },
+        ] } });
+      case `/api/v2/sessions/${richId}`:
+        return route.fulfill({ json: { id: richId, title: 'Understanding derivatives', messages: [
+          { id: 'example-user', role: 'user', rawText: 'What is a derivative?' },
+          { id: 'example-assistant', role: 'assistant', rawText: richAnswer },
+        ] } });
+      case `/api/v2/sessions/${richId}/share`:
+        if (request.method() === 'POST') visibility = request.postDataJSON().visibility;
+        return route.fulfill({ json: { token: visibility ? 'share-fixture' : null, visibility } });
+      case '/api/v2/research-jobs':
+        if (request.method() === 'POST') {
+          runningResearch = true;
+          return route.fulfill({ json: { job: researchJob }, status: 201 });
+        }
+        return route.fulfill({ json: { jobs: runningResearch ? [researchJob] : [] } });
+      case '/api/v2/research-jobs/job-fixture':
+        return route.fulfill({ json: { job: researchJob } });
+      case '/api/v2/users/me/preferences':
+        return route.fulfill({ json: { preferences: request.postDataJSON() } });
       case `/api/v2/sessions/${chatId}`:
         expect(url.searchParams.get('tail')).toBe('40');
         return route.fulfill({ json: { id: chatId, title: 'Long conversation', messages: history(120, 40), messagesPage: { cursor, total: 160 } } });
@@ -83,7 +117,7 @@ async function fixture(page: Page) {
         return route.fulfill({ status: 404, json: { message: 'Unknown fixture endpoint' } });
     }
   });
-  return { errors, wasSent: () => sent };
+  return { errors, wasSent: () => sent, shareVisibility: () => visibility };
 }
 
 test('desktop uses an API-backed chat and restores the generated conversation', async ({ page }) => {
@@ -121,7 +155,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByText('No files found')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('link', { name: 'Scheduled tasks' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Scheduled tasks' }).click();
   await expect(page).toHaveURL('/scheduled');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -152,5 +187,84 @@ test('shared exam restores the submitted answers and grade', async ({ page }) =>
   await expect(page.getByText('1 / 1 correct · 100%')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Question 1' })).toHaveValue('4');
   await expect(page.getByRole('textbox', { name: 'Question 1' })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+
+test('shared appearance and chat controls follow the reference across desktop and phone', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('socrates-theme', 'dark');
+    localStorage.setItem('socrates-cookie-consent', 'essential');
+  });
+  const { errors, shareVisibility } = await fixture(page);
+  await page.goto(`/chat/${richId}`);
+  await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('link', { name: 'Understanding derivatives' })).toBeVisible();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+  await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
+  await expect(page.locator('table')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('conversation-dark.png'), animations: 'disabled' });
+
+  await page.getByRole('button', { name: 'Expand code' }).click();
+  await expect(page.getByRole('dialog')).toContainText('def slope(x):');
+  await page.keyboard.press('Escape');
+  const shareTrigger = page.getByRole('button', { name: 'Share this conversation' });
+  await shareTrigger.click();
+  const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
+  await expect(shareDialog.getByRole('radio', { name: 'Anyone with the link' })).toBeChecked();
+  const shareBounds = await shareDialog.boundingBox();
+  expect(shareBounds && shareBounds.y + shareBounds.height / 2).toBeCloseTo(400, 0);
+  await page.screenshot({ path: testInfo.outputPath('share-dark.png'), animations: 'disabled' });
+  await shareDialog.getByRole('radio', { name: 'Only you' }).check();
+  await shareDialog.getByRole('button', { name: 'Create share link' }).click();
+  await expect(shareDialog.getByText('Only you can use this link.')).toBeVisible();
+  expect(shareVisibility()).toBe('private');
+  await page.keyboard.press('Escape');
+  await expect(shareTrigger).toBeFocused();
+
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await tools.click();
+  await page.getByRole('menuitem', { name: 'Deep Research' }).click();
+  const researchDialog = page.getByRole('dialog');
+  await researchDialog.getByRole('textbox', { name: 'Research question' }).fill('How should I learn calculus?');
+  await researchDialog.getByRole('button', { name: 'Start research' }).click();
+  await expect(researchDialog.getByText('Researching')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await tools.click();
+  await page.getByRole('menuitem', { name: 'Deep Research' }).click();
+  await expect(researchDialog.getByText('Review prerequisites', { exact: false })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('settings-light.png'), animations: 'disabled' });
+  await page.getByRole('combobox', { name: 'Theme style' }).click();
+  await page.getByRole('option', { name: 'Philosophy' }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 238)');
+  await page.getByRole('link', { name: 'Close settings' }).click();
+  await expect(page).toHaveURL(`/chat/${richId}`);
+  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 17, 16)');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'philosophy');
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
+  await tools.click();
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await expect(menu.getByRole('menuitem', { name: 'Photos' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toBeVisible();
+  const bounds = await menu.boundingBox();
+  expect(bounds?.x).toBeGreaterThanOrEqual(12);
+  expect(bounds && bounds.x + bounds.width).toBeLessThanOrEqual(381);
+  expect(bounds?.height).toBeLessThan(400);
+  await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
+  await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Canvas' })).toBeVisible();
   expect(errors).toEqual([]);
 });

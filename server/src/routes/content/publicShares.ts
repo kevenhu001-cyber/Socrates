@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { eq, and, isNull } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { shares, sessions, messages, users } from '../../db/schema/index.js';
+import { optionalAuth } from '../../middleware/auth.js';
 
 const router = Router();
 
@@ -54,7 +55,11 @@ router.get('/:token', async (req, res, next) => {
       return res.status(404).json({ code: 'NOT_FOUND', message: 'Share not found' });
     }
     if (share.visibility === 'private') {
-      return res.status(403).json({ code: 'PRIVATE', message: 'This share is private' });
+      res.setHeader('Cache-Control', 'private, no-store');
+      await optionalAuth(req, res, () => undefined);
+      if (req.authKind !== 'session' && req.authKind !== 'mobile_bearer') {
+        return res.status(403).json({ code: 'PRIVATE', message: 'This share is private' });
+      }
     }
 
     // Archived sessions are private/trash; an old share token must

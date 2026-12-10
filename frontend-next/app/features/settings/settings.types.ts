@@ -3,10 +3,11 @@
  * up as a type error instead of silently rendering an empty row. */
 
 export type SettingsSectionId =
-  'general' | 'notifications' | 'personalization' | 'models' | 'account' | 'data' | 'permissions';
+  'general' | 'display' | 'notifications' | 'personalization' | 'models' | 'account' | 'data' | 'permissions';
 
 export const SETTINGS_SECTIONS: readonly SettingsSectionId[] = [
   'general',
+  'display',
   'notifications',
   'personalization',
   'models',

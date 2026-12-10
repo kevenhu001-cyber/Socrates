@@ -109,10 +109,24 @@ export default function AuthPage() {
 
   return (
     <div className={styles.page}>
-      <Link className={styles.brand} to="/" aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}>
-        <img src={logo} width={26} height={26} alt="" />
-        Socrates
-      </Link>
+      <header className={styles.header}>
+        <Link className={styles.brand} to="/" aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}>
+          <img src={logo} width={28} height={28} alt="" />
+          Socrates
+        </Link>
+        {!verifyToken && mode !== 'reset' && (
+          <nav className={styles.switcher} aria-label={t({ en: 'Account access', zh: '账户访问' })}>
+            <Button size="compact-sm" variant={mode === 'password' || mode === 'code' ? 'light' : 'subtle'}
+              aria-pressed={mode === 'password' || mode === 'code'} onClick={() => changeMode('password')}>
+              {t({ en: 'Sign in', zh: '登录' })}
+            </Button>
+            <Button size="compact-sm" variant={mode === 'register' ? 'light' : 'subtle'}
+              aria-pressed={mode === 'register'} onClick={() => changeMode('register')}>
+              {t({ en: 'Create account', zh: '创建账户' })}
+            </Button>
+          </nav>
+        )}
+      </header>
       <main className={styles.form}>
         <Stack gap="md">
           {verifyToken ? (

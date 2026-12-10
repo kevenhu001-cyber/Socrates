@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css';
+import './theme.css';
 import './styles.css';
 
 import {
@@ -15,9 +16,9 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
 import favicon from '../../frontend/public/favicon.png?url';
 import { ApiError } from './lib/api';
-import { applyDisplayPrefs, useDisplayPrefs } from './lib/display';
+import { applyDisplayPrefs, appearanceBootstrap, colorSchemeStorageKey, useDisplayPrefs } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
-import { theme, themeVariables } from './lib/theme';
+import { theme } from './lib/theme';
 
 export function Layout({ children }: { children: ReactNode }) {
   const language = usePreferences((state) => state.language);
@@ -51,12 +52,13 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
         <title>Socrates</title>
         <link rel="icon" type="image/png" href={favicon} />
-        <ColorSchemeScript defaultColorScheme="auto" />
+        <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+        <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
         <Meta />
         <Links />
       </head>
       <body>
-        <MantineProvider theme={theme} cssVariablesResolver={themeVariables} defaultColorScheme="auto">
+        <MantineProvider theme={theme} defaultColorScheme="dark">
           <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
           <CookieConsent />
         </MantineProvider>
@@ -88,25 +90,25 @@ function CookieConsent() {
     setVisible(false);
   };
   return (
-    <div className="cookieConsent" role="region" aria-label={t({ en: 'Cookie consent', zh: 'Cookie 同意' })}>
-      <Text size="sm">
+    <div className="cookieConsent" role="region" aria-labelledby="cookie-consent-title">
+      <strong id="cookie-consent-title">{t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}</strong>
+      <Text size="sm" c="dimmed">
         {t({
-          en: 'Socrates uses essential cookies to keep you signed in. Optional cookies measure usage. See the ',
-          zh: 'Socrates 使用必要 Cookie 保持登录状态；可选 Cookie 用于统计使用情况。详见',
+          en: 'We use strictly necessary cookies to keep Socrates working. Optional cookies, such as analytics cookies, are used only with your permission.',
+          zh: '我们使用严格必需的 Cookie 来让 Socrates 正常运行。只有在你允许后，我们才会放置非必要 Cookie（例如分析 Cookie）。',
         })}
-        <a href="https://topodrive.top/privacy" target="_blank" rel="noopener noreferrer">
-          {t({ en: 'privacy policy', zh: '隐私政策' })}
-        </a>
-        {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
         <button type="button" onClick={() => choose('essential')}>
-          {t({ en: 'Essential only', zh: '仅必要' })}
+          {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
         </button>
         <button type="button" onClick={() => choose('all')}>
           {t({ en: 'Accept all', zh: '全部接受' })}
         </button>
       </div>
+      <a href="https://topodrive.top/privacy" target="_blank" rel="noopener noreferrer">
+        {t({ en: 'Privacy policy', zh: '隐私政策' })}
+      </a>
     </div>
   );
 }

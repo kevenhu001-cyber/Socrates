@@ -1,12 +1,19 @@
-import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
+import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
+import { useAuiState } from '@assistant-ui/react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { lazy, Suspense, useState, type FC } from 'react';
+import { ActionIcon, Group, Modal, VisuallyHidden } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import hljs from 'highlight.js/lib/common';
+import { Maximize, CircleAlert } from 'lucide-react';
+import { lazy, Suspense, type ComponentPropsWithoutRef, type FC } from 'react';
 import 'katex/dist/katex.min.css';
 import { CheckIcon, CopyIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
+import { useCopyFeedback } from '../../lib/clipboard';
+import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
@@ -21,28 +28,52 @@ const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg']);
 
 function CodeHeader({ language, code }: { language?: string; code: string }) {
   const t = useLanguage();
-  const [copied, setCopied] = useState(false);
+  const [expanded, modal] = useDisclosure(false);
+  const { status, copy } = useCopyFeedback();
   if (language && CARD_LANGUAGES.has(language)) return null;
-  const copy = () => {
-    void navigator.clipboard.writeText(code).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    }).catch(() => {
-      // Clipboard access can be denied; the code stays selectable either way.
-    });
-  };
-  const label = copied ? t({ en: 'Copied', zh: '已复制' }) : t({ en: 'Copy code', zh: '复制代码' });
-  /* A mermaid fence draws on the canvas rather than in a code sheet, so its
-     header drops the sheet fill instead of floating a grey strip over the
-     diagram. The copy action stays. */
+  const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
+    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
+      : t({ en: 'Copy code', zh: '复制代码' });
+  const expand = t({ en: 'Expand code', zh: '展开代码' });
   const headerClass = language === 'mermaid' ? `${styles.codeHeader} ${styles.mermaidHeader}` : styles.codeHeader;
   return <div className={headerClass} data-language={language || undefined}>
-    <span className={styles.codeLanguage}>{language}</span>
-    <button type="button" className={styles.codeCopy} onClick={copy} aria-label={label} title={label}>
-      {copied ? <CheckIcon size={14} aria-hidden /> : <CopyIcon size={14} aria-hidden />}
-    </button>
+    <span className={styles.codeLanguage}>{hljs.getLanguage(language ?? '')?.name ?? language}</span>
+    <Group gap={2} wrap="nowrap">
+      <ActionIcon type="button" className={styles.codeAction} variant="subtle" color="gray"
+        aria-label={expand} title={expand} onClick={modal.open}>
+        <Maximize size={14} aria-hidden />
+      </ActionIcon>
+      <button type="button" className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
+        {status === 'copied' ? <CheckIcon size={16} /> : status === 'failed' ? <CircleAlert size={16} /> : <CopyIcon size={16} />}
+        <span className={styles.codeActionLabel}>{label}</span>
+      </button>
+    </Group>
+    <VisuallyHidden role="status">{status !== 'idle' ? label : ''}</VisuallyHidden>
+    <Modal opened={expanded} onClose={modal.close} size="lg" title={language || t({ en: 'Code', zh: '代码' })}>
+      <pre className={styles.expandedCode} tabIndex={0}><HighlightedCode language={language ?? ''} code={code} /></pre>
+    </Modal>
   </div>;
 }
+
+function HighlightedCode({ language, code }: { language: string; code: string }) {
+  if (!language || !hljs.getLanguage(language)) return <code>{code}</code>;
+  // The highlighter escapes the source and supplies only token spans.
+  const html = hljs.highlight(code, { language, ignoreIllegals: true }).value;
+  return <code dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+function CodeSyntax({ components: { Pre }, language, code }: SyntaxHighlighterProps) {
+  return <Pre tabIndex={0}><HighlightedCode language={language} code={code} /></Pre>;
+}
+
+function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
+  return <div className={styles.tableScroll} tabIndex={0}><table>{children}</table></div>;
+}
+
+const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable };
+const plainMarkdownComponents = { table: MarkdownTable };
+const plainRemarkPlugins = [remarkGfm];
+const noRehypePlugins: typeof rehypePlugins = [];
 
 const MermaidSyntax: FC<{ code: string }> = ({ code }) => (
   <Suspense fallback={<code className={styles.mermaidFallback}>{code}</code>}>
@@ -70,12 +101,16 @@ const componentsByLanguage = {
 };
 
 export default function Markdown({ preprocess }: { preprocess?: (text: string) => string }) {
+  const showMath = useDisplayPrefs((state) => state.showMath);
+  const streaming = useAuiState((state) => state.message.role === 'assistant' && state.message.status?.type === 'running');
   return <MarkdownTextPrimitive
     className={styles.markdown}
+    containerProps={{ 'aria-busy': streaming || undefined }}
     preprocess={preprocess}
-    remarkPlugins={remarkPlugins}
-    rehypePlugins={rehypePlugins}
-    components={{ CodeHeader }}
+    remarkPlugins={showMath ? remarkPlugins : plainRemarkPlugins}
+    rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
+    components={markdownComponents}
+    defer
     componentsByLanguage={componentsByLanguage}
   />;
 }
@@ -90,9 +125,11 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
  * typeset the same way in both places. `inline` drops the paragraph wrapper.
  */
 export function RichText({ text, inline = false }: { text: string; inline?: boolean }) {
+  const showMath = useDisplayPrefs((state) => state.showMath);
   if (!text.trim()) return null;
-  const body = <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}
-    components={inline ? inlineComponents : undefined}>{text}</ReactMarkdown>;
+  const body = <ReactMarkdown remarkPlugins={showMath ? remarkPlugins : plainRemarkPlugins}
+    rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
+    components={inline ? inlineComponents : plainMarkdownComponents}>{text}</ReactMarkdown>;
   /* `inline` sits inside a control's label, which is a span: a div there
      would be invalid nesting and some browsers reparent it. */
   return inline

@@ -179,8 +179,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
   }
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
-  if (message.reasoningContent || message.summary) {
-    content.push({ type: 'reasoning', text: message.summary || message.reasoningContent || '' });
+  if (message.summary) {
+    content.push({ type: 'reasoning', text: message.summary });
   }
   for (const [index, item] of (message.toolCalls ?? []).entries()) {
     const tool = record(item);

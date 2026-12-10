@@ -1,14 +1,15 @@
-import { useEffect, useRef, type ComponentType } from 'react';
-import { Tabs } from '@mantine/core';
+import { ActionIcon, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
-  Bell, Cpu, Database, MessageCircle, Settings, ShieldCheck, UserRound, type LucideIcon,
+  Bell, ChevronLeft, CircleUserRound, Cpu, Database, MessageCircle, Monitor, Settings, ShieldCheck, type LucideIcon,
 } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
+import { SearchIcon } from '../../ui/icons';
 import { AccountSettingsSection } from './AccountSettingsSection';
 import { DataSettingsSection } from './DataSettingsSection';
-import { GeneralSettingsSection } from './GeneralSettingsSection';
+import { DisplaySettingsSection, GeneralSettingsSection } from './GeneralSettingsSection';
 import { ModelsSettingsSection } from './ModelsSettingsSection';
 import { NotificationSettingsSection } from './NotificationSettingsSection';
 import { PermissionsSettingsSection } from './PermissionsSettingsSection';
@@ -16,69 +17,110 @@ import { PersonalizationSettingsSection } from './PersonalizationSettingsSection
 import { isSettingsSection, type SettingsSectionId } from './settings.types';
 import styles from './settings.module.css';
 
-const sections: ReadonlyArray<{
-  id: SettingsSectionId; label: Localized; Icon: LucideIcon; View: ComponentType;
-}> = [
-  { id: 'general', label: { en: 'General', zh: '常规' }, Icon: Settings, View: GeneralSettingsSection },
-  { id: 'notifications', label: { en: 'Notifications', zh: '通知' }, Icon: Bell, View: NotificationSettingsSection },
-  { id: 'personalization', label: { en: 'Personalization', zh: '个性化' }, Icon: MessageCircle, View: PersonalizationSettingsSection },
-  { id: 'models', label: { en: 'Models', zh: '模型' }, Icon: Cpu, View: ModelsSettingsSection },
-  { id: 'account', label: { en: 'Account', zh: '账户' }, Icon: UserRound, View: AccountSettingsSection },
-  { id: 'data', label: { en: 'Data controls', zh: '数据管理' }, Icon: Database, View: DataSettingsSection },
-  { id: 'permissions', label: { en: 'Permissions', zh: '权限' }, Icon: ShieldCheck, View: PermissionsSettingsSection },
+interface Section {
+  id: SettingsSectionId;
+  label: Localized;
+  search: string;
+  Icon: LucideIcon;
+  View: ComponentType;
+}
+
+const groups: { label: Localized; sections: Section[] }[] = [
+  {
+    label: { en: 'Preferences', zh: '偏好' },
+    sections: [
+      { id: 'general', label: { en: 'General', zh: '常规' }, search: 'theme appearance language math 主题 外观 语言 数学', Icon: Settings, View: GeneralSettingsSection },
+      { id: 'display', label: { en: 'Display', zh: '显示' }, search: 'font size reading width 字号 阅读 宽度', Icon: Monitor, View: DisplaySettingsSection },
+      { id: 'personalization', label: { en: 'Personalization', zh: '个性化' }, search: 'memory instructions 记忆 指令', Icon: MessageCircle, View: PersonalizationSettingsSection },
+      { id: 'notifications', label: { en: 'Notifications', zh: '通知' }, search: 'push browser 推送 浏览器', Icon: Bell, View: NotificationSettingsSection },
+    ],
+  },
+  {
+    label: { en: 'Models & services', zh: '模型与服务' },
+    sections: [
+      { id: 'models', label: { en: 'Models & voice', zh: '模型与语音' }, search: 'provider api keys 提供商 密钥', Icon: Cpu, View: ModelsSettingsSection },
+      { id: 'permissions', label: { en: 'Permissions', zh: '权限' }, search: 'apps connections microphone 应用 连接 麦克风', Icon: ShieldCheck, View: PermissionsSettingsSection },
+    ],
+  },
+  {
+    label: { en: 'Data & account', zh: '数据与账户' },
+    sections: [
+      { id: 'data', label: { en: 'Data controls', zh: '数据管理' }, search: 'export history archive 导出 历史 归档', Icon: Database, View: DataSettingsSection },
+      { id: 'account', label: { en: 'Account', zh: '账户' }, search: 'profile email password security avatar 资料 邮箱 密码 安全 头像', Icon: CircleUserRound, View: AccountSettingsSection },
+    ],
+  },
 ];
+const sections = groups.flatMap((group) => group.sections);
 
 export default function SettingsPage() {
   const t = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
   const { section } = useParams<{ section?: string }>();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const active = isSettingsSection(section) ? section : 'general';
-  const wide = useMediaQuery('(min-width: 64em)');
-  const rail = useRef<HTMLDivElement>(null);
-  const selected = useRef<HTMLButtonElement>(null);
+  const detail = sections.find(({ id }) => id === active) ?? sections[0];
+  const [search, setSearch] = useState('');
   const title = t({ en: 'Settings', zh: '设置' });
+  const searchLabel = t({ en: 'Search settings', zh: '搜索设置' });
+  const index = Boolean(mobile && !section);
+  const showPane = !index;
+  const from = (location.state as { settingsFrom?: unknown } | null)?.settingsFrom;
+  const returnTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+  const heading = useRef<HTMLHeadingElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const needle = search.trim().toLowerCase();
+  const matches = (entry: Section) =>
+    !needle || `${entry.label.en} ${entry.label.zh} ${entry.search}`.toLowerCase().includes(needle);
+  const firstResult = sections.find(matches);
+  const { View } = detail;
 
   useEffect(() => {
-    if (wide || !rail.current || !selected.current) return;
-    // Reveal a deep-linked tab without scrolling the settings form vertically.
-    const outer = rail.current.getBoundingClientRect();
-    const inner = selected.current.getBoundingClientRect();
-    if (inner.left < outer.left) rail.current.scrollLeft += inner.left - outer.left;
-    else if (inner.right > outer.right) rail.current.scrollLeft += inner.right - outer.right;
-  }, [active, wide, t]);
+    pane.current?.scrollTo(0, 0);
+    if (showPane) heading.current?.focus({ preventScroll: true });
+  }, [active, showPane]);
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>{title}</h1>
-      <Tabs
-        className={styles.layout}
-        value={active}
-        onChange={(value) => {
-          if (value && value !== active && isSettingsSection(value)) {
-            void navigate(value === 'general' ? '/settings' : `/settings/${value}`);
-          }
-        }}
-        orientation={wide ? 'vertical' : 'horizontal'}
-        unstyled
-        keepMounted={false}
-      >
-        <Tabs.List ref={rail} className={styles.rail} aria-label={title}>
-          {sections.map(({ id, label, Icon }) => (
-            <Tabs.Tab
-              key={id} value={id} ref={id === active ? selected : undefined}
-              className={styles.tab} leftSection={<Icon size={18} strokeWidth={1.7} aria-hidden />}
-            >
-              {t(label)}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
-        {sections.map(({ id, label, View }) => (
-          <Tabs.Panel key={id} value={id} className={styles.panel}>
-            <h2 className={styles.paneTitle}>{t(label)}</h2>
-            <View />
-          </Tabs.Panel>
-        ))}
-      </Tabs>
+    <div className={styles.page} data-index={index || undefined}>
+      <header className={styles.topbar}>
+        <ActionIcon component={Link} to={mobile && showPane ? '/settings' : returnTo}
+          state={location.state} variant="subtle" color="gray" size="var(--sc-control-small)"
+          aria-label={mobile && showPane ? title : t({ en: 'Close settings', zh: '关闭设置' })}>
+          <ChevronLeft size={18} aria-hidden />
+        </ActionIcon>
+        <span className={styles.topbarLabel}>{title}</span>
+        <h1 ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
+      </header>
+      <nav className={styles.rail} aria-label={title}>
+        <TextInput className={styles.settingsSearch} type="search" leftSection={<SearchIcon size={17} />}
+          aria-label={searchLabel} placeholder={searchLabel} value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !needle || !firstResult) return;
+            event.preventDefault();
+            void navigate(`/settings/${firstResult.id}`, { state: location.state });
+          }} />
+        {groups.map(({ label, sections: items }) => {
+          const visible = items.filter(matches);
+          if (!visible.length) return null;
+          return <section key={label.en} className={styles.category}>
+            <h2>{t(label)}</h2>
+            {visible.map(({ id, label: entryLabel, Icon }) => (
+              <NavLink key={id} to={`/settings/${id}`} state={location.state}
+                aria-current={id === active && showPane ? 'page' : undefined} end
+                data-selected={id === active && showPane || undefined} className={styles.tab}>
+                <Icon size={17} aria-hidden />{t(entryLabel)}
+              </NavLink>
+            ))}
+          </section>;
+        })}
+        {!firstResult && <p className={styles.noResults} role="status">
+          {t({ en: 'No matching settings', zh: '没有匹配的设置' })}
+        </p>}
+      </nav>
+      {showPane && <div className={styles.panel} ref={pane} aria-label={t(detail.label)}>
+        <View key={active} />
+      </div>}
     </div>
   );
 }

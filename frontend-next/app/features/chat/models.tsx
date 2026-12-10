@@ -149,10 +149,10 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {
   return (
     <Avatar size={size} aria-hidden styles={{
-      root: { background: 'var(--sc-avatar, #785ee8)' },
-      placeholder: { background: 'transparent', color: '#ffffff' },
+      root: { background: 'var(--sc-avatar)' },
+      placeholder: { background: 'transparent', color: 'var(--sc-avatar-text)' },
     }}>
-      {name.slice(0, 1).toUpperCase()}
+      {name.trim().slice(0, 2).toUpperCase()}
     </Avatar>
   );
 }
