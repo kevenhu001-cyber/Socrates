@@ -51,7 +51,9 @@ for hierarchy and control states. Those guidelines cover plugin surfaces; they a
 application's internal design system. [Apps SDK UI](https://github.com/openai/apps-sdk-ui/tree/v0.2.2)
 provides controls and glyphs, not a second chat renderer. Its theme attribute follows the same
 resolved Mantine color scheme; do not add another preference store or a dual control for the same
-action. Keep Socrates branding, fonts, and provider marks.
+action. The default light/dark surface, text, border and action tokens alias the SDK's official
+semantic palette; the optional Philosophy palette remains a separate user choice. Keep
+Socrates branding, fonts, and provider marks.
 
 For visual polish, keep the established control silhouettes and existing layout. Tune surface colors,
 outline contrast and subtle shadows through the theme tokens before changing radii or geometry.

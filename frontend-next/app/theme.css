@@ -44,78 +44,50 @@
   --sc-ease-panel: var(--sc-ease-out);
 }
 
-:root[data-mantine-color-scheme='light'] {
-  --sc-canvas: #fff;
-  --sc-sidebar: #f8f9fa;
-  --sc-soft: #f1f3f5;
-  --sc-panel: #fff;
-  --sc-float: #fff;
-  --sc-dialog: #fff;
-  --sc-composer-bg: #fff;
-  --sc-composer-action: #216682;
-  --sc-on-composer-action: #fff;
-  --sc-composer-line: rgb(43 55 71 / 15%);
-  --sc-composer-focus: rgb(43 55 71 / 30%);
-  --sc-composer-shadow: 0 1px 2px rgb(17 24 39 / 5%), 0 4px 14px rgb(17 24 39 / 4%);
-  --sc-bubble: #edf3f7;
-  --sc-code: #f3f3f3;
-  --sc-text: #0d0d0d;
-  --sc-dimmed: #5d5d5d;
-  --sc-faint: #666;
-  --sc-placeholder: #68727d;
-  --sc-line: rgb(0 0 0 / 10%);
-  --sc-line-soft: rgb(0 0 0 / 6%);
-  --sc-line-strong: rgb(0 0 0 / 21%);
-  --sc-active: rgb(0 0 0 / 8%);
-  --sc-hover: rgb(0 0 0 / 5%);
-  --sc-focus: #7d7d7d;
-  --sc-link: #2451da;
-  --sc-brand-fill: #0d0d0d;
-  --sc-on-action: #fff;
-  --sc-brand-text: #0d0d0d;
-  --sc-accent: #3a83f7;
-  --sc-avatar: #0f7f6b;
-  --sc-avatar-text: #fff;
-  --sc-shadow-float: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
-  --sc-shadow-dialog: 0 18px 48px rgb(0 0 0 / 12%);
+/* Use the pinned Apps SDK UI palette for the default theme. Mantine still
+   owns mode selection and mirrors it to the SDK's data-theme attribute. */
+:root[data-mantine-color-scheme] {
+  --sc-canvas: var(--gray-0);
+  --sc-sidebar: var(--color-surface-secondary);
+  --sc-soft: var(--color-surface-tertiary);
+  --sc-panel: var(--color-surface);
+  --sc-float: var(--color-surface-elevated);
+  --sc-dialog: var(--color-surface-elevated);
+  --sc-composer-bg: var(--color-surface);
+  --sc-composer-action: var(--color-background-info-solid);
+  --sc-on-composer-action: var(--color-text-info-solid);
+  --sc-composer-line: var(--color-border);
+  --sc-composer-focus: var(--color-border-strong);
+  --sc-composer-shadow: var(--shadow-100);
+  --sc-code: var(--color-surface-secondary);
+  --sc-text: var(--color-text);
+  --sc-dimmed: var(--color-text-secondary);
+  --sc-faint: var(--color-text-tertiary);
+  --sc-placeholder: var(--color-text-secondary);
+  --sc-line: var(--color-border);
+  --sc-line-soft: var(--color-border-subtle);
+  --sc-line-strong: var(--color-border-strong);
+  --sc-active: var(--color-background-primary-ghost-active);
+  --sc-hover: var(--color-background-primary-ghost-hover);
+  --sc-focus: var(--gray-500);
+  --sc-link: var(--color-text-info);
+  --sc-brand-fill: var(--color-background-primary-solid);
+  --sc-on-action: var(--color-text-primary-solid);
+  --sc-brand-text: var(--color-text);
+  --sc-accent: var(--color-background-info-solid);
+  --sc-avatar: var(--color-background-info-solid);
+  --sc-avatar-text: var(--color-text-info-solid);
+  --sc-shadow-float: var(--shadow-200);
+  --sc-shadow-dialog: var(--shadow-400);
   --sc-mask: rgb(0 0 0 / 44%);
 }
 
+:root[data-mantine-color-scheme='light'] {
+  --sc-bubble: var(--color-surface-tertiary);
+}
+
 :root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #0d0d0d;
-  --sc-sidebar: #151719;
-  --sc-soft: #202326;
-  --sc-panel: #202326;
-  --sc-float: #24282c;
-  --sc-dialog: #282c30;
-  --sc-composer-bg: #24282c;
-  --sc-composer-action: #76c8e7;
-  --sc-on-composer-action: #082733;
-  --sc-composer-line: rgb(218 232 245 / 13%);
-  --sc-composer-focus: rgb(218 232 245 / 28%);
-  --sc-composer-shadow: inset 0 1px 0 rgb(255 255 255 / 3%), 0 4px 14px rgb(0 0 0 / 16%);
-  --sc-bubble: #1b2c36;
-  --sc-code: #0a0a0a;
-  --sc-text: #fff;
-  --sc-dimmed: #afafaf;
-  --sc-faint: #999;
-  --sc-placeholder: var(--sc-faint);
-  --sc-line: rgb(255 255 255 / 10%);
-  --sc-line-soft: rgb(255 255 255 / 6%);
-  --sc-line-strong: rgb(255 255 255 / 24%);
-  --sc-active: rgb(255 255 255 / 8%);
-  --sc-hover: rgb(255 255 255 / 6%);
-  --sc-focus: #7d7d7d;
-  --sc-link: #79b8ff;
-  --sc-brand-fill: #fff;
-  --sc-on-action: #0d0d0d;
-  --sc-brand-text: #fff;
-  --sc-accent: #3a83f7;
-  --sc-avatar: #1fc7a8;
-  --sc-avatar-text: #0d0d0d;
-  --sc-shadow-float: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
-  --sc-shadow-dialog: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-mask: rgb(0 0 0 / 44%);
+  --sc-bubble: var(--color-surface-elevated);
   --sc-weight-medium: 450;
   --sc-weight-bold: 600;
 }
@@ -129,6 +101,7 @@
   --sc-focus: var(--sc-brand-fill);
   --sc-link: var(--sc-brand-fill);
   --sc-accent: var(--sc-brand-fill);
+  --sc-brand-hover: color-mix(in srgb, var(--sc-brand-fill) 87%, var(--sc-canvas));
   --sc-avatar: var(--sc-brand-fill);
   --sc-avatar-text: var(--sc-on-action);
 }
@@ -187,7 +160,7 @@
   --sc-composer-icon: var(--sc-text);
   --sc-bubble-text: var(--sc-text);
   --sc-brand: var(--sc-text);
-  --sc-brand-hover: color-mix(in srgb, var(--sc-brand-fill) 87%, var(--sc-canvas));
+  --sc-brand-hover: var(--color-background-primary-solid-hover);
   --sc-pill: var(--sc-panel);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
   --sc-pill-shadow-hover: var(--sc-shadow-float);
