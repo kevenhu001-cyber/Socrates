@@ -58,7 +58,6 @@
   --sc-on-composer-action: var(--color-text-info-solid);
   --sc-composer-line: var(--color-border);
   --sc-composer-focus: var(--color-border-strong);
-  --sc-composer-shadow: var(--shadow-100);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);

@@ -412,13 +412,13 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
-            <SdkButton color="primary" size="lg" uniform className={styles.sendButton}
+            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
               data-generating aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={14} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <SdkButton color="primary" size="lg" uniform className={styles.sendButton} onClick={clearDraft}
+            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton} onClick={clearDraft}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Send>
         </AuiIf>
@@ -616,7 +616,7 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
       classNames={{ dropdown: styles.composerMenu }}
       styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
-      <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+      <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
       <Menu.Dropdown>

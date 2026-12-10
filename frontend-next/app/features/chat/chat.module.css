@@ -121,10 +121,9 @@
   width: 100%;
   min-height: 52px;
   padding: 7px 8px;
-  border: 1px solid var(--sc-composer-line);
+  border: 1px solid var(--composer-edge, var(--sc-composer-line));
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
-  box-shadow: var(--sc-composer-shadow);
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
               border-color var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -159,7 +158,11 @@
 
 .input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
 .input textarea:focus-visible { outline: none; box-shadow: none; }
-.composer:focus-within { border-color: var(--sc-composer-focus); }
+:global([data-mantine-color-scheme='dark']) .composer { --composer-edge: transparent; }
+.composer:has(textarea:focus) { border-color: var(--sc-composer-focus); }
+@media (forced-colors: active) {
+  .composer:has(textarea:focus) { outline: 1px solid Highlight; }
+}
 
 .addControl, .sendControl {
   display: grid;
@@ -173,6 +176,7 @@
 
 /* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
 .composerIconButton, .dictationButton {
+  --button-ring-color: var(--sc-focus);
   --color-text-secondary-ghost: var(--sc-text);
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
@@ -285,12 +289,19 @@
   --button-color: var(--mantine-color-text);
 }
 
-.modelChip :global(.mantine-Button-section[data-position="right"]) { margin-inline-start: .25rem; }
+/* Keep the measured label and chevron slot stable while the menu opens. */
+.modelChip :global(.mantine-Button-section[data-position="right"]) {
+  margin-inline-start: .25rem;
+  opacity: 0;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+}
+.modelChip[aria-expanded='true'] :global(.mantine-Button-section[data-position="right"]) { opacity: 1; }
 .learningChip { max-width: 7rem; }
 
 .reasoningChip {
   position: relative;
-  --button-pr: 1.15rem;
+  --button-pl: .825rem;
+  --button-pr: .825rem;
   min-width: 3.35rem;
 }
 
@@ -310,6 +321,7 @@
 .reasoningChip[aria-expanded='true'] :global(.mantine-Button-section[data-position='right']) { opacity: 1; transform: rotate(180deg); }
 
 .sendButton {
+  --button-ring-color: var(--sc-focus);
   --color-background-primary-solid: var(--sc-brand-fill);
   --color-background-primary-solid-hover: var(--sc-brand-hover);
   --color-background-primary-solid-active: var(--sc-brand-hover);
@@ -325,7 +337,7 @@
   --color-text-primary-solid: var(--color-surface);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sendButton[data-generating] > svg { animation: composerStopIn var(--sc-motion-fast) var(--sc-ease-out) both; }
+  .sendButton[data-generating] svg { animation: composerStopIn var(--sc-motion-fast) var(--sc-ease-out) both; }
 }
 @keyframes composerStopIn {
   from { opacity: .3; transform: scale(.82); }
@@ -343,7 +355,7 @@
   .composerChip { --button-pr: .375rem; --button-pl: .375rem; }
   .learningChip { flex: 0 1 auto; max-width: 5.5rem; }
   .modelChip { flex: 0 1 auto; }
-  .reasoningChip { --button-pr: 1rem; min-width: 3.25rem; }
+  .reasoningChip { --button-pl: .6875rem; --button-pr: .6875rem; min-width: 3.25rem; }
 }
 
 .chip {
@@ -843,7 +855,11 @@
     padding: 8px;
     border-radius: var(--sc-radius-dialog);
   }
-  .input textarea { padding: 4px 6px; }
+  .input textarea {
+    padding: 4px 6px;
+    max-height: clamp(34px, 40dvh, 216px);
+    overflow-y: auto;
+  }
   .bottom button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
   .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
   .addControl button, .sendControl .sendButton, .dictationButton {
@@ -852,11 +868,21 @@
     flex-shrink: 0;
   }
   .composerChip { min-height: var(--sc-control-touch); font-size: .875rem; }
-  .reasoningChip { --button-pr: .875rem; }
+  .reasoningChip { --button-pl: .6875rem; --button-pr: .6875rem; }
+  @container compose (max-width: 25rem) {
+    .reasoningChip { --button-pl: .625rem; --button-pr: .625rem; }
+  }
   .composer .formatButton { display: none; }
   .composerOptions { gap: 2px; flex-wrap: nowrap; overflow: visible; }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   .composerIconButton { --button-icon-size: 22px; }
+  /* The SDK paints its surface and focus ring on separate pseudo-elements.
+     Inset them inside the 44px hit area instead of shrinking the button. */
+  :is(.composerIconButton, .dictationButton, .sendButton)::before,
+  :is(.composerIconButton, .dictationButton, .sendButton)::after {
+    inset: 4px;
+    pointer-events: none;
+  }
   .dictationButton:not([aria-pressed='true']) { --button-icon-size: 20px; }
   .addControl, .sendControl { align-self: end; }
   .sendControl .sendButton {
@@ -874,7 +900,7 @@
   .dictationRecording, .waitingDots span { animation: none; }
   .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
   .activity::details-content, .sourceLink, .surfaceAccordionItem > button::after,
-  .reasoningChip :global(.mantine-Button-section[data-position='right']) { transition: none; }
+  :is(.reasoningChip, .modelChip) :global(.mantine-Button-section[data-position='right']) { transition: none; }
 }
 
 /* Code fences draw a header strip (language + copy) fused to the pre below:
@@ -1119,6 +1145,16 @@
 
 /* Dictation: the mic breathes while recording, and the stop square replaces
    the glyph so the toggle reads without colour alone. */
+.dictationSlot {
+  width: var(--control-size-md);
+  height: var(--control-size-md);
+  flex-shrink: 0;
+}
+
+@media (max-width: 47.999em) {
+  .dictationSlot { width: var(--sc-control-touch); height: var(--sc-control-touch); }
+}
+
 .dictationRecording {
   color: var(--sc-brand-text);
   animation: breathe 1.4s ease-in-out infinite;
