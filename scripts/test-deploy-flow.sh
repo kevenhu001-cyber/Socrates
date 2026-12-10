@@ -68,9 +68,11 @@ if [[ "${1:-}" == "run" && "${2:-}" == "build" ]]; then
     echo "frontend build heap limit missing: ${NODE_OPTIONS:-unset}" >&2
     exit 1
   fi
-  mkdir -p dist/assets
-  printf '<html><div id="adminPanel"></div>new frontend</html>\n' > dist/index.html
-  printf 'new asset\n' > dist/assets/app.js
+  # deploy.sh defaults to SPA_SOURCE=frontend-next, whose React Router build
+  # emits build/client/ rather than the legacy dist/ layout.
+  mkdir -p build/client/assets
+  printf '<html><div id="adminPanel"></div>new frontend</html>\n' > build/client/index.html
+  printf 'new asset\n' > build/client/assets/app.js
 fi
 SH
 

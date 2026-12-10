@@ -33,6 +33,14 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "drizzle-kit"
         update-types: ["version-update:semver-major"]
+      # undici 8.x speaks a newer handler protocol than Node 22's native
+      # fetch accepts (invalid onRequestStart); every LLM/embeddings/fetch
+      # dispatcher in the server passes an npm undici Agent to native fetch.
+      # Keep the major pinned until production moves to a Node line whose
+      # bundled protocol matches (test/httpDispatcherCompatibility.test.mjs
+      # is the compatibility gate).
+      - dependency-name: "undici"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"

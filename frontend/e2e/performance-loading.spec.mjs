@@ -185,18 +185,19 @@ test('production entry keeps the static closure gzip transfer under budget', () 
   };
   expect(metrics).toEqual(report.metrics);
   expect(metrics.htmlGzipBytes).toBeLessThan(19_000);
-  /* The original 360 KB entry budget is restored after moving locale tables,
-     low-frequency React control hosts, and the session-list RN shell out of
-     the static import closure. Keep this guard at its original limit; the
-     total-closure cap below is unchanged. */
-  expect(metrics.staticJsGzipBytes).toBeLessThan(360_000);
+  /* Raised 360 KB -> 400 KB (total 588 KB -> 620 KB) on 2026-12-10 for the
+     deliberate icon single-track migration (27964d968: vendored SDK glyph
+     geometry replaced lucide + hand-drawn glyphs). This legacy tree is the
+     fallback build; frontend-next carries the production payload budget.
+     Keep the ceiling here — further growth needs the same documented cause. */
+  expect(metrics.staticJsGzipBytes).toBeLessThan(400_000);
   const testStateModule = report.modules.find((item) => item.id === 'src/app/testState.ts');
   expect(testStateModule, 'test fixture must remain available to automation').toBeDefined();
   expect(scripts.has(testStateModule.chunk), 'test-only state leaked into production entry').toBe(
     false,
   );
   expect(metrics.linkedCssGzipBytes).toBeLessThan(210_000);
-  expect(Object.values(metrics).reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(588_000);
+  expect(Object.values(metrics).reduce((sum, bytes) => sum + bytes, 0)).toBeLessThan(620_000);
 
   const lazyOnly = [
     '../packages/core/src/turnRuntime.js',

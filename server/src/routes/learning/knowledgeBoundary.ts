@@ -57,9 +57,12 @@ router.get('/', async (req, res, next) => {
       for (let nodeIndex = 0; nodeIndex < nodes.length; nodeIndex += 1) {
         const node = nodes[nodeIndex];
         if (!node || typeof node !== 'object') continue;
-        const nodeStatus = node.status === 'fuzzy' || node.status === 'internalized'
-          ? node.status
-          : 'blank';
+        /* Forward tolerance: unknown status strings round-trip verbatim so a
+           newer writer's vocabulary survives older readers (the PATCH write
+           path preserves them too). Only missing/non-string statuses fall
+           back to blank; the summary buckets below count only the known
+           three, while total covers every node. */
+        const nodeStatus = typeof node.status === 'string' ? node.status : 'blank';
         const nodeName =
           typeof node.name === 'string'
             ? node.name
