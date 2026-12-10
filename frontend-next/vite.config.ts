@@ -3,8 +3,19 @@ import { reactRouter } from '@react-router/dev/vite';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { createLocalApiStubPlugin } from './dev-stub/localApiStub.mjs';
 
 const apiPort = process.env.API_PORT || '3037';
+
+/* Dev-only: when server/ is not listening on API_PORT, the stub answers
+   /api/v2/* with canned auth/session/chat responses (mirrors the legacy
+   frontend/dev-stub). Set LOCAL_AUTH_BYPASS=0 to always proxy instead. */
+const LOCAL_AUTH_BYPASS = process.env.LOCAL_AUTH_BYPASS !== '0';
+const localApiStub = () =>
+  createLocalApiStubPlugin({
+    localAuthBypass: LOCAL_AUTH_BYPASS,
+    forceAuthBypass: process.env.FORCE_LOCAL_AUTH_BYPASS === '1',
+  });
 
 /* The production vhost and external bookmarks expect brand assets at the
    origin root (/favicon.png, /logo.png, /provider-marks/*), which is where
@@ -62,7 +73,7 @@ function pdfRuntimeAssets(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), reactRouter(), brandAssets(), pdfRuntimeAssets()],
+  plugins: [localApiStub(), tailwindcss(), reactRouter(), brandAssets(), pdfRuntimeAssets()],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     dedupe: ['react', 'react-dom'],

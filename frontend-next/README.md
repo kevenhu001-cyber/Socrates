@@ -15,6 +15,14 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
+When no API is listening on `API_PORT`, the dev server answers `/api/v2/*`
+itself from `dev-stub/localApiStub.mjs` (canned account, sessions and a
+streaming chat reply, in-memory only) so the shell is previewable without
+`server/`. Set `LOCAL_AUTH_BYPASS=0` to always proxy to a real backend, or
+`FORCE_LOCAL_AUTH_BYPASS=1` to stub even while one is running. The stub is
+dev-server-only (`configureServer`); previews and production builds are
+unaffected.
+
 The development application listens on port 5180. `npm run build` produces a static document
 and assets in `build/client`. The server must proxy `/api/v2` to the Socrates API and serve the
 generated document for client routes. `deploy.sh` currently defaults to this app through

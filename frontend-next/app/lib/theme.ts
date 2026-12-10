@@ -85,7 +85,7 @@ export const theme = createTheme({
       },
       styles: {
         content: { backgroundColor: 'var(--sc-dialog)', boxShadow: 'var(--sc-shadow-dialog)', border: '1px solid var(--sc-line)' },
-        header: { backgroundColor: 'var(--sc-dialog)', borderBottom: '1px solid var(--sc-line-soft)', marginBottom: '1rem' },
+        header: { backgroundColor: 'var(--sc-dialog)', marginBottom: '1rem' },
         title: { fontSize: '1.125rem', fontWeight: 'var(--sc-weight-bold)' },
         overlay: { background: 'var(--sc-mask)' },
       },

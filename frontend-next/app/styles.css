@@ -10,6 +10,8 @@ svg.lucide {
 html, body {
   margin: 0;
   min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
 
 body {
@@ -60,10 +62,12 @@ mark[data-find-mark][data-find-active='1'] {
   text-decoration-thickness: 2px;
 }
 
+/* Inset double ring: it hugs the control's own box, so no ancestor's
+   overflow can clip it and focus never changes the control's size. */
 :focus-visible {
   outline: 2px solid transparent;
-  outline-offset: 2px;
-  box-shadow: inset 0 0 0 2px var(--sc-canvas), 0 0 0 2px var(--sc-focus);
+  outline-offset: 0;
+  box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
 @media (forced-colors: active) {

@@ -1,0 +1,765 @@
+/**
+ * Local-only API stub for `react-router dev` (the frontend-next mirror of
+ * frontend/dev-stub/localApiStub.mjs in the legacy tree).
+ *
+ * When the real server on API_PORT is not listening, answer the SPA's API
+ * calls with canned auth/session/chat responses so the shell, composer and
+ * settings remain exercisable without a backend. Sessions and turns live in
+ * an in-memory store for the dev-server process only. This module is
+ * imported only by vite.config.ts; it never ships to production.
+ *
+ * Opt out with LOCAL_AUTH_BYPASS=0; force it on even with a backend running
+ * with FORCE_LOCAL_AUTH_BYPASS=1.
+ */
+
+function send(res, status, body) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(body));
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', () => resolve(Buffer.concat(chunks)));
+  });
+}
+
+async function readJson(req) {
+  const raw = (await readBody(req)).toString('utf8');
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* Probe the real backend once per dev-server boot; the promise is cached
+   so every /api/* request pays zero extra latency after the first call. */
+function probeBackend() {
+  const port = process.env.API_PORT || 3037;
+  return fetch(`http://127.0.0.1:${port}/api/v2/config`, { signal: AbortSignal.timeout(800) })
+    .then((r) => r.ok)
+    .catch(() => false);
+}
+
+const LOCAL_USER = {
+  id: 'local-dev',
+  email: 'local@dev.local',
+  displayName: 'Local Dev',
+  tier: 'pro',
+  plan: 'pro',
+  isGuest: false,
+  verifiedAt: '2026-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  customInstructions: null,
+  preferences: {},
+  defaultModel: 'beagle-built-in',
+  timeZone: null,
+};
+
+const STUB_CONNECTORS = [
+  {
+    id: 'github',
+    name: 'GitHub',
+    description: 'Read repositories and issues from the connected account.',
+    authType: 'oauth',
+    chatActions: [{ name: 'github.get_current_user', description: 'Get the connected GitHub account.' }],
+    connection: { status: 'connected', displayName: 'Preview account' },
+  },
+  {
+    id: 'gmail',
+    name: 'Gmail',
+    description: 'Search and read mail from the connected account.',
+    authType: 'oauth',
+    chatActions: [{ name: 'gmail.search_threads', description: 'Search the connected Gmail account.' }],
+    connection: { status: 'connected', displayName: 'Preview account' },
+  },
+  {
+    id: 'googlecalendar',
+    name: 'Google Calendar',
+    description: 'List calendar events by date.',
+    authType: 'oauth',
+    chatActions: [{ name: 'google_calendar.list_events', description: 'List calendar events by date.' }],
+    connection: null,
+  },
+  {
+    id: 'todoist',
+    name: 'Todoist',
+    description: 'List tasks using a filter.',
+    authType: 'oauth',
+    chatActions: [{ name: 'todoist.list_tasks', description: 'List tasks using a filter.' }],
+    connection: null,
+  },
+  {
+    id: 'notion',
+    name: 'Notion',
+    description: 'Search pages and databases.',
+    authType: 'oauth',
+    available: false,
+    chatActions: [],
+    connection: null,
+  },
+];
+
+const STUB_PNG_1PX = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/* Canned sessions so the chat surface is previewable without sending. */
+function seedSessions() {
+  const now = new Date().toISOString();
+  const richAnswer = [
+    'A **derivative** measures how quickly a function changes. For $f(x)=x^2$, the slope at any point is $f′(x)=2x$.',
+    '',
+    '## Example',
+    '',
+    'At $x=3$, the slope is **6**.',
+    '',
+    '> Think of the derivative as the slope of a tangent line.',
+    '',
+    '```python',
+    'def slope(x):',
+    '    return 2 * x',
+    '```',
+    '',
+    '| x | slope |',
+    '|---|---|',
+    '| 2 | 4 |',
+    '| 3 | 6 |',
+  ].join('\n');
+  return new Map([
+    ['local-stub-derivative', {
+      id: 'local-stub-derivative',
+      title: 'Understanding derivatives',
+      kind: 'chat',
+      mode: 'chat',
+      createdAt: now,
+      updatedAt: now,
+      messages: [
+        { id: 'local-msg-u1', role: 'user', rawText: 'What is a derivative?', createdAt: now },
+        {
+          id: 'local-msg-a1',
+          role: 'assistant',
+          rawText: richAnswer,
+          summary: 'Applied the power rule.',
+          createdAt: now,
+        },
+      ],
+    }],
+    ['local-stub-limits', {
+      id: 'local-stub-limits',
+      title: 'Higher-order thinking about limits',
+      kind: 'chat',
+      mode: 'tutor',
+      createdAt: now,
+      updatedAt: now,
+      messages: [
+        { id: 'local-msg-u2', role: 'user', rawText: 'Why do limits matter?', createdAt: now },
+        {
+          id: 'local-msg-a2',
+          role: 'assistant',
+          rawText: 'A limit names where a function is heading even when it never arrives — that gap is exactly where calculus starts.',
+          createdAt: now,
+        },
+      ],
+    }],
+  ]);
+}
+
+function lastUserText(body) {
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i]?.role !== 'user') continue;
+    const content = messages[i].content;
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+      const text = content.map((part) => (typeof part?.text === 'string' ? part.text : '')).join(' ');
+      if (text.trim()) return text.trim();
+    }
+  }
+  return '';
+}
+
+/* Echo which wire markers reached the request so composer tools (web
+   search, tutor mode, attachments) visibly change the canned reply. */
+function stubReplyFor(body) {
+  const markers = [];
+  if (body.webSearch) markers.push('web search on');
+  if (body.mode === 'tutor') markers.push('tutor mode');
+  if (body.directive) markers.push(`directive "${String(body.directive).slice(0, 40)}"`);
+  const raw = JSON.stringify(body);
+  if (/\bimage_url\b|data:image\//.test(raw)) markers.push('attachment content');
+  const question = lastUserText(body).replace(/\s+/g, ' ').slice(0, 120);
+  const head = question
+    ? `Local stub reply to “${question}” — no server/ on :3037, so frontend-next/dev-stub answered.`
+    : 'Local stub reply — no server/ on :3037, so frontend-next/dev-stub answered.';
+  return markers.length
+    ? `${head} This request reached the model wire with ${markers.join(' + ')} active; the real model takes over the same wire once server/ is running.`
+    : `${head} Enable web search or tutor mode from the composer and this reply will name it.`;
+}
+
+export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypass = false } = {}) {
+  const sessions = seedSessions();
+  const turns = new Map();
+  const files = [];
+
+  const sessionRow = (s) => ({
+    id: s.id,
+    title: s.title ?? null,
+    topic: s.title ?? null,
+    kind: s.kind ?? 'chat',
+    mode: s.mode ?? 'chat',
+    pinned: Boolean(s.pinned),
+    projectId: s.projectId ?? null,
+    tags: s.tags ?? [],
+    createdAt: s.createdAt,
+    updatedAt: s.updatedAt,
+  });
+  const sessionDetail = (s) => ({
+    id: s.id,
+    title: s.title,
+    topic: s.title,
+    kind: s.kind ?? 'chat',
+    mode: s.mode ?? 'chat',
+    projectId: s.projectId ?? null,
+    messages: s.messages,
+    messagesPage: { cursor: null, total: s.messages.length },
+  });
+  const ensureSession = (id) => {
+    let s = sessions.get(id);
+    if (!s) {
+      const now = new Date().toISOString();
+      s = { id, title: null, kind: 'chat', mode: 'chat', createdAt: now, updatedAt: now, messages: [] };
+      sessions.set(id, s);
+    }
+    return s;
+  };
+
+  /* Emit a canned SSE answer in the frontend-next transport's wire format:
+     turn_bound, plain {delta} frames, turn_summary, then [DONE]. Chunks are
+     recorded as durable events so the chat-turns recovery endpoints agree. */
+  async function sendChatStreamStub(req, res) {
+    const body = await readJson(req);
+    const reply = stubReplyFor(body);
+    const turnId = typeof body.turnId === 'string' && body.turnId
+      ? body.turnId
+      : `local-turn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : null;
+    const words = reply.split(/(?<= )/);
+    const chunks = [];
+    for (let i = 0; i < words.length; i += 4) chunks.push(words.slice(i, i + 4).join(''));
+
+    const turn = {
+      id: turnId,
+      status: 'running',
+      fullText: '',
+      events: chunks.map((delta, i) => ({ sequence: i + 1, event: 'content', data: { delta } })),
+    };
+    turns.set(turnId, turn);
+
+    const session = sessionId ? ensureSession(sessionId) : null;
+    const question = lastUserText(body);
+    if (session && question) {
+      session.messages.push({
+        id: `local-msg-${Date.now()}`,
+        role: 'user',
+        rawText: question,
+        createdAt: new Date().toISOString(),
+      });
+      if (!session.title) session.title = question.replace(/\s+/g, ' ').slice(0, 100);
+    }
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    let closed = false;
+    res.on('close', () => { closed = true; });
+
+    res.write(`event: turn_bound\ndata: ${JSON.stringify({ turnId })}\n\n`);
+    for (const chunk of chunks) {
+      if (closed) break;
+      turn.fullText += chunk;
+      res.write(`data: ${JSON.stringify({ delta: chunk })}\n\n`);
+      await sleep(24);
+    }
+    if (closed) {
+      turn.status = 'interrupted';
+      res.end();
+      return;
+    }
+    turn.status = 'completed';
+    res.write(`event: turn_summary\ndata: ${JSON.stringify({ summary: 'Local stub reply — served by frontend-next/dev-stub.' })}\n\n`);
+    res.write('data: [DONE]\n\n');
+    res.end();
+
+    if (session) {
+      session.messages.push({
+        id: `local-msg-${Date.now()}-a`,
+        role: 'assistant',
+        rawText: reply,
+        summary: 'Local stub reply — served by frontend-next/dev-stub.',
+        createdAt: new Date().toISOString(),
+      });
+      session.updatedAt = new Date().toISOString();
+    }
+  }
+
+  function handleStubbedApi(req, res, pathOnly) {
+    const method = req.method || 'GET';
+    const seg = pathOnly.split('/').filter(Boolean); // ['api','v2',...]
+
+    if (pathOnly === '/api/v2/auth/csrf-token') {
+      res.setHeader('Set-Cookie', 'csrf=local-csrf; Path=/; SameSite=Lax');
+      return send(res, 200, { csrfToken: 'local-csrf', ok: true });
+    }
+    if (pathOnly === '/api/v2/auth/me' && method === 'GET') {
+      return send(res, 200, { user: LOCAL_USER });
+    }
+    if (pathOnly.startsWith('/api/v2/auth/')) {
+      if (pathOnly === '/api/v2/auth/logout') return send(res, 200, { ok: true });
+      const route = pathOnly.slice('/api/v2/auth/'.length);
+      if (route === 'reset-password' || route === 'forgot-password') {
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 200, { ok: true, user: LOCAL_USER });
+    }
+    if (pathOnly === '/api/v2/config' && method === 'GET') {
+      return send(res, 200, { hasBeagleKey: true });
+    }
+    if (pathOnly === '/api/v2/api-keys') {
+      if (method === 'GET') {
+        return send(res, 200, {
+          providers: [],
+          presets: [
+            { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com' },
+            { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1' },
+          ],
+          builtInCapabilities: { isReasoning: true, supportsInstant: true, supportsEffort: true },
+        });
+      }
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, {
+            id: `local-provider-${Date.now()}`,
+            label: body.label || 'Provider',
+            url: body.baseUrl || body.url || '',
+            model: body.model || '',
+            keyHint: 'local',
+            isActive: true,
+            isBuiltIn: false,
+            isMultimodal: Boolean(body.isMultimodal),
+            instantEncoding: body.instantEncoding ?? null,
+            hasKey: true,
+            createdAt: new Date().toISOString(),
+            providerId: body.providerId || 'custom',
+            capabilities: { isReasoning: true, supportsInstant: true, supportsEffort: true },
+          }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (/^\/api\/v2\/api-keys\/[^/]+$/.test(pathOnly)) {
+      if (method === 'DELETE') return send(res, 200, { ok: true });
+      return void readJson(req).then((body) => send(res, 200, { ok: true, id: seg[3], ...body }));
+    }
+
+    if (pathOnly === '/api/v2/chat/stream' && method === 'POST') {
+      return void sendChatStreamStub(req, res);
+    }
+    const turnMatch = pathOnly.match(/^\/api\/v2\/chat-turns\/([^/]+)(\/events|\/interrupt)?$/);
+    if (turnMatch) {
+      const turn = turns.get(decodeURIComponent(turnMatch[1]));
+      if (turnMatch[2] === '/interrupt') {
+        if (turn && turn.status === 'running') turn.status = 'interrupted';
+        return send(res, 200, { ok: true });
+      }
+      if (turnMatch[2] === '/events') {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        const after = Number(new URL(req.url || '', 'http://local').searchParams.get('after') || 0);
+        for (const frame of turn?.events ?? []) {
+          if (frame.sequence > after) {
+            res.write(`event: turn_event\ndata: ${JSON.stringify({ turnId: turn.id, ...frame })}\n\n`);
+          }
+        }
+        res.write('data: [DONE]\n\n');
+        return res.end();
+      }
+      return send(res, 200, {
+        turn: {
+          id: turn?.id ?? turnMatch[1],
+          status: turn?.status ?? 'completed',
+          fullText: turn?.fullText ?? '',
+          fullReasoning: '',
+          toolCalls: [],
+          usage: null,
+        },
+        events: turn?.events ?? [],
+      });
+    }
+
+    if (pathOnly === '/api/v2/sessions') {
+      if (method === 'GET') {
+        const archived = new URL(req.url || '', 'http://local').searchParams.get('archivedOnly') === 'true';
+        return send(res, 200, {
+          sessions: archived ? [] : [...sessions.values()].map(sessionRow),
+          nextCursor: null,
+        });
+      }
+      if (method === 'POST') {
+        return void readJson(req).then((body) => {
+          const now = new Date().toISOString();
+          const id = typeof body.id === 'string' && body.id ? body.id : `local-session-${Date.now()}`;
+          const existing = sessions.get(id);
+          sessions.set(id, {
+            id,
+            title: body.title || existing?.title || null,
+            kind: body.kind || existing?.kind || 'chat',
+            mode: body.mode || existing?.mode || 'chat',
+            projectId: body.projectId ?? existing?.projectId ?? null,
+            createdAt: existing?.createdAt || now,
+            updatedAt: now,
+            messages: Array.isArray(body.messages) && body.messages.length ? body.messages : existing?.messages || [],
+          });
+          send(res, 200, { id });
+        });
+      }
+      return send(res, 200, { ok: true });
+    }
+    const sessionMatch = pathOnly.match(/^\/api\/v2\/sessions\/([^/]+)(\/.*)?$/);
+    if (sessionMatch) {
+      const id = decodeURIComponent(sessionMatch[1]);
+      const rest = sessionMatch[2] || '';
+      const session = ensureSession(id);
+      if (rest === '/messages' && method === 'GET') {
+        return send(res, 200, { messages: [], cursor: null });
+      }
+      if (rest === '/share') {
+        return void readJson(req).then((body) =>
+          send(res, 200, { token: 'local-stub-share', visibility: body.visibility ?? null }));
+      }
+      if (rest === '/archive') return send(res, 200, { ok: true });
+      if (rest === '/tags') {
+        return void readJson(req).then((body) => {
+          if (Array.isArray(body.tags)) session.tags = body.tags;
+          send(res, 200, { ok: true, tags: session.tags ?? [] });
+        });
+      }
+      if (method === 'GET') return send(res, 200, sessionDetail(session));
+      if (method === 'DELETE') {
+        sessions.delete(id);
+        return send(res, 200, { ok: true });
+      }
+      return void readJson(req).then((body) => {
+        if (typeof body.title === 'string') session.title = body.title;
+        if (typeof body.pinned === 'boolean') session.pinned = body.pinned;
+        if ('projectId' in body) session.projectId = body.projectId;
+        session.updatedAt = new Date().toISOString();
+        send(res, 200, { ok: true, ...sessionRow(session) });
+      });
+    }
+    if (pathOnly.startsWith('/api/v2/shares/')) {
+      const seed = sessions.get('local-stub-derivative');
+      return send(res, 200, seed ? { ...sessionDetail(seed), kind: 'chat' } : { messages: [] });
+    }
+    if (pathOnly === '/api/v2/messages' || /^\/api\/v2\/messages\/[^/]+\/feedback$/.test(pathOnly)) {
+      return send(res, 200, { ok: true });
+    }
+
+    if (pathOnly === '/api/v2/files') {
+      if (method === 'GET') return send(res, 200, { files, nextCursor: null });
+      if (method === 'POST') {
+        return void readBody(req).then((buf) => {
+          const head = buf.toString('latin1', 0, Math.min(buf.length, 8192));
+          const name = /filename="([^"]+)"/.exec(head)?.[1] || 'upload';
+          const mimeType = /Content-Type:\s*([^\r\n;]+)/i.exec(head)?.[1]?.trim() || 'application/octet-stream';
+          const row = {
+            id: `local-file-${Date.now()}`,
+            name,
+            mimeType,
+            size: buf.length,
+            kind: mimeType.startsWith('image/') ? 'image' : 'file',
+            uploadedAt: new Date().toISOString(),
+          };
+          files.push(row);
+          send(res, 200, row);
+        });
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (/^\/api\/v2\/files\/[^/]+\/raw$/.test(pathOnly)) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(STUB_PNG_1PX);
+    }
+    if (/^\/api\/v2\/files\/[^/]+$/.test(pathOnly)) {
+      const id = seg[3];
+      if (method === 'DELETE') return send(res, 200, { ok: true });
+      return send(res, 200, {
+        ok: true,
+        id,
+        name: 'stub.txt',
+        mimeType: 'text/plain',
+        kind: 'file',
+        text: 'Local stub file content — the real extractor runs in server/.',
+        truncated: false,
+      });
+    }
+    if (pathOnly === '/api/v2/artifacts') {
+      return send(res, 200, { artifacts: [], nextCursor: null });
+    }
+
+    if (pathOnly === '/api/v2/projects') {
+      if (method === 'GET') return send(res, 200, { projects: [] });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, { id: `local-project-${Date.now()}`, name: body.name || 'Untitled project', ...body }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly.startsWith('/api/v2/projects/')) {
+      return void readJson(req).then((body) =>
+        send(res, 200, { ok: true, id: seg[3], ...body }));
+    }
+
+    if (pathOnly === '/api/v2/scheduled-tasks') {
+      if (method === 'GET') return send(res, 200, { tasks: [] });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, { id: `local-task-${Date.now()}`, status: 'idle', ...body }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly.startsWith('/api/v2/scheduled-tasks/')) {
+      if (method === 'DELETE') return send(res, 200, { ok: true });
+      return void readJson(req).then((body) =>
+        send(res, 200, { id: seg[3], status: 'idle', ...body }));
+    }
+
+    if (pathOnly === '/api/v2/project-connectors') {
+      return send(res, 200, {
+        configured: true,
+        connectors: STUB_CONNECTORS,
+        openConnector: { available: true, cloud: false },
+      });
+    }
+    if (pathOnly.startsWith('/api/v2/project-connectors/')) {
+      const action = seg[4];
+      if (action === 'connect') {
+        return void readBody(req).then(() =>
+          send(res, 200, { status: 'connected', displayName: 'Preview account' }));
+      }
+      if (action === 'disconnect') {
+        return void readBody(req).then(() => send(res, 200, { status: 'disconnected' }));
+      }
+      return send(res, 200, {
+        connection: action === 'status' ? { status: 'connected' } : null,
+        ...STUB_CONNECTORS.find((c) => c.id === seg[3]),
+      });
+    }
+
+    if (pathOnly === '/api/v2/prompts') {
+      if (method === 'GET') return send(res, 200, { templates: [] });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, { id: `local-template-${Date.now()}`, ...body }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly.startsWith('/api/v2/prompts/')) {
+      return send(res, 200, { ok: true });
+    }
+
+    if (pathOnly === '/api/v2/research-jobs') {
+      if (method === 'GET') return send(res, 200, { jobs: [] });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, {
+            job: {
+              id: `local-job-${Date.now()}`,
+              query: body.query || body.question || '',
+              status: 'completed',
+              plan: [],
+              searched: 0,
+              sourceCount: 0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    const jobMatch = pathOnly.match(/^\/api\/v2\/research-jobs\/([^/]+)(\/result)?$/);
+    if (jobMatch) {
+      if (jobMatch[2] === '/result') {
+        return send(res, 200, { message: 'Local stub research result — the real job runner lives in server/.' });
+      }
+      return send(res, 200, {
+        job: {
+          id: decodeURIComponent(jobMatch[1]),
+          query: '',
+          status: 'completed',
+          plan: [],
+          searched: 0,
+          sourceCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      });
+    }
+    if (pathOnly.startsWith('/api/v2/research-jobs/')) {
+      return send(res, 200, {
+        job: { id: seg[3], query: '', status: 'completed', plan: [], searched: 0, sourceCount: 0 },
+      });
+    }
+
+    if (pathOnly === '/api/v2/fetch-batch' && method === 'POST') {
+      return void readJson(req).then((body) => {
+        const urls = (Array.isArray(body.urls) ? body.urls : []).slice(0, 10);
+        send(res, 200, {
+          results: urls.map((url) => ({
+            url,
+            ok: true,
+            title: url,
+            content: 'Canned fetch-batch body from the frontend-next local stub. The real extractor runs in server/.',
+          })),
+        });
+      });
+    }
+    if (pathOnly === '/api/v2/search') {
+      return send(res, 200, { hits: [] });
+    }
+    if (pathOnly === '/api/v2/notifications/public-key') {
+      return send(res, 200, { publicKey: null });
+    }
+    if (pathOnly.startsWith('/api/v2/notifications/')) {
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly === '/api/v2/account/usage') {
+      return send(res, 200, {
+        user: LOCAL_USER,
+        plan: { name: 'Pro', price: 0, rank: 2, maxSessions: 0, maxKeys: 0 },
+        usage: { sessionCount: sessions.size, providerCount: 0, graphNodes: 0, beagleUsed: 0, beagleLimit: 0 },
+      });
+    }
+    if (pathOnly === '/api/v2/account/agent-keys') {
+      if (method === 'GET') return send(res, 200, { keys: [] });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, {
+            ok: true,
+            id: `local-agent-key-${Date.now()}`,
+            keyId: 'local-key',
+            label: body.label || 'Local key',
+            scopes: body.scopes || [],
+            createdAt: new Date().toISOString(),
+            lastUsedAt: null,
+            expiresAt: body.expiresAt ?? null,
+            revokedAt: null,
+            credential: 'local-stub-credential',
+          }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly.startsWith('/api/v2/account/agent-keys/')) {
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly === '/api/v2/account/export') {
+      return send(res, 200, { exportedAt: new Date().toISOString(), stub: true });
+    }
+    if (pathOnly === '/api/v2/users/me/preferences') {
+      return void readJson(req).then((body) =>
+        send(res, 200, { preferences: body.preferences ?? body }));
+    }
+    if (pathOnly === '/api/v2/users/me') {
+      return void readJson(req).then((body) => send(res, 200, { ...LOCAL_USER, ...body }));
+    }
+    if (pathOnly === '/api/v2/memory') {
+      if (method === 'GET') return send(res, 200, { memories: [], nextCursor: null });
+      if (method === 'POST') {
+        return void readJson(req).then((body) =>
+          send(res, 200, { id: `local-memory-${Date.now()}`, enabled: true, ...body }));
+      }
+      return send(res, 200, { ok: true });
+    }
+    if (pathOnly.startsWith('/api/v2/memory/')) {
+      return void readBody(req).then(() => send(res, 200, { ok: true }));
+    }
+
+    /* Catch-all: keep hydration reads quiet when the real API is absent,
+       mirroring the legacy stub. One superset body satisfies the list
+       readers across directory surfaces; mutations acknowledge. */
+    if (method === 'GET' || method === 'HEAD') {
+      return send(res, 200, {
+        ok: true,
+        stub: true,
+        items: [],
+        list: [],
+        sessions: [],
+        files: [],
+        artifacts: [],
+        tasks: [],
+        projects: [],
+        templates: [],
+        jobs: [],
+        hits: [],
+        results: [],
+        messages: [],
+        memories: [],
+        keys: [],
+        connectors: [],
+        mistakes: [],
+        concepts: [],
+        nodes: [],
+        edges: [],
+        cursor: null,
+        nextCursor: null,
+        count: 0,
+      });
+    }
+    return void readBody(req).then(() => send(res, 200, { ok: true, stub: true }));
+  }
+
+  return {
+    name: 'local-api-stub',
+    enforce: 'pre',
+    configureServer(server) {
+      let cachedUp = false;
+      let lastProbeAt = 0;
+      let pendingProbe = null;
+      const isBackendUp = () => {
+        if (cachedUp) return Promise.resolve(true);
+        const now = Date.now();
+        if (pendingProbe) return pendingProbe;
+        if (now - lastProbeAt < 3000) return Promise.resolve(false);
+        pendingProbe = probeBackend().then((up) => {
+          lastProbeAt = Date.now();
+          cachedUp = up;
+          pendingProbe = null;
+          return up;
+        });
+        return pendingProbe;
+      };
+
+      server.middlewares.use((req, res, next) => {
+        const rawUrl = req.url || '';
+        const [pathOnly] = rawUrl.split('?');
+        if (!pathOnly.startsWith('/api/')) return next();
+        if (!localAuthBypass) return next();
+        if (forceAuthBypass) return handleStubbedApi(req, res, pathOnly);
+        return void isBackendUp().then((up) => {
+          if (up) return next();
+          handleStubbedApi(req, res, pathOnly);
+        });
+      });
+    },
+  };
+}

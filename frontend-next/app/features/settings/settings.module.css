@@ -105,6 +105,13 @@
   padding-block: .75rem;
 }
 .preference { flex-wrap: wrap; min-height: 3rem; padding-block: .5rem; }
+/* Grouped inset: one soft card per section, rows ruled inside it. */
+.preferenceGroup {
+  padding: 2px 16px;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-group, var(--sc-soft));
+}
+.preferenceGroup .preference { min-height: 3.5rem; }
 .preferenceGroup .preference ~ .preference, .record + .record { border-block-start: 1px solid var(--sc-line-soft); }
 .preferenceCopy { flex: 1 1 8rem; min-inline-size: 0; font-size: .9375rem; line-height: 1.45; }
 .preferenceControl { min-inline-size: 0; max-inline-size: 100%; }
@@ -112,7 +119,7 @@
 .record code { overflow-wrap: anywhere; }
 .status { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; color: var(--sc-dimmed); font-size: .8125rem; line-height: 1.5; }
 .status[data-error] { color: var(--color-text-danger, var(--mantine-color-error)); }
-.preferenceGroup > .status { padding-block-end: .75rem; }
+.preferenceGroup > .status { padding-block: .25rem .75rem; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .readingPreview { margin: 0; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--sc-line-soft); border-radius: var(--sc-radius-panel); }
 .readingPreview figcaption { color: var(--sc-dimmed); font-size: .75rem; font-weight: var(--sc-weight-medium); }

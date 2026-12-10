@@ -50,12 +50,19 @@
   --sc-canvas: var(--gray-0);
   --sc-sidebar: var(--color-surface-secondary);
   --sc-soft: var(--color-surface-tertiary);
+  --sc-group: var(--sc-soft);
   --sc-panel: var(--color-surface);
   --sc-float: var(--color-surface-elevated);
   --sc-dialog: var(--color-surface-elevated);
   --sc-composer-bg: var(--color-surface);
-  --sc-composer-action: var(--color-background-info-solid);
-  --sc-on-composer-action: var(--color-text-info-solid);
+  /* The one action accent (send disc, switch, edit submit) — the measured
+     filled-action blue both modes carried in the legacy palette. */
+  --sc-action: #3a83f7;
+  --sc-action-hover: color-mix(in srgb, #3a83f7 88%, white);
+  --sc-action-text: #ffffff;
+  --switch-track-color-checked: var(--sc-action);
+  --sc-composer-action: var(--sc-action);
+  --sc-on-composer-action: var(--sc-action-text);
   --sc-composer-line: var(--color-border);
   --sc-composer-focus: var(--color-border-strong);
   --sc-code: var(--color-surface-secondary);
@@ -68,14 +75,13 @@
   --sc-line-strong: var(--color-border-strong);
   --sc-active: var(--color-background-primary-ghost-active);
   --sc-hover: var(--color-background-primary-ghost-hover);
-  --sc-focus: var(--gray-500);
+  /* Neutral inset-ring ink (legacy --ring in both modes), not a blue cue. */
+  --sc-focus: #7d7d7d;
   --sc-link: var(--color-text-info);
   --sc-brand-fill: var(--color-background-primary-solid);
   --sc-on-action: var(--color-text-primary-solid);
   --sc-brand-text: var(--color-text);
-  --sc-accent: var(--color-background-info-solid);
-  --sc-avatar: var(--color-background-info-solid);
-  --sc-avatar-text: var(--color-text-info-solid);
+  --sc-accent: var(--sc-action);
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
   --sc-mask: rgb(0 0 0 / 44%);
@@ -83,15 +89,33 @@
 
 :root[data-mantine-color-scheme='light'] {
   --sc-bubble: var(--color-surface-tertiary);
+  --sc-code: #f3f3f3;
+  --sc-avatar: #0f7f6b;
+  --sc-avatar-text: #ffffff;
+  /* Layered paper shadows measured on the legacy surfaces: a tight contact
+     edge plus a wide ambient bloom, instead of the SDK's single tight step. */
+  --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
+  --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
+  --sc-shadow-composer: 0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
   --sc-bubble: var(--color-surface-elevated);
+  --sc-code: #0a0a0a;
+  --sc-group: #212121;
+  --sc-avatar: #1fc7a8;
+  --sc-avatar-text: #000000;
+  --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+  --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
+  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   --sc-weight-medium: 450;
   --sc-weight-bold: 600;
 }
 
 :root[data-theme-style='philosophy'] {
+  --sc-action: var(--sc-brand-fill);
+  --sc-action-hover: var(--sc-brand-hover);
+  --sc-action-text: var(--sc-on-action);
   --sc-font-display: 'Noto Sans SC', Newsreader, 'PingFang SC', 'Microsoft YaHei', serif;
   --sc-composer-line: var(--sc-line);
   --sc-composer-focus: var(--sc-line-strong);
@@ -134,6 +158,7 @@
   --sc-dialog: var(--sc-float);
   --sc-composer-bg: var(--sc-float);
   --sc-bubble: #252320;
+  --sc-group: #201e1b;
   --sc-code: var(--sc-canvas);
   --sc-text: #f2ede4;
   --sc-dimmed: #a8a092;
@@ -148,7 +173,8 @@
 
 :root[data-mantine-color-scheme] {
   --sc-rail: var(--sc-sidebar);
-  --sc-sidebar-line: var(--sc-line-soft);
+  /* The rail separates by tone; its edge is a whisper of the hairline. */
+  --sc-sidebar-line: color-mix(in srgb, var(--sc-line) 30%, transparent);
   --sc-sidebar-fill: var(--sc-active);
   --sc-sidebar-hover: var(--sc-hover);
   --sc-sidebar-muted: var(--sc-dimmed);

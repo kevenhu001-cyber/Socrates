@@ -191,6 +191,19 @@
   height: 20px;
   flex: none;
   stroke-width: 1.7;
+  /* Glyphs rest one ink step below their labels; they take the primary
+     ink on hover, focus, or when their row is the current page. */
+  color: var(--sc-dimmed);
+  transition: color var(--sc-motion-fast, 140ms) var(--sc-ease-out);
+}
+.navLink:hover > svg,
+.newChat:hover > svg,
+.navLink:focus-visible > svg,
+.newChat:focus-visible > svg,
+.navLink[aria-current='page'] > svg,
+.navLink[data-active] > svg,
+.navLink[aria-expanded='true'] > svg {
+  color: var(--sc-text);
 }
 
 .navLink > span,
