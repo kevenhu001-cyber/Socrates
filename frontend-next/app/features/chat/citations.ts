@@ -46,10 +46,20 @@ export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], R
     const links = new Map(ranges.filter((range) => range.start >= start && range.end <= end
       && text.slice(range.start, range.end) === range.quote)
       .flatMap((range) => range.links.map((link) => [link.url, link] as const)));
+    if (!links.size) return;
+    node.children.push({ type: 'break' });
     for (const source of links.values()) {
-      node.children.push({ type: 'text', value: ' ' }, {
-        type: 'link', url: source.url, title: source.title,
-        children: [{ type: 'text', value: source.host }],
+      const url = new URL(source.url);
+      const title = source.title.replace(/\s+/g, ' ').trim();
+      const hasTitle = title && title.toLowerCase() !== url.hostname && title.toLowerCase() !== source.host
+        && !/^https?:\/\//i.test(title);
+      // Search often supplies only a hostname. Use its path in that case
+      // so two untitled articles on the same site are still distinguishable.
+      const label = hasTitle ? `${title} · ${source.host}`
+        : `${source.host}${url.pathname === '/' ? '' : url.pathname}`;
+      node.children.push({
+        type: 'link', url: source.url,
+        children: [{ type: 'text', value: label }],
         data: { hProperties: { className: [className], target: '_blank', rel: ['noopener', 'noreferrer'] } },
       });
     }
