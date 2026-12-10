@@ -431,10 +431,10 @@
 .mobileModelRow small { display: block; color: var(--sc-dimmed); font-size: .8125rem; }
 :is(.mobileSettingsHeading, .mobileModelRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
 .settingsBack { transform: rotate(180deg); }
-/* Half of the 18px thumb travels past the track ends at min/max; the inline
+/* Half of the 24px thumb travels past the track ends at min/max; the inline
    padding absorbs that travel inside the component instead of letting the
    thumb cross the popover edge. */
-.effortSlider { margin-inline: .5rem; padding-block: .5rem; padding-inline: 9px; }
+.effortSlider { margin-inline: .5rem; padding-block: .625rem; padding-inline: 12px; }
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-thumb) {
   border-color: var(--sc-line);

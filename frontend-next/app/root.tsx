@@ -58,7 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [fontScale, contentWidth]);
 
   return (
-    <html data-theme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'} {...mantineHtmlProps}>
+    <html {...mantineHtmlProps} data-theme="dark" data-mantine-color-scheme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />

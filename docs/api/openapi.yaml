@@ -3276,6 +3276,16 @@ paths:
         wrapper. The stream shares the authenticated chat rate-limit bucket.
         Clients may send an optional IANA `clientTimeZone` to resolve local
         times when a user requests a scheduled task in chat.
+        `ephemeral: true` requests an incognito live stream: the server does
+        not create a chat turn, mirror turn events, checkpoint content, or write
+        session message rows for the stream. The answer exists only while the
+        socket lives and cannot be resumed after a disconnect. Ephemeral
+        requests are rejected when combined with a session, project, RAG or
+        turn binding. Saved memory and tutor knowledge-map context are neither
+        recalled nor updated, and durable memory, knowledge-map, site,
+        scheduled-task or code-execution write tools are unavailable for the
+        turn. The field is optional and additive; omitting it preserves the
+        durable-turn contract.
         Instant uses the same provider-specific no-thinking controls as `/api/chat`.
         A successful priority-service fallback emits `preference_fallback`
         before content frames.

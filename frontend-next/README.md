@@ -108,8 +108,8 @@ hairlines separate regions instead of nested cards or tinted washes, titles and 
 the secondary text rung, and chart axes, legends and gridlines sit one step quieter than the data.
 Only a bounded exercise (a quiz or flashcard), a code sheet, or a selected state carries a fill.
 Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. Controls use the fast motion token; layout and panels use the standard token. Honor reduced motion and retain
-keyboard focus and native disclosure behavior. Use the existing Noto Sans SC subset for Chinese
-with system fallback for characters beyond the subset.
+keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the existing Noto Sans SC subset
+as the self-hosted fallback for platforms or glyphs they do not cover.
 
 ## Feature comparison with `frontend/`
 
@@ -151,7 +151,10 @@ storage, or deployment.
 ## Migration gate gaps
 
 `deploy.sh` defaults to `frontend-next/`, and `.github/workflows/ci.yml` carries a dedicated
-`frontend-next` lane (install, typecheck, lint, unit tests, build, Playwright) in the merge gate.
+`frontend-next` lane (install, typecheck, lint, unit tests, build, bundle-size gate, Playwright) in the merge gate.
+The bundle gate (`npm run lint:bundle`, `scripts/check-frontend-next-bundle-size.mjs`) measures the gzip entry a
+first-time visitor downloads plus the raw build inventory against explicit ceilings in
+`scripts/frontend-next-bundle-size.baseline.json`; raise a ceiling only in the commit that intentionally grows it.
 The workspace Playwright spec covers the desktop composer dock during a held stream, the
 outgoing search and connected-app context, keyboard navigation and draft recovery, 320/390px
 mobile layouts, and light/dark and reduced-motion states. Narrow and short Chromium viewports
@@ -163,6 +166,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run lint:bundle
 npm run test:e2e
 ```
 

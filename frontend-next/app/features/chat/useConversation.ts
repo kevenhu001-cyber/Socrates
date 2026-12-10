@@ -130,7 +130,7 @@ export function useConversation({
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
   const uploadedFiles = useRef(new Map<string, StoredAttachment>());
-  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id), [session?.id]);
+  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito), [incognito, session?.id]);
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
     setMessages((previous) => previous.map((message) =>
@@ -305,8 +305,9 @@ export function useConversation({
     try {
       if (opening) {
         if (incognito) {
-          /* No session row: the stream below goes out unbound, so nothing
-             about this conversation is ever persisted server-side. */
+          /* No session or durable-turn row: the live transcript is not written
+             to chat/session persistence. Attachments are disabled for the same
+             reason; explicit external tool side effects can still exist. */
           id = newId;
         } else {
           // The server's session fork is durable and uses the same contract as
@@ -346,6 +347,7 @@ export function useConversation({
       controller = createChatStream({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
         webSearch: true,
+        ...(incognito ? { ephemeral: true } : {}),
         response_speed: speed,
         sessionId: incognito ? undefined : currentId,
         ragSessionId: incognito ? undefined : currentId,

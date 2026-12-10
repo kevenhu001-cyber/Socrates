@@ -20,15 +20,16 @@ function history(start: number, size: number) {
   });
 }
 
-async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId = newId) {
+async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId: string | null = newId) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
   let nextPage = 0;
   let userText = '';
   let sent = false;
-  let lastRequest: { webSearch?: boolean; messages: { role: string; content: string }[] } | undefined;
+  let lastRequest: { webSearch?: boolean; sessionId?: string; ephemeral?: boolean; clientTurn?: unknown; turnId?: unknown; messages: { role: string; content: string }[] } | undefined;
   let visibility: string | null = null;
+  let sessionCreates = 0;
   let runningResearch = false;
   const researchJob = {
     id: 'job-fixture', query: 'How should I learn calculus?', status: 'running',
@@ -48,6 +49,7 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
         return route.fulfill({ json: { providers: [] } });
       case '/api/v2/sessions':
         if (request.method() === 'POST') {
+          sessionCreates += 1;
           expect(request.headers()['x-csrf-token']).toBe('fixture-token');
           return route.fulfill({ json: { id: newId }, status: 201 });
         }
@@ -91,7 +93,7 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
         ] } });
       case '/api/v2/chat/stream': {
         const body = request.postDataJSON();
-        expect(body.sessionId).toBe(streamSessionId);
+        expect(body.sessionId).toBe(streamSessionId ?? undefined);
         expect(body.providerId).toBe('beagle-built-in');
         expect(body.reasoning_effort).toBe('medium');
         expect(body.messages.at(-1).role).toBe('user');
@@ -103,7 +105,7 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
           status: 200,
           contentType: 'text/event-stream',
           body: [
-            `event: turn_bound\ndata: ${JSON.stringify({ turnId })}`,
+            ...(streamSessionId === null ? [] : [`event: turn_bound\ndata: ${JSON.stringify({ turnId })}`]),
             `data: ${JSON.stringify({ delta: 'The slope is **2**. ' })}`,
             'event: turn_summary\ndata: {"summary":"Applied the power rule."}',
             `data: ${JSON.stringify({ delta: 'The derivative is $2x$.' })}`,
@@ -125,7 +127,7 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
         return route.fulfill({ status: 404, json: { message: 'Unknown fixture endpoint' } });
     }
   });
-  return { errors, wasSent: () => sent, request: () => lastRequest, shareVisibility: () => visibility };
+  return { errors, wasSent: () => sent, request: () => lastRequest, shareVisibility: () => visibility, sessionCreates: () => sessionCreates };
 }
 
 async function chooseMediumEffort(page: Page) {
@@ -161,7 +163,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'More tools' }).click();
   await page.getByRole('menuitem', { name: 'Connected apps' }).click();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   await picker.getByRole('checkbox', { name: 'Google Drive' }).check();
@@ -198,6 +199,30 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(find).toBeFocused();
   await find.press('Escape');
   await expect(followUp).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('incognito streams ephemeral requests without creating a session or durable turn binding', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors, wasSent, request, sessionCreates } = await fixture(page, undefined, null);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await expect(page.getByRole('button', { name: 'Incognito chat' })).toHaveAttribute('aria-pressed', 'true');
+  await chooseMediumEffort(page);
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('A private question');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('socrates-next-draft:fixture-user:new'))).toBeNull();
+  await composer.press('Enter');
+  await expect.poll(wasSent).toBe(true);
+  expect(sessionCreates()).toBe(0);
+  expect(request()?.ephemeral).toBe(true);
+  expect(request()?.sessionId).toBeUndefined();
+  expect(request()?.clientTurn).toBeUndefined();
+  expect(request()?.turnId).toBeUndefined();
+  await expect(page.getByText('The slope is')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Good response' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Poor response' })).toHaveCount(0);
+  await expect(page).toHaveURL('/');
   expect(errors).toEqual([]);
 });
 
@@ -381,7 +406,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     const gap = composer!.y - (bounds.y + bounds.height);
     return gap >= 2 && gap <= 6;
   }).toBe(true);
-  await expect(menu.getByRole('menuitem', { name: 'More tools' })).toBeInViewport({ ratio: 1 });
+  const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
+  await expect(templateItem).toBeAttached();
+  await templateItem.scrollIntoViewIfNeeded();
+  await expect(templateItem).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('mobile-tools.png'), animations: 'disabled' });
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -402,8 +430,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeInViewport();
   const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
   expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
+  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
@@ -450,7 +478,9 @@ test('the phone plugin directory searches, filters and opens connection details'
     return route.fulfill({ json: { status: 'connected' } });
   });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL('/plugins');
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
   const connect = page.getByRole('button', { name: 'Connect Google Drive' });
@@ -633,8 +663,8 @@ test('shared appearance and chat controls follow the reference across desktop an
     return Boolean(bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 416);
   }).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
+  await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/settings');

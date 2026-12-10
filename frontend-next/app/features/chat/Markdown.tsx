@@ -21,7 +21,9 @@ const MermaidDiagram = lazy(() => import('./Mermaid'));
 const VizCard = lazy(() => import('./VizCard'));
 
 const remarkPlugins = [remarkGfm, remarkMath];
-const rehypePlugins = [rehypeKatex];
+const rehypePlugins: ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins'] = [
+  [rehypeKatex, { strict: 'ignore' }],
+];
 
 /** Fences that render as their own card own their chrome: a code header strip
  *  above the card would repeat the same language label twice. */

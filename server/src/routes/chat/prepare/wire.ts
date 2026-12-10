@@ -60,6 +60,7 @@ export const ChatPayloadSchema = z
     response_speed: z.enum(['standard', 'fast']).optional().default('standard'),
     clientTimeZone: z.string().max(80).optional(),
     webSearch: z.boolean().optional(),
+    ephemeral: z.boolean().optional(),
     /* Backward-compatible input for older clients. Agent routing is now always
      decided from the user's intent by the model; this field is accepted but
      ignored so stale clients cannot force a worker run. */

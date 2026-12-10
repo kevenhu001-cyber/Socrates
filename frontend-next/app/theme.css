@@ -1,8 +1,8 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
 /* The latin and CJK faces relay through unicode-range: Inter covers latin
-   (with accents, cyrillic and greek), while OpenAI Sans SC is the primary
-   CJK face and deliberately contains no Latin at all. Noto Sans SC stays
-   as the fallback for rare glyphs outside the SC coverage. */
+   (with accents, cyrillic and greek). Platform CJK fonts stay ahead of the
+   self-hosted Noto Sans SC fallback so macOS, Windows and Android do not
+   download a webfont for text they can already render well. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -22,14 +22,6 @@
 }
 
 @font-face {
-  font-family: 'OpenAI Sans SC';
-  src: url('../../assets/font/OpenAISansSC-Variable-Full-VF.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 300 700;
-  unicode-range: U+3000-30FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FA1F;
-}
-
-@font-face {
   font-family: 'Noto Sans SC';
   src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
   font-display: swap;
@@ -45,8 +37,8 @@
 }
 
 :root {
-  --sc-font-ui: 'Inter', 'OpenAI Sans SC', 'Noto Sans SC', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-  --sc-font-mono: 'JetBrains Mono', 'OpenAI Sans SC', 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sc-font-ui: 'Inter', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', Helvetica, Arial, sans-serif;
+  --sc-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   --sc-weight-medium: 500;
   --sc-weight-bold: 700;
@@ -146,7 +138,7 @@
   --sc-action: var(--sc-brand-fill);
   --sc-action-hover: var(--sc-brand-hover);
   --sc-action-text: var(--sc-on-action);
-  --sc-font-display: 'Noto Sans SC', Newsreader, 'PingFang SC', 'Microsoft YaHei', serif;
+  --sc-font-display: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
   --sc-composer-line: var(--sc-line);
   --sc-composer-focus: var(--sc-line-strong);
   --sc-composer-action: var(--sc-brand-fill);

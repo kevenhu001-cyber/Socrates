@@ -24,6 +24,7 @@ import { stripCitationMarkers } from './citations';
 import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
 import { FindInConversation } from './FindInConversation';
 import { SessionIdContext } from './sessionContext';
+import { useIncognito } from './incognito';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
@@ -465,6 +466,7 @@ function MessageActions({ text, variant, switchVariant }: {
   const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
   const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
   const speech = useReadAloud(text);
+  const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id);
   const { copy, status } = useCopyFeedback();
   const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
@@ -487,10 +489,10 @@ function MessageActions({ text, variant, switchVariant }: {
     {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
     {!touch && (assistant ? <>
-      <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>
-      <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>
+      {!incognito && <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>}
+      {!incognito && <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>}
       {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
     </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
     {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
@@ -505,8 +507,8 @@ function MessageActions({ text, variant, switchVariant }: {
         {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
         {assistant ? <>
-          <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
-          <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
+          {!incognito && <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>}
+          {!incognito && <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>}
           {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
         {assistant && variant && <>

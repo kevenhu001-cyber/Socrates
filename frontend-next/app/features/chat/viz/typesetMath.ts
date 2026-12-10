@@ -45,7 +45,7 @@ export function labelMathHtml(value: string): string | null {
     if (match.index > last) parts.push(escapeHtml(source.slice(last, match.index)));
     const tex = match[1] ?? match[2] ?? match[3] ?? '';
     try {
-      parts.push(katex.renderToString(tex.trim(), { throwOnError: false }));
+      parts.push(katex.renderToString(tex.trim(), { throwOnError: false, strict: 'ignore' }));
       rendered += 1;
     } catch {
       parts.push(escapeHtml(match[0]));

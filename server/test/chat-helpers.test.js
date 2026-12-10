@@ -1161,6 +1161,22 @@ describe('ChatPayloadSchema', () => {
     );
   });
 
+  test('accepts the explicit ephemeral flag and rejects a non-boolean', () => {
+    assert.equal(
+      ChatPayloadSchema.parse({
+        messages: [{ role: 'user', content: 'hi' }],
+        ephemeral: true,
+      }).ephemeral,
+      true,
+    );
+    assert.throws(() =>
+      ChatPayloadSchema.parse({
+        messages: [{ role: 'user', content: 'hi' }],
+        ephemeral: 'yes',
+      }),
+    );
+  });
+
   test('rejects an empty messages array', () => {
     assert.throws(() => ChatPayloadSchema.parse({ messages: [] }));
   });

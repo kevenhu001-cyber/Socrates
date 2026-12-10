@@ -12,7 +12,8 @@
     "typecheck": "react-router typegen && tsc --noEmit",
     "lint": "eslint app e2e *.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test --workers=1"
+    "test:e2e": "playwright test --workers=1",
+    "lint:bundle": "node ../scripts/check-frontend-next-bundle-size.mjs"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.38",
