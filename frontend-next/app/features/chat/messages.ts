@@ -1,7 +1,12 @@
 import type { ExamData } from '@socrates/contracts';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import { api } from '../../lib/api';
 import type { ChatRequestMessage } from './transport';
+import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
 export interface StoredAttachment {
   id: string;
@@ -32,7 +37,7 @@ export interface TurnActivityView {
   text?: string;
 }
 
-export interface TurnRuntimeView {
+export interface TurnRuntimeView extends TurnEvidenceView {
   turnId?: string;
   lifecycle?: string;
   durationMs?: number;
@@ -75,6 +80,7 @@ export interface StoredMessage {
   turnRuntime?: TurnRuntimeView | null;
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
+  failure?: string;
 }
 
 export interface HistoryCursor {
@@ -171,6 +177,31 @@ export function toolId(value: unknown) {
   return String(tool.id ?? tool.toolCallId ?? tool.callId ?? tool.tool_use_id ?? tool.executionId ?? tool.name ?? '');
 }
 
+export function isSearchTool(name: unknown) {
+  return name === 'web_search' || name === 'arxiv_search';
+}
+
+const markdownBlocks = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+
+/** A tool belongs after the Markdown block the model was writing. Splitting
+ * at the raw character offset can break a code fence, list, table or equation. */
+function toolPlacement(text: string, calls: unknown[]) {
+  const offsets = calls.map((item) => {
+    const { textOffset } = record(item);
+    return typeof textOffset === 'number' && Number.isInteger(textOffset)
+      && textOffset > 0 && textOffset <= text.length ? textOffset : 0;
+  });
+  if (!offsets.some(Boolean)) return offsets;
+
+  const blocks = markdownBlocks.parse(text).children;
+  // Separate Markdown parts can't share link or footnote definitions.
+  if (blocks.some((block) => block.type === 'definition' || block.type === 'footnoteDefinition')) {
+    return offsets.map(() => 0);
+  }
+  const boundaries = blocks.map((block) => block.position?.start.offset ?? 0);
+  return offsets.map((offset) => offset ? boundaries.find((start) => start >= offset) ?? text.length : 0);
+}
+
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
   const text = textOf(message);
@@ -182,23 +213,57 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (message.summary) {
     content.push({ type: 'reasoning', text: message.summary });
   }
-  for (const [index, item] of (message.toolCalls ?? []).entries()) {
+  const verified = verifiedCitationRanges(message.turnRuntime);
+  const citationParts: CitationPart[] = [];
+  const appendText = (start: number, end: number) => {
+    const part = text.slice(start, end);
+    if (!part.trim()) return;
+    content.push({ type: 'text', text: part });
+    if (verified.length) {
+      const ranges = verified.filter((claim) => claim.start >= start && claim.end <= end)
+        .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
+      if (ranges.length) citationParts.push({ text: part, ranges });
+    }
+  };
+  // This tool annotates the prose itself. Do not print its arguments or
+  // duplicate its output as an execution row.
+  const calls = (message.toolCalls ?? []).filter((item) => {
+    const tool = record(item);
+    return (tool.name ?? tool.tool ?? tool.toolName) !== 'cite_sources';
+  });
+  const placements = toolPlacement(text, calls);
+  const order = placements.map((offset, index) => ({ offset, index }))
+    .sort((a, b) => a.offset - b.offset);
+  let cursor = 0;
+  for (const { offset, index } of order) {
+    appendText(cursor, offset);
+    cursor = offset;
+    const item = calls[index];
     const tool = record(item);
     let input = tool.input ?? tool.args;
     if (typeof input === 'string') {
       try { input = JSON.parse(input); } catch { input = { input }; }
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
+    const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
+    let result = tool.output ?? tool.result;
+    // Both the server's SSE and saved sessions put public page data in
+    // results, alongside the long provider-facing output string.
+    if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {
+      if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
+      else if (isError) result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
+      else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
+    }
     content.push({
       type: 'tool-call',
       toolCallId: toolId(item) || `${id}-tool-${index}`,
       toolName: typeof name === 'string' ? name : 'Tool',
       argsText: JSON.stringify(input ?? {}),
-      result: tool.output ?? tool.result,
-      isError: tool.isError === true,
+      result,
+      isError,
     });
   }
-  if (text) content.push({ type: 'text', text });
+  if (cursor < text.length) appendText(cursor, text.length);
   const status = message.state === 'working'
     ? { type: 'running' as const }
     : message.state === 'failed'
@@ -210,7 +275,11 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
      "Thought for Ns" label without widening the message wire shape. */
   const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
   const custom: Record<string, unknown> = {};
+  const unambiguous = citationParts.filter(({ text: part }) =>
+    content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1);
+  if (unambiguous.length) custom.citationParts = unambiguous;
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
+  if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (typeof message.html === 'string' && message.html) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Select, Stack, Text, Textarea } from '@mantine/core';
-import { MessageSquare, SlidersHorizontal } from 'lucide-react';
+import { Stack, Text } from '@mantine/core';
+import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
+import styles from './settings.module.css';
 import { useLanguage, type Localized } from '../../lib/language';
 import { MemorySettingsSection } from './MemorySettingsSection';
-import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
+import { MutationStatus, PreferenceRow, PreferenceSelect, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, useUpdateProfileMutation } from './settings.queries';
 import {
   buildCustomInstructions,
@@ -77,12 +78,17 @@ export function PersonalizationSettingsSection() {
   const initializedFor = useRef<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  draftRef.current = draft;
 
   useEffect(() => {
     if (!account.data || initializedFor.current === account.data.user.id) return;
+    if (saveTimer.current !== null) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
     initializedFor.current = account.data.user.id;
-    setDraft(parseCustomInstructions(account.data.user.customInstructions));
+    const initial = parseCustomInstructions(account.data.user.customInstructions);
+    draftRef.current = initial;
+    setDraft(initial);
   }, [account.data]);
 
   useEffect(
@@ -93,10 +99,9 @@ export function PersonalizationSettingsSection() {
   );
 
   const saveInstructions = () => {
-    if (saveTimer.current !== null) {
-      clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
+    if (saveTimer.current === null) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
     if (!initializedFor.current) return;
     updateProfile.mutate({
       customInstructions: buildCustomInstructions(draftRef.current),
@@ -108,13 +113,7 @@ export function PersonalizationSettingsSection() {
     draftRef.current = next;
     setDraft(next);
     if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      saveTimer.current = null;
-      if (!initializedFor.current) return;
-      updateProfile.mutate({
-        customInstructions: buildCustomInstructions(draftRef.current),
-      });
-    }, 800);
+    saveTimer.current = setTimeout(saveInstructions, 800);
   };
 
   const changeTone = (value: string | null) => {
@@ -143,18 +142,12 @@ export function PersonalizationSettingsSection() {
         })}
       >
         <Stack gap="md">
-          <Select
-            label={t({ en: 'Response tone', zh: '回答语气' })}
-            description={t(selectedTone.description)}
-            leftSection={<SlidersHorizontal size={16} />}
-            value={tone}
-            data={TONE_OPTIONS.map((option) => ({
-              value: option.value,
-              label: t(option.label),
-            }))}
-            allowDeselect={false}
-            onChange={changeTone}
-          />
+          <PreferenceRow title={t({ en: 'Response tone', zh: '回答语气' })} htmlFor="settings-tone"
+            description={t(selectedTone.description)}>
+            <PreferenceSelect id="settings-tone" label={t({ en: 'Response tone', zh: '回答语气' })}
+              value={tone} options={TONE_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+              onChange={changeTone} />
+          </PreferenceRow>
           {deviceNotice ? (
             <Text size="xs" c="orange">
               {deviceNotice}
@@ -178,36 +171,26 @@ export function PersonalizationSettingsSection() {
         >
           {account.data ? (
             <Stack gap="md">
-              <Textarea
-                label={t({ en: 'How to respond', zh: '希望怎样回答' })}
-                placeholder={t({
-                  en: 'Example: Give the answer first, then explain with an example.',
-                  zh: '例如：先给结论，再用一个例子解释。',
-                })}
-                leftSection={<MessageSquare size={16} />}
-                minRows={4}
-                maxRows={8}
-                value={draft.response}
-                onChange={(event) => changeDraft('response', event.currentTarget.value)}
-                onBlur={saveInstructions}
-              />
-              <Textarea
-                label={t({ en: 'What to know about you', zh: '希望助手了解什么' })}
-                placeholder={t({
-                  en: 'Example: I am new to circuits and comfortable with basic calculus.',
-                  zh: '例如：我刚开始学电路，熟悉基础微积分。',
-                })}
-                minRows={4}
-                maxRows={8}
-                value={draft.about}
-                onChange={(event) => changeDraft('about', event.currentTarget.value)}
-                onBlur={saveInstructions}
-              />
+              <div className={styles.field}>
+                <label htmlFor="settings-response-instructions">{t({ en: 'How to respond', zh: '希望怎样回答' })}</label>
+                <Textarea id="settings-response-instructions" variant="outline" rows={3} autoResize maxRows={8}
+                  placeholder={t({ en: 'Example: Give the answer first, then explain with an example.', zh: '例如：先给结论，再用一个例子解释。' })}
+                  value={draft.response} onChange={(event) => changeDraft('response', event.currentTarget.value)}
+                  onBlur={saveInstructions} />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="settings-about-instructions">{t({ en: 'What to know about you', zh: '希望助手了解什么' })}</label>
+                <Textarea id="settings-about-instructions" variant="outline" rows={3} autoResize maxRows={8}
+                  placeholder={t({ en: 'Example: I am new to circuits and comfortable with basic calculus.', zh: '例如：我刚开始学电路，熟悉基础微积分。' })}
+                  value={draft.about} onChange={(event) => changeDraft('about', event.currentTarget.value)}
+                  onBlur={saveInstructions} />
+              </div>
               <MutationStatus
                 isPending={updateProfile.isPending}
                 isError={updateProfile.isError}
                 isSuccess={updateProfile.isSuccess}
                 error={updateProfile.error}
+                onRetry={() => updateProfile.mutate({ customInstructions: buildCustomInstructions(draftRef.current) })}
                 savedLabel={t({ en: 'Instructions saved.', zh: '指令已保存。' })}
               />
             </Stack>

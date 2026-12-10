@@ -1,6 +1,7 @@
 import { Avatar, Button, Group, Menu, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { CircleHelp, Cpu } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
+import { ProviderMark } from '../../ui/ProviderMark';
 import { Link } from 'react-router';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -8,12 +9,6 @@ import { ChevronDownIcon, CheckIcon } from '../../ui/icons';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
-
-const marks = import.meta.glob<string>('../../../../frontend/public/provider-marks/*.svg', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
 
 export interface Model {
   id: string;
@@ -85,12 +80,6 @@ export function useModels() {
   };
 }
 
-function ModelMark({ model }: { model: Model }) {
-  const mark =
-    model.providerId && marks[`../../../../frontend/public/provider-marks/${model.providerId}.svg`];
-  return mark ? <img src={mark} width={17} height={17} alt="" /> : <Cpu size={17} />;
-}
-
 export function ModelSelector({ compact = false, className }: { compact?: boolean; className?: string }) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
@@ -103,7 +92,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
           color={compact ? 'gray' : undefined}
           size={compact ? 'compact-sm' : 'sm'}
           className={className}
-          leftSection={!compact && model && <ModelMark model={model} />}
+          leftSection={!compact && model && <ProviderMark providerId={model.providerId} size={17} />}
           rightSection={<ChevronDownIcon size={compact ? 12 : 13} aria-hidden />}
           loading={pending && !model}
           aria-label={compact ? t({ en: 'Model selection', zh: '模型选择' }) : undefined}
@@ -115,7 +104,7 @@ export function ModelSelector({ compact = false, className }: { compact?: boolea
         {models.map((item) => (
           <Menu.Item
             key={item.id}
-            leftSection={<ModelMark model={item} />}
+            leftSection={<ProviderMark providerId={item.providerId} size={17} />}
             onClick={() => select(item.id)}
             aria-current={item.id === model?.id ? 'true' : undefined}
             rightSection={item.id === model?.id && <CheckIcon size={14} aria-hidden />}

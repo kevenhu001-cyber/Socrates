@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Alert,
   Badge,
-  Button,
   Center,
   Code,
   Group,
@@ -14,16 +13,18 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { CalendarDays, CircleAlert, MailCheck, ShieldCheck, UserRound } from 'lucide-react';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { CalendarDays, CircleAlert, MailCheck, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
-import { QueryBoundary, SettingsSection } from './SettingsShared';
+import { PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
   useAccountUsageQuery,
   useUpdateProfileMutation,
 } from './settings.queries';
 import { formatDate, formatNumber, percent, readErrorMessage } from './settings.utils';
+import styles from './settings.module.css';
 import type { AccountUser } from './settings.types';
 
 function DisplayNameForm({ user }: { user: AccountUser }) {
@@ -62,7 +63,6 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
           <TextInput
             label={t({ en: 'Display name', zh: '显示名称' })}
             placeholder={t({ en: 'Your name', zh: '你的名字' })}
-            leftSection={<UserRound size={16} />}
             value={draft}
             maxLength={50}
             style={{ flex: 1, minWidth: 0 }}
@@ -70,7 +70,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
           />
           <Button
             type="submit"
-            variant="light"
+            color="primary"
             disabled={!canSave}
             loading={updateProfile.isPending}
           >
@@ -219,7 +219,7 @@ export function AccountSettingsSection() {
             <Text size="xs" c="dimmed">
               {readErrorMessage(account.error, '')}
             </Text>
-            <Button size="xs" variant="light" onClick={() => void account.refetch()}>
+            <Button size="sm" color="secondary" variant="outline" onClick={() => void account.refetch()}>
               {t({ en: 'Check again', zh: '重新检查' })}
             </Button>
           </Stack>
@@ -247,7 +247,7 @@ export function AccountSettingsSection() {
       >
         <Stack gap="md">
           <div>
-            <Title order={4} size="h5">
+            <Title order={3} size="h5">
               {displayName}
             </Title>
             {user.email && user.email !== displayName ? (
@@ -320,7 +320,7 @@ export function AccountSettingsSection() {
           zh: '密码修改和账户删除适用于已登录账户。',
         })}
       >
-        <Stack gap="sm">
+        <div className={styles.preferenceGroup}>
           {isGuest ? (
             <Text size="sm" c="dimmed">
               {t({
@@ -329,66 +329,37 @@ export function AccountSettingsSection() {
               })}
             </Text>
           ) : (
-            <Group justify="space-between">
-              <div>
-                <Text size="sm" fw={600}>
-                  {t({ en: 'Password', zh: '密码' })}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {t({
-                    en: 'Changing it signs out every other device.',
-                    zh: '修改后其他设备会被退出登录。',
-                  })}
-                </Text>
-              </div>
-              <Button variant="outline" onClick={() => setPasswordOpen(true)}>
+            <PreferenceRow
+              title={t({ en: 'Password', zh: '密码' })}
+              description={t({ en: 'Changing it signs out every other device.', zh: '修改后其他设备会被退出登录。' })}
+            >
+              <Button color="secondary" variant="outline" onClick={() => setPasswordOpen(true)}>
                 {t({ en: 'Change password', zh: '更改密码' })}
               </Button>
-            </Group>
+            </PreferenceRow>
           )}
-
-          {passwordNotice ? (
-            <Alert color="teal" variant="light" icon={<ShieldCheck size={18} />}>
-              {t({ en: 'Password changed.', zh: '密码已更改。' })}
-            </Alert>
-          ) : null}
-
-          <Group justify="space-between">
-            <div>
-              <Text size="sm" fw={600}>
-                {t({ en: 'Sign out', zh: '退出登录' })}
-              </Text>
-              <Text size="xs" c="dimmed">
-                {t({
-                  en: 'Other devices stay signed in.',
-                  zh: '其他设备仍保持登录。',
-                })}
-              </Text>
-            </div>
-            <Button variant="outline" onClick={() => setSignOutOpen(true)}>
+          {passwordNotice && <p className={styles.status} role="status">
+            {t({ en: 'Password changed.', zh: '密码已更改。' })}
+          </p>}
+          <PreferenceRow
+            title={t({ en: 'This device', zh: '当前设备' })}
+            description={t({ en: 'Other devices stay signed in.', zh: '退出后，其他设备仍保持登录。' })}
+          >
+            <Button color="secondary" variant="outline" onClick={() => setSignOutOpen(true)}>
               {t({ en: 'Sign out', zh: '退出登录' })}
             </Button>
-          </Group>
-
-          {!isGuest ? (
-            <Group justify="space-between">
-              <div>
-                <Text size="sm" fw={600}>
-                  {t({ en: 'Delete account', zh: '删除账户' })}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {t({
-                    en: 'Permanently removes your account and its data.',
-                    zh: '永久删除账户及其全部数据。',
-                  })}
-                </Text>
-              </div>
-              <Button color="red" variant="outline" onClick={() => setDeleteOpen(true)}>
-                {t({ en: 'Delete account', zh: '删除账户' })}
+          </PreferenceRow>
+          {!isGuest && (
+            <PreferenceRow
+              title={t({ en: 'Delete account', zh: '删除账户' })}
+              description={t({ en: 'Permanently removes this account and its data.', zh: '永久删除此账户及其全部数据。' })}
+            >
+              <Button color="danger" variant="outline" aria-label={t({ en: 'Delete account', zh: '删除账户' })} onClick={() => setDeleteOpen(true)}>
+                {t({ en: 'Delete', zh: '删除' })}
               </Button>
-            </Group>
-          ) : null}
-        </Stack>
+            </PreferenceRow>
+          )}
+        </div>
       </SettingsSection>
 
       <ChangePasswordModal

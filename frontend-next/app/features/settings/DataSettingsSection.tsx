@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Alert, Button, Group, PasswordInput, Stack, Text } from '@mantine/core';
-import { BookOpen, CircleAlert, Download, HardDriveDownload, Puzzle } from 'lucide-react';
+import { Group, PasswordInput, Stack, Text } from '@mantine/core';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { BookOpen, Download, Plugin } from '@openai/apps-sdk-ui/components/Icon';
 import { Link } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
@@ -80,12 +82,10 @@ export function DataSettingsSection() {
         >
           {account.data ? (
             isGuest ? (
-              <Alert color="gray" variant="light" icon={<CircleAlert size={18} />}>
-                {t({
-                  en: 'Guest accounts cannot export data because there is no password to re-authenticate with. Sign in to use this feature.',
-                  zh: '访客账户没有可用于重新验证的密码，因此无法导出数据。登录后可使用此功能。',
-                })}
-              </Alert>
+              <Alert color="primary" variant="soft" description={t({
+                en: 'Sign in to export your data. Guest sessions have no password to confirm the export.',
+                zh: '登录后可导出数据。访客账户没有用于确认导出的密码。',
+              })} />
             ) : (
               <form
                 onSubmit={(event) => {
@@ -100,7 +100,6 @@ export function DataSettingsSection() {
                       en: 'Required to confirm it is you. The password is not stored or included in the export.',
                       zh: '用于确认是你本人。密码不会被保存，也不会包含在导出内容中。',
                     })}
-                    leftSection={<HardDriveDownload size={16} />}
                     value={password}
                     autoComplete="current-password"
                     required
@@ -109,21 +108,19 @@ export function DataSettingsSection() {
                   <Group justify="flex-end">
                     <Button
                       type="submit"
-                      leftSection={<Download size={16} />}
+                      color="primary"
                       loading={pending}
                       disabled={!password}
                     >
-                      {t({ en: 'Download export', zh: '下载导出文件' })}
+                      <Download aria-hidden="true" />{t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
                   </Group>
                   {error ? (
-                    <Alert color="red" variant="light" icon={<CircleAlert size={18} />}>
-                      {error}
-                    </Alert>
+                    <Alert color="danger" variant="soft" description={error} />
                   ) : exported ? (
-                    <Alert color="teal" variant="light">
+                    <Text role="status" size="sm" c="dimmed">
                       {t({ en: 'Export downloaded.', zh: '导出文件已下载。' })}
-                    </Alert>
+                    </Text>
                   ) : null}
                 </Stack>
               </form>
@@ -137,18 +134,13 @@ export function DataSettingsSection() {
       </SettingsSection>
 
       <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
-        <Group>
-          <Button
-            component={Link}
-            to="/library"
-            variant="light"
-            leftSection={<BookOpen size={16} />}
-          >
-            {t({ en: 'Open Library', zh: '打开资料库' })}
-          </Button>
-          <Button component={Link} to="/plugins" variant="light" leftSection={<Puzzle size={16} />}>
-            {t({ en: 'Manage connections', zh: '管理连接' })}
-          </Button>
+        <Group gap="xs">
+          <ButtonLink as={Link} to="/library" color="secondary" variant="outline">
+            <BookOpen aria-hidden="true" />{t({ en: 'Open Library', zh: '打开资料库' })}
+          </ButtonLink>
+          <ButtonLink as={Link} to="/plugins" color="secondary" variant="outline">
+            <Plugin aria-hidden="true" />{t({ en: 'Manage connections', zh: '管理连接' })}
+          </ButtonLink>
         </Group>
       </SettingsSection>
     </Stack>

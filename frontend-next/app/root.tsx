@@ -1,4 +1,5 @@
 import '@mantine/core/styles.css';
+import './sdk-ui.css';
 import './theme.css';
 import './styles.css';
 
@@ -11,6 +12,8 @@ import {
   Text,
   mantineHtmlProps,
 } from '@mantine/core';
+import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvider';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
@@ -19,6 +22,15 @@ import { ApiError } from './lib/api';
 import { applyDisplayPrefs, appearanceBootstrap, colorSchemeStorageKey, useDisplayPrefs } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
 import { theme } from './lib/theme';
+
+// Mantine stays the single color-scheme owner. The SDK reads the same
+// resolved value on the document, including for overlays portaled to body.
+const sdkThemeBootstrap = `(() => {
+  const root = document.documentElement;
+  const sync = () => { root.dataset.theme = root.getAttribute('data-mantine-color-scheme') === 'light' ? 'light' : 'dark'; };
+  sync();
+  new MutationObserver(sync).observe(root, { attributeFilter: ['data-mantine-color-scheme'] });
+})();`;
 
 export function Layout({ children }: { children: ReactNode }) {
   const language = usePreferences((state) => state.language);
@@ -46,7 +58,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [fontScale, contentWidth]);
 
   return (
-    <html lang={language === 'zh' ? 'zh-CN' : 'en'} {...mantineHtmlProps}>
+    <html data-theme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'} {...mantineHtmlProps}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
@@ -54,13 +66,16 @@ export function Layout({ children }: { children: ReactNode }) {
         <link rel="icon" type="image/png" href={favicon} />
         <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
         <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
+        <script dangerouslySetInnerHTML={{ __html: sdkThemeBootstrap }} />
         <Meta />
         <Links />
       </head>
       <body>
         <MantineProvider theme={theme} defaultColorScheme="dark">
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-          <CookieConsent />
+          <AppsSDKUIProvider linkComponent="a">
+            <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+            <CookieConsent />
+          </AppsSDKUIProvider>
         </MantineProvider>
         <ScrollRestoration />
         <Scripts />
@@ -99,12 +114,12 @@ function CookieConsent() {
         })}
       </Text>
       <div className="cookieConsentActions">
-        <button type="button" onClick={() => choose('essential')}>
+        <SdkButton color="secondary" variant="outline" size="lg" onClick={() => choose('essential')}>
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
-        </button>
-        <button type="button" onClick={() => choose('all')}>
+        </SdkButton>
+        <SdkButton color="primary" size="lg" onClick={() => choose('all')}>
           {t({ en: 'Accept all', zh: '全部接受' })}
-        </button>
+        </SdkButton>
       </div>
       <a href="https://topodrive.top/privacy" target="_blank" rel="noopener noreferrer">
         {t({ en: 'Privacy policy', zh: '隐私政策' })}

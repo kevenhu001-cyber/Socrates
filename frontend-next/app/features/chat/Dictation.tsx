@@ -1,6 +1,6 @@
-import { ActionIcon } from '@mantine/core';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Square } from 'lucide-react';
+import { Mic, Stop } from '@openai/apps-sdk-ui/components/Icon';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import styles from './chat.module.css';
@@ -64,7 +64,7 @@ export function DictationButton() {
 
   useEffect(() => () => recognitionRef.current?.abort(), []);
 
-  if (!Ctor || denied) return null;
+  if (!Ctor) return <span className={styles.dictationSlot} aria-hidden />;
 
   function stop() {
     recognitionRef.current?.stop();
@@ -110,13 +110,15 @@ export function DictationButton() {
     }
   }
 
-  const label = recording
-    ? t({ en: 'Stop dictation', zh: '停止听写' })
-    : t({ en: 'Dictate', zh: '语音输入' });
-  return <ActionIcon variant="subtle" color="gray" size={32} radius="xl"
+  const label = denied
+    ? t({ en: 'Dictation unavailable. Check microphone permissions.', zh: '语音输入不可用，请检查麦克风权限。' })
+    : recording
+      ? t({ en: 'Stop dictation', zh: '停止听写' })
+      : t({ en: 'Dictate', zh: '语音输入' });
+  return <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill disabled={denied} selected={recording}
     className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
     aria-pressed={recording} aria-label={label} title={label}
     onClick={(event) => (recording ? stop() : start(event))}>
-    {recording ? <Square size={14} /> : <Mic size={16} />}
-  </ActionIcon>;
+    {recording ? <Stop aria-hidden /> : <Mic aria-hidden />}
+  </Button>;
 }

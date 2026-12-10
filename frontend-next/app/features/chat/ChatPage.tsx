@@ -3,7 +3,9 @@ import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
-import { Camera, Ellipsis, Image, Telescope } from 'lucide-react';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Camera, DeepSearchTelescope, ImageSquarePictureLibrary, Stack as StackIcon } from '@openai/apps-sdk-ui/components/Icon';
+import { Ellipsis } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -349,6 +351,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     root.current?.querySelector('textarea')?.focus();
   };
 
+  const [hasSelection, setHasSelection] = useState(false);
   const wrapSelection = (marker: string) => {
     const textarea = root.current?.querySelector('textarea');
     if (!(textarea instanceof HTMLTextAreaElement)) return;
@@ -380,7 +383,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input asChild>
-          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel} />
+          <Textarea variant="unstyled" autosize minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
+            onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)} />
         </ComposerPrimitive.Input>
       </div>
       <div className={styles.composerOptions}>
@@ -393,12 +397,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
             {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
         )}
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
-          onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
-          onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></ActionIcon>
-        <ActionIcon variant="subtle" color="gray" size={28} radius="xl" className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
-          onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></ActionIcon>
+        {hasSelection && <>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
+            onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
+            onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
+            onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
+        </>}
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
         <DictationButton />
@@ -406,14 +412,14 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
-            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton}
-              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={13} /></ActionIcon>
+            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
+              data-generating aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={14} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
           <ComposerPrimitive.Send asChild>
-            <ActionIcon size={36} radius="xl" variant="filled" className={styles.sendButton} onClick={clearDraft}
-              aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} /></ActionIcon>
+            <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton} onClick={clearDraft}
+              aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Send>
         </AuiIf>
       </div>
@@ -608,24 +614,26 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
         },
       } : { shift: { padding: 16 } }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 400}
-      classNames={{ dropdown: styles.composerMenu }}>
-      <Menu.Target><ActionIcon ref={toolsTrigger} size="var(--sc-control)" radius="xl" color="gray" variant="subtle" className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
+      classNames={{ dropdown: styles.composerMenu }}
+      styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
+      <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
-      </ActionIcon></Menu.Target>
+      </SdkButton></Menu.Target>
       <Menu.Dropdown>
-        {mobile && <Menu.Item leftSection={<Image size={19} />} onClick={() => images.current?.click()}>
+        {mobile && <Menu.Item leftSection={<ImageSquarePictureLibrary width={20} height={20} aria-hidden />} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
           {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<FileTextIcon size={20} />}>
+        <Menu.Item onClick={show} leftSection={<StackIcon width={20} height={20} aria-hidden />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
-        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}>
+        <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}
+          classNames={{ itemIndicator: styles.menuChecked }}>
           <span className={styles.menuRow}>
             <GlobeIcon size={20} className={styles.menuAccentGlyph} />
             <span className={styles.menuRowTitle}>{t({ en: 'Web search', zh: '联网搜索' })}</span>
@@ -633,15 +641,20 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
           </span>
         </Menu.CheckboxItem>
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
-          {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
+            {mobile && <span className={styles.menuRowSub}>
+              {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
+            </span>}
+          </span>
         </Menu.Item>
-        <Menu.Item leftSection={<Telescope size={20} className={styles.menuAccentGlyph} />} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<DeepSearchTelescope width={20} height={20} className={styles.menuAccentGlyph} aria-hidden />} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<Camera size={19} />} onClick={() => camera.current?.click()}>
+        {mobile && <Menu.Item leftSection={<Camera width={20} height={20} aria-hidden />} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
         <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}

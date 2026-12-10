@@ -46,6 +46,10 @@
   background: var(--sc-soft);
   color: var(--mantine-color-text);
 }
+.empty[data-task-starter-heading] .emptyIcon {
+  background: transparent;
+  color: var(--sc-dimmed);
+}
 .emptyTitle { font-size: 1.125rem; font-weight: var(--sc-weight-bold); letter-spacing: -.018em; }
 .emptyHint { color: var(--sc-dimmed); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
 .empty > button { margin-block-start: .45rem; }
@@ -104,15 +108,15 @@
   text-align: start;
   color: inherit;
   background: transparent;
-  border: 1px dashed var(--sc-line-strong, var(--sc-line));
+  border: 1px dashed var(--sc-line);
   border-radius: 1rem;
   padding: 1.1rem 1.25rem;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 .starter + .starter { margin-block-start: 1rem; }
 .starterEmoji { font-size: 1.375rem; line-height: 1; }
 .starterText { min-width: 0; }
+.starter:focus-visible { border-color: var(--sc-line-strong); }
 @media (hover: hover) {
   .starter:hover { background: var(--sc-soft); }
   .row:has(.interactive:hover) { background: var(--sc-soft); }
@@ -129,9 +133,4 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .row, .starter { transition: background-color var(--sc-motion-fast) var(--sc-ease-out); }
-  .page, .previewBody { animation: directory-enter var(--sc-motion-standard) var(--sc-ease-out) both; }
-  @keyframes directory-enter {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: none; }
-  }
 }

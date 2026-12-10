@@ -8,6 +8,8 @@
  * unwinds.
  */
 import type { TurnRuntime } from '@socrates/contracts';
+import { normalizeTurnSource } from '@socrates/core/turnEvidence';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
   normalizeProviderUsage,
@@ -498,7 +500,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       const prepared = prepareToolBatch(boundedToolCalls, toolCtx, activeToolNames);
 
-      // Emit tool_use event for the client to render cards.
+      // Place every tool in the batch after the prose that preceded it.
+      const textOffset = fullText.length;
       for (const entry of prepared) activity.tool(entry.call.id, entry.toolName);
       emitter.event(
         'tool_use',
@@ -506,6 +509,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           id: entry.call.id,
           name: entry.toolName,
           input: entry.args,
+          textOffset,
         })),
       );
 
@@ -611,10 +615,19 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           (message) => 'tool_call_id' in message && message.tool_call_id === prepCall.call.id,
         );
         const execution = executionResults.get(prepCall.call.id);
+        const searchPages =
+          prepCall.toolName === TOOL_NAMES.webSearch && Array.isArray(execution?.results)
+            ? execution.results.slice(0, 80).flatMap((item) => {
+                const source = normalizeTurnSource({ id: 'page', url: item?.url, title: item?.title });
+                return source ? [{ url: source.url, title: source.title }] : [];
+              })
+            : [];
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
           input: prepCall.args,
+          textOffset,
+          ...(searchPages.length ? { results: searchPages } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,

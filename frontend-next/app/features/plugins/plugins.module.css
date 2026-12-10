@@ -16,15 +16,6 @@
   line-height: 1.25;
 }
 
-.search {
-  min-height: var(--sc-control-touch);
-  padding-inline-start: 2.5rem;
-  border-color: var(--sc-line-strong);
-  background: var(--sc-canvas);
-  font-size: 1rem;
-}
-
-.search:focus { border-color: var(--sc-focus); }
 .tabs { gap: .375rem; }
 
 .tab {
@@ -137,5 +128,6 @@
 @media (max-width: 47.999em) {
   .page { padding-block-start: 1rem; }
   .title { font-size: 1.125rem; }
-  .row { padding-block: .375rem; }
+  .row { padding-block: .375rem; border-color: transparent; }
+  .mark { background: transparent; }
 }

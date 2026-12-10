@@ -5,8 +5,13 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { ActionIcon, Anchor, Button, Drawer, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { ChevronLeft, ChevronRight, Ellipsis, LoaderCircle, ThumbsDown, ThumbsUp, Volume2, VolumeX } from 'lucide-react';
+import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useMediaQuery } from '@mantine/hooks';
+import {
+  ChevronLeft, DotsHorizontalMoreMenu, SoundOffSpeaker, SoundOnReadOutLoudSpeaker, ThumbDown, ThumbUp,
+} from '@openai/apps-sdk-ui/components/Icon';
+import { LoaderCircle } from 'lucide-react';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileTextIcon, GlobeIcon, PencilIcon, ReloadIcon,
@@ -16,13 +21,15 @@ import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
-import { copyText, useCopyFeedback } from '../../lib/clipboard';
+import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
-import type { StoredMessage, UiSurface } from './messages';
+import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
 import { FindInConversation } from './FindInConversation';
 import { SessionIdContext } from './sessionContext';
 import styles from './chat.module.css';
+
+const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
 
 const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
@@ -116,34 +123,63 @@ function visualizationOf(input: Record<string, JsonValue> | undefined) {
   };
 }
 
+type LinkedSource = SourceCardView & { url: string };
+
+function uniquePages(sources: SourceCardView[]): LinkedSource[] {
+  const seen = new Set<string>();
+  return sources.filter((source): source is LinkedSource => {
+    if (!source.url || seen.has(source.url)) return false;
+    seen.add(source.url);
+    return true;
+  });
+}
+
 function searchSources(result: unknown) {
   const items = Array.isArray(result) ? result
     : result && typeof result === 'object' && 'results' in result && Array.isArray(result.results)
       ? result.results : [];
-  return sourceCardsOf(items.filter((item): item is { title?: string; url: string } =>
-    item !== null && typeof item === 'object' && typeof item.url === 'string'
-    && (item.title === undefined || typeof item.title === 'string'))
-    .slice(0, 10).map(({ title, url }) => ({ title, url })))
-    .filter((source) => source.url);
+  return uniquePages(sourceCardsOf(items.flatMap((item) => {
+    if (!item || typeof item !== 'object' || typeof item.url !== 'string') return [];
+    let url: URL;
+    try { url = new URL(item.url); } catch { return []; }
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return [];
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    // A missing title must not make two different pages on one site look identical.
+    return [{ url: url.href, title: title || url.href.replace(/^https?:\/\/(?:www\.)?/i, '') }];
+  })));
 }
 
 function SiteMark({ source }: { source: SourceCardView }) {
   const [failed, setFailed] = useState(false);
   return <span className={styles.siteMark} aria-hidden>
     {failed || !source.favicon ? source.monogram :
-      <img src={source.favicon} loading="lazy" alt="" onError={() => setFailed(true)} />}
+      <img src={source.favicon} loading="lazy" decoding="async" alt="" onError={() => setFailed(true)} />}
   </span>;
 }
 
-/** One chip per site: several results from one domain are one site. */
-function uniqueHosts(sources: SourceCardView[]) {
+/** The closed summary counts sites; the expanded evidence lists pages. */
+function uniqueHosts(sources: LinkedSource[]) {
   const seen = new Set<string>();
   return sources.filter((source) => {
-    const key = source.host || source.url || source.key;
-    if (!key || seen.has(key)) return false;
+    const key = source.host || source.url;
+    if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+}
+
+function SourceList({ sources }: { sources: LinkedSource[] }) {
+  return <ul className={styles.sourceList}>
+    {sources.map((source) => <li key={source.url}>
+      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
+        <SiteMark source={source} />
+        <span className={styles.sourceCopy}>
+          <span className={styles.sourceTitle}>{source.title}</span>
+          <span className={styles.sourceHost}>{source.host}</span>
+        </span>
+      </a>
+    </li>)}
+  </ul>;
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -182,9 +218,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         ? { en: 'Updating knowledge network', zh: '正在更新知识网络' }
         : { en: 'Knowledge network updated', zh: '知识网络已更新' })
     : descriptiveName ? t(descriptiveName) : toolLabel(toolName);
-  const searching = toolName === 'web_search' || toolName === 'arxiv_search';
+  const searching = isSearchTool(toolName);
   const web = searching || toolName === 'web_fetch';
-  const sources = searching ? uniqueHosts(searchSources(result)) : [];
+  const sources = searching ? searchSources(result) : [];
+  const sites = uniqueHosts(sources);
   /* The shared target rules cover search/fetch/file tools; the rest fall back
      to the same one-line input preview the legacy card shows, so a code row
      says what it ran instead of only "Run code". A name with no preview rule
@@ -195,31 +232,29 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
-  const output = openedOnce && result !== undefined
+  const output = openedOnce && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
   /* A web row reports the sites it leaned on, not the verb again: while
      running the favicon stack fills in as results land, and the count is the
      headline either way. */
-  const count = sources.length;
-  const searchLabel = running
-    ? count
-      ? t({ en: `Searching ${count} site${count === 1 ? '' : 's'}`, zh: `正在搜索 ${count} 个网站` })
-      : t({ en: 'Searching the web', zh: '正在搜索网页' })
-    : count
-      ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
-      : t({ en: 'Search finished', zh: '搜索完成' });
-  const marks = searching ? (running ? sources.slice(0, 2) : sources.slice(0, 1)) : [];
+  const count = sites.length;
+  const searchLabel = isError ? t({ en: 'Search failed', zh: '搜索失败' })
+    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
+    : running ? t({ en: 'Searching the web', zh: '正在搜索网页' })
+    : count ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+    : t({ en: 'Search finished', zh: '搜索完成' });
+  const marks = sites.slice(0, 3);
   /* A code row shows the code that ran, not the JSON envelope around it:
      the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
      Other tools keep their arguments as plain mono text. A search row's
-     chips are its detail; the raw result JSON adds nothing a reader can use,
+     links are its detail; the raw result JSON adds nothing a reader can use,
      so it stays out of the expanded sheet. A committed surface is its own
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || !sources.length);
-  const showOutput = Boolean(output) && !searching && !surface && !visualization && !knowledgeMapUpdate;
+  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
+  const showOutput = Boolean(output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
@@ -240,7 +275,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         {searching ? searchLabel : title}
         {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
       </span>
-      {caption && <span className={styles.toolStatus} role="status">{caption}</span>}
+      {caption && !searching && <span className={styles.toolStatus} role="status">{caption}</span>}
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
     {openedOnce && <div className={styles.toolBody} inert={!open}>
@@ -261,23 +296,14 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
             ? t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' })
             : t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' })}
       </Text>}
-      {sources.length > 0 && <ul className={styles.toolChips}>
-        {sources.map((source) => <li key={source.key}>{
-          source.url
-            ? <a className={styles.toolChip} href={source.url} target="_blank" rel="noopener noreferrer">
-              <SiteMark source={source} />
-              <span>{source.host || source.title}</span>
-            </a>
-            : <span className={styles.toolChip}>
-              <SiteMark source={source} />
-              <span>{source.host || source.title}</span>
-            </span>
-        }</li>)}
-      </ul>}
+      {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
+      {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {showOutput && <pre className={styles.toolJson}>{output}</pre>}
       {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
-        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' }) : t({ en: 'No further details.', zh: '没有更多详情。' })}
+        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
+          : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
+            : t({ en: 'No further details.', zh: '没有更多详情。' })}
       </Text>}
     </div>}
   </details>;
@@ -298,9 +324,9 @@ export function FileChip({ removable = false }: { removable?: boolean }) {
   const href = uri?.startsWith('/api/v2/files/') ? uri : image || undefined;
   const remove = removable && (
     <AttachmentPrimitive.Remove asChild>
-      <ActionIcon variant="subtle" size="sm" aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
+      <Button {...turnAction} aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
         <XmarkIcon size={13} />
-      </ActionIcon>
+      </Button>
     </AttachmentPrimitive.Remove>
   );
   if (image && !brokenImage) return <Group gap={8} align="center" className={styles.chipImage}
@@ -329,53 +355,49 @@ const messageAttachments = { Attachment: FileChip };
 
 type MessageRating = 'up' | 'down' | 'none';
 
-/** Persists a vote through the shared feedback endpoint. The row keeps the
- * accepted value locally; a late response can never undo a newer vote because
- * the id is compared before applying. */
-/* One utterance at a time: starting a read stops any other, and the message
- * row that owns the current utterance shows the stop control. */
-let activeUtterance: SpeechSynthesisUtterance | null = null;
+// The browser has one speech queue. Transfer ownership explicitly: engines need
+// not fire onend for a cancelled utterance, and an old row must not stop the new one.
+let activeReading: { utterance: SpeechSynthesisUtterance; settle: () => void } | null = null;
 
-function ReadAloudButton({ text }: { text: string }) {
+function useReadAloud(text: string) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   const [playing, setPlaying] = useState(false);
+  const ownUtterance = useRef<SpeechSynthesisUtterance | null>(null);
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   useEffect(() => () => {
-    if (playing) window.speechSynthesis.cancel();
-  }, [playing]);
-  if (!supported || !text.trim()) return null;
-  const toggle = () => {
-    if (playing) {
+    if (activeReading && activeReading.utterance === ownUtterance.current) {
+      activeReading = null;
       window.speechSynthesis.cancel();
-      return;
     }
-    window.speechSynthesis.cancel();
+  }, []);
+  const toggle = () => {
+    if (activeReading) {
+      const stopOnly = activeReading.utterance === ownUtterance.current;
+      activeReading.settle();
+      window.speechSynthesis.cancel();
+      if (stopOnly) return;
+    }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = language === 'zh' ? 'zh-CN' : 'en-US';
     const settle = () => {
-      if (activeUtterance === utterance) {
-        activeUtterance = null;
-        setPlaying(false);
-      }
+      if (activeReading?.utterance !== utterance) return;
+      activeReading = null;
+      ownUtterance.current = null;
+      setPlaying(false);
     };
     utterance.onend = settle;
     utterance.onerror = settle;
-    activeUtterance = utterance;
-    window.speechSynthesis.speak(utterance);
+    activeReading = { utterance, settle };
+    ownUtterance.current = utterance;
     setPlaying(true);
+    window.speechSynthesis.speak(utterance);
   };
   const label = playing ? t({ en: 'Stop reading', zh: '停止朗读' }) : t({ en: 'Read aloud', zh: '朗读' });
-  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-    className={`${styles.feedbackButton} ${styles.readAloudButton}`}
-    data-active={playing || undefined} aria-pressed={playing} aria-label={label} title={label}
-    onClick={toggle}>
-    {playing ? <VolumeX size={16} /> : <Volume2 size={16} />}
-  </ActionIcon>;
+  return { available: supported && Boolean(text.trim()), playing, toggle, label };
 }
 
-function FeedbackButtons({ messageId }: { messageId: string }) {
-  const t = useLanguage();
+function useMessageRating(messageId: string) {
   const sessionId = useContext(SessionIdContext);
   const [accepted, setAccepted] = useState<MessageRating>('none');
   const acceptedRef = useRef(accepted);
@@ -398,28 +420,106 @@ function FeedbackButtons({ messageId }: { messageId: string }) {
       }
     });
   };
-  return <>
-    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-      className={styles.feedbackButton} data-active={accepted === 'up' || undefined}
-      aria-pressed={accepted === 'up'} aria-label={t({ en: 'Good response', zh: '回答有用' })}
-      onClick={() => vote('up')}><ThumbsUp size={16} /></ActionIcon>
-    <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-      className={styles.feedbackButton} data-active={accepted === 'down' || undefined}
-      aria-pressed={accepted === 'down'} aria-label={t({ en: 'Poor response', zh: '回答欠佳' })}
-      onClick={() => vote('down')}><ThumbsDown size={16} /></ActionIcon>
-  </>;
+  return { accepted, vote };
 }
 
-function CopyMessageButton({ text }: { text: string }) {
+function TurnRecovery({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
-  const { status, copy } = useCopyFeedback();
-  const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
-    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
-      : t({ en: 'Copy message', zh: '复制消息' });
-  return <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-    aria-label={label} title={label} onClick={() => void copy(text)}>
-    {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-  </ActionIcon>;
+  const reason = useAuiState((state) => state.message.status?.type === 'incomplete' ? state.message.status.reason : null);
+  const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  if (reason !== 'error' && reason !== 'cancelled') return null;
+  const failed = reason === 'error';
+  return <div className={styles.turnRecovery}>
+    <span role={failed ? 'alert' : 'status'}>
+      {failed ? (
+        typeof failure === 'string' && failure ? failure : t({ en: 'The response did not finish.', zh: '未能完成回复。' })
+      ) : t({ en: 'Stopped generating', zh: '已停止生成' })}
+    </span>
+    {!readOnly && <ActionBarPrimitive.Reload asChild>
+      <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
+        {t({ en: 'Try again', zh: '重试' })}
+      </Button>
+    </ActionBarPrimitive.Reload>}
+  </div>;
+}
+
+/* Touch history has no hover. Keep a discoverable More target instead of a
+   permanent toolbar under every bubble; its actions use the same handlers. */
+const TouchActions = createContext(false);
+
+function MessageActions({ text, variant, switchVariant }: {
+  text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
+}) {
+  const t = useLanguage();
+  const touch = useContext(TouchActions);
+  const id = useAuiState((s) => s.message.id);
+  const assistant = useAuiState((s) => s.message.role === 'assistant');
+  const latest = useAuiState((s) => {
+    const rows = s.thread.messages;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].role === s.message.role) return rows[i].id === s.message.id;
+    }
+    return false;
+  });
+  const running = useAuiState((s) => s.message.status?.type === 'running');
+  const recovery = useAuiState((s) => s.message.status?.type === 'incomplete' &&
+    (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'));
+  const createdAtMs = useAuiState((s) => s.message.createdAt?.getTime() ?? null);
+  const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
+  const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
+  const speech = useReadAloud(text);
+  const rating = useMessageRating(id);
+  const { copy, status } = useCopyFeedback();
+  const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
+    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
+  const copyGlyph = status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />;
+  const speechGlyph = speech.playing ? <SoundOffSpeaker aria-hidden /> : <SoundOnReadOutLoudSpeaker aria-hidden />;
+  const reading = assistant && speech.available;
+  const history = touch && !latest;
+  const showSpeech = reading && (!touch || speech.playing);
+  const edit = t({ en: 'Edit message', zh: '编辑消息' });
+  const retry = t({ en: 'Regenerate', zh: '重新生成' });
+  const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
+  const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
+  const previous = t({ en: 'Previous version', zh: '上一个版本' });
+  const next = t({ en: 'Next version', zh: '下一个版本' });
+  if (running) return null;
+  return <ActionBarPrimitive.Root className={styles.bottom} data-speaking={speech.playing || undefined}>
+    {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
+    {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
+      onClick={speech.toggle}>{speechGlyph}</Button>}
+    {!touch && (assistant ? <>
+      <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => rating.vote('up')}><ThumbUp aria-hidden /></Button>
+      <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => rating.vote('down')}><ThumbDown aria-hidden /></Button>
+      {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
+    </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
+    {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
+      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeft aria-hidden /></Button>}
+      <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
+      {!touch && <Button {...turnAction} aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}><ChevronRightIcon size={16} aria-hidden /></Button>}
+    </Group>}
+    {touch && <Menu position="bottom-end" shadow="md" withinPortal>
+      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><DotsHorizontalMoreMenu aria-hidden /></Button></Menu.Target>
+      <Menu.Dropdown>
+        {timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
+        {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
+        {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
+        {assistant ? <>
+          <Menu.Item leftSection={<ThumbUp width={16} height={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
+          <Menu.Item leftSection={<ThumbDown width={16} height={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
+          {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
+        </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {assistant && variant && <>
+          <Menu.Divider />
+          <Menu.Item leftSection={<ChevronLeft width={16} height={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
+          <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
+        </>}
+      </Menu.Dropdown>
+    </Menu>}
+    {!touch && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
+  </ActionBarPrimitive.Root>;
 }
 
 function EditMessage() {
@@ -429,8 +529,8 @@ function EditMessage() {
       <Textarea autosize minRows={2} aria-label={t({ en: 'Edit message', zh: '编辑消息' })} />
     </ComposerPrimitive.Input>
     <Group justify="flex-end" mt="xs">
-      <ComposerPrimitive.Cancel asChild><Button variant="default" size="xs">{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
-      <ComposerPrimitive.Send asChild><Button size="xs">{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
+      <ComposerPrimitive.Cancel asChild><Button color="secondary" variant="ghost" size="sm" pill>{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
+      <ComposerPrimitive.Send asChild><Button color="primary" size="sm" pill>{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
     </Group>
   </ComposerPrimitive.Root>;
 }
@@ -500,29 +600,14 @@ function LinkPreviews({ text }: { text: string }) {
 
 function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const t = useLanguage();
-  const locale = t({ en: 'en', zh: 'zh' });
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => state.message.content.length === 0);
-  /* Selectors must return stable references or primitives: a fresh array
-     or Date per call loops useAuiState forever. Select the stable content
-     array and the timestamp number, derive everything else with useMemo. */
-  const content = useAuiState((state) => state.message.content);
-  const createdAtMs = useAuiState((state) => state.message.createdAt?.getTime() ?? null);
-  const [sourcesOpen, setSourcesOpen] = useState(false);
-  /* Sources cited by this turn's search tools, deduped by host — the same
-     cards the tool rows show inline, collected into one drawer. */
-  const sources = useMemo(() => uniqueHosts(content.flatMap((part) =>
-    part.type === 'tool-call' && (part.toolName === 'web_search' || part.toolName === 'arxiv_search')
-      ? searchSources(part.result)
-      : [])), [content]);
-  const createdAt = createdAtMs ? new Date(createdAtMs) : undefined;
-  const timeLabel = formatMessageTime(createdAt, locale);
   const id = useAuiState((state) => state.message.id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) => state.message.content
-    .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
+    .filter((part) => part.type === 'text').map((part) => part.text).join(''));
   const html = useAuiState((state) => {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;
@@ -544,87 +629,8 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <span /><span /><span />
         </div>}
       </div>
-      {sources.length > 0 && <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-        className={styles.feedbackButton}
-        aria-label={t({ en: `Sources (${sources.length})`, zh: `来源（${sources.length}）` })}
-        title={t({ en: 'Sources', zh: '来源' })}
-        onClick={() => setSourcesOpen(true)}>
-        <GlobeIcon size={16} />
-      </ActionIcon>}
-      <Drawer opened={sourcesOpen} onClose={() => setSourcesOpen(false)} position="right" size="md"
-        title={t({ en: 'Sources', zh: '来源' })}>
-        <Stack gap="sm">
-          {sources.map((source) => (
-            <Group key={source.key} gap="sm" wrap="nowrap" align="flex-start">
-              <SiteMark source={source} />
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                {source.url ? (
-                  <Anchor href={source.url} target="_blank" rel="noopener noreferrer" size="sm" lineClamp={2}>
-                    {source.title || source.host}
-                  </Anchor>
-                ) : <Text size="sm">{source.title || source.host}</Text>}
-                <Text size="xs" c="dimmed" truncate>{source.host || source.url}</Text>
-              </Stack>
-            </Group>
-          ))}
-        </Stack>
-      </Drawer>
-      {!readOnly && <ActionBarPrimitive.Root className={styles.bottom} inert={running} aria-hidden={running || undefined}>
-        <CopyMessageButton text={text} />
-        {role === 'assistant' ? <>
-          <ReadAloudButton text={text} />
-          <FeedbackButtons messageId={id} />
-          <ActionBarPrimitive.Reload asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Regenerate', zh: '重新生成' })}><ReloadIcon size={16} /></ActionIcon></ActionBarPrimitive.Reload>
-        </> : (
-          <ActionBarPrimitive.Edit asChild><ActionIcon variant="subtle" color="gray" size={28} radius="xl" aria-label={t({ en: 'Edit message', zh: '编辑消息' })}><PencilIcon size={16} /></ActionIcon></ActionBarPrimitive.Edit>
-        )}
-        {variant && role === 'assistant' && (
-          <Group gap={2} align="center" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-              aria-label={t({ en: 'Previous version', zh: '上一个版本' })}
-              onClick={() => onSwitchVariant(variant.parentKey, -1)}>
-              <ChevronLeft size={15} />
-            </ActionIcon>
-            <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-              aria-label={t({ en: 'Next version', zh: '下一个版本' })}
-              onClick={() => onSwitchVariant(variant.parentKey, 1)}>
-              <ChevronRight size={15} />
-            </ActionIcon>
-          </Group>
-        )}
-        <Menu position="bottom-end" shadow="md" withinPortal>
-          <Menu.Target>
-            <ActionIcon variant="subtle" color="gray" size={28} radius="xl"
-              aria-label={t({ en: 'More actions', zh: '更多操作' })} aria-haspopup="menu">
-              <Ellipsis size={16} />
-            </ActionIcon>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item onClick={() => { void copyText(text); }}>
-              {t({ en: 'Copy message', zh: '复制消息' })}
-            </Menu.Item>
-            {sources.length > 0 && (
-              <Menu.Item onClick={() => setSourcesOpen(true)}>
-                {t({ en: `View sources (${sources.length})`, zh: `查看来源（${sources.length}）` })}
-              </Menu.Item>
-            )}
-            {variant && (<>
-              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, -1)}>
-                {t({ en: 'Previous version', zh: '上一个版本' })}
-              </Menu.Item>
-              <Menu.Item onClick={() => onSwitchVariant(variant.parentKey, 1)}>
-                {t({ en: 'Next version', zh: '下一个版本' })}
-              </Menu.Item>
-            </>)}
-          </Menu.Dropdown>
-        </Menu>
-        {timeLabel && role === 'user' && (
-          <Text component="time" size="xs" c="dimmed" dateTime={createdAt?.toISOString()}>
-            {timeLabel}
-          </Text>
-        )}
-      </ActionBarPrimitive.Root>}
+      {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
+      {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}
     </MessagePrimitive.Root>
   );
 }
@@ -674,6 +680,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   onSwitchVariant?: (parentKey: string, direction: 1 | -1) => void;
 }) {
   const t = useLanguage();
+  const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
@@ -684,6 +691,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
+    <TouchActions.Provider value={Boolean(touch)}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <div className={styles.transcript} ref={rootRef} data-finding={finding || undefined}>
     {findOpen && onFindClose && <FindInConversation
@@ -698,21 +706,22 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     />}
     <AuiIf condition={(state) => state.thread.hasEarlier}>
       <ThreadPrimitive.LoadEarlier asChild>
-        <Button variant="subtle" size="xs" mx="auto">{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
+        <Button color="secondary" variant="ghost" size="sm" pill className={styles.earlierButton}>{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
       </ThreadPrimitive.LoadEarlier>
     </AuiIf>
     {viewport && count >= 100 && !finding ? (
-      <VirtualTranscript viewport={viewport} />
+      <VirtualTranscript viewport={viewport} readOnly={readOnly} />
     ) : (
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />
     )}
     </div>
     </SurfaceIndexContext.Provider>
+    </TouchActions.Provider>
     </VariantContext.Provider>
   </SessionIdContext.Provider>;
 }
 
-function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | null> }) {
+function VirtualTranscript({ viewport, readOnly }: { viewport: RefObject<HTMLDivElement | null>; readOnly?: boolean }) {
   const ids = unstable_useThreadMessageIds();
   const getScrollElement = useCallback(() => viewport.current, [viewport]);
   const getItemKey = useCallback((index: number) => ids[index], [ids]);
@@ -729,7 +738,7 @@ function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | 
       <div className={styles.virtualRow} key={row.key} data-index={row.index} data-last={row.index === ids.length - 1 || undefined}
         ref={rows.measureElement}
         style={{ transform: `translateY(${row.start}px)` }}>
-        <ThreadPrimitive.Unstable_MessageById messageId={ids[row.index]} components={messages} />
+        <ThreadPrimitive.Unstable_MessageById messageId={ids[row.index]} components={readOnly ? sharedMessages : messages} />
       </div>
     ))}
   </div>;
@@ -738,7 +747,7 @@ function VirtualTranscript({ viewport }: { viewport: RefObject<HTMLDivElement | 
 export function ScrollToBottom() {
   const t = useLanguage();
   return <ThreadPrimitive.ScrollToBottom asChild>
-    <ActionIcon className={styles.scrollToBottom} variant="default" radius="xl" size={36}
-      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></ActionIcon>
+    <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
+      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>
   </ThreadPrimitive.ScrollToBottom>;
 }

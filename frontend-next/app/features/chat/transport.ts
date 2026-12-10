@@ -27,6 +27,8 @@
  * Frame boundaries are shared with the existing web and Android clients.
  */
 
+import type { TurnRuntime } from '@socrates/contracts';
+import { normalizeTurnRuntime, reduceTurnEvent } from '@socrates/core/turnRuntime';
 import { consumeSseBuffer } from '@socrates/core/sse';
 import {
   ChatTransportError,
@@ -92,6 +94,7 @@ export interface ChatStreamRequest {
   learningMode?: string;
   learningFocus?: string;
   clientTimeZone?: string;
+  webSearch?: boolean;
   turnId?: string;
   clientTurn?: ChatClientTurn;
   [key: string]: unknown;
@@ -123,6 +126,7 @@ export interface ChatStreamHandlers {
   onToolApproval?: (payload: unknown) => void;
   onTurnActivity?: (payload: unknown) => void;
   onTurnEvent?: (payload: unknown) => void;
+  onTurnRuntime?: (runtime: TurnRuntime) => void;
   onTurnSummary?: (payload: { summary: string }) => void;
   onTurnBound?: (turnId: string) => void;
   onPreferenceFallback?: (payload: unknown) => void;
@@ -184,6 +188,7 @@ export interface ChatStreamResult {
   summary: string | null;
   usage: unknown;
   toolCalls: unknown[];
+  turnRuntime: TurnRuntime | null;
   error: ChatTransportError | null;
 }
 
@@ -255,6 +260,7 @@ interface StreamState {
   summary: string | null;
   usage: unknown;
   toolCalls: unknown[];
+  turnRuntime: TurnRuntime | null;
   turnId: string | null;
   lastSequence: number;
   replayContentLength: number;
@@ -1001,10 +1007,15 @@ function applyTurnSnapshot(snapshot: TurnSnapshotPayload, state: StreamState): b
   }
 
   if (Array.isArray(turn.toolCalls)) {
-    state.toolCalls = turn.toolCalls;
-    applySnapshotToolCalls(state, turn.toolCalls);
+    for (const call of turn.toolCalls) if (isRecord(call)) upsertToolCall(state, call);
+    applySnapshotToolCalls(state, state.toolCalls);
   }
   if (turn.usage !== undefined) state.usage = turn.usage;
+  const runtime = normalizeTurnRuntime(turn.turnRuntime);
+  if (runtime && (!state.turnRuntime || runtime.seq > state.turnRuntime.seq)) {
+    state.turnRuntime = runtime;
+    safeCall(state.handlers.onTurnRuntime, runtime);
+  }
 
   const status = typeof turn.status === 'string' ? turn.status : '';
   if (status === 'completed') {
@@ -1038,7 +1049,7 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
     const name = typeof call.name === 'string' ? call.name : '';
     if (id && name && !state.seenToolUseIds.has(id)) {
       state.seenToolUseIds.add(id);
-      unseenUses.push({ id, name, input: call.input ?? call.args });
+      unseenUses.push({ id, name, input: call.input ?? call.args, textOffset: call.textOffset });
     }
   }
 
@@ -1062,6 +1073,14 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
     }
     safeCall(state.handlers.onToolResult, result);
   }
+}
+
+function applyTurnEvent(state: StreamState, payload: unknown) {
+  safeCall(state.handlers.onTurnEvent, payload);
+  const runtime = reduceTurnEvent(state.turnRuntime, payload);
+  if (!runtime || runtime === state.turnRuntime) return;
+  state.turnRuntime = runtime;
+  safeCall(state.handlers.onTurnRuntime, runtime);
 }
 
 function applyDurableFrame(frame: ChatTurnEventFrame, state: StreamState): void {
@@ -1091,7 +1110,7 @@ function applyDurableFrame(frame: ChatTurnEventFrame, state: StreamState): void 
       safeCall(state.handlers.onExecutionStart, data);
       break;
     case 'turn_event':
-      safeCall(state.handlers.onTurnEvent, data);
+      applyTurnEvent(state, data);
       break;
     case 'turn_summary':
       if (typeof data.summary === 'string') {
@@ -1181,6 +1200,7 @@ function createStreamState(
     summary: null,
     usage: null,
     toolCalls: [],
+    turnRuntime: null,
     turnId,
     lastSequence: 0,
     replayContentLength: 0,
@@ -1248,7 +1268,7 @@ function processLiveFrame(state: StreamState, eventName: string | null, payload:
   if (eventName === 'turn_event') {
     const parsed = parseJson(payload);
     if (isTurnEventFrame(parsed)) applyDurableFrame(parsed, state);
-    else safeCall(state.handlers.onTurnEvent, parsed);
+    else applyTurnEvent(state, parsed);
     return;
   }
 
@@ -1265,7 +1285,7 @@ function processResumeFrame(state: StreamState, eventName: string | null, payloa
   if (eventName === 'turn_event') {
     const parsed = parseJson(payload);
     if (isTurnEventFrame(parsed)) applyDurableFrame(parsed, state);
-    else safeCall(state.handlers.onTurnEvent, parsed);
+    else applyTurnEvent(state, parsed);
     return;
   }
   if (eventName === 'error') {
@@ -1407,14 +1427,16 @@ function applyLiveToolUse(state: StreamState, payload: unknown): void {
      because it might have been the start of a split  thinking tag. */
   state.thinkScanner.flushVisibleTail();
   const calls = toolCallsFromPayload(payload);
-  for (const call of calls) {
-    if (!isRecord(call)) continue;
+  const anchored = calls.map((call) => {
+    if (!isRecord(call)) return call;
     const id = typeof call.id === 'string' ? call.id : '';
     if (id) state.seenToolUseIds.add(id);
-    upsertToolCall(state, call);
-  }
-  noteArtifactToolUse(state, payload);
-  safeCall(state.handlers.onToolUse, payload);
+    const entry = { ...call, textOffset: state.full.length };
+    upsertToolCall(state, entry);
+    return entry;
+  });
+  noteArtifactToolUse(state, anchored);
+  safeCall(state.handlers.onToolUse, anchored);
 }
 
 function applyDurableToolUse(state: StreamState, data: Record<string, unknown>): void {
@@ -1427,8 +1449,9 @@ function applyDurableToolUse(state: StreamState, data: Record<string, unknown>):
     const id = typeof call.id === 'string' ? call.id : '';
     if (id && state.seenToolUseIds.has(id)) continue;
     if (id) state.seenToolUseIds.add(id);
-    upsertToolCall(state, call);
-    unseen.push(call);
+    const entry = { textOffset: state.replayFromStart ? state.replayContentLength : state.full.length, ...call };
+    upsertToolCall(state, entry);
+    unseen.push(entry);
   }
   if (!unseen.length) return;
 
@@ -1558,6 +1581,7 @@ function resultFromState(
     summary: state.summary,
     usage: state.usage,
     toolCalls: state.toolCalls,
+    turnRuntime: state.turnRuntime,
     error,
   };
 }

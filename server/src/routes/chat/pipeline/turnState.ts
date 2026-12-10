@@ -12,6 +12,8 @@ export interface ExecutedToolCall {
   id: string;
   name: string;
   input: unknown;
+  textOffset?: number;
+  results?: Array<{ url: string; title: string }>;
   output?: unknown;
   isError?: boolean;
   status?: string;

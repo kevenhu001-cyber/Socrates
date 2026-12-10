@@ -1,12 +1,10 @@
-import { ActionIcon, TextInput } from '@mantine/core';
+import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { AvatarProfile, BackSmall, Bell, Chat, ChevronRight, ColorTheme, Cube, Search, SettingsCog, ShieldCheck, Storage } from '@openai/apps-sdk-ui/components/Icon';
 import { useMediaQuery } from '@mantine/hooks';
-import {
-  Bell, ChevronLeft, CircleUserRound, Cpu, Database, MessageCircle, Monitor, Settings, ShieldCheck, type LucideIcon,
-} from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
-import { SearchIcon } from '../../ui/icons';
 import { AccountSettingsSection } from './AccountSettingsSection';
 import { DataSettingsSection } from './DataSettingsSection';
 import { DisplaySettingsSection, GeneralSettingsSection } from './GeneralSettingsSection';
@@ -21,7 +19,7 @@ interface Section {
   id: SettingsSectionId;
   label: Localized;
   search: string;
-  Icon: LucideIcon;
+  Icon: typeof SettingsCog;
   View: ComponentType;
 }
 
@@ -29,24 +27,24 @@ const groups: { label: Localized; sections: Section[] }[] = [
   {
     label: { en: 'Preferences', zh: '偏好' },
     sections: [
-      { id: 'general', label: { en: 'General', zh: '常规' }, search: 'theme appearance language math 主题 外观 语言 数学', Icon: Settings, View: GeneralSettingsSection },
-      { id: 'display', label: { en: 'Display', zh: '显示' }, search: 'font size reading width 字号 阅读 宽度', Icon: Monitor, View: DisplaySettingsSection },
-      { id: 'personalization', label: { en: 'Personalization', zh: '个性化' }, search: 'memory instructions 记忆 指令', Icon: MessageCircle, View: PersonalizationSettingsSection },
+      { id: 'general', label: { en: 'General', zh: '常规' }, search: 'theme appearance language math 主题 外观 语言 数学', Icon: SettingsCog, View: GeneralSettingsSection },
+      { id: 'display', label: { en: 'Display', zh: '显示' }, search: 'font size reading width 字号 阅读 宽度', Icon: ColorTheme, View: DisplaySettingsSection },
+      { id: 'personalization', label: { en: 'Personalization', zh: '个性化' }, search: 'memory instructions 记忆 指令', Icon: Chat, View: PersonalizationSettingsSection },
       { id: 'notifications', label: { en: 'Notifications', zh: '通知' }, search: 'push browser 推送 浏览器', Icon: Bell, View: NotificationSettingsSection },
     ],
   },
   {
     label: { en: 'Models & services', zh: '模型与服务' },
     sections: [
-      { id: 'models', label: { en: 'Models & voice', zh: '模型与语音' }, search: 'provider api keys 提供商 密钥', Icon: Cpu, View: ModelsSettingsSection },
+      { id: 'models', label: { en: 'Models & voice', zh: '模型与语音' }, search: 'provider api keys 提供商 密钥', Icon: Cube, View: ModelsSettingsSection },
       { id: 'permissions', label: { en: 'Permissions', zh: '权限' }, search: 'apps connections microphone 应用 连接 麦克风', Icon: ShieldCheck, View: PermissionsSettingsSection },
     ],
   },
   {
     label: { en: 'Data & account', zh: '数据与账户' },
     sections: [
-      { id: 'data', label: { en: 'Data controls', zh: '数据管理' }, search: 'export history archive 导出 历史 归档', Icon: Database, View: DataSettingsSection },
-      { id: 'account', label: { en: 'Account', zh: '账户' }, search: 'profile email password security avatar 资料 邮箱 密码 安全 头像', Icon: CircleUserRound, View: AccountSettingsSection },
+      { id: 'data', label: { en: 'Data controls', zh: '数据管理' }, search: 'export history archive 导出 历史 归档', Icon: Storage, View: DataSettingsSection },
+      { id: 'account', label: { en: 'Account', zh: '账户' }, search: 'profile email password security avatar 资料 邮箱 密码 安全 头像', Icon: AvatarProfile, View: AccountSettingsSection },
     ],
   },
 ];
@@ -69,6 +67,8 @@ export default function SettingsPage() {
   const returnTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
   const heading = useRef<HTMLHeadingElement>(null);
   const pane = useRef<HTMLDivElement>(null);
+  const rail = useRef<HTMLElement>(null);
+  const lastDetail = useRef<SettingsSectionId | null>(null);
   const needle = search.trim().toLowerCase();
   const matches = (entry: Section) =>
     !needle || `${entry.label.en} ${entry.label.zh} ${entry.search}`.toLowerCase().includes(needle);
@@ -76,23 +76,34 @@ export default function SettingsPage() {
   const { View } = detail;
 
   useEffect(() => {
-    pane.current?.scrollTo(0, 0);
-    if (showPane) heading.current?.focus({ preventScroll: true });
-  }, [active, showPane]);
+    if (mobile === undefined) return;
+    if (showPane) {
+      if (section && isSettingsSection(section)) lastDetail.current = section;
+      pane.current?.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    } else if (lastDetail.current) {
+      // Returning to the phone index keeps the search and restores its actual row.
+      const link = rail.current?.querySelector<HTMLAnchorElement>(`[data-section="${lastDetail.current}"]`);
+      (link ?? heading.current)?.focus();
+      lastDetail.current = null;
+    }
+  }, [active, mobile, section, showPane]);
 
   return (
     <div className={styles.page} data-index={index || undefined}>
       <header className={styles.topbar}>
-        <ActionIcon component={Link} to={mobile && showPane ? '/settings' : returnTo}
-          state={location.state} variant="subtle" color="gray" size="var(--sc-control-small)"
-          aria-label={mobile && showPane ? title : t({ en: 'Close settings', zh: '关闭设置' })}>
-          <ChevronLeft size={18} aria-hidden />
-        </ActionIcon>
-        <span className={styles.topbarLabel}>{title}</span>
-        <h1 ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
+        <div className={styles.railHeading}>
+          <ButtonLink as={Link} to={mobile && showPane ? '/settings' : returnTo} state={location.state}
+            color="secondary" variant="ghost" size="md" className={styles.back}
+            aria-label={mobile && showPane ? t({ en: 'Back to settings', zh: '返回设置目录' }) : t({ en: 'Close settings', zh: '关闭设置' })}>
+            <BackSmall aria-hidden="true" />
+          </ButtonLink>
+          <span className={styles.topbarLabel}>{title}</span>
+        </div>
+        <h1 id="settings-heading" ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
       </header>
-      <nav className={styles.rail} aria-label={title}>
-        <TextInput className={styles.settingsSearch} type="search" leftSection={<SearchIcon size={17} />}
+      <nav ref={rail} className={styles.rail} aria-label={title}>
+        <Input className={styles.settingsSearch} type="search" variant="soft" pill size="lg" startAdornment={<Search width={18} height={18} aria-hidden="true" />}
           aria-label={searchLabel} placeholder={searchLabel} value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -108,8 +119,9 @@ export default function SettingsPage() {
             {visible.map(({ id, label: entryLabel, Icon }) => (
               <NavLink key={id} to={`/settings/${id}`} state={location.state}
                 aria-current={id === active && showPane ? 'page' : undefined} end
-                data-selected={id === active && showPane || undefined} className={styles.tab}>
-                <Icon size={17} aria-hidden />{t(entryLabel)}
+                data-section={id} data-selected={id === active && showPane || undefined} className={styles.tab}>
+                <Icon width={18} height={18} aria-hidden="true" /><span>{t(entryLabel)}</span>
+                <ChevronRight width={14} height={14} className={styles.categoryChevron} aria-hidden="true" />
               </NavLink>
             ))}
           </section>;
@@ -118,8 +130,8 @@ export default function SettingsPage() {
           {t({ en: 'No matching settings', zh: '没有匹配的设置' })}
         </p>}
       </nav>
-      {showPane && <div className={styles.panel} ref={pane} aria-label={t(detail.label)}>
-        <View key={active} />
+      {showPane && <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
+        <div className={styles.panelContent}><View key={active} /></div>
       </div>}
     </div>
   );

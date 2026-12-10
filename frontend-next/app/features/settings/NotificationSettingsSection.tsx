@@ -1,10 +1,13 @@
-import styles from './settings.module.css';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Group, Stack, Switch, Text } from '@mantine/core';
-import { Bell, BellOff, BellRing, Info } from 'lucide-react';
+import { Group, Stack, Text } from '@mantine/core';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Badge } from '@openai/apps-sdk-ui/components/Badge';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Bell, NotificationOffBell } from '@openai/apps-sdk-ui/components/Icon';
+import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
-import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
+import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
 
 const PUSH_ENDPOINT_KEY = 'socrates-push-endpoint';
@@ -108,9 +111,6 @@ export function NotificationSettingsSection() {
     try {
       const next = await Notification.requestPermission();
       setPermission(next);
-      if (next === 'granted' && account.data?.user.preferences.notifications !== false) {
-        void subscribePush();
-      }
     } catch {
       setRequestError(
         t({
@@ -133,9 +133,9 @@ export function NotificationSettingsSection() {
           : t({ en: 'Unavailable in this browser', zh: '当前浏览器不支持通知' });
 
   const permissionColor =
-    permission === 'granted' ? 'teal' : permission === 'denied' ? 'red' : 'gray';
+    permission === 'granted' ? 'success' : permission === 'denied' ? 'danger' : 'secondary';
 
-  const notificationsEnabled = account.data?.user.preferences.notifications !== false;
+  const notificationsEnabled = Boolean(account.data && account.data.user.preferences.notifications !== false);
 
   /* Already-granted permission + enabled preference: make sure this
      browser actually holds a subscription (idempotent per endpoint). */
@@ -150,17 +150,13 @@ export function NotificationSettingsSection() {
     <Stack gap="md">
       <SettingsSection
         title={t({ en: 'Browser permission', zh: '浏览器权限' })}
-        action={<Badge variant="light" color={permissionColor}>{permissionLabel}</Badge>}
+        action={<Badge color={permissionColor} pill>{permissionLabel}</Badge>}
       >
         <Stack gap="md">
           <Group>
-            {permission === 'granted' ? (
-              <BellRing size={20} />
-            ) : permission === 'denied' ? (
-              <BellOff size={20} />
-            ) : (
-              <Bell size={20} />
-            )}
+            {permission === 'denied'
+              ? <NotificationOffBell width={20} height={20} aria-hidden="true" />
+              : <Bell width={20} height={20} aria-hidden="true" />}
             <Text size="sm" style={{ flex: 1 }}>
               {permission === 'unsupported'
                 ? t({
@@ -183,15 +179,13 @@ export function NotificationSettingsSection() {
                       })}
             </Text>
             {permission === 'default' ? (
-              <Button variant="light" loading={requesting} onClick={() => void requestPermission()}>
+              <Button color="secondary" variant="outline" loading={requesting} onClick={() => void requestPermission()}>
                 {t({ en: 'Allow notifications', zh: '允许通知' })}
               </Button>
             ) : null}
           </Group>
           {requestError ? (
-            <Alert color="red" variant="light" icon={<Info size={18} />}>
-              {requestError}
-            </Alert>
+            <Alert color="danger" variant="soft" description={requestError} />
           ) : null}
         </Stack>
       </SettingsSection>
@@ -207,22 +201,16 @@ export function NotificationSettingsSection() {
         >
           {account.data ? (
             <Stack gap="md">
-              <Switch
-                className={styles.notificationSwitch}
-                labelPosition="left"
-                label={t({ en: 'Allow notifications', zh: '允许通知' })}
+              <PreferenceRow title={t({ en: 'Allow notifications', zh: '允许通知' })} htmlFor="settings-notifications"
                 description={t({
-                  en: 'Updates about your scheduled tasks and account. Browser permission is also required.',
+                  en: 'Updates about scheduled tasks and your account. Browser permission is also required.',
                   zh: '接收任务和账户通知。还需在浏览器中允许通知。',
-                })}
-                checked={notificationsEnabled}
-                onChange={(event) => {
-                  const enabled = event.currentTarget.checked;
-                  patchPreferences.mutate({ notifications: enabled });
-                  if (enabled && permission === 'granted') void subscribePush();
-                  if (!enabled) void unsubscribePush();
-                }}
-              />
+                })}>
+                <Switch id="settings-notifications" checked={notificationsEnabled} disabled={patchPreferences.isPending}
+                  onCheckedChange={(enabled) => patchPreferences.mutate({ notifications: enabled }, {
+                    onSuccess: () => { if (!enabled) void unsubscribePush(); },
+                  })} />
+              </PreferenceRow>
               {pushKeyChecked && !pushKey && permission === 'granted' && (
                 <Text size="xs" c="dimmed">
                   {t({

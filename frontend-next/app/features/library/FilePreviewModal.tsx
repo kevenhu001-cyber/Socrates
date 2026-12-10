@@ -1,11 +1,12 @@
 import directory from '../workspace/directory.module.css';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
+import { Download, ExternalLink } from '@openai/apps-sdk-ui/components/Icon';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import {
-  Alert,
-  Button,
   Code,
   Group,
   Image,
-  SegmentedControl,
   Skeleton,
   Modal,
   ScrollArea,
@@ -14,11 +15,11 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Download } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
 import { fetchFileContent } from './api';
+import { PdfPreview } from './preview/PdfPreview';
 import type { LibraryEntry, Translate } from './types';
 import {
   entryTypeLabel,
@@ -105,9 +106,7 @@ function OfficePreview({ entry, kind, t }: { entry: LibraryEntry; kind: OfficeKi
 
   if (error) {
     return (
-      <Alert color="red" icon={<AlertCircle size={18} />}>
-        {error}
-      </Alert>
+      <Alert color="danger" variant="soft" description={error} />
     );
   }
   return (
@@ -127,6 +126,7 @@ function OfficePreview({ entry, kind, t }: { entry: LibraryEntry; kind: OfficeKi
 
 export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModalProps) {
   const kind = entry ? getPreviewKind(entry) : 'unsupported';
+  const isPdf = kind === 'pdf' && entry?.source === 'file';
   const [artifactView, setArtifactView] = useState<'preview' | 'source'>('preview');
   useEffect(() => { setArtifactView('preview'); }, [entry?.id]);
   const artifactLanguage = (entry?.language || '').toLowerCase();
@@ -207,13 +207,7 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
         />
       );
     } else if (kind === 'pdf') {
-      body = (
-        <iframe
-          title={entry.name}
-          src={inlineFileUrl(entry.id)}
-          style={{ width: '100%', height: '70vh', border: 0 }}
-        />
-      );
+      body = <PdfPreview url={inlineFileUrl(entry.id)} t={t} />;
     } else if (kind === 'docx' || kind === 'pptx' || kind === 'xlsx') {
       body = <OfficePreview entry={entry} kind={kind} t={t} />;
     } else if (kind === 'text') {
@@ -228,9 +222,10 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
         );
       } else if (contentQuery.isError) {
         body = (
-          <Alert color="red" icon={<AlertCircle size={18} />}>
-            {readableError(contentQuery.error, t)}
-          </Alert>
+          <Alert color="danger" variant="soft" description={readableError(contentQuery.error, t)}
+            actions={<Button color="secondary" variant="outline" size="lg" onClick={() => { void contentQuery.refetch(); }}>
+              {t({ en: 'Retry', zh: '重试' })}
+            </Button>} />
         );
       } else if (contentQuery.data) {
         body = (
@@ -254,12 +249,10 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
       }
     } else {
       body = (
-        <Alert color="gray" icon={<AlertCircle size={18} />}>
-          {t({
+        <Alert color="primary" variant="soft" description={t({
             en: 'This file type cannot be previewed here. Download the original to open it.',
             zh: '此文件类型无法在此预览。请下载原文件后打开。',
-          })}
-        </Alert>
+          })} />
       );
     }
   }
@@ -269,6 +262,7 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
       opened={opened && Boolean(entry)}
       onClose={onClose}
       title={entry?.name ?? t({ en: 'Preview', zh: '预览' })}
+      closeButtonProps={{ 'aria-label': t({ en: 'Close preview', zh: '关闭预览' }) }}
       centered
       size="xl"
     >
@@ -285,19 +279,16 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
           <Group justify="space-between" gap="sm">
             <Group gap="sm">
               {entry.source === 'file' ? (
-                <Button
-                  component="a"
+                <ButtonLink as="a" color="secondary" variant="soft" size="lg"
                   href={rawFileUrl(entry.id)}
                   download={entry.name}
-                  variant="light"
-                  leftSection={<Download size={16} />}
                 >
-                  {t({ en: 'Download original', zh: '下载原文件' })}
-                </Button>
+                  <Download aria-hidden="true" />
+                  {isPdf ? t({ en: 'Download', zh: '下载' }) : t({ en: 'Download original', zh: '下载原文件' })}
+                </ButtonLink>
               ) : (
                 <Button
-                  variant="light"
-                  leftSection={<Download size={16} />}
+                  color="secondary" variant="soft" size="lg"
                   disabled={!entry.sourceText}
                   onClick={() => {
                     const { url, name } = artifactDownload(entry);
@@ -308,22 +299,28 @@ export function FilePreviewModal({ opened, entry, t, onClose }: FilePreviewModal
                     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
                   }}
                 >
+                  <Download aria-hidden="true" />
                   {t({ en: 'Download', zh: '下载' })}
                 </Button>
               )}
+              {isPdf && (
+                <ButtonLink as="a" href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
+                  color="secondary" variant="ghost" size="lg">
+                  <ExternalLink aria-hidden="true" />
+                  {t({ en: 'Open original', zh: '打开原文件' })}
+                </ButtonLink>
+              )}
               {artifactRenderable && (
-                <SegmentedControl size="xs" value={artifactView}
-                  onChange={(value) => setArtifactView(value === 'source' ? 'source' : 'preview')}
-                  data={[
-                    { value: 'preview', label: t({ en: 'Preview', zh: '预览' }) },
-                    { value: 'source', label: t({ en: 'Source', zh: '源码' }) },
-                  ]}
-                  aria-label={t({ en: 'Artifact view', zh: '产物视图' })} />
+                <SegmentedControl pill size="lg" value={artifactView} onChange={setArtifactView}
+                  aria-label={t({ en: 'Artifact view', zh: '产物视图' })}>
+                  <SegmentedControl.Option value="preview">{t({ en: 'Preview', zh: '预览' })}</SegmentedControl.Option>
+                  <SegmentedControl.Option value="source">{t({ en: 'Source', zh: '源码' })}</SegmentedControl.Option>
+                </SegmentedControl>
               )}
             </Group>
-            <Button variant="default" onClick={onClose}>
+            {!isPdf && <Button color="secondary" variant="outline" size="lg" onClick={onClose}>
               {t({ en: 'Close', zh: '关闭' })}
-            </Button>
+            </Button>}
           </Group>
         </Stack>
       ) : null}

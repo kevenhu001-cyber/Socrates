@@ -17,7 +17,6 @@ import {
 import {
   CheckCircle2,
   CircleAlert,
-  Cpu,
   Image as ImageIcon,
   KeyRound,
   Mic,
@@ -27,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
+import { ProviderMark } from '../../ui/ProviderMark';
 import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
@@ -226,7 +226,7 @@ export function ModelsSettingsSection() {
           {activeProvider ? (
             <Stack gap="xs">
               <Group>
-                <Cpu size={20} />
+                <ProviderMark providerId={activeProvider.providerId} size={20} />
                 <div style={{ flex: 1 }}>
                   <Text fw={600}>
                     {activeProvider.label && activeProvider.label !== 'Default'
@@ -253,7 +253,7 @@ export function ModelsSettingsSection() {
           ) : (
             <Stack gap="xs">
               <Group>
-                <Cpu size={20} />
+                <ProviderMark size={20} />
                 <div>
                   <Text fw={600}>{t({ en: 'Built-in model', zh: '内置模型' })}</Text>
                   <Text size="sm" c="dimmed">
@@ -319,6 +319,7 @@ export function ModelsSettingsSection() {
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                       <Group gap="xs">
+                        <ProviderMark providerId={provider.providerId} size={18} />
                         <Text fw={600}>
                           {provider.label && provider.label !== 'Default'
                             ? provider.label
