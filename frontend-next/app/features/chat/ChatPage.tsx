@@ -413,7 +413,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
             <SdkButton color="primary" size="lg" uniform className={styles.sendButton}
-              aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={13} data-no-autosize /></SdkButton>
+              data-generating aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={14} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>

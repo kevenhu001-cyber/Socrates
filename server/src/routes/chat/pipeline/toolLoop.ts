@@ -498,7 +498,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
 
       const prepared = prepareToolBatch(boundedToolCalls, toolCtx, activeToolNames);
 
-      // Emit tool_use event for the client to render cards.
+      // Place every tool in the batch after the prose that preceded it.
+      const textOffset = fullText.length;
       for (const entry of prepared) activity.tool(entry.call.id, entry.toolName);
       emitter.event(
         'tool_use',
@@ -506,6 +507,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           id: entry.call.id,
           name: entry.toolName,
           input: entry.args,
+          textOffset,
         })),
       );
 
@@ -615,6 +617,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           id: prepCall.call.id,
           name: prepCall.toolName,
           input: prepCall.args,
+          textOffset,
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,

@@ -548,7 +548,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) => state.message.content
-    .filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
+    .filter((part) => part.type === 'text').map((part) => part.text).join(''));
   const html = useAuiState((state) => {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;

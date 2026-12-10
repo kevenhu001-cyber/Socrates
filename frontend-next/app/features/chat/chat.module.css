@@ -318,6 +318,19 @@
   --color-text-disabled: var(--sc-placeholder);
 }
 
+.sendControl .sendButton[data-generating] {
+  --color-background-primary-solid: var(--color-text);
+  --color-background-primary-solid-hover: color-mix(in srgb, var(--color-text), var(--color-surface) 15%);
+  --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
+  --color-text-primary-solid: var(--color-surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sendButton[data-generating] > svg { animation: composerStopIn var(--sc-motion-fast) var(--sc-ease-out) both; }
+}
+@keyframes composerStopIn {
+  from { opacity: .3; transform: scale(.82); }
+}
+
 .configureModel { display: block; text-align: center; margin-top: .5rem; }
 
 @container compose (max-width: 39rem) {

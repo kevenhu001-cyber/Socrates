@@ -1,5 +1,9 @@
 import type { ExamData } from '@socrates/contracts';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import { api } from '../../lib/api';
 import type { ChatRequestMessage } from './transport';
 
@@ -175,6 +179,27 @@ export function isSearchTool(name: unknown) {
   return name === 'web_search' || name === 'arxiv_search';
 }
 
+const markdownBlocks = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
+
+/** A tool belongs after the Markdown block the model was writing. Splitting
+ * at the raw character offset can break a code fence, list, table or equation. */
+function toolPlacement(text: string, calls: unknown[]) {
+  const offsets = calls.map((item) => {
+    const { textOffset } = record(item);
+    return typeof textOffset === 'number' && Number.isInteger(textOffset)
+      && textOffset > 0 && textOffset <= text.length ? textOffset : 0;
+  });
+  if (!offsets.some(Boolean)) return offsets;
+
+  const blocks = markdownBlocks.parse(text).children;
+  // Separate Markdown parts can't share link or footnote definitions.
+  if (blocks.some((block) => block.type === 'definition' || block.type === 'footnoteDefinition')) {
+    return offsets.map(() => 0);
+  }
+  const boundaries = blocks.map((block) => block.position?.start.offset ?? 0);
+  return offsets.map((offset) => offset ? boundaries.find((start) => start >= offset) ?? text.length : 0);
+}
+
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
   const text = textOf(message);
@@ -186,7 +211,16 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (message.summary) {
     content.push({ type: 'reasoning', text: message.summary });
   }
-  for (const [index, item] of (message.toolCalls ?? []).entries()) {
+  const calls = message.toolCalls ?? [];
+  const placements = toolPlacement(text, calls);
+  const order = placements.map((offset, index) => ({ offset, index }))
+    .sort((a, b) => a.offset - b.offset);
+  let cursor = 0;
+  for (const { offset, index } of order) {
+    const prose = text.slice(cursor, offset);
+    if (prose.trim()) content.push({ type: 'text', text: prose });
+    cursor = offset;
+    const item = calls[index];
     const tool = record(item);
     let input = tool.input ?? tool.args;
     if (typeof input === 'string') {
@@ -211,7 +245,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       isError,
     });
   }
-  if (text) content.push({ type: 'text', text });
+  if (cursor < text.length) content.push({ type: 'text', text: text.slice(cursor) });
   const status = message.state === 'working'
     ? { type: 'running' as const }
     : message.state === 'failed'

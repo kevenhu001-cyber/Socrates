@@ -12,6 +12,7 @@ export interface ExecutedToolCall {
   id: string;
   name: string;
   input: unknown;
+  textOffset?: number;
   output?: unknown;
   isError?: boolean;
   status?: string;

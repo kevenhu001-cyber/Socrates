@@ -90,12 +90,12 @@ measures only the `frontend/` tree; it is not a production-source status report 
 
 ### Next parity work
 
-1. Place inline tools at their paragraph anchors. The legacy view uses `textOffset`; the new
-   assistant-ui mapping currently collects tools before answer text. Verify saved and streaming
-   turns without splitting fenced code or math.
-2. Restore per-message extension selection and wire the network-off setting to the actual tool
+Tool rows use the turn's text offsets. They land between Markdown blocks, never inside a
+code fence, table or equation. Older tools without offsets remain before the answer.
+
+1. Restore per-message extension selection and wire the network-off setting to the actual tool
    policy before presenting it as a guarantee. Do not add approval UI without a live server contract.
-3. Restore published artifact links. The shared reader handles conversations and exams; a legacy
+2. Restore published artifact links. The shared reader handles conversations and exams; a legacy
    published artifact can also use `/a/:token` but needs a reader for its own public token contract.
 
 Check keyboard focus, phone hit areas, dark and light themes, and changes to the original flow

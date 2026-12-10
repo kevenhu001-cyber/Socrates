@@ -82,6 +82,14 @@ async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> 
   const safeContent = sanitizeStoredHtml(fullText);
   const safeRaw = sanitizePlainText(fullText);
   const storedTurnRuntime = rebaseTurnRuntimeText(args.turnRuntime, fullText, safeRaw);
+  const storedToolCalls =
+    safeRaw === fullText
+      ? args.executedToolCalls
+      : args.executedToolCalls.map((call) =>
+          call.textOffset == null
+            ? call
+            : { ...call, textOffset: sanitizePlainText(fullText.slice(0, call.textOffset)).length },
+        );
 
   const [inserted] = await db
     .insert(messages)
@@ -95,7 +103,7 @@ async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> 
       /* Persisted so a session reload keeps the retrospective instead of
          recomputing a first-sentence slice. Null for a failed turn. */
       summary: args.summary,
-      toolCalls: args.executedToolCalls,
+      toolCalls: storedToolCalls,
       turnRuntime: storedTurnRuntime,
       model: provider.model,
       clientId: assistantClientId,
@@ -109,7 +117,7 @@ async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> 
         rawText: safeRaw,
         reasoningContent: fullReasoning || null,
         summary: args.summary,
-        toolCalls: args.executedToolCalls,
+        toolCalls: storedToolCalls,
         turnRuntime: storedTurnRuntime,
         model: provider.model,
       },

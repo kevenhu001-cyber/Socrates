@@ -1001,8 +1001,8 @@ function applyTurnSnapshot(snapshot: TurnSnapshotPayload, state: StreamState): b
   }
 
   if (Array.isArray(turn.toolCalls)) {
-    state.toolCalls = turn.toolCalls;
-    applySnapshotToolCalls(state, turn.toolCalls);
+    for (const call of turn.toolCalls) if (isRecord(call)) upsertToolCall(state, call);
+    applySnapshotToolCalls(state, state.toolCalls);
   }
   if (turn.usage !== undefined) state.usage = turn.usage;
 
@@ -1038,7 +1038,7 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
     const name = typeof call.name === 'string' ? call.name : '';
     if (id && name && !state.seenToolUseIds.has(id)) {
       state.seenToolUseIds.add(id);
-      unseenUses.push({ id, name, input: call.input ?? call.args });
+      unseenUses.push({ id, name, input: call.input ?? call.args, textOffset: call.textOffset });
     }
   }
 
@@ -1407,14 +1407,16 @@ function applyLiveToolUse(state: StreamState, payload: unknown): void {
      because it might have been the start of a split  thinking tag. */
   state.thinkScanner.flushVisibleTail();
   const calls = toolCallsFromPayload(payload);
-  for (const call of calls) {
-    if (!isRecord(call)) continue;
+  const anchored = calls.map((call) => {
+    if (!isRecord(call)) return call;
     const id = typeof call.id === 'string' ? call.id : '';
     if (id) state.seenToolUseIds.add(id);
-    upsertToolCall(state, call);
-  }
-  noteArtifactToolUse(state, payload);
-  safeCall(state.handlers.onToolUse, payload);
+    const entry = { ...call, textOffset: state.full.length };
+    upsertToolCall(state, entry);
+    return entry;
+  });
+  noteArtifactToolUse(state, anchored);
+  safeCall(state.handlers.onToolUse, anchored);
 }
 
 function applyDurableToolUse(state: StreamState, data: Record<string, unknown>): void {
@@ -1427,8 +1429,9 @@ function applyDurableToolUse(state: StreamState, data: Record<string, unknown>):
     const id = typeof call.id === 'string' ? call.id : '';
     if (id && state.seenToolUseIds.has(id)) continue;
     if (id) state.seenToolUseIds.add(id);
-    upsertToolCall(state, call);
-    unseen.push(call);
+    const entry = { textOffset: state.replayFromStart ? state.replayContentLength : state.full.length, ...call };
+    upsertToolCall(state, entry);
+    unseen.push(entry);
   }
   if (!unseen.length) return;
 
