@@ -104,6 +104,14 @@
   text-wrap: balance;
 }
 
+.homeSubtitle {
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: clamp(.95rem, 4.3vw, 1.125rem);
+  line-height: 1.5;
+  text-align: center;
+}
+
 .composeArea {
   container: compose / inline-size;
   width: 100%;
@@ -113,18 +121,19 @@
 .composer {
   display: grid;
   grid-template-areas:
-    "files files files files"
-    "add input options send";
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+    "files files files files files"
+    "add input options dictate send";
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
-  gap: 0 8px;
+  gap: 0 6px;
   width: 100%;
   min-height: 52px;
   padding: 7px 8px;
   border: 1px solid var(--sc-composer-line);
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  box-shadow: var(--sc-pill-shadow);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out), border-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .attachmentList {
@@ -167,6 +176,8 @@
 
 
 .addControl { grid-area: add; }
+.dictationControl { grid-area: dictate; display: grid; place-items: center; }
+.dictationControl:empty { display: none; }
 .sendControl { grid-area: send; }
 
 /* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
@@ -658,7 +669,12 @@
   padding: 0;
   min-width: 0;
 }
-.sourceList > li + li { border-block-start: 1px solid var(--sc-line); }
+.sourceList > li + li { border-block-start: 1px solid var(--sc-line-soft); }
+.toolBody .sourceList:not([data-chips]) {
+  padding: .25rem .5rem;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-soft);
+}
 .sourceLink {
   display: flex;
   align-items: center;
@@ -670,6 +686,15 @@
   text-decoration: none;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
+.sourceList[data-chips] { display: flex; flex-wrap: wrap; gap: .375rem; }
+.sourceList[data-chips] > li { border: 0; min-width: 0; max-width: 100%; }
+.sourceList[data-chips] .sourceLink {
+  gap: .375rem;
+  padding-inline: .675rem;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-soft);
+}
+.sourceChipHost { min-width: 0; overflow-wrap: anywhere; font-size: .875rem; }
 .sourceLink:focus-visible, .activityToggle:focus-visible {
   outline: 2px solid var(--sc-dimmed);
   outline-offset: 1px;
@@ -805,33 +830,58 @@
   .homeDock { grid-row: 2; }
   .guestHome { padding-block: 1rem; }
   .transcript { gap: .875rem; }
-  .message[data-author='user'] { max-width: 88%; }
+  .message[data-author='user'] { max-width: 80%; }
+  .threadTitle { font-weight: 500; }
+  .mobileThreadHeader { gap: 8px; }
+  .mobileThreadHeader > button {
+    border-radius: var(--sc-radius-pill);
+    border: 1px solid var(--sc-chrome-line);
+    background: var(--sc-chrome);
+  }
+  .activityToggle { color: var(--sc-faint); }
   .activity { margin-block: 0; }
   .activityToggle, .turnSources { min-height: var(--sc-control-touch); }
+  .homeGreeting { flex-direction: column; gap: .375rem; }
   .composer {
     grid-template-areas:
-      "files files files"
-      "input input input"
-      "add options send";
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 3px 2px;
-    padding: 8px;
-    border-color: var(--sc-line-soft);
-    border-radius: var(--sc-radius-dialog);
+      "files files files files"
+      "options options options options"
+      "add input dictate send";
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0 3px;
+    min-height: 50px;
+    padding: 3px 4px;
+    border-color: var(--sc-composer-line);
+    border-radius: var(--sc-radius-composer);
   }
-  .input textarea { padding: 4px 6px; }
+  .input textarea { padding: .3rem .125rem; }
+  .composer:not(:focus-within):not([data-options]) textarea:placeholder-shown { text-align: center; }
   .bottom button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
-  .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
-  .addControl button, .sendControl .sendButton, .dictationButton {
+  .message[data-author='user'] .bottom > button:not([aria-haspopup='menu']) { display: none; }
+  .message[data-author='user'] .bottom { padding-block-start: 0; }
+  .addControl button, .dictationControl button { --button-icon-size: 22px; }
+  .addControl, .sendControl, .dictationControl { min-height: var(--sc-control-touch); }
+  .addControl button, .sendControl .sendButton, .dictationControl button {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
     flex-shrink: 0;
   }
+  .sendControl:has(button:disabled) { display: none; }
   .composerChip { min-height: var(--sc-control-touch); font-size: .875rem; }
   .reasoningChip { --button-pr: .875rem; }
   .composer .formatButton { display: none; }
-  .composerOptions { gap: 2px; flex-wrap: wrap; overflow: visible; }
-  .addControl, .sendControl { align-self: end; }
+  .composerOptions {
+    display: none;
+    gap: .25rem;
+    padding-inline: .5rem;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .composer[data-options] .composerOptions {
+    display: flex;
+    animation: turn-in var(--sc-motion-fast) var(--sc-ease-out);
+  }
   .sendControl .sendButton {
     --color-background-primary-solid: var(--sc-composer-action);
     --color-background-primary-solid-hover: color-mix(in srgb, var(--sc-composer-action), var(--sc-on-composer-action) 12%);
@@ -844,6 +894,7 @@
 @media (prefers-reduced-motion: reduce) {
   .transcript > .message, .virtualRow[data-last] > .message, .activityBody,
   .spin, .thinking, .mermaidPending, .scrollToBottom, .queueBanner,
+  .composer[data-options] .composerOptions,
   .dictationRecording, .waitingDots span { animation: none; }
   .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
   .activity::details-content, .sourceLink, .surfaceAccordionItem > button::after,

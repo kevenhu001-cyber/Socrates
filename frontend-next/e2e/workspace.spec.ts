@@ -264,7 +264,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.goto(`/chat/${richId}`);
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Today' }).getByRole('link', { name: 'Understanding derivatives' })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(8, 9, 11)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('table')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('conversation-dark.png'), animations: 'disabled' });

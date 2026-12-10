@@ -4,6 +4,7 @@ import {
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { SettingsSlider } from '@openai/apps-sdk-ui/components/Icon';
 import { Camera, Ellipsis, Image, Telescope } from 'lucide-react';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -68,12 +69,13 @@ function HomeTitle({ name }: { name?: string }) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const greeting = mobile
-    ? t({ en: 'What’s on your mind?', zh: '今天想聊什么？' })
+    ? t({ en: 'What’s on your mind?', zh: '你好' })
     : name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return <div className={styles.homeGreeting}>
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
+    {mobile && <p className={styles.homeSubtitle}>{t({ en: 'How can I help?', zh: '我能帮你做些什么？' })}</p>}
   </div>;
 }
 
@@ -351,6 +353,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
   };
 
   const [hasSelection, setHasSelection] = useState(false);
+  const [optionsOpen, options] = useDisclosure(false);
   const wrapSelection = (marker: string) => {
     const textarea = root.current?.querySelector('textarea');
     if (!(textarea instanceof HTMLTextAreaElement)) return;
@@ -363,13 +366,13 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
     syncSlashQuery();
   };
-  const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+  const placeholder = followUp ? t({ en: 'Ask a follow-up', zh: '继续提问' }) : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   return <div className={styles.composeArea}>
     {slashQuery != null && (
       <SlashMenu query={slashQuery} onPick={pickTemplate} onManage={templatesDisclosure.open} />
     )}
-    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root} onInput={onComposerInput}>
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root data-options={optionsOpen || mode === 'tutor' || Boolean(directive) || undefined} ref={root} onInput={onComposerInput}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
         <AttachmentMenu addLibraryFile={addLibraryFile} canSwitchMode={canSwitchMode} mode={mode}
@@ -377,6 +380,7 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
           }}
+          onToggleOptions={options.toggle} optionsOpen={optionsOpen}
           onOpenTemplates={templatesDisclosure.open}
           onOpenCanvas={openCanvas} />
       </div>
@@ -406,8 +410,8 @@ function ConversationComposer({ disabled, canSwitchMode, followUp, mode, learnin
         </>}
         <ReasoningMenu />
         <ModelSelector compact className={`${styles.composerChip} ${styles.modelChip}`} />
-        <DictationButton />
       </div>
+      <div className={styles.dictationControl}><DictationButton /></div>
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
@@ -544,13 +548,15 @@ const MODE_PRESETS = [
   },
 ] as const;
 
-function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates, onOpenCanvas }: {
+function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, onOpenTemplates, onOpenCanvas, onToggleOptions, optionsOpen }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   canSwitchMode: boolean;
   mode: 'chat' | 'tutor';
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenCanvas: () => void;
+  onToggleOptions: () => void;
+  optionsOpen: boolean;
 }) {
   const setMode = useChatOptions((state) => state.setMode);
   const speed = useChatOptions((state) => state.speed);
@@ -630,6 +636,11 @@ function AttachmentMenu({ addLibraryFile, canSwitchMode, mode, onOpenResearch, o
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
+        {mobile && mode === 'chat' && !directive && <Menu.Item leftSection={<SettingsSlider width={20} height={20} aria-hidden />}
+          onClick={onToggleOptions}>
+          {optionsOpen ? t({ en: 'Hide reply options', zh: '隐藏回复选项' })
+            : t({ en: 'Model and reasoning', zh: '模型与推理' })}
+        </Menu.Item>}
         <Menu.CheckboxItem checked={webSearch} onChange={setWebSearch}>
           <span className={styles.menuRow}>
             <GlobeIcon size={20} className={styles.menuAccentGlyph} />
