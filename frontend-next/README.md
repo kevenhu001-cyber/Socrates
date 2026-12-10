@@ -39,9 +39,8 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-phone layout places mode selection in the header and the composer at the bottom. The phone composer rests as one line; model and reasoning controls are available from its
-attachment menu (always visible for active Tutor or writing options). Keep Web navigation
-separate from the native app’s tab bar. The palette, wordmark and visual controls belong to
+phone layout places mode selection in the header and the composer at the bottom. The model and
+attachment menus open beside that composer. The palette, wordmark and visual controls belong to
 Socrates. The favicon and logo use the existing repository assets.
 
 ## UI conventions
@@ -54,12 +53,14 @@ provides controls and glyphs, not a second chat renderer. Its theme attribute fo
 resolved Mantine color scheme; do not add another preference store or a dual control for the same
 action. Keep Socrates branding, fonts, and provider marks.
 
+For visual polish, keep the established control silhouettes and existing layout. Tune surface colors,
+outline contrast and subtle shadows through the theme tokens before changing radii or geometry.
+
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
 Tool activity is a borderless muted disclosure row whose result sits flush in the column — source
 links in the same disclosure, code in one soft sheet, and output as plain mono text. In search
-rows, count unique sites when collapsed and retain distinct page URLs when expanded. One
-page per site can use a domain chip; repeated sites show the separate page titles.
+rows, count unique sites when collapsed and list distinct page URLs when expanded.
 Visualizations and interactive surfaces draw directly on the transcript canvas: spacing and
 hairlines separate regions instead of nested cards or tinted washes, titles and captions stay on
 the secondary text rung, and chart axes, legends and gridlines sit one step quieter than the data.

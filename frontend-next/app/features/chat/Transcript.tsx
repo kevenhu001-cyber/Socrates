@@ -167,17 +167,15 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, inline = false }: { sources: LinkedSource[]; inline?: boolean }) {
-  const chips = inline && sources.length <= 3 && uniqueHosts(sources).length === sources.length;
-  return <ul className={styles.sourceList} data-chips={chips || undefined}>
+function SourceList({ sources }: { sources: LinkedSource[] }) {
+  return <ul className={styles.sourceList}>
     {sources.map((source) => <li key={source.url}>
-      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
-        title={chips ? source.title : undefined} aria-label={chips ? source.title : undefined}>
+      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
         <SiteMark source={source} />
-        {chips ? <span className={styles.sourceChipHost}>{source.host}</span> : <span className={styles.sourceCopy}>
+        <span className={styles.sourceCopy}>
           <span className={styles.sourceTitle}>{source.title}</span>
           <span className={styles.sourceHost}>{source.host}</span>
-        </span>}
+        </span>
       </a>
     </li>)}
   </ul>;
@@ -298,7 +296,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
             : t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' })}
       </Text>}
       {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
-      {sources.length > 0 && <SourceList sources={sources} inline />}
+      {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {showOutput && <pre className={styles.toolJson}>{output}</pre>}
       {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
@@ -623,9 +621,6 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
             <Menu.Item onClick={() => { void copyText(text); }}>
               {t({ en: 'Copy message', zh: '复制消息' })}
             </Menu.Item>
-            {role === 'user' && <ActionBarPrimitive.Edit asChild>
-              <Menu.Item leftSection={<PencilIcon size={16} />}>{t({ en: 'Edit message', zh: '编辑消息' })}</Menu.Item>
-            </ActionBarPrimitive.Edit>}
             {sources.length > 0 && (
               <Menu.Item onClick={() => setSourcesOpen(true)}>
                 {t({ en: `View sources (${sources.length})`, zh: `查看来源（${sources.length}）` })}

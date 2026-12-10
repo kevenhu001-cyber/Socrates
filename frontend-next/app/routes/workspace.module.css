@@ -511,12 +511,6 @@
   .header .chromeButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
-    border-radius: var(--sc-radius-pill);
-  }
-  .header > .chromeButton:first-child, .header > .chromeButton:last-child {
-    border: 1px solid var(--sc-chrome-line);
-    background: var(--sc-chrome);
-    --ai-hover: var(--sc-float);
   }
 
   .nav {
