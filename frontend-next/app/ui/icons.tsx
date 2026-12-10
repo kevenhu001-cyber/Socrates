@@ -10,7 +10,7 @@ import {
   SoundOffSpeaker, SoundOnReadOutLoudSpeaker,
   Stack, Star, StarFilled, Storage, Sun, Tag, ThumbDown, ThumbUp, Unarchive, Unpin,
 } from '@openai/apps-sdk-ui/components/Icon';
-import { LoaderCircle, LogIn, ZoomIn, ZoomOut } from 'lucide-react';
+import { HatGlasses, LoaderCircle, LogIn, ZoomIn, ZoomOut } from 'lucide-react';
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'focusable'> & { size?: number };
 export type UiIcon = ComponentType<IconProps>;
@@ -77,6 +77,7 @@ export const ResearchIcon = icon(DeepSearchTelescope);
 export const DownloadIcon = icon(Download);
 export const ExternalLinkIcon = icon(ExternalLink);
 export const PreviewIcon = icon(Eye);
+export const IncognitoIcon = icon(HatGlasses);
 export const FileAudioIcon = icon(FileAudio);
 export const FileIcon = icon(FileBlank);
 export const FileCodeIcon = icon(FileCode);

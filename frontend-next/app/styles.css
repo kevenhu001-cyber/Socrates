@@ -70,6 +70,32 @@ mark[data-find-mark][data-find-active='1'] {
   box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
+/* Mantine's stock press feedback translates the control 1px downward, which
+   reads as the button jittering out from under the pointer. Press feedback
+   stays on color alone. */
+.mantine-active:active { transform: none; }
+
+/* Mantine v9 trims button/chip label boxes to the Latin cap height
+   (text-box-trim). That clips CJK glyphs above the cap line and Latin
+   descenders below the alphabetic baseline, so bilingual labels render
+   sheared. Restore the full em box — the label's flex parent already
+   centers it optically. */
+.mantine-Button-label,
+.mantine-Chip-label {
+  text-box-trim: none;
+  text-box-edge: auto;
+}
+
+/* The UA stylesheet sets code/kbd/samp to plain monospace, and an
+   element-level match always beats inheritance — so <pre><code> blocks
+   rendered in the browser's default mono (with SimSun-class CJK fallback)
+   no matter what the parent declares. Pin the elements to our mono stack. */
+code,
+kbd,
+samp {
+  font-family: var(--sc-font-mono);
+}
+
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
   ::highlight(socrates-next-find), ::highlight(socrates-next-find-active) {
@@ -104,19 +130,6 @@ mark[data-find-mark][data-find-active='1'] {
 }
 
 .cookieConsent > strong { font-weight: var(--sc-weight-medium); }
-.cookieConsent > a { align-self: flex-start; color: var(--sc-text); font-size: .8125rem; }
-
-/* On phones the composer owns the bottom edge, so the consent card docks
-   under the top bar instead of covering the send controls. */
-@media (max-width: 47.999em) {
-  .cookieConsent {
-    top: calc(var(--sc-topbar-height, 56px) + 8px);
-    right: 12px;
-    left: 12px;
-    bottom: auto;
-    width: auto;
-  }
-}
 
 .cookieConsentActions {
   display: flex;

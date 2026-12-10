@@ -10,6 +10,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type 
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
+import { useIncognito } from '../features/chat/incognito';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
@@ -19,8 +20,8 @@ import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { IconButton } from '../ui/IconButton';
 import {
-  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
-  LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
+  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  IncognitoIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
@@ -48,6 +49,7 @@ export default function Workspace() {
   const navigate = useNavigate();
   const shellRef = useRef<HTMLDivElement>(null);
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const incognito = useIncognito((state) => state.on);
   const reduceMotion = useReducedMotion();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
@@ -130,9 +132,11 @@ export default function Workspace() {
         </> : <>
           {homePage && account.data && <div className={styles.mobileMode} ref={setMobileHeaderSlot} />}
           {account.data && homePage ? (
-            <ActionIcon component={Link} to="/plugins" variant="subtle" color="gray"
-              className={styles.chromeButton} aria-label={t({ en: 'Plugins', zh: '插件' })}>
-              <PluginsIcon size={21} />
+            <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
+              className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+              aria-pressed={incognito}
+              onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+              <IncognitoIcon size={20} />
             </ActionIcon>
           ) : account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
@@ -201,8 +205,8 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
         </Link>
         <div className={styles.navHeaderActions}>
           {mobile ? (
-            <SdkButton color="secondary" variant="ghost" uniform size="2xl" iconSize="lg"
-              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><XmarkIcon /></SdkButton>
+            <SdkButton color="secondary" variant="ghost" uniform size="md"
+              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><XmarkIcon size={20} /></SdkButton>
           ) : (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
@@ -454,14 +458,18 @@ function ConversationListOptions({ user, organization, organize }: {
         </SdkButton>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.RadioGroup value={organization} onChange={(value) => organize(value === 'projects' ? 'projects' : 'list')}>
-          <Menu.RadioItem value="list" closeMenuOnClick checkIcon={<CheckIcon size={16} />}>
-            {t({ en: 'By date', zh: '按时间排列' })}
-          </Menu.RadioItem>
-          <Menu.RadioItem value="projects" closeMenuOnClick checkIcon={<CheckIcon size={16} />}>
-            {t({ en: 'Group by project', zh: '按项目分组' })}
-          </Menu.RadioItem>
-        </Menu.RadioGroup>
+        <Menu.Item aria-checked={organization === 'list'}
+          leftSection={<CalendarIcon size={16} />}
+          rightSection={organization === 'list' ? <CheckIcon size={16} /> : undefined}
+          onClick={() => organize('list')}>
+          {t({ en: 'By date', zh: '按时间排列' })}
+        </Menu.Item>
+        <Menu.Item aria-checked={organization === 'projects'}
+          leftSection={<ProjectsIcon size={16} />}
+          rightSection={organization === 'projects' ? <CheckIcon size={16} /> : undefined}
+          onClick={() => organize('projects')}>
+          {t({ en: 'Group by project', zh: '按项目分组' })}
+        </Menu.Item>
         <Menu.Divider />
         <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={open}>
           {t({ en: 'Archived conversations', zh: '已归档的对话' })}

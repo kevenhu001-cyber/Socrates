@@ -154,8 +154,8 @@
 .newChat {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: var(--sc-control);
+  gap: 8px;
+  height: var(--sc-control-small);
   min-width: 0;
   padding-block: 0;
   padding-inline: 8px 4px;
@@ -175,10 +175,10 @@
 
 .navLink > svg,
 .newChat > svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   flex: none;
-  stroke-width: 1.9;
+  stroke-width: 1.6;
   color: var(--sc-text);
   transition: color var(--sc-motion-fast, 140ms) var(--sc-ease-out);
 }
@@ -308,10 +308,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: var(--sc-control);
-  padding-inline: 8px 2px;
+  padding-inline: 8px 6px;
   border: 0;
   border-radius: var(--sc-radius-row);
   background: transparent;
@@ -324,9 +324,13 @@
   transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
-.accountTrigger + .footerAction { margin-inline-start: auto; }
-
-.accountIdentity { display: grid; min-width: 0; gap: 1px; }
+.accountIdentity {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .accountIdentity > strong {
   min-width: 0;
   overflow: hidden;
@@ -337,9 +341,12 @@
 
 .accountTier {
   flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--sc-line-soft);
   color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
-  font-size: 0.75rem;
-  line-height: 1;
+  font-size: 0.6875rem;
+  line-height: 1.2;
   text-transform: capitalize;
 }
 
@@ -533,8 +540,10 @@
   }
 
   .header .chromeButton {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+    min-height: var(--sc-control);
     border-radius: 50%;
   }
 
@@ -545,8 +554,8 @@
 
   .navHeader { height: 52px; }
   .navLink,
-  .newChat { height: 44px; font-size: 0.9375rem; }
-  .recentLink { font-size: 0.9375rem; line-height: 44px; }
+  .newChat { height: 36px; font-size: 0.9375rem; }
+  .recentLink { font-size: 0.9375rem; line-height: 40px; }
   .navFooter {
     min-height: calc(56px + env(safe-area-inset-bottom));
     padding-block-end: calc(6px + env(safe-area-inset-bottom));

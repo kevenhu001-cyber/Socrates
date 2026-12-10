@@ -260,6 +260,12 @@
 
 .composerMenu {
   max-width: calc(100vw - 2rem);
+  /* floating-ui's size middleware measures the room left between the trigger
+     and the viewport edge; the fallback covers the first pre-measure frame. */
+  max-height: min(var(--tool-menu-available, 72dvh), 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 6px;
 }
 .composerMenu[data-position^='top'] { --tool-menu-nudge: 4px; }
@@ -274,13 +280,6 @@
   display: grid;
   place-items: center;
   inline-size: 20px;
-}
-.composerSubMenu {
-  background: var(--sc-float);
-  max-height: min(72dvh, 30rem);
-  overflow-y: auto;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-menu);
 }
 .menuRow {
   display: flex;
@@ -371,6 +370,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* The button's own line-height collapses to the font size, which leaves
+     the label box shorter than the glyphs and overflow:hidden shears their
+     tops off. A taller line box keeps horizontal ellipsis without clipping. */
+  line-height: 1.45;
 }
 
 .contextChip {
@@ -428,12 +431,15 @@
 .mobileModelRow small { display: block; color: var(--sc-dimmed); font-size: .8125rem; }
 :is(.mobileSettingsHeading, .mobileModelRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
 .settingsBack { transform: rotate(180deg); }
-.effortSlider { margin-inline: .5rem; padding-block: .25rem; }
+/* Half of the 18px thumb travels past the track ends at min/max; the inline
+   padding absorbs that travel inside the component instead of letting the
+   thumb cross the popover edge. */
+.effortSlider { margin-inline: .5rem; padding-block: .5rem; padding-inline: 9px; }
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-thumb) {
   border-color: var(--sc-line);
-  background: var(--sc-on-composer-action);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 24%);
 }
 @container compose (max-width: 22rem) {
   .mobileSettingsTrigger > span { padding-inline: .55rem; }

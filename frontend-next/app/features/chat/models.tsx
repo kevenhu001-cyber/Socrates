@@ -249,7 +249,8 @@ export function MobileModelControls() {
         </UnstyledButton>
         <Slider className={styles.effortSlider} min={0} max={reasoningLevels.length - 1} step={1}
           value={index} onChange={(value) => setReasoning(reasoningLevels[value]!.id)}
-          color="var(--sc-accent)" size={24} thumbSize={28} label={null} thumbLabel={effortLabel}
+          color="var(--sc-accent)" size={6} thumbSize={18} thumbLabel={effortLabel}
+          label={(value) => t(reasoningLevels[value]!.label)}
           thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
       </>}
     </Popover.Dropdown>

@@ -7,6 +7,7 @@ import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage } from './messages';
+import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
 
@@ -117,6 +118,7 @@ export function useConversation({
   const [approvalWaiting, setApprovalWaiting] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const selectedMode = useChatOptions((store) => store.mode);
+  const incognito = useIncognito((store) => store.on);
   const reasoning = useChatOptions((store) => store.reasoning);
   const speed = useChatOptions((store) => store.speed);
   const directive = useChatOptions((store) => store.directive);
@@ -302,31 +304,37 @@ export function useConversation({
     preparing.current = preparation;
     try {
       if (opening) {
-        // The server's session fork is durable and uses the same contract as
-        // the existing app. Only persist rows explicitly included in the fork.
-        const title = session?.title || textOf(lastUser!).trim().slice(0, 100) ||
-          lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
-        const saved = await api<{ id: string }>('/api/v2/sessions', {
-          method: 'POST',
-          signal: preparation.signal,
-          body: JSON.stringify({
-            id: newId, title, mode, kind: mode, phase: 'chat', projectId,
-            ...(options.fork && id ? {
-              branchedFrom: { sessionId: id, clientId: messageId(lastUser!) },
-              messages: history.map((message) => ({
-                role: message.role, clientId: messageId(message), rawText: textOf(message),
-                content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
-                summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
-                turnRuntime: message.turnRuntime,
-                ...(message.html ? { html: message.html } : {}),
-              })),
-            } : {}),
-          }),
-        });
-        id = saved.id;
+        if (incognito) {
+          /* No session row: the stream below goes out unbound, so nothing
+             about this conversation is ever persisted server-side. */
+          id = newId;
+        } else {
+          // The server's session fork is durable and uses the same contract as
+          // the existing app. Only persist rows explicitly included in the fork.
+          const title = session?.title || textOf(lastUser!).trim().slice(0, 100) ||
+            lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
+          const saved = await api<{ id: string }>('/api/v2/sessions', {
+            method: 'POST',
+            signal: preparation.signal,
+            body: JSON.stringify({
+              id: newId, title, mode, kind: mode, phase: 'chat', projectId,
+              ...(options.fork && id ? {
+                branchedFrom: { sessionId: id, clientId: messageId(lastUser!) },
+                messages: history.map((message) => ({
+                  role: message.role, clientId: messageId(message), rawText: textOf(message),
+                  content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
+                  summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
+                  turnRuntime: message.turnRuntime,
+                  ...(message.html ? { html: message.html } : {}),
+                })),
+              } : {}),
+            }),
+          });
+          id = saved.id;
+        }
         sessionId.current = id;
         setActiveSessionId(id);
-        void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
+        if (!incognito) void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       }
       if (!mounted.current) return;
       if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
@@ -339,9 +347,9 @@ export function useConversation({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
         webSearch: true,
         response_speed: speed,
-        sessionId: currentId,
-        ragSessionId: currentId,
-        projectId,
+        sessionId: incognito ? undefined : currentId,
+        ragSessionId: incognito ? undefined : currentId,
+        projectId: incognito ? undefined : projectId,
         assistantId: session?.assistantId || undefined,
         providerId: model.id,
         mode,
@@ -364,10 +372,12 @@ export function useConversation({
       if (!result.error?.retryable) savePendingTurn(currentId);
       publish(assistantId, resultPatch(result, t));
       setRetryNotice(null);
-      void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
-      void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
-      if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
-      if ((opening || !session?.id) && result.status === 'completed' && !queuedRef.current) {
+      if (!incognito) {
+        void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
+        void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
+        if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
+      }
+      if (!incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current) {
         void navigate(`/chat/${encodeURIComponent(currentId)}`);
       }
     } catch (err) {
@@ -388,7 +398,7 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
 
   /* Variant groups: assistant replies sharing one parent (explicit
      parentId, else the preceding user row). Editing/regenerating in this

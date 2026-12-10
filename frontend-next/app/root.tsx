@@ -109,9 +109,17 @@ function CookieConsent() {
       <strong id="cookie-consent-title">{t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}</strong>
       <Text size="sm" c="dimmed">
         {t({
-          en: 'We use strictly necessary cookies to keep Socrates working. Optional cookies, such as analytics cookies, are used only with your permission.',
-          zh: '我们使用严格必需的 Cookie 来让 Socrates 正常运行。只有在你允许后，我们才会放置非必要 Cookie（例如分析 Cookie）。',
+          en: 'We use strictly necessary cookies to keep Socrates working. Optional cookies, such as analytics cookies, are used only with your permission. Learn more in our ',
+          zh: '我们使用严格必需的 Cookie 来让 Socrates 正常运行。只有在你允许后，我们才会放置非必要 Cookie（例如分析 Cookie）。详见',
         })}
+        <a href="https://topodrive.top/privacy" target="_blank" rel="noopener noreferrer">
+          {t({ en: 'Privacy policy', zh: '隐私政策' })}
+        </a>
+        {t({ en: ' and ', zh: '和' })}
+        <a href="https://topodrive.top/terms" target="_blank" rel="noopener noreferrer">
+          {t({ en: 'Terms of service', zh: '用户协议' })}
+        </a>
+        {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
         <SdkButton color="secondary" variant="outline" size="lg" onClick={() => choose('essential')}>
@@ -121,9 +129,6 @@ function CookieConsent() {
           {t({ en: 'Accept all', zh: '全部接受' })}
         </SdkButton>
       </div>
-      <a href="https://topodrive.top/privacy" target="_blank" rel="noopener noreferrer">
-        {t({ en: 'Privacy policy', zh: '隐私政策' })}
-      </a>
     </div>
   );
 }

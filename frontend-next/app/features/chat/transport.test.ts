@@ -114,6 +114,8 @@ describe('chat transport', () => {
         ok: true,
         status: 'completed',
         output: 'ok',
+        // The call arrives before any answer text, so its inline anchor is 0.
+        textOffset: 0,
       },
     ]);
 

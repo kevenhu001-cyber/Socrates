@@ -24,8 +24,10 @@ import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
 import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
+import { useIncognito } from './incognito';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, FileTextIcon, PaperclipIcon, PhotosIcon, PluginsIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon, LibraryIcon,
+  PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
@@ -39,6 +41,9 @@ export default function ChatPage() {
   const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
   const account = useAccount();
   const t = useLanguage();
+  /* Toggling incognito re-keys the conversation: both directions reset to a
+     fresh ephemeral (or fresh standard) draft, never carrying content across. */
+  const incognito = useIncognito((state) => state.on);
   const session = useQuery({
     queryKey: ['conversation', account.data?.id, chatId],
     queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId ?? '')}?tail=40`, { signal }),
@@ -60,7 +65,7 @@ export default function ChatPage() {
   }
   if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
-  return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}`}
+  return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}:${incognito ? 'incognito' : 'standard'}`}
     session={session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
     projectId={session.data?.projectId ?? search.get('project') ?? undefined}
     initialPrompt={initialPrompt} />;
@@ -400,7 +405,10 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     textarea.focus();
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
   };
-  const placeholder = t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+  const incognito = useIncognito((state) => state.on);
+  const placeholder = incognito
+    ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
+    : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
@@ -540,6 +548,7 @@ function LearningModeChip({ value, onChange }: {
 const MODE_PRESETS = [
   {
     id: 'write',
+    Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
     sub: { en: 'Draft a polished document', zh: '起草润色文档' },
     instruction: {
@@ -549,6 +558,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'explore',
+    Icon: GlobeIcon,
     label: { en: 'Explore', zh: '探索' },
     sub: { en: 'Survey broadly before going deep', zh: '先全面survey再深入' },
     instruction: {
@@ -558,6 +568,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'analyze',
+    Icon: DiagramIcon,
     label: { en: 'Analyze', zh: '分析' },
     sub: { en: 'Step-by-step reasoning', zh: '分步骤推理' },
     instruction: {
@@ -567,6 +578,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'study',
+    Icon: LibraryIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
     sub: { en: 'A structured study outline', zh: '结构化学习提纲' },
     instruction: {
@@ -625,7 +637,7 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
     {attachmentError && <span role="alert" className={styles.attachmentError}>
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
-    <Menu position="top-start" floatingStrategy={mobile ? 'fixed' : 'absolute'}
+    <Menu position={mobile ? 'top-start' : 'bottom-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={{
@@ -639,16 +651,16 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
           setMobileMenuOffset(trigger.getBoundingClientRect().top - composer.getBoundingClientRect().top + 4);
         }
       }}
-      middlewares={mobile ? {
-        flip: false,
+      middlewares={{
+        flip: mobile ? false : true,
         shift: { padding: 16 },
         size: {
-          padding: { top: 52, bottom: 12 },
+          padding: mobile ? { top: 52, bottom: 12 } : 12,
           apply: ({ availableHeight, elements }) => {
             elements.floating.style.setProperty('--tool-menu-available', `${Math.max(0, availableHeight)}px`);
           },
         },
-      } : { shift: { padding: 16 } }}
+      }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 320}
       classNames={{ dropdown: styles.composerMenu }}
       styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
@@ -691,37 +703,33 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
             <span className={styles.menuRowSub}>{t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}</span>
           </span>
         </Menu.Item>}
-        <Menu.Sub position={mobile ? 'top-start' : 'right-end'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
-          offset={4} width={mobile ? 235 : 220}>
-          <Menu.Sub.Target>
-            <Menu.Sub.Item leftSection={<EllipsisIcon />}>{t({ en: 'More tools', zh: '更多工具' })}</Menu.Sub.Item>
-          </Menu.Sub.Target>
-        <Menu.Sub.Dropdown className={styles.composerSubMenu}>
-            <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
-              {t({ en: 'Connected apps', zh: '已连接的应用' })}
-            </Menu.Item>
-            <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
-              {t({ en: 'Prompt templates', zh: '提示词模板' })}
-            </Menu.Item>
-            {!mobile && <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
-              {t({ en: 'Canvas', zh: '画布' })}
-            </Menu.Item>}
-            <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
-            {MODE_PRESETS.map((preset) => {
-              const instruction = t(preset.instruction);
-              return <Menu.CheckboxItem key={preset.id} checked={directive === instruction}
-                onChange={(checked) => setDirective(checked ? instruction : null)}>{t(preset.label)}</Menu.CheckboxItem>;
-            })}
-            {mobile && <>
-              <Menu.Divider />
-              <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
-              <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
-                <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
-                <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
-              </Menu.RadioGroup>
-            </>}
-          </Menu.Sub.Dropdown>
-        </Menu.Sub>
+        <Menu.Divider />
+        <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
+          {t({ en: 'Connected apps', zh: '已连接的应用' })}
+        </Menu.Item>
+        <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
+          {t({ en: 'Prompt templates', zh: '提示词模板' })}
+        </Menu.Item>
+        {!mobile && <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
+          {t({ en: 'Canvas', zh: '画布' })}
+        </Menu.Item>}
+        <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
+        {MODE_PRESETS.map((preset) => {
+          const instruction = t(preset.instruction);
+          const active = directive === instruction;
+          return <Menu.Item key={preset.id} aria-checked={active}
+            leftSection={<preset.Icon size={18} />}
+            rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
+            onClick={() => setDirective(active ? null : instruction)}>{t(preset.label)}</Menu.Item>;
+        })}
+        {mobile && <>
+          <Menu.Divider />
+          <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
+          <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
+            <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
+            <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
+          </Menu.RadioGroup>
+        </>}
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>
