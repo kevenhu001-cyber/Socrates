@@ -79,6 +79,7 @@ export interface StoredMessage {
   turnRuntime?: TurnRuntimeView | null;
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
+  failure?: string;
 }
 
 export interface HistoryCursor {
@@ -258,6 +259,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
   const custom: Record<string, unknown> = {};
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
+  if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (typeof message.html === 'string' && message.html) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,

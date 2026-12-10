@@ -772,6 +772,22 @@
 .thinking { animation: breathe 1.6s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .65; } }
 
+.turnRecovery {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .375rem .75rem;
+  margin-block: .625rem .125rem;
+  color: var(--sc-dimmed);
+  font-size: .875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .turnRetry { min-height: var(--sc-control-touch); }
+}
+
 /* chat-demo message footer: one row, buttons 10px apart, the assistant row
    nudged 6px left so the first icon centre-lines with the text edge. */
 .bottom {

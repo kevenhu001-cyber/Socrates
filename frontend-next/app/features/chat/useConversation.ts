@@ -43,7 +43,7 @@ function makeAssistant(id: string): StoredMessage {
   return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
 }
 
-function resultPatch(result: ChatStreamResult): Partial<StoredMessage> {
+function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>): Partial<StoredMessage> {
   return {
     rawText: result.text,
     reasoningContent: result.reasoning,
@@ -53,6 +53,7 @@ function resultPatch(result: ChatStreamResult): Partial<StoredMessage> {
     ...(result.html ? { html: result.html } : {}),
     ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}),
     state: result.status === 'completed' ? undefined : result.status,
+    failure: result.status === 'failed' && result.error ? humanError(result.error, t) : undefined,
   };
 }
 
@@ -207,11 +208,13 @@ export function useConversation({
         ...streamHandlers(pending.assistantId), signal: abort.signal, fetch: apiResponse,
       }).then((result) => {
         if (abort.signal.aborted) return;
-        publish(pending.assistantId, resultPatch(result));
-        if (result.error) setError(humanError(result.error, t));
+        publish(pending.assistantId, resultPatch(result, t));
         savePendingTurn(id);
       }).catch((err: unknown) => {
-        if (!abort.signal.aborted) setError(err instanceof Error ? err.message : String(err));
+        if (!abort.signal.aborted) {
+          publish(pending.assistantId, { state: 'failed', failure: err instanceof Error ? err.message : String(err) });
+          savePendingTurn(id);
+        }
       }).finally(() => {
         if (recovery.current?.abort !== abort) return;
         recovery.current = null;
@@ -286,6 +289,7 @@ export function useConversation({
     const newId = crypto.randomUUID();
     const opening = !id || options.fork;
     let controller: ChatStreamController | undefined;
+    let hasAssistant = false;
     const preparation = new AbortController();
     preparing.current = preparation;
     try {
@@ -318,8 +322,10 @@ export function useConversation({
       if (!id || !mounted.current || preparation.signal.aborted) return;
       const currentId = id;
       setMessages([...history, makeAssistant(assistantId)]);
+      hasAssistant = true;
       controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions, webSearch, directive),
+        messages: applyTurnInstructions(history, customInstructions, directive),
+        webSearch,
         response_speed: speed,
         sessionId: currentId,
         ragSessionId: currentId,
@@ -344,17 +350,17 @@ export function useConversation({
       const result = await controller.result;
       if (!mounted.current || active.current !== controller) return;
       if (!result.error?.retryable) savePendingTurn(currentId);
-      publish(assistantId, resultPatch(result));
+      publish(assistantId, resultPatch(result, t));
       setRetryNotice(null);
-      if (result.error) setError(humanError(result.error, t));
       void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
       if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
-      if (opening && result.status === 'completed') void navigate(`/chat/${encodeURIComponent(currentId)}`);
+      if ((opening || !session?.id) && result.status === 'completed') void navigate(`/chat/${encodeURIComponent(currentId)}`);
     } catch (err) {
       if (mounted.current && !preparation.signal.aborted) {
-        setError(err instanceof Error ? err.message : String(err));
-        publish(assistantId, { state: 'failed' });
+        const failure = err instanceof Error ? err.message : String(err);
+        if (hasAssistant) publish(assistantId, { state: 'failed', failure });
+        else setError(failure);
       }
     } finally {
       busy.current = false;
@@ -362,7 +368,7 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, learningMode, mode, model, navigate, reasoning, speed, webSearch, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
 
   /* Variant groups: assistant replies sharing one parent (explicit
      parentId, else the preceding user row). Editing/regenerating in this
@@ -456,7 +462,10 @@ export function useConversation({
     const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
     if (index === -1) return;
     const next = visibleMessages[index + 1];
-    const continueFailed = next?.state === 'failed' || next?.state === 'cancelled';
+    // Retrying the final incomplete reply stays in this chat; a historical
+    // branch must not replace the subsequent transcript.
+    const continueFailed = next === visibleMessages.at(-1)
+      && (next?.state === 'failed' || next?.state === 'cancelled');
     await start(visibleMessages.slice(0, index + 1), {
       fork: !continueFailed && Boolean(sessionId.current),
       assistantId: continueFailed ? messageId(next) : undefined,
@@ -519,7 +528,7 @@ const TONE_VOICE: Record<string, string> = {
   candid: 'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
 };
 
-function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, webSearch = true, modeDirective?: string | null) {
+function applyTurnInstructions(history: StoredMessage[], instructions?: string | null, modeDirective?: string | null) {
   const messages = buildProviderHistory(history);
   let language: string | null = null;
   let tone: string | null = null;
@@ -534,9 +543,6 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
     modeDirective?.trim() || undefined,
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
-    /* The composer toggle is the user's tool consent: off means this turn
-       must not call the web search/fetch tools at all. */
-    webSearch ? null : 'Do not use web search or web fetch tools in this reply; answer from your own knowledge.',
   ].filter(Boolean);
   return directives.length
     ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }, ...messages.slice(-99)]

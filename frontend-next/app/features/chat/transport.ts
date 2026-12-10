@@ -92,6 +92,7 @@ export interface ChatStreamRequest {
   learningMode?: string;
   learningFocus?: string;
   clientTimeZone?: string;
+  webSearch?: boolean;
   turnId?: string;
   clientTurn?: ChatClientTurn;
   [key: string]: unknown;

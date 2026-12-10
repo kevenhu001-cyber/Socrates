@@ -423,6 +423,26 @@ function useMessageRating(messageId: string) {
   return { accepted, vote };
 }
 
+function TurnRecovery({ readOnly }: { readOnly?: boolean }) {
+  const t = useLanguage();
+  const reason = useAuiState((state) => state.message.status?.type === 'incomplete' ? state.message.status.reason : null);
+  const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  if (reason !== 'error' && reason !== 'cancelled') return null;
+  const failed = reason === 'error';
+  return <div className={styles.turnRecovery}>
+    <span role={failed ? 'alert' : 'status'}>
+      {failed ? (
+        typeof failure === 'string' && failure ? failure : t({ en: 'The response did not finish.', zh: '未能完成回复。' })
+      ) : t({ en: 'Stopped generating', zh: '已停止生成' })}
+    </span>
+    {!readOnly && <ActionBarPrimitive.Reload asChild>
+      <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
+        {t({ en: 'Try again', zh: '重试' })}
+      </Button>
+    </ActionBarPrimitive.Reload>}
+  </div>;
+}
+
 /* Touch history has no hover. Keep a discoverable More target instead of a
    permanent toolbar under every bubble; its actions use the same handlers. */
 const TouchActions = createContext(false);
@@ -442,6 +462,8 @@ function MessageActions({ text, variant, switchVariant }: {
     return false;
   });
   const running = useAuiState((s) => s.message.status?.type === 'running');
+  const recovery = useAuiState((s) => s.message.status?.type === 'incomplete' &&
+    (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'));
   const createdAtMs = useAuiState((s) => s.message.createdAt?.getTime() ?? null);
   const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
   const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
@@ -471,7 +493,7 @@ function MessageActions({ text, variant, switchVariant }: {
         onClick={() => rating.vote('up')}><ThumbUp aria-hidden /></Button>
       <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
         onClick={() => rating.vote('down')}><ThumbDown aria-hidden /></Button>
-      <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>
+      {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
     </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
     {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
       {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeft aria-hidden /></Button>}
@@ -487,7 +509,7 @@ function MessageActions({ text, variant, switchVariant }: {
         {assistant ? <>
           <Menu.Item leftSection={<ThumbUp width={16} height={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
           <Menu.Item leftSection={<ThumbDown width={16} height={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
-          <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>
+          {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
         {assistant && variant && <>
           <Menu.Divider />
@@ -607,6 +629,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <span /><span /><span />
         </div>}
       </div>
+      {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
       {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}
     </MessagePrimitive.Root>
   );

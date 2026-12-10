@@ -93,8 +93,10 @@ measures only the `frontend/` tree; it is not a production-source status report 
 Tool rows use the turn's text offsets. They land between Markdown blocks, never inside a
 code fence, table or equation. Older tools without offsets remain before the answer.
 
-1. Restore per-message extension selection and wire the network-off setting to the actual tool
-   policy before presenting it as a guarantee. Do not add approval UI without a live server contract.
+1. Restore per-message extension selection. The Web search toggle already suppresses public
+   web, image, and arXiv tools in the server registry for each direct chat turn; it is not
+   an offline mode and does not change account-level connected-app permissions. Do not add
+   approval UI without a live server contract.
 2. Restore published artifact links. The shared reader handles conversations and exams; a legacy
    published artifact can also use `/a/:token` but needs a reader for its own public token contract.
 
