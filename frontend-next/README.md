@@ -120,10 +120,10 @@ as the self-hosted fallback for platforms or glyphs they do not cover.
 | --- | --- | --- |
 | Shell and account | Nested workspace, recent sessions (time or project groups), move between projects, section/message search, pin/rename/delete, email and GitHub sign-in, email codes, verification and password recovery, `/admin` operator console | Legacy `/profile` redirects to `/settings/account`. The creation surfaces (`/assistants`, `/sites`, `/images`) are intentionally not ported. Verify Clerk/browser-login handoffs and mobile web session compatibility. |
 | Chat | SSE send/stop, reasoning and model selection, tutor mode, Markdown/GFM/math, attachment drop and library-file context, source links, history paging/virtual rows, in-conversation find, dictation, read-aloud, message feedback, copy, regenerate and edit into a new branch; keyboard prompt templates, previous-prompt recall, and connected-app context for the next message | Remaining extension workflows and rich Canvas editing are not equivalent to the legacy implementation. Verify branch metadata and preservation of older history against live storage. |
-| Sharing | Conversation links, shared chat and exam readers | Artifact sharing and every legacy public alias are not covered. |
+| Sharing | Conversation links, shared chat and exam readers, and published artifact links (`/a/:token`) with HTML/SVG/Mermaid/Markdown rendering and a source fallback; the Library artifact menu publishes or revokes a read-only link | Artifact links are unlisted only; there is no public artifact directory or private-link reader. |
 | Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
-| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; code runs keep their code sheet, console output and stored execution files preview/download through the shared library viewer (generated markup renders static and script-free) | Approval UI and published artifact tokens are not ported. |
+| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; code runs keep their code sheet, console output and stored execution files preview/download through the shared library viewer (generated markup renders static and script-free) | Approval UI is not ported. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Restore settings-search shortcuts to preset providers and review permissions with a live test account. |
 
 `frontend-next/` does not import the legacy Mount Registry or Legacy Bridge. The legacy debt report
@@ -138,6 +138,19 @@ copy and expand controls. Completed `socrates-ui` and `sui` fences use the same
 renderer as committed tool results. Older messages and public shares can also
 restore a validated surface from its completed tool records and accepted edits.
 Shares keep local controls available and hide actions that send prompts.
+Sandboxed `svg_illustration` and `interactive_simulation` figures post TeX
+labels to the parent for KaTeX typesetting, and a failed chart or sandboxed
+figure offers Retry and Fix with AI. A failed `plot`/`html`/`viz`/`svg` fence
+keeps its source one click away with the same repair action, and a Mermaid
+syntax error shows the source plus Fix with AI. Fenced Mermaid diagrams share
+the same math pass and the native chart font/theme. Timeline, process,
+comparison and number-line cards draw the legacy bespoke SVG layouts; the
+drawing is laid out at the card's own width, so a phone gets the narrow
+timeline and fewer comparison columns instead of shrunken text. A rendered
+sandboxed frame that stays 320px below the viewport for 45s is parked: its
+`srcDoc` is dropped, releasing the document and any canvas/WebGL contexts,
+and restored when it scrolls back (never while the tab is hidden or the frame
+is fullscreen).
 
 The OpenUI reader uses the same 53-component catalog and 59 custom functions
 advertised by the server. It renders calculators, sortable tables, step players,
@@ -158,10 +171,10 @@ buffers to the canvas without copying them. Local geometry supports dragging
 free points and editing their coordinates, which recomputes dependent objects.
 The native whiteboard supports editing and moving notes and drawing strokes in
 the current view. It uses its own local editor. Full GeoGebra command and applet
-compatibility, persistent whiteboard edits and published artifact tokens remain
-outside the current implementation. Code-execution markup previews are static.
+compatibility and persistent whiteboard edits remain outside the current
+implementation. Code-execution markup previews are static.
 
-### Next parity work
+### Tool rows, sources and approval
 
 Tool rows use the turn's text offsets. They land between Markdown blocks, never inside a
 code fence, table or equation. Older tools without offsets remain before the answer. Source chips
@@ -169,13 +182,11 @@ belong to paragraphs with server-verified quote ranges; a model's numeric marker
 link. The public reader receives those associations only for URLs already present in its shared
 web-search results, not private runtime or connector data.
 
-1. Public search tools are available to the model automatically when relevant.
-   Connected-app chips ask the model to use connected
-   apps when relevant to the next message; they do not change permissions or restrict the
-   account's tool registry. The selection is not replayed from saved history on regeneration.
-   Do not add approval UI without a live server contract.
-2. Restore published artifact links. The shared reader handles conversations and exams; a legacy
-   published artifact can also use `/a/:token` but needs a reader for its own public token contract.
+Public search tools are available to the model automatically when relevant.
+Connected-app chips ask the model to use connected apps when relevant to the
+next message; they do not change permissions or restrict the account's tool
+registry. The selection is not replayed from saved history on regeneration.
+Do not add approval UI without a live server contract.
 
 Check keyboard focus, phone hit areas, dark and light themes, and changes to the original flow
 when migrating controls. Do not treat app screenshots as verification of live authentication,

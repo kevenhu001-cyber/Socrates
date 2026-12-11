@@ -4,6 +4,7 @@ import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang'
 import { lazy, Suspense, useEffect, useId, useState } from 'react';
 import { api } from '../../../../lib/api';
 import { useLanguage } from '../../../../lib/language';
+import { radius } from '../../../../../../frontend/src/react/intelligent-ui/openui/style';
 import { FigureStatus } from '../../viz/FigureCard';
 import { isRecord } from '../runtime';
 import styles from '../../chat.module.css';
@@ -43,6 +44,8 @@ export function SearchImageView({ props }: ComponentRenderProps) {
   const images = (query.data?.images ?? []).filter(({ url, sourceUrl }) => url.startsWith(`${base}/image?`) && webUrl(sourceUrl)).slice(0, 8);
   const index = selection.term === term ? Math.min(selection.index, images.length - 1) : 0;
   const image = images[index];
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [image?.url]);
   if (term.length < 2) return null;
   if (query.isPending) return <FigureStatus>{t({ en: 'Finding images…', zh: '正在查找图片…' })}</FigureStatus>;
   if (!image) return <Group gap={6}>
@@ -52,8 +55,14 @@ export function SearchImageView({ props }: ComponentRenderProps) {
   </Group>;
   const ratio = typeof props.aspectRatio === 'number' ? Math.max(0.5, Math.min(3, props.aspectRatio)) : undefined;
   return <figure className={styles.openUiImage}>
-    <img src={image.url} alt={image.title || term} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-      style={{ aspectRatio: ratio, objectFit: props.fit === 'contain' ? 'contain' : 'cover' }} />
+    {failed ? <Group gap={6}>
+      <Text size="sm" c="dimmed">{t({ en: 'This image could not be loaded.', zh: '无法加载这张图片。' })}</Text>
+      <Button size="compact-sm" variant="default" onClick={() => setFailed(false)}>
+        {t({ en: 'Retry', zh: '重试' })}
+      </Button>
+    </Group> : <img src={image.url} alt={image.title || term} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      style={{ aspectRatio: ratio, objectFit: props.fit === 'contain' ? 'contain' : 'cover', borderRadius: radius(props.rounding) }} />}
     <Group component="figcaption" justify="space-between" gap={6}>
       <Anchor href={webUrl(image.sourceUrl) ?? undefined} target="_blank" rel="noopener noreferrer" size="xs">
         {[image.title || t({ en: 'Image source', zh: '图片来源' }), image.author, image.license].filter(Boolean).join(' · ')}
@@ -118,7 +127,8 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
   const routeKey = useDebounced(currentRoute);
   const route = useQuery({
     ...options, queryKey: ['openui-route', routeKey], enabled: props.route === true && routeKey.includes(';'),
-    queryFn: ({ signal }) => api<{ points: Coordinates[]; profile: string }>(`${base}/route?coords=${encodeURIComponent(routeKey)}`, { signal }),
+    queryFn: ({ signal }) => api<{ points: Coordinates[]; profile: string; distance?: number; duration?: number }>(
+      `${base}/route?coords=${encodeURIComponent(routeKey)}`, { signal }),
   });
   const activeRoute = routeKey === currentRoute && route.data?.profile === 'driving'
     ? route.data.points : undefined;
@@ -147,7 +157,11 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
       </Anchor>
     ))}
     {props.route === true && visible.length > 1 && <Text size="xs" c="dimmed">
-      {activeRoute ? t({ en: 'Driving route overview', zh: '驾车路线概览' })
+      {activeRoute
+        ? [t({ en: 'Driving route overview', zh: '驾车路线概览' }),
+            typeof route.data?.distance === 'number' ? `${(route.data.distance / 1000).toFixed(route.data.distance >= 10_000 ? 0 : 1)} km` : '',
+            typeof route.data?.duration === 'number' ? `${Math.max(1, Math.round(route.data.duration / 60))} min` : '',
+          ].filter(Boolean).join(' · ')
         : route.isError ? t({ en: 'Street routing is unavailable.', zh: '暂时无法获取驾车路线。' })
           : t({ en: 'Finding the street route…', zh: '正在查找驾车路线…' })}
     </Text>}

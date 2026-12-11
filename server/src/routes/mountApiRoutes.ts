@@ -43,6 +43,7 @@ import connectorRouter from './integrations/connectors.js';
 import projectConnectorRouter from './integrations/projectConnectors.js';
 import searchRouter from './knowledge/search.js';
 import publicSitesRouter from './content/publicSites.js';
+import publicArtifactsRouter from './content/publicArtifacts.js';
 
 export function mountDomainRoutes(app: Express): void {
   // Auth & Admin
@@ -90,6 +91,7 @@ export function mountDomainRoutes(app: Express): void {
   app.use('/api/artifacts', artifactRouter);
   app.use('/api/creations', creationsRouter);
   app.use('/api/import', importRouter);
+  app.use('/api/public/artifacts', publicArtifactsRouter);
   app.use('/s', publicSitesRouter);
 
   // Learning & Classroom

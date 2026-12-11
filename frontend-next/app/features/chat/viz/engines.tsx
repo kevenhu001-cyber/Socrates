@@ -1,7 +1,7 @@
-import { Box, Group, Stack, Text } from '@mantine/core';
+import { useComputedColorScheme } from '@mantine/core';
 import { useEffect, useRef } from 'react';
-import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
+import { VIZ_FONT_FAMILY } from './options';
 import styles from '../chat.module.css';
 
 /* Minimal Plotly surface: only the calls the paper_chart renderer makes.
@@ -40,6 +40,7 @@ function textOf(value: unknown): string {
  *  a native Plotly {data, layout} payload. */
 export function PlotlyChart({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
+  const dark = useComputedColorScheme('light') === 'dark';
 
   useEffect(() => {
     const element = host.current;
@@ -79,14 +80,30 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
           legend: { orientation: 'h', y: 1.08 },
         };
       }
-      await plotly.newPlot(element, traces, {
+      const styles = getComputedStyle(document.documentElement);
+      const text = styles.getPropertyValue('--mantine-color-text').trim() || (dark ? '#f5f5f5' : '#111111');
+      const muted = styles.getPropertyValue('--mantine-color-dimmed').trim() || (dark ? '#b3b3b3' : '#5c5c5c');
+      const grid = dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
+      const categories = arrayOf(payload.categories).map(textOf);
+      const longestCategory = categories.reduce((max, value) => Math.max(max, value.length), 0);
+      const tickangle = categories.length > 10 ? -40 : categories.length > 6 && longestCategory > 18 ? -28 : 0;
+      const themed = {
         autosize: true,
-        margin: { l: 48, r: 16, t: 16, b: 44 },
+        margin: { l: 48, r: 16, t: 16, b: tickangle ? 76 : 44 },
         paper_bgcolor: 'transparent',
         plot_bgcolor: 'transparent',
-        font: { size: 12 },
+        font: { family: VIZ_FONT_FAMILY, color: text, size: 12 },
         hovermode: 'closest',
+        xaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true, tickangle },
+        yaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true },
+        legend: { orientation: 'h', y: 1.08 },
+        modebar: { bgcolor: 'rgba(0,0,0,0)', color: muted, activecolor: text },
+      };
+      await plotly.newPlot(element, traces, {
+        ...themed,
         ...layout,
+        xaxis: { ...themed.xaxis, ...(layout.xaxis as Record<string, unknown> | undefined) },
+        yaxis: { ...themed.yaxis, ...(layout.yaxis as Record<string, unknown> | undefined) },
       }, {
         responsive: true,
         displaylogo: false,
@@ -102,7 +119,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
       cancelled = true;
       try { Plotly?.purge(element); } catch { /* already gone */ }
     };
-  }, [spec]);
+  }, [dark, spec]);
 
   return <div ref={host} className={styles.surfaceVizPlotly} role="img"
     aria-label={spec.accessibilitySummary || spec.title || undefined} />;
@@ -112,6 +129,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
  *  ({type:'box'|'sphere'|'cylinder'|'cone', size:[w,h,d], position:[x,y,z]}). */
 export function ThreeScene({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
+  const dark = useComputedColorScheme('light') === 'dark';
 
   useEffect(() => {
     const element = host.current;
@@ -130,17 +148,18 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       const height = 320;
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
+      renderer.setClearColor(0x000000, 0);
       renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
       element.appendChild(renderer.domElement);
 
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2.1));
+      scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x273149 : 0xdbe2ea, dark ? 2.1 : 1.7));
       const key = new THREE.DirectionalLight(0xffffff, 2.5);
       key.position.set(5, 8, 4);
       scene.add(key);
-      scene.add(new THREE.GridHelper(12, 12, 0x8893a5, 0x475569));
+      scene.add(new THREE.GridHelper(12, 12, dark ? 0x8893a5 : 0xb8c0cc, dark ? 0x475569 : 0xd7dde6));
 
       const material = new THREE.MeshStandardMaterial({
         color: 0x4f78dd, roughness: 0.42, metalness: 0.05, transparent: true, opacity: 0.92,
@@ -200,7 +219,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         renderer.domElement.removeEventListener('socrates-capture-figure', capture);
         cancelAnimationFrame(frame);
         scene.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
+          if (child instanceof THREE.Mesh || child instanceof THREE.LineSegments) {
             child.geometry.dispose();
             const materialRef = child.material;
             if (Array.isArray(materialRef)) materialRef.forEach((entry) => entry.dispose());
@@ -208,6 +227,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
           }
         });
         renderer.dispose();
+        renderer.forceContextLoss();
         renderer.domElement.remove();
       };
     })().catch(() => {
@@ -218,115 +238,9 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       disposed = true;
       cleanup?.();
     };
-  }, [spec]);
+  }, [dark, spec]);
 
   return <div ref={host} className={styles.surfaceVizThree} role="img"
     aria-label={spec.accessibilitySummary || spec.title || undefined} />;
 }
 
-interface SemanticItem {
-  label: string;
-  value?: string;
-  detail?: string;
-  numeric?: number;
-}
-
-function semanticItems(payload: Record<string, unknown>): SemanticItem[] {
-  const candidates = [payload.items, payload.entries, payload.steps, payload.events, payload.marks]
-    .map(arrayOf)
-    .filter((entry) => entry.length);
-  const source: unknown[] = candidates[0] ?? [];
-  return source.map((entry) => {
-    const item = recordOf(entry);
-    const numeric = typeof item.value === 'number' ? item.value
-      : typeof item.at === 'number' ? item.at : undefined;
-    return {
-      label: textOf(item.label) || textOf(item.title) || textOf(item.name) || textOf(item.value),
-      value: numeric == null ? textOf(item.value) || undefined : undefined,
-      detail: textOf(item.detail) || textOf(item.description) || undefined,
-      numeric,
-    };
-  }).filter((item) => item.label);
-}
-
-/** Semantic SVG templates (timeline/process/comparison/number_line). The
- *  legacy client drew bespoke SVG layouts; this renders the same payloads
- *  as accessible HTML so no figure degrades to a placeholder. */
-export function SemanticFigure({ spec }: { spec: VizSpec }) {
-  const t = useLanguage();
-  const items = semanticItems(spec.payload);
-  if (!items.length) {
-    return <Text size="sm" c="dimmed">
-      {t({ en: 'This figure has no readable data.', zh: '该图形没有可读数据。' })}
-    </Text>;
-  }
-
-  if (spec.template === 'number_line') {
-    const values = items.map((item) => item.numeric).filter((value): value is number => value != null);
-    const declaredMin = Number(spec.payload.min);
-    const declaredMax = Number(spec.payload.max);
-    const min = Number.isFinite(declaredMin) ? declaredMin : Math.min(...values, 0);
-    const max = Number.isFinite(declaredMax) ? declaredMax : Math.max(...values, 1);
-    const span = max - min || 1;
-    return <Box className={styles.surfaceSemantic} role="img"
-      aria-label={spec.accessibilitySummary || spec.title || undefined}>
-      <div className={styles.semanticNumberLine}>
-        <div className={styles.semanticAxis} aria-hidden />
-        {items.map((item, index) => {
-          const value = item.numeric ?? min;
-          const left = `${Math.min(100, Math.max(0, ((value - min) / span) * 100))}%`;
-          return <span key={index} className={styles.semanticTick} style={{ left }}>
-            <span className={styles.semanticTickMark} aria-hidden />
-            <span className={styles.semanticTickLabel}>{item.label}</span>
-          </span>;
-        })}
-      </div>
-      <Text size="xs" c="dimmed">{min} – {max}</Text>
-    </Box>;
-  }
-
-  if (spec.template === 'process') {
-    return <Group gap="xs" className={styles.surfaceSemantic} role="img"
-      aria-label={spec.accessibilitySummary || spec.title || undefined}>
-      {items.map((item, index) => (
-        <Group key={index} gap="xs" wrap="nowrap">
-          {index > 0 && <Text aria-hidden c="dimmed">→</Text>}
-          <Box className={styles.semanticStep}>
-            <Text size="sm" fw={600}>{item.label}</Text>
-            {item.detail && <Text size="xs" c="dimmed">{item.detail}</Text>}
-            {item.value && <Text size="xs">{item.value}</Text>}
-          </Box>
-        </Group>
-      ))}
-    </Group>;
-  }
-
-  if (spec.template === 'comparison') {
-    return <div className={styles.surfaceSemantic} role="img"
-      aria-label={spec.accessibilitySummary || spec.title || undefined}>
-      <div className={styles.semanticCompare}>
-        {items.map((item, index) => (
-          <Box key={index} className={styles.semanticCompareCard}>
-            <Text size="sm" fw={600}>{item.label}</Text>
-            {item.value && <Text size="sm">{item.value}</Text>}
-            {item.detail && <Text size="xs" c="dimmed">{item.detail}</Text>}
-          </Box>
-        ))}
-      </div>
-    </div>;
-  }
-
-  /* timeline (default) */
-  return <Stack gap={0} className={styles.surfaceSemantic} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined}>
-    {items.map((item, index) => (
-      <div key={index} className={styles.semanticTimelineRow} data-last={index === items.length - 1 || undefined}>
-        <span className={styles.semanticTimelineDot} aria-hidden />
-        <div>
-          <Text size="sm">{item.label}{item.value ? ` — ${item.value}` : ''}</Text>
-          {item.detail && <Text size="xs" c="dimmed">{item.detail}</Text>}
-        </div>
-      </div>
-    ))}
-  </Stack>;
-}

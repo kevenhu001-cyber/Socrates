@@ -9,6 +9,14 @@ function cell(value: unknown): string {
   return Array.isArray(value) ? value.map(cell).join(', ') : '';
 }
 
+function shapeCoordinates(shape: { type?: string; at?: number[]; from?: number[]; to?: number[]; center?: number[]; radius?: number; points?: number[][] }): unknown {
+  if (shape.type === 'point') return shape.at;
+  if (shape.type === 'segment') return [shape.from, shape.to];
+  if (shape.type === 'circle') return [shape.center, shape.radius];
+  if (shape.type === 'polygon') return shape.points;
+  return [];
+}
+
 export function figureData(spec: VizSpec, fallback: { category: string; value: string; series: string }): FigureData | null {
   const { payload, template } = spec;
   if (template === 'function' && payload.functions?.length) {
@@ -28,6 +36,22 @@ export function figureData(spec: VizSpec, fallback: { category: string; value: s
       rows: values.map((row, index) => [cell(payload.yCategories?.[index]) || String(index + 1), ...row.map(cell)]),
     };
   }
+  if (template === 'radar' && payload.indicators?.length && payload.series?.length) {
+    return {
+      headings: [payload.xLabel || fallback.category,
+        ...payload.series.map((entry, index) => entry.name || `${fallback.series} ${index + 1}`)],
+      rows: payload.indicators.map((indicator, index) => [
+        cell(indicator.name), ...payload.series!.map((entry) => cell(entry.data[index])),
+      ]),
+    };
+  }
+  if (template === 'geometry' && payload.shapes?.length) {
+    return {
+      headings: ['Shape', 'Label', 'Coordinates'],
+      rows: payload.shapes.map((shape) => [cell(shape.type), cell(shape.label),
+        cell(JSON.stringify(shapeCoordinates(shape)))]),
+    };
+  }
   const series = payload.series?.filter((entry) => Array.isArray(entry.data)) ?? [];
   if (template === 'scatter' && series.length) {
     return {
@@ -45,8 +69,14 @@ export function figureData(spec: VizSpec, fallback: { category: string; value: s
         || String(index + 1), ...series.map((entry) => cell(entry.data[index]))]),
     };
   }
-  return payload.items?.length ? {
-    headings: [fallback.category, fallback.value],
-    rows: payload.items.map((item) => [cell(item.label), cell(item.value) || cell(item.detail)]),
-  } : null;
+  if (payload.items?.length) {
+    const detail = payload.items.some((item) => item.detail);
+    return {
+      headings: detail ? [fallback.category, fallback.value, fallback.series] : [fallback.category, fallback.value],
+      rows: payload.items.map((item) => detail
+        ? [cell(item.label), cell(item.value), cell(item.detail)]
+        : [cell(item.label), cell(item.value) || cell(item.detail)]),
+    };
+  }
+  return null;
 }

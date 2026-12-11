@@ -865,6 +865,47 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect(errors).toEqual([]);
 });
 
+test('published artifacts open through the same /a/:token reader', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/shares/artifact-fixture', (route) => route.fulfill({
+    status: 404,
+    json: { code: 'NOT_FOUND', message: 'Share not found' },
+  }));
+  await page.route('**/api/v2/public/artifacts/artifact-fixture', (route) => route.fulfill({
+    json: {
+      kind: 'artifact', id: 'artifact-fixture', type: 'markdown', title: 'Orbit notes',
+      source: '## Period\n\nThe period follows $T^2 \\propto a^3$.', language: 'markdown',
+      version: 2, visibility: 'unlisted', updatedAt: '2026-12-02T00:00:00.000Z',
+    },
+  }));
+  await page.goto('/a/artifact-fixture');
+  await expect(page.getByRole('heading', { level: 1, name: 'Orbit notes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Period' })).toBeVisible();
+  await expect(page.locator('main .katex').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('library artifacts publish a read-only link from the row menu', async ({ page }) => {
+  await fixture(page);
+  await page.route(/\/api\/v2\/artifacts(\?|$)/, (route) => route.fulfill({
+    json: { artifacts: [{
+      id: 'artifact-1', type: 'markdown', title: 'Orbit notes', source: '# Orbit notes',
+      language: 'markdown', visibility: 'private', shareToken: null, version: 1,
+      createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z',
+    }] },
+  }));
+  await page.route(/\/api\/v2\/artifacts\/artifact-1\/share$/, (route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 201, json: { token: 'artifact-token', url: '/a/artifact-token', visibility: 'unlisted' } })
+    : route.fulfill({ status: 204 }));
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Orbit notes: Item actions' }).click();
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  await expect(page.getByRole('dialog', { name: 'Share artifact' })).toBeVisible();
+  await page.getByRole('button', { name: 'Create link' }).click();
+  await expect(page.getByRole('link', { name: 'Open published link' }))
+    .toHaveAttribute('href', '/a/artifact-token');
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);

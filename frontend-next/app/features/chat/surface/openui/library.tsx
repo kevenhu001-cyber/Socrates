@@ -18,6 +18,9 @@ import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { FigureStatus } from '../../viz/FigureCard';
 import Visualization from '../../viz/Visualization';
 import { labelMathHtml } from '../../viz/typesetMath';
+import {
+  CheckIcon, CopyIcon, LinkIcon, PlayIcon, PlusIcon, ReloadIcon, SearchIcon,
+} from '../../../../ui/icons';
 import SurfaceSlider from '../SurfaceSlider';
 import { isRecord } from '../runtime';
 import styles from '../../chat.module.css';
@@ -36,6 +39,13 @@ const row = (value: unknown) => isRecord(value) ? value : {};
 const list = (value: unknown) => Array.isArray(value) ? value as unknown[] : [];
 const str = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+/* The schema advertises registry glyph names. Map the common action glyphs
+   onto the shared icon set; an unknown name simply leaves the button text. */
+const openUiIcons: Record<string, typeof CheckIcon> = {
+  check: CheckIcon, copy: CopyIcon, link: LinkIcon, play: PlayIcon,
+  plus: PlusIcon, refresh: ReloadIcon, search: SearchIcon,
+};
 
 function MathLabel({ value }: { value: unknown }) {
   const label = str(value);
@@ -80,9 +90,11 @@ function ButtonView({ props }: ComponentRenderProps) {
   // A declarative local action may stay enabled in a public share. The host also guards prompt events.
   if (readOnly && (raw.type === 'continue_conversation' || steps.some((step) => step.type === ACTION_STEPS.ToAssistant))) return null;
   const kind = str(props.variant);
+  const Icon = openUiIcons[str(props.icon).toLowerCase()];
   return <Button size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
     radius="xl" variant={kind === 'outline' ? 'outline' : kind === 'soft' ? 'light' : kind === 'ghost' ? 'subtle' : kind === 'solid' ? 'filled' : 'default'}
     color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
+    leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
     fullWidth={props.block === true}
     disabled={!props.action || props.disabled === true}
     onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}>{label}</Button>;
@@ -136,10 +148,12 @@ function NumberInputView({ props, statementId }: ComponentRenderProps) {
 
 function choiceOptions(value: unknown) {
   const seen = new Set<string>();
-  const options: { value: string; label: string }[] = [];
+  const options: { value: string; label: string; description?: string }[] = [];
   for (const item of list(value).slice(0, 24)) {
     const option = typeof item === 'string' ? { label: item, value: item }
-      : isRecord(item) ? { value: str(item.value), label: str(item.label ?? item.value) }
+      : isRecord(item) ? {
+          value: str(item.value), label: str(item.label ?? item.value), description: str(item.description) || undefined,
+        }
       : null;
     if (!option || !option.value || seen.has(option.value)) continue;
     seen.add(option.value);
@@ -166,10 +180,29 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
       value={value} onChange={(event) => field.setValue(event.currentTarget.value)} />;
   }
   if (kind === 'radio') {
+    const variant = str(props.variant);
+    if (variant === 'pills') {
+      return <SegmentedControl aria-label={accessibleLabel} data={options.map(({ value: optionValue, label: optionLabel }) =>
+        ({ value: optionValue, label: optionLabel }))} value={value} onChange={(next) => field.setValue(next)} />;
+    }
+    if (variant === 'cards') {
+      return <div className={styles.openUiChoiceCards} role="radiogroup" aria-label={accessibleLabel}>
+        {options.map((option) => <button key={option.value} type="button" role="radio"
+          aria-checked={option.value === value} className={styles.openUiChoiceCard}
+          data-selected={option.value === value || undefined}
+          onClick={() => field.setValue(option.value)}>
+          <span className={styles.openUiChoiceCardLabel}>{option.label}</span>
+          {option.description && <Text size="xs" c="dimmed">{option.description}</Text>}
+        </button>)}
+      </div>;
+    }
     return <Radio.Group label={label || undefined} aria-label={accessibleLabel} value={value}
       onChange={(next) => field.setValue(next)}>
-      <Group gap="md" mt={label ? 4 : 0}>
-        {options.map((option) => <Radio key={option.value} value={option.value} label={option.label} />)}
+      <Group gap="md" mt={label ? 4 : 0} align="flex-start">
+        {options.map((option) => <Radio key={option.value} value={option.value}
+          label={option.description
+            ? <><span>{option.label}</span><Text size="xs" c="dimmed">{option.description}</Text></>
+            : option.label} />)}
       </Group>
     </Radio.Group>;
   }
@@ -219,15 +252,29 @@ function ChartView({ props }: ComponentRenderProps) {
   })).filter(({ data }) => data.some((value) => value != null));
   if (!x || !chartTypes.has(type) || !series.length) return <FigureStatus pending={false}>{t({ en: 'No chart data', zh: '暂无图表数据' })}</FigureStatus>;
   const title = t({ en: 'Chart', zh: '图表' });
-  return <Visualization template={type === 'bar' && props.stacked === true ? 'stacked_bar' : type} title={title} showTitle
+  const stacked = props.stacked === true;
+  return <Visualization template={type === 'bar' && stacked ? 'stacked_bar' : type} title={title} showTitle
     chartHeight={Math.min(480, Math.max(140, number(props.height, 240)))}
     payload={{ ...(scatter ? { xLabel: x } : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
+      ...(type === 'area' && stacked ? { stacked: true } : {}),
       series, valueFormat: props.format, currency: props.currency }} />;
 }
 
 const alignments = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' };
 function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
   return component(name, ({ props, renderNode }) => {
+    if (name === 'Card') {
+      const variant = str(props.variant);
+      return <div className={styles.openUiLayout} style={{
+        display: 'flex', flexDirection: 'column',
+        gap: space(props.gap) ?? 8,
+        padding: space(props.padding),
+        background: variant === 'soft' ? 'var(--sc-panel)' : undefined,
+        border: variant === 'outline' ? '1px solid var(--sc-line)' : undefined,
+        borderRadius: 'var(--mantine-radius-md)',
+        maxWidth: '100%',
+      }}>{renderNode(props.children)}</div>;
+    }
     const horizontal = name === 'Row' || (name === 'Box' && props.direction === 'row');
     const align = alignments[str(props.align) as keyof typeof alignments];
     const justify = alignments[str(props.justify) as keyof typeof alignments];
@@ -251,13 +298,17 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   layout('Col'), layout('Box'), layout('Card'), layout('Row'), component('Form', FormView),
   component('Grid', ({ props, renderNode }) => <SimpleGrid
     cols={{ base: 1, sm: Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))) }}
+    minColWidth={props.minChildWidth == null ? undefined : number(props.minChildWidth, 180)}
     spacing={space(props.gap) ?? 'sm'}>{renderNode(props.children)}</SimpleGrid>),
   component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary><MathLabel value={props.label} /></summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
   component('Divider', () => <Divider />),
   component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
-  ...['Text', 'Caption', 'Label', 'Badge', 'Title'].map((name) => component(name, ({ props }) => <Text
+  ...['Text', 'Caption', 'Label', 'Title'].map((name) => component(name, ({ props }) => <Text
     size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'} fw={name === 'Title' ? 600 : undefined}
     style={{ color: fg(props.color) }}><MathLabel value={props.text} /></Text>)),
+  component('Badge', ({ props }) => <span className={styles.surfaceBadge} data-tone={str(props.color) || undefined}>
+    <MathLabel value={props.text} />
+  </span>),
   component('Metric', ({ props }) => <div className={styles.surfaceMetric}><Text className={styles.surfaceMetricLabel}><MathLabel value={props.label} /></Text><Text className={styles.surfaceMetricValue}><MathLabel value={props.value} /></Text>{str(props.detail) && <Text size="xs" c="dimmed"><MathLabel value={props.detail} /></Text>}</div>),
   component('Visualization', ({ props }) => <Visualization template={str(props.template)} title={str(props.title)} payload={row(props.payload)}
     accessibilitySummary={str(props.accessibilitySummary) || undefined} caption={str(props.caption) || undefined} showTitle />),

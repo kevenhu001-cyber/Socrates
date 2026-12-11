@@ -621,7 +621,7 @@ function cartesianChartOption(
     categories = Array.from({ length: categoryCount }, (_, index) => String(index + 1));
     axisLayout = categoryAxisLayout(categories);
   }
-  const isStacked = chartType === 'stacked_bar';
+  const isStacked = chartType === 'stacked_bar' || payload.stacked === true;
   const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',

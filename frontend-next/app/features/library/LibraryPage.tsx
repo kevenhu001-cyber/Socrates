@@ -26,9 +26,10 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, SendIcon, TrashIcon,
+  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, SendIcon, ShareIcon, TrashIcon,
 } from '../../ui/icons';
-import { deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
+import { LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
+import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
 import type { ArtifactItem, FileItem, LibraryEntry, Translate } from './types';
 import {
@@ -40,8 +41,6 @@ import {
   libraryEntryIcon,
   rawFileUrl,
 } from './utils';
-
-const LIBRARY_QUERY_KEY = ['library', 'entries'] as const;
 
 type LibraryTab = 'all' | 'files' | 'artifacts' | 'images';
 type ViewMode = 'list' | 'grid';
@@ -80,6 +79,8 @@ function toArtifactEntry(artifact: ArtifactItem, t: Translate): LibraryEntry {
     language: artifact.language,
     sourceText: artifact.source,
     version: artifact.version,
+    visibility: artifact.visibility,
+    shareToken: artifact.shareToken,
   };
 }
 
@@ -114,12 +115,14 @@ function EntryMenu({
   t,
   onPreview,
   onRename,
+  onShare,
   onDelete,
 }: {
   entry: LibraryEntry;
   t: Translate;
   onPreview: () => void;
   onRename: () => void;
+  onShare?: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -138,6 +141,11 @@ function EntryMenu({
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
+        {onShare ? (
+          <Menu.Item leftSection={<ShareIcon size={16} />} onClick={onShare}>
+            {t({ en: 'Share', zh: '分享' })}
+          </Menu.Item>
+        ) : null}
         {entry.source === 'file' ? (
           <Menu.Item
             component="a"
@@ -176,6 +184,7 @@ export default function LibraryPage() {
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
+  const [shareTarget, setShareTarget] = useState<LibraryEntry | null>(null);
 
   const libraryQuery = useInfiniteQuery({
     queryKey: LIBRARY_QUERY_KEY,
@@ -449,6 +458,7 @@ export default function LibraryPage() {
                       t={t}
                       onPreview={() => setPreviewTarget(entry)}
                       onRename={() => openRename(entry)}
+                      onShare={entry.source === 'artifact' ? () => setShareTarget(entry) : undefined}
                       onDelete={() => {
                         deleteMutation.reset();
                         setDeleteTarget(entry);
@@ -488,6 +498,7 @@ export default function LibraryPage() {
                         t={t}
                         onPreview={() => setPreviewTarget(entry)}
                         onRename={() => openRename(entry)}
+                        onShare={entry.source === 'artifact' ? () => setShareTarget(entry) : undefined}
                         onDelete={() => {
                           deleteMutation.reset();
                           setDeleteTarget(entry);
@@ -616,6 +627,10 @@ export default function LibraryPage() {
           </Group>
         </Stack>
       </Modal>
+
+      {shareTarget ? (
+        <ArtifactShare entry={shareTarget} onClose={() => setShareTarget(null)} />
+      ) : null}
     </div>
   );
 }

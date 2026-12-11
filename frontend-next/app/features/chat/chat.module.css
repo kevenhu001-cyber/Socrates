@@ -1538,6 +1538,18 @@
   color: var(--mantine-color-red-6);
 }
 
+.surfaceBadge[data-tone='purple'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mantine-color-violet-6) 16%, transparent);
+  color: var(--mantine-color-violet-6);
+}
+
+.surfaceBadge[data-tone='pink'] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mantine-color-pink-6) 16%, transparent);
+  color: var(--mantine-color-pink-6);
+}
+
 /* Consecutive metrics read as one stat strip, not a stack of tiles. */
 .surfaceMetricRow {
   display: grid;
@@ -2231,6 +2243,12 @@
   overflow: visible;
 }
 
+.surfaceGeometryAxis {
+  stroke: var(--sc-line, var(--mantine-color-gray-3));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
 .surfaceGeometryStroke {
   fill: none;
   stroke: var(--sc-dimmed);
@@ -2299,88 +2317,44 @@
   width: 100%;
 }
 
-.semanticTimelineRow {
-  position: relative;
-  display: flex;
-  gap: 12px;
-  padding: 6px 0 14px 2px;
+.semanticDiagram {
+  width: 100%;
+  color: var(--sc-dimmed);
 }
 
-.semanticTimelineRow::before {
-  content: '';
-  position: absolute;
-  top: 22px;
-  bottom: -2px;
-  left: 9px;
-  width: 1px;
-  background: var(--sc-hairline, var(--mantine-color-gray-3));
+.semanticDiagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.semanticTimelineRow[data-last='true']::before {
-  display: none;
+.semanticEdge {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
 }
 
-.semanticTimelineDot {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  margin-top: 2px;
-  border-radius: 50%;
-  background: var(--sc-brand-fill);
+.semanticMarker {
+  fill: var(--sc-brand-fill);
 }
 
-.semanticStep {
-  padding: 8px 12px;
-  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
-  border-radius: 8px;
+.semanticNode rect {
+  fill: var(--sc-soft, var(--mantine-color-gray-0));
+  stroke: var(--sc-line, var(--mantine-color-gray-3));
+  stroke-width: 1.4;
 }
 
-.semanticCompare {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
+.semanticNode text {
+  fill: var(--mantine-color-text);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.semanticCompareCard {
-  padding: 10px 12px;
-  border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
-  border-radius: 8px;
-}
-
-.semanticNumberLine {
-  position: relative;
-  height: 56px;
-  margin: 8px 12px 0;
-}
-
-.semanticAxis {
-  position: absolute;
-  top: 18px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--sc-dimmed);
-}
-
-.semanticTick {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.semanticTickMark {
-  width: 1px;
-  height: 12px;
-  background: var(--sc-dimmed);
-}
-
-.semanticTickLabel {
-  font-size: 0.75rem;
-  white-space: nowrap;
+.semanticNodeDetail {
+  fill: var(--sc-dimmed);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .geoSvg {
@@ -2674,6 +2648,39 @@
   flex: 0 0 auto;
   max-width: 85%;
   scroll-snap-align: start;
+}
+
+.openUiChoiceCards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.openUiChoiceCard {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--mantine-radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.openUiChoiceCard[data-selected='true'] {
+  border-color: var(--sc-brand-fill);
+  background: color-mix(in srgb, var(--sc-brand-fill) 10%, transparent);
+}
+
+.openUiChoiceCard:focus-visible {
+  outline: 2px solid var(--sc-brand-fill);
+  outline-offset: 2px;
+}
+
+.openUiChoiceCardLabel {
+  font-size: .875rem;
+  font-weight: 500;
 }
 
 .openUiMap {

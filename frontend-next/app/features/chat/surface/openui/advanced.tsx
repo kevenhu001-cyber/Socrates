@@ -164,11 +164,19 @@ export function TableView({ props }: ComponentRenderProps) {
     return data.sort((a, b) => sign * collator.compare(tableCell(a, key), tableCell(b, key)));
   }, [active, props.rows]);
   if (!columns.length) return null;
+  /* A numeric column stays right-aligned even when a few cells are missing. */
+  const numeric = new Set(columns.filter(({ key }) => {
+    const values = records.map((entry) => entry[text(key)])
+      .filter((value) => value !== null && value !== undefined && value !== '');
+    return values.length > 0 && values.every((value) =>
+      typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))));
+  }).map(({ key }) => text(key)));
   return <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}>
     {text(props.caption) && <caption>{text(props.caption)}</caption>}
     <Table.Thead><Table.Tr>{columns.map(({ key, label }) => {
       const name = text(key);
-      return <Table.Th key={name} scope="col" aria-sort={active?.key === name ? active.direction : undefined}>
+      return <Table.Th key={name} scope="col" data-numeric={numeric.has(name) || undefined}
+        aria-sort={active?.key === name ? active.direction : undefined}>
         {props.sortable === true ? <UnstyledButton onClick={() => setSort((previous) => ({
           key: name, direction: previous?.key === name && previous.direction === 'ascending' ? 'descending' : 'ascending',
         }))}>{text(label) || name}{active?.key === name && (active.direction === 'ascending' ? ' ↑' : ' ↓')}</UnstyledButton>
@@ -176,7 +184,10 @@ export function TableView({ props }: ComponentRenderProps) {
       </Table.Th>;
     })}</Table.Tr></Table.Thead>
     <Table.Tbody>{records.map((entry, index) => <Table.Tr key={index}>
-      {columns.map(({ key }) => <Table.Td key={text(key)}>{tableCell(entry, text(key))}</Table.Td>)}
+      {columns.map(({ key }) => {
+        const name = text(key);
+        return <Table.Td key={name} data-numeric={numeric.has(name) || undefined}>{tableCell(entry, name)}</Table.Td>;
+      })}
     </Table.Tr>)}</Table.Tbody>
   </Table></div>;
 }

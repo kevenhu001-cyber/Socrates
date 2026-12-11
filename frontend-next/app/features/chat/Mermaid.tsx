@@ -1,8 +1,10 @@
-import { useComputedColorScheme } from '@mantine/core';
+import { Button, Group, Text, useComputedColorScheme } from '@mantine/core';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { useLanguage } from '../../lib/language';
+import { VIZ_FONT_FAMILY } from './viz/options';
 import { FigureStatus } from './viz/FigureCard';
+import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
 
 function fitDiagramBounds(diagram: SVGSVGElement) {
@@ -41,7 +43,14 @@ export default function MermaidDiagram({ code }: { code: string }) {
     const measurementHost = document.createElement('div');
     measurementHost.style.cssText = 'position:fixed;top:0;left:-10000px;width:1024px;pointer-events:none;visibility:hidden';
     document.body.appendChild(measurementHost);
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: scheme === 'dark' ? 'dark' : 'default', htmlLabels: false });
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: scheme === 'dark' ? 'dark' : 'neutral',
+      htmlLabels: false,
+      fontFamily: VIZ_FONT_FAMILY,
+      themeVariables: { fontFamily: VIZ_FONT_FAMILY },
+    });
     mermaid.render(renderId, code, measurementHost).then(
       ({ svg: rendered }) => { if (!cancelled) { setSvg(rendered); setFailed(false); } },
       () => { if (!cancelled) setFailed(true); },
@@ -55,7 +64,21 @@ export default function MermaidDiagram({ code }: { code: string }) {
     fitDiagramBounds(diagram);
   }, [failed, svg]);
 
-  if (failed) return <pre className={styles.mermaidFallback}><code>{code}</code></pre>;
+  /* A syntax error keeps the source visible and offers the same repair
+     action as the legacy error card. */
+  const repair = () => dispatchPrompt(t({
+    en: `This Mermaid diagram has a syntax error. Fix it and return one complete, self-contained \`mermaid\` code block:\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
+    zh: `这个 Mermaid 图表有语法错误。请修复它，并返回一个完整、自包含的 \`mermaid\` 代码块：\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
+  }));
+  if (failed) return <>
+    <pre className={styles.mermaidFallback}><code>{code}</code></pre>
+    <Group gap={6}>
+      <Text size="xs" c="dimmed">{t({ en: 'Diagram syntax error', zh: '图表语法错误' })}</Text>
+      <Button size="compact-xs" variant="subtle" onClick={repair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </Button>
+    </Group>
+  </>;
   if (!svg) return <div className={styles.mermaidHost}>
     <FigureStatus>{t({ en: 'Rendering diagram', zh: '正在渲染图表' })}</FigureStatus>
   </div>;

@@ -11,15 +11,18 @@ import { mermaidText } from './mermaidText';
 import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
 import { chartPrefersCanvas, visualizationRendererKind } from './rendererKind';
-import { installVisualizationMath } from './typesetMath';
+import { installVisualizationMath, labelMathHtml } from './typesetMath';
 import { FigureCard, FigureStatus } from './FigureCard';
 import { figureData } from './figureData';
+import { sandboxMathScript } from './sandboxMath';
+import { useFrameParking } from './parking';
+import { dispatchPrompt } from '../surface/runtime';
 import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
 
 const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
 const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
-const SemanticFigure = lazy(() => import('./engines').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
+const SemanticFigure = lazy(() => import('./semantic').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
 const GeoConstruction = lazy(() => import('./geo').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
 const Whiteboard = lazy(() => import('./Whiteboard'));
 
@@ -301,7 +304,9 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
   const sizer = template === 'svg_illustration'
     ? ''
     : '<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);try{parent.postMessage({type:"socrates-viz-size",height:h},"*")}catch(e){}}window.addEventListener("load",function(){setTimeout(report,0)});if(window.ResizeObserver){try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}}})()</script>';
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${sizer}${body}`;
+  /* The frame cannot load KaTeX itself, so labels are typeset by the parent.
+     Appended after the body so the initial labels are already parsed. */
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${sizer}${body}${sandboxMathScript()}`;
 }
 
 function escapeHtml(value: unknown) {
@@ -312,9 +317,10 @@ function escapeHtml(value: unknown) {
 function SandboxedArt({ spec }: { spec: VizSpec }) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
-  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [height, setHeight] = useState<number | null>(null);
+  const { frame, parked } = useFrameParking(loaded && !error);
   const source = String(spec.payload.source || '');
   const isSvg = spec.template === 'svg_illustration';
   const doc = useMemo(
@@ -322,11 +328,26 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     [source, spec.template, spec.title, dark],
   );
   useEffect(() => {
-    setError('');
+    /* The frame reloads on unpark; an old error no longer describes it. */
+    if (!parked) setError('');
+  }, [parked]);
+  useEffect(() => {
+    setLoaded(false);
     setHeight(null);
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      const data = event.data as { type?: unknown; message?: unknown; height?: unknown } | null;
+      const data = event.data as {
+        type?: unknown; message?: unknown; height?: unknown; id?: unknown; source?: unknown;
+      } | null;
+      if (data?.type === 'socrates-viz-math') {
+        if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
+        const html = labelMathHtml(data.source);
+        frame.current?.contentWindow?.postMessage(
+          { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
+          '*',
+        );
+        return;
+      }
       if (data?.type === 'socrates-viz-error') setError(String(data.message || '').slice(0, 300));
       else if (data?.type === 'socrates-viz-size' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
@@ -335,17 +356,32 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [doc]);
+  }, [doc, frame]);
+  const repair = () => dispatchPrompt(t({
+    en: `The visualization "${spec.title || spec.template}" (${spec.template}) could not be displayed. Regenerate it with a complete, self-contained payload.`,
+    zh: `可视化「${spec.title || spec.template}」（${spec.template}）无法显示。请用完整、自包含的数据重新生成它。`,
+  }));
   if (!doc) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This embedded figure could not be displayed safely.', zh: '该嵌入图形无法安全显示。' })}</Text>;
+    return <>
+      <Text size="sm" c="dimmed">{t({ en: 'This embedded figure could not be displayed safely.', zh: '该嵌入图形无法安全显示。' })}</Text>
+      <Button size="compact-xs" variant="subtle" onClick={repair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </Button>
+    </>;
   }
   return <>
     <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
-      sandbox="allow-scripts" title={spec.title || spec.template} srcDoc={doc}
+      sandbox="allow-scripts" title={spec.title || spec.template}
+      srcDoc={parked ? undefined : doc} onLoad={() => setLoaded(true)}
       style={height && !isSvg ? { height } : undefined} />
-    {error && <Text size="xs" c="dimmed">
-      {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
-    </Text>}
+    {error && <Group gap={6}>
+      <Text size="xs" c="dimmed">
+        {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
+      </Text>
+      <Button size="compact-xs" variant="subtle" onClick={repair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </Button>
+    </Group>}
   </>;
 }
 
@@ -439,10 +475,21 @@ function Geometry({ spec }: { spec: VizSpec }) {
     }
     return null;
   });
+  /* The legacy renderer drew the coordinate axes through the origin when it
+     fell inside the plot; the frame keeps the shape labels readable as
+     coordinates instead of an abstract scatter. */
+  const left = minX - pad;
+  const right = maxX + pad;
+  const bottom = minY - pad;
+  const top = maxY + pad;
+  const axes = <>
+    {bottom <= 0 && top >= 0 && <line x1={left} y1={0} x2={right} y2={0} className={styles.surfaceGeometryAxis} />}
+    {left <= 0 && right >= 0 && <line x1={0} y1={bottom} x2={0} y2={top} className={styles.surfaceGeometryAxis} />}
+  </>;
   return <div ref={host} className={styles.surfaceGeometry} role="img"
     aria-label={spec.accessibilitySummary || spec.title || undefined}>
     <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
-      <g transform="scale(1,-1)">{shapesRendered}</g>
+      <g transform="scale(1,-1)">{axes}{shapesRendered}</g>
       {labels.map((item) => <text key={item.key} x={item.x} y={-item.y} textAnchor={item.anchor}
         fontSize={fontSize} className={styles.surfaceGeometryLabel}>{item.text}</text>)}
     </svg>
@@ -474,7 +521,11 @@ export default function Visualization({ template, title, payload, caption, acces
   const [showData, setShowData] = useState(false);
   const [revision, setRevision] = useState(0);
   const [exportFailed, setExportFailed] = useState(false);
-  const handleFailure = useCallback(() => setShowData(true), []);
+  const [chartFailed, setChartFailed] = useState(false);
+  const handleFailure = useCallback(() => {
+    setChartFailed(true);
+    setShowData(true);
+  }, []);
   const spec = useMemo(() => {
     const normalized = normalizeVisualizationSpec({
       version: 1, template, title, payload, caption, accessibilitySummary,
@@ -537,7 +588,11 @@ export default function Visualization({ template, title, payload, caption, acces
       });
     } catch { setExportFailed(true); }
   };
-  const reset = () => { setRevision((value) => value + 1); setExportFailed(false); };
+  const reset = () => { setRevision((value) => value + 1); setExportFailed(false); setChartFailed(false); };
+  const repair = () => dispatchPrompt(t({
+    en: `The Visualization card "${spec.title || spec.template}" (${spec.template}) failed to render. Regenerate it with valid, complete data for that template.`,
+    zh: `可视化卡片「${spec.title || spec.template}」（${spec.template}）渲染失败。请用该模板所需的完整有效数据重新生成。`,
+  }));
   return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
     label={spec.title} caption={spec.caption}
     actions={useActions && <Group gap={4} className={styles.figureUtilities}>
@@ -555,6 +610,15 @@ export default function Visualization({ template, title, payload, caption, acces
     <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
     {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>{body(true)}</Modal>}
     {exportFailed && <Text role="status" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>}
+    {chartFailed && <Group gap={6} role="status">
+      <Text size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>
+      <Button size="compact-xs" variant="subtle" onClick={reset}>
+        {t({ en: 'Retry', zh: '重试' })}
+      </Button>
+      <Button size="compact-xs" variant="subtle" onClick={repair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </Button>
+    </Group>}
     {showData && data && <div className={styles.figureData}>
       <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}
         aria-label={t({ en: 'Figure data', zh: '图形数据' })}>

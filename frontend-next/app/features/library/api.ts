@@ -12,6 +12,10 @@ import type {
 const FILES_PATH = '/api/v2/files';
 const ARTIFACTS_PATH = '/api/v2/artifacts';
 
+/** Shared by the list query and the share action so a publish/revoke refreshes
+ *  the row that opened the dialog. */
+export const LIBRARY_QUERY_KEY = ['library', 'entries'] as const;
+
 export interface LibraryPageData extends LibraryData {
   filesCursor: string | null;
   artifactsCursor: string | null;

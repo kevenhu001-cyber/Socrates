@@ -5,6 +5,9 @@ import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { IconButton } from '../../ui/IconButton';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
+import { installVisualizationMath } from './viz/typesetMath';
+import { useFrameParking } from './viz/parking';
+import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
 
 /**
@@ -261,13 +264,18 @@ function VizPending({ inline = false }: { inline?: boolean }) {
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
 
-function SandboxedPreview({ doc, language, title, onShowSource }: {
-  doc: string; language: string; title: string; onShowSource: () => void;
+function SandboxedPreview({ doc, language, title, onShowSource, onRepair }: {
+  doc: string; language: string; title: string; onShowSource: () => void; onRepair: () => void;
 }) {
   const t = useLanguage();
-  const frame = useRef<HTMLIFrameElement | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [height, setHeight] = useState(language === 'plot' ? 380 : MIN_HEIGHT);
+  const { frame, parked } = useFrameParking(state === 'ready');
+  /* While parked the frame is blank; show the pending state again until the
+     restored document reports readiness. */
+  useEffect(() => {
+    if (parked) setState('loading');
+  }, [parked]);
 
   // Preserve the readiness fallback for frames that do not send a message.
   useEffect(() => {
@@ -286,10 +294,11 @@ function SandboxedPreview({ doc, language, title, onShowSource }: {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
     };
-  }, [language]);
+  }, [frame, language]);
 
   return <div className={styles.vizBody} data-state={state} style={{ height }}>
-    <iframe ref={frame} className={styles.vizFrame} title={title} sandbox="allow-scripts" srcDoc={doc}
+    <iframe ref={frame} className={styles.vizFrame} title={title} sandbox="allow-scripts"
+      srcDoc={parked ? undefined : doc}
       tabIndex={state !== 'ready' ? -1 : undefined} aria-hidden={state !== 'ready' || undefined}
       onError={() => setState('error')} style={{ height }} />
     {state === 'loading' && <VizPending />}
@@ -297,6 +306,9 @@ function SandboxedPreview({ doc, language, title, onShowSource }: {
       <span role="alert">{t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}</span>
       <button type="button" className={styles.vizTab} onClick={onShowSource}>
         {t({ en: 'View source', zh: '查看源码' })}
+      </button>
+      <button type="button" className={styles.vizTab} onClick={onRepair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
       </button>
     </div>}
   </div>;
@@ -308,9 +320,15 @@ export default function VizCard({ language, source }: { language: string; source
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const diagramHost = useRef<HTMLDivElement | null>(null);
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
   const doc = useMemo(() => diagram ? '' : vizDocument(language, source, dark), [dark, diagram, language, source]);
+  useEffect(() => {
+    const element = diagramHost.current;
+    if (!element || !diagram || showSource) return;
+    return installVisualizationMath(element);
+  }, [diagram, showSource, source, tick]);
   const title = t(LABELS[language] ?? LABELS.viz);
   const previewLabel = t({ en: 'Preview', zh: '预览' });
   const sourceLabel = t({ en: 'Source', zh: '源码' });
@@ -321,6 +339,10 @@ export default function VizCard({ language, source }: { language: string; source
       : t({ en: 'Copy source', zh: '复制源码' });
   const CopyGlyph = status === 'copied' ? CheckIcon : status === 'failed' ? AlertIcon : CopyIcon;
   const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} /></Suspense>;
+  const repair = () => dispatchPrompt(t({
+    en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+    zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+  }));
 
   return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
     <div className={styles.vizTabs} role="group" aria-label={t({ en: 'Figure view', zh: '图形视图' })}>
@@ -348,8 +370,8 @@ export default function VizCard({ language, source }: { language: string; source
         sandbox="allow-scripts" srcDoc={doc} />}
     </Modal>
     {showSource ? <pre className={styles.vizSource} tabIndex={0}><code>{source}</code></pre>
-      : diagram ? <div className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>
+      : diagram ? <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>
         : <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
-          title={title} onShowSource={() => setShowSource(true)} />}
+          title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />}
   </FigureCard>;
 }

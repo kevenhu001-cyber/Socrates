@@ -3251,6 +3251,39 @@ paths:
     get:
       tags: [archive]
       summary: EXISTING — public read-only view
+  /api/public/artifacts/{token}:
+    get:
+      tags: [artifacts]
+      operationId: getPublicArtifact
+      summary: Public read-only view of a published artifact
+      description: >-
+        Resolves an artifact share token (`/a/:token`). Private, revoked and
+        unknown tokens all return 404 so the owner's library cannot be
+        enumerated from the reader.
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The public projection of the artifact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind: { type: string, enum: [artifact] }
+                  id: { type: string, format: uuid }
+                  type: { type: string }
+                  title: { type: string }
+                  source: { type: string }
+                  language: { type: string, nullable: true }
+                  version: { type: integer }
+                  visibility: { type: string, enum: [unlisted, public] }
+                  updatedAt: { type: string, format: date-time }
+        '404':
+          description: Unknown, revoked or private token
   /api/api-key:
     get:
       tags: [users]

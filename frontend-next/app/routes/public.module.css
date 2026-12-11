@@ -47,3 +47,31 @@
   max-inline-size: 25rem;
   overflow-wrap: anywhere;
 }
+
+.artifactBody {
+  max-inline-size: var(--sc-content-width);
+  margin-inline: auto;
+  padding-block-end: 2rem;
+  padding-inline: var(--sc-view-gutter);
+}
+
+.artifactFrame {
+  display: block;
+  width: 100%;
+  height: min(70dvh, 640px);
+  border: 0;
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
+}
+
+.artifactSource {
+  max-block-size: 70dvh;
+  margin: 0;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
