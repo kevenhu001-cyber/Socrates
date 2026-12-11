@@ -147,7 +147,7 @@
 .previewCaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; font-size: .8125rem; color: var(--sc-dimmed); }
 .sheet { border-block-start: 1px solid var(--sc-line); background: transparent; border-radius: 0; padding: 1.5rem 0 .25rem; }
 /* Starter cards read like the reference's suggestion list: separate
-   dashed-border cards with an emoji leading the title. */
+   dashed-border cards with a quiet line icon leading the title. */
 .starter {
   width: 100%;
   text-align: start;
@@ -159,7 +159,14 @@
   cursor: pointer;
 }
 .starter + .starter { margin-block-start: 1rem; }
-.starterEmoji { font-size: 1.375rem; line-height: 1; }
+.starterIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  color: var(--sc-dimmed);
+}
 .starterText { min-width: 0; }
 .starter:focus-visible { border-color: var(--sc-line-strong); }
 @media (hover: hover) {

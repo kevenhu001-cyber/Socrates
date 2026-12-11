@@ -317,9 +317,11 @@ export default function PluginsPage() {
           </Menu.Dropdown>
         </Menu>
         <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
-          <Menu.Target><SdkButton color="primary" pill uniform size="2xl" className={styles.addPlugin}
+          <Menu.Target><SdkButton color="primary" pill uniform={mobile || undefined} size={mobile ? '2xl' : 'lg'}
+            className={mobile ? styles.addPlugin : undefined}
             aria-label={t({ en: 'Add plugin', zh: '添加插件' })}>
-            <PlusIcon size={20} />
+            <PlusIcon size={mobile ? 20 : 18} />
+            {!mobile && t({ en: 'Add plugin', zh: '添加插件' })}
           </SdkButton></Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>{t({ en: 'Connect a plugin', zh: '连接插件' })}</Menu.Label>

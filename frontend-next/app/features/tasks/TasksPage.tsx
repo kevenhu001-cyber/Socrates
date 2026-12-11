@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
-import { AlertIcon, PlusIcon, ScheduledIcon } from '../../ui/icons';
+import { AlertIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
 import { TaskRow } from './TaskRow';
 import { TASK_TEMPLATES, type TaskTemplate } from './taskTemplates';
@@ -39,6 +39,13 @@ function frequencyTextZh(frequency: TaskTemplate['frequency']) {
     default: return '一次性';
   }
 }
+
+const templateIcons = {
+  document: FileTextIcon,
+  reminder: ScheduledIcon,
+  study: LearningIcon,
+  project: ProjectsIcon,
+} as const;
 
 interface Banner {
   color: 'teal' | 'red';
@@ -226,18 +233,19 @@ export default function TasksPage() {
                 {t({ en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.', zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。' })}
               </Text>
             </div>
-            {TASK_TEMPLATES.map((preset) => (
-              <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
+            {TASK_TEMPLATES.map((preset) => {
+              const TemplateIcon = templateIcons[preset.icon];
+              return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
                 className={directory.starter} radius={0}>
                 <Group wrap="nowrap">
-                  <span className={directory.starterEmoji} aria-hidden="true">{preset.emoji}</span>
+                  <span className={directory.starterIcon} aria-hidden="true"><TemplateIcon size={19} /></span>
                   <Stack gap={3} flex={1} className={directory.starterText}>
                     <Text fw={600}>{t(preset.title)}</Text>
                     <Text size="sm" c="dimmed">{t(preset.description)}</Text>
                   </Stack>
                 </Group>
-              </Paper>
-            ))}
+              </Paper>;
+            })}
           </Stack>
         ) : visibleTasks.length === 0 ? (
           <Paper withBorder radius="md" p="lg">

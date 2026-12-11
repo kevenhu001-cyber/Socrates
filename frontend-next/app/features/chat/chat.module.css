@@ -986,22 +986,16 @@
   display: flex;
   align-items: center;
   block-size: 1lh;
+  color: var(--sc-dimmed);
 }
 
-.waiting::before {
-  content: '';
-  inline-size: .625rem;
-  block-size: .625rem;
-  border-radius: 50%;
-  background: currentColor;
+.thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
 }
-
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .waiting::before { animation: breathe 1.6s ease-in-out 3; }
-}
-.thinking { animation: breathe 1.6s ease-in-out infinite; }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .thinking {
+  .thinkingText {
     display: inline-block;
     background: linear-gradient(90deg,
       var(--sc-dimmed) 20%,

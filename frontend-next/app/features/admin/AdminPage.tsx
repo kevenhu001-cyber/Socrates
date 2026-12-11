@@ -1,11 +1,12 @@
 import {
-  Alert, Button, Center, Checkbox, Group, Loader, NumberInput, PasswordInput,
+  Alert, Button, Center, Checkbox, Group, NumberInput, PasswordInput,
   Stack, Text, TextInput, Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
+import { BrandLoading } from '../../ui/BrandMark';
 import styles from './admin.module.css';
 
 /* Admin console, ported from the legacy `react/adminModal` surface. The
@@ -227,7 +228,7 @@ export default function AdminPage() {
   const field = (label: Localized) => ({ label: t(label) });
 
   if (status.isPending) {
-    return <Center className={styles.page}><Loader aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>;
+    return <Center className={styles.page}><BrandLoading size={28} label={t({ en: 'Loading admin console', zh: '正在加载管理控制台' })} /></Center>;
   }
   if (!status.data?.configured) {
     return <Center className={styles.page}>
@@ -264,7 +265,7 @@ export default function AdminPage() {
             </Button>
           </form>
         ) : configuration.isPending ? (
-          <Center><Loader aria-label={t({ en: 'Loading configuration', zh: '正在加载配置' })} /></Center>
+          <Center><BrandLoading size={22} label={t({ en: 'Loading configuration', zh: '正在加载配置' })} /></Center>
         ) : configuration.error ? (
           <Alert color="red">{configuration.error.message === 'unauthorized'
             ? t({ en: 'Admin session expired. Sign in again.', zh: '管理员会话已过期，请重新登录。' })

@@ -26,7 +26,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, SendIcon, ShareIcon, TrashIcon,
+  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon,
 } from '../../ui/icons';
 import { LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { ArtifactShare } from './ArtifactShare';
@@ -102,7 +102,7 @@ function UploadButton({
     <FileButton multiple onChange={onFiles}>
       {(props) => (
         <Button {...props} color="primary" pill size="lg" loading={loading}>
-          <SendIcon size={16} />
+          <UploadIcon size={16} />
           {label}
         </Button>
       )}

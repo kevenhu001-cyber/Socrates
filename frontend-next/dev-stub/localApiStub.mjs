@@ -723,6 +723,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         cursor: null,
         nextCursor: null,
         count: 0,
+        total: 0,
+        summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 },
       });
     }
     return void readBody(req).then(() => send(res, 200, { ok: true, stub: true }));

@@ -6,7 +6,6 @@ import './styles.css';
 import {
   Center,
   ColorSchemeScript,
-  Loader,
   MantineProvider,
   Stack,
   Text,
@@ -22,6 +21,7 @@ import { ApiError } from './lib/api';
 import { applyDisplayPrefs, appearanceBootstrap, colorSchemeStorageKey, useDisplayPrefs } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
 import { theme } from './lib/theme';
+import { BrandLoading } from './ui/BrandMark';
 
 // Mantine stays the single color-scheme owner. The SDK reads the same
 // resolved value on the document, including for overlays portaled to body.
@@ -155,7 +155,8 @@ function CookieConsent() {
 }
 
 export function HydrateFallback() {
-  return <Center mih="100dvh"><Loader aria-label="Socrates" size="sm" /></Center>;
+  const t = useLanguage();
+  return <Center mih="100dvh"><BrandLoading size={32} label={t({ en: 'Loading Socrates', zh: '正在加载 Socrates' })} /></Center>;
 }
 
 export function ErrorBoundary() {
