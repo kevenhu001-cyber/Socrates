@@ -1,9 +1,10 @@
 import {
-  Box, Button, Divider, Group, Progress, SimpleGrid, Stack, Switch, Table, Text,
+  Box, Button, Divider, Group, Modal, Progress, SimpleGrid, Stack, Switch, Table, Text,
 } from '@mantine/core';
-import { lazy, Suspense, useContext, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  initialStateForNodes, parseIntelligentUiRecords,
+  initialStateForNodes, isSafeIntelligentUiStateKey, normalizeIntelligentUiImageUrl,
+  parseIntelligentUiRecords,
   type IntelligentUiNode, type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { useLanguage } from '../../../lib/language';
@@ -13,8 +14,8 @@ import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
 import {
-  asNumber, asText, childMap, executeAction, isRecord, mergeDefaults, resolve, setBoundValue,
-  type RenderContext, type UiAction,
+  asNumber, asText, childMap, executeAction, isRecord, mergeDefaults, resolve, resolveVisible,
+  setBoundValue, type RenderContext, type UiAction,
 } from './runtime';
 
 /**
@@ -23,12 +24,13 @@ import {
  * The node vocabulary is shared with the legacy client through
  * `@socrates/core/intelligentUi`: parsing, validation and value resolution are
  * the same code, so the two clients cannot disagree about a document. The
- * component set is a deliberate subset — control panels, metrics, tables,
- * steps, prose, learning cards, the native `visualization` card and bounded
- * declarative `openui` programs — plus the `physics`/`demonstration`
- * simulations, whose shared compiler runs in a dedicated worker so the main
- * thread only lays out pre-sampled frames. Unsupported node types still
- * render an explicit placeholder: a surface never silently disappears.
+ * component set covers the server-exposed primitives: control panels,
+ * metrics, tables, steps, tabbed content, entity and gallery media, prose,
+ * learning cards, the native `visualization` card and bounded declarative
+ * `openui` programs — plus the `physics`/`demonstration` simulations, whose
+ * shared compiler runs in a dedicated worker so the main thread only lays
+ * out pre-sampled frames. Unsupported future node types still render an
+ * explicit placeholder: a surface never silently disappears.
  */
 
 const OpenUiBlock = lazy(() => import('./openui/OpenUiBlock'));
@@ -36,8 +38,8 @@ const Simulation = lazy(() => import('./simulation/Simulation'));
 
 const SUPPORTED = new Set([
   'panel', 'stack', 'grid', 'text', 'metric', 'progress', 'divider', 'callout', 'badge',
-  'slider', 'choice', 'toggle', 'button', 'table', 'steps', 'accordion', 'image', 'chart',
-  'visualization', 'learning', 'openui', 'physics', 'demonstration',
+  'slider', 'choice', 'toggle', 'button', 'table', 'steps', 'accordion', 'image', 'image-gallery',
+  'chart', 'tabs', 'entity', 'visualization', 'learning', 'openui', 'physics', 'demonstration',
 ]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
@@ -249,8 +251,201 @@ function ImageNode({ node, context }: { node: IntelligentUiNode; context: Render
   </figure>;
 }
 
+type TabItem = { id: string; label: string };
+
+function normalizedTabs(node: IntelligentUiNode, context: RenderContext): TabItem[] {
+  if (!Array.isArray(node.tabs)) return [];
+  const tabs: TabItem[] = [];
+  const seen = new Set<string>();
+  for (const rawTab of node.tabs.slice(0, 8)) {
+    if (!isRecord(rawTab)) continue;
+    const id = typeof rawTab.id === 'string' ? rawTab.id.trim() : '';
+    if (!isSafeIntelligentUiStateKey(id) || seen.has(id)) continue;
+    seen.add(id);
+    tabs.push({ id, label: asText(resolve(rawTab.label ?? id, context)) || id });
+  }
+  return tabs;
+}
+
+function TabsNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+  const t = useLanguage();
+  const tabs = normalizedTabs(node, context);
+  const [localTab, setLocalTab] = useState(() => tabs[0]?.id || '');
+  if (!tabs.length) return null;
+  const bind = typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
+  const candidate = bind ? asText(context.state[bind]) : localTab;
+  const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
+  const kids = context.children.get(node.id) || [];
+  const panelId = `surface-tabpanel-${node.id}`;
+  const activeTabId = `surface-tab-${node.id}-${active}`;
+  const selectTab = (id: string) => {
+    if (bind) setBoundValue(context, bind, id);
+    else setLocalTab(id);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = tabs.length - 1;
+    let next: number;
+    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
+    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = last;
+    else return;
+    event.preventDefault();
+    selectTab(tabs[next].id);
+    event.currentTarget.parentElement
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]
+      ?.focus();
+  };
+  return <section className={styles.surfaceTabs}>
+    <div className={styles.surfaceTabList} role="tablist"
+      aria-label={asText(resolve(node.label, context)) || t({ en: 'Views', zh: '视图' })}>
+      {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab"
+        id={`surface-tab-${node.id}-${tab.id}`} aria-controls={panelId}
+        aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1}
+        className={styles.surfaceTab} onClick={() => selectTab(tab.id)}
+        onKeyDown={(event) => onKeyDown(event, index)}>
+        {tab.label}
+      </button>)}
+    </div>
+    <div className={styles.surfaceTabPanel} id={panelId} role="tabpanel"
+      aria-labelledby={activeTabId} tabIndex={0}>
+      {kids.map((child) => {
+        const childTab = typeof child.tab === 'string' ? child.tab : '';
+        if (childTab && childTab !== active) return null;
+        return <Node key={child.id} node={child} context={context} />;
+      })}
+    </div>
+  </section>;
+}
+
+function safeExternalUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function EntityNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+  const t = useLanguage();
+  const [imageOpen, setImageOpen] = useState(false);
+  const title = asText(resolve(node.title, context));
+  const subtitle = asText(resolve(node.subtitle, context));
+  const description = asText(resolve(node.description, context));
+  const imageUrl = normalizeIntelligentUiImageUrl(resolve(node.image, context));
+  const imageAlt = asText(resolve(node.imageAlt, context)) || title;
+  const fields = Array.isArray(node.fields) ? node.fields.slice(0, 20).filter(isRecord) : [];
+  const action = isRecord(node.action) ? node.action as UiAction : null;
+  const actionLabel = asText(resolve(node.actionLabel, context));
+  const showAction = Boolean(action && actionLabel && !(context.readOnly && action?.type === 'prompt'));
+  if (!title && !subtitle && !description && !imageUrl && !fields.length && !context.children.get(node.id)?.length) return null;
+  return <article className={styles.surfaceEntity}>
+    {imageUrl && <>
+      <button type="button" className={styles.surfaceEntityImageButton}
+        aria-label={t({ en: `Preview image${imageAlt ? `: ${imageAlt}` : ''}`, zh: `预览图片${imageAlt ? `：${imageAlt}` : ''}` })}
+        onClick={() => setImageOpen(true)}>
+        <img src={imageUrl} alt={imageAlt} loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
+      </button>
+      <Modal opened={imageOpen} onClose={() => setImageOpen(false)} size="xl"
+        title={imageAlt || t({ en: 'Image preview', zh: '图片预览' })}>
+        <img className={styles.surfaceGalleryModalImage} src={imageUrl} alt={imageAlt} referrerPolicy="no-referrer" draggable={false} />
+      </Modal>
+    </>}
+    <div className={styles.surfaceEntityBody}>
+      {(title || subtitle) && <div className={styles.surfaceEntityHead}>
+        {title && <Text className={styles.surfaceEntityTitle}>{title}</Text>}
+        {subtitle && <Text className={styles.surfaceEntitySubtitle}>{subtitle}</Text>}
+      </div>}
+      {description && <Text className={styles.surfaceEntityDescription}>{description}</Text>}
+      {fields.length > 0 && <dl className={styles.surfaceEntityFields}>
+        {fields.map((field, index) => {
+          const label = asText(resolve(field.label, context));
+          const value = asText(resolve(field.value, context));
+          if (!label && !value) return null;
+          return <div key={`${node.id}-field-${index}`}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>;
+        })}
+      </dl>}
+      {(context.children.get(node.id) || []).map((child) => <Node key={child.id} node={child} context={context} />)}
+      {showAction && <Button size="compact-sm" radius="xl" variant="default"
+        onClick={() => action && executeAction(action, context)}>{actionLabel}</Button>}
+    </div>
+  </article>;
+}
+
+type GalleryImage = { src: string; alt: string; caption: string; sourceUrl?: string };
+
+function galleryImages(node: IntelligentUiNode, context: RenderContext): GalleryImage[] {
+  if (!Array.isArray(node.images)) return [];
+  const images: GalleryImage[] = [];
+  for (const rawImage of node.images.slice(0, 8)) {
+    if (!isRecord(rawImage)) continue;
+    const src = normalizeIntelligentUiImageUrl(resolve(rawImage.src, context));
+    if (!src) continue;
+    const caption = asText(resolve(rawImage.caption, context));
+    images.push({
+      src,
+      alt: asText(resolve(rawImage.alt, context)) || caption,
+      caption,
+      sourceUrl: safeExternalUrl(resolve(rawImage.sourceUrl, context)),
+    });
+  }
+  return images;
+}
+
+function GalleryTile({ image, index, onOpen }: { image: GalleryImage; index: number; onOpen(): void }) {
+  const t = useLanguage();
+  const [failed, setFailed] = useState(false);
+  return <figure className={styles.surfaceGalleryItem}>
+    {failed ? <div className={styles.surfaceGalleryFailed} role="status">
+      {t({ en: 'Image unavailable', zh: '图片不可用' })}
+    </div> : <button type="button" className={styles.surfaceGalleryButton}
+      aria-label={image.alt || t({ en: `Preview image ${index + 1}`, zh: `预览第 ${index + 1} 张图片` })}
+      onClick={onOpen}>
+      <img src={image.src} alt={image.alt} loading="lazy" decoding="async"
+        referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(true)} />
+    </button>}
+    {(image.caption || image.sourceUrl) && <figcaption>
+      {image.caption && <span>{image.caption}</span>}
+      {image.sourceUrl && <a href={image.sourceUrl} target="_blank" rel="noopener noreferrer">
+        {t({ en: 'Image source', zh: '图片来源' })}
+      </a>}
+    </figcaption>}
+  </figure>;
+}
+
+function ImageGalleryNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+  const t = useLanguage();
+  const [selected, setSelected] = useState<number | null>(null);
+  const images = galleryImages(node, context);
+  if (!images.length) return null;
+  const label = asText(resolve(node.label ?? node.title, context));
+  const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length === 1 ? 1 : 2))));
+  const current = selected == null ? null : images[selected];
+  return <section className={styles.surfaceGallery} aria-label={label || t({ en: 'Image gallery', zh: '图片集' })}>
+    {label && <Text className={styles.surfaceGalleryLabel}>{label}</Text>}
+    <div className={styles.surfaceGalleryGrid} style={{ '--surface-gallery-columns': columns } as CSSProperties}>
+      <GalleryTile key={`${images[0].src}-0`} image={images[0]} index={0} onOpen={() => setSelected(0)} />
+      {images.length > 1 && <div className={styles.surfaceGalleryStrip}>
+        {images.slice(1).map((image, index) => <GalleryTile key={`${image.src}-${index + 1}`} image={image} index={index + 1}
+          onOpen={() => setSelected(index + 1)} />)}
+      </div>}
+    </div>
+    <Modal opened={selected !== null} onClose={() => setSelected(null)} size="xl"
+      title={current?.caption || current?.alt || label || t({ en: 'Image preview', zh: '图片预览' })}>
+      {current && <img className={styles.surfaceGalleryModalImage} src={current.src} alt={current.alt} referrerPolicy="no-referrer" draggable={false} />}
+    </Modal>
+  </section>;
+}
+
 function Node({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const t = useLanguage();
+  if (!resolveVisible(node, context)) return null;
   if (!SUPPORTED.has(String(node.type))) return <Unsupported node={node} />;
   const kids = context.children.get(node.id) || [];
   switch (node.type) {
@@ -400,6 +595,9 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
     case 'steps': return <Steps node={node} context={context} />;
     case 'accordion': return <Accordion node={node} context={context} />;
     case 'image': return <ImageNode node={node} context={context} />;
+    case 'tabs': return <TabsNode node={node} context={context} />;
+    case 'entity': return <EntityNode node={node} context={context} />;
+    case 'image-gallery': return <ImageGalleryNode node={node} context={context} />;
     case 'visualization':
     case 'chart': return <VisualizationNode node={node} context={context} />;
     case 'learning': return <Learning node={node} />;
@@ -434,7 +632,11 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
   }
 }
 
-export default function Surface({ source, title }: { source: string; title?: string }) {
+export default function Surface({ source, title, tools = [] }: {
+  source: string;
+  title?: string;
+  tools?: ReadonlyArray<unknown>;
+}) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
   const nodes = useMemo(() => surfaceNodes(source), [source]);
@@ -456,6 +658,7 @@ export default function Surface({ source, title }: { source: string; title?: str
     setState,
     children,
     nodesById,
+    tools,
     readOnly,
     surfaceRootId: roots.length === 1 && roots[0].type === 'panel' ? roots[0].id : undefined,
   };

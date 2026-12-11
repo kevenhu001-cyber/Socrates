@@ -7,7 +7,7 @@ import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
-import { lazy, Suspense, useMemo, type ComponentPropsWithoutRef } from 'react';
+import { lazy, Suspense, useContext, useMemo, type ComponentPropsWithoutRef } from 'react';
 import 'katex/dist/katex.min.css';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
@@ -16,6 +16,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
+import { MessageToolRecordsContext } from './sessionContext';
 
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
@@ -81,11 +82,13 @@ function SurfaceSyntax(props: SyntaxHighlighterProps) {
   const t = useLanguage();
   const assistant = useAuiState((state) => state.message.role === 'assistant');
   const streaming = useAuiState((state) => state.part.status.type === 'running');
+  const messageId = useAuiState((state) => state.message.id);
+  const tools = useContext(MessageToolRecordsContext).get(messageId) ?? [];
   if (!assistant) return <CodeSyntax {...props} />;
   const pending = <div className={styles.inlineSurfacePending} role="status">
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
   </div>;
-  return streaming ? pending : <Suspense fallback={pending}>{props.language === 'openui' ? <OpenUiBlock source={props.code} /> : <Surface source={props.code} />}</Suspense>;
+  return streaming ? pending : <Suspense fallback={pending}>{props.language === 'openui' ? <OpenUiBlock source={props.code} /> : <Surface source={props.code} tools={tools} />}</Suspense>;
 }
 
 function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {

@@ -360,7 +360,7 @@ function frame(values: Record<string, number>, time: number): SimulationFrame {
       });
     }
   }
-  let presets: SimulationFrame['presets'] = [];
+  let presets: SimulationFrame['presets'];
   try {
     presets = presetsOf(runtime);
   } catch {
