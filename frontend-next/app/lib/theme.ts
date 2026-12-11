@@ -110,6 +110,7 @@ export const theme = createTheme({
       },
     },
     Radio: { defaultProps: { iconColor: 'var(--sc-on-action)' } },
+    Checkbox: { defaultProps: { iconColor: 'var(--sc-on-action)' } },
     Skeleton: { classNames: { root: 'scSkeleton' } },
     Switch: { defaultProps: { color: 'var(--sc-accent)' } },
     Tooltip: {

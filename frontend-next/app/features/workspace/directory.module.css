@@ -6,6 +6,10 @@
   margin-inline: auto;
   padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter) max(3rem, env(safe-area-inset-bottom));
 }
+
+:global(html[data-cookie-consent='visible']) .page {
+  padding-block-end: calc(max(3rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+}
 .header {
   display: flex;
   align-items: center;
@@ -45,11 +49,6 @@
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
-  color: var(--sc-dimmed);
-}
-.empty[data-task-starter-heading] .emptyIcon {
-  border-color: transparent;
-  background: transparent;
   color: var(--sc-dimmed);
 }
 .emptyTitle { font-size: 1.125rem; font-weight: var(--sc-weight-bold); letter-spacing: -.018em; }
