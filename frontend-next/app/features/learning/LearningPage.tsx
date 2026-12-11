@@ -1,7 +1,8 @@
 import {
-  Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, SegmentedControl,
+  Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper,
   Stack, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { IconButton } from '../../ui/IconButton';
@@ -509,13 +510,18 @@ export default function LearningPage() {
           : t({ en: 'Track confidence and the evidence behind what you understand from tutor sessions.', zh: '跟踪知识点掌握程度，以及导师对话中的理解依据。' })}
       </Text>
       <Group justify="space-between" align="center" wrap="wrap">
-        <SegmentedControl value={activeSection} onChange={(value) => {
-          setQuery('');
-          void navigate(`/learning/${value}`);
-        }} aria-label={t({ en: 'Learning section', zh: '学习分区' })} data={[
-          { value: 'mistakes', label: t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` }) },
-          { value: 'knowledge', label: t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` }) },
-        ]} />
+        <SegmentedControl pill size="md" className={directory.segmented}
+          value={activeSection} onChange={(value) => {
+            setQuery('');
+            void navigate(`/learning/${value}`);
+          }} aria-label={t({ en: 'Learning section', zh: '学习分区' })}>
+          <SegmentedControl.Option value="mistakes">
+            {t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` })}
+          </SegmentedControl.Option>
+          <SegmentedControl.Option value="knowledge">
+            {t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` })}
+          </SegmentedControl.Option>
+        </SegmentedControl>
         {activeSection === 'knowledge' && knowledge.data && knowledge.data.summary.total > 0 && <Group gap="xs">
           <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}</Badge>
           <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}</Badge>
@@ -557,12 +563,14 @@ export default function LearningPage() {
             leftSection={<SearchIcon size={16} />} value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             className={directory.search} type="search" radius="xl" />
-          <SegmentedControl value={scope} onChange={(value) => setScope(value as typeof scope)} data={[
-            { value: 'open', label: t({ en: 'To practice', zh: '待练习' }) },
-            { value: 'favorite', label: t({ en: 'Favorites', zh: '收藏' }) },
-            { value: 'resolved', label: t({ en: 'Reviewed', zh: '已复习' }) },
-            { value: 'all', label: t({ en: 'All', zh: '全部' }) },
-          ]} />
+          <SegmentedControl pill size="md" className={directory.segmented}
+            value={scope} onChange={(value) => setScope(value)}
+            aria-label={t({ en: 'Exercise filter', zh: '习题筛选' })}>
+            <SegmentedControl.Option value="open">{t({ en: 'To practice', zh: '待练习' })}</SegmentedControl.Option>
+            <SegmentedControl.Option value="favorite">{t({ en: 'Favorites', zh: '收藏' })}</SegmentedControl.Option>
+            <SegmentedControl.Option value="resolved">{t({ en: 'Reviewed', zh: '已复习' })}</SegmentedControl.Option>
+            <SegmentedControl.Option value="all">{t({ en: 'All', zh: '全部' })}</SegmentedControl.Option>
+          </SegmentedControl>
         </Group>}
         {visibleMistakes.length > 0 && <Stack gap="sm">
           <Checkbox checked={allVisibleSelected}

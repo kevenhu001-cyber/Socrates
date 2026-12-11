@@ -284,11 +284,36 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
-  if (typeof message.html === 'string' && message.html) custom.html = message.html;
+  if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, textOf(message))) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,
     ...(Object.keys(custom).length ? { metadata: { custom } } : {}),
   };
+}
+
+/** The `html` column stores sanitized plain text for ordinary turns, so a
+ *  non-empty value is not proof of a formatted-HTML answer — treating it as
+ *  one rendered every markdown reply inside a sandboxed frame. A real HTML
+ *  answer is a serialized document: after dropping code fences/spans (an
+ *  ```html example inside prose is still prose), it opens with a block-level
+ *  tag rather than text. */
+const FORMATTED_HTML_OPEN = /^<(?:!doctype|html|head|body|header|footer|main|nav|section|article|aside|div|p|h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|blockquote|pre|figure|figcaption|details|summary|form|fieldset|legend|label|input|button|select|textarea|option|svg|canvas|video|audio|source|track|picture|template|dialog|menu)\b/i;
+
+function isFormattedHtmlAnswer(html: string, plainText: string) {
+  const head = html
+    .replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .trimStart();
+  if (!FORMATTED_HTML_OPEN.test(head)) return false;
+  /* Some producers wrap an ordinary reply in a single <p>. When the tag-
+     stripped payload is byte-identical to the text part, the markdown
+     already shows the same words — a card would only duplicate it. Real
+     formatted answers always differ (KaTeX, quiz slots, rendered markup). */
+  const visible = htmlToText(html)
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+  return !visible || visible !== plainText.replace(/\s+/g, ' ').trim();
 }
 
 /** Plain-text stand-in for an HTML-only row when history is replayed to the

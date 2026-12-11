@@ -156,7 +156,7 @@ function CookieConsent() {
 
 export function HydrateFallback() {
   const t = useLanguage();
-  return <Center mih="100dvh"><BrandLoading size={32} label={t({ en: 'Loading Socrates', zh: '正在加载 Socrates' })} /></Center>;
+  return <Center mih="100dvh"><BrandLoading delayed size={32} label={t({ en: 'Loading Socrates', zh: '正在加载 Socrates' })} /></Center>;
 }
 
 export function ErrorBoundary() {

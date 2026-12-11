@@ -1,8 +1,10 @@
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import ChatPage from '../features/chat/ChatPage';
 
-export default function Home() {
+export default function ChatWorkspace() {
+  const { pathname } = useLocation();
   const [query] = useSearchParams();
+  if (pathname !== '/') return <ChatPage />;
   const share = query.get('share');
   const session = query.get('chat');
   const exam = query.get('exam');

@@ -1,18 +1,20 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
-  Menu, Radio, Stack, Text, TextInput, Textarea, Title, VisuallyHidden,
+  Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
+import { BrandLoading } from '../../ui/BrandMark';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
@@ -34,7 +36,7 @@ import {
 import styles from './chat.module.css';
 
 export default function ChatPage() {
-  const { chatId } = useParams();
+  const chatId = useMatch('/chat/:chatId')?.params.chatId;
   const [search] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -71,7 +73,7 @@ export default function ChatPage() {
       </Button>
     </div>;
   }
-  if (chatId && session.isPending) return <ConversationSkeleton />;
+  if (chatId && session.isPending) return <Center h="100%"><BrandLoading delayed size={30} label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
   const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
   const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
@@ -80,16 +82,6 @@ export default function ChatPage() {
     session={incognito ? undefined : session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
     projectId={incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)}
     initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
-}
-
-function ConversationSkeleton() {
-  const t = useLanguage();
-  return <div className={`scSkeletonGroup ${styles.conversationSkeleton}`} aria-busy="true">
-    <VisuallyHidden>{t({ en: 'Loading conversation', zh: '正在加载对话' })}</VisuallyHidden>
-    <span className="scSkeletonLine" />
-    <span className="scSkeletonLine" />
-    <span className="scSkeletonLine" />
-  </div>;
 }
 
 function HomeTitle({ name }: { name?: string }) {
@@ -132,7 +124,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   }
   return <header className={styles.threadHeader}>
     <div className={styles.headerLead}>
-      {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
+      {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
         aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
         aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
@@ -215,7 +207,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     // editor, focus and open UI to a second independently mounted composer.
     const previous = homeDockTop.current;
     homeDockTop.current = null;
-    if (previous == null || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
+    if (previous == null || shouldReduceMotion()) return;
     const delta = previous - element.getBoundingClientRect().top;
     if (Math.abs(delta) < 12) return;
     // Move the whole footer, not just the composer: the glass backdrop and
@@ -308,8 +300,8 @@ function ConversationDraft({ storageKey, persistent = true }: { storageKey: stri
         const current = composer.getState().text;
         if (current) {
           /* A first send turns the home/project draft into that conversation's
-             draft before the route adoption remounts the composer. Carry the
-             text into the new key so the restored draft survives the remount. */
+             draft. Carry the text into the new key without resetting the live
+             editor while the address switches to the conversation. */
           localStorage.setItem(storageKey, current);
           if (activeKey.current !== storageKey) localStorage.removeItem(activeKey.current);
         } else {
@@ -714,7 +706,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const forcedColors = useMediaQuery('(forced-colors: active)');
+  const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -739,7 +731,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
       opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={{
-        transition: toolsTransition, duration: forcedColors ? 0 : motion.overlay, exitDuration: forcedColors ? 0 : 120,
+        transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
       }}
       onOpen={() => {

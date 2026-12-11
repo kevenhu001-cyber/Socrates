@@ -10,18 +10,19 @@ export function BrandMark({ size = 20, animated = false, className }: {
 }) {
   const classes = [styles.mark, animated ? styles.animated : '', className ?? ''].filter(Boolean).join(' ');
   return <svg className={classes} width={size} height={size} viewBox="0 0 100 100" aria-hidden focusable="false">
-    <path className={styles.upper} fill="currentColor" d={upperLobe} />
-    <path className={styles.lower} fill="currentColor" d={lowerLobe} />
+    <path fill="currentColor" d={upperLobe} />
+    <path fill="currentColor" d={lowerLobe} />
   </svg>;
 }
 
-export function BrandLoading({ size = 28, label, className }: {
+export function BrandLoading({ size = 28, label, delayed = false, className }: {
   size?: number;
   label: string;
+  delayed?: boolean;
   className?: string;
 }) {
   const classes = [styles.loading, className ?? ''].filter(Boolean).join(' ');
-  return <span className={classes} role="status" aria-label={label}>
+  return <span className={classes} role="status" aria-label={label} data-delayed={delayed || undefined}>
     <BrandMark size={size} animated />
   </span>;
 }

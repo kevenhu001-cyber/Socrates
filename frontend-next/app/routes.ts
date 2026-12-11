@@ -5,8 +5,10 @@ export default [
   route('admin', 'features/admin/AdminPage.tsx'),
   route('a/:token', 'routes/shared.tsx'),
   layout('routes/workspace.tsx', [
-    index('routes/home.tsx'),
-    route('chat/:chatId', 'features/chat/ChatPage.tsx'),
+    layout('routes/home.tsx', [
+      index('routes/chat-entry.tsx', { id: 'chat-start' }),
+      route('chat/:chatId', 'routes/chat-entry.tsx', { id: 'chat-thread' }),
+    ]),
     route('library', 'features/library/LibraryPage.tsx'),
     route('learning/:section?', 'features/learning/LearningPage.tsx'),
     route('projects/:projectId?', 'features/projects/ProjectsPage.tsx'),

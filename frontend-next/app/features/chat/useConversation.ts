@@ -57,6 +57,42 @@ function patchMessages(rows: StoredMessage[], id: string, change: Partial<Stored
   return rows.map((message) => messageId(message) === id ? { ...message, ...change } : message);
 }
 
+type StreamText = Pick<Partial<StoredMessage>, 'rawText' | 'reasoningContent'>;
+
+function createStreamPaint(paint: (change: StreamText) => void) {
+  let pending: StreamText = {};
+  let frame: number | undefined;
+  let disposed = false;
+  const seen = new Set<keyof StreamText>();
+  const drain = () => {
+    if (pending.rawText === undefined && pending.reasoningContent === undefined) return;
+    const change = pending;
+    pending = {};
+    paint(change);
+  };
+  const cancelFrame = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  };
+  return {
+    queue(key: keyof StreamText, value: string) {
+      if (disposed) return;
+      pending[key] = value;
+      // Show the start of thinking and of the answer immediately; subsequent deltas share a paint.
+      if (!seen.has(key)) {
+        seen.add(key);
+        drain();
+      }
+      if (frame === undefined) frame = requestAnimationFrame(() => {
+        frame = undefined;
+        drain();
+      });
+    },
+    flush() { cancelFrame(); drain(); },
+    dispose() { disposed = true; cancelFrame(); pending = {}; },
+  };
+}
+
 function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>): Partial<StoredMessage> {
   return {
     rawText: result.text,
@@ -141,7 +177,7 @@ export function useConversation({
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
   const preparing = useRef<AbortController | null>(null);
-  const recovery = useRef<{ abort: AbortController; pending: Pending } | null>(null);
+  const recovery = useRef<{ abort: AbortController; pending: Pending; paint: ReturnType<typeof createStreamPaint> } | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
@@ -177,7 +213,7 @@ export function useConversation({
     };
   }, []);
 
-  const streamHandlers = useCallback((id: string): ChatStreamHandlers => {
+  const streamHandlers = useCallback((id: string) => {
     const tools = new Map<string, Record<string, unknown>>();
     /* Calls without any stable id used to merge by tool name, collapsing
        two same-name calls into one row. Mint one ordinal per unnamed
@@ -212,9 +248,14 @@ export function useConversation({
         publish(id, { toolCalls: [...tools.values()] });
       };
     }
-    return {
-      onDelta: (_delta, rawText) => { setRetryNotice(null); publish(id, { rawText }); },
-      onReasoning: (_delta, reasoningContent) => publish(id, { reasoningContent }),
+    const paint = createStreamPaint((change) => {
+      if (!mounted.current) return;
+      if (change.rawText !== undefined) setRetryNotice(null);
+      publish(id, change);
+    });
+    const handlers: ChatStreamHandlers = {
+      onDelta: (_delta, rawText) => paint.queue('rawText', rawText),
+      onReasoning: (_delta, reasoningContent) => paint.queue('reasoningContent', reasoningContent),
       onTurnSummary: ({ summary }) => publish(id, { summary }),
       onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
       onToolUse: tool(true),
@@ -223,9 +264,13 @@ export function useConversation({
         if (hasScheduleTaskResult(value)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
         tool(false)(value);
       },
-      onRetry: (notice) => setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts }),
+      onRetry: (notice) => {
+        paint.flush();
+        setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
+      },
       onToolApproval: () => setApprovalWaiting(true),
     };
+    return { handlers, paint };
   }, [publish, queryClient]);
 
   useEffect(() => {
@@ -238,23 +283,27 @@ export function useConversation({
     const pending = id ? pendingTurn(id) : null;
     if (id && pending) {
       const abort = new AbortController();
-      recovery.current = { abort, pending };
+      const { handlers, paint } = streamHandlers(pending.assistantId);
+      recovery.current = { abort, pending, paint };
       busy.current = true;
       setRunning(true);
       setMessages((previous) => previous.some((message) => messageId(message) === pending.assistantId)
         ? previous : [...previous, makeAssistant(pending.assistantId)]);
       void resumeChatTurn(pending.turnId, {
-        ...streamHandlers(pending.assistantId), signal: abort.signal, fetch: apiResponse,
+        ...handlers, signal: abort.signal, fetch: apiResponse,
       }).then((result) => {
+        paint.dispose();
         if (abort.signal.aborted) return;
         publish(pending.assistantId, resultPatch(result, t));
         savePendingTurn(id);
       }).catch((err: unknown) => {
         if (!abort.signal.aborted) {
+          paint.flush();
           publish(pending.assistantId, { state: 'failed', failure: err instanceof Error ? err.message : String(err) });
           savePendingTurn(id);
         }
       }).finally(() => {
+        paint.dispose();
         if (recovery.current?.abort !== abort) return;
         recovery.current = null;
         busy.current = false;
@@ -268,6 +317,7 @@ export function useConversation({
       preparing.current?.abort();
       const previousRecovery = recovery.current;
       recovery.current = null;
+      previousRecovery?.paint.dispose();
       previousRecovery?.abort.abort();
     };
   }, [session?.id, publish, streamHandlers, t]);
@@ -336,6 +386,7 @@ export function useConversation({
     let openingTitle = session?.title;
     let optimisticList = false;
     let controller: ChatStreamController | undefined;
+    let stream: ReturnType<typeof streamHandlers> | undefined;
     let hasAssistant = false;
     let accepted = false;
     const preparation = new AbortController();
@@ -411,6 +462,7 @@ export function useConversation({
       if (!hasAssistant) showAssistant();
       accepted = true;
       options.onAccepted?.();
+      stream = streamHandlers(assistantId);
       controller = createChatStream({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
         webSearch: true,
@@ -432,11 +484,14 @@ export function useConversation({
           userClientId: lastUser && messageId(lastUser),
           input: { text: lastUser ? textOf(lastUser) : '' },
         },
-        ...streamHandlers(assistantId),
+        ...stream.handlers,
         onTurnBound: (turnId) => savePendingTurn(currentId, { turnId, assistantId }),
       });
       active.current = controller;
       const result = await controller.result;
+      /* The settled result already carries the full text, including for an
+         error or a cancel; a queued frame must not paint over it. */
+      stream.paint.dispose();
       if (!mounted.current || active.current !== controller) return;
       if (!result.error?.retryable) savePendingTurn(currentId);
       const completionPatch = resultPatch(result, t);
@@ -470,6 +525,7 @@ export function useConversation({
         if (options.restoreDraft && !accepted) throw new MessageNotSentError();
         return;
       }
+      stream?.paint.flush();
       const failure = err instanceof Error ? err.message : String(err);
       if (!accepted) {
         rollbackOpening();
@@ -481,6 +537,7 @@ export function useConversation({
         if (options.restoreDraft) throw new MessageNotSentError(failure);
       }
     } finally {
+      stream?.paint.dispose();
       busy.current = false;
       if (preparing.current === preparation) preparing.current = null;
       if (active.current === controller) active.current = null;
@@ -605,6 +662,8 @@ export function useConversation({
     else preparing.current?.abort();
     const current = recovery.current;
     if (current && session?.id) {
+      current.paint.flush();
+      current.paint.dispose();
       current.abort.abort();
       savePendingTurn(session.id);
       publish(current.pending.assistantId, { state: 'cancelled' });

@@ -15,6 +15,12 @@
   }
 }
 
+/* The thumb's slide is an inline style transition, so only !important wins.
+   One rule covers every SDK segmented control in the app. */
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [class*='SegmentedControlThumb'] { transition: none !important; }
+}
+
 /* The SDK's native buttons assume a reset. Keep it local to its controls. */
 @layer base {
   :where(button[data-color][data-variant][data-size]),

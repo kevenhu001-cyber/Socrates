@@ -20,6 +20,7 @@ import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { useMotionSuppressed } from '../../lib/motionPreference';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
 import { savedVisualization, toolSurfaceIndex } from './surface/toolSurface';
@@ -27,7 +28,7 @@ import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
 import { MessageToolRecordsContext, SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
 import { useIncognito } from './incognito';
-import { BrandMark } from '../../ui/BrandMark';
+import { BrandLoading, BrandMark } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
@@ -40,6 +41,15 @@ const ExecutionArtifacts = lazy(() => import('./ExecutionArtifacts'));
 
 function MarkdownPart({ text }: { text: string }) {
   const role = useAuiState((state) => state.message.role);
+  /* A formatted-HTML answer carries its rendered document in `custom.html`
+     and the VizCard below shows it; replaying the markdown source as well
+     would print the same answer twice (legacy rendered `html` instead). */
+  const formattedHtml = useAuiState((state) => {
+    if (state.message.role !== 'assistant') return null;
+    const value = state.message.metadata?.custom?.html;
+    return typeof value === 'string' && value ? value : null;
+  });
+  if (formattedHtml) return null;
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
@@ -49,7 +59,7 @@ function MarkdownPart({ text }: { text: string }) {
 function Reasoning({ text }: { text: string }) {
   const t = useLanguage();
   const thinking = useAuiState((state) => state.message.status?.type === 'running'
-    && !state.message.content.some((part) => part.type === 'text' && part.text));
+    && !state.message.content.some((part) => part.type === 'text' && part.text.trim()));
   const finished = useAuiState((state) => state.message.status?.type === 'complete');
   const seconds = useAuiState((state) => state.message.metadata.custom?.reasoningDurationSec);
   const settledSeconds = typeof seconds === 'number' && Number.isFinite(seconds)
@@ -57,16 +67,7 @@ function Reasoning({ text }: { text: string }) {
   const wasThinking = useRef(false);
   const [completed, setCompleted] = useState(false);
   const [openOverride, setOpenOverride] = useState<boolean>();
-  const [autoOpen, setAutoOpen] = useState(false);
-  const open = openOverride ?? (thinking && autoOpen);
-  useEffect(() => {
-    if (!thinking) {
-      setAutoOpen(false);
-      return undefined;
-    }
-    const frame = requestAnimationFrame(() => setAutoOpen(true));
-    return () => cancelAnimationFrame(frame);
-  }, [thinking]);
+  const open = openOverride ?? thinking;
   useEffect(() => {
     if (thinking) wasThinking.current = true;
     else if (wasThinking.current && finished) setCompleted(true);
@@ -80,7 +81,7 @@ function Reasoning({ text }: { text: string }) {
       <summary className={styles.activityToggle}>
         <span className={thinking ? styles.thinking : undefined}>
           {thinking && <BrandMark size={14} animated />}
-          <span className={thinking ? styles.thinkingText : undefined}>
+          <span>
             {thinking
               ? t({ en: 'Thinking', zh: '正在思考' })
               : settledSeconds
@@ -678,9 +679,8 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           <VizCard language="html" source={html} />
         </Suspense>}
         {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && !html && <div className={styles.waiting} role="status">
-          <BrandMark size={18} animated />
-          <VisuallyHidden>{t({ en: 'Waiting for a response', zh: '正在等待回复' })}</VisuallyHidden>
+        {pending && running && !html && <div className={styles.waiting}>
+          <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
         </div>}
       </div>
       {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
@@ -803,7 +803,7 @@ function VirtualTranscript({ viewport, readOnly }: { viewport: RefObject<HTMLDiv
 
 export function ScrollToBottom() {
   const t = useLanguage();
-  const allowMotion = useMediaQuery('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+  const allowMotion = !useMotionSuppressed();
   return <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
     <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
       aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>

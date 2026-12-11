@@ -1,7 +1,8 @@
 import {
-  Anchor, Button, Group, Progress, SegmentedControl, SimpleGrid, Stack, Table,
+  Anchor, Button, Group, Progress, SimpleGrid, Stack, Table,
   Text, Textarea, TextInput, UnstyledButton,
 } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { calculatorStep, initialCalculatorState } from '@socrates/core/calculator';
 import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
@@ -140,9 +141,13 @@ export function SwitcherView({ props, renderNode }: ComponentRenderProps) {
   const view = views.find((entry) => entry.id === selected) ?? views[0];
   if (!view) return null;
   return <Stack gap={8}>
-    <SegmentedControl aria-label={text(props.label) || t({ en: 'View', zh: '视图' })}
-      value={text(view.id)} data={views.map((entry) => ({ value: text(entry.id), label: text(entry.label) }))}
-      onChange={setSelected} />
+    <SegmentedControl pill size="sm" className={styles.openUiSegmented}
+      aria-label={text(props.label) || t({ en: 'View', zh: '视图' })}
+      value={text(view.id)} onChange={setSelected}>
+      {views.map((entry) => <SegmentedControl.Option key={text(entry.id)} value={text(entry.id)}>
+        {text(entry.label)}
+      </SegmentedControl.Option>)}
+    </SegmentedControl>
     {renderNode(view.children)}
   </Stack>;
 }

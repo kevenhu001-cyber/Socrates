@@ -1,7 +1,8 @@
 import {
-  Button, Checkbox, Divider, Group, NativeSelect, NumberInput, Radio, SegmentedControl,
+  Button, Checkbox, Divider, Group, NativeSelect, NumberInput, Radio,
   SimpleGrid, Text, TextInput,
 } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useContext, useId, useState } from 'react';
 import { z } from 'zod/v4';
 import {
@@ -182,8 +183,13 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
   if (kind === 'radio') {
     const variant = str(props.variant);
     if (variant === 'pills') {
-      return <SegmentedControl aria-label={accessibleLabel} data={options.map(({ value: optionValue, label: optionLabel }) =>
-        ({ value: optionValue, label: optionLabel }))} value={value} onChange={(next) => field.setValue(next)} />;
+      return <SegmentedControl pill size="sm" className={styles.openUiSegmented}
+        aria-label={accessibleLabel} value={value}
+        onChange={(next) => field.setValue(next)}>
+        {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
+          {option.label}
+        </SegmentedControl.Option>)}
+      </SegmentedControl>;
     }
     if (variant === 'cards') {
       return <div className={styles.openUiChoiceCards} role="radiogroup" aria-label={accessibleLabel}>
@@ -206,8 +212,13 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
       </Group>
     </Radio.Group>;
   }
-  return <SegmentedControl aria-label={accessibleLabel} data={options} value={value}
-    onChange={(next) => field.setValue(next)} fullWidth={props.block === true} />;
+  return <SegmentedControl pill size="sm" className={styles.openUiSegmented} block={props.block === true}
+    aria-label={accessibleLabel} value={value}
+    onChange={(next) => field.setValue(next)}>
+    {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
+      {option.label}
+    </SegmentedControl.Option>)}
+  </SegmentedControl>;
 }
 
 function ToggleView({ props, statementId }: ComponentRenderProps) {

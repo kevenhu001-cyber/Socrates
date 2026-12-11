@@ -1,4 +1,5 @@
 import { Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -345,16 +346,17 @@ export default function VizCard({ language, source }: { language: string; source
   }));
 
   return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
-    <div className={styles.vizTabs} role="group" aria-label={t({ en: 'Figure view', zh: '图形视图' })}>
-      <button type="button" className={styles.vizTab} aria-label={previewLabel}
-        aria-pressed={!showSource} onClick={() => setShowSource(false)}>
+    <SegmentedControl pill size="sm" className={styles.vizTabs}
+      value={showSource ? 'source' : 'preview'}
+      onChange={(value) => setShowSource(value === 'source')}
+      aria-label={t({ en: 'Figure view', zh: '图形视图' })}>
+      <SegmentedControl.Option value="preview" aria-label={previewLabel}>
         <PreviewIcon size={15} aria-hidden /><span>{previewLabel}</span>
-      </button>
-      <button type="button" className={styles.vizTab} aria-label={sourceLabel}
-        aria-pressed={showSource} onClick={() => setShowSource(true)}>
+      </SegmentedControl.Option>
+      <SegmentedControl.Option value="source" aria-label={sourceLabel}>
         <CodeIcon size={15} aria-hidden /><span>{sourceLabel}</span>
-      </button>
-    </div>
+      </SegmentedControl.Option>
+    </SegmentedControl>
     <div className={styles.vizUtilities}>
       <IconButton compact className={styles.vizIconButton} aria-label={copyLabel} title={copyLabel}
         onClick={() => void copy(source)}><CopyGlyph size={16} aria-hidden /></IconButton>

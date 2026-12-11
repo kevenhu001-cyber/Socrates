@@ -2,19 +2,21 @@ import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, t
 import { IconButton } from '../../ui/IconButton';
 import { ChevronDownIcon, SearchIcon, XmarkIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
+import { shouldReduceMotion } from '../../lib/motionPreference';
 import type { StoredMessage } from './messages';
 import styles from './chat.module.css';
 
 const HIGHLIGHT_NAME = 'socrates-next-find';
 const ACTIVE_HIGHLIGHT_NAME = 'socrates-next-find-active';
 
+type FindMatch = { range: Range; key: string; message: HTMLElement };
+
 function clearHighlights() {
   if (typeof CSS !== 'undefined' && CSS.highlights) {
     CSS.highlights.delete(HIGHLIGHT_NAME);
     CSS.highlights.delete(ACTIVE_HIGHLIGHT_NAME);
   }
-  /* Fallback marks (non-Chromium): unwrap every mark this feature created
-     and let the parent text nodes merge back together. */
+  /* Fallback marks (non-Chromium): unwrap every mark this feature created. */
   if (typeof document !== 'undefined') {
     document.querySelectorAll('mark[data-find-mark]').forEach((mark) => {
       mark.replaceWith(...mark.childNodes);
@@ -22,10 +24,11 @@ function clearHighlights() {
   }
 }
 
-function rangesFor(root: HTMLElement, query: string): Range[] {
+function matchesFor(root: HTMLElement, query: string): FindMatch[] {
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const matcher = new RegExp(escaped, 'giu');
-  const ranges: Range[] = [];
+  const matches: FindMatch[] = [];
+  const ordinals = new Map<string, number>();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const text = node.nodeValue;
@@ -40,6 +43,9 @@ function rangesFor(root: HTMLElement, query: string): Range[] {
 
   let node: Node | null;
   while ((node = walker.nextNode())) {
+    const message = node.parentElement?.closest<HTMLElement>('[data-message-id]');
+    if (!message) continue;
+    const messageId = message.dataset.messageId!;
     const text = node.nodeValue ?? '';
     matcher.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -47,46 +53,52 @@ function rangesFor(root: HTMLElement, query: string): Range[] {
       const range = document.createRange();
       range.setStart(node, match.index);
       range.setEnd(node, match.index + match[0].length);
-      ranges.push(range);
+      const ordinal = ordinals.get(messageId) ?? 0;
+      ordinals.set(messageId, ordinal + 1);
+      matches.push({ range, key: `${messageId}:${ordinal}`, message });
       if (!match[0].length) matcher.lastIndex += 1;
     }
   }
-  return ranges;
+  return matches;
 }
 
-function installHighlights(ranges: Range[], activeIndex: number) {
-  clearHighlights();
-  if (!ranges.length) return;
+function setActiveHighlight(root: HTMLElement | null, match: FindMatch | undefined, index: number) {
   if (typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined') {
-    CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...ranges));
-    const active = ranges[activeIndex];
-    if (active) CSS.highlights.set(ACTIVE_HIGHLIGHT_NAME, new Highlight(active));
+    if (match) CSS.highlights.set(ACTIVE_HIGHLIGHT_NAME, new Highlight(match.range));
+    else CSS.highlights.delete(ACTIVE_HIGHLIGHT_NAME);
+    return;
+  }
+  root?.querySelector('mark[data-find-active]')?.removeAttribute('data-find-active');
+  root?.querySelector(`mark[data-find-mark="${index}"]`)?.setAttribute('data-find-active', '1');
+}
+
+function installHighlights(matches: FindMatch[], activeIndex: number) {
+  if (!matches.length) return;
+  if (typeof CSS !== 'undefined' && CSS.highlights && typeof Highlight !== 'undefined') {
+    CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...matches.map(({ range }) => range)));
+    setActiveHighlight(null, matches[activeIndex], activeIndex);
     return;
   }
   /* Firefox/Safari have no CSS Highlight API: wrap each single-text-node
-     range in a <mark> instead. Ranges come from rangesFor, which only
+     range in a <mark> instead. Ranges come from matchesFor, which only
      builds intra-node ranges, so surroundContents cannot fail on splits;
-     the try/catch covers a row virtualized away mid-install. */
-  ranges.forEach((range, index) => {
+     the try/catch covers a row virtualized away mid-install. Walk back to
+     front so an earlier wrap never splits a later range's text node. */
+  for (let index = matches.length - 1; index >= 0; index -= 1) {
+    const { range } = matches[index]!;
     const mark = document.createElement('mark');
-    mark.dataset.findMark = '1';
+    mark.dataset.findMark = String(index);
     if (index === activeIndex) mark.dataset.findActive = '1';
     try {
       range.surroundContents(mark);
     } catch {
       // Row changed under us; the next pass rebuilds the ranges.
     }
-  });
+  }
 }
 
-function reveal(range: Range | undefined) {
-  if (!range) return;
-  const start = range.startContainer;
-  const element = start instanceof Element ? start : start.parentElement;
-  const message = element?.closest<HTMLElement>('[data-message-id]');
-  if (!message) return;
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  message.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+function reveal(match: FindMatch | undefined) {
+  match?.message.scrollIntoView({ block: 'center', behavior: shouldReduceMotion() ? 'instant' : 'smooth' });
 }
 
 export function FindInConversation({
@@ -114,7 +126,10 @@ export function FindInConversation({
   const loadPromise = useRef<Promise<void> | null>(null);
   const historyAttempted = useRef(false);
   const requestRevision = useRef(0);
-  const ranges = useRef<Range[]>([]);
+  const matches = useRef<FindMatch[]>([]);
+  const selected = useRef(0);
+  const scannedQuery = useRef('');
+  const pendingScan = useRef<number | null>(null);
   const [draft, setDraft] = useState(query);
   const [activeIndex, setActiveIndex] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
@@ -131,7 +146,9 @@ export function FindInConversation({
       setHistoryStatus('idle');
       setActiveIndex(0);
       setMatchCount(0);
-      ranges.current = [];
+      matches.current = [];
+      selected.current = 0;
+      scannedQuery.current = '';
       clearHighlights();
       return;
     }
@@ -142,10 +159,21 @@ export function FindInConversation({
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
+  /* A pending scan survives message updates (throttled rescan covers the
+     latest DOM) but is canceled when the query, history lifecycle or the
+     panel itself changes. */
+  useEffect(() => () => {
+    if (pendingScan.current !== null) window.clearTimeout(pendingScan.current);
+    pendingScan.current = null;
+  }, [open, query, historyStatus]);
+
   useEffect(() => {
     const needle = query.trim();
     if (!open || !needle) {
-      ranges.current = [];
+      matches.current = [];
+      selected.current = 0;
+      scannedQuery.current = '';
+      setActiveIndex(0);
       setMatchCount(0);
       clearHighlights();
       return;
@@ -168,50 +196,56 @@ export function FindInConversation({
       return;
     }
 
-    if (historyStatus === 'loading') return;
-    const timer = window.setTimeout(() => {
+    if (historyStatus === 'loading' || pendingScan.current !== null) return;
+    pendingScan.current = window.setTimeout(() => {
+      pendingScan.current = null;
       const root = rootRef.current;
-      const found = root ? rangesFor(root, needle) : [];
-      ranges.current = found;
+      const firstScan = scannedQuery.current !== needle;
+      const previous = firstScan ? undefined : matches.current[selected.current]?.key;
+      clearHighlights();
+      const found = root ? matchesFor(root, needle) : [];
+      const existing = previous ? found.findIndex(({ key }) => key === previous) : -1;
+      const index = firstScan ? 0 : existing < 0
+        ? Math.max(0, Math.min(selected.current, found.length - 1))
+        : existing;
+      scannedQuery.current = needle;
+      matches.current = found;
+      selected.current = index;
       setMatchCount(found.length);
-      setActiveIndex(0);
-      installHighlights(found, 0);
-      reveal(found[0]);
+      setActiveIndex(index);
+      installHighlights(found, index);
+      if (firstScan) reveal(found[index]);
     }, 90);
-    return () => window.clearTimeout(timer);
   }, [open, query, messages, hasEarlier, loadAllEarlier, historyStatus, rootRef]);
-
-  useEffect(() => {
-    const index = matchCount ? ((activeIndex % matchCount) + matchCount) % matchCount : -1;
-    installHighlights(ranges.current, Math.max(0, index));
-    reveal(index >= 0 ? ranges.current[index] : undefined);
-  }, [activeIndex, matchCount]);
 
   useEffect(() => () => {
     requestRevision.current += 1;
     clearHighlights();
   }, []);
 
+  function commitQuery(value: string) {
+    onQueryChange(value);
+    if (value.trim() === query.trim()) return;
+    scannedQuery.current = '';
+    selected.current = 0;
+    setActiveIndex(0);
+    setMatchCount(0);
+    matches.current = [];
+    clearHighlights();
+  }
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const value = event.currentTarget.value;
     setDraft(value);
     if ((event.nativeEvent as InputEvent).isComposing || composing.current) return;
-    onQueryChange(value);
-    setActiveIndex(0);
-    setMatchCount(0);
-    ranges.current = [];
-    clearHighlights();
+    commitQuery(value);
   }
 
   function handleCompositionEnd(event: CompositionEvent<HTMLInputElement>) {
     composing.current = false;
     const value = event.currentTarget.value;
     setDraft(value);
-    onQueryChange(value);
-    setActiveIndex(0);
-    setMatchCount(0);
-    ranges.current = [];
-    clearHighlights();
+    commitQuery(value);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -221,16 +255,18 @@ export function FindInConversation({
       onClose();
     } else if (event.key === 'Enter' && event.target === inputRef.current && matchCount) {
       event.preventDefault();
-      setActiveIndex((index) => (index + (event.shiftKey ? -1 : 1) + matchCount) % matchCount);
+      moveMatch(event.shiftKey ? -1 : 1);
     }
   }
 
-  function movePrevious() {
-    if (matchCount) setActiveIndex((index) => (index - 1 + matchCount) % matchCount);
-  }
-
-  function moveNext() {
-    if (matchCount) setActiveIndex((index) => (index + 1) % matchCount);
+  function moveMatch(direction: -1 | 1) {
+    const found = matches.current;
+    if (!found.length || historyStatus === 'loading') return;
+    const index = (selected.current + direction + found.length) % found.length;
+    selected.current = index;
+    setActiveIndex(index);
+    setActiveHighlight(rootRef.current, found[index], index);
+    reveal(found[index]);
   }
 
   if (!open) return null;
@@ -269,12 +305,12 @@ export function FindInConversation({
     <div className={styles.findActions}>
       <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Previous match', zh: '上一处' })} title={t({ en: 'Previous match', zh: '上一处' })}
-        onClick={movePrevious}>
+        onClick={() => moveMatch(-1)}>
         <ChevronDownIcon size={16} className={styles.findPrevious} />
       </IconButton>
       <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Next match', zh: '下一处' })} title={t({ en: 'Next match', zh: '下一处' })}
-        onClick={moveNext}>
+        onClick={() => moveMatch(1)}>
         <ChevronDownIcon size={16} />
       </IconButton>
       <IconButton compact

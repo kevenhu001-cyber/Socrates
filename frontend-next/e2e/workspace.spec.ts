@@ -190,6 +190,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
     finishResponse();
   }
   await expect(page).toHaveURL(`/chat/${newId}`);
+  expect(await editor.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await page.getByText('Thoughts', { exact: true }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
@@ -204,6 +206,52 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(find).toBeFocused();
   await find.press('Escape');
   await expect(followUp).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('fast first reply keeps the focused editor and finishes docking', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => { finishResponse = resolve; });
+  const { errors, wasSent } = await fixture(page, holdResponse);
+  /* Pause the dock flight so adoption lands while it is still in-flight: a
+     remount would cancel it and drop the marker attribute. */
+  await page.addInitScript(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = original.call(this, keyframes, options);
+      const first = Array.isArray(keyframes) ? keyframes[0] : keyframes;
+      if (this.querySelector('[data-composer-root]')
+        && first && typeof first === 'object'
+        && String((first as { transform?: unknown }).transform ?? '').includes('translateY(')) {
+        this.setAttribute('data-test-dock', '');
+        animation.pause();
+      }
+      return animation;
+    };
+  });
+  await page.goto('/');
+  await chooseMediumEffort(page);
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Differentiate x² quickly.');
+  const editor = await composer.elementHandle();
+  try {
+    await composer.press('Enter');
+    await expect.poll(wasSent).toBe(true);
+    await expect(page.locator('[data-test-dock]')).toHaveCount(1);
+  } finally {
+    finishResponse();
+  }
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  await expect(page.getByText('The slope is')).toBeVisible();
+  expect(await editor.evaluate((node) => node.isConnected)).toBe(true);
+  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
+  await page.locator('[data-test-dock]').evaluate(async (target) => {
+    const animation = target.getAnimations().find((candidate) => candidate.playState === 'paused');
+    if (!animation) throw new Error('dock animation missing');
+    animation.play();
+    await animation.finished;
+  });
   expect(errors).toEqual([]);
 });
 
@@ -292,10 +340,22 @@ test('streaming fades in new prose blocks without replaying earlier text', async
       const encoder = new TextEncoder();
       return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
         start(controller) {
-          const write = (delta: string) => controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
-          write('First paragraph.');
-          window.addEventListener('fixture-stream-next', () => write(' Still first.\n\nSecond paragraph.'), { once: true });
+          const send = (frame: Record<string, string>) =>
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
+          send({ reasoning: 'First thought. ' });
+          window.addEventListener('fixture-stream-reasoning', () => {
+            send({ reasoning: 'Second thought. ' });
+            send({ reasoning: 'Third thought.' });
+          }, { once: true });
+          window.addEventListener('fixture-stream-more-reasoning', () => {
+            send({ reasoning: ' A late thought.' });
+          }, { once: true });
+          window.addEventListener('fixture-stream-answer', () => send({ delta: 'First paragraph.' }), { once: true });
+          window.addEventListener('fixture-stream-next', () => send({ delta: ' Still first.\n\nSecond paragraph.' }), { once: true });
+          window.addEventListener('fixture-stream-burst', () => send({ delta: ' stable'.repeat(120) }), { once: true });
           window.addEventListener('fixture-stream-finish', () => {
+            send({ delta: ' Tail one.' });
+            send({ delta: ' Tail two.' });
             controller.enqueue(encoder.encode('data: [DONE]\n\n'));
             controller.close();
           }, { once: true });
@@ -308,10 +368,27 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Write two paragraphs.');
   await composer.press('Enter');
-  const reply = page.locator('[data-author="assistant"] [data-status]').filter({ hasText: 'First paragraph.' });
+  const message = page.locator('[data-author="assistant"]').last();
+  const reasoning = message.locator('details');
+  const reasoningBody = reasoning.locator('p');
+  await expect(reasoning).toHaveAttribute('open', '');
+  await expect(reasoningBody).toHaveText('First thought.');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-reasoning')));
+  await expect(reasoningBody).toHaveText('First thought. Second thought. Third thought.');
+  /* A manual collapse survives later reasoning deltas; only the first open
+     is automatic. */
+  await reasoning.locator('summary').click();
+  await expect(reasoning).not.toHaveAttribute('open', '');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-more-reasoning')));
+  await expect.poll(() => reasoningBody.evaluate((element) => element.textContent))
+    .toBe('First thought. Second thought. Third thought. A late thought.');
+  await expect(reasoning).not.toHaveAttribute('open', '');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-answer')));
+  const reply = message.locator('[data-status]').filter({ hasText: 'First paragraph.' });
   const first = reply.locator('p').first();
   await expect(first).toHaveText('First paragraph.');
   await expect(reply).toHaveAttribute('data-status', 'running');
+  await expect(reasoning).not.toHaveAttribute('open', '');
   await expect(first).not.toHaveCSS('animation-name', 'none');
   await expect.poll(() => first.evaluate((element) => element.getAnimations().length)).toBe(0);
   await first.evaluate((element) => {
@@ -326,10 +403,259 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await expect(first).toHaveAttribute('data-test-first-block', '');
   await expect(first).not.toHaveAttribute('data-test-replayed');
   await expect.poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity)).toBe('0.75');
+  /* A large published batch must land as one paint: the Markdown typewriter
+     is off, so intermediate text lengths must never reach the DOM. */
+  const burst = ' stable'.repeat(120);
+  const beforeBurst = await second.evaluate((element) => element.textContent?.length ?? 0);
+  const observed = second.evaluate((element, { previous, expected }) => new Promise<number[]>((resolve, reject) => {
+    const lengths = new Set<number>();
+    const observer = new MutationObserver(() => {
+      const length = element.textContent?.length ?? 0;
+      if (length > previous) lengths.add(length);
+      if (length >= expected) {
+        observer.disconnect();
+        window.clearTimeout(timer);
+        resolve([...lengths]);
+      }
+    });
+    const timer = window.setTimeout(() => {
+      observer.disconnect();
+      reject(new Error('burst text never completed'));
+    }, 5000);
+    observer.observe(document, { childList: true, characterData: true, subtree: true });
+    element.setAttribute('data-test-burst-observer', '');
+  }), { previous: beforeBurst, expected: beforeBurst + burst.length });
+  await expect(second).toHaveAttribute('data-test-burst-observer', '');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-burst')));
+  expect(await observed).toEqual([beforeBurst + burst.length]);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
   await expect(second).toHaveCSS('animation-name', 'none');
   await expect.poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity)).toBe('0');
-  await expect(second).toHaveText('Second paragraph.');
+  await expect(second).toHaveText(`Second paragraph.${burst} Tail one. Tail two.`);
+  expect(errors).toEqual([]);
+});
+
+test('find keeps its match and scroll position during streamed updates in forced colors', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    type ScrollRecord = { id: string; behavior: string };
+    const original = Element.prototype.scrollIntoView;
+    (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls = [];
+    Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
+      const element = this as HTMLElement;
+      if (element.dataset?.messageId) {
+        (window as unknown as { __findScrolls: ScrollRecord[] }).__findScrolls.push({
+          id: element.dataset.messageId,
+          behavior: typeof arg === 'object' && arg ? (arg.behavior ?? 'auto') : 'auto',
+        });
+      }
+      return original.call(this, arg);
+    };
+    const fetchPage = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          const send = (frame: Record<string, string>) =>
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`));
+          send({ delta: 'Seed.' });
+          window.addEventListener('fixture-find-more', () => send({ delta: ' extra words.' }), { once: true });
+          window.addEventListener('fixture-find-third', () => {
+            send({ delta: ' plus needle.' });
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}**`, (route) => route.fulfill({ json: { id: richId, title: 'Understanding derivatives', messages: [
+    { id: 'find-one', role: 'user', rawText: 'A needle in the first message.' },
+    { id: 'find-two', role: 'assistant', rawText: 'A needle in the second message.' },
+  ] } }));
+  await page.goto(`/chat/${richId}`);
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await followUp.fill('Send me a seeded reply.');
+  await followUp.press('Enter');
+  await expect(page.getByText('Seed.')).toBeVisible();
+  const findTrigger = page.getByRole('button', { name: 'Find in conversation' });
+  await findTrigger.click();
+  const find = page.getByRole('searchbox', { name: 'Find in conversation' });
+  await find.fill('needle');
+  await expect(page.getByText('1/2', { exact: true })).toBeVisible();
+  const scrolls = () => page.evaluate(
+    () => (window as unknown as { __findScrolls: { id: string; behavior: string }[] }).__findScrolls,
+  );
+  await expect.poll(() => scrolls().then((calls) => calls.length)).toBe(1);
+  expect(await scrolls()).toEqual([{ id: 'find-one', behavior: 'instant' }]);
+  await page.getByRole('button', { name: 'Next match' }).click();
+  await expect(page.getByText('2/2', { exact: true })).toBeVisible();
+  await expect.poll(() => scrolls().then((calls) => calls.length)).toBe(2);
+  const secondReveal = (await scrolls())[1]!;
+  expect(secondReveal.behavior).toBe('instant');
+  expect(secondReveal.id).not.toBe('find-one');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-find-more')));
+  await expect(page.getByText('Seed. extra words.')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-find-third')));
+  await expect(page.getByText(/plus needle/)).toBeVisible();
+  await expect(page.getByText('2/3', { exact: true })).toBeVisible();
+  /* Streamed rescans keep the active match and never move the viewport. */
+  expect(await scrolls()).toHaveLength(2);
+  await find.press('Escape');
+  await expect(findTrigger).toBeFocused();
+  /* Forced colors suppress the drawer transition entirely on the phone. */
+  await page.setViewportSize({ width: 390, height: 844 });
+  const openNav = page.getByRole('button', { name: 'Open navigation' });
+  await openNav.click();
+  const drawerContent = page.locator('.mantine-Drawer-content');
+  await expect(drawerContent).toBeVisible();
+  await expect(drawerContent).toHaveCSS('transition-duration', '0s');
+  await page.keyboard.press('Escape');
+  await expect(openNav).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('chat loaders stay centered and sidebar controls keep compact rounded states', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const defer = () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    return { gate, release };
+  };
+  const authGate = defer();
+  const sessionsGate = defer();
+  const detailGate = defer();
+  const mobileDetailGate = defer();
+  const holds: { sessions?: Promise<void>; detail?: Promise<void> } = {
+    sessions: sessionsGate.gate,
+    detail: detailGate.gate,
+  };
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/auth/me', async (route) => { await authGate.gate; return route.fallback(); });
+  await page.route('**/api/v2/sessions**', async (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (request.method() === 'GET' && pathname === '/api/v2/sessions') await holds.sessions;
+    else if (request.method() === 'GET' && pathname === `/api/v2/sessions/${richId}`) await holds.detail;
+    return route.fallback();
+  });
+  /* The centered check compares the mark against the main pane's content box,
+     which on the phone excludes the top-bar padding. */
+  const expectCentered = async (name: string) => {
+    const loader = page.getByRole('status', { name });
+    await expect(loader).toBeVisible();
+    const box = await loader.evaluate((element) => {
+      const main = document.getElementById('workspace-main')!;
+      const mainStyle = getComputedStyle(main);
+      const mainRect = main.getBoundingClientRect();
+      const mark = element.getBoundingClientRect();
+      const padLeft = parseFloat(mainStyle.paddingLeft);
+      const padRight = parseFloat(mainStyle.paddingRight);
+      const padTop = parseFloat(mainStyle.paddingTop);
+      const padBottom = parseFloat(mainStyle.paddingBottom);
+      return {
+        x: mark.left + mark.width / 2,
+        y: mark.top + mark.height / 2,
+        cx: mainRect.left + padLeft + (main.clientWidth - padLeft - padRight) / 2,
+        cy: mainRect.top + padTop + (main.clientHeight - padTop - padBottom) / 2,
+      };
+    });
+    expect(Math.abs(box.x - box.cx)).toBeLessThan(2);
+    expect(Math.abs(box.y - box.cy)).toBeLessThan(2);
+  };
+  try {
+    await page.goto('/');
+    const workspaceLoader = page.getByRole('status', { name: 'Loading workspace' });
+    await expect(workspaceLoader).toBeVisible();
+    expect(await workspaceLoader.evaluate((element) => getComputedStyle(element).animationDelay)).toBe('0.16s');
+    const recentLoader = page.getByRole('status', { name: 'Loading conversations' });
+    await expect(recentLoader).toBeVisible();
+    await expect(recentLoader.locator('span')).toHaveCount(3);
+    await expectCentered('Loading workspace');
+    await recentLoader.evaluate((element) => element.setAttribute('data-test-continuous', ''));
+
+    authGate.release();
+    const composer = page.getByRole('textbox', { name: 'Ask anything' });
+    await expect(composer).toBeVisible();
+    await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+
+    /* The sessions list is still held: the recents block draws three quiet
+       pill bars after the loading delay. */
+    await expect(recentLoader).toBeVisible();
+    await expect(recentLoader).toHaveAttribute('data-test-continuous', '');
+    const skeletonStyle = await recentLoader.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { delay: style.animationDelay, names: style.animationName };
+    });
+    expect(skeletonStyle.names).toContain('recent-loading-pulse');
+    expect(skeletonStyle.delay).toBe('0.16s, 0.28s');
+    expect(await recentLoader.locator('span').first().evaluate((element) => getComputedStyle(element).borderRadius)).toBe('999px');
+    await page.screenshot({ path: testInfo.outputPath('loaders-desktop-dark.png'), animations: 'disabled' });
+
+    sessionsGate.release();
+    const richLink = page.getByRole('link', { name: 'Understanding derivatives' });
+    await expect(richLink).toBeVisible();
+    await richLink.click();
+    const detailLoader = page.getByRole('status', { name: 'Loading conversation' });
+    await expect(detailLoader).toBeVisible();
+    expect(await detailLoader.evaluate((element) => getComputedStyle(element).animationDelay)).toBe('0.16s');
+    await expectCentered('Loading conversation');
+
+    detailGate.release();
+    await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
+    /* The highlight and the pill live on the link itself, not the row. */
+    await expect(richLink).toHaveAttribute('aria-current', 'page');
+    const linkStyle = await richLink.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const row = getComputedStyle(element.parentElement!);
+      return {
+        radius: style.borderRadius, background: style.backgroundColor,
+        rowBackground: row.backgroundColor,
+      };
+    });
+    expect(linkStyle.radius).toBe('999px');
+    expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
+
+    /* Phone: reduced motion keeps the mark static, still centered in the
+       pane below the top bar; drawer text rows are 44px pills painting 36px. */
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    holds.detail = mobileDetailGate.gate;
+    await page.reload();
+    const mobileLoader = page.getByRole('status', { name: 'Loading conversation' });
+    await expect(mobileLoader).toBeVisible();
+    expect(await mobileLoader.locator('svg').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    await expectCentered('Loading conversation');
+    await page.screenshot({ path: testInfo.outputPath('loaders-mobile-dark.png'), animations: 'disabled' });
+    mobileDetailGate.release();
+    await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const libraryLink = page.getByRole('link', { name: 'Library' });
+    await expect(libraryLink).toBeVisible();
+    const row = await libraryLink.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        height: element.getBoundingClientRect().height,
+        painted: element.clientHeight,
+        radius: style.borderRadius,
+      };
+    });
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    expect(row.painted).toBe(36);
+    expect(row.radius).toBe('999px');
+    await page.screenshot({ path: testInfo.outputPath('loaders-mobile-drawer.png'), animations: 'disabled' });
+  } finally {
+    authGate.release();
+    sessionsGate.release();
+    detailGate.release();
+    mobileDetailGate.release();
+  }
   expect(errors).toEqual([]);
 });
 
@@ -353,7 +679,7 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     await composer.fill('Show me the derivative of x².');
     await composer.press('Enter');
     await expect.poll(wasSent).toBe(true);
-    const waiting = reply.getByRole('status').filter({ hasText: 'Waiting for a response' });
+    const waiting = reply.getByRole('status', { name: 'Waiting for a response' });
     await expect(waiting).toBeVisible();
     expect(await waiting.locator('svg').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
     await expect(actions).toHaveAttribute('inert', '');
@@ -617,7 +943,9 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('button', { name: 'Connect Google Drive' }).click();
   await expect(page.getByRole('button', { name: 'Manage Google Drive' })).toBeVisible();
   await search.clear();
-  await page.getByRole('tab', { name: 'My connections' }).click();
+  const pluginTabs = page.getByRole('radiogroup', { name: 'Plugin directory' });
+  const connectionsTab = pluginTabs.getByRole('radio', { name: 'My connections' });
+  await connectionsTab.click();
   await expect(page.getByRole('listitem')).toHaveCount(2);
   const manage = page.getByRole('button', { name: 'Manage Gmail' });
   await manage.click();
@@ -628,7 +956,13 @@ test('the phone plugin directory searches, filters and opens connection details'
   await expect(manage).toHaveCSS('outline-style', 'solid');
   await expect(manage).toHaveCSS('outline-width', '2px');
   await expect(manage).toHaveCSS('transition-duration', /^0s(?:, 0s)*$/);
-  await expect(page.getByRole('tab', { name: 'My connections', selected: true })).toHaveCSS('outline-width', '1px');
+  /* The SDK capsule marks the selection with data-state/aria-checked plus a
+     sliding thumb; under forced colors the thumb keeps its instant jump. */
+  await expect(connectionsTab).toHaveAttribute('aria-checked', 'true');
+  await expect(connectionsTab).toHaveAttribute('data-state', 'on');
+  const pluginThumb = pluginTabs.locator("[class*='SegmentedControlThumb']");
+  await expect(pluginThumb).toBeVisible();
+  await expect(pluginThumb).toHaveCSS('transition-duration', '0s');
   await page.screenshot({ path: testInfo.outputPath('mobile-plugins-forced-colors.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
@@ -657,6 +991,25 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(frame).not.toHaveAttribute('tabIndex', /.*/);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
+  /* The view switch is the SDK capsule: a pill track with a sliding thumb. */
+  const vectorTabs = vector.getByRole('radiogroup', { name: 'Figure view' });
+  const vectorTabsMetrics = await vectorTabs.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    return {
+      radius: parseFloat(style.borderTopLeftRadius),
+      background: style.backgroundColor,
+      height: box.height,
+    };
+  });
+  expect(vectorTabsMetrics.radius).toBeGreaterThanOrEqual(vectorTabsMetrics.height / 2);
+  expect(vectorTabsMetrics.background).not.toBe('rgba(0, 0, 0, 0)');
+  expect(vectorTabsMetrics.height).toBeGreaterThan(20);
+  expect(vectorTabsMetrics.height).toBeLessThan(40);
+  await expect(vector.getByRole('radio', { name: 'Preview', exact: true }))
+    .toHaveAttribute('data-state', 'on');
+  await expect(vector.getByRole('radio', { name: 'Source', exact: true }))
+    .toHaveAttribute('data-state', 'off');
   await page.screenshot({ path: testInfo.outputPath('figures-desktop.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 700 });
@@ -665,8 +1018,9 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
-  for (const name of ['Source', 'Preview', 'Copy source', 'Reload', 'Expand']) {
-    const control = diagram.getByRole('button', { name, exact: true });
+  for (const [role, name] of [['button', 'Copy source'], ['button', 'Reload'], ['button', 'Expand'],
+    ['radio', 'Preview'], ['radio', 'Source']] as const) {
+    const control = diagram.getByRole(role, { name, exact: true });
     await expect(control).toBeVisible();
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -675,12 +1029,17 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   const expand = diagram.getByRole('button', { name: 'Expand' });
   const expandBounds = await expand.boundingBox();
   expect(expandBounds!.x + expandBounds!.width).toBeLessThanOrEqual(320);
-  await diagram.getByRole('button', { name: 'Source', exact: true }).click();
-  await expect(diagram.getByRole('button', { name: 'Source', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const previewControl = diagram.getByRole('radio', { name: 'Preview', exact: true });
+  const sourceControl = diagram.getByRole('radio', { name: 'Source', exact: true });
+  await sourceControl.click();
+  await expect(sourceControl).toHaveAttribute('aria-checked', 'true');
+  await expect(sourceControl).toHaveAttribute('data-state', 'on');
+  await expect(previewControl).toHaveAttribute('aria-checked', 'false');
+  await expect(previewControl).toHaveAttribute('data-state', 'off');
   const source = diagram.locator('pre');
   await expect(source).toContainText('flowchart LR');
   await expect(source).toHaveCSS('animation-name', 'none');
-  await diagram.getByRole('button', { name: 'Preview', exact: true }).click();
+  await diagram.getByRole('radio', { name: 'Preview', exact: true }).click();
   const previewSvg = diagram.locator('[data-mermaid] svg');
   await expect(previewSvg).toBeVisible();
   await expect(previewSvg.getByText('Input', { exact: true })).toBeVisible();
@@ -701,6 +1060,30 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(dialog.locator('[data-mermaid] svg')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(expand).toBeFocused();
+  /* Phone dark zh: the capsule keeps its text labels and 44px targets. */
+  await page.evaluate(() => {
+    try {
+      localStorage.setItem('mantine-color-scheme-value', 'dark');
+      localStorage.setItem('socrates-web-preferences', JSON.stringify({ state: { language: 'zh' }, version: 0 }));
+    } catch { /* Storage is best-effort. */ }
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const diagramZh = page.getByRole('region', { name: 'Mermaid 图表' });
+  await expect(diagramZh.locator('[data-mermaid] svg')).toBeVisible();
+  const diagramZhTabs = diagramZh.getByRole('radiogroup', { name: '图形视图' });
+  const diagramZhTabsBox = await diagramZhTabs.boundingBox();
+  expect(diagramZhTabsBox?.height).toBeGreaterThanOrEqual(44);
+  for (const name of ['预览', '源码']) {
+    const control = diagramZh.getByRole('radio', { name, exact: true });
+    await expect(control).toBeVisible();
+    await expect(control).toContainText(name);
+    const bounds = await control.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  }
+  await diagramZh.screenshot({ path: testInfo.outputPath('figures-phone-dark.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 

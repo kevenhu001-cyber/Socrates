@@ -11,8 +11,11 @@
   gap: .75rem;
   margin: max(1.5rem, env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
-.switcher { display: flex; align-items: center; gap: .125rem; }
-.switcher button { min-height: var(--sc-control-touch); }
+.switcher { display: flex; align-items: center; }
+.switcherControl { flex: none; }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .switcherControl.switcherControl { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+}
 .brand {
   display: inline-flex;
   align-items: center;
