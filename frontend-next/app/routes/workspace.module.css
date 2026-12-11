@@ -329,14 +329,6 @@
   transition: opacity var(--sc-motion-fast, 140ms) ease-out;
 }
 
-.railEmpty {
-  margin: 0;
-  padding: 2px 8px;
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
-  font-size: 0.875rem;
-  line-height: 1.5rem;
-}
-
 .navFooter {
   display: flex;
   align-items: center;

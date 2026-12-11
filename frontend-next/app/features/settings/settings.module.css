@@ -48,7 +48,6 @@
   background: var(--sc-sidebar);
   border-inline-end: 1px solid var(--sc-line-soft);
 }
-.settingsSearch { width: calc(100% - .25rem); margin-inline: .125rem; }
 .category { margin-block-start: 1rem; }
 .category h2 {
   margin: 0;
@@ -88,11 +87,8 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 1.75rem max(var(--settings-inset), env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(var(--settings-inset), env(safe-area-inset-left));
+  padding: 1.75rem max(var(--settings-inset), env(safe-area-inset-right)) var(--sc-page-bottom) max(var(--settings-inset), env(safe-area-inset-left));
   overflow-wrap: anywhere;
-}
-:global(html[data-cookie-consent='visible']) .panel {
-  padding-block-end: calc(max(3rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
 }
 .panelContent { width: min(100%, var(--settings-measure)); margin-inline: auto; }
 .section { min-inline-size: 0; }

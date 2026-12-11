@@ -4,11 +4,7 @@
   max-width: 68rem;
   min-height: 100%;
   margin-inline: auto;
-  padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter) max(3rem, env(safe-area-inset-bottom));
-}
-
-:global(html[data-cookie-consent='visible']) .page {
-  padding-block-end: calc(max(3rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+  padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter) var(--sc-page-bottom);
 }
 .header {
   display: flex;

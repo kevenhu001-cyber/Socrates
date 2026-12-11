@@ -27,7 +27,7 @@
 .form {
   width: min(22rem, calc(100% - 2 * var(--sc-view-gutter)));
   margin: auto;
-  padding-block: clamp(1rem, 4vh, 2.75rem) max(3rem, env(safe-area-inset-bottom));
+  padding-block: clamp(1rem, 4vh, 2.75rem) var(--sc-page-bottom);
 }
 .title {
   margin: 0 0 .4rem;
