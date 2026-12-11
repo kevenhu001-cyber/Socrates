@@ -5,7 +5,7 @@ import {
   Globe, Terminal, SettingsWrench, Document, ExclamationMarkCircle, PlayOutline, PauseOutline, Trash, Link,
   Archive, ArrowLeft, ArrowRotateCcw, AvatarProfile, Bell, Brain, Calendar, Camera, Chat, CheckCircle, ChevronLeft,
   Code, ColorTheme, Cube, DeepSearchTelescope, Download, ExternalLink, Eye, FileAudio, FileBlank, FileCode, FileImage,
-  FileSpreadsheet, FileVideo, FileZip, Help, ImageSquare, ImageSquarePictureLibrary, InfoCircle, Key, Language,
+  FileSpreadsheet, FileUpload, FileVideo, FileZip, Help, ImageSquare, ImageSquarePictureLibrary, InfoCircle, Key, Language,
   LinkDisabledBold, Logout, Mail, Mic, Minus, Moon, Nodes, NotebookCheck, NotificationOffBell, Expand, Pin, ShieldCheck,
   SoundOffSpeaker, SoundOnReadOutLoudSpeaker,
   Stack, Star, StarFilled, Storage, Sun, Tag, ThumbDown, ThumbUp, Unarchive, Unpin,
@@ -85,6 +85,7 @@ export const FileImageIcon = icon(FileImage);
 export const FileSpreadsheetIcon = icon(FileSpreadsheet);
 export const FileVideoIcon = icon(FileVideo);
 export const FileArchiveIcon = icon(FileZip);
+export const UploadIcon = icon(FileUpload);
 export const HelpIcon = icon(Help);
 export const ImageIcon = icon(ImageSquare);
 export const PhotosIcon = icon(ImageSquarePictureLibrary);

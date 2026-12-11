@@ -1,0 +1,51 @@
+.setup {
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 44rem);
+  margin-inline: auto;
+}
+
+.intro {
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: .9375rem;
+  line-height: 1.6;
+}
+
+.form {
+  display: grid;
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+
+.section {
+  display: grid;
+  gap: .875rem;
+  padding-block: 1.25rem;
+  border-block-end: 1px solid var(--sc-line-soft);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--sc-dimmed);
+  font-size: .8125rem;
+  font-weight: var(--sc-weight-medium);
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .625rem;
+  padding-block-start: 1.25rem;
+}
+
+.progress {
+  padding-block-start: 1rem;
+}
+
+@media (max-width: 47.999em) {
+  .setup { width: 100%; }
+  .actions > button { flex: 1 1 auto; }
+}

@@ -1,5 +1,5 @@
 import {
-  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal,
+  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
@@ -19,7 +19,7 @@ import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
-import { BrandMark } from '../ui/BrandMark';
+import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
@@ -191,7 +191,7 @@ export default function Workspace() {
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
         {account.isPending ? (
-          <Center h="100%"><Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>
+          <Center h="100%"><BrandLoading size={30} label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} /></Center>
         ) : account.error ? (
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
@@ -538,7 +538,7 @@ function ConversationListOptions({ user, organization, organize }: {
     <Modal opened={opened} onClose={close} title={t({ en: 'Archived conversations', zh: '已归档的对话' })} size="md">
       <Stack gap="xs">
         {restore.error && <Alert color="red" role="alert">{restore.error.message}</Alert>}
-        {archived.isPending && <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />}
+        {archived.isPending && <BrandLoading size={18} label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })} />}
         {archived.error && <Alert color="red">{archived.error.message}</Alert>}
         {archivedRows?.length === 0 && (
           <Text size="sm" c="dimmed">{t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}</Text>

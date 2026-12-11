@@ -1,5 +1,5 @@
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react';
-import { Button, Center, Loader, Stack, Text, Title } from '@mantine/core';
+import { Button, Center, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router';
@@ -11,6 +11,7 @@ import { Transcript } from '../features/chat/Transcript';
 import { isVisibleMessage, toThreadMessage, type SessionDetail } from '../features/chat/messages';
 import { useLanguage } from '../lib/language';
 import { isPublicArtifact, loadShared, type PublicArtifact } from '../lib/publicShare';
+import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import chatStyles from '../features/chat/chat.module.css';
 import styles from './public.module.css';
 
@@ -26,12 +27,12 @@ export default function SharedRoute() {
     enabled: Boolean(token),
   });
   const loading = <Center className={styles.state}>
-    <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />
+    <BrandLoading size={28} label={t({ en: 'Loading shared content', zh: '正在加载分享内容' })} />
   </Center>;
 
   return <div className={styles.readingPage}>
     <header className={styles.readingBar}>
-      <Link to="/" className={styles.wordmark}>Socrates</Link>
+      <Link to="/" className={styles.wordmark}><BrandMark size={18} /><span>Socrates</span></Link>
       <Button component={Link} to="/" variant="default" radius="xl" size="sm">
         {t({ en: 'New chat', zh: '新对话' })}
       </Button>
@@ -79,7 +80,7 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
   const type = (artifact.language || artifact.type || '').toLowerCase();
   const name = artifact.title || t({ en: 'Published artifact', zh: '已发布产物' });
   const loading = <Center className={styles.state}>
-    <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />
+    <BrandLoading size={24} label={t({ en: 'Loading artifact', zh: '正在加载产物' })} />
   </Center>;
   const body = type === 'mermaid'
     ? <Suspense fallback={loading}><MermaidDiagram code={artifact.source} /></Suspense>

@@ -12,6 +12,9 @@
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: .4375rem;
   color: var(--mantine-color-text);
   font-size: 1.0625rem;
   font-family: var(--sc-font-display);

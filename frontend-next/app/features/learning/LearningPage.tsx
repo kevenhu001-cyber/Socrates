@@ -34,6 +34,29 @@ type KnowledgeList = {
   summary: { total: number; fuzzy: number; internalized: number; blank: number };
 };
 
+function countOr(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+function normalizeMistakeList(data: Partial<MistakeList> | null | undefined): MistakeList {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  return { items, total: countOr(data?.total, items.length) };
+}
+
+function normalizeKnowledgeList(data: Partial<KnowledgeList> | null | undefined): KnowledgeList {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const summary = data?.summary;
+  return {
+    items,
+    summary: {
+      total: countOr(summary?.total, items.length),
+      fuzzy: countOr(summary?.fuzzy),
+      internalized: countOr(summary?.internalized),
+      blank: countOr(summary?.blank),
+    },
+  };
+}
+
 const mistakeKey = ['learning', 'mistakes'] as const;
 const knowledgeKey = ['learning', 'knowledge'] as const;
 
@@ -293,12 +316,16 @@ export default function LearningPage() {
 
   const mistakes = useQuery({
     queryKey: mistakeKey,
-    queryFn: ({ signal }) => apiLegacy<MistakeList>('/api/mistakes?limit=200', { signal }),
+    queryFn: async ({ signal }) => normalizeMistakeList(
+      await apiLegacy<Partial<MistakeList>>('/api/mistakes?limit=200', { signal }),
+    ),
     enabled: Boolean(account.data),
   });
   const knowledge = useQuery({
     queryKey: knowledgeKey,
-    queryFn: ({ signal }) => apiLegacy<KnowledgeList>('/api/knowledge-boundary', { signal }),
+    queryFn: async ({ signal }) => normalizeKnowledgeList(
+      await apiLegacy<Partial<KnowledgeList>>('/api/knowledge-boundary', { signal }),
+    ),
     enabled: Boolean(account.data),
   });
   const markMistake = useMutation({
@@ -489,7 +516,7 @@ export default function LearningPage() {
           { value: 'mistakes', label: t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` }) },
           { value: 'knowledge', label: t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` }) },
         ]} />
-        {activeSection === 'knowledge' && knowledge.data && <Group gap="xs">
+        {activeSection === 'knowledge' && knowledge.data && knowledge.data.summary.total > 0 && <Group gap="xs">
           <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}</Badge>
           <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}</Badge>
           <Badge color="gray" variant="light">{t({ en: 'Not assessed', zh: '未评估' })} {knowledge.data.summary.blank}</Badge>

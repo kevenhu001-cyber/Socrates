@@ -27,6 +27,7 @@ import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
 import { MessageToolRecordsContext, SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
 import { useIncognito } from './incognito';
+import { BrandMark } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
@@ -78,11 +79,14 @@ function Reasoning({ text }: { text: string }) {
       }}>
       <summary className={styles.activityToggle}>
         <span className={thinking ? styles.thinking : undefined}>
-          {thinking
-            ? t({ en: 'Thinking', zh: '正在思考' })
-            : settledSeconds
-              ? t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` })
-              : t({ en: 'Thoughts', zh: '思考' })}
+          {thinking && <BrandMark size={14} animated />}
+          <span className={thinking ? styles.thinkingText : undefined}>
+            {thinking
+              ? t({ en: 'Thinking', zh: '正在思考' })
+              : settledSeconds
+                ? t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` })
+                : t({ en: 'Thoughts', zh: '思考' })}
+          </span>
         </span>
         <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
@@ -675,6 +679,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
         </Suspense>}
         {role === 'user' && text && <LinkPreviews text={text} />}
         {pending && running && !html && <div className={styles.waiting} role="status">
+          <BrandMark size={18} animated />
           <VisuallyHidden>{t({ en: 'Waiting for a response', zh: '正在等待回复' })}</VisuallyHidden>
         </div>}
       </div>

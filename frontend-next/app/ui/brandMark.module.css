@@ -1,0 +1,54 @@
+.mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.125em;
+}
+
+.loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sc-text);
+}
+
+.animated {
+  animation: brand-orbit 2.6s cubic-bezier(.65, 0, .35, 1) infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animated .upper,
+.animated .lower {
+  animation-duration: 1.3s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.animated .upper { animation-name: upper-lobe-pulse; }
+.animated .lower { animation-name: lower-lobe-pulse; animation-delay: -.65s; }
+
+@keyframes brand-orbit {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(.94); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes upper-lobe-pulse {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50% { opacity: .72; transform: scale(.84) rotate(7deg); }
+}
+
+@keyframes lower-lobe-pulse {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50% { opacity: .72; transform: scale(.84) rotate(-7deg); }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .animated,
+  .animated .upper,
+  .animated .lower { animation: none; }
+}
