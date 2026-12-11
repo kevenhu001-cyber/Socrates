@@ -12,13 +12,13 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BrandMark } from '../../ui/BrandMark';
 import { ExternalLinkIcon } from '../../ui/icons';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 
 const ClerkSignInOption = lazy(() => import('./ClerkBridge'));
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() || '';
-import logo from '../../../../frontend/public/logo.png?url';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { accountQuery, useAccount, type Account } from './session';
@@ -111,7 +111,7 @@ export default function AuthPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <Link className={styles.brand} to="/" aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}>
-          <img src={logo} width={28} height={28} alt="" />
+          <BrandMark size={28} />
           Socrates
         </Link>
         {!verifyToken && mode !== 'reset' && (

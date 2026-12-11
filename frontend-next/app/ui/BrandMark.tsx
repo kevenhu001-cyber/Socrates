@@ -1,0 +1,5 @@
+export function BrandMark({ size = 20 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden focusable="false">
+    <path fill="currentColor" d="M54.0 9.3C77.1 28.0 34.9 49.4 29.2 64.8C28.5 66.6 27.3 67.8 25.4 67.4A33.2 33.2 0 1 1 54.0 9.3ZM46.0 90.7C22.9 72.0 65.1 50.6 70.8 35.2C71.5 33.4 72.7 32.2 74.6 32.6A33.2 33.2 0 1 1 46.0 90.7Z" />
+  </svg>;
+}

@@ -5,20 +5,23 @@ import {
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { useIncognito } from '../features/chat/incognito';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
-import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
+import {
+  conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
+} from '../features/chat/sessionQueries';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
+import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
   IncognitoIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
@@ -37,6 +40,31 @@ const secondaryNavigation = [
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
 const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
+
+type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
+
+async function optimisticSessionUpdate(
+  client: QueryClient,
+  key: SessionListKey,
+  update: (data: SessionsInfiniteData | undefined) => SessionsInfiniteData | undefined,
+) {
+  await client.cancelQueries({ queryKey: key });
+  const previous = client.getQueryData<SessionsInfiniteData>(key);
+  client.setQueryData<SessionsInfiniteData | undefined>(key, update);
+  return { previous };
+}
+
+function restoreSessionSnapshot(client: QueryClient, key: SessionListKey, previous: SessionsInfiniteData | undefined) {
+  if (previous === undefined) client.removeQueries({ queryKey: key, exact: true });
+  else client.setQueryData(key, previous);
+}
+
+function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
+  toast({
+    message: `${t({ en: 'Could not update the conversation', zh: '无法更新对话' })}: ${error instanceof Error ? error.message : String(error)}`,
+    tone: 'error',
+  });
+}
 
 export interface WorkspaceOutletContext {
   mobileHeaderSlot: HTMLDivElement | null;
@@ -170,6 +198,7 @@ export default function Workspace() {
           </Alert></Center>
         ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
+      <Toaster />
     </AppShell>
   );
 }
@@ -201,7 +230,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
         <Link className={styles.brand} to="/" onClick={onNavigate}>
-          <img src={logo} width={20} height={20} alt="" /><span>Socrates</span>
+          <BrandMark size={20} /><span>Socrates</span>
         </Link>
         <div className={styles.navHeaderActions}>
           {mobile ? (
@@ -301,6 +330,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
 }) {
   const t = useLanguage();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const [query, setQuery] = useState('');
   const [remoteQuery, setRemoteQuery] = useState('');
   const sessions = useInfiniteQuery({
@@ -338,6 +368,15 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     onClose();
     onNavigate();
     void navigate(href);
+  };
+  const prefetch = (href: string) => {
+    const id = href.match(/^\/chat\/([^/?#]+)/)?.[1];
+    if (!id || !account?.id) return;
+    try {
+      void client.prefetchQuery(conversationQuery(account.id, decodeURIComponent(id)));
+    } catch {
+      void client.prefetchQuery(conversationQuery(account.id, id));
+    }
   };
   const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
     ...matchingSections.map(({ path, title, Icon }) => ({
@@ -404,6 +443,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
                 id={`${resultsId}-${index}`}
                 aria-selected={index === activeIndex}
                 className={option.remote ? `${styles.paletteResult} ${styles.paletteHit}` : styles.paletteResult}
+                onPointerEnter={() => prefetch(option.href)} onPointerDown={() => prefetch(option.href)} onFocus={() => prefetch(option.href)}
                 onClick={() => go(option.href)}>
                 {option.content}
               </button>
@@ -444,7 +484,26 @@ function ConversationListOptions({ user, organization, organize }: {
   const archivedRows = archived.data?.pages.flatMap((page) => page.sessions);
   const restore = useMutation({
     mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onMutate: async (id) => {
+      const archivedKey = ['sessions-archived', user] as const;
+      const activeKey = ['sessions', user] as const;
+      await Promise.all([
+        client.cancelQueries({ queryKey: archivedKey }),
+        client.cancelQueries({ queryKey: activeKey }),
+      ]);
+      const previousArchived = client.getQueryData<SessionsInfiniteData>(archivedKey);
+      const previousActive = client.getQueryData<SessionsInfiniteData>(activeKey);
+      const row = previousArchived?.pages.flatMap((page) => page.sessions).find((item) => item.id === id);
+      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) => removeRow(old, id));
+      if (row) client.setQueryData<SessionsInfiniteData | undefined>(activeKey, (old) => insertRow(old, row));
+      return { previousArchived, previousActive };
+    },
+    onError: (error, _id, context) => {
+      restoreSessionSnapshot(client, ['sessions-archived', user], context?.previousArchived);
+      restoreSessionSnapshot(client, ['sessions', user], context?.previousActive);
+      mutationErrorToast(error, t);
+    },
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: ['sessions-archived', user] });
       void client.invalidateQueries({ queryKey: ['sessions', user] });
     },
@@ -532,6 +591,12 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   const t = useLanguage();
   const sessions = useInfiniteQuery(recentSessions(user));
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!rows.length || ready) return;
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [rows.length, ready]);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [filterOpen, filter] = useDisclosure(false);
   const [query, setQuery] = useState('');
@@ -565,7 +630,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
   const label = t({ en: 'Conversations', zh: '对话' });
   return (
-    <nav className={styles.recents} aria-label={label}>
+    <nav className={styles.recents} aria-label={label} data-ready={ready || undefined}>
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
         <Group gap={2}>
@@ -628,39 +693,88 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   const client = useQueryClient();
   const navigate = useNavigate();
   const [menuOpened, setMenuOpened] = useState(false);
-  const [renaming, setRenaming] = useDisclosure(false);
+  const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useDisclosure(false);
   const [moving, setMoving] = useDisclosure(false);
   const [title, setTitle] = useState(row.title || row.topic || '');
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const wasRenaming = useRef(false);
+  const renameDone = useRef(false);
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
   const copyLabel = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
     : t({ en: 'Copy conversation link', zh: '复制对话链接' });
+  const sessionsKey = ['sessions', user] as const;
   const invalidate = () => void client.invalidateQueries({ queryKey: ['sessions', user] });
+  const prefetch = () => {
+    if (row.kind !== 'exam') void client.prefetchQuery(conversationQuery(user, row.id));
+  };
+  useEffect(() => {
+    if (renaming) {
+      wasRenaming.current = true;
+      renameDone.current = false;
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    } else if (wasRenaming.current) {
+      wasRenaming.current = false;
+      linkRef.current?.focus({ preventScroll: true });
+    }
+  }, [renaming]);
+  const rollback = (error: unknown, previous: SessionsInfiniteData | undefined) => {
+    restoreSessionSnapshot(client, sessionsKey, previous);
+    mutationErrorToast(error, t);
+  };
   const rename = useMutation({
     mutationFn: (next: string) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
       method: 'PATCH', body: JSON.stringify({ title: next }),
     }),
-    onSuccess: () => {
+    onMutate: (next) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { title: next })),
+    onError: (error, _next, context) => rollback(error, context?.previous),
+    onSettled: () => {
       invalidate();
       void client.invalidateQueries({ queryKey: ['sessions', 'recent'] });
       void client.invalidateQueries({ queryKey: ['conversation', user, row.id] });
-      setRenaming.close();
     },
   });
   const pin = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
       method: 'PATCH', body: JSON.stringify({ pinned: !row.pinned }),
     }),
-    onSuccess: invalidate,
+    onMutate: () => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { pinned: !row.pinned })),
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSettled: invalidate,
   });
+  const undoArchive = () => {
+    void (async () => {
+      await client.cancelQueries({ queryKey: sessionsKey });
+      client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, row));
+      try {
+        await api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'DELETE' });
+      } catch (error) {
+        client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, row.id));
+        mutationErrorToast(error, t);
+      } finally {
+        invalidate();
+        void client.invalidateQueries({ queryKey: ['sessions-archived', user] });
+      }
+    })();
+  };
   const archive = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'POST' }),
-    onSuccess: () => {
-      invalidate();
+    onMutate: async () => {
       setMenuOpened(false);
       if (window.location.pathname === href) void navigate('/', { replace: true });
+      return optimisticSessionUpdate(client, sessionsKey, (old) => removeRow(old, row.id));
     },
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSuccess: () => {
+      toast({
+        message: t({ en: 'Conversation archived', zh: '对话已归档' }),
+        action: { label: t({ en: 'Undo', zh: '撤销' }), onClick: undoArchive },
+      });
+    },
+    onSettled: invalidate,
   });
   const [tagging, { open: openTagging, close: closeTagging }] = useDisclosure(false);
   const [tagDraft, setTagDraft] = useState('');
@@ -669,22 +783,55 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
     mutationFn: (tags: string[]) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/tags`, {
       method: 'PUT', body: JSON.stringify({ tags }),
     }),
-    onSuccess: () => { invalidate(); closeTagging(); setMenuOpened(false); },
+    onMutate: (tags) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { tags })),
+    onError: (error, _tags, context) => rollback(error, context?.previous),
+    onSettled: invalidate,
   });
   const remove = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['sessions', user] });
-      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+    onMutate: async () => {
+      setConfirming.close();
       setMenuOpened(false);
       if (window.location.pathname === href) void navigate('/', { replace: true });
+      return optimisticSessionUpdate(client, sessionsKey, (old) => removeRow(old, row.id));
     },
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSuccess: () => {
+      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+    },
+    onSettled: invalidate,
   });
+  const finishRename = (save: boolean) => {
+    if (!renaming || renameDone.current) return;
+    renameDone.current = true;
+    const next = title.trim();
+    setRenaming(false);
+    if (save && next && next !== (row.title || row.topic || '')) rename.mutate(next);
+  };
   return <div className={styles.recentRow} data-menu-open={menuOpened || undefined}>
-    <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
-      {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
-      <span className={styles.recentTitle}>{baseTitle}</span>
-    </NavLink>
+    {renaming ? (
+      <form className={styles.recentRename} onSubmit={(event) => {
+        event.preventDefault();
+        finishRename(true);
+      }}>
+        <input ref={renameInputRef} value={title} maxLength={200}
+          aria-label={t({ en: 'Conversation name', zh: '对话名称' })}
+          onChange={(event) => setTitle(event.currentTarget.value)}
+          onBlur={() => finishRename(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              finishRename(false);
+            }
+          }} />
+      </form>
+    ) : (
+      <NavLink ref={linkRef} to={href} onClick={close} className={styles.recentLink} title={baseTitle}
+        onPointerEnter={prefetch} onPointerDown={prefetch} onFocus={prefetch}>
+        {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
+        <span key={baseTitle} className={styles.recentTitle}>{baseTitle}</span>
+      </NavLink>
+    )}
     <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
       <Menu.Target>
         <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
@@ -695,14 +842,20 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
-          setTitle(row.title || row.topic || ''); rename.reset(); setRenaming.open();
+          setTitle(row.title || row.topic || '');
+          rename.reset();
+          setRenaming(true);
+          setMenuOpened(false);
         }}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
         <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} onClick={() => pin.mutate()}>
           {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
         </Menu.Item>
-        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
+        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => {
+          clipboard.copy(`${window.location.origin}${href}`);
+          toast({ message: t({ en: 'Link copied', zh: '链接已复制' }) });
+        }}>
           {copyLabel}
         </Menu.Item>
         <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
@@ -712,7 +865,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
           {t({ en: 'Tags', zh: '标签' })}
           {row.tags?.length ? ` · ${row.tags.join(', ')}` : ''}
         </Menu.Item>
-        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} disabled={archive.isPending} onClick={() => archive.mutate()}>
+        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={() => archive.mutate()}>
           {t({ en: 'Archive', zh: '归档' })}
         </Menu.Item>
         <Menu.Divider />
@@ -722,31 +875,12 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
       </Menu.Dropdown>
     </Menu>
     {moving && <MoveConversation row={row} user={user} close={setMoving.close} />}
-    <Modal opened={renaming} onClose={setRenaming.close} title={t({ en: 'Rename conversation', zh: '重命名对话' })} size="sm">
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const next = title.trim();
-        if (next && !rename.isPending) rename.mutate(next);
-      }}>
-        <Stack gap="sm">
-          <SdkInput size="lg" value={title} onChange={(event) => setTitle(event.currentTarget.value)}
-            data-autofocus maxLength={200} aria-label={t({ en: 'Conversation name', zh: '对话名称' })} />
-          {rename.error && <Alert color="red" role="alert">{rename.error.message}</Alert>}
-          <Group justify="flex-end" gap="xs">
-            <SdkButton color="secondary" variant="ghost" onClick={setRenaming.close}>
-              {t({ en: 'Cancel', zh: '取消' })}
-            </SdkButton>
-            <SdkButton color="primary" type="submit" disabled={!title.trim()} loading={rename.isPending}>
-              {t({ en: 'Save', zh: '保存' })}
-            </SdkButton>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
     <Modal opened={tagging} onClose={closeTagging} title={t({ en: 'Conversation tags', zh: '对话标签' })} size="sm">
       <form onSubmit={(event) => {
         event.preventDefault();
         const tags = [...new Set(tagDraft.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 12);
+        closeTagging();
+        setMenuOpened(false);
         saveTags.mutate(tags);
       }}>
         <TextInput value={tagDraft} onChange={(event) => setTagDraft(event.currentTarget.value)}

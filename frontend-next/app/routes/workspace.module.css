@@ -277,6 +277,38 @@
 
 .recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.recentRename {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px 3px;
+}
+.recentRename input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 33px;
+  padding-inline: 4px;
+  border: 1px solid var(--sc-focus);
+  border-radius: 6px;
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.recents[data-ready] .recentRow {
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out),
+    opacity var(--sc-motion-standard, 220ms) var(--sc-ease-out, ease-out),
+    transform var(--sc-motion-standard, 220ms) var(--sc-ease-out, ease-out);
+}
+.recents[data-ready] .recentTitle {
+  transition: opacity var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
+}
+@starting-style {
+  .recents[data-ready] .recentRow { opacity: 0; transform: translateY(-4px); }
+  .recents[data-ready] .recentTitle { opacity: 0; }
+}
+
 .recentAction {
   --color-text-secondary-ghost: var(--sc-sidebar-muted);
   flex: none;
@@ -572,7 +604,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rail, .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
+  .rail, .navLink, .newChat, .recentRow, .recentTitle, .recentAction, .accountTrigger, .accountChevron {
     transition: none;
   }
 }

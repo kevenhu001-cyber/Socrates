@@ -10,6 +10,7 @@ import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messag
 import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
+import { insertRow, rekeyRow, removeRow, type SessionsInfiniteData } from './sessionQueries';
 
 type Pending = { turnId: string; assistantId: string };
 
@@ -43,6 +44,10 @@ function savePendingTurn(sessionId: string, value?: Pending) {
 
 function makeAssistant(id: string): StoredMessage {
   return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
+}
+
+function patchMessages(rows: StoredMessage[], id: string, change: Partial<StoredMessage>) {
+  return rows.map((message) => messageId(message) === id ? { ...message, ...change } : message);
 }
 
 function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>): Partial<StoredMessage> {
@@ -90,18 +95,22 @@ export const learningModes = [
 ];
 
 export function useConversation({
-  session, userId, model, projectId,
+  session, userId, model, projectId, conversationKey,
 }: {
   session?: SessionDetail;
   userId: string;
   model?: Model;
   projectId?: string;
+  conversationKey: string;
 }) {
   const t = useLanguage();
   const customInstructions = useAccount().data?.customInstructions;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
+  const messagesRef = useRef(messages);
+  const freshIdsRef = useRef(new Set<string>());
+  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
   const cursorRef = useRef(cursor);
   const earlierPageRequest = useRef<Promise<boolean> | null>(null);
@@ -133,10 +142,23 @@ export function useConversation({
   const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito), [incognito, session?.id]);
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
-    setMessages((previous) => previous.map((message) =>
-      messageId(message) === id ? { ...message, ...change } : message,
-    ));
+    setMessages((previous) => patchMessages(previous, id, change));
   }, []);
+
+  const markFresh = useCallback((ids: readonly string[]) => {
+    let changed = false;
+    for (const id of ids) {
+      if (!freshIdsRef.current.has(id)) {
+        freshIdsRef.current.add(id);
+        changed = true;
+      }
+    }
+    if (changed) setFreshIds(new Set(freshIdsRef.current));
+  }, []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     const sync = () => setOffline(!navigator.onLine);
@@ -298,12 +320,34 @@ export function useConversation({
     let id = sessionId.current;
     const newId = crypto.randomUUID();
     const opening = !id || options.fork;
+    const optimisticTranscript = Boolean(opening && !incognito);
+    const previousMessages = messagesRef.current;
+    const sessionsKey = ['sessions', userId] as const;
+    let openingTitle = session?.title;
+    let optimisticList = false;
     let controller: ChatStreamController | undefined;
     let hasAssistant = false;
+    let accepted = false;
     const preparation = new AbortController();
     preparing.current = preparation;
+    const showAssistant = () => {
+      const next = [...history, makeAssistant(assistantId)];
+      messagesRef.current = next;
+      setMessages(next);
+      hasAssistant = true;
+      if (!options.assistantId) markFresh([assistantId]);
+    };
+    const rollbackOpening = () => {
+      if (!optimisticTranscript) return;
+      messagesRef.current = previousMessages;
+      setMessages(previousMessages);
+      if (optimisticList) {
+        queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, newId));
+      }
+    };
     try {
       if (opening) {
+        if (optimisticTranscript) showAssistant();
         if (incognito) {
           /* No session or durable-turn row: the live transcript is not written
              to chat/session persistence. Attachments are disabled for the same
@@ -314,6 +358,13 @@ export function useConversation({
           // the existing app. Only persist rows explicitly included in the fork.
           const title = session?.title || textOf(lastUser!).trim().slice(0, 100) ||
             lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
+          openingTitle = title;
+          const now = new Date().toISOString();
+          await queryClient.cancelQueries({ queryKey: sessionsKey });
+          queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, {
+            id: newId, title, mode, kind: mode, projectId, createdAt: now, updatedAt: now,
+          }));
+          optimisticList = true;
           const saved = await api<{ id: string }>('/api/v2/sessions', {
             method: 'POST',
             signal: preparation.signal,
@@ -332,17 +383,23 @@ export function useConversation({
             }),
           });
           id = saved.id;
+          if (saved.id !== newId) {
+            queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => rekeyRow(old, newId, saved.id));
+          }
         }
         sessionId.current = id;
         setActiveSessionId(id);
         if (!incognito) void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       }
       if (!mounted.current) return;
-      if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
-      if (!id || preparation.signal.aborted) return;
+      if (!id || preparation.signal.aborted) {
+        rollbackOpening();
+        if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
+        return;
+      }
       const currentId = id;
-      setMessages([...history, makeAssistant(assistantId)]);
-      hasAssistant = true;
+      if (!hasAssistant) showAssistant();
+      accepted = true;
       options.onAccepted?.();
       controller = createChatStream({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
@@ -372,24 +429,43 @@ export function useConversation({
       const result = await controller.result;
       if (!mounted.current || active.current !== controller) return;
       if (!result.error?.retryable) savePendingTurn(currentId);
-      publish(assistantId, resultPatch(result, t));
+      const completionPatch = resultPatch(result, t);
+      publish(assistantId, completionPatch);
       setRetryNotice(null);
+      const adoptsRoute = !incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current;
       if (!incognito) {
+        if (adoptsRoute) {
+          const detail: SessionDetail = {
+            id: currentId,
+            title: openingTitle,
+            mode,
+            kind: mode,
+            ...(projectId ? { projectId } : {}),
+            ...(options.fork && session?.id ? { branchedFrom: { sessionId: session.id } } : {}),
+            messages: patchMessages([...history, makeAssistant(assistantId)], assistantId, completionPatch),
+          };
+          queryClient.setQueryData(['conversation', userId, currentId], detail);
+        }
         void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
         void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
         if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
       }
-      if (!incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current) {
-        void navigate(`/chat/${encodeURIComponent(currentId)}`);
+      if (adoptsRoute) {
+        void navigate(`/chat/${encodeURIComponent(currentId)}`, { state: { adoptedFrom: conversationKey } });
       }
     } catch (err) {
       if (!mounted.current) return;
       if (preparation.signal.aborted) {
-        if (options.restoreDraft && !hasAssistant) throw new MessageNotSentError();
+        if (!accepted) rollbackOpening();
+        if (options.restoreDraft && !accepted) throw new MessageNotSentError();
         return;
       }
       const failure = err instanceof Error ? err.message : String(err);
-      if (hasAssistant) publish(assistantId, { state: 'failed', failure });
+      if (!accepted) {
+        rollbackOpening();
+        setError(failure);
+        if (options.restoreDraft) throw new MessageNotSentError(failure);
+      } else if (hasAssistant) publish(assistantId, { state: 'failed', failure });
       else {
         setError(failure);
         if (options.restoreDraft) throw new MessageNotSentError(failure);
@@ -400,7 +476,7 @@ export function useConversation({
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId, conversationKey, markFresh]);
 
   /* Variant groups: assistant replies sharing one parent (explicit
      parentId, else the preceding user row). Editing/regenerating in this
@@ -472,13 +548,14 @@ export function useConversation({
       return;
     }
     const id = crypto.randomUUID();
+    markFresh([id]);
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
       restoreDraft: true,
       connectors,
       onAccepted: clearSelection,
     });
-  }, [visibleMessages, running, start, selectedConnectors]);
+  }, [visibleMessages, running, start, selectedConnectors, markFresh]);
 
   const cancelQueued = useCallback(() => {
     queuedRef.current = null;
@@ -495,8 +572,9 @@ export function useConversation({
     queuedRef.current = null;
     setQueued(null);
     const id = crypto.randomUUID();
+    markFresh([id]);
     void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors });
-  }, [running, visibleMessages, start]);
+  }, [running, visibleMessages, start, markFresh]);
 
   const reload = useCallback(async (parentId: string | null) => {
     const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
@@ -553,7 +631,7 @@ export function useConversation({
 
   return {
     runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
-    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId,
+    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
   };
 }

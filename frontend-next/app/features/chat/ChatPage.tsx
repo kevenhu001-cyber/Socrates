@@ -1,7 +1,7 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
-  Menu, Radio, Stack, Text, TextInput, Textarea, Title,
+  Menu, Radio, Stack, Text, TextInput, Textarea, Title, VisuallyHidden,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
@@ -25,6 +25,7 @@ import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTo
 import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import { useIncognito } from './incognito';
+import { conversationQuery } from './sessionQueries';
 import {
   CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon,
   PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
@@ -37,16 +38,22 @@ export default function ChatPage() {
   const [search] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeState = location.state as { composePrompt?: unknown } | null;
+  const routeState = location.state as { composePrompt?: unknown; adoptedFrom?: unknown } | null;
   const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
+  const adoptedFrom = typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
   const t = useLanguage();
   /* Toggling incognito re-keys the conversation: both directions reset to a
      fresh ephemeral (or fresh standard) draft, never carrying content across. */
   const incognito = useIncognito((state) => state.on);
+  const [draftGen, setDraftGen] = useState(0);
+  const [prevPath, setPrevPath] = useState(location.pathname);
+  if (prevPath !== location.pathname) {
+    setPrevPath(location.pathname);
+    if (!chatId) setDraftGen((generation) => generation + 1);
+  }
   const session = useQuery({
-    queryKey: ['conversation', account.data?.id, chatId],
-    queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId ?? '')}?tail=40`, { signal }),
+    ...conversationQuery(account.data?.id ?? '', chatId ?? ''),
     enabled: Boolean(chatId && account.data),
   });
 
@@ -63,12 +70,25 @@ export default function ChatPage() {
       </Button>
     </div>;
   }
-  if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
+  if (chatId && session.isPending) return <ConversationSkeleton />;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
-  return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}:${incognito ? 'incognito' : 'standard'}`}
+  const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
+  const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
+  const conversationKey = chatId && adoptedFrom && !incognito ? adoptedFrom : baseKey;
+  return <Conversation key={conversationKey} conversationKey={conversationKey}
     session={incognito ? undefined : session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
     projectId={incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)}
     initialPrompt={initialPrompt} />;
+}
+
+function ConversationSkeleton() {
+  const t = useLanguage();
+  return <div className={styles.conversationSkeleton} aria-busy="true">
+    <VisuallyHidden>{t({ en: 'Loading conversation', zh: '正在加载对话' })}</VisuallyHidden>
+    <span />
+    <span />
+    <span />
+  </div>;
 }
 
 function HomeTitle({ name }: { name?: string }) {
@@ -133,15 +153,16 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   </header>;
 }
 
-function Conversation({ session, userId, userName, projectId, initialPrompt }: {
+function Conversation({ session, userId, userName, projectId, initialPrompt, conversationKey }: {
   session?: SessionDetail;
   userId: string;
   userName?: string;
   projectId?: string;
   initialPrompt?: string;
+  conversationKey: string;
 }) {
   const { model, pending } = useModels();
-  const conversation = useConversation({ session, userId, model, projectId });
+  const conversation = useConversation({ session, userId, model, projectId, conversationKey });
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
     <ConversationBody session={session} userId={userId} userName={userName} projectId={projectId}
@@ -222,7 +243,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
       <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-empty={isEmpty || undefined}>
         {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
           : <Transcript viewport={viewport} sessionId={sessionId}
-            storedMessages={conversation.messages}
+            storedMessages={conversation.messages} freshIds={conversation.freshIds}
             variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
             findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
             loadAllEarlier={conversation.loadAllEarlier} />}

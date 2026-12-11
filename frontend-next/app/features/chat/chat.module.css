@@ -2747,3 +2747,79 @@
   display: block;
   max-width: 100%;
 }
+
+.conversationSkeleton {
+  box-sizing: border-box;
+  display: grid;
+  gap: 18px;
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
+  margin-inline: auto;
+  padding-block-start: clamp(3rem, 11dvh, 7rem);
+  opacity: 0;
+  animation: skeleton-visible 1ms linear 200ms forwards;
+}
+.conversationSkeleton span {
+  display: block;
+  height: 15px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    var(--sc-soft) 25%,
+    color-mix(in srgb, var(--sc-soft) 62%, var(--sc-panel)) 50%,
+    var(--sc-soft) 75%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+.conversationSkeleton span:nth-child(2) { width: 54%; }
+.conversationSkeleton span:nth-child(3) { width: 82%; }
+.conversationSkeleton span:nth-child(4) { width: 68%; }
+@keyframes skeleton-visible { to { opacity: 1; } }
+@keyframes skeleton-shimmer { to { background-position-x: -220%; } }
+
+.threadActions, .threadHeading, .mobileThreadHeader {
+  transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
+}
+@starting-style {
+  .threadActions, .threadHeading, .mobileThreadHeader { opacity: 0; }
+}
+
+.sendButton, .sendButton::before, .sendButton::after {
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out),
+    transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message[data-author='user'][data-fresh] .userMessage {
+    animation: fresh-user-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .message[data-fresh] .waiting {
+    animation: fresh-waiting-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .copyPop { animation: copy-pop var(--sc-motion-fast) var(--sc-ease-out); }
+  .thumbPop { animation: thumb-pop var(--sc-motion-fast) var(--sc-ease-out); }
+  .bottom button:not(:disabled):active,
+  .sendButton:not(:disabled):active {
+    transform: scale(.96);
+  }
+}
+
+@keyframes fresh-user-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes fresh-waiting-in {
+  from { opacity: 0; }
+}
+@keyframes copy-pop {
+  from { opacity: .2; transform: scale(.72); }
+}
+@keyframes thumb-pop {
+  45% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .conversationSkeleton { opacity: 1; animation: none; }
+  .conversationSkeleton span { animation: none; }
+  .threadActions, .threadHeading, .mobileThreadHeader, .sendButton, .sendButton::before, .sendButton::after {
+    transition: none;
+  }
+}

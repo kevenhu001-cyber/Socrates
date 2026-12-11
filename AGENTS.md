@@ -141,7 +141,7 @@ them — those files are dated snapshots, not current state.
   lane is untouched and fully blocking. Do not extend this advisory treatment any further without
   the same explicit owner decision.
 - **Brand assets — favicon is locked to `logo.png`.** `frontend/public/favicon.png` and
-  `site/favicon.png` must stay byte-identical to their `logo.png` siblings (currently 2077 bytes
+  `site/favicon.png` must stay byte-identical to their `logo.png` siblings (currently 6286 bytes
   each). Do not replace either favicon with a tray variant, an emoji, a service icon or a generated
   image. If the logo changes, re-copy it over `favicon.png` in the same directory; both files move
   together.

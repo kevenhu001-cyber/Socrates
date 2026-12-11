@@ -463,6 +463,7 @@ function TurnRecovery({ readOnly }: { readOnly?: boolean }) {
 /* Touch history has no hover. Keep a discoverable More target instead of a
    permanent toolbar under every bubble; its actions use the same handlers. */
 const TouchActions = createContext(false);
+const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
 
 function MessageActions({ text, variant, switchVariant }: {
   text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
@@ -490,7 +491,7 @@ function MessageActions({ text, variant, switchVariant }: {
   const { copy, status } = useCopyFeedback();
   const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
-  const copyGlyph = status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />;
+  const copyGlyph = status === 'copied' ? <CheckIcon size={16} className={styles.copyPop} /> : <CopyIcon size={16} />;
   const speechGlyph = speech.playing ? <StopReadingIcon size={16} /> : <ReadAloudIcon size={16} />;
   const reading = assistant && speech.available;
   const history = touch && !latest;
@@ -508,9 +509,11 @@ function MessageActions({ text, variant, switchVariant }: {
     {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
     {!touch && (assistant ? <>
-      {!incognito && <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+      {!incognito && rating.accepted !== 'down' && <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        className={rating.accepted === 'up' ? styles.thumbPop : undefined}
         onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>}
-      {!incognito && <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+      {!incognito && rating.accepted !== 'up' && <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        className={rating.accepted === 'down' ? styles.thumbPop : undefined}
         onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>}
       {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
     </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
@@ -526,8 +529,8 @@ function MessageActions({ text, variant, switchVariant }: {
         {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
         {assistant ? <>
-          {!incognito && <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>}
-          {!incognito && <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>}
+          {!incognito && rating.accepted !== 'down' && <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>}
+          {!incognito && rating.accepted !== 'up' && <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>}
           {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
         {assistant && variant && <>
@@ -623,6 +626,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()));
   const id = useAuiState((state) => state.message.id);
+  const fresh = useContext(FreshMessagesContext).has(id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) => state.message.content
@@ -632,7 +636,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
     return typeof value === 'string' && value ? value : null;
   });
   return (
-    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined}>
+    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
@@ -682,10 +686,11 @@ function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, un
   return index;
 }
 
-export function Transcript({ readOnly, viewport, sessionId, storedMessages, findOpen = false,
+export function Transcript({ readOnly, viewport, sessionId, storedMessages, freshIds, findOpen = false,
   onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant }: {
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
+  freshIds?: ReadonlySet<string>;
   findOpen?: boolean;
   onFindClose?: () => void;
   hasEarlier?: boolean;
@@ -708,6 +713,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
+    <FreshMessagesContext.Provider value={freshIds ?? new Set()}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <MessageToolRecordsContext.Provider value={toolRecords}>
     <div className={styles.transcript} ref={rootRef}>
@@ -734,6 +740,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     </div>
     </MessageToolRecordsContext.Provider>
     </SurfaceIndexContext.Provider>
+    </FreshMessagesContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>
     </TranscriptReadOnlyContext.Provider>
