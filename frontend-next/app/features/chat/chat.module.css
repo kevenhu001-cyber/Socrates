@@ -825,6 +825,45 @@
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .activity[open] :is(.activityBody, .toolBody) {
+    animation: activity-body-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+  }
+  .activity[open] .reasoningBody {
+    animation: reasoning-copy-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .activity[data-running] > .activityToggle {
+    position: relative;
+    overflow: hidden;
+  }
+  .activity[data-running] > .activityToggle::after {
+    content: '';
+    position: absolute;
+    inset-inline: 8px;
+    inset-block-end: 2px;
+    block-size: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      transparent,
+      color-mix(in srgb, var(--sc-text) 38%, transparent),
+      transparent);
+    animation: tool-scan 1.35s ease-in-out infinite;
+  }
+}
+@keyframes activity-body-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+@keyframes reasoning-copy-in {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes tool-scan {
+  from { opacity: 0; transform: translateX(-120%); }
+  18% { opacity: .85; }
+  82% { opacity: .85; }
+  to { opacity: 0; transform: translateX(120%); }
+}
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
 .toolTarget { margin-inline-start: .35em; color: var(--sc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -908,6 +947,47 @@
   border-radius: 12px;
   background: var(--sc-soft);
   color: var(--mantine-color-text);
+}
+
+.toolSkeleton {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
+  overflow: hidden;
+}
+.toolSkeleton[data-compact] { padding-block: 10px; }
+.toolSkeletonTitle, .toolSkeletonLine, .toolSkeletonStage {
+  display: block;
+  background: linear-gradient(90deg,
+    var(--sc-soft) 25%,
+    color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
+    var(--sc-soft) 75%);
+  background-size: 220% 100%;
+}
+.toolSkeletonTitle {
+  width: 34%;
+  height: 11px;
+  border-radius: 999px;
+}
+.toolSkeletonLine {
+  height: 10px;
+  border-radius: 999px;
+}
+.toolSkeletonLine[data-width='86'] { width: 86%; }
+.toolSkeletonLine[data-width='64'] { width: 64%; }
+.toolSkeletonStage {
+  height: 132px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .toolSkeletonTitle, .toolSkeletonLine, .toolSkeletonStage {
+    animation: skeleton-shimmer 1.35s linear infinite;
+  }
+  .toolSkeletonStage { animation-duration: 1.65s; }
 }
 
 .spin { animation: tool-spin .9s linear infinite; }
@@ -1325,6 +1405,21 @@
   font-size: .8125rem;
 }
 .vizPendingInline { min-block-size: 96px; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .vizPendingInline[data-pending] {
+    background-image: linear-gradient(105deg,
+      transparent 18%,
+      color-mix(in srgb, var(--sc-text) 8%, transparent) 46%,
+      transparent 72%);
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation: pending-sweep 1.65s ease-in-out infinite;
+  }
+}
+@keyframes pending-sweep {
+  from { background-position-x: 120%; }
+  to { background-position-x: -120%; }
+}
 .vizPending, .vizFail { position: absolute; inset: 0; min-block-size: 0; }
 .vizPendingDot { flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
 .vizFail { flex-wrap: wrap; align-content: center; text-align: center; padding: 1rem; }
