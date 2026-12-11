@@ -627,7 +627,7 @@ test('the phone plugin directory searches, filters and opens connection details'
   await expect(manage).toBeFocused();
   await expect(manage).toHaveCSS('outline-style', 'solid');
   await expect(manage).toHaveCSS('outline-width', '2px');
-  await expect(manage).toHaveCSS('transition-duration', '0s, 0s');
+  await expect(manage).toHaveCSS('transition-duration', /^0s(?:, 0s)*$/);
   await expect(page.getByRole('tab', { name: 'My connections', selected: true })).toHaveCSS('outline-width', '1px');
   await page.screenshot({ path: testInfo.outputPath('mobile-plugins-forced-colors.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
