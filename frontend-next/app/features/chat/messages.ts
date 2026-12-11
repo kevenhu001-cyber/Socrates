@@ -212,8 +212,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
   }
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
-  if (message.summary) {
-    content.push({ type: 'reasoning', text: message.summary });
+  const reasoning = message.summary || message.reasoningContent;
+  if (reasoning) {
+    content.push({ type: 'reasoning', text: reasoning });
   }
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];

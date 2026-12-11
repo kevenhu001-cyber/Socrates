@@ -654,7 +654,11 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
           ))}
         </Group>
       )}
-      {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
+      {sessions.isPending && (
+        <div className={`scSkeletonGroup ${styles.recentSkeleton}`} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
+          <span className="scSkeletonLine" /><span className="scSkeletonLine" /><span className="scSkeletonLine" /><span className="scSkeletonLine" />
+        </div>
+      )}
       {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
         {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
       </SdkButton>}

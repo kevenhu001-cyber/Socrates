@@ -55,12 +55,27 @@ function Reasoning({ text }: { text: string }) {
     ? Math.max(1, Math.round(seconds)) : 0;
   const wasThinking = useRef(false);
   const [completed, setCompleted] = useState(false);
+  const [openOverride, setOpenOverride] = useState<boolean>();
+  const [autoOpen, setAutoOpen] = useState(false);
+  const open = openOverride ?? (thinking && autoOpen);
+  useEffect(() => {
+    if (!thinking) {
+      setAutoOpen(false);
+      return undefined;
+    }
+    const frame = requestAnimationFrame(() => setAutoOpen(true));
+    return () => cancelAnimationFrame(frame);
+  }, [thinking]);
   useEffect(() => {
     if (thinking) wasThinking.current = true;
     else if (wasThinking.current && finished) setCompleted(true);
   }, [finished, thinking]);
   return <>
-    <details className={styles.activity}>
+    <details className={styles.activity} open={open}
+      onToggle={(event) => {
+        const expanded = event.currentTarget.open;
+        if (expanded !== open) setOpenOverride(expanded);
+      }}>
       <summary className={styles.activityToggle}>
         <span className={thinking ? styles.thinking : undefined}>
           {thinking
@@ -200,6 +215,20 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
   return argsText && argsText !== '{}' ? argsText : '';
 }
 
+function ToolCardSkeleton({ label, chart = false, compact = false }: {
+  label: string;
+  chart?: boolean;
+  compact?: boolean;
+}) {
+  return <div className={styles.toolSkeleton} data-compact={compact || undefined} role="status" aria-label={label}>
+    <VisuallyHidden>{label}</VisuallyHidden>
+    <span className={`scSkeletonLine ${styles.toolSkeletonTitle}`} aria-hidden />
+    {chart ? <span className={`scSkeletonLine ${styles.toolSkeletonStage}`} aria-hidden /> : null}
+    <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="86" aria-hidden />
+    {!compact && <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="64" aria-hidden />}
+  </div>;
+}
+
 function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
@@ -265,7 +294,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
   const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
   const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !nodes && !visualization && !knowledgeMapUpdate;
-  return <details className={styles.activity} open={open}
+  return <details className={styles.activity} open={open} data-running={running || undefined}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
       if (expanded !== open) setOpenOverride(expanded);
@@ -289,14 +318,12 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
     {showDetails && <div className={styles.toolBody} inert={!open}>
-      {nodes && <Suspense fallback={<Text size="sm" c="dimmed">
-        {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
-      </Text>}>
+      {nodes && <Suspense fallback={<ToolCardSkeleton
+        label={t({ en: 'Rendering component…', zh: '正在渲染组件…' })} />}>
         <Surface source={JSON.stringify({ version: 1, nodes })} tools={toolRecords} />
       </Suspense>}
-      {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
-        {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
-      </Text>}>
+      {visualization && <Suspense fallback={<ToolCardSkeleton chart
+        label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />}>
         <Visualization {...visualization} showTitle />
       </Suspense>}
       {knowledgeMapUpdate && <Text size="sm" c="dimmed">
@@ -311,17 +338,17 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
       {showOutput && <pre className={styles.toolJson}>{execution?.text || output}</pre>}
-      {open && execution?.artifacts.length ? <Suspense fallback={<Text size="sm" c="dimmed">
-        {t({ en: 'Loading files…', zh: '正在加载文件…' })}
-      </Text>}>
+      {open && execution?.artifacts.length ? <Suspense fallback={<ToolCardSkeleton compact
+        label={t({ en: 'Loading files…', zh: '正在加载文件…' })} />}>
         <ExecutionArtifacts artifacts={execution.artifacts} />
       </Suspense> : null}
       {!showArgs && !showOutput && !sources.length && !nodes && !visualization && !knowledgeMapUpdate
-        && !execution?.message && !execution?.artifacts.length && <Text size="sm" c="dimmed">
-        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
-          : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
-            : t({ en: 'No further details.', zh: '没有更多详情。' })}
-      </Text>}
+        && !execution?.message && !execution?.artifacts.length && (running
+          ? <ToolCardSkeleton compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />
+          : <Text size="sm" c="dimmed">
+            {searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
+              : t({ en: 'No further details.', zh: '没有更多详情。' })}
+          </Text>)}
     </div>}
   </details>;
 }
@@ -642,9 +669,8 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
         <MessagePrimitive.Parts components={parts} />
         {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
-        {html && role === 'assistant' && <Suspense fallback={<Text size="sm" c="dimmed">
-          {t({ en: 'Rendering…', zh: '正在渲染…' })}
-        </Text>}>
+        {html && role === 'assistant' && <Suspense fallback={<ToolCardSkeleton
+          label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
           <VizCard language="html" source={html} />
         </Suspense>}
         {role === 'user' && text && <LinkPreviews text={text} />}

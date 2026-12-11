@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import directory from '../workspace/directory.module.css';
 import {
   Badge,
@@ -9,7 +10,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { IconButton } from '../../ui/IconButton';
-import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
+import { ChevronDownIcon, EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { formatDateTime, isTaskActive, taskStatusColor } from './tasks.utils';
 import type { ScheduledTask } from './tasks.types';
@@ -69,6 +70,9 @@ export function TaskRow({
 }) {
   const t = useLanguage();
   const active = isTaskActive(task.status);
+  const [promptExpanded, setPromptExpanded] = useState(false);
+  const promptId = useId();
+  const longPrompt = task.prompt.length > 160;
   const details = [
     frequencyText(task.frequency, t),
     active && task.nextRunAt
@@ -98,9 +102,19 @@ export function TaskRow({
             ) : null}
           </Group>
           {task.prompt ? (
-            <Text size="sm" c="dimmed" lineClamp={2}>
-              {task.prompt}
-            </Text>
+            <div>
+              <Text id={promptId} size="sm" c="dimmed" lineClamp={promptExpanded ? undefined : 2}>
+                {task.prompt}
+              </Text>
+              {longPrompt ? (
+                <button type="button" className={directory.inlineDisclosure}
+                  aria-expanded={promptExpanded} aria-controls={promptId}
+                  onClick={() => setPromptExpanded((expanded) => !expanded)}>
+                  {promptExpanded ? t({ en: 'Show less', zh: '收起' }) : t({ en: 'Show more', zh: '展开全文' })}
+                  <ChevronDownIcon size={13} aria-hidden />
+                </button>
+              ) : null}
+            </div>
           ) : null}
           <Text size="xs" c="dimmed">
             {details.join(' · ')}

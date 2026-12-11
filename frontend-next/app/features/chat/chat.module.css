@@ -23,8 +23,18 @@
   padding-inline: 12px;
 }
 
+.headerLead {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  justify-self: start;
+}
+
 .headerModel {
   --button-hover: var(--sc-group);
+  flex: 0 1 auto;
   min-width: 0;
   max-width: min(100%, 18rem);
   justify-self: start;
@@ -55,6 +65,7 @@
 .headerMode {
   --segmented-control-background: var(--sc-group);
   grid-column: 2;
+  justify-self: center;
   min-width: 9rem;
 }
 
@@ -186,7 +197,8 @@
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
-              border-color var(--sc-motion-fast) var(--sc-ease-out);
+              border-color var(--sc-motion-fast) var(--sc-ease-out),
+              box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .composer[data-stacked] {
@@ -236,7 +248,10 @@
 .input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
 .input textarea:focus-visible { outline: none; box-shadow: none; }
 :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: transparent; }
-.composer:has(textarea:focus) { border-color: var(--sc-composer-focus); }
+.composer:has(textarea:focus) {
+  border-color: var(--sc-composer-focus);
+  box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
+}
 @media (forced-colors: active) {
   .composer:has(textarea:focus) { outline: 1px solid Highlight; }
 }
@@ -532,6 +547,13 @@
   padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .transcript { animation: transcript-in var(--sc-motion-standard) var(--sc-ease-out) both; }
+}
+@keyframes transcript-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
 .findBar {
   position: sticky;
   inset-block-start: 0;
@@ -810,6 +832,45 @@
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .activity[open] :is(.activityBody, .toolBody) {
+    animation: activity-body-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+  }
+  .activity[open] .reasoningBody {
+    animation: reasoning-copy-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .activity[data-running] > .activityToggle {
+    position: relative;
+    overflow: hidden;
+  }
+  .activity[data-running] > .activityToggle::after {
+    content: '';
+    position: absolute;
+    inset-inline: 8px;
+    inset-block-end: 2px;
+    block-size: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+      transparent,
+      color-mix(in srgb, var(--sc-text) 38%, transparent),
+      transparent);
+    animation: tool-scan 1.35s ease-in-out infinite;
+  }
+}
+@keyframes activity-body-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+@keyframes reasoning-copy-in {
+  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes tool-scan {
+  from { opacity: 0; transform: translateX(-120%); }
+  18% { opacity: .85; }
+  82% { opacity: .85; }
+  to { opacity: 0; transform: translateX(120%); }
+}
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
 .toolTarget { margin-inline-start: .35em; color: var(--sc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -895,6 +956,28 @@
   color: var(--mantine-color-text);
 }
 
+.toolSkeleton {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
+  overflow: hidden;
+}
+.toolSkeleton[data-compact] { padding-block: 10px; }
+.toolSkeletonTitle {
+  width: 34%;
+  height: 11px;
+}
+.toolSkeletonLine { height: 10px; }
+.toolSkeletonLine[data-width='86'] { width: 86%; }
+.toolSkeletonLine[data-width='64'] { width: 64%; }
+.toolSkeletonStage {
+  height: 132px;
+  border-radius: 12px;
+}
 .spin { animation: tool-spin .9s linear infinite; }
 @keyframes tool-spin { to { transform: rotate(360deg); } }
 
@@ -917,6 +1000,24 @@
   .waiting::before { animation: breathe 1.6s ease-in-out 3; }
 }
 .thinking { animation: breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .thinking {
+    display: inline-block;
+    background: linear-gradient(90deg,
+      var(--sc-dimmed) 20%,
+      var(--sc-text) 50%,
+      var(--sc-dimmed) 80%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-shimmer 1.35s linear infinite;
+  }
+}
+@keyframes thinking-shimmer {
+  from { background-position-x: 120%; }
+  to { background-position-x: -120%; }
+}
 @keyframes breathe { 50% { opacity: .65; } }
 
 .turnRecovery {
@@ -980,6 +1081,21 @@
   position: relative;
   margin-block-start: 0;
   padding-block: 0;
+}
+
+/* Consent is a floating card, but it must never sit on top of the composer.
+   The measured clearance comes from CookieConsent and disappears with it. */
+:global(html[data-cookie-consent='visible']) .footer:not([data-empty]) {
+  padding-block-end: calc(max(26px, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+}
+
+@media (max-width: 47.999em) {
+  :global(html[data-cookie-consent='visible']) .footer {
+    padding-block-end: calc(max(1rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+  }
+  :global(html[data-cookie-consent='visible']) .footer[data-empty] {
+    padding-block-end: calc(max(1.5rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+  }
 }
 
 @media (forced-colors: none) {
@@ -1277,6 +1393,21 @@
   font-size: .8125rem;
 }
 .vizPendingInline { min-block-size: 96px; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .vizPendingInline[data-pending] {
+    background-image: linear-gradient(105deg,
+      transparent 18%,
+      color-mix(in srgb, var(--sc-text) 8%, transparent) 46%,
+      transparent 72%);
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation: pending-sweep 1.65s ease-in-out infinite;
+  }
+}
+@keyframes pending-sweep {
+  from { background-position-x: 120%; }
+  to { background-position-x: -120%; }
+}
 .vizPending, .vizFail { position: absolute; inset: 0; min-block-size: 0; }
 .vizPendingDot { flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
 .vizFail { flex-wrap: wrap; align-content: center; text-align: center; padding: 1rem; }
@@ -2755,25 +2886,11 @@
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
   padding-block-start: clamp(3rem, 11dvh, 7rem);
-  opacity: 0;
-  animation: skeleton-visible 1ms linear 200ms forwards;
 }
-.conversationSkeleton span {
-  display: block;
-  height: 15px;
-  border-radius: 999px;
-  background: linear-gradient(90deg,
-    var(--sc-soft) 25%,
-    color-mix(in srgb, var(--sc-soft) 62%, var(--sc-panel)) 50%,
-    var(--sc-soft) 75%);
-  background-size: 220% 100%;
-  animation: skeleton-shimmer 1.4s linear infinite;
-}
+.conversationSkeleton span { height: 15px; }
 .conversationSkeleton span:nth-child(2) { width: 54%; }
 .conversationSkeleton span:nth-child(3) { width: 82%; }
 .conversationSkeleton span:nth-child(4) { width: 68%; }
-@keyframes skeleton-visible { to { opacity: 1; } }
-@keyframes skeleton-shimmer { to { background-position-x: -220%; } }
 
 .threadActions, .threadHeading, .mobileThreadHeader {
   transition: opacity var(--sc-motion-standard) var(--sc-ease-out);

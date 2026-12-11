@@ -13,10 +13,9 @@ import {
 } from '@mantine/core';
 import { AlertIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
-import { useCreateTaskMutation, useProjectsQuery, useUpdateTaskMutation } from './tasks.queries';
-import { defaultNextRun, isoFromDateTimeLocal, readErrorMessage, toDateTimeLocal } from './tasks.utils';
-import type { TaskTemplate } from './taskTemplates';
-import type { ScheduledTask, TaskCreateInput, TaskUpdateInput } from './tasks.types';
+import { useProjectsQuery, useUpdateTaskMutation } from './tasks.queries';
+import { isoFromDateTimeLocal, readErrorMessage, toDateTimeLocal } from './tasks.utils';
+import type { ScheduledTask, TaskUpdateInput } from './tasks.types';
 
 const FREQUENCY_VALUES = ['once', 'hourly', 'daily', 'weekly', 'monthly'] as const;
 
@@ -28,38 +27,27 @@ function normalizeFrequency(value: string | undefined): string {
 
 function TaskForm({
   task,
-  template,
   onClose,
   onSaved,
 }: {
-  task: ScheduledTask | null;
-  template: TaskTemplate | null;
+  task: ScheduledTask;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const t = useLanguage();
   const projects = useProjectsQuery(true);
-  const createTask = useCreateTaskMutation();
   const updateTask = useUpdateTaskMutation();
-  const [title, setTitle] = useState(() =>
-    task?.title ?? (template ? t(template.title) : ''),
-  );
-  const [prompt, setPrompt] = useState(() =>
-    task?.prompt ?? (template ? t(template.prompt) : ''),
-  );
-  const [projectId, setProjectId] = useState(() => task?.projectId ?? '');
-  const [frequency, setFrequency] = useState(() =>
-    normalizeFrequency(task?.frequency ?? template?.frequency),
-  );
-  const [nextRunAt, setNextRunAt] = useState(() =>
-    task ? toDateTimeLocal(task.nextRunAt) : defaultNextRun(),
-  );
+  const [title, setTitle] = useState(() => task.title);
+  const [prompt, setPrompt] = useState(() => task.prompt);
+  const [projectId, setProjectId] = useState(() => task.projectId ?? '');
+  const [frequency, setFrequency] = useState(() => normalizeFrequency(task.frequency));
+  const [nextRunAt, setNextRunAt] = useState(() => toDateTimeLocal(task.nextRunAt));
   const [notificationEnabled, setNotificationEnabled] = useState(
-    () => task?.notificationConfig?.enabled !== false,
+    () => task.notificationConfig?.enabled !== false,
   );
   const [formError, setFormError] = useState<string | null>(null);
 
-  const pending = task ? updateTask.isPending : createTask.isPending;
+  const pending = updateTask.isPending;
 
   const frequencyOptions = [
     { value: 'once', label: t({ en: 'Once', zh: '一次' }) },
@@ -82,12 +70,12 @@ function TaskForm({
     }
 
     const notificationConfig = {
-      ...(task?.notificationConfig ?? {}),
+      ...(task.notificationConfig ?? {}),
       enabled: notificationEnabled,
-      channels: task?.notificationConfig?.channels ?? [],
+      channels: task.notificationConfig?.channels ?? [],
     };
 
-    const payload: TaskCreateInput = {
+    const payload: TaskUpdateInput = {
       title: title.trim(),
       prompt: prompt.trim(),
       projectId: projectId || null,
@@ -100,23 +88,11 @@ function TaskForm({
     };
 
     try {
-      if (task) {
-        const update: TaskUpdateInput = { ...payload };
-        await updateTask.mutateAsync({ id: task.id, input: update });
-      } else {
-        await createTask.mutateAsync(payload);
-      }
+      await updateTask.mutateAsync({ id: task.id, input: payload });
       onSaved();
       onClose();
     } catch (error) {
-      setFormError(
-        readErrorMessage(
-          error,
-          task
-            ? t({ en: 'Could not save the task.', zh: '未能保存任务。' })
-            : t({ en: 'Could not create the task.', zh: '未能创建任务。' }),
-        ),
-      );
+      setFormError(readErrorMessage(error, t({ en: 'Could not save the task.', zh: '未能保存任务。' })));
     }
   };
 
@@ -232,9 +208,7 @@ function TaskForm({
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button type="submit" loading={pending} disabled={!title.trim()}>
-            {task
-              ? t({ en: 'Save task', zh: '保存任务' })
-              : t({ en: 'Create task', zh: '创建任务' })}
+            {t({ en: 'Save task', zh: '保存任务' })}
           </Button>
         </Group>
       </Stack>
@@ -245,13 +219,11 @@ function TaskForm({
 export function TaskFormModal({
   opened,
   task,
-  template,
   onClose,
   onSaved,
 }: {
   opened: boolean;
   task: ScheduledTask | null;
-  template: TaskTemplate | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -260,15 +232,14 @@ export function TaskFormModal({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={task ? t({ en: 'Edit task', zh: '编辑任务' }) : t({ en: 'New task', zh: '新建任务' })}
+      title={t({ en: 'Edit task', zh: '编辑任务' })}
       size="lg"
       centered
     >
-      {opened ? (
+      {opened && task ? (
         <TaskForm
-          key={`${task?.id ?? 'new'}:${template?.id ?? 'none'}`}
+          key={task.id}
           task={task}
-          template={template}
           onClose={onClose}
           onSaved={onSaved}
         />

@@ -10,7 +10,7 @@ export function FigureStatus({ children, pending = true, className }: {
   className?: string;
 }) {
   return <div className={className ? `${styles.vizPendingInline} ${className}` : styles.vizPendingInline}
-    role="status">
+    role="status" data-pending={pending || undefined}>
     {pending && <span className={styles.vizPendingDot} aria-hidden />}
     {children}
   </div>;
