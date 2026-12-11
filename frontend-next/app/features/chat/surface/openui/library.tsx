@@ -1,0 +1,236 @@
+import {
+  Button, Checkbox, Divider, Group, NativeSelect, NumberInput, Radio, SegmentedControl,
+  SimpleGrid, Stack, Text, TextInput,
+} from '@mantine/core';
+import { useContext, useId, useState } from 'react';
+import { z } from 'zod/v4';
+import {
+  ACTION_STEPS, createLibrary, defineComponent, reactive, useStateField, useTriggerAction,
+  type ComponentRenderProps, type ComponentRenderer,
+} from '@openuidev/react-lang';
+import type { LibraryJSONSchema } from '@openuidev/lang-core';
+import { OPENUI_SCHEMA } from '../../../../../../server/src/services/openUiPrompt.generated';
+import { useLanguage } from '../../../../lib/language';
+import { TranscriptReadOnlyContext } from '../../sessionContext';
+import { FigureStatus } from '../../viz/FigureCard';
+import Visualization from '../../viz/Visualization';
+import SurfaceSlider from '../SurfaceSlider';
+import { isRecord } from '../runtime';
+import styles from '../../chat.module.css';
+
+const shape = z.object({}).catchall(z.unknown());
+const component = (name: string, View: ComponentRenderer<Record<string, unknown>>) =>
+  defineComponent({ name, description: name, props: shape, component: View });
+const binding = (name: string, key: string, View: ComponentRenderer<Record<string, unknown>>) =>
+  defineComponent({ name, description: name, props: z.object({ [key]: reactive(z.unknown()) }).catchall(z.unknown()), component: View });
+const row = (value: unknown) => isRecord(value) ? value : {};
+const list = (value: unknown) => Array.isArray(value) ? value as unknown[] : [];
+const str = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+function SliderView({ props, statementId }: ComponentRenderProps) {
+  const t = useLanguage();
+  const id = useId();
+  const label = str(props.label);
+  const field = useStateField(label || statementId || id, props.value);
+  const min = number(props.min, 0);
+  const requestedMax = number(props.max, 100);
+  const max = requestedMax > min ? requestedMax : min + 100;
+  if (!Number.isFinite(max - min) || max <= min) return <FigureStatus pending={false}>{t({ en: 'This slider has an invalid range.', zh: '此滑块的范围无效。' })}</FigureStatus>;
+  const step = number(props.step, 1);
+  const value = Math.max(min, Math.min(max, number(field.value, min)));
+  const marks = list(props.marks).slice(0, 12).flatMap((mark) => {
+    if (!isRecord(mark)) return [];
+    const at = number(mark.value, Number.NaN);
+    return Number.isFinite(at) && at >= min && at <= max ? [{ value: at, label: str(mark.label) }] : [];
+  });
+  return <SurfaceSlider label={label} readout={`${value}${str(props.unit)}`}
+    min={min} max={max} step={step > 0 ? step : 1} value={value}
+    onChange={field.setValue} marks={marks.length ? marks : undefined} />;
+}
+
+function ButtonView({ props }: ComponentRenderProps) {
+  const trigger = useTriggerAction();
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const label = str(props.label);
+  const raw = row(props.action);
+  const steps = list(raw.steps).map(row);
+  // A declarative local action may stay enabled in a public share. The host also guards prompt events.
+  if (readOnly && (raw.type === 'continue_conversation' || steps.some((step) => step.type === ACTION_STEPS.ToAssistant))) return null;
+  const kind = str(props.variant);
+  return <Button size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
+    radius="xl" variant={kind === 'outline' ? 'outline' : kind === 'soft' ? 'light' : kind === 'ghost' ? 'subtle' : kind === 'solid' ? 'filled' : 'default'}
+    color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
+    fullWidth={props.block === true}
+    disabled={!props.action || props.disabled === true}
+    onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}>{label}</Button>;
+}
+
+function TextInputView({ props, statementId }: ComponentRenderProps) {
+  const id = useId();
+  const label = str(props.label);
+  const field = useStateField(label || statementId || id, props.value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const numeric = props.type === 'number';
+  const current = typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
+  const shown = draft ?? current;
+  const commit = (value: number | string) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      setDraft(null);
+      field.setValue(value);
+    } else {
+      setDraft(value == null ? '' : String(value));
+    }
+  };
+  if (numeric) {
+    return <NumberInput label={label || undefined} aria-label={label || statementId || 'Value'}
+      value={shown} onChange={commit} onBlur={() => setDraft(null)} />;
+  }
+  return <TextInput label={label} aria-label={label || statementId || 'Value'} placeholder={str(props.placeholder)}
+    value={str(field.value)} onChange={(e) => field.setValue(e.currentTarget.value)} />;
+}
+
+function NumberInputView({ props, statementId }: ComponentRenderProps) {
+  const id = useId();
+  const label = str(props.label);
+  const field = useStateField(label || statementId || id, props.value);
+  const [draft, setDraft] = useState<string | null>(null);
+  const min = typeof props.min === 'number' && Number.isFinite(props.min) ? props.min : undefined;
+  const max = typeof props.max === 'number' && Number.isFinite(props.max) ? props.max : undefined;
+  const step = number(props.step, 1);
+  const current = typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
+  return <NumberInput label={label || undefined} aria-label={label || statementId || 'Value'}
+    value={draft ?? current} min={min} max={max} step={step > 0 ? step : 1}
+    onChange={(value) => {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        setDraft(null);
+        field.setValue(value);
+      } else {
+        setDraft(value == null ? '' : String(value));
+      }
+    }}
+    onBlur={() => setDraft(null)} />;
+}
+
+function choiceOptions(value: unknown) {
+  const seen = new Set<string>();
+  const options: { value: string; label: string }[] = [];
+  for (const item of list(value).slice(0, 24)) {
+    const option = typeof item === 'string' ? { label: item, value: item }
+      : isRecord(item) ? { value: str(item.value), label: str(item.label ?? item.value) }
+      : null;
+    if (!option || !option.value || seen.has(option.value)) continue;
+    seen.add(option.value);
+    options.push(option);
+  }
+  return options;
+}
+
+type ChoiceKind = 'select' | 'radio' | 'segmented';
+
+function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind: ChoiceKind }) {
+  const id = useId();
+  const t = useLanguage();
+  const label = str(props.label);
+  const field = useStateField(label || statementId || id, props.value);
+  const options = choiceOptions(props.options);
+  const accessibleLabel = label || statementId || t({ en: 'Choice', zh: '选项' });
+  const current = str(field.value);
+  if (!options.length) return null;
+  const value = options.some((option) => option.value === current) ? current : '';
+  if (kind === 'select') {
+    return <NativeSelect data={value ? options : [{ value: '', label: str(props.placeholder) || t({ en: 'Choose an option', zh: '请选择' }), disabled: true }, ...options]}
+      label={label || undefined} aria-label={accessibleLabel}
+      value={value} onChange={(event) => field.setValue(event.currentTarget.value)} />;
+  }
+  if (kind === 'radio') {
+    return <Radio.Group label={label || undefined} aria-label={accessibleLabel} value={value}
+      onChange={(next) => field.setValue(next)}>
+      <Group gap="md" mt={label ? 4 : 0}>
+        {options.map((option) => <Radio key={option.value} value={option.value} label={option.label} />)}
+      </Group>
+    </Radio.Group>;
+  }
+  return <SegmentedControl aria-label={accessibleLabel} data={options} value={value}
+    onChange={(next) => field.setValue(next)} fullWidth={props.block === true} />;
+}
+
+function ToggleView({ props, statementId }: ComponentRenderProps) {
+  const id = useId();
+  const t = useLanguage();
+  const label = str(props.label);
+  const field = useStateField(label || statementId || id, props.checked);
+  const checked = field.value === true;
+  const text = props.lineThrough === true && checked ? <Text span td="line-through">{label}</Text> : label;
+  return <Checkbox label={text || undefined} aria-label={label || statementId || t({ en: 'Toggle', zh: '开关' })}
+    checked={checked} onChange={(event) => field.setValue(event.currentTarget.checked)} />;
+}
+
+const chartTypes = new Set(['bar', 'line', 'area', 'pie', 'donut', 'scatter']);
+
+function chartValue(value: unknown): number | null {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function ChartView({ props }: ComponentRenderProps) {
+  const t = useLanguage();
+  const rows = list(props.data).slice(0, 200).filter(isRecord);
+  const type = str(props.type);
+  const scatter = type === 'scatter';
+  const share = type === 'pie' || type === 'donut';
+  const columns = [...new Set(rows.flatMap(Object.keys))];
+  const x = str(props.x) || columns.find((key) => rows.some((entry) => typeof entry[key] === (scatter ? 'number' : 'string'))) || columns[0];
+  const requested = list(props.series);
+  const keys = [...new Set(requested.length ? requested.map(str) : columns.filter((key) => rows.some((entry) => typeof entry[key] === 'number')))]
+    .filter((key) => key && key !== x && columns.includes(key)).slice(0, 8);
+  const series = (share ? keys.slice(0, 1) : keys).map((key) => ({ name: key, ...(type === 'area' ? { kind: 'area' } : {}),
+    data: scatter ? rows.flatMap((entry) => {
+      const horizontal = chartValue(entry[x]);
+      const y = chartValue(entry[key]);
+      return horizontal == null || y == null ? [] : [[horizontal, y]];
+    }) : rows.map((entry) => {
+      const value = chartValue(entry[key]);
+      return share && value != null && value <= 0 ? null : value;
+    }),
+  })).filter(({ data }) => data.some((value) => value != null));
+  if (!x || !chartTypes.has(type) || !series.length) return <FigureStatus pending={false}>{t({ en: 'No chart data', zh: '暂无图表数据' })}</FigureStatus>;
+  const title = t({ en: 'Chart', zh: '图表' });
+  return <Visualization template={type === 'bar' && props.stacked === true ? 'stacked_bar' : type} title={title} showTitle
+    chartHeight={Math.min(480, Math.max(140, number(props.height, 240)))}
+    payload={{ ...(scatter ? { xLabel: x } : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
+      series, valueFormat: props.format, currency: props.currency }} />;
+}
+
+const layout = (name: string) => component(name, ({ props, renderNode }) => <Stack gap={10}>{renderNode(props.children)}</Stack>);
+const components = [
+  ...['Col', 'Box', 'Card', 'Form'].map(layout),
+  component('Row', ({ props, renderNode }) => <Group gap={8}>{renderNode(props.children)}</Group>),
+  component('Grid', ({ props, renderNode }) => <SimpleGrid cols={{ base: 1, sm: Math.min(4, Math.max(1, Math.round(number(props.columns, 2)))) }} spacing="sm">{renderNode(props.children)}</SimpleGrid>),
+  component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary>{str(props.label)}</summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
+  component('Divider', () => <Divider />),
+  component('Spacer', () => null),
+  ...['Text', 'Caption', 'Label', 'Badge', 'Title'].map((name) => component(name, ({ props }) => <Text size={name === 'Title' ? 'md' : 'sm'} fw={name === 'Title' ? 600 : undefined}>{str(props.text)}</Text>)),
+  component('Metric', ({ props }) => <div className={styles.surfaceMetric}><Text className={styles.surfaceMetricLabel}>{str(props.label)}</Text><Text className={styles.surfaceMetricValue}>{str(props.value)}</Text>{str(props.detail) && <Text size="xs" c="dimmed">{str(props.detail)}</Text>}</div>),
+  component('Visualization', ({ props }) => <Visualization template={str(props.template)} title={str(props.title)} payload={row(props.payload)}
+    accessibilitySummary={str(props.accessibilitySummary) || undefined} caption={str(props.caption) || undefined} showTitle />),
+  component('Chart', ChartView), component('Button', ButtonView),
+  binding('Slider', 'value', SliderView), binding('Input', 'value', TextInputView), binding('NumberField', 'value', NumberInputView),
+  binding('Checkbox', 'checked', ToggleView),
+  binding('Select', 'value', (props) => <ChoiceView {...props} kind="select" />),
+  binding('RadioGroup', 'value', (props) => <ChoiceView {...props} kind="radio" />),
+  binding('SegmentedControl', 'value', (props) => <ChoiceView {...props} kind="segmented" />),
+];
+function Missing({ name }: { name: string }) {
+  const t = useLanguage();
+  return <Text role="note" size="sm" c="dimmed">{t({ en: `${name} is not supported in this reader.`, zh: `此阅读器尚不支持 ${name}。` })}</Text>;
+}
+for (const name of Object.keys(OPENUI_SCHEMA.properties)) {
+  if (!components.some((entry) => entry.name === name)) components.push(component(name, () => <Missing name={name} />));
+}
+// The generated schema also describes legacy functions that this reader doesn't implement.
+// Let the parser report those as unsupported rather than evaluating them as null.
+const readerSchema = { ...OPENUI_SCHEMA };
+export const openUiSchema: LibraryJSONSchema = { ...(readerSchema as unknown as LibraryJSONSchema), functions: undefined };
+export const openUiLibrary = { ...createLibrary({ root: 'Col', components }), toJSONSchema: () => openUiSchema };

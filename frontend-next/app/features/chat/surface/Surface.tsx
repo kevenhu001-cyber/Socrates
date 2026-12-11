@@ -1,15 +1,17 @@
 import {
-  Box, Button, Divider, Group, Progress, SimpleGrid, Slider, Stack, Switch, Table, Text,
+  Box, Button, Divider, Group, Progress, SimpleGrid, Stack, Switch, Table, Text,
 } from '@mantine/core';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useMemo, useState, type ReactNode } from 'react';
 import {
   initialStateForNodes, parseIntelligentUiRecords,
   type IntelligentUiNode, type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { useLanguage } from '../../../lib/language';
+import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
 import Visualization from '../viz/Visualization';
 import Learning from './Learning';
+import SurfaceSlider from './SurfaceSlider';
 import {
   asNumber, asText, childMap, executeAction, isRecord, mergeDefaults, resolve, setBoundValue,
   type RenderContext, type UiAction,
@@ -22,16 +24,20 @@ import {
  * `@socrates/core/intelligentUi`: parsing, validation and value resolution are
  * the same code, so the two clients cannot disagree about a document. The
  * component set is a deliberate subset — control panels, metrics, tables,
- * steps, prose, learning cards and the native `visualization` card — because
- * the remaining node types (`demonstration`, `openui`, `physics`) need their
- * own engines. Those render an explicit placeholder: a surface never silently
- * disappears.
+ * steps, prose, learning cards, the native `visualization` card and bounded
+ * declarative `openui` programs — plus the `physics`/`demonstration`
+ * simulations, whose shared compiler runs in a dedicated worker so the main
+ * thread only lays out pre-sampled frames. Unsupported node types still
+ * render an explicit placeholder: a surface never silently disappears.
  */
+
+const OpenUiBlock = lazy(() => import('./openui/OpenUiBlock'));
+const Simulation = lazy(() => import('./simulation/Simulation'));
 
 const SUPPORTED = new Set([
   'panel', 'stack', 'grid', 'text', 'metric', 'progress', 'divider', 'callout', 'badge',
   'slider', 'choice', 'toggle', 'button', 'table', 'steps', 'accordion', 'image', 'chart',
-  'visualization', 'learning',
+  'visualization', 'learning', 'openui', 'physics', 'demonstration',
 ]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
@@ -114,40 +120,6 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
   </div>;
 }
 
-/** Bar/line/pie over the legacy `points` shape. A `chart` node that carries
- *  the full `template`/`payload` contract is routed to the native
- *  visualization renderer instead. */
-function PointsChart({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
-  const points = Array.isArray(node.points) ? node.points.slice(0, 24) : [];
-  const series = points.flatMap((point) => {
-    if (!isRecord(point)) return [];
-    const value = asNumber(resolve(point.value, context), Number.NaN);
-    if (!Number.isFinite(value)) return [];
-    return [{ label: asText(resolve(point.label, context)), value }];
-  });
-  if (!series.length) return null;
-  const max = Math.max(...series.map((point) => Math.abs(point.value)), 1);
-  const width = 320;
-  const height = 140;
-  const step = width / series.length;
-  return <Box className={styles.surfaceChart} role="img"
-    aria-label={asText(resolve(node.title ?? node.caption, context)) || undefined}>
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" width="100%" height={height}>
-      {series.map((point, index) => {
-        const barHeight = Math.max(2, (Math.abs(point.value) / max) * (height - 24));
-        return <rect key={`${point.label}-${index}`} x={index * step + step * 0.15}
-          y={height - barHeight} width={step * 0.7} height={barHeight} rx={4}
-          fill="var(--sc-brand-fill, #4baffb)" />;
-      })}
-    </svg>
-    <Group gap={8} wrap="wrap" className={styles.surfaceChartLabels}>
-      {series.map((point, index) => <Text key={`${point.label}-${index}`} size="xs" c="dimmed">
-        {point.label || index + 1} {point.value}
-      </Text>)}
-    </Group>
-  </Box>;
-}
-
 /* A bound widget's payload carries live references: {state}/{op} expression
    records, and "{key}" placeholders inside expression strings (for example
    "sin(x*{k})" under a slider bound to k). Resolve both against surface
@@ -174,21 +146,35 @@ function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
   return value;
 }
 
-/** `visualization` (and a `chart` that carries the full contract) hands its
- *  spec to the native renderer. The legacy `points` shape stays on the local
- *  SVG bar chart below. */
+/** `visualization` and `chart` both resolve into the shared native engine
+ *  contract; legacy points are translated rather than drawn by a second
+ *  renderer. */
 function VisualizationNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const title = asText(resolve(node.title, context));
-  const template = typeof node.template === 'string' ? node.template
-    : typeof node.kind === 'string' ? node.kind : '';
-  const rawPayload = isRecord(node.payload) ? node.payload : null;
-  /* Memoised by value: an unrelated control ticking must not re-spec (and
-     re-animate) a static chart in the same panel. */
+  const caption = asText(resolve(node.caption, context));
+  const shorthand = node.type === 'chart' && !(typeof node.template === 'string' && isRecord(node.payload));
+  const template = shorthand ? (node.kind === 'line' ? 'line' : 'bar')
+    : typeof node.template === 'string' ? node.template
+      : typeof node.kind === 'string' ? node.kind : '';
+  const rawPayload = !shorthand && isRecord(node.payload) ? node.payload : null;
+  const points = shorthand && Array.isArray(node.points) ? node.points : null;
+  /* Resolve both old points and structured data into the same engine contract. */
   const payloadKey = useMemo(
-    () => JSON.stringify([rawPayload, context.state]),
-    [rawPayload, context.state],
+    () => JSON.stringify([rawPayload, points, context.state]),
+    [rawPayload, points, context.state],
   );
   const payload = useMemo(() => {
+    if (points) {
+      const entries = points.slice(0, 50).flatMap((point, index) => {
+        if (!isRecord(point)) return [];
+        const value = asNumber(resolve(point.value, context), Number.NaN);
+        return Number.isFinite(value)
+          ? [{ label: asText(resolve(point.label, context)) || String(index + 1), value }]
+          : [];
+      });
+      return { categories: entries.map(({ label }) => label),
+        series: entries.length ? [{ data: entries.map(({ value }) => value) }] : [] };
+    }
     if (!rawPayload) return null;
     const resolved = resolvePayloadValue(rawPayload, context);
     return isRecord(resolved) ? resolved : null;
@@ -197,9 +183,13 @@ function VisualizationNode({ node, context }: { node: IntelligentUiNode; context
   if (!template || !payload) return null;
   const summary = typeof node.accessibilitySummary === 'string' ? node.accessibilitySummary
     : typeof node.summary === 'string' ? node.summary : undefined;
-  const caption = asText(resolve(node.caption, context));
-  return <Visualization template={template} title={title} payload={payload}
-    caption={caption || undefined} accessibilitySummary={summary} />;
+  /* A figure nested in a panel that already carries the same title would
+     print it twice; identical titles collapse to the panel's, anything else
+     keeps its own heading. The region stays labelled either way. */
+  const parent = node.parent ? context.nodesById.get(node.parent) : undefined;
+  const showTitle = parent?.type !== 'panel' || title !== asText(resolve(parent.title, context));
+  return <Visualization template={template} title={title} payload={payload} showTitle={showTitle}
+    caption={caption || undefined} accessibilitySummary={summary || (shorthand ? title || caption || undefined : undefined)} />;
 }
 
 function Steps({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
@@ -234,22 +224,14 @@ function Accordion({ node, context }: { node: IntelligentUiNode; context: Render
     content: asText(resolve(item.content ?? item.text ?? item.description, context)),
     open: Boolean(item.defaultOpen ?? item.open ?? index === 0),
   }));
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(items.filter((item) => item.open).map((item) => item.id)));
   if (!items.length) return null;
+  /* Native details keep their open state across surface state changes, so a
+     slider drag never snaps a disclosure the reader opened shut. */
   return <div className={styles.surfaceAccordion}>
-    {items.map((item) => {
-      const open = openIds.has(item.id);
-      return <div key={item.id} className={styles.surfaceAccordionItem}>
-        <button type="button" aria-expanded={open} onClick={() => setOpenIds((previous) => {
-          const next = new Set(previous);
-          if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
-          return next;
-        })}>
-          {item.title}
-        </button>
-        {open && item.content && <div className={styles.surfaceAccordionBody}>{item.content}</div>}
-      </div>;
-    })}
+    {items.map((item) => <details key={item.id} className={styles.surfaceAccordionItem} open={item.open}>
+      <summary>{item.title}</summary>
+      {item.content && <div className={styles.surfaceAccordionBody}>{item.content}</div>}
+    </details>)}
   </div>;
 }
 
@@ -368,18 +350,8 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const value = Math.max(min, Math.min(max, asNumber(context.state[bind], min)));
       const label = asText(resolve(node.label, context));
       const display = asText(resolve(node.displayValue, context)) || String(value);
-      const tick = (entry: number) => String(Math.round(entry * 100) / 100);
-      const mid = min + (max - min) / 2;
-      return <Box className={styles.surfaceControl}>
-        <Group justify="space-between" gap={8} align="baseline">
-          <Text className={styles.surfaceControlLabel}>{label}</Text>
-          <Text className={styles.surfaceControlValue}>{display}</Text>
-        </Group>
-        <Slider min={min} max={max} step={step} value={value} radius="xl" label={null}
-          marks={[{ value: min, label: tick(min) }, { value: mid, label: tick(mid) }, { value: max, label: tick(max) }]}
-          aria-label={label || t({ en: 'Value', zh: '数值' })}
-          onChange={(next) => bind && setBoundValue(context, bind, next)} />
-      </Box>;
+      return <SurfaceSlider label={label} readout={display} min={min} max={max} step={step} value={value}
+        onChange={(next) => { if (bind) setBoundValue(context, bind, next); }} />;
     }
     case 'choice': {
       const bind = typeof node.bind === 'string' ? node.bind : '';
@@ -419,6 +391,7 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const label = asText(resolve(node.label, context));
       const action = isRecord(node.action) ? (node.action as UiAction) : null;
       if (!label || !action) return null;
+      if (context.readOnly && action.type === 'prompt') return null;
       return <Button size="compact-sm" radius="xl"
         variant={node.primary === true ? 'filled' : 'default'}
         onClick={() => executeAction(action, context)}>{label}</Button>;
@@ -427,22 +400,47 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
     case 'steps': return <Steps node={node} context={context} />;
     case 'accordion': return <Accordion node={node} context={context} />;
     case 'image': return <ImageNode node={node} context={context} />;
-    case 'visualization': return <VisualizationNode node={node} context={context} />;
+    case 'visualization':
+    case 'chart': return <VisualizationNode node={node} context={context} />;
     case 'learning': return <Learning node={node} />;
-    case 'chart':
-      return typeof node.template === 'string' && isRecord(node.payload)
-        ? <VisualizationNode node={node} context={context} />
-        : <PointsChart node={node} context={context} />;
+    case 'openui':
+      return typeof node.source === 'string'
+        ? <Suspense fallback={<div className={styles.inlineSurfacePending} role="status">
+          {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
+        </div>}><OpenUiBlock source={node.source} /></Suspense>
+        : <Unsupported node={node} />;
+    case 'physics':
+    case 'demonstration': {
+      const title = asText(resolve(node.title, context));
+      const source =
+        node.type === 'physics'
+          ? {
+              kind: 'physics' as const,
+              scene: asText(node.scene),
+              parameters: isRecord(node.parameters)
+                ? node.parameters
+                : {
+                    separation: node.separation,
+                    wavelength: node.wavelength,
+                    aperture: node.aperture,
+                  },
+            }
+          : { kind: 'demonstration' as const, program: node.program };
+      return <Suspense fallback={<div className={styles.inlineSurfacePending} role="status">
+        {t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}
+      </div>}><Simulation source={source} title={title || undefined} /></Suspense>;
+    }
     default: return <Unsupported node={node} />;
   }
 }
 
 export default function Surface({ source, title }: { source: string; title?: string }) {
   const t = useLanguage();
-  const [raw] = useState(source);
-  const nodes = useMemo(() => surfaceNodes(raw), [raw]);
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const nodes = useMemo(() => surfaceNodes(source), [source]);
   const defaults = useMemo(() => initialStateForNodes(nodes), [nodes]);
   const children = useMemo(() => childMap(nodes), [nodes]);
+  const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const [state, setState] = useState<IntelligentUiState>(defaults);
   const [seenDefaults, setSeenDefaults] = useState(defaults);
   if (seenDefaults !== defaults) {
@@ -457,7 +455,8 @@ export default function Surface({ source, title }: { source: string; title?: str
     state,
     setState,
     children,
-    readOnly: false,
+    nodesById,
+    readOnly,
     surfaceRootId: roots.length === 1 && roots[0].type === 'panel' ? roots[0].id : undefined,
   };
   return <section className={styles.surface} data-surface

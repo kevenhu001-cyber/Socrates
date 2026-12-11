@@ -18,6 +18,7 @@ export interface RenderContext {
   state: IntelligentUiState;
   setState: (updater: (previous: IntelligentUiState) => IntelligentUiState) => void;
   children: Map<string, IntelligentUiNode[]>;
+  nodesById: ReadonlyMap<string, IntelligentUiNode>;
   readOnly: boolean;
   surfaceRootId?: string;
 }
@@ -81,13 +82,13 @@ export function setBoundValue(context: RenderContext, key: string, value: unknow
 
 /** A `prompt` action hands the text to the composer the same way dictation
  *  does, so the reader can edit before sending. */
-function dispatchPrompt(prompt: string): void {
+export function dispatchPrompt(prompt: string): void {
   const text = prompt.trim();
   if (!text) return;
   document.dispatchEvent(new CustomEvent('socrates:compose-prompt', { detail: { prompt: text } }));
 }
 
-function openSafeUrl(rawUrl: string): void {
+export function openSafeUrl(rawUrl: string): void {
   try {
     const url = new URL(rawUrl, window.location.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;

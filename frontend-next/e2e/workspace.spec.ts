@@ -23,7 +23,9 @@ function history(start: number, size: number) {
 async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId: string | null = newId) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.addInitScript(() => {
+    try { localStorage.setItem('socrates-cookie-consent', 'essential'); } catch { /* Sandboxed figure frames have no storage access. */ }
+  });
   let nextPage = 0;
   let userText = '';
   let sent = false;
@@ -226,6 +228,57 @@ test('incognito streams ephemeral requests without creating a session or durable
   expect(errors).toEqual([]);
 });
 
+test('streaming fades in new prose blocks without replaying earlier text', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    const fetchPage = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          const write = (delta: string) => controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+          write('First paragraph.');
+          window.addEventListener('fixture-stream-next', () => write(' Still first.\n\nSecond paragraph.'), { once: true });
+          window.addEventListener('fixture-stream-finish', () => {
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Write two paragraphs.');
+  await composer.press('Enter');
+  const reply = page.locator('[data-author="assistant"] [data-status]').filter({ hasText: 'First paragraph.' });
+  const first = reply.locator('p').first();
+  await expect(first).toHaveText('First paragraph.');
+  await expect(reply).toHaveAttribute('data-status', 'running');
+  await expect(first).not.toHaveCSS('animation-name', 'none');
+  await expect.poll(() => first.evaluate((element) => element.getAnimations().length)).toBe(0);
+  await first.evaluate((element) => {
+    element.setAttribute('data-test-first-block', '');
+    element.addEventListener('animationstart', () => element.setAttribute('data-test-replayed', ''));
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-next')));
+  const second = reply.locator('p').nth(1);
+  await expect(first).toHaveText('First paragraph. Still first.');
+  await expect(second).toHaveText('Second paragraph.');
+  await expect(second).not.toHaveCSS('animation-name', 'none');
+  await expect(first).toHaveAttribute('data-test-first-block', '');
+  await expect(first).not.toHaveAttribute('data-test-replayed');
+  await expect.poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity)).toBe('0.75');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-finish')));
+  await expect(second).toHaveCSS('animation-name', 'none');
+  await expect.poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity)).toBe('0');
+  await expect(second).toHaveText('Second paragraph.');
+  expect(errors).toEqual([]);
+});
+
 test('settling a reply keeps its action row and does not pull the reader from history', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 680 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -260,6 +313,7 @@ test('settling a reply keeps its action row and does not pull the reader from hi
     finishResponse();
   }
   await expect(reply).toContainText('The slope is');
+  await expect(reply.getByText('The slope is', { exact: false }).first()).toHaveCSS('animation-name', 'none');
   await expect(actions).not.toHaveAttribute('inert');
   expect((await actions.boundingBox())!.height).toBe(actionHeight);
   await expect(earlier).toBeInViewport({ ratio: 1 });
@@ -400,6 +454,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
+  expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/\/ 0\.88\)|rgba\([^)]*, 0\.88\)/);
   await expect.poll(async () => {
     const bounds = await menu.boundingBox();
     if (!bounds) return false;
@@ -520,6 +576,530 @@ test('the phone plugin directory searches, filters and opens connection details'
   expect(errors).toEqual([]);
 });
 
+test('figure cards share chrome across document and Mermaid figures', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    try { if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('mantine-color-scheme-value', 'light'); } catch { /* Sandboxed figure frames have no storage access. */ }
+  });
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Figures', messages: [
+      { id: 'figures-user', role: 'user', rawText: 'Show two figures.' },
+      { id: 'figures-reply', role: 'assistant', rawText: ['```svg',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><circle cx="80" cy="45" r="30" fill="#3a83f7"/></svg>',
+        '```', '', '```mermaid', 'flowchart LR', '  A[Input] --> B[Output]', '```'].join('\n') },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  const vector = page.getByRole('region', { name: 'Vector graphic' });
+  const diagram = page.getByRole('region', { name: 'Mermaid diagram' });
+  await expect(vector.locator('[data-state="ready"]')).toBeVisible();
+  const frame = vector.locator('iframe');
+  await expect(frame).not.toHaveAttribute('tabIndex', /.*/);
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('figures-desktop.png'), animations: 'disabled' });
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.evaluate(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
+  await page.reload();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
+  for (const name of ['Source', 'Preview', 'Copy source', 'Reload', 'Expand']) {
+    const control = diagram.getByRole('button', { name, exact: true });
+    await expect(control).toBeVisible();
+    const bounds = await control.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+  }
+  const expand = diagram.getByRole('button', { name: 'Expand' });
+  const expandBounds = await expand.boundingBox();
+  expect(expandBounds!.x + expandBounds!.width).toBeLessThanOrEqual(320);
+  await diagram.getByRole('button', { name: 'Source', exact: true }).click();
+  await expect(diagram.getByRole('button', { name: 'Source', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const source = diagram.locator('pre');
+  await expect(source).toContainText('flowchart LR');
+  await expect(source).toHaveCSS('animation-name', 'none');
+  await diagram.getByRole('button', { name: 'Preview', exact: true }).click();
+  const previewSvg = diagram.locator('[data-mermaid] svg');
+  await expect(previewSvg).toBeVisible();
+  await expect(previewSvg.getByText('Input', { exact: true })).toBeVisible();
+  await expect(previewSvg.getByText('Output', { exact: true })).toBeVisible();
+  const fits = await previewSvg.evaluate((svg) => {
+    const frame = svg.getBoundingClientRect();
+    const nodes = Array.from(svg.querySelectorAll('.node'));
+    return nodes.length === 2 && nodes.every((node) => {
+      const { left, right, top, bottom } = node.getBoundingClientRect();
+      return left >= frame.left - 1 && right <= frame.right + 1 && top >= frame.top - 1 && bottom <= frame.bottom + 1;
+    });
+  });
+  expect(fits).toBe(true);
+  await diagram.scrollIntoViewIfNeeded();
+  await diagram.screenshot({ path: testInfo.outputPath('figures-phone.png'), animations: 'disabled' });
+  await expand.click();
+  const dialog = page.getByRole('dialog', { name: 'Mermaid diagram' });
+  await expect(dialog.locator('[data-mermaid] svg')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expand).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    try { localStorage.setItem('mantine-color-scheme-value', 'dark'); } catch { /* Sandboxed figure frames have no storage access. */ }
+  });
+  const surface = {
+    version: 1,
+    nodes: [
+      { id: 'panel', type: 'panel', title: 'Function explorer', state: { k: 1 } },
+      { id: 'frequency', type: 'slider', parent: 'panel', bind: 'k', value: 1, min: 1, max: 4, step: 1, label: 'Frequency' },
+      { id: 'curve', type: 'visualization', parent: 'panel', template: 'function', title: 'Live sine curve',
+        payload: { functions: [{ expression: '{k}*sin(x)', domain: [-2, 2] }], yLabel: 'Amplitude {k}' } },
+      { id: 'details', type: 'accordion', parent: 'panel', items: [
+        { title: 'First', content: 'First section body', defaultOpen: true },
+        { title: 'Second', content: 'Second section body' },
+      ] },
+      { id: 'follow-up', type: 'button', parent: 'panel', label: 'Ask a follow-up',
+        action: { type: 'prompt', prompt: 'Explain this function.' } },
+      { id: 'quiz', type: 'learning', kind: 'quiz', q: 'Which is even?', options: [
+        { letter: 'A', text: 'Three' }, { letter: 'B', text: 'Four' },
+      ], correct: 'B' },
+    ],
+  };
+  const alias = {
+    version: 1,
+    nodes: [{ id: 'alias-note', type: 'text', text: 'The sui alias renders the same live surface.' }],
+  };
+  const rawText = [
+    'Before the interactive widget.',
+    '',
+    '```socrates-ui',
+    JSON.stringify(surface, null, 2),
+    '```',
+    '',
+    'Between the two surfaces.',
+    '',
+    '```sui',
+    JSON.stringify(alias, null, 2),
+    '```',
+    '',
+    'After the interactive widget.',
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Live figure', messages: [
+      { id: 'live-user', role: 'user', rawText: 'Show the live figure.' },
+      { id: 'live-reply', role: 'assistant', rawText },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.getByText('Before the interactive widget.')).toBeVisible();
+  await expect(page.getByText('Between the two surfaces.')).toBeVisible();
+  await expect(page.getByText('After the interactive widget.')).toBeVisible();
+  await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
+  await expect(page.getByText('Function explorer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask a follow-up' })).toBeVisible();
+  const figure = page.getByRole('region', { name: 'Live sine curve' });
+  await expect(figure).toBeVisible();
+  await expect(figure.getByText('Live sine curve')).toBeVisible();
+  const chartSvg = figure.locator('svg');
+  await expect(chartSvg).toBeVisible();
+  await expect(figure.getByText('Amplitude 1')).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Frequency' });
+  const oldSvg = await chartSvg.elementHandle();
+  expect(oldSvg).toBeTruthy();
+  await slider.press('ArrowRight');
+  await expect(slider).toBeFocused();
+  await expect(figure.getByText('Amplitude 2')).toBeVisible();
+  expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
+  await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: testInfo.outputPath('live-figure-dark-phone.png'), animations: 'disabled' });
+  const second = page.locator('summary').filter({ hasText: 'Second' });
+  await expect(second).toBeVisible();
+  await second.focus();
+  await second.press('Enter');
+  await expect(page.getByText('Second section body')).toBeVisible();
+  await expect(second).toBeFocused();
+  await second.press('Enter');
+  await expect(page.getByText('Second section body')).not.toBeVisible();
+  await expect(second).toBeFocused();
+
+  /* The same fences in a public share render read-only: local controls still
+     work, but prompt actions and mistake-book writes must not fire. */
+  let mistakePosts = 0;
+  await page.route('**/api/mistakes', (route) => {
+    mistakePosts += 1;
+    return route.fulfill({ json: { id: 'mistake-fixture' } });
+  });
+  await page.route('**/api/v2/shares/ui-figure-fixture', (route) => route.fulfill({
+    json: { id: richId, title: 'Shared live figure', messages: [
+      { id: 'shared-user', role: 'user', rawText: ['```sui',
+        JSON.stringify({ id: 'user-prose', type: 'text', text: 'This is source only.' }), '```'].join('\n') },
+      { id: 'shared-assistant', role: 'assistant', rawText },
+    ] },
+  }));
+  await page.goto('/a/ui-figure-fixture');
+  const sharedFigure = page.getByRole('region', { name: 'Live sine curve' });
+  await expect(sharedFigure).toBeVisible();
+  await expect(sharedFigure.locator('svg')).toBeVisible();
+  const sharedSlider = page.getByRole('slider', { name: 'Frequency' });
+  await sharedSlider.press('ArrowRight');
+  await expect(sharedFigure.getByText('Amplitude 2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ask a follow-up' })).toHaveCount(0);
+  const sharedUser = page.locator('[data-author="user"]');
+  await expect(sharedUser.locator('pre')).toHaveCount(1);
+  await expect(sharedUser.locator('pre')).toContainText('This is source only.');
+  await expect(sharedUser.locator('[data-surface]')).toHaveCount(0);
+  const quiz = page.locator('[data-learn-kind="quiz"]');
+  await expect(quiz).toBeVisible();
+  await quiz.getByRole('button', { name: /Three/ }).click();
+  await quiz.getByRole('button', { name: 'Check answer' }).click();
+  await expect(quiz.getByText('Not quite')).toBeVisible();
+  await expect(quiz.getByText('Answer: B')).toBeVisible();
+  expect(mistakePosts).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors, wasSent } = await fixture(page);
+  const program = [
+    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart."))])',
+    '$scale = 1',
+    '$mode = "Sine"',
+    'curve = Visualization("function", "OpenUI sine curve", {functions:[{expression:$scale > 1 ? "2*sin(x)" : "sin(x)",domain:[-2,2]}],yLabel:$scale > 1 ? "Scale 2" : "Scale 1"})',
+    'points = Chart("scatter", [{time:1,speed:4},{time:2,speed:8}], "time", ["speed"])',
+    'share = Chart("donut", [{name:"Apples",count:6},{name:"Pears",count:3}], "name", ["count"])',
+    'empty = Chart("bar", [])',
+  ].join('\n');
+  const assistantText = [
+    'Here is the interactive chart set.',
+    '',
+    '```openui', program, '```',
+    '',
+    '```openui', 'root = Col([Text(@Format(12, "number"))])', '```',
+  ].join('\n');
+  const messages = [
+    { id: 'openui-user', role: 'user', rawText: '```openui\nroot = Col([Text("Keep this as code")])\n```' },
+    { id: 'openui-reply', role: 'assistant', rawText: assistantText,
+      toolCalls: [{ id: 'openui-call', name: 'render_intelligent_ui', input: {} }],
+      turnRuntime: { uiSurfaces: [{ id: 'openui-surface', toolCallId: 'openui-call', phase: 'committed',
+        nodes: [{ id: 'openui-node', type: 'openui', source: 'root = Col([Text("Embedded OpenUI node")])' }] }] } },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'OpenUI figures', messages },
+  }));
+  await page.goto(`/chat/${richId}`);
+
+  const block = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
+  await expect(block).toBeVisible();
+  const toolDetails = page.locator('details').filter({ hasText: 'Interactive component' });
+  await expect(toolDetails).toHaveCount(1);
+  await expect(toolDetails.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
+  const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
+  await expect(curve.locator('svg')).toBeVisible();
+  await expect(curve.locator('svg')).toContainText('Scale 1');
+  const charts = block.getByRole('region', { name: 'Chart', exact: true });
+  await expect(charts).toHaveCount(2);
+  await expect(charts.nth(0).locator('svg')).toContainText('time');
+  await expect(charts.nth(1).locator('svg')).toContainText('Apples');
+  await expect(charts.nth(1).locator('svg')).toContainText('Pears');
+  await expect(block.getByText('No chart data')).toBeVisible();
+
+  const slider = page.getByRole('slider', { name: 'OpenUI scale' });
+  await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  const scaleLabel = block.getByText('OpenUI scale', { exact: true });
+  const oldSvg = await curve.locator('svg').elementHandle();
+  expect(oldSvg).toBeTruthy();
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  await expect(scaleLabel.locator('xpath=following-sibling::*[1]')).toHaveText('2');
+  await expect(block.getByText('Multiplier', { exact: true }).locator('xpath=..')).toContainText('2');
+  await expect(curve.locator('svg')).toContainText('Scale 2');
+  expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
+  await block.getByRole('button', { name: 'Reset scale' }).click();
+  await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  await expect(curve.locator('svg')).toContainText('Scale 1');
+  const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
+  await expect(modeMetric).toContainText('Sine');
+  await block.getByText('Cosine', { exact: true }).first().click();
+  await expect(modeMetric).toContainText('Cosine');
+  await block.getByRole('button', { name: 'Ask about the chart' }).click();
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(followUp).toHaveValue('Explain the chart.');
+  expect(wasSent()).toBe(false);
+
+  await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  const badSource = page.locator('details').filter({ hasText: '@Format(12, "number")' });
+  await expect(badSource).toHaveCount(1);
+  await badSource.locator('summary').click();
+  await expect(badSource).toHaveAttribute('open', '');
+  await expect(badSource.locator('pre')).toContainText('@Format(12, "number")');
+
+  const userBlock = page.locator('[data-author="user"]');
+  await expect(userBlock.locator('pre')).toHaveCount(1);
+  await expect(userBlock.locator('pre')).toContainText('Keep this as code');
+  await expect(userBlock.locator('[data-openui]')).toHaveCount(0);
+
+  /* A public share renders the same figures read-only: local controls still
+     move, the prompt button is gone and the user fence stays highlighted
+     source instead of a live block. */
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    try { localStorage.setItem('mantine-color-scheme-value', 'dark'); } catch { /* Sandboxed figure frames have no storage access. */ }
+  });
+  await page.route('**/api/v2/shares/openui-fixture', (route) => route.fulfill({
+    json: { id: richId, title: 'Shared OpenUI figures', messages },
+  }));
+  await page.goto('/a/openui-fixture');
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const sharedBlock = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
+  const sharedCurve = sharedBlock.getByRole('region', { name: 'OpenUI sine curve' });
+  await expect(sharedCurve.locator('svg')).toBeVisible();
+  const sharedSlider = page.getByRole('slider', { name: 'OpenUI scale' });
+  await sharedSlider.press('ArrowRight');
+  await expect(sharedSlider).toHaveAttribute('aria-valuenow', '2');
+  await expect(sharedCurve.locator('svg')).toContainText('Scale 2');
+  await sharedBlock.getByRole('button', { name: 'Reset scale' }).click();
+  await expect(sharedSlider).toHaveAttribute('aria-valuenow', '1');
+  await expect(sharedCurve.locator('svg')).toContainText('Scale 1');
+  await expect(page.getByRole('button', { name: 'Ask about the chart' })).toHaveCount(0);
+  const sharedUser = page.locator('[data-author="user"]');
+  await expect(sharedUser.locator('pre')).toHaveCount(1);
+  await expect(sharedUser.locator('pre')).toContainText('Keep this as code');
+  await expect(sharedUser.locator('[data-openui]')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('openui-share-phone.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('physics and demonstrations reuse simulation cards', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    try { localStorage.setItem('mantine-color-scheme-value', location.pathname.startsWith('/a/') ? 'dark' : 'light'); } catch { /* Frames may have no storage access. */ }
+  });
+  const { errors } = await fixture(page);
+  const parabola = {
+    version: 1,
+    duration: 2,
+    parameters: [{ id: 'gain', label: 'Gain', min: 1, max: 3, step: 1, value: 1 }],
+    views: [
+      { kind: 'field', label: 'Optional field', x: [-1, 1], y: [-1, 1], expression: 'x+y' },
+      { kind: 'controls' },
+      { kind: 'plot', label: 'Gain curve', x: [-2, 2], y: [0, 12], curves: [{ expression: 'gain*x^2' }] },
+      { kind: 'metrics', values: [{ label: 'Measured value', expression: 'gain+2*t' }] },
+    ],
+    presets: [{ label: 'Use gain three', values: { gain: 3 } }],
+  };
+  const physicsNode = { id: 'physics-node', type: 'physics', title: 'Projectile simulation',
+    scene: 'projectile', parameters: { speed: 20, angle: 45, gravity: 10 } };
+  const pendulumNode = { id: 'pendulum-node', type: 'physics', title: 'Pendulum simulation',
+    scene: 'pendulum', parameters: { length: 2, angle: 60 } };
+  const demoNode = { id: 'demo-node', type: 'demonstration', title: 'Adjustable parabola', program: parabola };
+  const messages = [
+    { id: 'sim-user', role: 'user', rawText: 'Simulate projectile motion and a parabola.' },
+    { id: 'sim-reply', role: 'assistant',
+      rawText: ['Two simulations follow.', '', '```sui',
+        JSON.stringify({ id: 'broken-sim', type: 'demonstration', program: null }),
+        JSON.stringify({ id: 'sibling-note', type: 'text', text: 'Sibling note survives the broken simulation.' }),
+        '```'].join('\n'),
+      toolCalls: [{ id: 'sim-call', name: 'render_intelligent_ui', input: {} }],
+      turnRuntime: { uiSurfaces: [{ id: 'sim-surface', toolCallId: 'sim-call', phase: 'committed',
+        nodes: [physicsNode, demoNode, pendulumNode] }] } },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Simulations', messages },
+  }));
+  await page.goto(`/chat/${richId}`);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+
+  const physicsCard = page.getByRole('region', { name: 'Projectile simulation', exact: true });
+  await expect(physicsCard).toBeVisible();
+  const scene = physicsCard.getByRole('img', { name: 'Motion scene', exact: true });
+  await expect(scene).toBeVisible();
+  const ball = scene.locator('circle');
+  await expect(ball).toHaveCount(1);
+  await expect(physicsCard.getByRole('img', { name: 'Ballistic path', exact: true })).toBeVisible();
+  const rangeMetric = physicsCard.getByText('Range', { exact: true }).locator('xpath=..');
+  await expect(rangeMetric).toContainText('40 m');
+  const speed = physicsCard.getByRole('slider', { name: 'Launch speed', exact: true });
+  await expect(speed).toHaveAttribute('aria-valuenow', '20');
+  await speed.press('ArrowRight');
+  await expect(speed).toHaveAttribute('aria-valuenow', '21');
+  await expect(rangeMetric).toContainText('44.1');
+  await physicsCard.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(speed).toHaveAttribute('aria-valuenow', '20');
+  await expect(rangeMetric).toContainText('40 m');
+  const timeSlider = physicsCard.getByRole('slider', { name: 'Time', exact: true });
+  const cyBefore = await ball.getAttribute('cy');
+  expect(cyBefore).not.toBeNull();
+  await timeSlider.press('ArrowRight');
+  await expect(ball).not.toHaveAttribute('cy', cyBefore!);
+
+  const demoCard = page.getByRole('region', { name: 'Adjustable parabola', exact: true });
+  await expect(demoCard).toBeVisible();
+  await expect(demoCard.getByText(/Optional field: Field and spatial views/)).toBeVisible();
+  await expect(demoCard.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
+  const gain = demoCard.getByRole('slider', { name: 'Gain', exact: true });
+  const measured = demoCard.getByText('Measured value', { exact: true })
+    .locator('xpath=following-sibling::*[1]');
+  await expect(gain).toHaveAttribute('aria-valuenow', '1');
+  await expect(measured).toHaveText('1');
+  await gain.press('ArrowRight');
+  await expect(gain).toHaveAttribute('aria-valuenow', '2');
+  await expect(measured).toHaveText('2');
+  const demoTime = demoCard.getByRole('slider', { name: 'Time', exact: true });
+  await demoTime.press('End');
+  await expect(measured).toHaveText('6');
+  await demoCard.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(gain).toHaveAttribute('aria-valuenow', '1');
+  await expect(measured).toHaveText('1');
+  await demoCard.getByRole('button', { name: 'Use gain three', exact: true }).click();
+  await expect(gain).toHaveAttribute('aria-valuenow', '3');
+  await expect(measured).toHaveText('3');
+  await demoCard.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(gain).toHaveAttribute('aria-valuenow', '1');
+  await expect(measured).toHaveText('1');
+  await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(demoTime).not.toHaveAttribute('aria-valuenow', '0');
+  await demoCard.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.waitForTimeout(150);
+  const paused = await demoTime.getAttribute('aria-valuenow');
+  await page.waitForTimeout(350);
+  expect(await demoTime.getAttribute('aria-valuenow')).toBe(paused);
+  expect(Number(paused)).toBeGreaterThan(0);
+  await demoCard.screenshot({ path: testInfo.outputPath('simulation-desktop-light.png'), animations: 'disabled' });
+
+  /* The pendulum sibling exercises the RK4 dynamics path: seeded angle,
+     live phase portrait and a motion scene that keeps integrating. */
+  const pendulumCard = page.getByRole('region', { name: 'Pendulum simulation', exact: true });
+  await expect(pendulumCard).toBeVisible();
+  await expect(pendulumCard.getByRole('img', { name: 'Motion scene', exact: true })).toBeVisible();
+  await expect(pendulumCard.getByRole('img', { name: 'Phase portrait', exact: true })).toBeVisible();
+  const pendulumAngle = pendulumCard.getByText('Angle', { exact: true }).locator('xpath=..');
+  await expect(pendulumAngle).toContainText('60');
+  const pendulumTime = pendulumCard.getByRole('slider', { name: 'Time', exact: true });
+  const angleBefore = await pendulumAngle.textContent();
+  for (let step = 0; step < 3; step++) await pendulumTime.press('ArrowRight');
+  await expect(pendulumTime).toHaveAttribute('aria-valuenow', /0\.3/);
+  await expect(pendulumAngle).not.toHaveText(angleBefore!);
+
+  /* The invalid demonstration fence degrades to its own error card; the
+     JSONL fallback still renders the healthy sibling next to it. */
+  const brokenCard = page.getByRole('region', { name: 'Simulation', exact: true });
+  await expect(brokenCard.getByText('This simulation could not be rendered.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sibling note survives the broken simulation.', { exact: true })).toBeVisible();
+
+  /* Public shares strip the committed runtime, so the same cards arrive
+     through a plain sui fence and stay fully interactive read-only. */
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.route('**/api/v2/shares/sim-fixture', (route) => route.fulfill({
+    json: { id: richId, title: 'Shared simulations', messages: [
+      { id: 'share-user', role: 'user', rawText: 'Shared simulations.' },
+      { id: 'share-reply', role: 'assistant', rawText: ['```sui',
+        JSON.stringify({ version: 1, nodes: [physicsNode, demoNode, pendulumNode] }), '```'].join('\n') },
+    ] },
+  }));
+  await page.goto('/a/sim-fixture');
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const sharedPhysics = page.getByRole('region', { name: 'Projectile simulation', exact: true });
+  await expect(sharedPhysics.getByRole('img', { name: 'Motion scene', exact: true })).toBeVisible();
+  const sharedDemo = page.getByRole('region', { name: 'Adjustable parabola', exact: true });
+  await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
+  await expect(sharedDemo.getByText(/Optional field: Field and spatial views/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Pendulum simulation', exact: true })).toBeVisible();
+  const sharedGain = sharedDemo.getByRole('slider', { name: 'Gain', exact: true });
+  await sharedGain.press('ArrowRight');
+  await expect(sharedGain).toHaveAttribute('aria-valuenow', '2');
+  await expect(sharedDemo.getByText('Measured value', { exact: true })
+    .locator('xpath=following-sibling::*[1]')).toHaveText('2');
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('simulation-share-phone.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('committed cards open on arrival without overriding a manual collapse', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    const fetchPage = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      const encoder = new TextEncoder();
+      const event = (name: string, value: unknown) => encoder.encode(`event: ${name}\ndata: ${JSON.stringify(value)}\n\n`);
+      const runtimeEvent = (seq: number, value: Record<string, unknown>) => event('turn_event', {
+        version: 1, turnId: 'motion-fixture-turn', at: 1, seq, ...value,
+      });
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(event('tool_use', [
+            { id: 'first-surface-call', name: 'render_intelligent_ui', input: {} },
+            { id: 'second-surface-call', name: 'render_intelligent_ui', input: {} },
+          ]));
+          window.addEventListener('fixture-surfaces-commit', () => {
+            controller.enqueue(runtimeEvent(1, { type: 'ui.begin', surfaceId: 'first-surface', toolCallId: 'first-surface-call', textOffset: 0 }));
+            controller.enqueue(runtimeEvent(2, { type: 'ui.commit', surfaceId: 'first-surface', nodes: [
+              { id: 'flash', type: 'learning', kind: 'flashcard', front: 'Question on the front', back: 'Answer on the back' },
+              { id: 'legacy-chart', type: 'chart', kind: 'line', title: 'Temperature over time', points: [
+                { label: 'Morning', value: -2 }, { label: 'Evening', value: 6 },
+              ] },
+            ] }));
+            controller.enqueue(runtimeEvent(3, { type: 'ui.begin', surfaceId: 'second-surface', toolCallId: 'second-surface-call', textOffset: 0 }));
+            controller.enqueue(runtimeEvent(4, { type: 'ui.commit', surfaceId: 'second-surface', nodes: [
+              { id: 'second-note', type: 'text', text: 'Second result' },
+            ] }));
+          }, { once: true });
+          window.addEventListener('fixture-surfaces-finish', () => {
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Show interactive results.');
+  await composer.press('Enter');
+  const summaries = page.locator('[data-author="assistant"] summary').filter({ hasText: 'Interactive component' });
+  await expect(summaries).toHaveCount(2);
+  const firstSummary = summaries.first();
+  const secondSummary = summaries.nth(1);
+  const firstDetails = firstSummary.locator('xpath=..');
+  const secondDetails = secondSummary.locator('xpath=..');
+  await expect(firstDetails).not.toHaveAttribute('open');
+  await secondSummary.click();
+  await expect(secondDetails).toHaveAttribute('open');
+  await secondSummary.click();
+  await expect(secondDetails).not.toHaveAttribute('open');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
+  await expect(firstDetails).toHaveAttribute('open');
+  await expect(firstDetails.getByText('Question on the front')).toBeVisible();
+  await expect(secondDetails).not.toHaveAttribute('open');
+  const chart = page.getByRole('img', { name: 'Temperature over time' });
+  await expect(chart.locator('svg')).toBeVisible();
+  await expect(chart.getByText('Morning', { exact: true })).toBeVisible();
+  await expect(chart.getByText('Evening', { exact: true })).toBeVisible();
+  const flip = firstDetails.getByRole('button', { name: 'Turn the card' });
+  await flip.click();
+  await expect(firstDetails.getByText('Answer on the back')).toBeVisible();
+  await expect(firstDetails.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await secondSummary.click();
+  await expect(secondDetails).toHaveAttribute('open');
+  await expect(secondDetails.getByText('Second result')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
+  expect(errors).toEqual([]);
+});
+
 test('geometry SVGs preserve equal units and scope each arrow to its own figure', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors } = await fixture(page);
@@ -530,7 +1110,8 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
         id: `construction-${index}`, name: 'render_visualization',
         input: {
           template: 'math_construction', title: `Construction ${index}`,
-          payload: { commands: ['A=(0,0)', 'B=(1,1)', 'C=(8,0)', 'Vector(A,B)', 'Segment(A,C)', 'Circle(C,2)'] },
+          payload: { commands: ['A=(0,0)', 'B=(1,1)', 'C=(8,0)', 'v=Vector(A,B)', 'Segment(A,C)', 'Circle(C,2)',
+            'l=Line(A,C)', 'p=PerpendicularLine(B,l)', 'X=Intersect(l,p)', 'Y=Translate(X,v)', 'f(x)=sin(x)'] },
         },
       })) },
     ] },
@@ -558,7 +1139,133 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
     expect(circle.right).toBeLessThan(circle.limit);
   }
   expect(arrowIds.size).toBe(2);
+  await expect(page.getByRole('region', { name: 'Construction 1' }).getByText('Construction 1', { exact: true })).toBeVisible();
+  const firstFigure = page.getByRole('img', { name: 'Construction 1' });
+  const firstRegion = page.getByRole('region', { name: 'Construction 1' });
+  await expect(firstFigure.locator('text').filter({ hasText: /^X$/ })).toBeVisible();
+  await expect(firstFigure.locator('text').filter({ hasText: /^Y$/ })).toBeVisible();
+  await expect(firstFigure.locator('path[class*="geoCurve"]')).toHaveCount(1);
+  await expect(firstRegion).not.toContainText('Not drawn');
+  const pointCenter = async (label: string) => firstFigure.locator('text')
+    .filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=..').locator('circle').first()
+    .evaluate((element: SVGCircleElement) => ({ cx: element.cx.baseVal.value, cy: element.cy.baseVal.value }));
+  const [pointA, pointB, pointX] = [await pointCenter('A'), await pointCenter('B'), await pointCenter('X')];
+  expect(pointX.cy).toBeCloseTo(pointA.cy);
+  expect(pointX.cx).toBeCloseTo(pointB.cx);
   await page.screenshot({ path: testInfo.outputPath('geometry-phone.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('execution files preview from live and saved code tool output', async ({ page }) => {
+  const { errors } = await fixture(page);
+  let rawFetches = 0;
+  await page.route('**/api/v2/chat/stream', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: [
+      `data: ${JSON.stringify({ delta: 'Ran the snippet.' })}`,
+      `event: tool_use\ndata: ${JSON.stringify([{ id: 'exec-fixture', name: 'code_interpreter', input: { code: 'print(1)' } }])}`,
+      `event: tool_result\ndata: ${JSON.stringify({ id: 'exec-fixture', ok: true, status: 'completed',
+        output: 'First output', stderr: 'One warning',
+        artifacts: [
+          { id: 'exec-html', name: 'report.html', mimeType: 'text/html' },
+          { id: 'exec-csv', name: 'values.csv', mimeType: 'text/csv' },
+          { id: 'exec-zip', name: 'archive.zip', mimeType: 'application/zip' },
+          { id: 'exec-doc', name: 'legacy.doc', mimeType: 'application/msword' },
+          '../bad',
+        ] })}`,
+      'data: [DONE]',
+    ].join('\n\n') + '\n\n',
+  }));
+  await page.route('**/api/v2/files/*/raw', (route) => {
+    rawFetches += 1;
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/exec-html/raw')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        headers: { 'content-disposition': 'attachment; filename="report.html"' },
+        body: '<!doctype html><html><head><title>report</title></head><body>'
+          + '<h1>Execution report</h1><p id="marker">Static preview</p>'
+          + '<script>document.getElementById("marker").textContent="unexpected";</script></body></html>',
+      });
+    }
+    if (pathname.endsWith('/exec-csv/raw')) {
+      return route.fulfill({ status: 200, contentType: 'text/csv', body: 'name,count\nApples,6\nPears,3\n' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/zip', body: 'PK' });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Run a snippet.');
+  await composer.press('Enter');
+  const runRow = page.locator('details').filter({ hasText: 'Run code' });
+  await expect(runRow).toHaveCount(1);
+  await expect(runRow.locator('pre').filter({ hasText: 'print(1)' })).toBeVisible();
+  await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText('One warning');
+  const files = runRow.getByRole('region', { name: 'Execution files' });
+  await expect(files).toContainText('report.html');
+  await expect(files).toContainText('values.csv');
+  await expect(files).toContainText('archive.zip');
+  await expect(files).toContainText('legacy.doc');
+  await expect(files).not.toContainText('../bad');
+  await expect(files.getByRole('link', { name: /^Download / })).toHaveCount(4);
+  const previewReport = files.getByRole('button', { name: 'Preview report.html' });
+  const previewCsv = files.getByRole('button', { name: 'Preview values.csv' });
+  await expect(previewReport).toBeVisible();
+  await expect(previewCsv).toBeVisible();
+  await expect(files.getByRole('button', { name: 'Preview archive.zip' })).toHaveCount(0);
+  await expect(files.getByRole('button', { name: 'Preview legacy.doc' })).toHaveCount(0);
+  await expect(files.getByRole('link', { name: 'Download legacy.doc' }))
+    .toHaveAttribute('href', '/api/v2/files/exec-doc/raw');
+  await expect(files.getByRole('link', { name: 'Download report.html' }))
+    .toHaveAttribute('href', '/api/v2/files/exec-html/raw');
+  expect(rawFetches).toBe(0);
+
+  await previewReport.click();
+  const modal = page.getByRole('dialog');
+  await expect(modal).toBeVisible();
+  const frame = modal.locator('iframe[title="report.html"]');
+  await expect(frame).toHaveAttribute('sandbox', '');
+  await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
+  const report = page.frameLocator('iframe[title="report.html"]');
+  await expect(report.getByRole('heading', { name: 'Execution report' })).toBeVisible();
+  await expect(report.getByText('Static preview', { exact: true })).toBeVisible();
+  await expect(report.getByText('unexpected')).toHaveCount(0);
+  expect(rawFetches).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Close preview' }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(previewReport).toBeFocused();
+
+  const storedMessages = [
+    { id: 'exec-user', role: 'user', rawText: 'Run it again.' },
+    { id: 'exec-assistant', role: 'assistant', rawText: 'Saved run done.',
+      toolCalls: [{ id: 'exec-stored', name: 'code_interpreter', input: { code: 'print(2)' },
+        output: 'Stored output', stderr: 'Stored warning', ok: true, status: 'completed',
+        artifacts: [{ id: 'exec-csv', name: 'values.csv', mimeType: 'text/csv' }] }] },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Saved execution', messages: storedMessages },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const savedRow = page.locator('details').filter({ hasText: 'Run code' });
+  await expect(savedRow.locator('pre').filter({ hasText: 'Stored output' })).toContainText('Stored warning');
+  await savedRow.getByRole('region', { name: 'Execution files' })
+    .getByRole('button', { name: 'Preview values.csv' }).click();
+  await expect(page.getByRole('dialog').getByText('Apples,6')).toBeVisible();
+  await page.getByRole('button', { name: 'Close preview' }).click();
+
+  await page.route('**/api/v2/shares/exec-fixture', (route) => route.fulfill({
+    json: { id: richId, title: 'Shared execution', messages: storedMessages },
+  }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/a/exec-fixture');
+  const shareRow = page.locator('details').filter({ hasText: 'Run code' });
+  await shareRow.getByRole('region', { name: 'Execution files' })
+    .getByRole('button', { name: 'Preview values.csv' }).click();
+  await expect(page.getByRole('dialog').getByText('Apples,6')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

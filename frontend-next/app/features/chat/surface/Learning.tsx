@@ -9,9 +9,10 @@ import {
 } from '@socrates/core/learn';
 import { useLanguage, usePreferences } from '../../../lib/language';
 import { apiLegacy } from '../../../lib/api';
-import { SessionIdContext } from '../sessionContext';
+import { SessionIdContext, TranscriptReadOnlyContext } from '../sessionContext';
 import { RichText } from '../Markdown';
 import styles from '../chat.module.css';
+import { ReloadIcon } from '../../../ui/icons';
 
 /**
  * Learning cards (`type: "learning"`).
@@ -44,6 +45,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const t = useLanguage();
   const strings = useStrings();
   const sessionId = useContext(SessionIdContext);
+  const readOnly = useContext(TranscriptReadOnlyContext);
   const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const [recordState, setRecordState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
@@ -83,7 +85,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
     const verdict = gradeQuiz(state.selected, key);
     dispatch({ type: 'submit' });
     dispatch({ type: 'resolve', verdict, feedback: '' });
-    if (verdict === 'incorrect') void saveIncorrectAnswer(state.selected);
+    if (verdict === 'incorrect' && !readOnly) void saveIncorrectAnswer(state.selected);
   };
   const pick = (letter: string) => {
     if (answered) return;
@@ -123,8 +125,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
       </Button>
     </Group>}
     {answered && <div className={styles.surfaceLearnFeedback}>
-      {state.verdict === 'correct' && <Text size="sm" c="teal">{strings.quizCorrect}</Text>}
-      {state.verdict === 'incorrect' && <Text size="sm" c="red">{strings.quizIncorrect}</Text>}
+      {state.verdict === 'correct' && <Text size="sm" c="teal" role="status">{strings.quizCorrect}</Text>}
+      {state.verdict === 'incorrect' && <Text size="sm" c="red" role="status">{strings.quizIncorrect}</Text>}
       {key.length > 0 && <Text size="sm">{strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}</Text>}
       {picked.map((option) => option.explanation
         ? <div key={option.letter} className={styles.surfaceLearnNote}>
@@ -157,15 +159,18 @@ function Quiz({ card }: { card: LearningUiNode }) {
 
 function Flashcard({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
-  const [back, setBack] = useState(false);
-  return <Frame kind="flashcard" label={strings.label.flashcard}>
-    <button type="button" className={styles.surfaceLearnFlash} data-face={back ? 'back' : 'front'}
-      aria-label={back ? strings.flashcardFlipBack : strings.flashcardFlip}
-      onClick={() => setBack((value) => !value)}>
-      <Text size="xs" c="dimmed">{back ? strings.flashcardBack : strings.flashcardFront}</Text>
-      <div className={styles.surfaceLearnBody}><RichText text={(back ? card.back : card.front) ?? ''} /></div>
-      <Text size="xs" c="dimmed">{back ? strings.flashcardFlipBack : strings.flashcardPrompt}</Text>
-    </button>
+  const [turns, setTurns] = useState(0);
+  const back = turns % 2 === 1;
+  const action = back ? strings.flashcardFlipBack : strings.flashcardFlip;
+  return <Frame kind="flashcard" label={strings.label.flashcard} title={card.title}>
+    <div className={styles.surfaceLearnFlash} data-face={back ? 'back' : 'front'}>
+      <div key={turns} className={styles.surfaceLearnFlashFace} data-revealed={turns > 0 || undefined}>
+        <Text size="xs" c="dimmed">{back ? strings.flashcardBack : strings.flashcardFront}</Text>
+        <div className={styles.surfaceLearnBody}><RichText text={(back ? card.back : card.front) ?? ''} /></div>
+      </div>
+      <Button size="compact-sm" variant="light" className={styles.surfaceLearnFlip} onClick={() => setTurns((value) => value + 1)}
+        rightSection={<ReloadIcon size={14} aria-hidden />}>{action}</Button>
+    </div>
   </Frame>;
 }
 

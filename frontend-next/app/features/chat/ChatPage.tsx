@@ -676,7 +676,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
       }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 320}
       classNames={{ dropdown: styles.composerMenu }}
-      styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
+      styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>

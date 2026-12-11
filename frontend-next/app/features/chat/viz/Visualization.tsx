@@ -1,8 +1,10 @@
-import { Box, Text, useComputedColorScheme } from '@mantine/core';
+import { Text, useComputedColorScheme } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
+import { useAppearance, type ThemeStyle } from '../../../lib/display';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
@@ -10,6 +12,7 @@ import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
 import { visualizationRendererKind } from './rendererKind';
 import { installVisualizationMath } from './typesetMath';
+import { FigureCard, FigureStatus } from './FigureCard';
 
 const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
@@ -23,17 +26,14 @@ const WhiteboardNotes = lazy(() => import('./geo').then(({ WhiteboardNotes }) =>
  *
  * The node vocabulary, normalization and option building are shared with the
  * legacy client (`@socrates/core/visualizationNormalize`, `./options`), so a
- * stored surface draws the same figure in both apps. Three engines cover the
- * real templates:
+ * stored surface draws the same figure in both apps.
  *
- *  - ECharts for the cartesian/share families (`function`, `line`, `bar`, …);
- *  - mermaid for the structure families (`flowchart`, `concept_map`, …);
- *  - a sandboxed frame for `svg_illustration` and `interactive_simulation`,
- *    which carry their own document.
- *
- * `geometry` gets a small native SVG pass because it is the one semantic
- * template that appears in stored sessions. Anything else falls back to the
- * surface's explicit "needs a renderer" note rather than vanishing.
+ * Every producer resolves into the same normalized contract before an engine
+ * adapter draws it: ECharts for cartesian/share families, Mermaid for
+ * structure families, Plotly or Three.js where their interaction model is
+ * needed, native SVG for geometry, and a sandboxed frame for document-backed
+ * illustration/simulation. Anything without an engine gets an explicit
+ * "needs a renderer" note rather than vanishing.
  */
 
 type Props = {
@@ -42,6 +42,8 @@ type Props = {
   payload: Record<string, unknown>;
   caption?: string;
   accessibilitySummary?: string;
+  showTitle?: boolean;
+  chartHeight?: number;
 };
 
 function readToken(name: string, fallback: string) {
@@ -50,13 +52,15 @@ function readToken(name: string, fallback: string) {
   return value || fallback;
 }
 
-function chartPalette(dark: boolean): VizColors {
+function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
   return {
     text: readToken('--mantine-color-text', dark ? '#f5f5f5' : '#111111'),
     muted: readToken('--mantine-color-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
     line: dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
     grid: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
-    surface: readToken('--sc-panel', dark ? '#212121' : '#ffffff'),
+    surface: readToken('--sc-panel', themeStyle === 'philosophy'
+      ? (dark ? '#201e1b' : '#fcfbf9')
+      : (dark ? '#212121' : '#ffffff')),
     primary: readToken('--sc-brand-fill', dark ? '#4baffb' : '#2c67c5'),
     secondary: dark ? '#2dd4bf' : '#0d9488',
     comparison: dark ? '#a78bfa' : '#7c3aed',
@@ -76,50 +80,82 @@ function hasChartData(spec: VizSpec) {
   return Array.isArray(payload.series) && payload.series.length > 0;
 }
 
-type ChartHandle = EChartsType;
+function Chart({ spec, height }: { spec: VizSpec; height?: number }) {
+  const t = useLanguage();
+  if (!hasChartData(spec)) {
+    return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
+  }
+  return <ChartStage key={spec.template} spec={spec} height={height} />;
+}
 
-function Chart({ spec }: { spec: VizSpec }) {
+/* The host div stays mounted for the life of a template: the ECharts
+   instance is created once, published through state, and every later spec,
+   scheme or motion change lands as a setOption on the same svg root, so a
+   bound slider updates the curve in place instead of flashing a reload. */
+export function ChartStage({ spec, height }: { spec: VizSpec; height?: number }) {
   const t = useLanguage();
   const host = useRef<HTMLDivElement>(null);
+  const [chart, setChart] = useState<EChartsType | null>(null);
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
-  const [failed, setFailed] = useState(false);
-  const empty = !hasChartData(spec);
+  const { themeStyle } = useAppearance();
+  const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
+  const painted = useRef(false);
 
   useEffect(() => {
     const element = host.current;
-    if (!element || empty) return;
+    if (!element) return;
     let cancelled = false;
-    let chart: ChartHandle | null = null;
-    let observer: ResizeObserver | null = null;
-    let stopMath: (() => void) | null = null;
+    let instance: EChartsType | undefined;
+    let observer: ResizeObserver | undefined;
+    let stopMath: (() => void) | undefined;
     import('echarts').then((echarts) => {
       if (cancelled) return;
-      chart = echarts.init(element, null, { renderer: 'svg' });
-      chart.setOption(optionForChart(spec, chartPalette(dark)), { notMerge: true });
-      stopMath = installVisualizationMath(element);
-      observer = new ResizeObserver(() => chart?.resize());
+      instance = echarts.init(element, null, { renderer: 'svg' });
+      observer = new ResizeObserver(() => instance?.resize());
       observer.observe(element);
-      setFailed(false);
-    }).catch(() => {
-      if (!cancelled) setFailed(true);
-    });
+      stopMath = installVisualizationMath(element);
+      setChart(instance);
+    }).catch(() => { if (!cancelled) setPhase('error'); });
     return () => {
       cancelled = true;
-      stopMath?.();
       observer?.disconnect();
-      chart?.dispose();
-      chart = null;
+      stopMath?.();
+      instance?.dispose();
     };
-  }, [spec, dark, empty]);
+  }, []);
 
-  if (empty) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
-  }
-  if (failed) {
-    return <Text size="sm" c="dimmed">{t({ en: 'The chart renderer could not be loaded.', zh: '图表渲染器未能加载。' })}</Text>;
-  }
-  return <div ref={host} className={styles.surfaceChartStage} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined} />;
+  useEffect(() => {
+    if (!chart || chart.isDisposed()) return;
+    try {
+      /* Live simulation frames re-derive their series on every tick; like the
+         function figure they merge series+legend and skip animation so the
+         svg root, camera and zoom survive each update. */
+      const isSimulation = spec.template === 'demonstrationPlot';
+      const option = optionForChart(spec, chartPalette(dark, themeStyle), !staticMotion && !isSimulation);
+      const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
+      chart.setOption(option, updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
+      painted.current = true;
+      setPhase('ready');
+    } catch {
+      chart.clear();
+      painted.current = false;
+      setPhase('error');
+    }
+  }, [chart, dark, spec, staticMotion, themeStyle]);
+
+  return <div className={styles.chartViewport}>
+    <div ref={host} className={styles.surfaceChartStage} role="img"
+      style={height == null ? undefined : { height }}
+      aria-label={spec.accessibilitySummary || spec.title || undefined}
+      aria-hidden={phase !== 'ready' || undefined} />
+    {phase === 'loading' && <FigureStatus className={styles.chartStageStatus}>
+      {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
+    </FigureStatus>}
+    {phase === 'error' && <FigureStatus pending={false} className={styles.chartStageStatus}>
+      {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+    </FigureStatus>}
+  </div>;
 }
 
 function Diagram({ spec }: { spec: VizSpec }) {
@@ -132,7 +168,7 @@ function Diagram({ spec }: { spec: VizSpec }) {
     return installVisualizationMath(element);
   }, [code]);
   return <div ref={host} className={styles.surfaceDiagram}>
-    <Suspense fallback={<Text size="sm" c="dimmed">{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</Text>}>
+    <Suspense fallback={<FigureStatus>{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</FigureStatus>}>
       <MermaidDiagram code={code} />
     </Suspense>
   </div>;
@@ -362,7 +398,7 @@ function Geometry({ spec }: { spec: VizSpec }) {
 
 /* ── Entry ───────────────────────────────────────────────────────────── */
 
-export default function Visualization({ template, title, payload, caption, accessibilitySummary }: Props) {
+export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Props) {
   const t = useLanguage();
   const spec = useMemo(() => {
     const normalized = normalizeVisualizationSpec({
@@ -375,8 +411,8 @@ export default function Visualization({ template, title, payload, caption, acces
     return <Text size="sm" c="dimmed">{t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}</Text>;
   }
   const kind = visualizationRendererKind(spec.template);
-  const engineFallback = <Text size="sm" c="dimmed">{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</Text>;
-  const body = kind === 'echarts' ? <Chart spec={spec} />
+  const engineFallback = <FigureStatus>{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</FigureStatus>;
+  const body = kind === 'echarts' ? <Chart spec={spec} height={chartHeight} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
@@ -391,9 +427,8 @@ export default function Visualization({ template, title, payload, caption, acces
       {t({ en: `The "${spec.template}" figure needs a renderer this build does not ship yet.`, zh: `「${spec.template}」图形需要当前版本尚未包含的渲染器。` })}
     </Text>;
   }
-  return <Box className={styles.surfaceViz}>
-    {spec.title && spec.title !== title && <Text className={styles.surfaceVizTitle}>{spec.title}</Text>}
+  return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
+    label={spec.title} caption={spec.caption}>
     {body}
-    {spec.caption && <Text size="xs" c="dimmed" className={styles.surfaceVizCaption}>{spec.caption}</Text>}
-  </Box>;
+  </FigureCard>;
 }

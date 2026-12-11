@@ -71,8 +71,11 @@ composer that opens a second row for explicit line breaks and active context. Th
 docks under the transcript after the first message without remounting during generation. Mobile
 starts with two rows, 16px view gutters at 320 and 390px, and 44px targets for attachment, dictation
 and send. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
-not for replaying history or animating each streaming token. Reduce motion through the shared
-motion tokens for CSS, Mantine's theme for overlays, and the media query for the dock.
+not for replaying history or animating each streaming token. Newly streamed prose blocks fade in
+without replaying for appended text; the tail indicator fades away after the reveal. Frosted
+chrome is limited to surfaces overlapping the transcript, with opaque fallbacks. Reduce motion
+through the shared motion tokens for CSS, Mantine's theme for overlays, and the media query for
+the dock.
 
 The [ChatGPT web release notes](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)
 describe making room for reading during generation and keeping controls close to the composer.
@@ -120,13 +123,46 @@ as the self-hosted fallback for platforms or glyphs they do not cover.
 | Sharing | Conversation links, shared chat and exam readers | Artifact sharing and every legacy public alias are not covered. |
 | Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
-| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns | Approval UI and the full set of artifact viewers are not ported. Code execution output is still a plain text sheet. |
+| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; code runs keep their code sheet, console output and stored execution files preview/download through the shared library viewer (generated markup renders static and script-free) | Approval UI and published artifact tokens are not ported. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Restore settings-search shortcuts to preset providers and review permissions with a live test account. |
 
 `frontend-next/` does not import the legacy Mount Registry or Legacy Bridge. The legacy debt report
 measures only the `frontend/` tree; it is not a production-source status report after the
 `SPA_SOURCE` switch. Reproduce that legacy-tree count with
 `node frontend/scripts/check-dual-stack.mjs --report` from the repository root.
+
+### Visualization parity
+
+Markdown `plot`, `html`, `viz`, `svg` and `mermaid` fences use the same preview, source,
+copy and expand controls. Assistant `socrates-ui` and `sui` fences use the committed
+surface renderer once the text part finishes streaming. Completed assistant `openui`
+fences and committed `openui` nodes both use the same bounded OpenUI reader. Supported
+OpenUI programs render declarative charts and controls through the same figure cards
+as native visualizations, keep their source behind a disclosure, and keep share-local
+controls (sliders, resets) working in public shares without a chat action; prompt
+buttons stay chat-only. HTML/SVG/plot previews keep their existing sandbox; Mermaid
+renders through its strict renderer. Stored visualization calls and committed interactive UI
+surfaces use native ECharts, Plotly, Mermaid, Three.js and SVG stages, or a sandboxed
+illustration/simulation. One figure shell owns titles, stages and captions for native and
+document-backed figures; controls are available only when supported. Chart zoom keeps
+ordinary wheel scrolling and adds Shift+wheel zoom on top of the existing touch gestures;
+function figures update their stage in place when a bound control moves. Legacy
+points-based chart nodes are translated to the structured chart contract rather than
+maintaining a second renderer. Learning cards share the legacy grading model. Native math
+construction interprets a GeoGebra command subset — points, segments, lines, rays, circles,
+polygons, midpoints, vectors, function curves and dependent objects (parallel/perpendicular
+lines, intersections, translations) — as SVG rather than the full applet; whiteboard notes
+are read-only, not the old editable tldraw board. The OpenUI subset covers layouts, text,
+metrics, sliders, inputs, choices, checkboxes, buttons and the six chart types; advanced
+OpenUI functions and components remain incomplete. The `physics` and
+`demonstration` nodes render as simulation cards through the shared canonical
+compiler in a dedicated worker — parameter sliders, presets, sampled plots and
+trajectories, planar motion scenes, live metrics and manual or opt-in playback —
+while field, spatial and otherwise unsupported views degrade to explicit
+per-view notices rather than a blank card. Execution files preview and download
+through the library viewer with generated markup kept static and script-free,
+and published artifact tokens plus complete construction/applet parity are not
+equivalent.
 
 ### Next parity work
 

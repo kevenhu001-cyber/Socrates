@@ -111,6 +111,8 @@
   justify-content: safe center;
   gap: clamp(21px, 2.35vw, 32px);
   padding-block: var(--sc-view-gutter) clamp(4rem, 12dvh, 8rem);
+  background: radial-gradient(ellipse min(32rem, 85vw) 17rem at 50% 43%,
+    color-mix(in srgb, var(--sc-accent) 8%, transparent), transparent);
 }
 
 .home, .transcript, .footer {
@@ -267,6 +269,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 6px;
+  --chat-glass-base: var(--sc-composer-bg);
 }
 .composerMenu[data-position^='top'] { --tool-menu-nudge: 4px; }
 .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
@@ -539,8 +542,8 @@
   gap: .3rem .6rem;
   padding: .35rem .5rem;
   border-bottom: 1px solid var(--sc-line);
-  background: color-mix(in srgb, var(--sc-panel) 94%, transparent);
-  backdrop-filter: blur(12px);
+  --chat-glass-base: var(--sc-panel);
+  background-color: var(--chat-glass-base);
 }
 
 .findField {
@@ -669,7 +672,16 @@
 .markdown hr { margin-block: 1.5rem; border: 0; border-top: 1px solid var(--sc-line); }
 .markdown > :first-child { margin-block-start: 0; }
 .markdown > :last-child { margin-block-end: 0; }
-.markdown > :is(p, h1, h2, h3):last-child::after {
+/* Animate a block when it enters, not the characters React appends to it. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .message[data-author='assistant'] .markdown[data-status='running'] > :where(p, h1, h2, h3, h4, h5, h6, blockquote),
+  .message[data-author='assistant'] .markdown[data-status='running'] > :where(ol, ul) > li {
+    animation: stream-block-in var(--sc-motion-standard) var(--sc-ease-out);
+  }
+}
+
+@keyframes stream-block-in { from { opacity: .55; } }
+.message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
   content: '';
   position: absolute;
   width: .4em;
@@ -678,9 +690,9 @@
   border-radius: 50%;
   background: currentColor;
   opacity: 0;
-  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
 }
-.markdown[aria-busy=true] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
+.message[data-author='assistant'] .markdown[data-status='running'] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;
   overflow: auto;
@@ -782,16 +794,21 @@
 }
 
 @supports selector(details::details-content) {
-  .activity::details-content {
-    block-size: 0;
-    overflow: clip;
-    opacity: 0;
-    interpolate-size: allow-keywords;
-    transition: block-size var(--sc-motion-overlay) var(--sc-ease-out),
-      opacity var(--sc-motion-fast) var(--sc-ease-out),
-      content-visibility var(--sc-motion-overlay) allow-discrete;
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :is(.activity, .surfaceAccordionItem, .surfaceLearnDetails)::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      interpolate-size: allow-keywords;
+      transition: block-size var(--sc-motion-overlay) var(--sc-ease-out),
+        opacity var(--sc-motion-fast) var(--sc-ease-out),
+        content-visibility var(--sc-motion-overlay) allow-discrete;
+    }
+    :is(.activity, .surfaceAccordionItem, .surfaceLearnDetails)[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
   }
-  .activity[open]::details-content { block-size: auto; opacity: 1; }
 }
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
@@ -953,7 +970,10 @@
   bottom: 0;
   margin-block-start: auto;
   padding-block: .5rem max(26px, env(safe-area-inset-bottom));
-  background: var(--sc-canvas);
+  --chat-glass-base: var(--sc-canvas);
+  --chat-glass-strength: 92%;
+  --chat-glass-filter: blur(8px);
+  background-color: var(--chat-glass-base);
 }
 
 .footer[data-empty] {
@@ -968,8 +988,27 @@
     position: absolute;
     inset: -.75rem 0 auto;
     height: .75rem;
-    background: linear-gradient(transparent, var(--sc-canvas));
+    background: linear-gradient(transparent, var(--chat-glass-tint, var(--chat-glass-base)));
     pointer-events: none;
+  }
+}
+
+/* Blur only small chrome surfaces that actually overlap the transcript. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background-color: color-mix(in srgb, black, transparent)) {
+  @media (forced-colors: none) {
+    :is(.composerMenu, .findBar, .footer:not([data-empty])) {
+      --chat-glass-tint: color-mix(in srgb, var(--chat-glass-base) var(--chat-glass-strength, 88%), transparent);
+      background-color: var(--chat-glass-tint);
+      -webkit-backdrop-filter: var(--chat-glass-filter, blur(14px) saturate(115%));
+      backdrop-filter: var(--chat-glass-filter, blur(14px) saturate(115%));
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is(.composerMenu, .findBar, .footer:not([data-empty])) {
+    --chat-glass-strength: 100%;
+    --chat-glass-filter: none;
   }
 }
 
@@ -1075,10 +1114,11 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .activityBody, .spin, .thinking, .mermaidPending, .scrollToBottom, .queueBanner,
+  .activityBody, .spin, .thinking, .scrollToBottom, .queueBanner,
   .dictationRecording { animation: none; }
   .bottom, .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
-  .activity::details-content, .sourceLink, .surfaceAccordionItem > button::after { transition: none; }
+  .sourceLink, :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after { transition: none; }
+  .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after { transition: none; }
 }
 
 /* Code fences draw a header strip (language + copy) fused to the pre below:
@@ -1148,15 +1188,6 @@
   .codeAction { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
 }
 
-/* Mermaid output draws directly on the transcript canvas, like a chart:
-   its header drops the code sheet's fill and sits tight to the diagram. */
-.mermaidHeader {
-  margin-block-end: 0;
-  padding-inline: .25rem;
-  background: transparent;
-  border: 0;
-}
-
 .mermaidHost {
   display: flex;
   justify-content: center;
@@ -1166,127 +1197,124 @@
 
 .mermaidHost svg { max-width: 100%; height: auto; }
 
-.mermaidPending {
-  min-block-size: 96px;
-  animation: breathe 1.6s ease-in-out infinite;
-}
-
 .mermaidFallback { white-space: pre-wrap; }
 
-/* Sandboxed visual card: one hairline frame around a document that owns its
-   own canvas, so a broken fence cannot leak into the transcript. The header
-   is a quiet caption row — a small title on the left, a segmented view
-   toggle and ghost icon actions on the right that rest at low opacity and
-   come forward on hover or keyboard focus, the way a chart's toolbar does. */
-.vizCard {
-  margin-block: 1em;
+/* The header is the only chrome; the figure gets an uninterrupted stage. */
+.figureCard {
+  min-width: 0;
+  margin-block: 0;
   border: 1px solid var(--sc-line);
-  border-radius: 20px;
-  overflow: hidden;
+  border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
-
-.vizHead {
+.figureCard[data-figure-kind='document'] { margin-block: 1em; }
+.figureHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px 4px 16px;
+  gap: .375rem .75rem;
+  padding: .5rem .75rem .5rem 1rem;
+  border-block-end: 1px solid var(--sc-line-soft);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
 }
-
-.vizTitle { min-width: 0; }
-
-.vizActions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
+.figureTitle { min-width: 0; overflow-wrap: anywhere; }
+.figureStage { min-width: 0; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.figureCard[data-figure-kind='native'] .figureStage { padding: .875rem 1.125rem; }
+.figureCaption {
+  margin: 0 1.125rem .875rem;
+  padding-block-start: .5rem;
+  border-block-start: 1px solid var(--sc-line-soft);
+  line-height: 1.45;
 }
-
+/* A widget panel already supplies the frame around its grouped figures. */
+.surfacePanelWidget .figureCard[data-figure-kind='native'] { border: 0; border-radius: 0; background: transparent; }
+.surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureHead, .figureStage) { padding: 0; border: 0; background: transparent; }
+.surfacePanelWidget .figureCaption { margin-inline: 0; }
+.vizActions, .vizUtilities, .vizTabs { display: flex; align-items: center; gap: 2px; }
+.vizActions { flex: none; gap: .375rem; }
 .vizTabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
   padding: 2px;
-  border-radius: 999px;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-pill);
   background: var(--sc-soft);
 }
-
-.vizTab,
-.vizIconButton {
+.vizTab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: .375rem;
+  min-block-size: var(--sc-control-small);
+  min-inline-size: var(--sc-control-small);
+  padding-inline: .625rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   background: transparent;
   color: var(--sc-dimmed);
-  font-size: 0.75rem;
+  font: inherit;
+  font-size: .75rem;
   cursor: pointer;
-  transition: background var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
-
-.vizTab { padding: 3px 10px; }
-.vizIconButton { width: 28px; height: 28px; }
-
-.vizTabs,
-.vizIconButton { opacity: .55; }
-
-.vizCard:hover .vizTabs,
-.vizCard:hover .vizIconButton,
-.vizCard:focus-within .vizTabs,
-.vizCard:focus-within .vizIconButton { opacity: 1; }
-
-.vizTab:hover,
-.vizIconButton:hover { background: var(--sc-soft); color: var(--mantine-color-text); }
-
-.vizTabs .vizTab:hover { background: transparent; color: var(--mantine-color-text); }
-
-.vizTab[data-active] { background: var(--sc-active); color: var(--mantine-color-text); }
-
-@media (hover: none) {
-  .vizTabs,
-  .vizIconButton { opacity: .85; }
-  .vizIconButton { width: 36px; height: 36px; }
-}
-
-.vizBody { position: relative; }
-
-.vizFrame {
-  display: block;
-  width: 100%;
-  border: 0;
-  background: transparent;
-}
-
-.vizPending,
-.vizFail {
-  position: absolute;
-  inset: 0;
+.vizTab:hover { color: var(--sc-text); }
+.vizTab[aria-pressed='true'] { background: var(--sc-panel); color: var(--sc-text); box-shadow: var(--sc-pill-shadow); }
+.figureHead .vizIconButton { color: var(--sc-dimmed); }
+.figureHead .vizIconButton:not(:disabled):hover { color: var(--sc-text); }
+.figureHead .vizIconButton:disabled { opacity: .5; }
+.vizBody { position: relative; overflow: hidden; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.vizFrame, .vizExpandedFrame { display: block; width: 100%; border: 0; }
+.vizFrame { opacity: 0; }
+.vizBody[data-state='ready'] .vizFrame { opacity: 1; transition: opacity var(--sc-motion-standard) var(--sc-ease-out); }
+.vizExpandedFrame { height: min(72dvh, 48rem); }
+.vizPending, .vizPendingInline, .vizFail {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: .5rem;
   color: var(--sc-dimmed);
-  font-size: 0.8125rem;
-  animation: breathe 1.6s ease-in-out infinite;
+  font-size: .8125rem;
 }
-
-.vizFail { position: static; flex-wrap: wrap; padding: 1.25rem; animation: none; }
-
-.vizSource {
+.vizPendingInline { min-block-size: 96px; }
+.vizPending, .vizFail { position: absolute; inset: 0; min-block-size: 0; }
+.vizPendingDot { flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+.vizFail { flex-wrap: wrap; align-content: center; text-align: center; padding: 1rem; }
+.vizFail .vizTab { min-block-size: var(--sc-control-touch); border: 1px solid var(--sc-line); }
+.vizSource, .markdown .vizSource {
   margin: 0;
-  padding: .5rem 1rem 1rem;
+  padding: .875rem 1rem;
   max-block-size: 22rem;
   overflow: auto;
-  color: var(--sc-dimmed);
-  font-family: var(--mantine-font-family-monospace, monospace);
-  font-size: .75rem;
+  border: 0;
+  border-radius: 0 0 calc(var(--sc-radius-figure) - 1px) calc(var(--sc-radius-figure) - 1px);
+  font-size: .8125rem;
   line-height: 1.6;
 }
-
 .vizFallback { white-space: pre-wrap; }
+.vizDiagram .mermaidHost { margin: 0; padding: 1rem; }
+@media (max-width: 47.999em) {
+  .figureCard[data-figure-kind='document'] .figureHead { flex-direction: column; align-items: stretch; padding-inline: .625rem; }
+  .figureCard[data-figure-kind='document'] .vizActions { justify-content: space-between; }
+  .figureCard[data-figure-kind='native'] .figureStage { padding-inline: .875rem; }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .vizTab { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
+}
+@media (max-width: 24em) {
+  .vizTabs .vizTab > span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .vizSource, .vizDiagram [data-mermaid] { animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out); }
+  .vizPendingDot { animation: breathe 1.6s ease-in-out 3; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .vizBody[data-state='ready'] .vizFrame, .vizTab, .figureHead .vizIconButton { transition: none; }
+}
+@media (forced-colors: active) {
+  .vizTab[aria-pressed='true'] { outline: 1px solid Highlight; outline-offset: -2px; }
+}
+@keyframes rich-content-in { from { opacity: .45; transform: translateY(2px); } }
 
 /* Queued follow-up: the banner rides on the composer's top edge, mirroring the
    attachment chips row, and cancels without touching the live stream. */
@@ -1352,6 +1380,19 @@
   margin-block: .25rem;
 }
 
+/* A fence-rendered surface sits in the markdown column like any other
+   block; a committed tool card keeps the tighter surface rhythm instead. */
+.markdown .surface { margin-block: 1em; }
+
+/* Let RichText own its paragraphs, but keep widget labels on the card rhythm. */
+.markdown .surface :where(p:not([data-rich-text] p)) { margin-block: 0; }
+
+.inlineSurfacePending {
+  margin-block: 1em;
+  color: var(--sc-dimmed);
+  font-size: .8125rem;
+}
+
 .surfacePanel {
   border: 0;
   padding: 0;
@@ -1363,7 +1404,7 @@
 .surfacePanelWidget {
   padding: 1.125rem 1.25rem 1.25rem;
   border: 1px solid var(--sc-line);
-  border-radius: 20px;
+  border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
 
@@ -1387,6 +1428,7 @@
   justify-content: flex-end;
   gap: 6px;
   flex: none;
+  max-inline-size: 100%;
   padding-block-start: 2px;
 }
 
@@ -1394,6 +1436,7 @@
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .surfaceText { margin: 0; }
@@ -1560,10 +1603,6 @@
 
 .surfaceTable tr:last-child :is(th, td) { border-block-end: 0; }
 
-.surfaceChart { width: 100%; }
-
-.surfaceChartLabels { margin-block-start: 6px; }
-
 .surfaceControl {
   width: 100%;
   /* Room for the min/mid/max labels under the track before the next row. */
@@ -1674,12 +1713,13 @@
 }
 
 /* An accordion is a ruled list, not a box: hairlines between items, and a
-   small chevron that turns instead of a second border. */
+   small chevron that turns instead of a second border. Each item is a
+   native <details>, so an open disclosure survives surface state changes. */
 .surfaceAccordion { border-block-start: 1px solid var(--sc-line); }
 
 .surfaceAccordionItem + .surfaceAccordionItem { border-block-start: 1px solid var(--sc-line); }
 
-.surfaceAccordionItem > button {
+.surfaceAccordionItem > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1694,18 +1734,34 @@
   cursor: pointer;
 }
 
-.surfaceAccordionItem > button:hover { color: var(--mantine-color-text); }
+.surfaceAccordionItem > summary:hover { color: var(--mantine-color-text); }
 
-.surfaceAccordionItem > button::after {
-  content: '›';
+:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary {
+  list-style: none;
+}
+
+:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::-webkit-details-marker { display: none; }
+
+:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+/* One chevron strategy for every details disclosure in a surface: a
+   hairline corner that rotates open instead of a glyph swap. */
+:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after {
+  content: '';
   flex: none;
+  inline-size: .42rem;
+  block-size: .42rem;
+  border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
   color: var(--sc-faint);
-  font-size: 1rem;
-  line-height: 1;
+  transform: rotate(-45deg);
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.surfaceAccordionItem > button[aria-expanded='true']::after { transform: rotate(90deg); }
+:is(.surfaceAccordionItem, .surfaceLearnDetails)[open] > summary::after { transform: rotate(45deg); }
 
 .surfaceAccordionBody {
   padding: 0 0 .75rem;
@@ -1754,13 +1810,11 @@
 
 .surfaceLearnTitle {
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: .9375rem;
   font-weight: 500;
   line-height: 1.4;
 }
-
-.surfaceLearnBody :global(.markdown) > :first-child { margin-block-start: 0; }
-.surfaceLearnBody :global(.markdown) > :last-child { margin-block-end: 0; }
 
 .surfaceLearnOptions { display: grid; gap: 6px; }
 
@@ -1844,37 +1898,42 @@
 
 .surfaceLearnFlash {
   display: grid;
-  gap: .375rem;
-  inline-size: 100%;
-  padding: 1rem;
-  border: 1px solid var(--sc-line);
-  border-radius: 16px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-.surfaceLearnFlash:hover { background: var(--sc-soft); }
-
-.surfaceLearnFlash[data-face='back'] {
-  border-color: var(--sc-line-strong);
+  gap: .75rem;
+  min-width: 0;
+  padding: .875rem;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
 
+.surfaceLearnFlash[data-face='back'] {
+  background: color-mix(in srgb, var(--sc-active) 60%, var(--sc-soft));
+}
+
+.surfaceLearnFlashFace { display: grid; gap: .25rem; min-width: 0; }
+.surfaceLearnFlip { justify-self: start; }
+
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceLearnFlip,
+  .surfaceAccordionItem > summary,
+  .surfaceLearnDetails > summary,
+  .surfaceLearnOption { min-block-size: var(--sc-control-touch); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .surfaceLearnFlashFace[data-revealed], .surfaceLearnFeedback {
+    animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+  }
+}
+
 .surfaceLearnDetails > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
   cursor: pointer;
   font-size: .8125rem;
   color: var(--sc-dimmed);
-  list-style: none;
 }
 
-.surfaceLearnDetails > summary::-webkit-details-marker { display: none; }
-.surfaceLearnDetails > summary::before { content: '▸ '; }
-.surfaceLearnDetails[open] > summary::before { content: '▾ '; }
 .surfaceLearnDetails > div { margin-block-start: .5rem; }
 
 .surfaceLearnSteps {
@@ -1895,35 +1954,15 @@
 }
 
 
-/* Native visualization card: one title, one engine stage, one caption on
-   one shell. Inside a widget panel the panel already is the card, so the
-   chart drops its own shell instead of framing itself twice. */
-.surfaceViz {
-  display: grid;
-  gap: 8px;
+.chartViewport {
+  position: relative;
   min-width: 0;
-  padding: 1rem 1.125rem 1.125rem;
-  border: 1px solid var(--sc-line);
-  border-radius: 20px;
-  background: var(--sc-panel);
 }
 
-.surfacePanelWidget .surfaceViz {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.surfaceVizTitle {
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.surfaceVizCaption {
-  margin-block-start: 2px;
-  line-height: 1.45;
+.chartStageStatus {
+  position: absolute;
+  inset: 0;
+  min-block-size: 0;
 }
 
 .surfaceChartStage {
@@ -1936,7 +1975,7 @@
   min-width: 0;
 }
 
-.surfaceDiagram :global(.mermaidHost) {
+.surfaceDiagram .mermaidHost {
   margin-block: 0;
   background: transparent;
   padding: 0;
@@ -2002,6 +2041,11 @@
   border-radius: 8px;
   overflow: hidden;
   touch-action: none;
+}
+
+@media (max-width: 47.999em) {
+  .surfacePanelWidget { padding-inline: .875rem; }
+  .surfacePanelHead { flex-wrap: wrap; }
 }
 
 .surfaceSemantic {

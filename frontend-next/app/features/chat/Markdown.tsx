@@ -7,7 +7,7 @@ import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
-import { lazy, Suspense, useMemo, type ComponentPropsWithoutRef, type FC } from 'react';
+import { lazy, Suspense, useMemo, type ComponentPropsWithoutRef } from 'react';
 import 'katex/dist/katex.min.css';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
@@ -17,8 +17,9 @@ import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
 
-const MermaidDiagram = lazy(() => import('./Mermaid'));
 const VizCard = lazy(() => import('./VizCard'));
+const Surface = lazy(() => import('./surface/Surface'));
+const OpenUiBlock = lazy(() => import('./surface/openui/OpenUiBlock'));
 
 const remarkPlugins = [remarkGfm, remarkMath];
 const rehypePlugins: ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins'] = [
@@ -27,19 +28,24 @@ const rehypePlugins: ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugi
 
 /** Fences that render as their own card own their chrome: a code header strip
  *  above the card would repeat the same language label twice. */
-const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg']);
+const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg', 'mermaid']);
+
+/* Assistant fences in the legacy socrates-ui/sui dialects render through the
+   same committed Surface renderer as tool outputs; every other message keeps
+   the plain highlighted source. */
+const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui']);
 
 function CodeHeader({ language, code }: { language?: string; code: string }) {
   const t = useLanguage();
+  const assistant = useAuiState((state) => state.message.role === 'assistant');
   const [expanded, modal] = useDisclosure(false);
   const { status, copy } = useCopyFeedback();
-  if (language && CARD_LANGUAGES.has(language)) return null;
+  if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language)))) return null;
   const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
       : t({ en: 'Copy code', zh: '复制代码' });
   const expand = t({ en: 'Expand code', zh: '展开代码' });
-  const headerClass = language === 'mermaid' ? `${styles.codeHeader} ${styles.mermaidHeader}` : styles.codeHeader;
-  return <div className={headerClass} data-language={language || undefined}>
+  return <div className={styles.codeHeader} data-language={language || undefined}>
     <span className={styles.codeLanguage}>{hljs.getLanguage(language ?? '')?.name ?? language}</span>
     <Group gap={2} wrap="nowrap">
       <IconButton compact className={styles.codeAction}
@@ -69,6 +75,19 @@ function CodeSyntax({ components: { Pre }, language, code }: SyntaxHighlighterPr
   return <Pre tabIndex={0}><HighlightedCode language={language} code={code} /></Pre>;
 }
 
+/* Assistant socrates-ui/sui fences become live surfaces once the text part
+   finishes streaming; partial model output never initializes a widget. */
+function SurfaceSyntax(props: SyntaxHighlighterProps) {
+  const t = useLanguage();
+  const assistant = useAuiState((state) => state.message.role === 'assistant');
+  const streaming = useAuiState((state) => state.part.status.type === 'running');
+  if (!assistant) return <CodeSyntax {...props} />;
+  const pending = <div className={styles.inlineSurfacePending} role="status">
+    {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
+  </div>;
+  return streaming ? pending : <Suspense fallback={pending}>{props.language === 'openui' ? <OpenUiBlock source={props.code} /> : <Surface source={props.code} />}</Suspense>;
+}
+
 function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
   return <div className={styles.tableScroll} tabIndex={0}><table>{children}</table></div>;
 }
@@ -78,15 +97,8 @@ const plainMarkdownComponents = { table: MarkdownTable };
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: typeof rehypePlugins = [];
 
-const MermaidSyntax: FC<{ code: string }> = ({ code }) => (
-  <Suspense fallback={<code className={styles.mermaidFallback}>{code}</code>}>
-    <MermaidDiagram code={code} />
-  </Suspense>
-);
-
-/* ```plot / ```html / ```viz / ```svg render in their own sandboxed frame,
-   matching the legacy renderer. The fence text stays selectable as the
-   fallback while the card chunk loads. */
+/* Charts and diagrams own their card chrome. The source stays selectable
+   while the lazy card module loads. */
 function vizSyntax(language: string) {
   return ({ code }: { code: string }) => (
     <Suspense fallback={<pre className={styles.vizFallback}>{code}</pre>}>
@@ -96,11 +108,14 @@ function vizSyntax(language: string) {
 }
 
 const componentsByLanguage = {
-  mermaid: { SyntaxHighlighter: MermaidSyntax },
+  mermaid: { SyntaxHighlighter: vizSyntax('mermaid') },
   plot: { SyntaxHighlighter: vizSyntax('plot') },
   html: { SyntaxHighlighter: vizSyntax('html') },
   viz: { SyntaxHighlighter: vizSyntax('viz') },
   svg: { SyntaxHighlighter: vizSyntax('svg') },
+  'socrates-ui': { SyntaxHighlighter: SurfaceSyntax },
+  sui: { SyntaxHighlighter: SurfaceSyntax },
+  openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
 export default function Markdown({ preprocess }: { preprocess?: (text: string) => string }) {

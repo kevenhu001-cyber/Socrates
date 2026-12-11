@@ -22,8 +22,9 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
+import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
-import { SessionIdContext } from './sessionContext';
+import { SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
 import { useIncognito } from './incognito';
 import styles from './chat.module.css';
 
@@ -33,6 +34,7 @@ const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
+const ExecutionArtifacts = lazy(() => import('./ExecutionArtifacts'));
 
 function MarkdownPart({ text }: { text: string }) {
   const role = useAuiState((state) => state.message.role);
@@ -200,10 +202,14 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
 function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const surface = useContext(SurfaceIndexContext).get(toolCallId);
+  const execution = toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
   const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
-  const [open, setOpen] = useState(Boolean(surface?.nodes.length || visualization));
+  // Late tool output opens by default, but never overrides the reader's choice.
+  const [openOverride, setOpenOverride] = useState<boolean>();
+  const open = openOverride ?? Boolean(surface?.nodes.length || visualization || execution?.artifacts.length);
   const [openedOnce, setOpenedOnce] = useState(open);
+  const showDetails = open || openedOnce;
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
@@ -230,7 +236,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
-  const output = openedOnce && result !== undefined && (!searching || (isError && typeof result === 'string'))
+  const output = !execution && showDetails && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
   /* A web row reports the sites it leaned on, not the verb again: while
@@ -252,11 +258,11 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
   const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
-  const showOutput = Boolean(output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
+  const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
-      setOpen(expanded);
+      if (expanded !== open) setOpenOverride(expanded);
       if (expanded) setOpenedOnce(true);
     }}>
     <summary className={styles.activityToggle}>
@@ -276,7 +282,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {caption && !searching && <span className={styles.toolStatus} role="status">{caption}</span>}
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
-    {openedOnce && <div className={styles.toolBody} inert={!open}>
+    {showDetails && <div className={styles.toolBody} inert={!open}>
       {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
       </Text>}>
@@ -285,7 +291,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
       </Text>}>
-        <Visualization {...visualization} />
+        <Visualization {...visualization} showTitle />
       </Suspense>}
       {knowledgeMapUpdate && <Text size="sm" c="dimmed">
         {isError || stopped
@@ -297,8 +303,15 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
       {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
-      {showOutput && <pre className={styles.toolJson}>{output}</pre>}
-      {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
+      {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
+      {showOutput && <pre className={styles.toolJson}>{execution?.text || output}</pre>}
+      {open && execution?.artifacts.length ? <Suspense fallback={<Text size="sm" c="dimmed">
+        {t({ en: 'Loading files…', zh: '正在加载文件…' })}
+      </Text>}>
+        <ExecutionArtifacts artifacts={execution.artifacts} />
+      </Suspense> : null}
+      {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate
+        && !execution?.message && !execution?.artifacts.length && <Text size="sm" c="dimmed">
         {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
           : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
             : t({ en: 'No further details.', zh: '没有更多详情。' })}
@@ -690,6 +703,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     if (!findOpen) setFindQuery('');
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
+    <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
     <SurfaceIndexContext.Provider value={surfaces}>
@@ -718,6 +732,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     </SurfaceIndexContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>
+    </TranscriptReadOnlyContext.Provider>
   </SessionIdContext.Provider>;
 }
 

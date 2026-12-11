@@ -1,5 +1,6 @@
 import { Box, Text } from '@mantine/core';
 import { useId } from 'react';
+import { sampleFunction } from '@socrates/core/visualizationMath';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import styles from '../chat.module.css';
@@ -22,72 +23,20 @@ function textOf(value: unknown): string {
    The legacy client embeds the GeoGebra applet from a CDN. In this shell
    that fights the CSP/external-host posture, so the common construction
    vocabulary is interpreted directly: point assignments, Segment / Line /
-   Ray / Circle / Polygon / Midpoint / Vector, and f(x)=… curves sampled
-   from a small arithmetic evaluator. Anything outside the subset is
-   listed under the figure instead of silently vanishing. */
+   Ray / Circle / Polygon / Midpoint / Vector, dependent objects built on
+   named lines and vectors (parallel / perpendicular lines, intersections,
+   translations), and f(x)=… curves sampled by the shared expression
+   evaluator. Anything outside the subset is listed under the figure
+   instead of silently vanishing. */
 
 type GeoPoint = { x: number; y: number };
+type GeoLine = [GeoPoint, GeoPoint];
 
-function evalArithmetic(source: string, xValue: number): number | null {
-  const tokens: Array<number | string> = [];
-  const pattern = /\s*(\d+(?:\.\d+)?|\.\d+|[xX+\-*/^()])/g;
-  let match: RegExpExecArray | null;
-  let consumed = 0;
-  while ((match = pattern.exec(source))) {
-    consumed = pattern.lastIndex;
-    const raw = match[1]!;
-    tokens.push(raw === 'x' || raw === 'X' ? xValue : /^[0-9.]/.test(raw) ? Number(raw) : raw);
-  }
-  if (source.slice(consumed).trim()) return null;
-  let position = 0;
-  const peek = () => tokens[position];
-  function parseExpression(): number {
-    let value = parseTerm();
-    while (peek() === '+' || peek() === '-') {
-      const op = tokens[position++];
-      const rhs = parseTerm();
-      value = op === '+' ? value + rhs : value - rhs;
-    }
-    return value;
-  }
-  function parseTerm(): number {
-    let value = parseUnary();
-    while (peek() === '*' || peek() === '/') {
-      const op = tokens[position++];
-      const rhs = parseUnary();
-      value = op === '*' ? value * rhs : value / rhs;
-    }
-    return value;
-  }
-  function parseUnary(): number {
-    if (peek() === '-') { position++; return -parseUnary(); }
-    if (peek() === '+') { position++; return parseUnary(); }
-    return parsePower();
-  }
-  function parsePower(): number {
-    const base = parseAtom();
-    if (peek() === '^') {
-      position++;
-      return Math.pow(base, parseUnary());
-    }
-    return base;
-  }
-  function parseAtom(): number {
-    const token = tokens[position++];
-    if (token === '(') {
-      const value = parseExpression();
-      if (tokens[position++] !== ')') throw new Error('unbalanced');
-      return value;
-    }
-    if (typeof token === 'number') return token;
-    throw new Error('bad token');
-  }
-  try {
-    const value = parseExpression();
-    return position === tokens.length && Number.isFinite(value) ? value : null;
-  } catch {
-    return null;
-  }
+function direction([a, b]: GeoLine): GeoPoint | undefined {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  return length > 0 && Number.isFinite(length) ? { x: dx / length, y: dy / length } : undefined;
 }
 
 interface GeoScene {
@@ -100,23 +49,62 @@ interface GeoScene {
   vectors: Array<[GeoPoint, GeoPoint]>;
   curves: GeoPoint[][];
   unsupported: string[];
+  omitted: number;
 }
 
 function parseGeoCommands(commands: unknown): GeoScene {
+  const rawCommands = arrayOf(commands);
   const scene: GeoScene = {
     points: new Map(), segments: [], lines: [], rays: [],
     circles: [], polygons: [], vectors: [], curves: [], unsupported: [],
+    omitted: Math.max(0, rawCommands.length - 120),
   };
   const pointOf = (name: string) => scene.points.get(name.trim());
   const argsOf = (body: string) => body.split(',').map((part) => part.trim());
+  const namedLines = new Map<string, GeoLine>();
+  const namedVectors = new Map<string, GeoLine>();
 
-  for (const raw of arrayOf(commands)) {
+  for (const raw of rawCommands.slice(0, 120)) {
     if (typeof raw !== 'string') continue;
     const command = raw.trim();
     if (!command) continue;
+    if (command.length > 512) {
+      scene.unsupported.push(`${command.slice(0, 120)}…`);
+      continue;
+    }
+    /* f(x)=… curves: the shared sampler marks poles and steep jumps, so a
+       run only breaks where the function itself does. */
+    const fnAssignment = /^[A-Za-z][\w']*\s*\(\s*x\s*\)\s*=\s*([\s\S]+)$/i.exec(command);
+    if (fnAssignment) {
+      try {
+        const { points } = sampleFunction(fnAssignment[1]!, [-10, 10], 160);
+        let run: GeoPoint[] = [];
+        let drawn = false;
+        const flush = () => {
+          if (run.length > 1) {
+            scene.curves.push(run);
+            drawn = true;
+          }
+          run = [];
+        };
+        for (const [px, py] of points) {
+          if (py == null || Math.abs(py) > 40) { flush(); continue; }
+          run.push({ x: px, y: py });
+        }
+        flush();
+        if (!drawn) scene.unsupported.push(command);
+      } catch {
+        scene.unsupported.push(command);
+      }
+      continue;
+    }
     const assignment = /^([A-Za-z][\w']*)\s*=\s*([\s\S]+)$/.exec(command);
     const lhs = assignment?.[1];
     const rhs = assignment?.[2].trim() ?? command;
+    const saveLine = (line: GeoLine) => {
+      scene.lines.push(line);
+      if (lhs) namedLines.set(lhs, line);
+    };
 
     const coordinate = /^\((-?[\d.]+)\s*,\s*(-?[\d.]+)\)$/.exec(rhs);
     if (lhs && coordinate) {
@@ -133,19 +121,58 @@ function parseGeoCommands(commands: unknown): GeoScene {
     }
     const name = fn[1]!.toLowerCase();
     const body = fn[2]!;
+    const args = argsOf(body);
+    const [first, second] = args;
+    const anchor = pointOf(first ?? '');
+    const base = namedLines.get(second ?? '');
+    if ((name === 'line' && base) || name === 'parallelline' || name === 'perpendicularline') {
+      const d = base && direction(base);
+      if (!anchor || !d || args.length !== 2) { scene.unsupported.push(command); continue; }
+      const offset = name === 'perpendicularline' ? { x: -d.y, y: d.x } : d;
+      saveLine([anchor, { x: anchor.x + offset.x, y: anchor.y + offset.y }]);
+      continue;
+    }
+    if (name === 'intersect') {
+      const a = namedLines.get(first ?? '');
+      const u = a && direction(a);
+      const v = base && direction(base);
+      if (!lhs || !a || !base || !u || !v || args.length !== 2) { scene.unsupported.push(command); continue; }
+      const cross = (p: GeoPoint, q: GeoPoint) => p.x * q.y - p.y * q.x;
+      const den = cross(u, v);
+      if (Math.abs(den) < 1e-10) { scene.unsupported.push(command); continue; }
+      const k = cross({ x: base[0].x - a[0].x, y: base[0].y - a[0].y }, v) / den;
+      const x = a[0].x + k * u.x;
+      const y = a[0].y + k * u.y;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) { scene.unsupported.push(command); continue; }
+      scene.points.set(lhs, { label: lhs, x, y });
+      continue;
+    }
+    if (name === 'translate') {
+      const vector = namedVectors.get(second ?? '');
+      if (!lhs || !anchor || !vector || args.length !== 2) { scene.unsupported.push(command); continue; }
+      const x = anchor.x + (vector[1].x - vector[0].x);
+      const y = anchor.y + (vector[1].y - vector[0].y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) { scene.unsupported.push(command); continue; }
+      scene.points.set(lhs, { label: lhs, x, y });
+      continue;
+    }
     if (name === 'segment' || name === 'line' || name === 'ray' || name === 'vector') {
-      const [a, b] = argsOf(body);
+      const [a, b] = args;
       const pa = a ? pointOf(a) : undefined;
       const pb = b ? pointOf(b) : undefined;
-      if (!pa || !pb) { scene.unsupported.push(command); continue; }
+      if (args.length !== 2 || !pa || !pb) { scene.unsupported.push(command); continue; }
       if (name === 'segment') scene.segments.push([pa, pb]);
-      else if (name === 'line') scene.lines.push([pa, pb]);
+      else if (name === 'line') saveLine([pa, pb]);
       else if (name === 'ray') scene.rays.push([pa, pb]);
-      else scene.vectors.push([pa, pb]);
+      else {
+        scene.vectors.push([pa, pb]);
+        if (lhs) namedVectors.set(lhs, [pa, pb]);
+      }
       continue;
     }
     if (name === 'circle') {
-      const [centerName, second] = argsOf(body);
+      if (args.length !== 2) { scene.unsupported.push(command); continue; }
+      const [centerName, second] = args;
       const center = centerName ? pointOf(centerName) : undefined;
       if (!center || !second) { scene.unsupported.push(command); continue; }
       const onCircle = pointOf(second);
@@ -157,36 +184,24 @@ function parseGeoCommands(commands: unknown): GeoScene {
       continue;
     }
     if (name === 'polygon') {
-      const vertices = argsOf(body).map(pointOf).filter((p): p is GeoPoint & { label: string } => Boolean(p));
-      if (vertices.length >= 3) scene.polygons.push(vertices);
-      else scene.unsupported.push(command);
+      const vertices = args.map(pointOf);
+      if (vertices.length >= 3 && vertices.every((p): p is GeoPoint & { label: string } => Boolean(p))) {
+        scene.polygons.push(vertices);
+      } else {
+        scene.unsupported.push(command);
+      }
       continue;
     }
     if (name === 'midpoint') {
-      const [a, b] = argsOf(body);
+      const [a, b] = args;
       const pa = a ? pointOf(a) : undefined;
       const pb = b ? pointOf(b) : undefined;
-      if (!pa || !pb) { scene.unsupported.push(command); continue; }
+      if (args.length !== 2 || !pa || !pb) { scene.unsupported.push(command); continue; }
       const label = lhs ?? `M${scene.points.size + 1}`;
       scene.points.set(label, { label, x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 });
       continue;
     }
     scene.unsupported.push(command);
-  }
-
-  /* Function assignments f(x)=expr (also a bare f(x) command). */
-  for (const raw of arrayOf(commands)) {
-    if (typeof raw !== 'string') continue;
-    const fn = /^(?:[A-Za-z][\w']*)\s*\(\s*x\s*\)\s*=\s*([\s\S]+)$/i.exec(raw.trim());
-    if (!fn) continue;
-    const expression = fn[1]!;
-    const samples: GeoPoint[] = [];
-    for (let step = 0; step <= 80; step++) {
-      const x = -10 + step * 0.25;
-      const y = evalArithmetic(expression, x);
-      if (y != null && Math.abs(y) <= 40) samples.push({ x, y });
-    }
-    if (samples.length > 1) scene.curves.push(samples);
   }
   return scene;
 }
@@ -297,6 +312,9 @@ export function GeoConstruction({ spec }: { spec: VizSpec }) {
         {scene.unsupported.slice(0, 3).join(' · ')}
       </Text>
     )}
+    {scene.omitted > 0 && <Text size="xs" c="dimmed">
+      {t({ en: `Only the first 120 construction commands are shown (${scene.omitted} omitted).`, zh: `仅显示前 120 条构造指令（已省略 ${scene.omitted} 条）。` })}
+    </Text>}
   </Box>;
 }
 
