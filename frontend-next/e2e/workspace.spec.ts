@@ -234,6 +234,8 @@ test('scheduled task starters begin an AI scheduling conversation', async ({ pag
     finishResponse();
   }
   await expect(page.getByText('The slope is')).toBeVisible();
+  await expect(page).toHaveURL(`/chat/${newId}`);
+  await expect(page.locator('[data-composer-root] textarea')).toHaveValue('Keep this draft');
   expect(errors).toEqual([]);
 });
 

@@ -60,7 +60,7 @@ export default function TasksPage() {
   const [deleteTarget, setDeleteTarget] = useState<ScheduledTask | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
 
-  const openCreate = useCallback((selectedTemplate: TaskTemplate | null = null) => {
+  const openCreate = useCallback((selectedTemplate: TaskTemplate | null = null, replace = false) => {
     const prompt = selectedTemplate
       ? t({
           en: `I want to create a ${selectedTemplate.frequency} scheduled task: ${t(selectedTemplate.prompt)} Ask me for any missing concrete time or details first, then create it once everything is clear.`,
@@ -70,12 +70,12 @@ export default function TasksPage() {
           en: 'I want to create a scheduled task. Please ask me what it should do, when it should first run, and how often it should repeat; once everything is clear, create it for me.',
           zh: '我想创建一个定时任务。请问我需要它做什么、首次什么时候运行、按什么频率重复；确认清楚后再帮我创建。',
         });
-    void navigate('/', { state: { composePrompt: prompt, composeSend: true } });
+    void navigate('/', { replace, state: { composePrompt: prompt, composeSend: true } });
   }, [navigate, t]);
 
   useEffect(() => {
     if (section === 'active') setScope('active');
-    if (section === 'new') openCreate();
+    if (section === 'new') openCreate(null, true);
   }, [section, openCreate]);
 
   const visibleTasks = useMemo(() => {

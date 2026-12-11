@@ -190,7 +190,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
-  const draftKey = session?.id ?? (projectId ? `project:${projectId}` : 'new');
+  const draftKey = session?.id ?? conversation.activeSessionId ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -282,6 +282,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
 
 function ConversationDraft({ storageKey, persistent = true }: { storageKey: string; persistent?: boolean }) {
   const aui = useAui();
+  const activeKey = useRef(storageKey);
   const pending = useRef<{ key: string; text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const flush = useCallback(() => {
     const draft = pending.current;
@@ -303,11 +304,21 @@ function ConversationDraft({ storageKey, persistent = true }: { storageKey: stri
   useEffect(() => {
     if (persistent) {
       try {
-        const saved = localStorage.getItem(storageKey);
         const composer = aui.composer();
-        if (saved && !composer.getState().text) composer.setText(saved);
+        const current = composer.getState().text;
+        if (current) {
+          /* A first send turns the home/project draft into that conversation's
+             draft before the route adoption remounts the composer. Carry the
+             text into the new key so the restored draft survives the remount. */
+          localStorage.setItem(storageKey, current);
+          if (activeKey.current !== storageKey) localStorage.removeItem(activeKey.current);
+        } else {
+          const saved = localStorage.getItem(storageKey);
+          if (saved) composer.setText(saved);
+        }
       } catch { /* Storage is best-effort. */ }
     }
+    activeKey.current = storageKey;
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
