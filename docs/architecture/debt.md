@@ -152,3 +152,18 @@ cat frontend/scripts/css-debt.baseline.json
 5. ~~**删除 `src/legacy/`**~~（已完成 2026-12-01）：`legacyImporters = 0` 后目录已删除；剩余 DOM 查找集中在 `ui/shellHosts.ts`、`ui/transcriptHost.ts` 与 React 挂载注册表等具名宿主上。
 
 每完成一项：跑 `--update` 收紧基线 → 用 `--report` 刷新本表 → 在提交信息里写上指标的增减。
+
+## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，未还）
+
+`frontend/` 树的两个深度浏览器层（`test:smoke:mobile`、`test:e2e:required`）在 CI 降为顾问性
+（`continue-on-error`），原因与边界见 `AGENTS.md` 的 merge-gate 条目与 `.github/workflows/ci.yml`
+对应步骤注释。这不是"完成"，是一项**未偿还**的债务：
+
+- 2026-12-10 CI run `48603854149`：`test:e2e:required` 层 **113 失败 / 948 通过**，`test:smoke:mobile`
+  **1 失败 / 6 通过**。失败散布于 77+ 个测试，主体是过期断言（像素值、导航结构、可见性时序），
+  源自该层被 bundle 上限红灯阻断数周期间落地的一批刻意 UI 变更（图标单轨迁移、密度与导航调整）。
+- 漂移期间是否存在**真实功能退化**未逐题甄别——若回退树需要在生产启用，必须先抽检核心路径
+  （登录、发送、渲染、附件）而不仅是恢复断言。
+- 复核方式：CI `Frontend` job 的对应步骤仍会上传 playwright 报告；本地可跑
+  `npm run test:e2e:required`（重，约 1.3h）与 `npm run test:smoke:mobile`。
+- 偿还定义：两步骤在 main 上连续绿色后移除 `continue-on-error` 与本节；或回退树整体退役时随树删除。

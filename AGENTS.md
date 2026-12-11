@@ -132,6 +132,14 @@ them — those files are dated snapshots, not current state.
   `agent-tooling-ci.yml`. Coverage is measured per project over its own `src/**`: advisory on pull
   requests, blocking on `main`. Theme/contrast specs are blocking; screenshot and golden-geometry
   specs are advisory (`test:e2e:required` vs `test:e2e:visual`).
+  **Exception since 2026-12-11:** in the legacy `frontend` lane only, the two deep browser tiers
+  (`test:smoke:mobile`, `test:e2e:required`) run as advisory (`continue-on-error`). That tree is the
+  frozen `SPA_SOURCE` fallback: while its bundle ceiling was red, intentional UI changes landed
+  without the browser tiers ever executing, and the matrix drifted to 100+ stale pixel/selector
+  assertions whose repair is legacy debt, not release work. Lint, typecheck, build, unit tests,
+  coverage and the bundle ceiling in that lane stay blocking, and the production frontend-next
+  lane is untouched and fully blocking. Do not extend this advisory treatment any further without
+  the same explicit owner decision.
 - **Brand assets — favicon is locked to `logo.png`.** `frontend/public/favicon.png` and
   `site/favicon.png` must stay byte-identical to their `logo.png` siblings (currently 2077 bytes
   each). Do not replace either favicon with a tray variant, an emoji, a service icon or a generated

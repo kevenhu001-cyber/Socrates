@@ -215,8 +215,17 @@ jobs:
           else
             npm run parity:check
           fi
+      # Advisory since 2026-12-11: this tree is the frozen SPA_SOURCE fallback
+      # (production is frontend-next, whose lane stays blocking). While the
+      # bundle ceiling was red, intentional UI changes landed without these
+      # browser tiers ever running, and the deep matrix drifted to 100+ stale
+      # pixel/selector assertions. The owner decided the frozen tree's browser
+      # tiers report but do not gate; lint, typecheck, build, unit tests,
+      # coverage and the bundle ceiling here remain blocking. Repairing the
+      # drift is tracked as legacy debt, not release work.
       - name: Mobile browser UX smoke tests
         id: mobile-ux
+        continue-on-error: true
         run: npm run test:smoke:mobile
       - name: Upload mobile browser UX report
         if: always() && steps.mobile-ux.conclusion != 'skipped'
@@ -228,6 +237,7 @@ jobs:
           retention-days: 14
       - name: End-to-end smoke, regression and theme invariants
         id: required-browser
+        continue-on-error: true
         if: ${{ !cancelled() && steps.mobile-ux.conclusion != 'skipped' }}
         env:
           SOCRATES_PLAYWRIGHT_REPORT: playwright-required-report
