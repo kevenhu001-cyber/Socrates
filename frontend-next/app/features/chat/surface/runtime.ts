@@ -19,6 +19,7 @@ export interface RenderContext {
   setState: (updater: (previous: IntelligentUiState) => IntelligentUiState) => void;
   children: Map<string, IntelligentUiNode[]>;
   nodesById: ReadonlyMap<string, IntelligentUiNode>;
+  tools: ReadonlyArray<unknown>;
   readOnly: boolean;
   surfaceRootId?: string;
 }
@@ -72,7 +73,14 @@ export function mergeDefaults(
 }
 
 export function resolve(value: unknown, context: RenderContext): unknown {
-  return resolveIntelligentUiValue(value, { state: context.state, tools: [] });
+  return resolveIntelligentUiValue(value, { state: context.state, tools: context.tools });
+}
+
+/** `when` is part of the node contract: hidden nodes are absent from the
+ *  rendered tree, but their state bindings remain available to siblings. */
+export function resolveVisible(node: IntelligentUiNode, context: RenderContext): boolean {
+  if (!('when' in node)) return true;
+  return Boolean(resolve(node.when, context));
 }
 
 export function setBoundValue(context: RenderContext, key: string, value: unknown): void {

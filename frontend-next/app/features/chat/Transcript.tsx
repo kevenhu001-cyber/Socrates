@@ -21,10 +21,10 @@ import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
-import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
+import { isSearchTool, messageId, type StoredMessage, type UiSurface } from './messages';
 import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
-import { SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
+import { MessageToolRecordsContext, SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
 import { useIncognito } from './incognito';
 import styles from './chat.module.css';
 
@@ -202,6 +202,8 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
 function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const surface = useContext(SurfaceIndexContext).get(toolCallId);
+  const currentMessageId = useAuiState((state) => state.message.id);
+  const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? [];
   const execution = toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
   const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
@@ -286,7 +288,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
       </Text>}>
-        <Surface source={JSON.stringify({ version: 1, nodes: surface.nodes })} />
+        <Surface source={JSON.stringify({ version: 1, nodes: surface.nodes })} tools={toolRecords} />
       </Suspense>}
       {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
@@ -681,6 +683,15 @@ function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurf
   return index;
 }
 
+function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, unknown[]> {
+  const index = new Map<string, unknown[]>();
+  for (const message of messages ?? []) {
+    if (message.role !== 'assistant' || !Array.isArray(message.toolCalls)) continue;
+    index.set(messageId(message), message.toolCalls);
+  }
+  return index;
+}
+
 export function Transcript({ readOnly, viewport, sessionId, storedMessages, findOpen = false,
   onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant }: {
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
@@ -698,6 +709,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
   const surfaces = useMemo(() => surfaceIndex(storedMessages), [storedMessages]);
+  const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
   useEffect(() => {
     if (!findOpen) setFindQuery('');
@@ -707,6 +719,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
     <SurfaceIndexContext.Provider value={surfaces}>
+    <MessageToolRecordsContext.Provider value={toolRecords}>
     <div className={styles.transcript} ref={rootRef}>
     {findOpen && onFindClose && <FindInConversation
       open={findOpen}
@@ -729,6 +742,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />
     )}
     </div>
+    </MessageToolRecordsContext.Provider>
     </SurfaceIndexContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>

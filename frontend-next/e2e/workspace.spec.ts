@@ -647,6 +647,105 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   expect(errors).toEqual([]);
 });
 
+test('intelligent surfaces render tabs entity gallery visibility and tool references', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    try { if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('mantine-color-scheme-value', 'light'); } catch { /* ignore storage denial */ }
+  });
+  const imageUrl = '/api/v2/intelligent-ui/media/orbit.svg';
+  await page.route('**/api/v2/intelligent-ui/media/**', (route) => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60"><rect width="80" height="60" fill="#dceeff"/><circle cx="40" cy="30" r="16" fill="#3867d6"/></svg>',
+  }));
+  const nodes = [
+    { id: 'root', type: 'panel', state: { showDetails: false, view: 'overview' } },
+    { id: 'views', type: 'tabs', parent: 'root', bind: 'view', label: 'Particle views', tabs: [
+      { id: 'overview', label: 'Overview' }, { id: 'details', label: 'Details' },
+    ] },
+    { id: 'overview-copy', type: 'text', parent: 'views', tab: 'overview', text: 'Overview copy' },
+    { id: 'details-copy', type: 'text', parent: 'views', tab: 'details', text: 'Details copy' },
+    { id: 'details-switch', type: 'toggle', parent: 'root', bind: 'showDetails', label: 'Show extra fact' },
+    { id: 'hidden-fact', type: 'text', parent: 'root', text: 'Hidden copy', when: { state: 'showDetails' } },
+    { id: 'count', type: 'metric', parent: 'root', label: 'Sources', value: { tool: 'search-call', path: 'result.count' } },
+    { id: 'electron', type: 'entity', parent: 'root', title: 'Electron', subtitle: 'Lepton',
+      description: 'A lightweight charged particle.', image: imageUrl, imageAlt: 'Electron orbital sketch', fields: [
+        { label: 'Rest mass', value: { tool: 'search-call', path: 'result.mass' } },
+      ] },
+    { id: 'orbits', type: 'image-gallery', parent: 'root', label: 'Orbital sketches', images: [
+      { src: imageUrl, alt: 'Orbit one', caption: 'First orbit', sourceUrl: 'https://example.test/orbit' },
+      { src: `${imageUrl}?second=1`, alt: 'Orbit two', caption: 'Second orbit' },
+    ] },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Particle surface', messages: [
+      { id: 'surface-user', role: 'user', rawText: 'Show the particle surface.' },
+      { id: 'surface-reply', role: 'assistant', rawText: 'The interactive particle surface follows.',
+        toolCalls: [
+          { id: 'ui-call', name: 'render_intelligent_ui', input: {} },
+          { id: 'search-call', name: 'web_search', input: {}, result: { count: 7, mass: '9.11×10⁻³¹ kg' }, results: [] },
+        ],
+        turnRuntime: { uiSurfaces: [{ id: 'particle-surface', toolCallId: 'ui-call', phase: 'committed', nodes }] } },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const surfaceRow = page.locator('details').filter({ hasText: 'Interactive component' }).first();
+
+  await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeVisible();
+  await expect(surfaceRow.getByText('Details copy', { exact: true })).toHaveCount(0);
+  await surfaceRow.getByRole('tab', { name: 'Overview' }).press('ArrowRight');
+  await expect(surfaceRow.getByRole('tab', { name: 'Details' })).toHaveAttribute('aria-selected', 'true');
+  await expect(surfaceRow.getByText('Details copy', { exact: true })).toBeVisible();
+  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toHaveCount(0);
+
+  await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toHaveCount(0);
+  const detailsSwitch = surfaceRow.getByRole('switch', { name: 'Show extra fact' });
+  await detailsSwitch.focus();
+  await detailsSwitch.press(' ');
+  await expect(detailsSwitch).toBeChecked();
+  await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toBeVisible();
+
+  const sources = surfaceRow.getByText('Sources', { exact: true }).locator('xpath=..');
+  await expect(sources).toContainText('7');
+  const entity = surfaceRow.locator('article').filter({ hasText: 'Electron' });
+  await expect(entity).toContainText('Lepton');
+  await expect(entity).toContainText('Rest mass');
+  await expect(entity).toContainText('9.11×10⁻³¹ kg');
+  await expect(entity.getByRole('img', { name: 'Electron orbital sketch' })).toBeVisible();
+
+  const galleryImage = surfaceRow.getByRole('img', { name: 'Orbit one' });
+  await expect(galleryImage).toBeVisible();
+  await expect(galleryImage).toHaveAttribute('src', imageUrl);
+  await expect(surfaceRow.getByText('First orbit', { exact: true })).toBeVisible();
+  await expect(surfaceRow.getByRole('img', { name: 'Orbit two' })).toBeVisible();
+  await expect(surfaceRow.getByText('Second orbit', { exact: true })).toBeVisible();
+  await surfaceRow.getByRole('button', { name: 'Orbit one' }).click();
+  const dialog = page.getByRole('dialog', { name: 'First orbit' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'Orbit one' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  const surface = surfaceRow.locator('[data-surface]');
+  await surface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  await surface.screenshot({ path: testInfo.outputPath('intelligent-surface-desktop-light.png'), animations: 'disabled' });
+
+  await page.evaluate(() => localStorage.setItem('mantine-color-scheme-value', 'dark'));
+  await page.setViewportSize({ width: 390, height: 1100 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const phoneSurface = page.locator('details').filter({ hasText: 'Interactive component' }).first().locator('[data-surface]');
+  await expect(phoneSurface.getByRole('tab', { name: 'Overview' })).toBeVisible();
+  const tabBounds = await phoneSurface.getByRole('tab', { name: 'Overview' }).boundingBox();
+  expect(tabBounds?.height).toBeGreaterThanOrEqual(40);
+  await expect(phoneSurface.getByText('Electron', { exact: true })).toBeVisible();
+  await expect(phoneSurface.getByRole('img', { name: 'Orbit one' })).toBeVisible();
+  await phoneSurface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  await phoneSurface.screenshot({ path: testInfo.outputPath('intelligent-surface-phone-dark.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
 test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
