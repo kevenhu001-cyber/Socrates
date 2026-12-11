@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type {
   ProjectListResponse,
@@ -12,6 +12,27 @@ export const taskKeys = {
   list: ['tasks', 'list'] as const,
   projects: ['tasks', 'projects'] as const,
 };
+
+async function optimisticTaskUpdate(
+  queryClient: QueryClient,
+  update: (task: ScheduledTask) => ScheduledTask | null,
+) {
+  await queryClient.cancelQueries({ queryKey: taskKeys.list });
+  const previous = queryClient.getQueryData<TaskListResponse>(taskKeys.list);
+  queryClient.setQueryData<TaskListResponse | undefined>(taskKeys.list, (old) => old && {
+    ...old,
+    tasks: old.tasks.flatMap((task) => {
+      const next = update(task);
+      return next ? [next] : [];
+    }),
+  });
+  return { previous };
+}
+
+function rollbackTaskUpdate(queryClient: QueryClient, previous: TaskListResponse | undefined) {
+  if (previous) queryClient.setQueryData(taskKeys.list, previous);
+  else queryClient.removeQueries({ queryKey: taskKeys.list, exact: true });
+}
 
 export function useTasksQuery() {
   return useQuery({
@@ -51,7 +72,11 @@ export function useUpdateTaskMutation() {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
+    onMutate: ({ id, input }) => optimisticTaskUpdate(queryClient, (task) => task.id === id
+      ? { ...task, ...input, updatedAt: new Date().toISOString() }
+      : task),
+    onError: (_error, _input, context) => rollbackTaskUpdate(queryClient, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
   });
 }
 
@@ -77,7 +102,9 @@ export function useDeleteTaskMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       api<void>(`/api/v2/scheduled-tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
+    onMutate: (id) => optimisticTaskUpdate(queryClient, (task) => task.id === id ? null : task),
+    onError: (_error, _id, context) => rollbackTaskUpdate(queryClient, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
   });
 }
 
@@ -89,6 +116,10 @@ export function useSetTaskStatusMutation() {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
+    onMutate: ({ id, status }) => optimisticTaskUpdate(queryClient, (task) => task.id === id
+      ? { ...task, status, updatedAt: new Date().toISOString() }
+      : task),
+    onError: (_error, _input, context) => rollbackTaskUpdate(queryClient, context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
   });
 }

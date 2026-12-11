@@ -15,7 +15,7 @@ import {
 import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvider';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
 import favicon from '../../frontend/public/favicon.png?url';
 import { ApiError } from './lib/api';
@@ -91,7 +91,9 @@ const COOKIE_CONSENT_KEY = 'socrates-cookie-consent';
  *  "accept all" differ only in the recorded preference today. */
 function CookieConsent() {
   const t = useLanguage();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     try {
       setVisible(!localStorage.getItem(COOKIE_CONSENT_KEY));
@@ -99,13 +101,32 @@ function CookieConsent() {
       setVisible(false);
     }
   }, []);
+  useEffect(() => {
+    if (!visible) return undefined;
+    const root = document.documentElement;
+    root.dataset.cookieConsent = 'visible';
+    const measure = () => {
+      const height = rootRef.current?.getBoundingClientRect().height ?? 0;
+      root.style.setProperty('--sc-cookie-consent-clearance', `${Math.ceil(height + 20)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (rootRef.current) observer.observe(rootRef.current);
+    return () => {
+      observer.disconnect();
+      delete root.dataset.cookieConsent;
+      root.style.removeProperty('--sc-cookie-consent-clearance');
+    };
+  }, [visible]);
   if (!visible) return null;
   const choose = (value: 'all' | 'essential') => {
     try { localStorage.setItem(COOKIE_CONSENT_KEY, value); } catch { /* best-effort */ }
-    setVisible(false);
+    setLeaving(true);
+    window.setTimeout(() => setVisible(false), 180);
   };
   return (
-    <div className="cookieConsent" role="region" aria-labelledby="cookie-consent-title">
+    <div ref={rootRef} className="cookieConsent" data-leaving={leaving || undefined}
+      role="region" aria-labelledby="cookie-consent-title">
       <strong id="cookie-consent-title">{t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}</strong>
       <Text size="sm" c="dimmed">
         {t({
@@ -122,10 +143,10 @@ function CookieConsent() {
         {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
-        <SdkButton color="secondary" variant="outline" size="lg" onClick={() => choose('essential')}>
+        <SdkButton color="secondary" variant="outline" size="md" onClick={() => choose('essential')}>
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
         </SdkButton>
-        <SdkButton color="primary" size="lg" onClick={() => choose('all')}>
+        <SdkButton color="primary" size="md" onClick={() => choose('all')}>
           {t({ en: 'Accept all', zh: '全部接受' })}
         </SdkButton>
       </div>

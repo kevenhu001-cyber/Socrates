@@ -23,8 +23,18 @@
   padding-inline: 12px;
 }
 
+.headerLead {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  justify-self: start;
+}
+
 .headerModel {
   --button-hover: var(--sc-group);
+  flex: 0 1 auto;
   min-width: 0;
   max-width: min(100%, 18rem);
   justify-self: start;
@@ -55,6 +65,7 @@
 .headerMode {
   --segmented-control-background: var(--sc-group);
   grid-column: 2;
+  justify-self: center;
   min-width: 9rem;
 }
 
@@ -186,7 +197,8 @@
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
-              border-color var(--sc-motion-fast) var(--sc-ease-out);
+              border-color var(--sc-motion-fast) var(--sc-ease-out),
+              box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .composer[data-stacked] {
@@ -236,7 +248,10 @@
 .input textarea::placeholder { color: var(--sc-placeholder, var(--sc-dimmed)); }
 .input textarea:focus-visible { outline: none; box-shadow: none; }
 :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: transparent; }
-.composer:has(textarea:focus) { border-color: var(--sc-composer-focus); }
+.composer:has(textarea:focus) {
+  border-color: var(--sc-composer-focus);
+  box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
+}
 @media (forced-colors: active) {
   .composer:has(textarea:focus) { outline: 1px solid Highlight; }
 }
@@ -917,6 +932,24 @@
   .waiting::before { animation: breathe 1.6s ease-in-out 3; }
 }
 .thinking { animation: breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .thinking {
+    display: inline-block;
+    background: linear-gradient(90deg,
+      var(--sc-dimmed) 20%,
+      var(--sc-text) 50%,
+      var(--sc-dimmed) 80%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-shimmer 1.35s linear infinite;
+  }
+}
+@keyframes thinking-shimmer {
+  from { background-position-x: 120%; }
+  to { background-position-x: -120%; }
+}
 @keyframes breathe { 50% { opacity: .65; } }
 
 .turnRecovery {
@@ -980,6 +1013,21 @@
   position: relative;
   margin-block-start: 0;
   padding-block: 0;
+}
+
+/* Consent is a floating card, but it must never sit on top of the composer.
+   The measured clearance comes from CookieConsent and disappears with it. */
+:global(html[data-cookie-consent='visible']) .footer:not([data-empty]) {
+  padding-block-end: calc(max(26px, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+}
+
+@media (max-width: 47.999em) {
+  :global(html[data-cookie-consent='visible']) .footer {
+    padding-block-end: calc(max(1rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+  }
+  :global(html[data-cookie-consent='visible']) .footer[data-empty] {
+    padding-block-end: calc(max(1.5rem, env(safe-area-inset-bottom)) + var(--sc-cookie-consent-clearance, 0px));
+  }
 }
 
 @media (forced-colors: none) {

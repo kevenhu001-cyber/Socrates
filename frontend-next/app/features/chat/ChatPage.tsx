@@ -130,13 +130,15 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
     </div>, mobileHeaderSlot);
   }
   return <header className={styles.threadHeader}>
-    {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
-      aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-      aria-pressed={incognito}
-      onClick={() => useIncognito.getState().setIncognito(!incognito)}>
-      <IncognitoIcon size={20} />
-    </ActionIcon>}
-    <ModelSelector chatHeader />
+    <div className={styles.headerLead}>
+      {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
+        aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+        aria-pressed={incognito}
+        onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+        <IncognitoIcon size={20} />
+      </ActionIcon>}
+      <ModelSelector chatHeader />
+    </div>
     {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
     {session && <>
       <Title order={1} className={styles.threadTitle}>{title}</Title>
