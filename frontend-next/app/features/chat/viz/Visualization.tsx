@@ -1,6 +1,6 @@
-import { Text, useComputedColorScheme } from '@mantine/core';
+import { Button, Group, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
@@ -10,16 +10,18 @@ import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
 import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
-import { visualizationRendererKind } from './rendererKind';
+import { chartPrefersCanvas, visualizationRendererKind } from './rendererKind';
 import { installVisualizationMath } from './typesetMath';
 import { FigureCard, FigureStatus } from './FigureCard';
+import { figureData } from './figureData';
+import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
 
 const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
 const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
 const SemanticFigure = lazy(() => import('./engines').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
 const GeoConstruction = lazy(() => import('./geo').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
-const WhiteboardNotes = lazy(() => import('./geo').then(({ WhiteboardNotes }) => ({ default: WhiteboardNotes })));
+const Whiteboard = lazy(() => import('./Whiteboard'));
 
 /**
  * Native renderer for `visualization` surface nodes.
@@ -80,19 +82,21 @@ function hasChartData(spec: VizSpec) {
   return Array.isArray(payload.series) && payload.series.length > 0;
 }
 
-function Chart({ spec, height }: { spec: VizSpec; height?: number }) {
+function Chart({ spec, height, onFailure }: { spec: VizSpec; height?: number; onFailure?: () => void }) {
   const t = useLanguage();
   if (!hasChartData(spec)) {
     return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
   }
-  return <ChartStage key={spec.template} spec={spec} height={height} />;
+  return <ChartStage key={spec.template} spec={spec} height={height} onFailure={onFailure} keyboard />;
 }
 
 /* The host div stays mounted for the life of a template: the ECharts
    instance is created once, published through state, and every later spec,
    scheme or motion change lands as a setOption on the same svg root, so a
    bound slider updates the curve in place instead of flashing a reload. */
-export function ChartStage({ spec, height }: { spec: VizSpec; height?: number }) {
+export function ChartStage({ spec, height, onFailure, keyboard = false }: {
+  spec: VizSpec; height?: number; onFailure?: () => void; keyboard?: boolean;
+}) {
   const t = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<EChartsType | null>(null);
@@ -101,6 +105,10 @@ export function ChartStage({ spec, height }: { spec: VizSpec; height?: number })
   const { themeStyle } = useAppearance();
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const painted = useRef(false);
+  const [renderer] = useState<'canvas' | 'svg'>(() => chartPrefersCanvas(spec.template, spec.payload) ? 'canvas' : 'svg');
+  const series = useRef<Array<{ name?: string; data?: unknown[] }>>([]);
+  const selected = useRef<{ series: number; point: number } | null>(null);
+  const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
     const element = host.current;
@@ -109,12 +117,12 @@ export function ChartStage({ spec, height }: { spec: VizSpec; height?: number })
     let instance: EChartsType | undefined;
     let observer: ResizeObserver | undefined;
     let stopMath: (() => void) | undefined;
-    import('echarts').then((echarts) => {
+    import('./chartEngine').then((echarts) => {
       if (cancelled) return;
-      instance = echarts.init(element, null, { renderer: 'svg' });
+      instance = echarts.init(element, null, { renderer });
       observer = new ResizeObserver(() => instance?.resize());
       observer.observe(element);
-      stopMath = installVisualizationMath(element);
+      if (renderer === 'svg') stopMath = installVisualizationMath(element);
       setChart(instance);
     }).catch(() => { if (!cancelled) setPhase('error'); });
     return () => {
@@ -123,7 +131,7 @@ export function ChartStage({ spec, height }: { spec: VizSpec; height?: number })
       stopMath?.();
       instance?.dispose();
     };
-  }, []);
+  }, [renderer]);
 
   useEffect(() => {
     if (!chart || chart.isDisposed()) return;
@@ -133,6 +141,7 @@ export function ChartStage({ spec, height }: { spec: VizSpec; height?: number })
          svg root, camera and zoom survive each update. */
       const isSimulation = spec.template === 'demonstrationPlot';
       const option = optionForChart(spec, chartPalette(dark, themeStyle), !staticMotion && !isSimulation);
+      series.current = Array.isArray(option.series) ? option.series : [];
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
       chart.setOption(option, updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
       painted.current = true;
@@ -144,11 +153,55 @@ export function ChartStage({ spec, height }: { spec: VizSpec; height?: number })
     }
   }, [chart, dark, spec, staticMotion, themeStyle]);
 
+  useEffect(() => {
+    if (phase === 'error') onFailure?.();
+  }, [onFailure, phase]);
+
+  const explore = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!chart || chart.isDisposed() || !series.current.some((entry) => entry.data?.length)) return;
+    const prior = selected.current;
+    const key = event.key;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(key)) return;
+    if (key === 'Escape' && !prior) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (prior) chart.dispatchAction({ type: 'downplay', seriesIndex: prior.series, dataIndex: prior.point });
+    if (key === 'Escape') {
+      selected.current = null;
+      setAnnouncement('');
+      chart.dispatchAction({ type: 'hideTip' });
+      return;
+    }
+    const index = Math.max(0, Math.min(series.current.length - 1,
+      (prior?.series ?? 0) + (prior && key === 'ArrowDown' ? 1 : prior && key === 'ArrowUp' ? -1 : 0)));
+    const entry = series.current[index];
+    const length = entry.data?.length ?? 0;
+    if (!length) return;
+    const point = key === 'Home' ? 0 : key === 'End' ? length - 1 : Math.max(0, Math.min(length - 1,
+      (prior?.point ?? 0) + (prior && key === 'ArrowRight' ? 1 : prior && key === 'ArrowLeft' ? -1 : 0)));
+    selected.current = { series: index, point };
+    chart.dispatchAction({ type: 'highlight', seriesIndex: index, dataIndex: point });
+    chart.dispatchAction({ type: 'showTip', seriesIndex: index, dataIndex: point });
+    const raw = entry.data?.[point];
+    const item = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as { name?: unknown; value?: unknown } : undefined;
+    const category = item?.name ?? spec.payload.categories?.[point] ?? spec.payload.indicators?.[point]?.name;
+    const value = item?.value ?? raw;
+    const read = (result: unknown) => typeof result === 'string' ? result
+      : typeof result === 'number' && Number.isFinite(result) ? String(Number(result.toPrecision(6))) : '–';
+    setAnnouncement([entry.name, category ?? `${point + 1} / ${length}`,
+      Array.isArray(value) ? value.map(read).join(', ') : read(value)].filter(Boolean).join(' · '));
+  };
+
   return <div className={styles.chartViewport}>
     <div ref={host} className={styles.surfaceChartStage} role="img"
       style={height == null ? undefined : { height }}
       aria-label={spec.accessibilitySummary || spec.title || undefined}
+      tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
+      aria-description={keyboard ? t({ en: 'Use the arrow keys to read data points. Escape clears selection.',
+        zh: '用方向键读取数据点，按 Escape 取消选择。' }) : undefined}
+      onKeyDown={keyboard ? explore : undefined}
       aria-hidden={phase !== 'ready' || undefined} />
+    {keyboard && <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>}
     {phase === 'loading' && <FigureStatus className={styles.chartStageStatus}>
       {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
     </FigureStatus>}
@@ -398,37 +451,125 @@ function Geometry({ spec }: { spec: VizSpec }) {
 
 /* ── Entry ───────────────────────────────────────────────────────────── */
 
+function downloadFigure(blob: Blob, title: string, extension: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = (title.replace(/[\\/:*?"<>|]/g, '-').trim().slice(0, 96) || 'figure') + '.' + extension;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+function csvCell(value: string) {
+  // Spreadsheet importers otherwise interpret model-supplied labels as formulas.
+  const numeric = /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value);
+  const safe = !numeric && /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
 export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Props) {
   const t = useLanguage();
+  const stage = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [showData, setShowData] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [exportFailed, setExportFailed] = useState(false);
+  const handleFailure = useCallback(() => setShowData(true), []);
   const spec = useMemo(() => {
     const normalized = normalizeVisualizationSpec({
       version: 1, template, title, payload, caption, accessibilitySummary,
     });
     return asVisualizationSpec(normalized.spec);
   }, [template, title, payload, caption, accessibilitySummary]);
+  const data = useMemo(() => showData && spec ? figureData(spec, {
+    category: t({ en: 'Category', zh: '类别' }),
+    value: t({ en: 'Value', zh: '数值' }),
+    series: t({ en: 'Series', zh: '数据系列' }),
+  }) : null, [showData, spec, t]);
 
   if (!spec) {
     return <Text size="sm" c="dimmed">{t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}</Text>;
   }
   const kind = visualizationRendererKind(spec.template);
   const engineFallback = <FigureStatus>{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</FigureStatus>;
-  const body = kind === 'echarts' ? <Chart spec={spec} height={chartHeight} />
+  const canShowData = hasChartData(spec) || Boolean(spec.payload.items?.length);
+  const canExport = kind === 'echarts' || kind === 'mermaid' || kind === 'three' || kind === 'geogebra' || spec.template === 'geometry';
+  const useActions = kind !== 'extension' && kind !== 'tldraw';
+  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? 440 : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
           : kind === 'three' ? <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>
             : kind === 'geogebra' ? <Suspense fallback={engineFallback}><GeoConstruction spec={spec} /></Suspense>
-              : kind === 'tldraw' ? <Suspense fallback={engineFallback}><WhiteboardNotes spec={spec} /></Suspense>
+              : kind === 'tldraw' ? <Suspense fallback={engineFallback}><Whiteboard spec={spec} /></Suspense>
                 : spec.template === 'geometry' ? <Geometry spec={spec} />
                   : kind === 'semantic' ? <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>
                     : null;
-  if (!body) {
-    return <Text size="sm" c="dimmed">
-      {t({ en: `The "${spec.template}" figure needs a renderer this build does not ship yet.`, zh: `「${spec.template}」图形需要当前版本尚未包含的渲染器。` })}
-    </Text>;
-  }
+  const name = spec.title || t({ en: 'Figure', zh: '图形' });
+  const exportImage = () => {
+    const content = stage.current;
+    if (!content) return;
+    setExportFailed(false);
+    const svg = content.querySelector('svg');
+    if (svg) {
+      const copy = svg.cloneNode(true) as SVGSVGElement;
+      copy.setAttribute('color', getComputedStyle(svg).color);
+      if (kind !== 'echarts' && kind !== 'mermaid') {
+        const rendered = svg.querySelectorAll('path, line, circle, polygon, polyline, text, rect');
+        copy.querySelectorAll('path, line, circle, polygon, polyline, text, rect').forEach((element, index) => {
+          const style = getComputedStyle(rendered[index]);
+          for (const key of ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'fill-opacity', 'font-size', 'font-weight']) {
+            const value = style.getPropertyValue(key);
+            if (value && !value.includes('url(')) element.setAttribute(key, value);
+          }
+        });
+      }
+      downloadFigure(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }), name, 'svg');
+      return;
+    }
+    const canvas = content.querySelector('canvas');
+    if (!canvas) { setExportFailed(true); return; }
+    try {
+      canvas.dispatchEvent(new Event('socrates-capture-figure'));
+      canvas.toBlob((blob) => {
+        if (blob) downloadFigure(blob, name, 'png');
+        else setExportFailed(true);
+      });
+    } catch { setExportFailed(true); }
+  };
+  const reset = () => { setRevision((value) => value + 1); setExportFailed(false); };
   return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
-    label={spec.title} caption={spec.caption}>
-    {body}
+    label={spec.title} caption={spec.caption}
+    actions={useActions && <Group gap={4} className={styles.figureUtilities}>
+      {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
+        leftSection={<DataIcon size={13} />} onClick={() => setShowData((value) => !value)}>
+        {t({ en: 'Data', zh: '数据' })}
+      </Button>}
+      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
+        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={14} /></Button>
+      {canExport && <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Download figure', zh: '下载图形' })}
+        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={14} /></Button>}
+      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
+        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={14} /></Button>
+    </Group>}>
+    <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
+    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>{body(true)}</Modal>}
+    {exportFailed && <Text role="status" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>}
+    {showData && data && <div className={styles.figureData}>
+      <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}
+        aria-label={t({ en: 'Figure data', zh: '图形数据' })}>
+        <Table.Thead><Table.Tr>{data.headings.map((label, index) => <Table.Th key={index} scope="col">{label}</Table.Th>)}</Table.Tr></Table.Thead>
+        <Table.Tbody>{data.rows.slice(0, 100).map((row, index) => <Table.Tr key={index}>
+          {row.map((cell, column) => <Table.Td key={column}>{cell || '–'}</Table.Td>)}
+        </Table.Tr>)}</Table.Tbody>
+      </Table></div>
+      <Group justify="space-between" gap={6}>
+        {data.rows.length > 100 && <Text size="xs" c="dimmed">{t({ en: 'Showing the first 100 rows.', zh: '显示前 100 行。' })}</Text>}
+        <Button size="compact-xs" variant="subtle" onClick={() => {
+          const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+          downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
+        }}>{t({ en: 'Download CSV', zh: '下载 CSV' })}</Button>
+      </Group>
+    </div>}
   </FigureCard>;
 }

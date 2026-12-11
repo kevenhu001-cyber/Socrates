@@ -1,22 +1,31 @@
 import {
   Button, Checkbox, Divider, Group, NativeSelect, NumberInput, Radio, SegmentedControl,
-  SimpleGrid, Stack, Text, TextInput,
+  SimpleGrid, Text, TextInput,
 } from '@mantine/core';
 import { useContext, useId, useState } from 'react';
 import { z } from 'zod/v4';
 import {
-  ACTION_STEPS, createLibrary, defineComponent, reactive, useStateField, useTriggerAction,
+  ACTION_STEPS, FormNameContext, createLibrary, defineComponent, reactive, useStateField, useTriggerAction,
   type ComponentRenderProps, type ComponentRenderer,
 } from '@openuidev/react-lang';
 import type { LibraryJSONSchema } from '@openuidev/lang-core';
+import { functions } from '../../../../../../frontend/src/react/intelligent-ui/openui/functions';
+import { svgComponents } from '../../../../../../frontend/src/react/intelligent-ui/openui/svg';
+import { bg, fg, radius, size, space } from '../../../../../../frontend/src/react/intelligent-ui/openui/style';
 import { OPENUI_SCHEMA } from '../../../../../../server/src/services/openUiPrompt.generated';
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { FigureStatus } from '../../viz/FigureCard';
 import Visualization from '../../viz/Visualization';
+import { labelMathHtml } from '../../viz/typesetMath';
 import SurfaceSlider from '../SurfaceSlider';
 import { isRecord } from '../runtime';
 import styles from '../../chat.module.css';
+import {
+  CalculatorView, ComparisonView, DatePickerView, FlashcardView, ImageView, LinkView,
+  MeterView, PhysicsView, StepPlayerView, SwitcherView, TableView, TextAreaView, TimerView,
+} from './advanced';
+import { MapView, SearchImageView } from './media';
 
 const shape = z.object({}).catchall(z.unknown());
 const component = (name: string, View: ComponentRenderer<Record<string, unknown>>) =>
@@ -27,6 +36,19 @@ const row = (value: unknown) => isRecord(value) ? value : {};
 const list = (value: unknown) => Array.isArray(value) ? value as unknown[] : [];
 const str = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+function MathLabel({ value }: { value: unknown }) {
+  const label = str(value);
+  const html = label.length <= 2_000 ? labelMathHtml(label) : null;
+  return html ? <span dangerouslySetInnerHTML={{ __html: html }} /> : label;
+}
+
+function FormView({ props, renderNode, statementId }: ComponentRenderProps) {
+  const id = useId();
+  return <FormNameContext.Provider value={statementId ?? id}>
+    <form onSubmit={(event) => event.preventDefault()} className={styles.openUiForm}>{renderNode(props.children)}</form>
+  </FormNameContext.Provider>;
+}
 
 function SliderView({ props, statementId }: ComponentRenderProps) {
   const t = useLanguage();
@@ -203,16 +225,40 @@ function ChartView({ props }: ComponentRenderProps) {
       series, valueFormat: props.format, currency: props.currency }} />;
 }
 
-const layout = (name: string) => component(name, ({ props, renderNode }) => <Stack gap={10}>{renderNode(props.children)}</Stack>);
-const components = [
-  ...['Col', 'Box', 'Card', 'Form'].map(layout),
-  component('Row', ({ props, renderNode }) => <Group gap={8}>{renderNode(props.children)}</Group>),
-  component('Grid', ({ props, renderNode }) => <SimpleGrid cols={{ base: 1, sm: Math.min(4, Math.max(1, Math.round(number(props.columns, 2)))) }} spacing="sm">{renderNode(props.children)}</SimpleGrid>),
-  component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary>{str(props.label)}</summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
+const alignments = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' };
+function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
+  return component(name, ({ props, renderNode }) => {
+    const horizontal = name === 'Row' || (name === 'Box' && props.direction === 'row');
+    const align = alignments[str(props.align) as keyof typeof alignments];
+    const justify = alignments[str(props.justify) as keyof typeof alignments];
+    const box = name === 'Box';
+    return <div className={styles.openUiLayout} style={{
+      flexDirection: horizontal ? 'row' : 'column', gap: space(props.gap) ?? (horizontal ? 8 : 10),
+      alignItems: align, justifyContent: justify, flexWrap: horizontal && props.wrap !== false ? 'wrap' : undefined,
+      maxWidth: '100%',
+      width: box ? size(props.width) : undefined, height: box ? size(props.height) : undefined,
+      flex: box && typeof props.flex === 'number' ? `${Math.max(0, props.flex)} 1 0%` : undefined,
+      padding: space(props.padding),
+      background: box ? bg(props.background) : props.variant === 'soft' ? 'var(--sc-panel)' : undefined,
+      border: props.border === true ? '1px solid var(--sc-line)' : undefined,
+      borderRadius: box ? radius(props.radius) : undefined,
+      overflow: box && props.radius != null ? 'clip' : undefined,
+    }}>{renderNode(props.children)}</div>;
+  });
+}
+
+const components: Parameters<typeof createLibrary>[0]['components'] = [
+  layout('Col'), layout('Box'), layout('Card'), layout('Row'), component('Form', FormView),
+  component('Grid', ({ props, renderNode }) => <SimpleGrid
+    cols={{ base: 1, sm: Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))) }}
+    spacing={space(props.gap) ?? 'sm'}>{renderNode(props.children)}</SimpleGrid>),
+  component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary><MathLabel value={props.label} /></summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
   component('Divider', () => <Divider />),
-  component('Spacer', () => null),
-  ...['Text', 'Caption', 'Label', 'Badge', 'Title'].map((name) => component(name, ({ props }) => <Text size={name === 'Title' ? 'md' : 'sm'} fw={name === 'Title' ? 600 : undefined}>{str(props.text)}</Text>)),
-  component('Metric', ({ props }) => <div className={styles.surfaceMetric}><Text className={styles.surfaceMetricLabel}>{str(props.label)}</Text><Text className={styles.surfaceMetricValue}>{str(props.value)}</Text>{str(props.detail) && <Text size="xs" c="dimmed">{str(props.detail)}</Text>}</div>),
+  component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
+  ...['Text', 'Caption', 'Label', 'Badge', 'Title'].map((name) => component(name, ({ props }) => <Text
+    size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'} fw={name === 'Title' ? 600 : undefined}
+    style={{ color: fg(props.color) }}><MathLabel value={props.text} /></Text>)),
+  component('Metric', ({ props }) => <div className={styles.surfaceMetric}><Text className={styles.surfaceMetricLabel}><MathLabel value={props.label} /></Text><Text className={styles.surfaceMetricValue}><MathLabel value={props.value} /></Text>{str(props.detail) && <Text size="xs" c="dimmed"><MathLabel value={props.detail} /></Text>}</div>),
   component('Visualization', ({ props }) => <Visualization template={str(props.template)} title={str(props.title)} payload={row(props.payload)}
     accessibilitySummary={str(props.accessibilitySummary) || undefined} caption={str(props.caption) || undefined} showTitle />),
   component('Chart', ChartView), component('Button', ButtonView),
@@ -221,16 +267,16 @@ const components = [
   binding('Select', 'value', (props) => <ChoiceView {...props} kind="select" />),
   binding('RadioGroup', 'value', (props) => <ChoiceView {...props} kind="radio" />),
   binding('SegmentedControl', 'value', (props) => <ChoiceView {...props} kind="segmented" />),
+  binding('TextArea', 'value', TextAreaView), binding('DatePicker', 'value', DatePickerView),
+  binding('Timer', 'seconds', TimerView), binding('StepPlayer', 'index', StepPlayerView),
+  component('Calculator', CalculatorView), component('Table', TableView), component('ViewSwitcher', SwitcherView),
+  component('Flashcard', FlashcardView), component('Meter', MeterView), component('ComparisonBars', ComparisonView),
+  component('Link', LinkView), component('Image', ImageView), component('SearchImage', SearchImageView),
+  component('Carousel', ({ props, renderNode }) => <div className={styles.openUiCarousel} tabIndex={0}>{renderNode(props.children)}</div>),
+  component('Rayleigh', (props) => <PhysicsView {...props} scene="rayleigh" />),
+  component('Simulation', (props) => <PhysicsView {...props} scene="projectile" />),
+  binding('Map', 'selected', MapView), component('MapMarker', () => null),
+  ...svgComponents,
 ];
-function Missing({ name }: { name: string }) {
-  const t = useLanguage();
-  return <Text role="note" size="sm" c="dimmed">{t({ en: `${name} is not supported in this reader.`, zh: `此阅读器尚不支持 ${name}。` })}</Text>;
-}
-for (const name of Object.keys(OPENUI_SCHEMA.properties)) {
-  if (!components.some((entry) => entry.name === name)) components.push(component(name, () => <Missing name={name} />));
-}
-// The generated schema also describes legacy functions that this reader doesn't implement.
-// Let the parser report those as unsupported rather than evaluating them as null.
-const readerSchema = { ...OPENUI_SCHEMA };
-export const openUiSchema: LibraryJSONSchema = { ...(readerSchema as unknown as LibraryJSONSchema), functions: undefined };
-export const openUiLibrary = { ...createLibrary({ root: 'Col', components }), toJSONSchema: () => openUiSchema };
+export const openUiSchema = OPENUI_SCHEMA as unknown as LibraryJSONSchema;
+export const openUiLibrary = { ...createLibrary({ root: 'Col', components, functions }), toJSONSchema: () => openUiSchema };

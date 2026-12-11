@@ -1,4 +1,4 @@
-import type { DemonstrationField, DemonstrationRuntime } from '@socrates/core/demonstration';
+import type { DemonstrationField, DemonstrationRuntime } from '../../demonstration.js';
 import type { Point3 } from '../geometry/types';
 
 export function sliceRuntime(

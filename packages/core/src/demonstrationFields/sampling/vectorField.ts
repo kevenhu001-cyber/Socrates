@@ -1,5 +1,5 @@
-import { isDemonstrationBudgetError } from '@socrates/core/demonstrationLight';
-import type { DemonstrationField, DemonstrationRuntime } from '@socrates/core/demonstration';
+import { isDemonstrationBudgetError } from '../../demonstrationLight.js';
+import type { DemonstrationField, DemonstrationRuntime } from '../../demonstration.js';
 import { FIELD_WIDTH, fieldHeight, type Domain } from '../fieldCommon';
 
 export function* sampleVectors(

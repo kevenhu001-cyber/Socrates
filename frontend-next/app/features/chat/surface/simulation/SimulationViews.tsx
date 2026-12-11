@@ -1,15 +1,17 @@
 import { Text } from '@mantine/core';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import type { DemonstrationObject } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
 import { ChartStage } from '../../viz/Visualization';
 import type { VizSpec } from '../../viz/spec';
 import styles from '../../chat.module.css';
 import type { SampledView, SceneShape } from './protocol';
+import { FigureStatus } from '../../viz/FigureCard';
+
+const SimulationField = lazy(() => import('./SimulationField'));
 
 /* One sampled view → one card section. The worker already evaluated every
-   expression; these components only lay out numbers, paths and notes. Field
-   and unsupported views arrive as explicit notes rather than blank cards. */
+   expression; these components lay out numbers, paths, fields and notes. */
 
 const SCENE_COLORS: Record<string, string> = {
   ink: 'var(--mantine-color-text)',
@@ -29,12 +31,7 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
   const t = useLanguage();
   const label = view.label ? `${view.label}: ` : '';
   const text =
-    view.reason === 'field'
-      ? t({
-          en: 'Field and spatial views need a renderer this build does not ship yet.',
-          zh: '场与空间视图需要当前版本尚未包含的渲染器。',
-        })
-      : view.reason === 'empty'
+    view.reason === 'empty'
         ? t({ en: 'No data to show at this time.', zh: '当前没有可显示的数据。' })
         : t({ en: 'This view could not be drawn.', zh: '此视图无法绘制。' });
   return (
@@ -189,6 +186,7 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
 }
 
 export function SimulationView({ view }: { view: SampledView }) {
+  const t = useLanguage();
   switch (view.kind) {
     case 'note':
       return <NoteView view={view} />;
@@ -196,6 +194,10 @@ export function SimulationView({ view }: { view: SampledView }) {
       return <PlotView view={view} />;
     case 'scene':
       return <SceneFigure view={view} />;
+    case 'field':
+      return <Suspense fallback={<FigureStatus>{t({ en: 'Drawing field…', zh: '正在绘制场视图…' })}</FigureStatus>}>
+        <SimulationField view={view} />
+      </Suspense>;
     case 'metrics':
       return <MetricsView view={view} />;
     default:

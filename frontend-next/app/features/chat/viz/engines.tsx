@@ -180,6 +180,8 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         }
       };
       const invalidate = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(draw); };
+      const capture = () => renderer.render(scene, camera);
+      renderer.domElement.addEventListener('socrates-capture-figure', capture);
       controls.addEventListener('change', invalidate);
       const resize = new ResizeObserver(() => {
         const nextWidth = element.clientWidth;
@@ -195,6 +197,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       cleanup = () => {
         resize.disconnect();
         controls.dispose();
+        renderer.domElement.removeEventListener('socrates-capture-figure', capture);
         cancelAnimationFrame(frame);
         scene.traverse((child) => {
           if (child instanceof THREE.Mesh) {

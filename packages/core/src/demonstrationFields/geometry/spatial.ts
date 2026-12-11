@@ -1,5 +1,5 @@
-import { demonstrationDomain } from '@socrates/core/demonstrationLight';
-import type { DemonstrationField, DemonstrationRuntime } from '@socrates/core/demonstration';
+import { demonstrationDomain } from '../../demonstrationLight.js';
+import type { DemonstrationField, DemonstrationRuntime } from '../../demonstration.js';
 import { sampleSurface, sampleSpace } from './surface';
 import { sampleIsosurface } from './isosurface';
 

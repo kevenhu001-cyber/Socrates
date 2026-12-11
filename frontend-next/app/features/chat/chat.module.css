@@ -2434,19 +2434,6 @@
   font-size: 19px;
 }
 
-.whiteboardGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-
-.whiteboardNote {
-  padding: 10px 12px;
-  border-radius: 6px;
-  color: var(--mantine-color-black);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
-}
-
 .slashMenu {
   position: absolute;
   z-index: 2;
@@ -2520,4 +2507,236 @@
 
 .linkCardHead {
   justify-content: space-between;
+}
+
+.simulationField {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.simulationFieldCanvas,
+.simulationSpatial {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.simulationFieldCanvas {
+  border-radius: var(--mantine-radius-sm);
+}
+
+.simulationSpatial {
+  cursor: grab;
+  max-height: 19rem;
+  touch-action: pan-y;
+}
+
+.simulationSpatial:active {
+  cursor: grabbing;
+}
+
+.figureUtilities {
+  margin-inline-start: auto;
+}
+
+.figureData {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+.geoPointHandle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.geoPointHandle:active {
+  cursor: grabbing;
+}
+
+.whiteboardToolbar {
+  margin-block-end: 8px;
+}
+
+.whiteboardViewport {
+  overflow: auto;
+  max-height: 35rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.whiteboardCanvas {
+  position: relative;
+  min-width: 420px;
+  background-color: var(--sc-panel);
+  background-image: radial-gradient(var(--sc-line-strong) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.whiteboardCanvas[data-drawing] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.whiteboardInk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--mantine-color-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.whiteboardSticky {
+  position: absolute;
+  width: 26%;
+  min-width: 0;
+  padding: 6px 9px;
+  color: var(--mantine-color-dark-9);
+  border-radius: var(--mantine-radius-sm);
+  box-shadow: var(--mantine-shadow-xs);
+}
+
+.whiteboardSticky textarea {
+  color: inherit;
+  padding: 0;
+  resize: none;
+}
+
+.whiteboardHandle {
+  color: inherit;
+  font-size: var(--mantine-font-size-xs);
+  cursor: grab;
+  touch-action: none;
+}
+
+.whiteboardHandle:active {
+  cursor: grabbing;
+}
+
+.openUiLayout,
+.openUiForm {
+  display: flex;
+  min-width: 0;
+}
+
+.openUiForm {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.openUiCalculator {
+  max-width: 21rem;
+}
+
+.openUiCalculatorDisplay {
+  display: block;
+  text-align: end;
+  font-size: var(--mantine-font-size-xl);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.openUiImage {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.openUiImage img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  max-height: 28rem;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.openUiFlashcard {
+  padding: 12px;
+  border-radius: var(--mantine-radius-sm);
+  border: 1px solid var(--sc-line);
+  text-align: start;
+}
+
+.openUiCarousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.openUiCarousel > * {
+  flex: 0 0 auto;
+  max-width: 85%;
+  scroll-snap-align: start;
+}
+
+.openUiMap {
+  --ui-bg-page: var(--sc-panel);
+  --ui-bg-control: var(--sc-canvas);
+  --ui-border-strong: var(--sc-line-strong);
+  --ui-text-secondary: var(--sc-dimmed);
+  --ui-success: var(--mantine-color-teal-6);
+  --ui-info: var(--mantine-color-blue-6);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.openUiMapPin {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--sc-line-strong);
+  border-radius: 50%;
+  color: var(--mantine-color-text);
+  background: var(--sc-panel);
+  cursor: pointer;
+}
+
+.openUiMapPin[aria-pressed='true'] {
+  color: var(--mantine-color-white);
+  background: var(--sc-brand-fill);
+}
+
+.surface[data-openui] {
+  --iui-ink: var(--mantine-color-text);
+  --iui-muted: var(--sc-dimmed);
+  --iui-faint: var(--mantine-color-dimmed);
+  --iui-canvas: var(--sc-canvas);
+  --iui-surface: var(--sc-panel);
+  --iui-surface-strong: var(--sc-float);
+  --iui-border: var(--sc-line);
+  --iui-radius-sm: var(--mantine-radius-sm);
+  --iui-radius-md: var(--mantine-radius-md);
+  --iui-radius-lg: var(--mantine-radius-lg);
+  --iui-radius-xl: var(--mantine-radius-xl);
+  --iui-info: var(--mantine-color-blue-6);
+  --iui-success: var(--mantine-color-teal-6);
+  --iui-warning: var(--mantine-color-orange-6);
+  --iui-danger: var(--mantine-color-red-6);
+  --iui-purple: var(--mantine-color-violet-6);
+  --iui-pink: var(--mantine-color-pink-6);
+  --iui-info-soft: var(--mantine-color-blue-light);
+  --iui-success-soft: var(--mantine-color-teal-light);
+  --iui-warning-soft: var(--mantine-color-orange-light);
+  --iui-danger-soft: var(--mantine-color-red-light);
+  --iui-purple-soft: var(--mantine-color-violet-light);
+  --iui-pink-soft: var(--mantine-color-pink-light);
+  --iui-chart-1: var(--iui-info);
+  --iui-chart-2: var(--iui-success);
+  --iui-chart-3: var(--iui-purple);
+  --iui-chart-4: var(--iui-warning);
+  --iui-chart-5: var(--iui-danger);
+  --iui-chart-6: var(--iui-pink);
+}
+
+.surface[data-openui] :global(.iui-svg) {
+  display: block;
+  max-width: 100%;
 }

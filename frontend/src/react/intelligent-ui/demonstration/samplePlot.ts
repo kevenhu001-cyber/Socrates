@@ -5,7 +5,7 @@ import type {
   DemonstrationValue,
   DemonstrationRuntime,
 } from '@socrates/core/demonstration';
-import { errorMessage } from './fieldCommon';
+import { errorMessage } from '@socrates/core/demonstrationFields/fieldCommon';
 import {
   plotProjection,
   pathFor,

@@ -2,10 +2,10 @@ import type {
   DemonstrationField,
   DemonstrationRuntime,
   DemonstrationValue,
-} from '@socrates/core/demonstration';
+} from '../demonstration.js';
 
 export const FIELD_WIDTH = 320;
-export function fieldHeight(view: DemonstrationField) {
+export function fieldHeight(view: Pick<DemonstrationField, 'height'>) {
   return Math.round(view.height ?? 160);
 }
 

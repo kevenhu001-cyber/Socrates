@@ -1,4 +1,4 @@
-import type { DemonstrationField, DemonstrationRuntime } from '@socrates/core/demonstration';
+import type { DemonstrationField, DemonstrationRuntime } from '../demonstration.js';
 import { isSpatialField } from './fieldCommon';
 import { samplePlanarField } from './sampling/planar';
 import { sampleSpatialField } from './geometry/spatial';

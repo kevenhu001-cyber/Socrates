@@ -1,5 +1,5 @@
-import { demonstrationDomain, isDemonstrationBudgetError } from '@socrates/core/demonstrationLight';
-import type { DemonstrationField, DemonstrationRuntime } from '@socrates/core/demonstration';
+import { demonstrationDomain, isDemonstrationBudgetError } from '../../demonstrationLight.js';
+import type { DemonstrationField, DemonstrationRuntime } from '../../demonstration.js';
 import { FIELD_WIDTH, fieldHeight, type Domain } from '../fieldCommon';
 import { sampleGrid } from './scalarField';
 import { sampleVectors, sampleStreamlines } from './vectorField';

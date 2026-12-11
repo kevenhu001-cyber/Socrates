@@ -21,7 +21,8 @@ import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { stripCitationMarkers } from './citations';
-import { isSearchTool, messageId, type StoredMessage, type UiSurface } from './messages';
+import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
+import { savedVisualization, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
 import { MessageToolRecordsContext, SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
@@ -109,7 +110,7 @@ function inputOf(args: unknown): Record<string, JsonValue> | undefined {
 /** The direct `render_visualization` tool carries its spec as its arguments,
  *  so a stored call still draws the figure it produced. Later sessions route
  *  the same spec through `render_intelligent_ui` and `turn_runtime`. */
-function visualizationOf(input: Record<string, JsonValue> | undefined) {
+function visualizationOf(input: Record<string, unknown> | undefined) {
   if (!input) return null;
   const template = typeof input.template === 'string' ? input.template.trim() : '';
   const payload = input.payload;
@@ -201,15 +202,18 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
 
 function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
-  const surface = useContext(SurfaceIndexContext).get(toolCallId);
+  const nodes = useContext(SurfaceIndexContext).get(toolCallId);
   const currentMessageId = useAuiState((state) => state.message.id);
   const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? [];
   const execution = toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
-  const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
+  const visualization = !nodes?.length && !isError && (toolName === 'render_visualization' || toolName === 'render_intelligent_ui')
+    ? visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)))
+      ?? (toolName === 'render_visualization' ? visualizationOf(input) : null)
+    : null;
   // Late tool output opens by default, but never overrides the reader's choice.
   const [openOverride, setOpenOverride] = useState<boolean>();
-  const open = openOverride ?? Boolean(surface?.nodes.length || visualization || execution?.artifacts.length);
+  const open = openOverride ?? Boolean(nodes?.length || visualization || execution?.artifacts.length);
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = open || openedOnce;
   const phase = useAuiState((state) => state.message.status?.type);
@@ -259,8 +263,8 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
-  const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
+  const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
+  const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !nodes && !visualization && !knowledgeMapUpdate;
   return <details className={styles.activity} open={open}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
@@ -285,10 +289,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
     {showDetails && <div className={styles.toolBody} inert={!open}>
-      {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
+      {nodes && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
       </Text>}>
-        <Surface source={JSON.stringify({ version: 1, nodes: surface.nodes })} tools={toolRecords} />
+        <Surface source={JSON.stringify({ version: 1, nodes })} tools={toolRecords} />
       </Suspense>}
       {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
         {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
@@ -312,7 +316,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       </Text>}>
         <ExecutionArtifacts artifacts={execution.artifacts} />
       </Suspense> : null}
-      {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate
+      {!showArgs && !showOutput && !sources.length && !nodes && !visualization && !knowledgeMapUpdate
         && !execution?.message && !execution?.artifacts.length && <Text size="sm" c="dimmed">
         {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
           : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
@@ -660,7 +664,7 @@ const sharedMessages = { Message: ReadOnlyMessage };
 /** The surfaces a message's turn committed, keyed by the tool call that
  *  produced them. `turn_runtime` is the durable record, so a reopened
  *  conversation renders the same panels the live turn showed. */
-const SurfaceIndexContext = createContext<Map<string, UiSurface>>(new Map());
+const SurfaceIndexContext = createContext<Map<string, unknown[]>>(new Map());
 
 /** In-session reply variants (legacy-authored sessions): the visible
  *  reply's position inside its sibling group plus the switch callback. */
@@ -668,20 +672,6 @@ const VariantContext = createContext<{
   info: Map<string, VariantInfo>;
   onSwitch: (parentKey: string, direction: 1 | -1) => void;
 }>({ info: new Map(), onSwitch: () => {} });
-
-function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurface> {
-  const index = new Map<string, UiSurface>();
-  for (const message of messages ?? []) {
-    const surfaces = message.turnRuntime?.uiSurfaces;
-    if (!Array.isArray(surfaces)) continue;
-    for (const surface of surfaces) {
-      if (!surface || surface.phase !== 'committed' || !Array.isArray(surface.nodes)) continue;
-      if (!surface.nodes.length || !surface.toolCallId) continue;
-      index.set(surface.toolCallId, surface);
-    }
-  }
-  return index;
-}
 
 function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, unknown[]> {
   const index = new Map<string, unknown[]>();
@@ -708,7 +698,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
-  const surfaces = useMemo(() => surfaceIndex(storedMessages), [storedMessages]);
+  const surfaces = useMemo(() => toolSurfaceIndex(storedMessages), [storedMessages]);
   const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
   useEffect(() => {

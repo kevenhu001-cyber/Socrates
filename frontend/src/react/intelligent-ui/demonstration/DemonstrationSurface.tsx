@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { SurfaceSample } from './geometry/types';
+import type { SurfaceSample } from '@socrates/core/demonstrationFields/geometry/types';
 import { i18n } from '../../../ui/legacyI18n.ts';
 import {
   createProjection,
@@ -8,7 +8,7 @@ import {
   surfacePath,
   spaceCurvePath,
   spaceArrow,
-} from './geometry/projection';
+} from '@socrates/core/demonstrationFields/geometry/projection';
 import { useSurfaceCamera, CameraControls } from './interaction/camera';
 
 export function DemoSurface({

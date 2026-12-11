@@ -1,6 +1,6 @@
 import type { DemonstrationField } from '@socrates/core/demonstration';
-import type { FieldSample } from '../sampleField';
-import { FIELD_WIDTH, fieldHeight } from '../fieldCommon';
+import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField';
+import { FIELD_WIDTH, fieldHeight } from '@socrates/core/demonstrationFields/fieldCommon';
 
 function drawVectorArrow(
   context: CanvasRenderingContext2D,
@@ -18,7 +18,7 @@ function drawVectorArrow(
 
 export function paintField(
   context: CanvasRenderingContext2D,
-  view: DemonstrationField,
+  view: Pick<DemonstrationField, 'height'>,
   sample: FieldSample,
 ) {
   context.putImageData(

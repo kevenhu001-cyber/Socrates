@@ -94,6 +94,7 @@
       "types": "./src/demonstrationAsync.d.ts",
       "import": "./src/demonstrationAsync.js"
     },
+    "./demonstrationFields/*": "./src/demonstrationFields/*.ts",
     "./learn": {
       "types": "./src/learn/index.ts",
       "import": "./src/learn/index.ts"

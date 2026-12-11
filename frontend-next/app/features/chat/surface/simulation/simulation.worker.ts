@@ -18,6 +18,7 @@ import type {
 } from '@socrates/core/demonstration';
 import { physicsDemonstrationProgram } from '@socrates/core/physicsPrograms';
 import { physicsModelDefinition } from '@socrates/core/physicsModelRegistry';
+import { sampleField } from '@socrates/core/demonstrationFields/sampleField';
 import type {
   Curve,
   Pair,
@@ -36,7 +37,7 @@ import type {
 
 const port = self as unknown as {
   onmessage: ((event: MessageEvent<SimulationRequest>) => void) | null;
-  postMessage(reply: SimulationReply): void;
+  postMessage(reply: SimulationReply, transfer?: Transferable[]): void;
 };
 
 type PlotView = Extract<SampledView, { kind: 'plot' }>;
@@ -277,8 +278,16 @@ function sampleView(view: DemonstrationView, rt: DemonstrationRuntime, time: num
   switch (view.kind) {
     case 'controls':
       return { kind: 'controls' };
-    case 'field':
-      return { kind: 'note', reason: 'field', label: view.label };
+    case 'field': {
+      const work = sampleField(view, rt, time, false);
+      let result = work.next();
+      while (!result.done) result = work.next();
+      return {
+        kind: 'field', label: view.label, height: view.height, unit: view.unit,
+        style: view.surfaceStyle ?? (view.presentation === 'isosurface' ? 'shaded' : undefined),
+        sample: result.value,
+      };
+    }
     case 'plot':
     case 'trajectory': {
       const sampled = samplePlot(view, rt, time);
@@ -412,7 +421,9 @@ port.onmessage = (event: MessageEvent<SimulationRequest>) => {
       return;
     }
     const result = frame(request.values ?? {}, request.time);
-    port.postMessage({ type: 'frame', id: request.id, frame: result } satisfies SimulationReply);
+    const pixels = result.views.flatMap((view) => view.kind === 'field' && view.sample.pixels.byteLength
+      ? [view.sample.pixels] : []);
+    port.postMessage({ type: 'frame', id: request.id, frame: result }, pixels);
   } catch (error) {
     port.postMessage({
       type: 'error',

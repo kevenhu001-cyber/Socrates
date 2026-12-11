@@ -392,6 +392,9 @@ export default defineConfig({
       '@socrates/core/demonstrationAsync': fileURLToPath(
         new URL('../packages/core/src/demonstrationAsync.js', import.meta.url),
       ),
+      '@socrates/core/demonstrationFields': fileURLToPath(
+        new URL('../packages/core/src/demonstrationFields', import.meta.url),
+      ),
       '@socrates/core/demonstration': fileURLToPath(
         new URL('../packages/core/src/demonstration.js', import.meta.url),
       ),

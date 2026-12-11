@@ -807,7 +807,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const figure = page.getByRole('region', { name: 'Live sine curve' });
   await expect(figure).toBeVisible();
   await expect(figure.getByText('Live sine curve')).toBeVisible();
-  const chartSvg = figure.locator('svg');
+  const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Frequency' });
@@ -846,7 +846,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await page.goto('/a/ui-figure-fixture');
   const sharedFigure = page.getByRole('region', { name: 'Live sine curve' });
   await expect(sharedFigure).toBeVisible();
-  await expect(sharedFigure.locator('svg')).toBeVisible();
+  await expect(sharedFigure.locator('[role="img"] svg')).toBeVisible();
   const sharedSlider = page.getByRole('slider', { name: 'Frequency' });
   await sharedSlider.press('ArrowRight');
   await expect(sharedFigure.getByText('Amplitude 2')).toBeVisible();
@@ -869,7 +869,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
   const program = [
-    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart."))])',
+    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
     '$scale = 1',
     '$mode = "Sine"',
     'curve = Visualization("function", "OpenUI sine curve", {functions:[{expression:$scale > 1 ? "2*sin(x)" : "sin(x)",domain:[-2,2]}],yLabel:$scale > 1 ? "Scale 2" : "Scale 1"})',
@@ -882,7 +882,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     '',
     '```openui', program, '```',
     '',
-    '```openui', 'root = Col([Text(@Format(12, "number"))])', '```',
+    '```openui', 'root = Col([Text(@NoSuchFunction(12))])', '```',
   ].join('\n');
   const messages = [
     { id: 'openui-user', role: 'user', rawText: '```openui\nroot = Col([Text("Keep this as code")])\n```' },
@@ -902,44 +902,58 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(toolDetails).toHaveCount(1);
   await expect(toolDetails.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
-  await expect(curve.locator('svg')).toBeVisible();
-  await expect(curve.locator('svg')).toContainText('Scale 1');
+  await expect(curve.locator('[role="img"] svg')).toBeVisible();
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
   const charts = block.getByRole('region', { name: 'Chart', exact: true });
   await expect(charts).toHaveCount(2);
-  await expect(charts.nth(0).locator('svg')).toContainText('time');
-  await expect(charts.nth(1).locator('svg')).toContainText('Apples');
-  await expect(charts.nth(1).locator('svg')).toContainText('Pears');
+  await expect(charts.nth(0).locator('[role="img"] svg')).toContainText('time');
+  await expect(charts.nth(1).locator('[role="img"] svg')).toContainText('Apples');
+  await expect(charts.nth(1).locator('[role="img"] svg')).toContainText('Pears');
   await expect(block.getByText('No chart data')).toBeVisible();
+  await expect(block.getByText('Clamped', { exact: true }).locator('xpath=..')).toContainText('10');
+  const calculator = block.getByRole('group', { name: 'OpenUI calculator' });
+  await calculator.focus();
+  for (const key of ['7', '+', '8', 'Enter']) await calculator.press(key);
+  await expect(calculator.getByRole('status')).toHaveText('15');
+  const ranking = block.getByRole('table', { name: 'Ranking' });
+  await ranking.getByRole('button', { name: 'Score' }).click();
+  await expect(ranking.getByRole('cell').first()).toHaveText('1');
+  await charts.nth(0).getByRole('button', { name: 'Data', exact: true }).click();
+  await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  const csv = page.waitForEvent('download');
+  await charts.nth(0).getByRole('button', { name: 'Download CSV' }).click();
+  expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+  await charts.nth(0).getByRole('button', { name: 'Data', exact: true }).click();
 
   const slider = page.getByRole('slider', { name: 'OpenUI scale' });
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   const scaleLabel = block.getByText('OpenUI scale', { exact: true });
-  const oldSvg = await curve.locator('svg').elementHandle();
+  const oldSvg = await curve.locator('[role="img"] svg').elementHandle();
   expect(oldSvg).toBeTruthy();
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
   await expect(scaleLabel.locator('xpath=following-sibling::*[1]')).toHaveText('2');
   await expect(block.getByText('Multiplier', { exact: true }).locator('xpath=..')).toContainText('2');
-  await expect(curve.locator('svg')).toContainText('Scale 2');
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await block.getByRole('button', { name: 'Reset scale' }).click();
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
-  await expect(curve.locator('svg')).toContainText('Scale 1');
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
   const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue('Explain the chart.');
+  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":1,"$mode":"Cosine"}');
   expect(wasSent()).toBe(false);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
-  const badSource = page.locator('details').filter({ hasText: '@Format(12, "number")' });
+  const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });
   await expect(badSource).toHaveCount(1);
   await badSource.locator('summary').click();
   await expect(badSource).toHaveAttribute('open', '');
-  await expect(badSource.locator('pre')).toContainText('@Format(12, "number")');
+  await expect(badSource.locator('pre')).toContainText('@NoSuchFunction(12)');
 
   const userBlock = page.locator('[data-author="user"]');
   await expect(userBlock.locator('pre')).toHaveCount(1);
@@ -961,14 +975,14 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   const sharedBlock = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
   const sharedCurve = sharedBlock.getByRole('region', { name: 'OpenUI sine curve' });
-  await expect(sharedCurve.locator('svg')).toBeVisible();
+  await expect(sharedCurve.locator('[role="img"] svg')).toBeVisible();
   const sharedSlider = page.getByRole('slider', { name: 'OpenUI scale' });
   await sharedSlider.press('ArrowRight');
   await expect(sharedSlider).toHaveAttribute('aria-valuenow', '2');
-  await expect(sharedCurve.locator('svg')).toContainText('Scale 2');
+  await expect(sharedCurve.locator('[role="img"] svg')).toContainText('Scale 2');
   await sharedBlock.getByRole('button', { name: 'Reset scale' }).click();
   await expect(sharedSlider).toHaveAttribute('aria-valuenow', '1');
-  await expect(sharedCurve.locator('svg')).toContainText('Scale 1');
+  await expect(sharedCurve.locator('[role="img"] svg')).toContainText('Scale 1');
   await expect(page.getByRole('button', { name: 'Ask about the chart' })).toHaveCount(0);
   const sharedUser = page.locator('[data-author="user"]');
   await expect(sharedUser.locator('pre')).toHaveCount(1);
@@ -990,7 +1004,8 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     duration: 2,
     parameters: [{ id: 'gain', label: 'Gain', min: 1, max: 3, step: 1, value: 1 }],
     views: [
-      { kind: 'field', label: 'Optional field', x: [-1, 1], y: [-1, 1], expression: 'x+y' },
+      { kind: 'field', label: 'Scalar field', x: [-1, 1], y: [-1, 1], expression: 'gain*x+y' },
+      { kind: 'field', presentation: 'surface', label: 'Spatial field', x: [-1, 1], y: [-1, 1], zRange: [-1, 1], expression: 'x*y' },
       { kind: 'controls' },
       { kind: 'plot', label: 'Gain curve', x: [-2, 2], y: [0, 12], curves: [{ expression: 'gain*x^2' }] },
       { kind: 'metrics', values: [{ label: 'Measured value', expression: 'gain+2*t' }] },
@@ -1044,7 +1059,15 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
 
   const demoCard = page.getByRole('region', { name: 'Adjustable parabola', exact: true });
   await expect(demoCard).toBeVisible();
-  await expect(demoCard.getByText(/Optional field: Field and spatial views/)).toBeVisible();
+  const field = demoCard.getByRole('img', { name: 'Scalar field', exact: true });
+  await expect(field).toBeVisible();
+  await expect.poll(() => field.evaluate((canvas: HTMLCanvasElement) =>
+    canvas.getContext('2d')?.getImageData(40, 40, 1, 1).data[3])).toBe(255);
+  const spatial = demoCard.getByRole('img', { name: 'Spatial field', exact: true });
+  const path = await spatial.locator('path').first().getAttribute('d');
+  expect(path).toBeTruthy();
+  await spatial.press('ArrowRight');
+  await expect(spatial.locator('path').first()).not.toHaveAttribute('d', path!);
   await expect(demoCard.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
   const gain = demoCard.getByRole('slider', { name: 'Gain', exact: true });
   const measured = demoCard.getByText('Measured value', { exact: true })
@@ -1096,24 +1119,34 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(brokenCard.getByText('This simulation could not be rendered.', { exact: true })).toBeVisible();
   await expect(page.getByText('Sibling note survives the broken simulation.', { exact: true })).toBeVisible();
 
-  /* Public shares strip the committed runtime, so the same cards arrive
-     through a plain sui fence and stay fully interactive read-only. */
+  /* The share API omits private runtime data. Completed tool records restore
+     the same interactive cards, including the latest accepted edit. */
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.route('**/api/v2/shares/sim-fixture', (route) => route.fulfill({
     json: { id: richId, title: 'Shared simulations', messages: [
       { id: 'share-user', role: 'user', rawText: 'Shared simulations.' },
-      { id: 'share-reply', role: 'assistant', rawText: ['```sui',
-        JSON.stringify({ version: 1, nodes: [physicsNode, demoNode, pendulumNode] }), '```'].join('\n') },
+      { id: 'share-reply', role: 'assistant', rawText: 'Three simulations.',
+        toolCalls: [
+          { id: 'shared-sim', name: 'render_intelligent_ui', status: 'completed',
+            input: { version: 1, nodes: [physicsNode, demoNode, pendulumNode] } },
+          { id: 'shared-edit', name: 'patch_intelligent_ui', status: 'completed',
+            input: { surfaceId: 'shared-sim', revision: 0,
+              operations: [{ op: 'patch', nodeId: demoNode.id, props: { title: 'Shared parabola' } }] } },
+          { id: 'failed-sim', name: 'render_intelligent_ui', status: 'failed',
+            input: { version: 1, nodes: [{ ...demoNode, title: 'Failed simulation' }] } },
+        ] },
     ] },
   }));
   await page.goto('/a/sim-fixture');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   const sharedPhysics = page.getByRole('region', { name: 'Projectile simulation', exact: true });
   await expect(sharedPhysics.getByRole('img', { name: 'Motion scene', exact: true })).toBeVisible();
-  const sharedDemo = page.getByRole('region', { name: 'Adjustable parabola', exact: true });
+  const sharedDemo = page.getByRole('region', { name: 'Shared parabola', exact: true });
+  await expect(page.getByRole('region', { name: 'Failed simulation', exact: true })).toHaveCount(0);
   await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
-  await expect(sharedDemo.getByText(/Optional field: Field and spatial views/)).toBeVisible();
+  await expect(sharedDemo.getByRole('img', { name: 'Scalar field', exact: true })).toBeVisible();
+  await expect(sharedDemo.getByRole('img', { name: 'Spatial field', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pendulum simulation', exact: true })).toBeVisible();
   const sharedGain = sharedDemo.getByRole('slider', { name: 'Gain', exact: true });
   await sharedGain.press('ArrowRight');
@@ -1205,14 +1238,16 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
     json: { id: richId, title: 'Geometry', messages: [
       { id: 'geometry-user', role: 'user', rawText: 'Draw two geometric constructions.' },
-      { id: 'geometry-reply', role: 'assistant', rawText: 'Here are the constructions.', toolCalls: [1, 2].map((index) => ({
+      { id: 'geometry-reply', role: 'assistant', rawText: 'Here are the constructions.', toolCalls: [...[1, 2].map((index) => ({
         id: `construction-${index}`, name: 'render_visualization',
         input: {
           template: 'math_construction', title: `Construction ${index}`,
           payload: { commands: ['A=(0,0)', 'B=(1,1)', 'C=(8,0)', 'v=Vector(A,B)', 'Segment(A,C)', 'Circle(C,2)',
             'l=Line(A,C)', 'p=PerpendicularLine(B,l)', 'X=Intersect(l,p)', 'Y=Translate(X,v)', 'f(x)=sin(x)'] },
         },
-      })) },
+      })), { id: 'board', name: 'render_visualization',
+        input: { template: 'whiteboard', title: 'Workshop board', payload: { items: [{ label: 'Question' }] } } },
+      ] },
     ] },
   }));
   await page.goto(`/chat/${richId}`);
@@ -1251,7 +1286,17 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
   const [pointA, pointB, pointX] = [await pointCenter('A'), await pointCenter('B'), await pointCenter('X')];
   expect(pointX.cy).toBeCloseTo(pointA.cy);
   expect(pointX.cx).toBeCloseTo(pointB.cx);
+  await firstRegion.getByText('Point coordinates', { exact: true }).click();
+  await firstRegion.getByLabel('B x', { exact: true }).fill('3');
+  await expect.poll(async () => (await pointCenter('X')).cx).toBeGreaterThan(pointX.cx);
   await page.screenshot({ path: testInfo.outputPath('geometry-phone.png'), animations: 'disabled' });
+  await expect(page.getByRole('textbox', { name: 'Note 1', exact: true })).toHaveValue('Question');
+  await page.getByRole('button', { name: 'Add note', exact: true }).click();
+  const note = page.getByRole('textbox', { name: 'Note 2', exact: true });
+  await note.fill('Evidence');
+  await expect(note).toHaveValue('Evidence');
+  await page.getByRole('button', { name: 'Remove Note 2', exact: true }).click();
+  await expect(note).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

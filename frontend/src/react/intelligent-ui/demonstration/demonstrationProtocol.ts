@@ -3,7 +3,7 @@ import type {
   DemonstrationWarning,
   DemonstrationDiagnostics,
 } from '@socrates/core/demonstration';
-import type { FieldSample } from './sampleField';
+import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField';
 import type { PlotSample } from './samplePlot';
 import type { SceneSample } from './sampleScene';
 

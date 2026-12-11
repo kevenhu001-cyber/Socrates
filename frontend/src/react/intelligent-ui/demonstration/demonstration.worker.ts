@@ -5,8 +5,12 @@ import type {
   DemonstrationRuntime,
   DemonstrationView,
 } from '@socrates/core/demonstration';
-import { errorMessage, fieldExpressions, isSpatialField } from './fieldCommon';
-import type { FieldSample } from './sampleField';
+import {
+  errorMessage,
+  fieldExpressions,
+  isSpatialField,
+} from '@socrates/core/demonstrationFields/fieldCommon';
+import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField';
 import { plotExpressions, samplePlot, type PlotCache } from './samplePlot';
 import { sampleScene, sceneExpressions } from './sampleScene';
 import type { ViewPatch, ViewSample, WorkerReply, WorkerRequest } from './demonstrationProtocol';
@@ -291,10 +295,14 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
     card.loading ??= Promise.all([
       compileDemonstrationRuntimeAsync(card.program),
       card.program.views.some((v) => v.kind === 'field' && !isSpatialField(v))
-        ? import('./sampling/planar').then((m) => m.samplePlanarField)
+        ? import('@socrates/core/demonstrationFields/sampling/planar').then(
+            (m) => m.samplePlanarField,
+          )
         : undefined,
       card.program.views.some((v) => v.kind === 'field' && isSpatialField(v))
-        ? import('./geometry/spatial').then((m) => m.sampleSpatialField)
+        ? import('@socrates/core/demonstrationFields/geometry/spatial').then(
+            (m) => m.sampleSpatialField,
+          )
         : undefined,
     ])
       .then(([prepare, planar, spatial]) => {

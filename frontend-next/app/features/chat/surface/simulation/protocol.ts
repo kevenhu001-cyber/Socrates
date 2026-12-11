@@ -1,8 +1,10 @@
 import type {
   DemonstrationObject,
+  DemonstrationField,
   DemonstrationParameter,
   DemonstrationWarning,
 } from '@socrates/core/demonstration';
+import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField';
 
 /* Wire format between the surface card and its dedicated worker. The worker
    owns the shared demonstration compiler; the card only ever sees sampled,
@@ -40,7 +42,8 @@ export type SceneShape =
 
 export type SampledView =
   | { kind: 'controls' }
-  | { kind: 'note'; reason: 'field' | 'partialScene' | 'empty' | 'failed'; label?: string; detail?: string }
+  | { kind: 'note'; reason: 'partialScene' | 'empty' | 'failed'; label?: string; detail?: string }
+  | { kind: 'field'; label?: string; height?: number; unit?: string; style?: DemonstrationField['surfaceStyle']; sample: FieldSample }
   | {
       kind: 'plot';
       label?: string;

@@ -133,36 +133,33 @@ measures only the `frontend/` tree; it is not a production-source status report 
 
 ### Visualization parity
 
-Markdown `plot`, `html`, `viz`, `svg` and `mermaid` fences use the same preview, source,
-copy and expand controls. Assistant `socrates-ui` and `sui` fences use the committed
-surface renderer once the text part finishes streaming. Completed assistant `openui`
-fences and committed `openui` nodes both use the same bounded OpenUI reader. Supported
-OpenUI programs render declarative charts and controls through the same figure cards
-as native visualizations, keep their source behind a disclosure, and keep share-local
-controls (sliders, resets) working in public shares without a chat action; prompt
-buttons stay chat-only. HTML/SVG/plot previews keep their existing sandbox; Mermaid
-renders through its strict renderer. Stored visualization calls and committed interactive UI
-surfaces use native ECharts, Plotly, Mermaid, Three.js and SVG stages, or a sandboxed
-illustration/simulation. One figure shell owns titles, stages and captions for native and
-document-backed figures; controls are available only when supported. Chart zoom keeps
-ordinary wheel scrolling and adds Shift+wheel zoom on top of the existing touch gestures;
-function figures update their stage in place when a bound control moves. Legacy
-points-based chart nodes are translated to the structured chart contract rather than
-maintaining a second renderer. Learning cards share the legacy grading model. Native math
-construction interprets a GeoGebra command subset — points, segments, lines, rays, circles,
-polygons, midpoints, vectors, function curves and dependent objects (parallel/perpendicular
-lines, intersections, translations) — as SVG rather than the full applet; whiteboard notes
-are read-only, not the old editable tldraw board. The OpenUI subset covers layouts, text,
-metrics, sliders, inputs, choices, checkboxes, buttons and the six chart types; advanced
-OpenUI functions and components remain incomplete. The `physics` and
-`demonstration` nodes render as simulation cards through the shared canonical
-compiler in a dedicated worker — parameter sliders, presets, sampled plots and
-trajectories, planar motion scenes, live metrics and manual or opt-in playback —
-while field, spatial and otherwise unsupported views degrade to explicit
-per-view notices rather than a blank card. Execution files preview and download
-through the library viewer with generated markup kept static and script-free,
-and published artifact tokens plus complete construction/applet parity are not
-equivalent.
+Markdown `plot`, `html`, `viz`, `svg` and `mermaid` fences share preview, source,
+copy and expand controls. Completed `socrates-ui` and `sui` fences use the same
+renderer as committed tool results. Older messages and public shares can also
+restore a validated surface from its completed tool records and accepted edits.
+Shares keep local controls available and hide actions that send prompts.
+
+The OpenUI reader uses the same 53-component catalog and 59 custom functions
+advertised by the server. It renders calculators, sortable tables, step players,
+charts, form controls, SVG diagrams and simulation adapters. Remote photos and maps
+use the existing same-origin media endpoints and their authentication. MapLibre
+loads when a map is rendered and preserves the place list when tiles are unavailable.
+
+Structured chart and diagram templates use ECharts, Plotly, Mermaid, Three.js,
+native SVG or a sandboxed HTML frame. ECharts registers the chart families the app
+ships. Native figure controls include keyboard point inspection on ECharts,
+data tables and CSV for supported payloads, and image export where the stage
+supports capture. Ordinary wheel scrolling remains available, with Shift+wheel
+chart zoom. Bound function figures update the series on the mounted stage.
+
+Planar fields, contours, vector fields, slices and rotatable spatial views use
+the shared demonstration sampler on a worker. The worker transfers raster
+buffers to the canvas without copying them. Local geometry supports dragging
+free points and editing their coordinates, which recomputes dependent objects.
+The native whiteboard supports editing and moving notes and drawing strokes in
+the current view. It uses its own local editor. Full GeoGebra command and applet
+compatibility, persistent whiteboard edits and published artifact tokens remain
+outside the current implementation. Code-execution markup previews are static.
 
 ### Next parity work
 

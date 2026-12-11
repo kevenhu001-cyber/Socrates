@@ -2,6 +2,7 @@ import { createParser, Renderer } from '@openuidev/react-lang';
 import { split, tokenize } from '@openuidev/lang-core';
 import { openUiProgramIssues } from '@socrates/core/openUiProgram';
 import { Component, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Button } from '@mantine/core';
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt, openSafeUrl } from '../runtime';
@@ -27,7 +28,15 @@ function Source({ source }: { source: string }) {
 
 function OpenUiFallback({ source }: { source: string }) {
   const t = useLanguage();
-  return <><FigureStatus pending={false}>{t({ en: 'This OpenUI result could not be rendered.', zh: '无法渲染此 OpenUI 结果。' })}</FigureStatus><Source source={source} /></>;
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  return <>
+    <FigureStatus pending={false}>{t({ en: 'This OpenUI result could not be rendered.', zh: '无法渲染此 OpenUI 结果。' })}</FigureStatus>
+    {!readOnly && <Button size="compact-sm" variant="subtle" onClick={() => dispatchPrompt(
+      t({ en: 'Repair the latest interactive result in this conversation and show the corrected component.',
+        zh: '修复当前对话中最近无法显示的交互结果，并展示修正后的组件。' }),
+    )}>{t({ en: 'Fix with AI', zh: '让 AI 修复' })}</Button>}
+    <Source source={source} />
+  </>;
 }
 
 class Boundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -47,7 +56,8 @@ function Program({ source }: { source: string }) {
         if (event.type === 'open_url' && typeof event.params.url === 'string') openSafeUrl(event.params.url);
         if (event.type === 'continue_conversation' && !readOnly) {
           const prompt = typeof event.params.context === 'string' ? event.params.context : event.humanFriendlyMessage;
-          if (prompt) dispatchPrompt(prompt);
+          const form = event.formState && Object.keys(event.formState).length ? `\n\n${JSON.stringify(event.formState)}` : '';
+          if (prompt) dispatchPrompt(`${prompt}${form}`);
         }
       }} />
     {hasErrors ? <OpenUiFallback source={source} /> : <Source source={source} />}
