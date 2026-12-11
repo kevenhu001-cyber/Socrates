@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { shouldReduceMotion } from './motionPreference';
 
 export type ThemeStyle = 'socrates' | 'philosophy';
 const themeStyleStorageKey = 'socrates-theme-style';
@@ -60,7 +61,7 @@ function transitionPalette(update: () => void) {
   pendingPaletteChange?.apply();
   pendingPaletteChange?.transition?.skipTransition();
   pendingPaletteChange = undefined;
-  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) {
+  if (!document.startViewTransition || shouldReduceMotion()) {
     update();
     return;
   }

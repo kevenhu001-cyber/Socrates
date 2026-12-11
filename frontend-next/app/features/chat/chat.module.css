@@ -122,8 +122,6 @@
   justify-content: safe center;
   gap: clamp(21px, 2.35vw, 32px);
   padding-block: var(--sc-view-gutter) clamp(4rem, 12dvh, 8rem);
-  background: radial-gradient(ellipse min(32rem, 85vw) 17rem at 50% 43%,
-    color-mix(in srgb, var(--sc-accent) 8%, transparent), transparent);
 }
 
 .home, .transcript, .footer {
@@ -289,7 +287,7 @@
 .composerMenu[data-position^='top'] { --tool-menu-nudge: 4px; }
 .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
   min-height: var(--sc-control);
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-pill);
 }
 .composerMenu [aria-checked='true'] { background-color: var(--sc-active); }
 .composerMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
@@ -337,7 +335,6 @@
   }
   .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
     min-height: var(--sc-control-touch);
-    border-radius: var(--sc-radius-control);
     font-size: .9375rem;
   }
   .menuRow { gap: .6rem; }
@@ -765,7 +762,7 @@
   gap: .5625rem;
   padding: 4px 6px;
   margin-inline-start: -6px;
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--sc-radius-pill);
   color: var(--sc-dimmed);
   list-style: none;
   cursor: pointer;
@@ -817,7 +814,7 @@
 
 @supports selector(details::details-content) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    :is(.activity, .surfaceAccordionItem, .surfaceLearnDetails)::details-content {
+    :is(.surfaceAccordionItem, .surfaceLearnDetails)::details-content {
       block-size: 0;
       overflow: clip;
       opacity: 0;
@@ -826,7 +823,7 @@
         opacity var(--sc-motion-fast) var(--sc-ease-out),
         content-visibility var(--sc-motion-overlay) allow-discrete;
     }
-    :is(.activity, .surfaceAccordionItem, .surfaceLearnDetails)[open]::details-content {
+    :is(.surfaceAccordionItem, .surfaceLearnDetails)[open]::details-content {
       block-size: auto;
       opacity: 1;
     }
@@ -836,9 +833,6 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .activity[open] :is(.activityBody, .toolBody) {
     animation: activity-body-in var(--sc-motion-overlay) var(--sc-ease-out) both;
-  }
-  .activity[open] .reasoningBody {
-    animation: reasoning-copy-in var(--sc-motion-standard) var(--sc-ease-out) both;
   }
   .activity[data-running] > .activityToggle {
     position: relative;
@@ -859,11 +853,7 @@
   }
 }
 @keyframes activity-body-in {
-  from { opacity: 0; transform: translateY(-3px); }
-}
-@keyframes reasoning-copy-in {
-  from { opacity: 0; transform: translateY(4px); filter: blur(2px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+  from { opacity: 0; }
 }
 @keyframes tool-scan {
   from { opacity: 0; transform: translateX(-120%); }
@@ -872,7 +862,7 @@
   to { opacity: 0; transform: translateX(120%); }
 }
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
-.reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; }
+.reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; overflow-wrap: anywhere; }
 .toolTarget { margin-inline-start: .35em; color: var(--sc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toolStatus { flex: none; font-size: .75rem; }
 .siteMark {
@@ -988,29 +978,12 @@
   block-size: 1lh;
   color: var(--sc-dimmed);
 }
+.waiting > span { color: inherit; }
 
 .thinking {
   display: inline-flex;
   align-items: center;
   gap: .375rem;
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .thinkingText {
-    display: inline-block;
-    background: linear-gradient(90deg,
-      var(--sc-dimmed) 20%,
-      var(--sc-text) 50%,
-      var(--sc-dimmed) 80%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: thinking-shimmer 1.35s linear infinite;
-  }
-}
-@keyframes thinking-shimmer {
-  from { background-position-x: 120%; }
-  to { background-position-x: -120%; }
 }
 @keyframes breathe { 50% { opacity: .65; } }
 
@@ -1342,14 +1315,16 @@
 .surfacePanelWidget .figureCard[data-figure-kind='native'] { border: 0; border-radius: 0; background: transparent; }
 .surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureHead, .figureStage) { padding: 0; border: 0; background: transparent; }
 .surfacePanelWidget .figureCaption { margin-inline: 0; }
-.vizActions, .vizUtilities, .vizTabs { display: flex; align-items: center; gap: 2px; }
-.vizActions { flex: none; gap: .375rem; }
-.vizTabs {
-  padding: 2px;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
-}
+.vizActions, .vizUtilities { display: flex; align-items: center; gap: 2px; }
+/* The labeled capsule is wider than the icon buttons; on narrow cards the
+   utilities drop to a second row instead of overflowing the figure head. */
+.vizActions { flex: none; flex-wrap: wrap; gap: .375rem; }
+.vizUtilities { margin-inline-start: auto; }
+.vizTabs { flex: none; }
+/* The SDK option wraps its content in a plain inline span, which stacks the
+   icon above the label; lay the pair out as a row inside the capsule. */
+.vizTabs [class*='SegmentedControlOption'] { display: inline-flex; align-items: center; justify-content: center; }
+.vizTabs [class*='SegmentedControlOption'] > span { display: inline-flex; align-items: center; gap: .375rem; }
 .vizTab {
   display: inline-flex;
   align-items: center;
@@ -1369,7 +1344,6 @@
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover { color: var(--sc-text); }
-.vizTab[aria-pressed='true'] { background: var(--sc-panel); color: var(--sc-text); box-shadow: var(--sc-pill-shadow); }
 .figureHead .vizIconButton { color: var(--sc-dimmed); }
 .figureHead .vizIconButton:not(:disabled):hover { color: var(--sc-text); }
 .figureHead .vizIconButton:disabled { opacity: .5; }
@@ -1425,9 +1399,13 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .vizTab { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
+  /* Options stretch to control height minus the track gutter, so size the
+     capsule past the 44px target to leave each option at 44px. */
+  .vizTabs.vizTabs { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+  .vizTabs [class*='SegmentedControlOption'] { min-inline-size: var(--sc-control-touch); }
 }
 @media (max-width: 24em) {
-  .vizTabs .vizTab > span { display: none; }
+  .vizTabs [class*='SegmentedControlOption'] > span > span { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .vizSource, .vizDiagram [data-mermaid] { animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out); }
@@ -1435,9 +1413,6 @@
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .vizBody[data-state='ready'] .vizFrame, .vizTab, .figureHead .vizIconButton { transition: none; }
-}
-@media (forced-colors: active) {
-  .vizTab[aria-pressed='true'] { outline: 1px solid Highlight; outline-offset: -2px; }
 }
 @keyframes rich-content-in { from { opacity: .45; transform: translateY(2px); } }
 
@@ -2808,6 +2783,11 @@
   font-weight: 500;
 }
 
+.openUiSegmented { max-inline-size: 100%; }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .openUiSegmented.openUiSegmented { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+}
+
 .openUiMap {
   --ui-bg-page: var(--sc-panel);
   --ui-bg-control: var(--sc-canvas);
@@ -2873,19 +2853,6 @@
   max-width: 100%;
 }
 
-.conversationSkeleton {
-  box-sizing: border-box;
-  display: grid;
-  gap: 18px;
-  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
-  margin-inline: auto;
-  padding-block-start: clamp(3rem, 11dvh, 7rem);
-}
-.conversationSkeleton span { height: 15px; }
-.conversationSkeleton span:nth-child(2) { width: 54%; }
-.conversationSkeleton span:nth-child(3) { width: 82%; }
-.conversationSkeleton span:nth-child(4) { width: 68%; }
-
 .threadActions, .threadHeading, .mobileThreadHeader {
   transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
 }
@@ -2903,9 +2870,6 @@
   .message[data-author='user'][data-fresh] .userMessage {
     animation: fresh-user-in var(--sc-motion-standard) var(--sc-ease-out) both;
   }
-  .message[data-fresh] .waiting {
-    animation: fresh-waiting-in var(--sc-motion-standard) var(--sc-ease-out) both;
-  }
   .copyPop { animation: copy-pop var(--sc-motion-fast) var(--sc-ease-out); }
   .thumbPop { animation: thumb-pop var(--sc-motion-fast) var(--sc-ease-out); }
   .bottom button:not(:disabled):active,
@@ -2917,9 +2881,6 @@
 @keyframes fresh-user-in {
   from { opacity: 0; transform: translateY(6px); }
 }
-@keyframes fresh-waiting-in {
-  from { opacity: 0; }
-}
 @keyframes copy-pop {
   from { opacity: .2; transform: scale(.72); }
 }
@@ -2928,8 +2889,6 @@
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .conversationSkeleton { opacity: 1; animation: none; }
-  .conversationSkeleton span { animation: none; }
   .threadActions, .threadHeading, .mobileThreadHeader, .sendButton, .sendButton::before, .sendButton::after {
     transition: none;
   }

@@ -142,6 +142,7 @@ export default function Markdown({ preprocess }: { preprocess?: (text: string) =
     remarkPlugins={plugins}
     rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
     components={markdownComponents}
+    smooth={false}
     defer
     componentsByLanguage={componentsByLanguage}
   />;

@@ -1,4 +1,5 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -14,7 +15,6 @@ import {
   Paper,
   Skeleton,
   Stack,
-  Tabs,
   Text,
   TextInput,
   Title,
@@ -76,9 +76,6 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Something went wrong. Please try again.', zh: '出了点问题，请重试。' });
 }
 
-function isPluginsTab(value: string | null): value is PluginsTab {
-  return value === 'all' || value === 'connected';
-}
 
 function connectorInitial(connector: Connector): string {
   return (connector.name || connector.id).trim().slice(0, 1).toUpperCase() || '?';
@@ -412,18 +409,19 @@ export default function PluginsPage() {
         <DirectorySearch compact={mobile} label={t({ en: 'Search plugins', zh: '搜索插件' })}
           value={query} onChange={setQuery} />
 
-        <Tabs variant="pills" value={tab} onChange={(value) => setTab(isPluginsTab(value) ? value : 'all')}>
-          <Tabs.List className={styles.tabs} aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
-            <Tabs.Tab className={styles.tab} value="all">
-              {t({ en: 'All apps', zh: '目录' })}
-            </Tabs.Tab>
-            <Tabs.Tab className={styles.tab} value="connected">
-              {connectionsLabel}
-            </Tabs.Tab>
-          </Tabs.List>
+        <SegmentedControl pill size="xl" className={styles.tabStrip}
+          value={tab} onChange={(value) => setTab(value)}
+          aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
+          <SegmentedControl.Option value="all">
+            {t({ en: 'All apps', zh: '目录' })}
+          </SegmentedControl.Option>
+          <SegmentedControl.Option value="connected">
+            {connectionsLabel}
+          </SegmentedControl.Option>
+        </SegmentedControl>
 
-          <Tabs.Panel value={tab} className={styles.results}>
-            {connectorsQuery.isPending ? (
+        <div className={styles.results}>
+          {connectorsQuery.isPending ? (
               <Stack gap="sm">
                 <Skeleton height={104} radius="md" />
                 <Skeleton height={104} radius="md" />
@@ -505,8 +503,7 @@ export default function PluginsPage() {
                 </ul>
               </>
             )}
-          </Tabs.Panel>
-        </Tabs>
+        </div>
       </Stack>
 
       <Modal

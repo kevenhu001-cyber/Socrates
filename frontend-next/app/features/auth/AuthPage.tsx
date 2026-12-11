@@ -12,6 +12,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { BrandMark } from '../../ui/BrandMark';
 import { ExternalLinkIcon } from '../../ui/icons';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
@@ -116,14 +117,17 @@ export default function AuthPage() {
         </Link>
         {!verifyToken && mode !== 'reset' && (
           <nav className={styles.switcher} aria-label={t({ en: 'Account access', zh: '账户访问' })}>
-            <Button size="compact-sm" variant={mode === 'password' || mode === 'code' ? 'light' : 'subtle'}
-              aria-pressed={mode === 'password' || mode === 'code'} onClick={() => changeMode('password')}>
-              {t({ en: 'Sign in', zh: '登录' })}
-            </Button>
-            <Button size="compact-sm" variant={mode === 'register' ? 'light' : 'subtle'}
-              aria-pressed={mode === 'register'} onClick={() => changeMode('register')}>
-              {t({ en: 'Create account', zh: '创建账户' })}
-            </Button>
+            <SegmentedControl pill size="sm" className={styles.switcherControl}
+              aria-label={t({ en: 'Account access', zh: '账户访问' })}
+              value={mode === 'register' ? 'register' : 'password'}
+              onChange={(value) => changeMode(value === 'register' ? 'register' : 'password')}>
+              <SegmentedControl.Option value="password">
+                {t({ en: 'Sign in', zh: '登录' })}
+              </SegmentedControl.Option>
+              <SegmentedControl.Option value="register">
+                {t({ en: 'Create account', zh: '创建账户' })}
+              </SegmentedControl.Option>
+            </SegmentedControl>
           </nav>
         )}
       </header>

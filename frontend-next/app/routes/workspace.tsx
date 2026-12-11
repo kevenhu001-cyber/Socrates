@@ -2,7 +2,7 @@ import {
   ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -17,6 +17,7 @@ import {
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
+import { useMotionSuppressed } from '../lib/motionPreference';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { BrandLoading, BrandMark } from '../ui/BrandMark';
@@ -78,7 +79,7 @@ export default function Workspace() {
   const shellRef = useRef<HTMLDivElement>(null);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const incognito = useIncognito((state) => state.on);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
@@ -136,7 +137,7 @@ export default function Workspace() {
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
     <Navigation account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
-      onToggle={toggleRail} onNavigate={close} />
+      loading={account.isPending} onToggle={toggleRail} onNavigate={close} />
   );
 
   return (
@@ -191,7 +192,7 @@ export default function Workspace() {
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
         {account.isPending ? (
-          <Center h="100%"><BrandLoading size={30} label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} /></Center>
+          <Center h="100%"><BrandLoading delayed size={30} label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} /></Center>
         ) : account.error ? (
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
@@ -203,8 +204,8 @@ export default function Workspace() {
   );
 }
 
-function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }: {
-  account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean;
+function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate }: {
+  account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean; loading: boolean;
   onToggle: () => void; onNavigate: () => void;
 }) {
   const t = useLanguage();
@@ -279,7 +280,7 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
         </Menu>
       </div>
       <div className={styles.navScroll}>
-        {account && <RecentConversations user={account.id} close={onNavigate} />}
+        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} />}
       </div>
       <div className={styles.navFooter}>
         {account === null && rowTip(signInLabel,
@@ -587,16 +588,17 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
   return 'older';
 }
 
+function RecentLoading() {
+  const t = useLanguage();
+  return <div className={styles.recentSkeleton} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
+    <span aria-hidden /><span aria-hidden /><span aria-hidden />
+  </div>;
+}
+
 function RecentConversations({ user, close }: { user: string; close: () => void }) {
   const t = useLanguage();
-  const sessions = useInfiniteQuery(recentSessions(user));
+  const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (!rows.length || ready) return;
-    const frame = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [rows.length, ready]);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [filterOpen, filter] = useDisclosure(false);
   const [query, setQuery] = useState('');
@@ -609,7 +611,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
     serialize: (value) => value, deserialize: (value) => value === 'projects' ? 'projects' : 'list',
   });
   const byProject = organization === 'projects';
-  const projects = useQuery({ ...sidebarProjects(user), enabled: byProject && rows.some((row) => row.projectId) });
+  const projects = useQuery({ ...sidebarProjects(user), enabled: Boolean(user) && byProject && rows.some((row) => row.projectId) });
   const names = new Map(projects.data?.projects.map((project) => [project.id, project.name]));
   const today = calendarDay(new Date());
   const groups = new Map<string, SessionRow[]>();
@@ -630,17 +632,17 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
   const label = t({ en: 'Conversations', zh: '对话' });
   return (
-    <nav className={styles.recents} aria-label={label} data-ready={ready || undefined}>
+    <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
-        <Group gap={2}>
+        {user && <Group gap={2}>
           <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
             onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
           </SdkButton>
           <ConversationListOptions user={user} organization={organization} organize={organize} />
-        </Group>
+        </Group>}
       </Group>
       {filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
@@ -654,11 +656,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
           ))}
         </Group>
       )}
-      {sessions.isPending && (
-        <div className={`scSkeletonGroup ${styles.recentSkeleton}`} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
-          <span className="scSkeletonLine" /><span className="scSkeletonLine" /><span className="scSkeletonLine" /><span className="scSkeletonLine" />
-        </div>
-      )}
+      {sessions.isPending && <RecentLoading />}
       {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
         {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
       </SdkButton>}
@@ -812,7 +810,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
     setRenaming(false);
     if (save && next && next !== (row.title || row.topic || '')) rename.mutate(next);
   };
-  return <div className={styles.recentRow} data-menu-open={menuOpened || undefined}>
+  return <div className={styles.recentRow}>
     {renaming ? (
       <form className={styles.recentRename} onSubmit={(event) => {
         event.preventDefault();

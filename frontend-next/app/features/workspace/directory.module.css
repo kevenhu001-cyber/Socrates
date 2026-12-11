@@ -130,9 +130,8 @@
   background: var(--sc-soft);
 }
 .resultIcon { flex: 0 0 auto; }
-.filterTabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-.filterTabs > * { flex-shrink: 0; }
 .filterCount { color: var(--sc-dimmed); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.segmented { max-inline-size: 100%; }
 .itemTable { table-layout: fixed; }
 .itemTable th { font-size: .75rem; color: var(--sc-dimmed); font-weight: var(--sc-weight-medium); }
 .itemTable th:first-child, .itemTable td:first-child { padding-inline-start: 0; }
@@ -181,6 +180,11 @@
   .itemTable th:nth-child(3), .itemTable td:nth-child(3) { display: none; }
   .mobileMeta { display: inline; }
   .row { padding-block: .875rem; }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  /* Options stretch to control height minus the track gutter, so size the
+     capsule past the 44px target to leave each option at 44px. */
+  .segmented.segmented { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .row, .starter {

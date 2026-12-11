@@ -102,13 +102,6 @@ export const theme = createTheme({
       defaultProps: { transitionProps: { duration: motion.drawer, timingFunction: 'var(--sc-ease-panel)' } },
       styles: { content: { backgroundColor: 'var(--sc-panel)' }, header: { backgroundColor: 'var(--sc-panel)' } },
     },
-    SegmentedControl: {
-      styles: {
-        root: { backgroundColor: 'var(--sc-soft)' },
-        indicator: { backgroundColor: 'var(--sc-panel)', boxShadow: 'var(--sc-pill-shadow)' },
-        label: { fontWeight: 'var(--sc-weight-medium)' },
-      },
-    },
     Radio: { defaultProps: { iconColor: 'var(--sc-on-action)' } },
     Skeleton: { classNames: { root: 'scSkeleton' } },
     Switch: { defaultProps: { color: 'var(--sc-accent)' } },

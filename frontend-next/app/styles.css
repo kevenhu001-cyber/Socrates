@@ -12,6 +12,7 @@ svg.lucide {
     var(--sc-soft) 25%,
     color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
     var(--sc-soft) 75%);
+  --sc-loading-delay: 160ms;
 }
 .scSkeletonGroup { opacity: 1; }
 .scSkeletonLine {

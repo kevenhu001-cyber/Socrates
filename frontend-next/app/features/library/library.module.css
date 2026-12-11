@@ -11,3 +11,8 @@
 
 .itemLabel { display: block; min-width: 0; }
 .previewRow:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+
+.filterTabs { max-inline-size: 100%; }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .filterTabs.filterTabs { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+}

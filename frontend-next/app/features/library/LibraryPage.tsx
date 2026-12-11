@@ -16,7 +16,6 @@ import {
   Skeleton,
   Stack,
   Table,
-  Tabs,
   Text,
   TextInput,
   ThemeIcon,
@@ -51,9 +50,6 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Something went wrong. Please try again.', zh: '出了点问题，请重试。' });
 }
 
-function isLibraryTab(value: string | null): value is LibraryTab {
-  return value === 'all' || value === 'files' || value === 'artifacts' || value === 'images';
-}
 
 function toFileEntry(file: FileItem, t: Translate): LibraryEntry {
   return {
@@ -301,42 +297,26 @@ export default function LibraryPage() {
                 <SegmentedControl.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</SegmentedControl.Option>
               </SegmentedControl>
             </div>
-            <Tabs value={tab} onChange={(value) => setTab(isLibraryTab(value) ? value : 'all')}>
-              <Tabs.List className={directory.filterTabs}>
-                <Tabs.Tab
-                  value="all"
-                  rightSection={
-                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.all}</span>
-                  }
-                >
-                  {t({ en: 'All', zh: '全部' })}
-                </Tabs.Tab>
-                <Tabs.Tab
-                  value="files"
-                  rightSection={
-                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.files}</span>
-                  }
-                >
-                  {t({ en: 'Files', zh: '文件' })}
-                </Tabs.Tab>
-                <Tabs.Tab
-                  value="artifacts"
-                  rightSection={
-                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.artifacts}</span>
-                  }
-                >
-                  {t({ en: 'Artifacts', zh: '产物' })}
-                </Tabs.Tab>
-                <Tabs.Tab
-                  value="images"
-                  rightSection={
-                    !libraryQuery.hasNextPage && <span className={directory.filterCount}>{counts.images}</span>
-                  }
-                >
-                  {t({ en: 'Images', zh: '图片' })}
-                </Tabs.Tab>
-              </Tabs.List>
-            </Tabs>
+            <SegmentedControl pill size="md" className={styles.filterTabs}
+              value={tab} onChange={(value) => setTab(value)}
+              aria-label={t({ en: 'Library filter', zh: '资料库筛选' })}>
+              <SegmentedControl.Option value="all">
+                {t({ en: 'All', zh: '全部' })}
+                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.all}</span>}
+              </SegmentedControl.Option>
+              <SegmentedControl.Option value="files">
+                {t({ en: 'Files', zh: '文件' })}
+                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.files}</span>}
+              </SegmentedControl.Option>
+              <SegmentedControl.Option value="artifacts">
+                {t({ en: 'Artifacts', zh: '产物' })}
+                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.artifacts}</span>}
+              </SegmentedControl.Option>
+              <SegmentedControl.Option value="images">
+                {t({ en: 'Images', zh: '图片' })}
+                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.images}</span>}
+              </SegmentedControl.Option>
+            </SegmentedControl>
           </>
         )}
 
