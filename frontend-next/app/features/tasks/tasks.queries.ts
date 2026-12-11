@@ -3,7 +3,6 @@ import { api } from '../../lib/api';
 import type {
   ProjectListResponse,
   ScheduledTask,
-  TaskCreateInput,
   TaskListResponse,
   TaskUpdateInput,
 } from './tasks.types';
@@ -49,18 +48,6 @@ export function useProjectsQuery(enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 60_000,
-  });
-}
-
-export function useCreateTaskMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: TaskCreateInput) =>
-      api<ScheduledTask>('/api/v2/scheduled-tasks', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.list }),
   });
 }
 

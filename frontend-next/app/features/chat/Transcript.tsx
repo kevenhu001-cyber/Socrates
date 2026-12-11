@@ -222,10 +222,10 @@ function ToolCardSkeleton({ label, chart = false, compact = false }: {
 }) {
   return <div className={styles.toolSkeleton} data-compact={compact || undefined} role="status" aria-label={label}>
     <VisuallyHidden>{label}</VisuallyHidden>
-    <span className={styles.toolSkeletonTitle} aria-hidden />
-    {chart ? <span className={styles.toolSkeletonStage} aria-hidden /> : null}
-    <span className={styles.toolSkeletonLine} data-width="86" aria-hidden />
-    {!compact && <span className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
+    <span className={`scSkeletonLine ${styles.toolSkeletonTitle}`} aria-hidden />
+    {chart ? <span className={`scSkeletonLine ${styles.toolSkeletonStage}`} aria-hidden /> : null}
+    <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="86" aria-hidden />
+    {!compact && <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="64" aria-hidden />}
   </div>;
 }
 

@@ -1,5 +1,5 @@
 import {
-  Alert, Badge, Button, Center, Checkbox, Group, Loader, Modal, NumberInput, Paper, SegmentedControl,
+  Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper, SegmentedControl,
   Stack, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { useChatOptions } from '../chat/models';
-import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
 
@@ -521,10 +521,7 @@ export default function LearningPage() {
       {activeSection === 'mistakes' && actionError && <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
         {actionError instanceof Error ? actionError.message : t({ en: 'Could not update exercises.', zh: '无法更新习题。' })}
       </Alert>}
-      {loading && <Center py="xl"><Stack align="center" gap="xs">
-        <Loader size="sm" />
-        <Text size="sm" c="dimmed">{t({ en: 'Loading learning data', zh: '正在加载学习数据' })}</Text>
-      </Stack></Center>}
+      {loading && <DirectoryRowsSkeleton rows={5} label={t({ en: 'Loading learning data', zh: '正在加载学习数据' })} />}
 
       {!loading && !loadError && activeSection === 'mistakes' && <>
         {(mistakes.data?.total ?? 0) > 0 && <Group className={directory.toolbar}>

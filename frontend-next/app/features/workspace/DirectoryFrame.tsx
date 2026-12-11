@@ -21,6 +21,20 @@ export function DirectorySearch({ label, value, onChange, compact }: {
     startAdornment={<SearchIcon size={16} />} onChange={(event) => onChange(event.currentTarget.value)} />;
 }
 
+export function DirectoryRowsSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div className={`scSkeletonGroup ${styles.loadingList}`} role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div className={styles.loadingRow} aria-hidden="true" key={index}>
+          <span className={`scSkeletonLine ${styles.loadingTitle}`} />
+          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="86" />
+          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="58" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function DirectoryEmpty({ icon, title, description, action }: {
   icon: ReactNode;
   title: string;

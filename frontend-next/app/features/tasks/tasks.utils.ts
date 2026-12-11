@@ -47,9 +47,3 @@ export function isoFromDateTimeLocal(value: string): string | null {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
-
-export function defaultNextRun(): string {
-  const date = new Date(Date.now() + 60 * 60 * 1000);
-  date.setSeconds(0, 0);
-  return toDateTimeLocal(date.toISOString());
-}

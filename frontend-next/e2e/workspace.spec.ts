@@ -20,7 +20,7 @@ function history(start: number, size: number) {
   });
 }
 
-async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId: string | null = newId) {
+async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId: string | null = newId, holdFiles?: Promise<void>) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -120,7 +120,10 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
       case '/api/v2/project-connectors':
         return route.fulfill({ json: { configured: true, connectors: [], openConnector: false } });
       case '/api/v2/files':
+        await holdFiles;
         return route.fulfill({ json: { files: [] } });
+      case '/api/v2/artifacts':
+        return route.fulfill({ json: { artifacts: [] } });
       case '/api/v2/search':
         return route.fulfill({ json: { hits: [] } });
       case '/api/v2/prompts':
@@ -201,6 +204,55 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(find).toBeFocused();
   await find.press('Escape');
   await expect(followUp).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('scheduled task starters begin an AI scheduling conversation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => { finishResponse = resolve; });
+  const { errors, wasSent, request } = await fixture(page, holdResponse);
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-web-chat-options', JSON.stringify({
+      state: { reasoning: 'medium' }, version: 0,
+    }));
+    localStorage.setItem('socrates-next-draft:fixture-user:new', 'Keep this draft');
+  });
+  await page.goto('/scheduled');
+  await expect(page.getByRole('heading', { name: 'Scheduled tasks' })).toBeVisible();
+  try {
+    await page.getByText('Daily briefing', { exact: true }).click();
+    await expect(page).toHaveURL('/');
+    await expect.poll(wasSent).toBe(true);
+    const prompt = request()?.messages.at(-1)?.content ?? '';
+    expect(prompt).toContain('daily scheduled task');
+    expect(prompt).toContain('Create a brief daily plan');
+    expect(prompt).toContain('Ask me for any missing');
+    await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+    await expect(page.locator('[data-composer-root] textarea')).toHaveValue('Keep this draft');
+  } finally {
+    finishResponse();
+  }
+  await expect(page.getByText('The slope is')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('directory skeletons use a smooth shimmer while loading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let releaseFiles = () => {};
+  const holdFiles = new Promise<void>((resolve) => { releaseFiles = resolve; });
+  const { errors } = await fixture(page, undefined, newId, holdFiles);
+  await page.goto('/library');
+  const skeleton = page.locator('[data-visible][data-animate]').first();
+  await expect(skeleton).toBeVisible();
+  const shimmer = await skeleton.evaluate((element) => {
+    const style = getComputedStyle(element, '::after');
+    return { name: style.animationName, duration: style.animationDuration, image: style.backgroundImage };
+  });
+  expect(shimmer).toMatchObject({ name: 'sc-skeleton-shimmer', duration: '1.45s' });
+  expect(shimmer.image).toContain('linear-gradient');
+  releaseFiles();
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -476,11 +528,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeHidden();
   await tools.click();
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
+  await expect(libraryDialog).toBeVisible();
   await expect(page.getByText('No files found')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(libraryDialog).toBeHidden();
   await page.setViewportSize({ width: 390, height: 460 });
   await tools.click();
   await expect(menu).toBeInViewport();

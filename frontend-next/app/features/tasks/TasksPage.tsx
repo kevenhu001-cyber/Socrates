@@ -1,21 +1,19 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
+import { DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
-  Center,
   Group,
-  Loader,
   Modal,
   Paper,
   Stack,
   Text,
   Title,
 } from '@mantine/core';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { AlertIcon, PlusIcon, ScheduledIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
@@ -32,6 +30,16 @@ import type { ScheduledTask } from './tasks.types';
 
 type Scope = 'all' | 'active';
 
+function frequencyTextZh(frequency: TaskTemplate['frequency']) {
+  switch (frequency) {
+    case 'hourly': return '每小时';
+    case 'daily': return '每天';
+    case 'weekly': return '每周';
+    case 'monthly': return '每月';
+    default: return '一次性';
+  }
+}
+
 interface Banner {
   color: 'teal' | 'red';
   message: string;
@@ -39,6 +47,7 @@ interface Banner {
 
 export default function TasksPage() {
   const t = useLanguage();
+  const navigate = useNavigate();
   const { section } = useParams<{ section?: string }>();
   const tasks = useTasksQuery();
   const runTask = useRunTaskMutation();
@@ -46,16 +55,28 @@ export default function TasksPage() {
   const deleteTask = useDeleteTaskMutation();
   const [scope, setScope] = useState<Scope>(() => (section === 'active' ? 'active' : 'all'));
   const [query, setQuery] = useState('');
-  const [formOpen, setFormOpen] = useState(() => section === 'new');
+  const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ScheduledTask | null>(null);
-  const [template, setTemplate] = useState<TaskTemplate | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ScheduledTask | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
 
+  const openCreate = useCallback((selectedTemplate: TaskTemplate | null = null) => {
+    const prompt = selectedTemplate
+      ? t({
+          en: `I want to create a ${selectedTemplate.frequency} scheduled task: ${t(selectedTemplate.prompt)} Ask me for any missing concrete time or details first, then create it once everything is clear.`,
+          zh: `我想创建一个${frequencyTextZh(selectedTemplate.frequency)}定时任务：${t(selectedTemplate.prompt)}。请先问我缺少的具体时间和细节，确认清楚后再帮我创建。`,
+        })
+      : t({
+          en: 'I want to create a scheduled task. Please ask me what it should do, when it should first run, and how often it should repeat; once everything is clear, create it for me.',
+          zh: '我想创建一个定时任务。请问我需要它做什么、首次什么时候运行、按什么频率重复；确认清楚后再帮我创建。',
+        });
+    void navigate('/', { state: { composePrompt: prompt, composeSend: true } });
+  }, [navigate, t]);
+
   useEffect(() => {
     if (section === 'active') setScope('active');
-    if (section === 'new') setFormOpen(true);
-  }, [section]);
+    if (section === 'new') openCreate();
+  }, [section, openCreate]);
 
   const visibleTasks = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -70,15 +91,8 @@ export default function TasksPage() {
   const hasTasks = allTasks.length > 0;
   const searching = query.trim().length > 0;
 
-  const openCreate = (selectedTemplate: TaskTemplate | null = null) => {
-    setEditingTask(null);
-    setTemplate(selectedTemplate);
-    setFormOpen(true);
-  };
-
   const openEdit = (task: ScheduledTask) => {
     setEditingTask(task);
-    setTemplate(null);
     setFormOpen(true);
   };
 
@@ -185,14 +199,7 @@ export default function TasksPage() {
         ) : null}
 
         {tasks.isPending ? (
-          <Center py="xl">
-            <Stack align="center" gap="xs">
-              <Loader size="sm" />
-              <Text size="sm" c="dimmed">
-                {t({ en: 'Loading tasks', zh: '正在加载任务' })}
-              </Text>
-            </Stack>
-          </Center>
+          <DirectoryRowsSkeleton label={t({ en: 'Loading tasks', zh: '正在加载任务' })} />
         ) : tasks.error ? (
           <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
             <Stack gap="sm" align="flex-start">
@@ -216,7 +223,7 @@ export default function TasksPage() {
               <span className={directory.emptyIcon} aria-hidden="true"><ScheduledIcon size={24} /></span>
               <Title order={2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
               <Text size="sm" c="dimmed" ta="center">
-                {t({ en: 'Choose a starter or write a task of your own.', zh: '从以下示例开始，或编写自己的任务。' })}
+                {t({ en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.', zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。' })}
               </Text>
             </div>
             {TASK_TEMPLATES.map((preset) => (
@@ -276,14 +283,11 @@ export default function TasksPage() {
       <TaskFormModal
         opened={formOpen}
         task={editingTask}
-        template={template}
         onClose={closeForm}
         onSaved={() =>
           setBanner({
             color: 'teal',
-            message: editingTask
-              ? t({ en: 'Task saved.', zh: '任务已保存。' })
-              : t({ en: 'Task created.', zh: '任务已创建。' }),
+            message: t({ en: 'Task saved.', zh: '任务已保存。' }),
           })
         }
       />

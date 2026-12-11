@@ -38,8 +38,9 @@ export default function ChatPage() {
   const [search] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeState = location.state as { composePrompt?: unknown; adoptedFrom?: unknown } | null;
+  const routeState = location.state as { composePrompt?: unknown; composeSend?: unknown; adoptedFrom?: unknown } | null;
   const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
+  const initialAutoSend = routeState?.composeSend === true;
   const adoptedFrom = typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
   const t = useLanguage();
@@ -78,16 +79,16 @@ export default function ChatPage() {
   return <Conversation key={conversationKey} conversationKey={conversationKey}
     session={incognito ? undefined : session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
     projectId={incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)}
-    initialPrompt={initialPrompt} />;
+    initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
 }
 
 function ConversationSkeleton() {
   const t = useLanguage();
-  return <div className={styles.conversationSkeleton} aria-busy="true">
+  return <div className={`scSkeletonGroup ${styles.conversationSkeleton}`} aria-busy="true">
     <VisuallyHidden>{t({ en: 'Loading conversation', zh: '正在加载对话' })}</VisuallyHidden>
-    <span />
-    <span />
-    <span />
+    <span className="scSkeletonLine" />
+    <span className="scSkeletonLine" />
+    <span className="scSkeletonLine" />
   </div>;
 }
 
@@ -155,12 +156,13 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   </header>;
 }
 
-function Conversation({ session, userId, userName, projectId, initialPrompt, conversationKey }: {
+function Conversation({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversationKey }: {
   session?: SessionDetail;
   userId: string;
   userName?: string;
   projectId?: string;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
   conversationKey: string;
 }) {
   const { model, pending } = useModels();
@@ -168,16 +170,17 @@ function Conversation({ session, userId, userName, projectId, initialPrompt, con
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
     <ConversationBody session={session} userId={userId} userName={userName} projectId={projectId}
-      initialPrompt={initialPrompt} conversation={conversation} noModel={!model && !pending} />
+      initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} conversation={conversation} noModel={!model && !pending} />
   </AssistantRuntimeProvider>;
 }
 
-function ConversationBody({ session, userId, userName, projectId, initialPrompt, conversation, noModel }: {
+function ConversationBody({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversation, noModel }: {
   session?: SessionDetail;
   userId: string;
   userName?: string;
   projectId?: string;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
   conversation: ReturnType<typeof useConversation>;
   noModel: boolean;
 }) {
@@ -191,7 +194,11 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
-  const [pendingInitialPrompt, setPendingInitialPrompt] = useState(initialPrompt);
+  const [pendingInitialPrompt, setPendingInitialPrompt] = useState<{ text: string; autoSend: boolean }>();
+  useEffect(() => {
+    if (initialPrompt) setPendingInitialPrompt({ text: initialPrompt, autoSend: initialAutoSend });
+  }, [initialPrompt, initialAutoSend]);
+  const consumeInitialPrompt = useCallback(() => setPendingInitialPrompt(undefined), []);
   useLayoutEffect(() => {
     const element = dock.current;
     const scrollport = viewport.current;
@@ -211,8 +218,15 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     if (previous == null || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
     const delta = previous - element.getBoundingClientRect().top;
     if (Math.abs(delta) < 12) return;
-    const flight = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
-      duration: motion.panel, easing: getComputedStyle(element).getPropertyValue('--sc-ease-panel').trim() || 'ease-out',
+    // Move the whole footer, not just the composer: the glass backdrop and
+    // bottom treatment travel with the control instead of the input appearing
+    // to detach and fly across an already-docked footer. Long-distance travel
+    // uses an ease-in-out curve; the small-control ease-out curve covers most
+    // of the distance in its first frames and reads as a jump here.
+    const target = element.parentElement ?? element;
+    const flight = target.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+      duration: motion.dock,
+      easing: getComputedStyle(target).getPropertyValue('--sc-ease-dock').trim() || 'cubic-bezier(.4, 0, .2, 1)',
     });
     return () => flight.cancel();
   }, [isEmpty]);
@@ -257,7 +271,8 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
             <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
             <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
               draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
-              initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
+              initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
+              onInitialPromptConsumed={consumeInitialPrompt} />
           </div>
         </ThreadPrimitive.ViewportFooter>
       </ThreadPrimitive.Viewport>
@@ -338,11 +353,12 @@ function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; on
   </div>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
@@ -350,8 +366,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   projectId?: string;
 }) {
   const t = useLanguage();
+  const aui = useAui();
   const { mode, learningMode, setLearningMode, addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
+  const incognito = useIncognito((state) => state.on);
+  const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
+  const handoffPreviousDraft = useRef<string | null>(null);
   /* A surface's `prompt` button hands its text to the composer instead of
      sending immediately, so the reader can edit before it goes out. */
   useEffect(() => {
@@ -365,11 +385,43 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
   useEffect(() => {
-    if (!initialPrompt) return;
-    setComposerText(root.current, initialPrompt);
+    if (!initialPrompt) {
+      handoffPreviousDraft.current = null;
+      return;
+    }
+    const composer = aui.composer();
+    /* Capture the existing draft once before the handoff overwrites it. The
+       draft sibling may not have rehydrated the composer yet on the first pass,
+       so fall back to the same storage key it owns. */
+    if (handoffPreviousDraft.current == null) {
+      handoffPreviousDraft.current = composer.getState().text;
+      if (!handoffPreviousDraft.current && !incognito && userId && draftKey) {
+        try { handoffPreviousDraft.current = localStorage.getItem(`socrates-next-draft:${userId}:${draftKey}`) ?? ''; } catch { /* Best-effort. */ }
+      }
+    }
+    const previousDraft = handoffPreviousDraft.current;
+    const handoffText = !initialAutoSend && previousDraft.trim() && previousDraft !== initialPrompt
+      ? `${previousDraft}\n\n${initialPrompt}`
+      : initialPrompt;
+    composer.setText(handoffText);
     root.current?.querySelector('textarea')?.focus();
-    onInitialPromptConsumed?.();
-  }, [initialPrompt, onInitialPromptConsumed]);
+    if (!initialAutoSend) {
+      onInitialPromptConsumed?.();
+      return undefined;
+    }
+    if (disabled || sendBlocked) return undefined;
+    /* Let the controlled textarea paint the handed-off prompt before the
+       programmatic send, then consume the route state exactly once. A draft
+       that was already waiting in the composer belongs to the user, so put it
+       back after the handoff instead of silently discarding it. */
+    const frame = requestAnimationFrame(() => {
+      composer.setText(initialPrompt);
+      composer.send();
+      if (previousDraft.trim() && previousDraft !== initialPrompt) composer.setText(previousDraft);
+      onInitialPromptConsumed?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [aui, disabled, draftKey, incognito, initialAutoSend, initialPrompt, onInitialPromptConsumed, sendBlocked, userId]);
 
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
@@ -391,7 +443,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   });
   /* Markdown micro-formatting: wrap the current selection (or insert an
      empty marker pair) without leaving the keyboard flow. */
-  const incognito = useIncognito((state) => state.on);
   /* Canvas: a per-conversation scratch document beside the chat. Text
      persists on-device; it can be handed to the composer as context or
      saved into the library as a Markdown file. */

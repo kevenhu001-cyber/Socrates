@@ -63,8 +63,11 @@
   --sc-motion-overlay: 180ms;
   --sc-motion-drawer: 240ms;
   --sc-motion-reveal: 350ms;
+  --sc-motion-dock: 340ms;
+  --sc-motion-shimmer: 1.45s;
   --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
   --sc-ease-panel: var(--sc-ease-out);
+  --sc-ease-dock: cubic-bezier(.4, 0, .2, 1);
 }
 
 /* Use the pinned Apps SDK UI palette for the default theme. Mantine still
@@ -237,6 +240,8 @@
     --sc-motion-overlay: 0ms;
     --sc-motion-drawer: 0ms;
     --sc-motion-reveal: 0ms;
+    --sc-motion-dock: 0ms;
+    --sc-motion-shimmer: 0ms;
   }
 }
 

@@ -42,6 +42,13 @@ function savePendingTurn(sessionId: string, value?: Pending) {
   }
 }
 
+function hasScheduleTaskResult(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasScheduleTaskResult);
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  return record.name === 'schedule_task' && (record.ok === true || record.status === 'completed');
+}
+
 function makeAssistant(id: string): StoredMessage {
   return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
 }
@@ -212,11 +219,14 @@ export function useConversation({
       onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
       onToolUse: tool(true),
       onToolProgress: tool(false),
-      onToolResult: tool(false),
+      onToolResult: (value) => {
+        if (hasScheduleTaskResult(value)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+        tool(false)(value);
+      },
       onRetry: (notice) => setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts }),
       onToolApproval: () => setApprovalWaiting(true),
     };
-  }, [publish]);
+  }, [publish, queryClient]);
 
   useEffect(() => {
     mounted.current = true;

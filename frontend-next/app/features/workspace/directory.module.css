@@ -56,6 +56,27 @@
 .emptyHint { max-inline-size: 38ch; color: var(--sc-dimmed); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
 .empty > :is(button, a) { margin-block-start: .375rem; }
 
+.loadingList {
+  display: grid;
+}
+.loadingRow {
+  display: grid;
+  gap: 9px;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--sc-line);
+}
+.loadingRow:last-child { border-bottom: 0; }
+.loadingTitle, .loadingLine { height: 11px; }
+.loadingTitle { width: 34%; height: 12px; }
+.loadingLine[data-width='86'] { width: 86%; }
+.loadingLine[data-width='58'] { width: 58%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .page { animation: directory-page-in var(--sc-motion-standard) var(--sc-ease-out) both; }
+}
+@keyframes directory-page-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .search { width: 100%; min-width: 0; }
 .toolbar > .search { flex: 1 1 10rem; }

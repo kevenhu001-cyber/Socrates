@@ -7,6 +7,34 @@ svg.lucide {
   stroke-width: 1.7;
 }
 
+:root {
+  --sc-skeleton-image: linear-gradient(90deg,
+    var(--sc-soft) 25%,
+    color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
+    var(--sc-soft) 75%);
+}
+.scSkeletonGroup { opacity: 1; }
+.scSkeletonLine {
+  display: block;
+  border-radius: 999px;
+}
+.scSkeletonLine, .scSkeleton[data-visible][data-animate]::after {
+  background: var(--sc-skeleton-image);
+  background-size: 220% 100%;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scSkeletonGroup {
+    opacity: 0;
+    animation: sc-skeleton-visible 1ms linear 140ms forwards;
+  }
+  .scSkeletonLine,
+  .scSkeleton[data-visible][data-animate]::after {
+    animation: sc-skeleton-shimmer var(--sc-motion-shimmer) linear infinite;
+  }
+}
+@keyframes sc-skeleton-visible { to { opacity: 1; } }
+@keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
+
 html, body {
   margin: 0;
   min-width: 0;

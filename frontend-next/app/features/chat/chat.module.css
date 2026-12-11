@@ -547,6 +547,13 @@
   padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .transcript { animation: transcript-in var(--sc-motion-standard) var(--sc-ease-out) both; }
+}
+@keyframes transcript-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
 .findBar {
   position: sticky;
   inset-block-start: 0;
@@ -960,36 +967,17 @@
   overflow: hidden;
 }
 .toolSkeleton[data-compact] { padding-block: 10px; }
-.toolSkeletonTitle, .toolSkeletonLine, .toolSkeletonStage {
-  display: block;
-  background: linear-gradient(90deg,
-    var(--sc-soft) 25%,
-    color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
-    var(--sc-soft) 75%);
-  background-size: 220% 100%;
-}
 .toolSkeletonTitle {
   width: 34%;
   height: 11px;
-  border-radius: 999px;
 }
-.toolSkeletonLine {
-  height: 10px;
-  border-radius: 999px;
-}
+.toolSkeletonLine { height: 10px; }
 .toolSkeletonLine[data-width='86'] { width: 86%; }
 .toolSkeletonLine[data-width='64'] { width: 64%; }
 .toolSkeletonStage {
   height: 132px;
   border-radius: 12px;
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .toolSkeletonTitle, .toolSkeletonLine, .toolSkeletonStage {
-    animation: skeleton-shimmer 1.35s linear infinite;
-  }
-  .toolSkeletonStage { animation-duration: 1.65s; }
-}
-
 .spin { animation: tool-spin .9s linear infinite; }
 @keyframes tool-spin { to { transform: rotate(360deg); } }
 
@@ -2898,25 +2886,11 @@
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
   padding-block-start: clamp(3rem, 11dvh, 7rem);
-  opacity: 0;
-  animation: skeleton-visible 1ms linear 200ms forwards;
 }
-.conversationSkeleton span {
-  display: block;
-  height: 15px;
-  border-radius: 999px;
-  background: linear-gradient(90deg,
-    var(--sc-soft) 25%,
-    color-mix(in srgb, var(--sc-soft) 62%, var(--sc-panel)) 50%,
-    var(--sc-soft) 75%);
-  background-size: 220% 100%;
-  animation: skeleton-shimmer 1.4s linear infinite;
-}
+.conversationSkeleton span { height: 15px; }
 .conversationSkeleton span:nth-child(2) { width: 54%; }
 .conversationSkeleton span:nth-child(3) { width: 82%; }
 .conversationSkeleton span:nth-child(4) { width: 68%; }
-@keyframes skeleton-visible { to { opacity: 1; } }
-@keyframes skeleton-shimmer { to { background-position-x: -220%; } }
 
 .threadActions, .threadHeading, .mobileThreadHeader {
   transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
