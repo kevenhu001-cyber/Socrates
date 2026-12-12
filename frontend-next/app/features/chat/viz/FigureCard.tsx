@@ -31,6 +31,6 @@ export function FigureCard({ title, label = title, caption, actions, language, c
       {actions}
     </div>}
     <div className={styles.figureStage}>{children}</div>
-    {caption && <Text className={styles.figureCaption} size="sm" c="dimmed">{caption}</Text>}
+    {caption && <Text className={styles.figureCaption} c="dimmed">{caption}</Text>}
   </section>;
 }

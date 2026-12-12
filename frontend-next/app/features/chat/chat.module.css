@@ -664,13 +664,14 @@
   white-space: pre-wrap;
 }
 
-/* Reference measure: 16 over 28 prose leading. */
-.assistantMessage { line-height: 1.75; }
+.assistantMessage { line-height: 1.7; }
 
 .markdown {
   font-size: inherit;
-  line-height: 1.75;
+  line-height: 1.7;
 }
+
+.assistantMessage .markdown:not([data-rich-text]) { font-size: 1.125rem; }
 
 .markdown .citationLink {
   display: inline-block;
@@ -1190,7 +1191,7 @@
     width: min(calc(100% - 40px), var(--sc-content-width));
   }
   .userMessage { line-height: 1.55; }
-  .assistantMessage .markdown { line-height: 1.55; }
+  .assistantMessage .markdown { line-height: 1.6; }
   .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
@@ -1482,7 +1483,7 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1.4;
 }
 .figureStage { min-width: 0; border-end-start-radius: inherit; border-end-end-radius: inherit; }
@@ -1529,13 +1530,13 @@
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover { color: var(--sc-text); }
-.figureHead .vizIconButton { color: var(--sc-dimmed); }
+.figureHead .vizIconButton[data-compact] { --sc-icon-target: var(--sc-control-small); color: var(--sc-dimmed); }
+.figureHead .vizIconButton svg { width: 14px; height: 14px; }
 .figureHead .vizIconButton:not(:disabled):hover { color: var(--sc-text); }
 .figureHead .vizIconButton:disabled { opacity: .5; }
 .vizBody { position: relative; overflow: hidden; border-end-start-radius: inherit; border-end-end-radius: inherit; }
-.vizFrame, .vizExpandedFrame { display: block; width: 100%; border: 0; }
-.vizFrame { opacity: 0; }
-.vizBody[data-state='ready'] .vizFrame { opacity: 1; transition: opacity var(--sc-motion-standard) var(--sc-ease-out); }
+.vizFrame { display: block; width: 100%; border: 0; }
+.vizBody:not([data-state='ready']) .vizFrame, .chartViewport > [data-render-pending] { visibility: hidden; }
 .vizExpandedFrame { height: min(72dvh, 48rem); }
 .vizPending, .vizPendingInline, .vizFail {
   display: flex;
@@ -1590,10 +1591,10 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .vizTab { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
-  /* Options stretch to control height minus the track gutter, so size the
-     capsule past the 44px target to leave each option at 44px. */
-  .vizTabs.vizTabs { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
-  .vizTabs [class*='SegmentedControlOption'] { min-inline-size: var(--sc-control-touch); }
+  /* Options are inset by the track gutter. Keep a full compact target. */
+  .figureHead .vizIconButton[data-compact] { --sc-icon-target: var(--sc-control); }
+  .vizTabs.vizTabs { --segmented-control-size: calc(var(--sc-control-small) + 2 * var(--segmented-control-gutter)); }
+  .vizTabs [class*='SegmentedControlOption'] { min-inline-size: var(--sc-control-small); }
 }
 @media (max-width: 24em) {
   .vizTabs [class*='SegmentedControlOption'] > span > span { display: none; }
@@ -1603,7 +1604,7 @@
   .vizPendingDot { animation: breathe 1.6s ease-in-out 3; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .vizBody[data-state='ready'] .vizFrame, .vizTab, .figureHead .vizIconButton { transition: none; }
+  .vizTab, .figureHead .vizIconButton { transition: none; }
 }
 @keyframes rich-content-in { from { opacity: .45; transform: translateY(2px); } }
 
@@ -1732,7 +1733,7 @@
   overflow-wrap: anywhere;
 }
 
-.surfaceText { margin: 0; }
+.surfaceText.surfaceText { margin: 0; font-size: 1.125rem; }
 
 /* A note or an unrendered node is one quiet line on a soft ground, with the
    words doing the work; tone lives in a small dot, not a coloured wash. */
@@ -1883,7 +1884,7 @@
   scrollbar-color: var(--sc-line-strong) transparent;
 }
 
-.surfaceTable { font-size: .8125rem; }
+.surfaceTable { font-size: .9375rem; }
 
 .surfaceTable :is(th, td) {
   padding: .5rem .75rem;
@@ -2071,7 +2072,7 @@
 .surfaceAccordionBody {
   padding: 0 0 .75rem;
   color: var(--sc-dimmed);
-  font-size: .8125rem;
+  font-size: 1rem;
   line-height: 1.55;
 }
 
@@ -2808,13 +2809,10 @@
   gap: 2px;
   margin-inline-start: auto;
 }
-.figureDataButton {
-  min-block-size: var(--sc-control-small);
-  color: var(--sc-dimmed);
-}
+.figureDataButton { min-block-size: var(--sc-control-small); color: var(--sc-dimmed); }
 .figureDataButton[aria-pressed='true'] { background: var(--sc-active); color: var(--sc-text); }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .figureDataButton { min-block-size: var(--sc-control-touch); }
+  .figureDataButton { min-block-size: var(--sc-control); }
 }
 
 .figureData {

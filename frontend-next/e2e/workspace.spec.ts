@@ -1251,6 +1251,17 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
     try { if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('mantine-color-scheme-value', 'light'); } catch { /* Sandboxed figure frames have no storage access. */ }
+    const pending: MessageEvent[] = [];
+    const holdReady = (event: MessageEvent) => {
+      if (event.data?.type !== 'viz-ready') return;
+      event.stopImmediatePropagation();
+      pending.push(event);
+    };
+    window.addEventListener('message', holdReady);
+    window.addEventListener('fixture-reveal-figure', () => {
+      window.removeEventListener('message', holdReady);
+      for (const { data, source } of pending) window.dispatchEvent(new MessageEvent('message', { data, source }));
+    }, { once: true });
   });
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
     json: { id: richId, title: 'Figures', messages: [
@@ -1264,8 +1275,13 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   const vector = page.getByRole('region', { name: 'Vector graphic' });
   const diagram = page.getByRole('region', { name: 'Mermaid diagram' });
-  await expect(vector.locator('[data-state="ready"]')).toBeVisible();
   const frame = vector.locator('iframe');
+  await expect(vector.frameLocator('iframe').locator('circle')).toBeAttached();
+  await expect(frame).toHaveCSS('visibility', 'hidden');
+  await expect(frame).toHaveAttribute('tabindex', '-1');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-reveal-figure')));
+  await expect(vector.locator('[data-state="ready"]')).toBeVisible();
+  await expect(frame).toBeVisible();
   await expect(frame).not.toHaveAttribute('tabIndex', /.*/);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
@@ -1301,8 +1317,9 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
     const control = diagram.getByRole(role, { name, exact: true });
     await expect(control).toBeVisible();
     const bounds = await control.boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(44);
-    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    expect(bounds?.width).toBeGreaterThanOrEqual(32);
+    expect(bounds?.height).toBeGreaterThanOrEqual(32);
+    expect(bounds?.height).toBeLessThanOrEqual(36);
   }
   const expand = diagram.getByRole('button', { name: 'Expand' });
   const expandBounds = await expand.boundingBox();
@@ -1338,7 +1355,7 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(dialog.locator('[data-mermaid] svg')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(expand).toBeFocused();
-  /* Phone dark zh: the capsule keeps its text labels and 44px targets. */
+  /* Phone dark zh: the compact capsule keeps its text labels. */
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -1353,7 +1370,7 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(diagramZh.locator('[data-mermaid] svg')).toBeVisible();
   const diagramZhTabs = diagramZh.getByRole('radiogroup', { name: '图形视图' });
   const diagramZhTabsBox = await diagramZhTabs.boundingBox();
-  expect(diagramZhTabsBox?.height).toBeGreaterThanOrEqual(44);
+  expect(diagramZhTabsBox?.height).toBeLessThan(44);
   const headingBox = await diagramZh.getByText('Mermaid 图表', { exact: true }).boundingBox();
   expect(diagramZhTabsBox!.y - (headingBox!.y + headingBox!.height)).toBeLessThanOrEqual(16);
   for (const name of ['预览', '源码']) {
@@ -1361,7 +1378,7 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
     await expect(control).toBeVisible();
     await expect(control).toContainText(name);
     const bounds = await control.boundingBox();
-    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBe(32);
   }
   await diagramZh.screenshot({ path: testInfo.outputPath('figures-phone-dark.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
@@ -1518,7 +1535,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   }));
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toBeVisible();
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '18px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -1531,7 +1548,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(chartSvg).toBeVisible();
   expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
   const expandFigure = figure.getByRole('button', { name: 'Expand figure' });
-  expect((await expandFigure.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await expandFigure.boundingBox())?.height).toBe(36);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Frequency' });
   const oldSvg = await chartSvg.elementHandle();
@@ -1949,6 +1966,8 @@ test('committed cards open on arrival without overriding a manual collapse', asy
               ] },
               { id: 'wiring', type: 'visualization', template: 'svg_illustration', title: 'Delta and star wiring',
                 payload: { source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="180" height="90"><path d="M20 120H140L80 30Z M200 120L260 85L310 120 M260 85V30" stroke="currentColor" stroke-width="4" fill="none"/></svg>' } },
+              { id: 'counter', type: 'visualization', template: 'interactive_simulation', title: 'Ready counter',
+                payload: { source: '<output id="count">Starting</output><script>addEventListener("load", () => { document.getElementById("count").textContent = "Ready"; });</script>' } },
             ] }));
             controller.enqueue(runtimeEvent(3, { type: 'ui.begin', surfaceId: 'second-surface', toolCallId: 'second-surface-call', textOffset: 0 }));
             controller.enqueue(runtimeEvent(4, { type: 'ui.commit', surfaceId: 'second-surface', nodes: [
@@ -1999,6 +2018,9 @@ test('committed cards open on arrival without overriding a manual collapse', asy
   expect((await expandedWiring.boundingBox())!.width).toBeGreaterThan(inlineWidth);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  const counter = firstDetails.getByRole('region', { name: 'Ready counter' });
+  await expect(counter.locator('iframe')).toBeVisible();
+  await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
   const flip = firstDetails.getByRole('button', { name: 'Turn the card' });
   await flip.click();
   await expect(firstDetails.getByText('Answer on the back')).toBeVisible();

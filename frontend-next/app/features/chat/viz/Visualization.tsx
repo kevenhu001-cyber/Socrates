@@ -1,6 +1,6 @@
 import { Button, Group, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
@@ -140,11 +140,12 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
   useEffect(() => {
     if (!chart || chart.isDisposed()) return;
     try {
-      /* Live simulation frames re-derive their series on every tick; like the
+      /* Paint the first frame in full before revealing the stage.
+         Live simulation frames re-derive their series on every tick; like the
          function figure they merge series+legend and skip animation so the
          svg root, camera and zoom survive each update. */
       const isSimulation = spec.template === 'demonstrationPlot';
-      const option = optionForChart(spec, chartPalette(dark, themeStyle), !staticMotion && !isSimulation);
+      const option = optionForChart(spec, chartPalette(dark, themeStyle), painted.current && !staticMotion && !isSimulation);
       series.current = Array.isArray(option.series) ? option.series : [];
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
       chart.setOption(option, updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
@@ -198,6 +199,7 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
 
   return <div className={styles.chartViewport}>
     <div ref={host} className={styles.surfaceChartStage} role="img"
+      data-render-pending={phase !== 'ready' || undefined}
       style={height == null ? undefined : { height }}
       aria-label={spec.accessibilitySummary || spec.title || undefined}
       tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
@@ -305,10 +307,19 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
      centers in a fixed stage and does not report. */
   const sizer = template === 'svg_illustration'
     ? ''
-    : '<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);try{parent.postMessage({type:"socrates-viz-size",height:h},"*")}catch(e){}}window.addEventListener("load",function(){setTimeout(report,0)});if(window.ResizeObserver){try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}}})()</script>';
+    : `<script>(function(){
+      function report(type) {
+        var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        parent.postMessage({type:type,height:height},"*");
+      }
+      addEventListener("load", function(){report("socrates-viz-ready")});
+      if (window.ResizeObserver) {
+        new ResizeObserver(function(){report("socrates-viz-size")}).observe(document.documentElement);
+      }
+    })()</script>`;
   /* The frame cannot load KaTeX itself, so labels are typeset by the parent.
      Appended after the body so the initial labels are already parsed. */
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${sizer}${body}${sandboxMathScript()}`;
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${body}${sizer}${sandboxMathScript()}`;
 }
 
 function escapeHtml(value: unknown) {
@@ -329,13 +340,10 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     () => sandboxDocument(source, spec.template, spec.title || '', dark),
     [source, spec.template, spec.title, dark],
   );
-  useEffect(() => {
-    /* The frame reloads on unpark; an old error no longer describes it. */
-    if (!parked) setError('');
-  }, [parked]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setLoaded(false);
-    setHeight(null);
+    setError('');
+    if (parked) return;
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       const data = event.data as {
@@ -351,14 +359,16 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
         return;
       }
       if (data?.type === 'socrates-viz-error') setError(String(data.message || '').slice(0, 300));
-      else if (data?.type === 'socrates-viz-size' && typeof data.height === 'number' && Number.isFinite(data.height)) {
+      else if ((data?.type === 'socrates-viz-size' || data?.type === 'socrates-viz-ready') &&
+        typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
         setHeight((current) => (current == null || Math.abs(current - next) > 2 ? next : current));
+        if (data.type === 'socrates-viz-ready') setLoaded(true);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [doc, frame]);
+  }, [doc, frame, parked]);
   const repair = () => dispatchPrompt(t({
     en: `The visualization "${spec.title || spec.template}" (${spec.template}) could not be displayed. Regenerate it with a complete, self-contained payload.`,
     zh: `可视化「${spec.title || spec.template}」（${spec.template}）无法显示。请用完整、自包含的数据重新生成它。`,
@@ -371,11 +381,19 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
       </Button>
     </>;
   }
+  const pending = parked || !loaded;
   return <>
-    <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
-      sandbox="allow-scripts" title={spec.title || spec.template}
-      srcDoc={parked ? undefined : doc} onLoad={() => setLoaded(true)}
-      style={height && !isSvg ? { height } : undefined} />
+    <div className={styles.chartViewport} aria-busy={pending && !error || undefined}>
+      <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
+        sandbox="allow-scripts" title={spec.title || spec.template}
+        srcDoc={parked ? undefined : doc} onLoad={isSvg && !parked ? () => setLoaded(true) : undefined}
+        data-render-pending={pending || undefined} aria-hidden={pending || undefined}
+        tabIndex={pending ? -1 : undefined}
+        style={height && !isSvg ? { height } : undefined} />
+      {pending && !error && <FigureStatus className={styles.chartStageStatus}>
+        {t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}
+      </FigureStatus>}
+    </div>
     {error && <Group gap={6}>
       <Text size="xs" c="dimmed">
         {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
