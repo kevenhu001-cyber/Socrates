@@ -27,9 +27,11 @@ class LoginLayoutContractTest {
         assertFalse(login.contains("exchangeBrowserLogin("))
     }
 
-    @Test fun loginCentersBrandIndependentlyAndConstrainsTheActionColumn() {
+    @Test fun loginUsesFrontendBrandAndConstrainsTheActionColumn() {
         val login = source("LoginScreen.kt")
-        assertTrue(login.contains("align(Alignment.Center).padding(horizontal = 52.dp)"))
+        assertTrue(login.contains("BrandMark(Modifier.size(28.dp)"))
+        assertTrue(login.contains("FontFamily.Serif"))
+        assertTrue(login.contains("align(Alignment.CenterStart)"))
         assertTrue(login.contains("align(Alignment.CenterEnd)"))
         assertTrue(login.contains("widthIn(max = 400.dp).fillMaxWidth()"))
         assertTrue(login.contains("heightIn(min = 52.dp)"))

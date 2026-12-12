@@ -45,8 +45,7 @@ class MainActivity : ComponentActivity() {
                 ?.getBoolean(STATE_NATIVE_WORKSPACE),
         )
         val transparent = android.graphics.Color.TRANSPARENT
-        val initialBarStyle = if (nativeWorkspace) SystemBarStyle.light(transparent, transparent)
-            else SystemBarStyle.auto(transparent, transparent)
+        val initialBarStyle = SystemBarStyle.auto(transparent, transparent)
         enableEdgeToEdge(statusBarStyle = initialBarStyle, navigationBarStyle = initialBarStyle)
         if (nativeWorkspace) {
             val chatViewModel = ViewModelProvider(this)[ChatViewModel::class.java]

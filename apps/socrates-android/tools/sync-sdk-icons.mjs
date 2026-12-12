@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
-const frontend = resolve(app, '../../frontend');
+const frontend = resolve(app, '../../frontend-next');
 const require = createRequire(resolve(frontend, 'package.json'));
 const { createElement } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
@@ -21,6 +21,8 @@ const names = {
   ThumbDownFilled: 'ThumbDownFilled', Speaker: 'SoundOnReadOutLoudSpeaker',
   Document: 'Document', Globe: 'Globe', Refresh: 'Regenerate', Person: 'User',
   Settings: 'Settings', SignOut: 'Logout', Eye: 'Eye', EyeOff: 'EyeOff', ChevronRight: 'ChevronRight',
+  Home: 'Home', Learning: 'NotebookCheck', MoreApps: 'Grid', Memory: 'Brain',
+  NewChat: 'ComposeEditSquare', ChevronLeft: 'ChevronLeft',
 };
 const version = JSON.parse(readFileSync(resolve(sdk, '../../../../package.json'), 'utf8')).version;
 const res = resolve(app, 'app/src/main/res/drawable');

@@ -19,10 +19,10 @@ class NativeControlsParityTest {
     @Test fun paletteAndTypographyFollowCurrentFrontendNeutralTokens() {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
-        listOf("0xFF1F1F1F", "0xFF6B6B6B", "0xFFF8F8F8", "0xFFE3E3E3").forEach {
-            assertTrue("Missing frontend-aligned token $it", controls.contains(it))
+        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFFCFCFC", "0xFFD9D9D9").forEach {
+            assertTrue("Missing frontend-next-aligned token $it", controls.contains(it))
         }
-        assertTrue(theme.contains("background = Color(0xFFF8F8F8)"))
+        assertTrue(theme.contains("background = SocratesDesign.Page"))
         assertTrue(theme.contains("bodyMedium = nativeType(14, 21)"))
     }
 
@@ -46,20 +46,23 @@ class NativeControlsParityTest {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
         listOf(
-            "val Accent = Color(0xFF222222)",
-            "val Link = Color(0xFF0060CC)",
-            "val PillSelected = Color(0xFFEEEEEE)",
-            "val LineSubtle = Color(0xFFEEEEEE)",
-            "val LineStrong = Color(0xFFDDDDDD)",
-            "val Placeholder = Color(0xFF8F8F8F)",
-            "val Avatar = Color(0xFF6B6B6B)",
-            "val ControlRadius = 8.dp",
+            "var Accent = Color(0xFF3A83F7)",
+            "var Link = Color(0xFF0169CC)",
+            "var PillSelected = Color(0xFFF3F3F3)",
+            "var LineSubtle = Color(0xFFF2F2F2)",
+            "var LineStrong = Color(0xFFD9D9D9)",
+            "var Placeholder = Color(0xFF5D5D5D)",
+            "var Avatar = Color(0xFF0F7F6B)",
+            "val ControlRadius = 10.dp",
             "val RowRadius = 10.dp",
-            "val DialogRadius = 16.dp",
+            "val DialogRadius = 24.dp",
             "val ComposerRadius = 28.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
-        assertTrue(theme.contains("secondary = Color(0xFF222222)"))
-        assertTrue(theme.contains("error = Color(0xFFB02D1C)"))
+        assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
+        assertTrue(theme.contains("error = SocratesDesign.Danger"))
+        assertTrue(controls.contains("internal fun applyPalette(dark: Boolean)"))
+        assertTrue(controls.contains("Page = Color.Black"))
+        assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -87,6 +90,10 @@ class NativeControlsParityTest {
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
+        assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
+        assertTrue(app.contains("centered = !expanded"))
+        assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
+        assertTrue(app.contains("width - attach.width - actions.width"))
         assertFalse(app.contains("val Blue ="))
         assertFalse(app.contains("0xFFF0F1FB"))
     }
@@ -94,7 +101,11 @@ class NativeControlsParityTest {
     @Test fun sidebarChromeUsesTheFrontendRowAndAvatarRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
-        assertTrue(app.contains("containerColor = SocratesDesign.Accent"))
+        assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew"))
+        assertTrue(app.contains("item(key = \"phone-directory\")"))
+        assertTrue(app.contains("ReferenceGlyph.Home"))
+        assertTrue(app.contains("Text(\"新建\""))
+        assertTrue(app.contains("ReferenceGlyph.Settings"))
         assertTrue(app.contains("SocratesDesign.Avatar"))
         assertFalse(app.contains("0xFF21B99F"))
         assertFalse(app.contains("Color(0xFF929292)"))

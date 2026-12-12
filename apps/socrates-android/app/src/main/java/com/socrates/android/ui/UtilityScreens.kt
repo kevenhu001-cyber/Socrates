@@ -44,7 +44,7 @@ fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Un
         Text("与 Socrates 一起思考、整理和探索。", color = SocratesDesign.Muted)
         Spacer(Modifier.height(12.dp))
         listOf(Triple("继续对话", "连接你的 Socrates 会话", onOpenChat), Triple("添加资料", "从设备选择文件作为对话背景", onAttach), Triple("连接设置", "管理你的 Socrates API 服务", onSettings)).forEach { (title, subtitle, action) ->
-            SocratesCard(onClick = action, containerColor = Color.White, modifier = Modifier.fillMaxWidth()) {
+            SocratesCard(onClick = action, containerColor = SocratesDesign.CardSurface, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
@@ -52,7 +52,7 @@ fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Un
             }
         }
         listOf("项目", "资料库", "助手", "定时任务", "图像", "记忆", "模型与服务商", "教学与测验", "插件", "Codex").forEach { feature ->
-            SocratesCard(onClick = { onFeature(feature) }, containerColor = Color.White, modifier = Modifier.fillMaxWidth()) {
+            SocratesCard(onClick = { onFeature(feature) }, containerColor = SocratesDesign.CardSurface, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(24.dp)) { Text(feature, style = MaterialTheme.typography.titleMedium) }
             }
         }

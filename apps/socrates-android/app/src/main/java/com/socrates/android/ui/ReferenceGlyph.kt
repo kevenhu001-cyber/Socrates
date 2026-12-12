@@ -53,6 +53,12 @@ enum class ReferenceGlyph(@DrawableRes val resource: Int) {
     Eye(R.drawable.sdk_eye),
     EyeOff(R.drawable.sdk_eye_off),
     ChevronRight(R.drawable.sdk_chevron_right),
+    Home(R.drawable.sdk_home),
+    Learning(R.drawable.sdk_learning),
+    MoreApps(R.drawable.sdk_more_apps),
+    Memory(R.drawable.sdk_memory),
+    NewChat(R.drawable.sdk_new_chat),
+    ChevronLeft(R.drawable.sdk_chevron_left),
 }
 
 @Composable

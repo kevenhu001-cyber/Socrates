@@ -58,7 +58,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
-    val markwon = remember(context, textPx) {
+    val markwon = remember(context, textPx, NativeReadingColors.textPrimary, NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link) {
         Markwon.builder(context)
             // Registered before JLatexMathPlugin adds its general-purpose $$ processor.
             .usePlugin(MarkwonInlineParserPlugin.create {

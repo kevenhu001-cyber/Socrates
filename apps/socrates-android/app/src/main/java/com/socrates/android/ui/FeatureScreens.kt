@@ -104,7 +104,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
         NativeSurfaceEntrance(Modifier.fillMaxSize(), background = SocratesDesign.Page) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = SocratesDesign.HeaderHeight).padding(horizontal = SocratesDesign.PageGutter), verticalAlignment = Alignment.CenterVertically) {
-                    SocratesIconButton(goBack, Modifier.background(Color.White, CircleShape), enabled = !busy) {
+                    SocratesIconButton(goBack, Modifier.background(SocratesDesign.PhoneControl, CircleShape), enabled = !busy) {
                         ReferenceIcon(ReferenceGlyph.Back, if (state.selected != null || editing) "返回" else "关闭")
                     }
                     Text(
@@ -185,7 +185,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                     Column(Modifier.fillMaxWidth().padding(horizontal = SocratesDesign.ComposerInset, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             SocratesField(query, { query = it }, Modifier.weight(1f).testTag("feature-search-$kind"), leadingIcon = { ReferenceIcon(ReferenceGlyph.Search, tint = SocratesDesign.Muted) }, placeholder = { Text("搜索$kind") }, singleLine = true, shape = CircleShape)
-                            if (kind == "资料库") SocratesIconButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.background(Color.White, CircleShape), enabled = !busy && !selectingLibrary && !state.loading) {
+                            if (kind == "资料库") SocratesIconButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.background(SocratesDesign.PhoneControl, CircleShape), enabled = !busy && !selectingLibrary && !state.loading) {
                                 if (busy) SocratesSpinner(Modifier.size(20.dp)) else ReferenceIcon(ReferenceGlyph.Plus, "上传资料")
                             }
                         }

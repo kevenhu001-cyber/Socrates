@@ -70,6 +70,7 @@ internal fun NativeMarkdownBlocks(
 }
 
 internal fun applyMarkdownProseTypography(view: android.widget.TextView, textPx: Float) {
+    view.setTextColor(NativeReadingColors.textPrimary)
     view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx)
     val metrics = view.paint.fontMetricsInt
     view.setLineSpacing(NativeReadingTypography.extraLineSpacingPx(

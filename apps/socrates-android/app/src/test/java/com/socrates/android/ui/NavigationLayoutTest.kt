@@ -38,10 +38,11 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerRetainsModeVisibilityAndRealAdjacentActions() {
+    @Test fun headerUsesFloatingControlsAndRealAdjacentActions() {
         val app = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
-        assertTrue(app.contains("if (!hasMessages || work)"))
-        assertTrue(app.contains("ChatModeSwitch(work, onMode"))
+        assertFalse(app.contains("ChatModeSwitch"))
+        assertTrue(app.contains("CircleAction(\"打开侧边栏\", onMenu"))
+        assertTrue(app.contains("well = true"))
         assertTrue(app.contains("onConversationAction(\"models\")"))
         assertTrue(app.contains("if (hasMessages) onNew"))
         assertTrue(app.contains("if (hasMessages && !work)"))
@@ -49,12 +50,13 @@ class NavigationLayoutTest {
         assertFalse(app.contains("height(SocratesDesign.HeaderHeight)"))
     }
 
-    @Test fun segmentedCapsuleHasRaisedSelectionAndFullSizeTabTargets() {
-        val layout = source("NavigationLayout.kt")
-        listOf("selectableGroup()", "heightIn(min = 44.dp)", "role = Role.Tab",
-            "shadow(if (selected) 2.dp else 0.dp", "if (selected) Color.White",
-            "background(SocratesDesign.PillSelected)", "if (!selected) onMode(mode)").forEach {
-            assertTrue("Missing segment contract: $it", layout.contains(it))
+    @Test fun phoneSectionDockMatchesFrontendGeometryAnimationAndTabTargets() {
+        val app = source("SocratesApp.kt").substringAfter("private fun PhoneSectionDock").substringBefore("internal fun ChatHeader")
+        listOf("主页", "学习中心", "更多", "height(46.dp)", "maxWidth * .095f",
+            "widthIn(max = 70.dp)", "role = Role.Tab", "SocratesMotion.MediumMillis",
+            "CubicBezierEasing(.2f, .8f, .2f, 1f)", "ReferenceGlyph.Home",
+            "ReferenceGlyph.Learning", "ReferenceGlyph.MoreApps").forEach {
+            assertTrue("Missing phone dock contract: $it", app.contains(it))
         }
     }
 
@@ -68,7 +70,7 @@ class NavigationLayoutTest {
         }
         assertTrue(app.contains("heightIn(min = 48.dp)"))
         assertTrue(app.contains("size(48.dp)"))
-        assertFalse(app.contains("height(48.dp)"))
+        assertTrue("frontend pins footer capsules at 48px", app.contains("Modifier.height(48.dp)"))
         assertFalse(app.contains("Modifier.weight(1f), contentPadding"))
     }
 
@@ -78,6 +80,7 @@ class NavigationLayoutTest {
         assertFalse("A separate Dialog window is inset by the status bar on some OEMs", drawer.contains("Dialog("))
         assertFalse(drawer.contains("DialogWindowProvider"))
         assertTrue(drawer.contains("BackHandler { drawerState.close() }"))
+        assertTrue(source("SocratesApp.kt").contains("SocratesDrawerSheet(Modifier.fillMaxWidth()"))
         assertTrue(drawer.contains("Modifier.clearAndSetSemantics {}"))
         assertTrue(controls.contains("WindowInsets.systemGestures.only(WindowInsetsSides.Bottom)"))
     }

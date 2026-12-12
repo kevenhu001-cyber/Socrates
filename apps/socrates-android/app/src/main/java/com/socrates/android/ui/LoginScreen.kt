@@ -69,7 +69,7 @@ fun AuthFlowSheet(
                     }
                 }
             },
-            modifier = Modifier.fillMaxSize().background(Color.White)
+            modifier = Modifier.fillMaxSize().background(SocratesDesign.Page)
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         )
     }
@@ -87,14 +87,18 @@ internal fun LoginLanding(
     Column(modifier) {
         // Center independently of the close control's width; 44dp target on both sides.
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp)) {
-            Text(
-                "Socrates",
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 52.dp).testTag("login-brand"),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = SocratesDesign.Ink,
-                textAlign = TextAlign.Center,
-            )
+            Row(Modifier.align(Alignment.CenterStart).testTag("login-brand"), verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(Modifier.size(28.dp), tint = SocratesDesign.Ink)
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "Socrates",
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SocratesDesign.Ink,
+                )
+            }
             SocratesIconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
                 ReferenceIcon(ReferenceGlyph.Close, "关闭登录", tint = SocratesDesign.Ink)
             }

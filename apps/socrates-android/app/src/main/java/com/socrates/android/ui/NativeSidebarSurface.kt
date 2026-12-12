@@ -4,6 +4,7 @@ package com.socrates.android.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.socrates.android.data.ChatSession
 import com.socrates.android.data.SessionActions
 import com.socrates.android.data.SessionHistory
@@ -40,10 +42,10 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun NativeSidebarSurface(
-    ui: ChatUiState, onNew: () -> Unit, onSelect: (ChatSession) -> Unit, onProfile: () -> Unit,
+    ui: ChatUiState, onNew: () -> Unit, onSelect: (ChatSession) -> Unit, onClose: () -> Unit,
+    onHome: () -> Unit, onLearning: () -> Unit, onMore: () -> Unit, onAccount: () -> Unit, onProfile: () -> Unit,
     onRefresh: () -> Unit, onSessionMenu: (ChatSession) -> Unit, onRestore: (ChatSession) -> Unit,
-    onImages: () -> Unit, onLibrary: () -> Unit, onProjects: () -> Unit, onAssistants: () -> Unit,
-    onTasks: () -> Unit, onPlugins: () -> Unit, onCodex: () -> Unit, onGlobalSearch: (String) -> Unit,
+    onGlobalSearch: (String) -> Unit,
 ) {
     var searching by rememberSaveable(ui.loggedIn, ui.baseUrl, ui.accountName) { mutableStateOf(false) }
     var query by rememberSaveable(ui.loggedIn, ui.baseUrl, ui.accountName) { mutableStateOf("") }
@@ -70,16 +72,10 @@ internal fun NativeSidebarSurface(
         verticalArrangement = SidebarFooterArrangement,
     ) {
         item(key = "sidebar-header") {
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Socrates", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                SocratesIconButton(onClick = {
-                    if (searching) { focus.clearFocus(); query = ""; tag = null }
-                    focusOnOpen = !searching
-                    searching = !searching
-                }, modifier = Modifier.size(48.dp)) {
-                    ReferenceIcon(if (searching) ReferenceGlyph.Close else ReferenceGlyph.Search,
-                        if (searching) "关闭会话搜索" else "搜索会话", Modifier.size(20.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(end = 4.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                SocratesIconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                    ReferenceIcon(ReferenceGlyph.ChevronLeft, "关闭导航", Modifier.size(20.dp))
                 }
             }
         }
@@ -104,13 +100,13 @@ internal fun NativeSidebarSurface(
             }
         }
         if (!searching) {
-            item(key = "library") { SidebarDestination(ReferenceGlyph.Archive, "资料库", onLibrary) }
-            item(key = "projects") { SidebarDestination(ReferenceGlyph.Folder, "项目", onProjects) }
-            item(key = "images") { SidebarDestination(ReferenceGlyph.Image, "图像", onImages) }
-            item(key = "tasks") { SidebarDestination(ReferenceGlyph.Clock, "定时任务", onTasks) }
-            item(key = "assistants") { SidebarDestination(ReferenceGlyph.Person, "助手", onAssistants) }
-            item(key = "plugins") { SidebarDestination(ReferenceGlyph.Plugin, "插件", onPlugins) }
-            item(key = "codex") { SidebarDestination(ReferenceGlyph.Compose, "Codex", onCodex) }
+            item(key = "phone-directory") {
+                Column(Modifier.padding(bottom = 14.dp)) {
+                    PhoneDirectoryDestination(ReferenceGlyph.Home, "主页", onHome)
+                    PhoneDirectoryDestination(ReferenceGlyph.Memory, "学习中心", onLearning)
+                    PhoneDirectoryDestination(ReferenceGlyph.MoreApps, "更多", onMore)
+                }
+            }
         }
         if (ui.loggedIn) {
             item(key = "history") {
@@ -149,18 +145,33 @@ internal fun NativeSidebarSurface(
             }
         }
         item(key = "sidebar-footer") {
-            Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 26.dp),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                SocratesButton(onClick = onNew, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp),
-                    shape = CircleShape, containerColor = SocratesDesign.Accent, contentColor = SocratesDesign.OnAccent) {
-                    ReferenceIcon(ReferenceGlyph.Compose, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp)); Text("聊天", style = MaterialTheme.typography.labelLarge)
+                SocratesButton(onClick = onNew, modifier = Modifier.height(48.dp),
+                    shape = CircleShape, containerColor = SocratesDesign.PhoneNew, contentColor = SocratesDesign.OnAccent,
+                    contentPadding = PaddingValues(horizontal = 20.dp)) {
+                    ReferenceIcon(ReferenceGlyph.NewChat, null, Modifier.size(24.dp))
+                    Spacer(Modifier.width(10.dp)); Text("新建", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
                 }
-                SocratesIconButton(onClick = onProfile, modifier = Modifier.size(48.dp).semantics { contentDescription = "帐号与设置" }) {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(SocratesDesign.Avatar).clearAndSetSemantics {},
-                        contentAlignment = Alignment.Center) {
-                        Text(if (ui.loggedIn) ui.accountName.take(1).uppercase().ifBlank { "S" } else "S",
-                            style = MaterialTheme.typography.labelLarge, color = SocratesDesign.OnAccent, maxLines = 1)
+                Row(Modifier.height(48.dp).clip(CircleShape).background(SocratesDesign.PhoneControl)
+                    .border(1.dp, SocratesDesign.PhoneEdge, CircleShape).padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    SocratesIconButton(onClick = onAccount, modifier = Modifier.size(44.dp, 48.dp).semantics { contentDescription = "账号" }) {
+                        Box(Modifier.size(32.dp).clip(CircleShape).background(SocratesDesign.Avatar).clearAndSetSemantics {},
+                            contentAlignment = Alignment.Center) {
+                            Text(if (ui.loggedIn) ui.accountName.take(1).uppercase().ifBlank { "S" } else "S",
+                                style = MaterialTheme.typography.labelLarge, color = SocratesDesign.OnAccent, maxLines = 1)
+                        }
+                    }
+                    SocratesIconButton(onClick = {
+                        focusOnOpen = !searching
+                        searching = !searching
+                        if (!searching) { focus.clearFocus(); query = ""; tag = null }
+                    }, modifier = Modifier.size(44.dp, 48.dp)) {
+                        ReferenceIcon(ReferenceGlyph.Search, "搜索对话", Modifier.size(24.dp), SocratesDesign.Ink)
+                    }
+                    SocratesIconButton(onClick = onProfile, modifier = Modifier.size(44.dp, 48.dp)) {
+                        ReferenceIcon(ReferenceGlyph.Settings, "设置", Modifier.size(20.dp), SocratesDesign.Ink)
                     }
                 }
             }
@@ -176,6 +187,17 @@ private fun SidebarDestination(icon: ReferenceGlyph, label: String, onClick: () 
         ReferenceIcon(icon, null, Modifier.size(20.dp), SocratesDesign.Ink)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.Ink)
+    }
+}
+
+@Composable
+private fun PhoneDirectoryDestination(icon: ReferenceGlyph, label: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(SocratesDesign.RowRadius))
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(icon, null, Modifier.size(26.dp), SocratesDesign.Ink)
+        Spacer(Modifier.width(16.dp))
+        Text(label, fontSize = 21.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Ink)
     }
 }
 

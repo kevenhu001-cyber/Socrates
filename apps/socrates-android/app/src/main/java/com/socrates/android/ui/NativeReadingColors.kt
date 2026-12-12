@@ -1,17 +1,41 @@
 package com.socrates.android.ui
 
 /**
- * Light reading-surface roles from frontend/src/styles/themes.css (the sole Web palette owner).
- * Keep these separate from code syntax/status colors. Android currently exposes only a light theme;
- * this is not a dark-mode implementation or a replacement for the custom reading widgets.
+ * Reading-surface roles mirroring frontend-next's Apps SDK semantic palette.
  * ARGB ints let Compose and native TextView/Drawable hosts consume exactly the same roles.
+ * SocratesTheme applies the active mode before composing the native tree.
  */
 internal object NativeReadingColors {
-    val textPrimary: Int = 0xFF1F1F1F.toInt() // --ui-text-primary
-    val textSecondary: Int = 0xFF595959.toInt() // --ui-text-secondary
-    val textTertiary: Int = 0xFF6B6B6B.toInt() // --ui-text-tertiary / muted
-    val borderSubtle: Int = 0xFFEEEEEE.toInt() // --ui-border-subtle
-    val borderDefault: Int = 0xFFE3E3E3.toInt() // --ui-border-default
-    val borderStrong: Int = 0xFFDDDDDD.toInt() // --ui-border-strong
-    val codeSurface: Int = 0xFFF5F5F5.toInt() // --ui-bg-control
+    var textPrimary: Int = 0xFF0D0D0D.toInt()
+        private set
+    var textSecondary: Int = 0xFF5D5D5D.toInt()
+        private set
+    var textTertiary: Int = 0xFF8F8F8F.toInt()
+        private set
+    var borderSubtle: Int = 0xFFF2F2F2.toInt()
+        private set
+    var borderDefault: Int = 0xFFE6E6E6.toInt()
+        private set
+    var borderStrong: Int = 0xFFD9D9D9.toInt()
+        private set
+    var codeSurface: Int = 0xFFF3F3F3.toInt()
+        private set
+
+    internal fun apply(
+        primary: Int,
+        secondary: Int,
+        tertiary: Int,
+        subtle: Int,
+        border: Int,
+        strong: Int,
+        code: Int,
+    ) {
+        textPrimary = primary
+        textSecondary = secondary
+        textTertiary = tertiary
+        borderSubtle = subtle
+        borderDefault = border
+        borderStrong = strong
+        codeSurface = code
+    }
 }

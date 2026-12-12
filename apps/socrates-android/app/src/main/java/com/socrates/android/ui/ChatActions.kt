@@ -47,7 +47,7 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     Popup(alignment = Alignment.BottomStart,
         offset = with(density) { IntOffset(24.dp.roundToPx(), -12.dp.roundToPx()) },
         onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.widthIn(max = 258.dp).width(258.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.DialogRadius)).background(Color.White, RoundedCornerShape(SocratesDesign.DialogRadius))) {
+        Column(Modifier.widthIn(max = 258.dp).width(258.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.MenuRadius)).background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.MenuRadius))) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera)
                 AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto)
