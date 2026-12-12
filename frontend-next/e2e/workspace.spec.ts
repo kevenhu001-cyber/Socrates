@@ -1354,6 +1354,8 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   const diagramZhTabs = diagramZh.getByRole('radiogroup', { name: '图形视图' });
   const diagramZhTabsBox = await diagramZhTabs.boundingBox();
   expect(diagramZhTabsBox?.height).toBeGreaterThanOrEqual(44);
+  const headingBox = await diagramZh.getByText('Mermaid 图表', { exact: true }).boundingBox();
+  expect(diagramZhTabsBox!.y - (headingBox!.y + headingBox!.height)).toBeLessThanOrEqual(16);
   for (const name of ['预览', '源码']) {
     const control = diagramZh.getByRole('radio', { name, exact: true });
     await expect(control).toBeVisible();

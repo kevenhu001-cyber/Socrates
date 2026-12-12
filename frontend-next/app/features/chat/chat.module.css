@@ -1583,6 +1583,7 @@
 }
 @media (max-width: 47.999em) {
   .figureCard[data-figure-kind='document'] .figureHead { flex-direction: column; align-items: stretch; padding-inline: .625rem; }
+  .figureCard[data-figure-kind='document'] .figureTitle { flex: none; }
   .figureCard[data-figure-kind='document'] .vizActions { justify-content: space-between; }
   .vizDiagram .mermaidHost { padding-inline: .625rem; }
 }
