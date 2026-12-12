@@ -146,7 +146,8 @@ export default function Workspace() {
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
-      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm">
+      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
+        data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
         <IconButton className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
@@ -191,17 +192,40 @@ export default function Workspace() {
       ))}
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        {account.isPending ? (
-          <Center h="100%"><BrandLoading delayed size={30} label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} /></Center>
-        ) : account.error ? (
+        {account.isPending ? null : account.error ? (
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
           </Alert></Center>
         ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
+      <BootOverlay pending={account.isPending}
+        label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} />
       <Toaster />
     </AppShell>
   );
+}
+
+/** Boot loading is a single full-viewport overlay rather than a loader inside
+ *  `AppShell.Main`: the prerendered `HydrateFallback` centers its mark on the
+ *  viewport, so a same-sized mark at the same position replaces it in the very
+ *  first commit with no horizontal jump and no blank-main gap. Once the
+ *  account resolves, one shared fade-out reveals whatever the shell already
+ *  has — cached content or route-shaped skeletons — instead of a second round
+ *  of independent spinners. */
+function BootOverlay({ pending, label }: { pending: boolean; label: string }) {
+  const [state, setState] = useState<'waiting' | 'leaving' | 'gone'>(pending ? 'waiting' : 'gone');
+  useEffect(() => {
+    if (!pending && state === 'waiting') setState('leaving');
+  }, [pending, state]);
+  useEffect(() => {
+    if (state !== 'leaving') return undefined;
+    const timer = window.setTimeout(() => setState('gone'), 240);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+  if (state === 'gone') return null;
+  return <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
+    <BrandLoading size={32} label={label} />
+  </div>;
 }
 
 function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate }: {
@@ -598,7 +622,7 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
 function RecentLoading() {
   const t = useLanguage();
   return <div className={styles.recentSkeleton} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
-    <span aria-hidden /><span aria-hidden /><span aria-hidden />
+    <span aria-hidden /><span aria-hidden /><span aria-hidden /><span aria-hidden />
   </div>;
 }
 

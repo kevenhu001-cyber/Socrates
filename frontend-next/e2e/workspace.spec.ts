@@ -371,12 +371,14 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   const message = page.locator('[data-author="assistant"]').last();
   const reasoning = message.locator('details');
   const reasoningBody = reasoning.locator('p');
+  await expect(reasoning).not.toHaveAttribute('open');
+  await reasoning.locator('summary').click();
   await expect(reasoning).toHaveAttribute('open', '');
   await expect(reasoningBody).toHaveText('First thought.');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-reasoning')));
   await expect(reasoningBody).toHaveText('First thought. Second thought. Third thought.');
-  /* A manual collapse survives later reasoning deltas; only the first open
-     is automatic. */
+  /* Manual expansion and collapse are native reader state: later reasoning
+     deltas never reopen or reclose the details. */
   await reasoning.locator('summary').click();
   await expect(reasoning).not.toHaveAttribute('open', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-more-reasoning')));
@@ -704,6 +706,142 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('mantine-color-scheme-value', 'dark');
+  });
+  const { errors, shareVisibility } = await fixture(page);
+  const richText = [
+    '导数衡量函数在某一点附近变化的快慢。对于 $f(x)=x^2$，导数是 $f′(x)=2x$。',
+    '', '```bash', 'printf "2x\\n"', '```',
+    '', '这个例子说明，先观察平均变化率，再让区间趋近于零，就得到瞬时变化率。借助图形可以把切线斜率和代数极限联系起来；继续比较不同的点，就能看到斜率如何随 x 改变。'.repeat(6),
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: '理解导数', messages: [
+      { id: 'glass-user', role: 'user', rawText: '什么是导数？', createdAt: '2026-12-12T08:00:00.000Z' },
+      { id: 'glass-assistant', role: 'assistant', rawText: richText, reasoningContent: '先用变化率解释，再给一个简单例子。', createdAt: '2026-12-12T08:00:02.000Z', toolCalls: [
+        { id: 'lookup', name: 'web_search', input: { query: '导数' }, results: [
+          { url: 'https://example.org/a', title: '定义' },
+          { url: 'https://example.org/b', title: '例题' },
+          { url: 'https://math.test/', title: '计算' },
+        ] },
+      ] },
+    ],
+  } }));
+  await page.route('**/api/v2/messages/glass-assistant/feedback*', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto(`/chat/${richId}`);
+
+  const assistant = page.locator('[data-author="assistant"]').last();
+  const viewport = page.locator('[data-chat-viewport]');
+  const reasoning = assistant.locator('details').first();
+  await expect(reasoning).not.toHaveAttribute('open');
+  const searchSummary = page.getByText('Searched 2 sites', { exact: true });
+  await expect(searchSummary).toBeVisible();
+  const searchDetails = searchSummary.locator('xpath=ancestor::details[1]');
+  await searchSummary.click();
+  await expect(searchDetails).toHaveAttribute('open', '');
+  for (let index = 0; index < 4; index += 1) await searchSummary.click();
+  await expect(searchDetails).toHaveAttribute('open', '');
+  const firstSource = page.getByRole('link', { name: /定义 — example\.org/ });
+  await expect(firstSource).toBeVisible();
+  await expect(firstSource).toHaveCSS('height', '44px');
+  await expect(page.getByRole('link', { name: /例题 — example\.org/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /计算 — math\.test/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  const bottom = assistant.locator('[data-turn-actions]');
+  await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
+  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
+  await expect(shareAction).toBeVisible();
+  await bottom.scrollIntoViewIfNeeded();
+  const before = await bottom.boundingBox();
+  const shareX = (await shareAction.boundingBox())!.x;
+  const speechX = await speechAction.count() ? (await speechAction.boundingBox())!.x : null;
+  const up = bottom.getByRole('button', { name: 'Good response' });
+  const down = bottom.getByRole('button', { name: 'Poor response' });
+  await up.click();
+  await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  await down.click();
+  await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute('aria-pressed', 'true');
+  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  await bottom.getByRole('button', { name: 'Remove negative feedback' }).click();
+  await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(bottom.getByRole('button', { name: 'Good response' })).toBeVisible();
+  expect((await bottom.boundingBox())!.y).toBe(before!.y);
+  expect((await bottom.boundingBox())!.height).toBe(before!.height);
+  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
+
+  await shareAction.click();
+  const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
+  await expect(shareDialog).toBeVisible();
+  expect(shareVisibility()).toBeNull();
+  await page.keyboard.press('Escape');
+  const moreAction = bottom.getByRole('button', { name: 'More actions' });
+  await moreAction.click();
+  await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(moreAction).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  const chrome = page.locator('[data-thread]');
+  await expect(chrome).toBeVisible();
+  await expect.poll(() => chrome.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur');
+  await expect(viewport).toBeVisible();
+  await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).marginBlockStart)).not.toBe('0px');
+  const topShare = page.getByRole('button', { name: 'Share this conversation' });
+  const topBox = await topShare.boundingBox();
+  const chromeBox = await chrome.boundingBox();
+  expect(topBox!.y).toBeGreaterThanOrEqual(chromeBox!.y - 1);
+  expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(chromeBox!.y + chromeBox!.height + 1);
+
+  await page.mouse.move(20, 400);
+  await viewport.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(bottom).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-dark-actions.png'), animations: 'disabled' });
+  await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
+  await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-dark.png'), animations: 'disabled' });
+  await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-dark-scroll.png'), animations: 'disabled' });
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(shareAction).toBeVisible();
+  expect(await bottom.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+
+  const capture = async (device: string, width: number, height: number, scheme: 'light' | 'dark') => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((value) => localStorage.setItem('mantine-color-scheme-value', value), scheme);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
+    await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bash', { exact: true })).toBeVisible();
+    await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
+    await page.screenshot({ path: testInfo.outputPath(`chat-glass-${device}-${scheme}.png`), animations: 'disabled' });
+  };
+  for (const [device, width, height, scheme] of [
+    ['phone', 390, 844, 'light'],
+    ['desktop', 1280, 850, 'light'],
+    ['desktop', 1280, 850, 'dark'],
+  ] as const) await capture(device, width, height, scheme);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
+  await expect(page.getByText('Bash', { exact: true })).toBeVisible();
+  await expect(assistant.locator('summary svg').first()).toHaveCSS('transition-duration', '0s');
+  await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-reduced-motion.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
 test('restores the composer when the first send fails', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors } = await fixture(page);
@@ -893,6 +1031,49 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   }
   const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(narrowOverflow).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('mobile light mode separates the composer from the reference canvas', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 252, 252)');
+  const composer = page.locator('[data-composer-root]');
+  await expect(composer).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const shadow = await composer.evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(shadow).toContain('rgba(0, 0, 0, 0.04) 0px 0px 0px 1px');
+  expect(shadow).toContain('rgba(0, 0, 0, 0.024) 0px 4px 80px 8px');
+  expect(errors).toEqual([]);
+});
+
+test('cookie consent overlays the mobile composer without moving it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.removeItem('socrates-cookie-consent'));
+  await page.goto('/');
+  const composer = page.locator('[data-composer-root]');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  const consent = page.getByRole('region', { name: 'We respect your privacy' });
+  await expect(consent).toBeVisible();
+  const composerBox = await composer.boundingBox();
+  const consentBox = await consent.boundingBox();
+  expect(composerBox).toBeTruthy();
+  expect(consentBox).toBeTruthy();
+  const overlap = Math.min(composerBox!.y + composerBox!.height, consentBox!.y + consentBox!.height) - Math.max(composerBox!.y, consentBox!.y);
+  expect(overlap).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Essential cookies only' }).click();
+  await expect(consent).toBeHidden();
+  const settledBox = await composer.boundingBox();
+  expect(settledBox!.x).toBeCloseTo(composerBox!.x, 1);
+  expect(settledBox!.y).toBeCloseTo(composerBox!.y, 1);
+  expect(settledBox!.width).toBeCloseTo(composerBox!.width, 1);
+  expect(settledBox!.height).toBeCloseTo(composerBox!.height, 1);
   expect(errors).toEqual([]);
 });
 
@@ -1968,7 +2149,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Toggle theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 252, 252)');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');

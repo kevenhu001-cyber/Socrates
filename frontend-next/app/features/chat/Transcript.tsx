@@ -11,7 +11,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
-  PencilIcon, ReadAloudIcon, ReloadIcon, SpinnerIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
+  PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
   WrenchIcon, XmarkIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
@@ -26,9 +26,10 @@ import { isSearchTool, messageId, toolId, type StoredMessage } from './messages'
 import { savedVisualization, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
-import { MessageToolRecordsContext, SessionIdContext, TranscriptReadOnlyContext } from './sessionContext';
+import { MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext } from './sessionContext';
 import { useIncognito } from './incognito';
-import { BrandLoading, BrandMark } from '../../ui/BrandMark';
+import { MATH_HINT, preloadKatexPlugins } from './mathHint';
+import { BrandLoading } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
@@ -49,6 +50,14 @@ function MarkdownPart({ text }: { text: string }) {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;
   });
+  /* Start the KaTeX fetch from here rather than from inside the lazy Markdown
+     chunk: while the verbatim fallback is still showing, both chunks download
+     in parallel, and math then typesets with the very first formatted pass
+     instead of morphing a beat later. The scan is a cheap regex over text
+     that is being rendered anyway. */
+  useEffect(() => {
+    if (MATH_HINT.test(text)) void preloadKatexPlugins();
+  }, [text]);
   if (formattedHtml) return null;
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
@@ -59,35 +68,26 @@ function MarkdownPart({ text }: { text: string }) {
 function Reasoning({ text }: { text: string }) {
   const t = useLanguage();
   const thinking = useAuiState((state) => state.message.status?.type === 'running'
-    && !state.message.content.some((part) => part.type === 'text' && part.text.trim()));
+    && !state.message.content.some((part) => part.type === 'tool-call' || (part.type === 'text' && part.text.trim())));
   const finished = useAuiState((state) => state.message.status?.type === 'complete');
   const seconds = useAuiState((state) => state.message.metadata.custom?.reasoningDurationSec);
   const settledSeconds = typeof seconds === 'number' && Number.isFinite(seconds)
     ? Math.max(1, Math.round(seconds)) : 0;
   const wasThinking = useRef(false);
   const [completed, setCompleted] = useState(false);
-  const [openOverride, setOpenOverride] = useState<boolean>();
-  const open = openOverride ?? thinking;
   useEffect(() => {
     if (thinking) wasThinking.current = true;
     else if (wasThinking.current && finished) setCompleted(true);
   }, [finished, thinking]);
   return <>
-    <details className={styles.activity} open={open}
-      onToggle={(event) => {
-        const expanded = event.currentTarget.open;
-        if (expanded !== open) setOpenOverride(expanded);
-      }}>
+    <details className={styles.activity}>
       <summary className={styles.activityToggle}>
-        <span className={thinking ? styles.thinking : undefined}>
-          {thinking && <BrandMark size={14} animated />}
-          <span>
-            {thinking
-              ? t({ en: 'Thinking', zh: '正在思考' })
-              : settledSeconds
-                ? t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` })
-                : t({ en: 'Thoughts', zh: '思考' })}
-          </span>
+        <span>
+          {thinking
+            ? t({ en: 'Thinking', zh: '正在思考' })
+            : settledSeconds
+              ? t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` })
+              : t({ en: 'Thoughts', zh: '思考' })}
         </span>
         <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
@@ -190,16 +190,23 @@ function uniqueHosts(sources: LinkedSource[]) {
 }
 
 function SourceList({ sources }: { sources: LinkedSource[] }) {
+  const counts = new Map<string, number>();
+  for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
   return <ul className={styles.sourceList}>
-    {sources.map((source) => <li key={source.url}>
-      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
-        <SiteMark source={source} />
-        <span className={styles.sourceCopy}>
-          <span className={styles.sourceTitle}>{source.title}</span>
-          <span className={styles.sourceHost}>{source.host}</span>
-        </span>
-      </a>
-    </li>)}
+    {sources.map((source) => {
+      const fullLabel = `${source.title} — ${source.host}`;
+      const repeatedHost = (counts.get(source.host) ?? 0) > 1;
+      return <li key={source.url}>
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
+          title={fullLabel} aria-label={fullLabel}>
+          <SiteMark source={source} />
+          <span className={styles.sourceCopy}>
+            <span className={styles.sourceHost}>{source.host}</span>
+            {repeatedHost && <span className={styles.sourceTitle}>{source.title}</span>}
+          </span>
+        </a>
+      </li>;
+    })}
   </ul>;
 }
 
@@ -279,16 +286,15 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const output = !execution && showDetails && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
-  /* A web row reports the sites it leaned on, not the verb again: while
-     running the favicon stack fills in as results land, and the count is the
-     headline either way. */
+  /* A web row reports the sites it leaned on, not the verb again; the count
+     is the headline once the search settles. */
   const count = sites.length;
   const searchLabel = isError ? t({ en: 'Search failed', zh: '搜索失败' })
     : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
     : running ? t({ en: 'Searching the web', zh: '正在搜索网页' })
     : count ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
     : t({ en: 'Search finished', zh: '搜索完成' });
-  const marks = sites.slice(0, 3);
+  const mark = sites[0];
   /* A code row shows the code that ran, not the JSON envelope around it:
      the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
      Other tools keep their arguments as plain mono text. A search row's
@@ -306,15 +312,9 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       if (expanded) setOpenedOnce(true);
     }}>
     <summary className={styles.activityToggle}>
-      {isError ? <AlertIcon size={18} aria-hidden /> : web
-        ? marks.length
-          ? <span className={styles.sourceStack} aria-hidden>
-            {marks.map((source) => <SiteMark key={source.key} source={source} />)}
-          </span>
-          : <Glyph size={18} aria-hidden />
-        : running
-          ? <SpinnerIcon size={18} className={styles.spin} />
-          : <Glyph size={18} aria-hidden />}
+      {isError ? <AlertIcon size={18} aria-hidden /> : !running && mark
+        ? <SiteMark source={mark} />
+        : <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />}
       <span className={styles.toolLabel}>
         {searching ? searchLabel : title}
         {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
@@ -501,6 +501,7 @@ function MessageActions({ text, variant, switchVariant }: {
   text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
 }) {
   const t = useLanguage();
+  const showShare = useContext(ShareConversationContext);
   const touch = useContext(TouchActions);
   const id = useAuiState((s) => s.message.id);
   const assistant = useAuiState((s) => s.message.role === 'assistant');
@@ -523,50 +524,47 @@ function MessageActions({ text, variant, switchVariant }: {
   const { copy, status } = useCopyFeedback();
   const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
-  const copyGlyph = status === 'copied' ? <CheckIcon size={16} className={styles.copyPop} /> : <CopyIcon size={16} />;
-  const speechGlyph = speech.playing ? <StopReadingIcon size={16} /> : <ReadAloudIcon size={16} />;
+  const copyGlyph = status === 'copied' ? <CheckIcon size={20} data-no-autosize /> : <CopyIcon size={20} data-no-autosize />;
+  const speechGlyph = speech.playing ? <StopReadingIcon size={20} data-no-autosize /> : <ReadAloudIcon size={20} data-no-autosize />;
   const reading = assistant && speech.available;
-  const history = touch && !latest;
-  const showSpeech = reading && (!touch || speech.playing);
+  const history = !assistant && touch && !latest;
+  const hasMenu = assistant ? !recovery || Boolean(variant) : touch;
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const retry = t({ en: 'Regenerate', zh: '重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
   const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
+  const more = t({ en: 'More actions', zh: '更多操作' });
+  const share = t({ en: 'Share conversation', zh: '分享对话' });
   const bar = { className: styles.bottom, 'data-turn-actions': true };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
     {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
-    {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
+    {assistant && !incognito && <>
+      <Button {...turnAction} aria-label={up} title={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => rating.vote('up')}><ThumbsUpIcon size={20} data-no-autosize /></Button>
+      <Button {...turnAction} aria-label={down} title={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => rating.vote('down')}><ThumbsDownIcon size={20} data-no-autosize /></Button>
+    </>}
+    {reading && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
-    {!touch && (assistant ? <>
-      {!incognito && rating.accepted !== 'down' && <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        className={rating.accepted === 'up' ? styles.thumbPop : undefined}
-        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>}
-      {!incognito && rating.accepted !== 'up' && <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        className={rating.accepted === 'down' ? styles.thumbPop : undefined}
-        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>}
-      {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
-    </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
-    {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeftIcon size={16} /></Button>}
-      <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
-      {!touch && <Button {...turnAction} aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}><ChevronRightIcon size={16} aria-hidden /></Button>}
-    </Group>}
-    {touch && <Menu position="bottom-end" shadow="md" withinPortal>
-      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><EllipsisIcon size={16} /></Button></Menu.Target>
+    {assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
+      <ShareIcon size={20} data-no-autosize />
+    </Button>}
+    {!assistant && !touch && <ActionBarPrimitive.Edit asChild>
+      <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={20} data-no-autosize /></Button>
+    </ActionBarPrimitive.Edit>}
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
+      <Menu.Target><Button {...turnAction} aria-label={more} title={more}><EllipsisIcon size={20} data-no-autosize /></Button></Menu.Target>
       <Menu.Dropdown>
-        {timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
-        {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
-        {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
-        {assistant ? <>
-          {!incognito && rating.accepted !== 'down' && <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>}
-          {!incognito && rating.accepted !== 'up' && <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>}
-          {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
-        </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
+        {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
+        {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {assistant && !recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         {assistant && variant && <>
           <Menu.Divider />
+          <Menu.Label>{t({ en: 'Reply versions', zh: '回复版本' })} · {variant.index}/{variant.total}</Menu.Label>
           <Menu.Item leftSection={<ChevronLeftIcon size={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
           <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
         </>}

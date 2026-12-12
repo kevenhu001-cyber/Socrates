@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions, type InfiniteData } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { api, apiData } from '../../lib/api';
+import { consumeBootstrap, consumeBootstrapChat } from '../../lib/bootstrap';
 import type { SessionDetail } from './messages';
 
 export interface SessionRow {
@@ -26,7 +27,12 @@ export function recentSessions(user: string) {
   return infiniteQueryOptions({
     queryKey: ['sessions', user],
     initialPageParam: '',
-    queryFn: ({ pageParam, signal }) => {
+    queryFn: async ({ pageParam, signal }) => {
+      if (!pageParam) {
+        const bootstrapped = consumeBootstrap('sessions');
+        const response = bootstrapped ? await bootstrapped : undefined;
+        if (response) return apiData<SessionsPage>(response);
+      }
       const query = new URLSearchParams({ limit: '40', cursorVersion: '2' });
       if (pageParam) query.set('cursor', pageParam);
       return api<SessionsPage>(`/api/v2/sessions?${query}`, {
@@ -40,7 +46,12 @@ export function recentSessions(user: string) {
 export function conversationQuery(userId: string, chatId: string) {
   return queryOptions({
     queryKey: ['conversation', userId, chatId],
-    queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId)}?tail=40`, { signal }),
+    queryFn: async ({ signal }) => {
+      const bootstrapped = consumeBootstrapChat(chatId);
+      const response = bootstrapped ? await bootstrapped : undefined;
+      if (response) return apiData<SessionDetail>(response);
+      return api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId)}?tail=40`, { signal });
+    },
     staleTime: 30_000,
   });
 }

@@ -1,31 +1,46 @@
 import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useAuiState } from '@assistant-ui/react';
 import ReactMarkdown, { type Components } from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
-import { lazy, Suspense, useContext, useMemo, type ComponentPropsWithoutRef } from 'react';
-import 'katex/dist/katex.min.css';
+import { lazy, Suspense, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, CheckIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
+import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
+import { MATH_HINT, preloadKatexPlugins } from './mathHint';
 import { MessageToolRecordsContext } from './sessionContext';
 
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
 const OpenUiBlock = lazy(() => import('./surface/openui/OpenUiBlock'));
 
-const remarkPlugins = [remarkGfm, remarkMath];
-const rehypePlugins: ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins'] = [
-  [rehypeKatex, { strict: 'ignore' }],
-];
+const mathRemarkPlugins = [remarkGfm, remarkMath];
+
+type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
+
+/* While KaTeX is still loading, math renders through the plain pipeline —
+   `$x^2$` stays literal inside otherwise fully typeset prose — and upgrades
+   in place when the chunk lands. Messages without any math hint never fetch
+   the 500K chunk at all. */
+function useKatexPlugins(active: boolean): RehypePlugins | null {
+  const [plugins, setPlugins] = useState<RehypePlugins | null>(null);
+  useEffect(() => {
+    if (!active || plugins) return undefined;
+    let live = true;
+    void preloadKatexPlugins().then((loaded) => {
+      if (live) setPlugins(loaded);
+    });
+    return () => { live = false; };
+  }, [active, plugins]);
+  return active ? plugins : null;
+}
 
 /** Fences that render as their own card own their chrome: a code header strip
  *  above the card would repeat the same language label twice. */
@@ -47,7 +62,7 @@ function CodeHeader({ language, code }: { language?: string; code: string }) {
       : t({ en: 'Copy code', zh: '复制代码' });
   const expand = t({ en: 'Expand code', zh: '展开代码' });
   return <div className={styles.codeHeader} data-language={language || undefined}>
-    <span className={styles.codeLanguage}>{hljs.getLanguage(language ?? '')?.name ?? language}</span>
+    <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{hljs.getLanguage(language ?? '')?.name ?? (language || t({ en: 'Code', zh: '代码' }))}</span>
     <Group gap={2} wrap="nowrap">
       <IconButton compact className={styles.codeAction}
         aria-label={expand} title={expand} onClick={modal.open}>
@@ -98,7 +113,7 @@ function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
 const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable };
 const plainMarkdownComponents = { table: MarkdownTable };
 const plainRemarkPlugins = [remarkGfm];
-const noRehypePlugins: typeof rehypePlugins = [];
+const noRehypePlugins: RehypePlugins = [];
 
 /* Charts and diagrams own their card chrome. The source stays selectable
    while the lazy card module loads. */
@@ -131,16 +146,20 @@ export default function Markdown({ preprocess }: { preprocess?: (text: string) =
     const parts = state.message.metadata.custom?.citationParts as CitationPart[] | undefined;
     return parts?.find((candidate) => candidate.text === text);
   });
+  const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
+  const wantsMath = showMath && MATH_HINT.test(partText);
+  const katex = useKatexPlugins(wantsMath);
+  const mathReady = wantsMath && katex != null;
   const plugins = useMemo<NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>>(() => {
-    const base = showMath ? remarkPlugins : plainRemarkPlugins;
+    const base = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
     return part ? [...base, [remarkVerifiedCitations, part.ranges, styles.citationLink]] : base;
-  }, [part, showMath]);
+  }, [part, mathReady]);
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
     preprocess={part ? undefined : preprocess}
     remarkPlugins={plugins}
-    rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
+    rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
     components={markdownComponents}
     smooth={false}
     defer
@@ -159,9 +178,12 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
  */
 export function RichText({ text, inline = false }: { text: string; inline?: boolean }) {
   const showMath = useDisplayPrefs((state) => state.showMath);
+  const wantsMath = showMath && MATH_HINT.test(text);
+  const katex = useKatexPlugins(wantsMath);
+  const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
-  const body = <ReactMarkdown remarkPlugins={showMath ? remarkPlugins : plainRemarkPlugins}
-    rehypePlugins={showMath ? rehypePlugins : noRehypePlugins}
+  const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
+    rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
     components={inline ? inlineComponents : plainMarkdownComponents}>{text}</ReactMarkdown>;
   /* `inline` sits inside a control's label, which is a span: a div there
      would be invalid nesting and some browsers reparent it. */

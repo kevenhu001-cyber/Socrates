@@ -8,9 +8,9 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { ChevronDownIcon, ChevronRightIcon, CheckIcon, HelpIcon } from '../../ui/icons';
 import styles from './chat.module.css';
-import { api } from '../../lib/api';
+import { api, apiData } from '../../lib/api';
+import { consumeBootstrap } from '../../lib/bootstrap';
 import { useLanguage } from '../../lib/language';
-import { useAccount } from '../auth/session';
 
 export interface Model {
   id: string;
@@ -31,6 +31,32 @@ export const reasoningLevels = [
 
 type ReasoningLevel = (typeof reasoningLevels)[number]['id'];
 
+/* The persist middleware hydrates in an effect, so anything read from it —
+   the selected model, the chat/tutor mode — used to flip one paint after
+   mount. Reading the same storage key synchronously for the initial state
+   makes the first render correct; the later rehydration then writes the
+   values it already had. */
+function readPersistedChatOptions() {
+  const fallback = { modelId: null, mode: 'chat' as const, reasoning: 'auto' as const, speed: 'standard' as const, directive: null };
+  try {
+    const raw = localStorage.getItem('socrates-web-chat-options');
+    if (!raw) return fallback;
+    const state = (JSON.parse(raw) as {
+      state?: { modelId?: unknown; mode?: unknown; reasoning?: unknown; speed?: unknown; directive?: unknown };
+    })?.state;
+    if (!state || typeof state !== 'object') return fallback;
+    return {
+      modelId: typeof state.modelId === 'string' ? state.modelId : null,
+      mode: state.mode === 'tutor' ? 'tutor' as const : 'chat' as const,
+      reasoning: ['auto', 'none', 'low', 'medium', 'high'].includes(state.reasoning as string) ? (state.reasoning as ReasoningLevel) : 'auto' as const,
+      speed: state.speed === 'fast' ? 'fast' as const : 'standard' as const,
+      directive: typeof state.directive === 'string' ? state.directive : null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export const useChatOptions = create<{
   modelId: string | null;
   mode: 'chat' | 'tutor';
@@ -45,11 +71,7 @@ export const useChatOptions = create<{
 }>()(
   persist(
     (set) => ({
-      modelId: null,
-      mode: 'chat',
-      reasoning: 'auto',
-      speed: 'standard',
-      directive: null,
+      ...readPersistedChatOptions(),
       setModel: (modelId) => set({ modelId }),
       setMode: (mode) => set({ mode }),
       setReasoning: (reasoning) => set({ reasoning }),
@@ -61,17 +83,23 @@ export const useChatOptions = create<{
 );
 
 export function useModels() {
-  const account = useAccount();
   const selected = useChatOptions((state) => state.modelId);
+  /* Neither endpoint needs the account object — the cookie authenticates
+     them. Firing immediately instead of chaining behind `/auth/me` removes
+     one full round trip from the cold-boot waterfall; a signed-out visitor
+     simply gets a fast 401 for the user-specific keys. */
   const config = useQuery({
     queryKey: ['publicConfig'],
-    queryFn: ({ signal }) => api<{ hasBeagleKey: boolean }>('/api/v2/config', { signal }),
-    enabled: Boolean(account.data),
+    queryFn: async ({ signal }) => {
+      const bootstrapped = consumeBootstrap('config');
+      const response = bootstrapped ? await bootstrapped : undefined;
+      if (response) return apiData<{ hasBeagleKey: boolean }>(response);
+      return api<{ hasBeagleKey: boolean }>('/api/v2/config', { signal });
+    },
   });
   const providers = useQuery({
     queryKey: ['settings', 'api-keys'],
     queryFn: ({ signal }) => api<{ providers: Model[] }>('/api/v2/api-keys', { signal }),
-    enabled: Boolean(account.data),
   });
   const custom = (providers.data?.providers ?? []).filter((provider) => provider.hasKey);
   const builtIn: Model[] = config.data?.hasBeagleKey
@@ -84,7 +112,10 @@ export function useModels() {
       models.find((item) => item.id === selected) ??
       custom.find((item) => item.isActive) ??
       models[0],
-    pending: config.isFetching || providers.isFetching,
+    /* Only the first resolution gates the button label. `isFetching` would
+       also spin for background refetches, replacing a perfectly good label
+       with a loader it does not need to wait for. */
+    pending: config.isPending || providers.isPending,
   };
 }
 

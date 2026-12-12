@@ -404,3 +404,29 @@ samp {
   background: var(--sc-soft, var(--mantine-color-gray-1));
   font-weight: 500;
 }
+
+/* Chat chrome is a short gradient sheet: the top stays opaque enough for
+   legibility while answer text can pass underneath the blurred lower edge. */
+html [data-chat-header] {
+  background: var(--sc-canvas);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, red, transparent)) {
+  @media (forced-colors: none) {
+    html [data-chat-header] {
+      background: linear-gradient(to bottom,
+        color-mix(in srgb, var(--sc-canvas) 89%, transparent),
+        color-mix(in srgb, var(--sc-canvas) 70%, transparent));
+      -webkit-backdrop-filter: blur(14px) saturate(120%);
+      backdrop-filter: blur(14px) saturate(120%);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html [data-chat-header] {
+    background: var(--sc-canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

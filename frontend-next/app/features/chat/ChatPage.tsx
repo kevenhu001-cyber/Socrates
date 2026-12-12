@@ -6,7 +6,7 @@ import {
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -28,12 +28,19 @@ import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
+import { ShareConversationContext } from './sessionContext';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon,
   PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
+
+/* The transcript lazily imports the Markdown pipeline (plus KaTeX) on the
+   first message render. Kicking off that fetch with the route chunk lets it
+   overlap the session/config requests instead of chaining after them, so a
+   conversation rarely paints raw markdown source and then re-typesets it. */
+void import('./Markdown');
 
 export default function ChatPage() {
   const chatId = useMatch('/chat/:chatId')?.params.chatId;
@@ -106,9 +113,17 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
 }) {
   const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
+  const showShare = useContext(ShareConversationContext);
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
+  const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
+  const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
+  const findButton = <IconButton ref={setFindButton}
+    aria-label={findLabel} title={findLabel}
+    aria-expanded={findOpen} onClick={onFind}>
+    <SearchIcon size={20} />
+  </IconButton>;
   const original = session?.branchedFrom?.sessionId && (
     <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
       {t({ en: 'Original conversation', zh: '原始对话' })}
@@ -119,10 +134,15 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
     if (!session) return modeLocked ? null : createPortal(<ChatModeSwitch />, mobileHeaderSlot);
     return createPortal(<div className={styles.mobileThreadHeader}>
       <div className={styles.threadHeading}><Title order={1} className={styles.threadTitle}>{title}</Title>{original}</div>
-      <ShareConversation id={session.id} onFind={onFind} setFindButton={setFindButton} />
+      <div className={styles.mobileThreadActions}>
+        {findButton}
+        {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
+          <ShareIcon size={20} />
+        </IconButton>}
+      </div>
     </div>, mobileHeaderSlot);
   }
-  return <header className={styles.threadHeader}>
+  return <header className={styles.threadHeader} data-chat-header>
     <div className={styles.headerLead}>
       {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
         aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
@@ -137,12 +157,12 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
       <Title order={1} className={styles.threadTitle}>{title}</Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {original}
-        <IconButton ref={setFindButton}
-          aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-          aria-expanded={findOpen} onClick={onFind}>
-          <SearchIcon size={18} />
-        </IconButton>
-        <ShareConversation id={session.id} />
+        {findButton}
+        {showShare && <Button onClick={showShare} size="compact-sm" variant="subtle" color="gray"
+          className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
+          aria-label={shareLabel} title={shareLabel}>
+          {t({ en: 'Share', zh: '分享' })}
+        </Button>}
       </Group>
     </>}
   </header>;
@@ -186,6 +206,8 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
+  const [shareOpen, { open: showShare, close: closeShare }] = useDisclosure(false);
+  const shareId = !incognito ? session?.id : undefined;
   const [pendingInitialPrompt, setPendingInitialPrompt] = useState<{ text: string; autoSend: boolean }>();
   useEffect(() => {
     if (initialPrompt) setPendingInitialPrompt({ text: initialPrompt, autoSend: initialAutoSend });
@@ -245,30 +267,33 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
 
   return <>
     <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} persistent={!incognito} />
-    <ThreadPrimitive.Root className={styles.thread}>
-      <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
-        setFindButton={(node) => { findButtonRef.current = node; }} />
-      <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-empty={isEmpty || undefined}>
-        {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
-          : <Transcript viewport={viewport} sessionId={sessionId}
-            storedMessages={conversation.messages} freshIds={conversation.freshIds}
-            variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
-            findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
-            loadAllEarlier={conversation.loadAllEarlier} />}
-        <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
-          {!isEmpty && <ScrollToBottom />}
-          <div ref={dock}>
-            {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
-            <TurnNotices conversation={conversation} />
-            <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
-            <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
-              draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
-              initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
-              onInitialPromptConsumed={consumeInitialPrompt} />
-          </div>
-        </ThreadPrimitive.ViewportFooter>
-      </ThreadPrimitive.Viewport>
-    </ThreadPrimitive.Root>
+    <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
+      <ThreadPrimitive.Root className={styles.thread}>
+        <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
+          setFindButton={(node) => { findButtonRef.current = node; }} />
+        <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={isEmpty || undefined}>
+          {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
+            : <Transcript viewport={viewport} sessionId={sessionId}
+              storedMessages={conversation.messages} freshIds={conversation.freshIds}
+              variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
+              findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
+              loadAllEarlier={conversation.loadAllEarlier} />}
+          <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
+            {!isEmpty && <ScrollToBottom />}
+            <div ref={dock}>
+              {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+              <TurnNotices conversation={conversation} />
+              <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
+              <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
+                draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
+                initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
+                onInitialPromptConsumed={consumeInitialPrompt} />
+            </div>
+          </ThreadPrimitive.ViewportFooter>
+        </ThreadPrimitive.Viewport>
+      </ThreadPrimitive.Root>
+      {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
+    </ShareConversationContext.Provider>
   </>;
 }
 
@@ -518,7 +543,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={incognito || !followUp ? placeholder : inputLabel} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu} unstable_focusOnScrollToBottom={false}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
           onKeyDown={(event) => {
@@ -842,13 +867,8 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
 
 type ShareVisibility = 'unlisted' | 'private';
 
-function ShareConversation({ id, onFind, setFindButton }: {
-  id: string;
-  onFind?: () => void;
-  setFindButton?: (node: HTMLButtonElement | null) => void;
-}) {
+function ShareConversation({ id, open, close }: { id: string; open: boolean; close: () => void }) {
   const t = useLanguage();
-  const [open, { open: show, close }] = useDisclosure(false);
   const [visibility, setVisibility] = useState<ShareVisibility>('unlisted');
   const { copy, status } = useCopyFeedback();
   const client = useQueryClient();
@@ -872,30 +892,7 @@ function ShareConversation({ id, onFind, setFindButton }: {
   const title = t({ en: 'Share conversation', zh: '分享对话' });
   const token = share.data?.token;
   const href = token ? `/a/${encodeURIComponent(token)}` : null;
-  return <>
-    {onFind ? (
-      <Menu position="bottom-end">
-        <Menu.Target>
-          <IconButton ref={setFindButton}
-            aria-label={t({ en: 'More conversation actions', zh: '更多对话操作' })}>
-            <EllipsisIcon />
-          </IconButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item leftSection={<SearchIcon size={18} />} onClick={onFind}>
-            {t({ en: 'Find in conversation', zh: '查找对话内容' })}
-          </Menu.Item>
-          <Menu.Item leftSection={<ShareIcon size={18} />} onClick={show}>{title}</Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-    ) : (
-      <Button onClick={show} size="compact-sm" variant="subtle" color="gray"
-        className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
-        aria-label={t({ en: 'Share this conversation', zh: '分享此对话' })}>
-        {t({ en: 'Share', zh: '分享' })}
-      </Button>
-    )}
-    <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
+  return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
         {share.isPending && <Loader size="sm" />}
@@ -935,6 +932,5 @@ function ShareConversation({ id, onFind, setFindButton }: {
           </Group>
         </>}
       </Stack>
-    </Modal>
-  </>;
+    </Modal>;
 }

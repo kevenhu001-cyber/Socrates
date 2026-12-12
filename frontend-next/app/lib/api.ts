@@ -77,6 +77,13 @@ export async function apiResponse(path: string, init: RequestInit = {}): Promise
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiResponse(path, init);
+  return apiData<T>(response);
+}
+
+/** Parse an already-received response with the same error contract as `api`.
+ *  Used for responses the cold-boot inline prefetch started before the JS
+ *  bundles were even downloaded (see `lib/bootstrap.ts`). */
+export async function apiData<T>(response: Response): Promise<T> {
   if (!response.ok) throw await readError(response);
   const data: T = response.status === 204 ? (undefined as T) : await response.json();
   return data;

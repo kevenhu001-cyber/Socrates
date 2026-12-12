@@ -4,6 +4,26 @@
   position: relative;
 }
 
+/* Full-viewport boot veil. Its center and mark size match the prerendered
+   HydrateFallback exactly, so hydration swaps one for the other without any
+   positional jump; the single fade-out is the only transition the user sees. */
+.bootOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-body);
+  transition: opacity var(--sc-motion-standard, 240ms) var(--sc-ease-out, ease-out);
+}
+.bootOverlay[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .bootOverlay { transition: none; }
+}
+
 .main {
   height: 100%;
   min-height: 0;
@@ -227,19 +247,23 @@
   will-change: auto;
 }
 
+/* Rows mirror the real conversation list: one short group label, then
+   pill-shaped 26px rows at the same rhythm as `.recentLink`. A skeleton
+   that matches the final geometry is filled in place instead of replaced. */
 .recentSkeleton {
   display: grid;
-  gap: 16px;
-  padding: 10px 10px 14px;
+  gap: 6px;
+  padding: 6px 8px 12px;
 }
 .recentSkeleton span {
-  height: 8px;
+  height: 26px;
   border-radius: var(--sc-radius-pill);
   background: var(--sc-line-strong);
 }
-.recentSkeleton span:nth-child(1) { width: 62%; }
-.recentSkeleton span:nth-child(2) { width: 80%; }
-.recentSkeleton span:nth-child(3) { width: 69%; }
+.recentSkeleton span:nth-child(1) { width: 26%; height: 8px; margin-block: 4px 8px; }
+.recentSkeleton span:nth-child(2) { width: 92%; }
+.recentSkeleton span:nth-child(3) { width: 74%; }
+.recentSkeleton span:nth-child(4) { width: 84%; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton {
     animation: recent-loading-in 120ms var(--sc-ease-out) var(--sc-loading-delay) both,
@@ -595,8 +619,22 @@
   }
 
   .shell[data-reference-chrome] { --sc-topbar-height: 52px; }
-  .shell[data-reference-chrome] .header {
+  .shell[data-reference-chrome] .header,
+  .header[data-chat-header] {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
+
+  .header[data-chat-header] {
+    gap: 4px;
+    border-block-end: 0;
+  }
+
+  .header[data-chat-header] .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    border-radius: 50%;
   }
 
   .header .chromeButton {

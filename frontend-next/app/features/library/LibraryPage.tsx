@@ -276,7 +276,6 @@ export default function LibraryPage() {
   }
 
   const uploadLabel = t({ en: 'Upload files', zh: '上传文件' });
-  const showFilters = entries.length > 0 || tab !== 'all' || Boolean(query.trim());
 
   return (
     <div className={directory.page}>
@@ -286,38 +285,37 @@ export default function LibraryPage() {
           action={<UploadButton label={uploadLabel} loading={uploadMutation.isPending} onFiles={handleFiles} />}
         />
 
-        {showFilters && (
-          <>
-            <div className={directory.toolbar}>
-              <DirectorySearch label={t({ en: 'Search library', zh: '搜索资料库' })} value={query} onChange={setQuery} />
-              <DirectorySegments value={view} onChange={setView}
-                aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
-                <DirectorySegments.Option value="list">{t({ en: 'List', zh: '列表' })}</DirectorySegments.Option>
-                <DirectorySegments.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</DirectorySegments.Option>
-              </DirectorySegments>
-            </div>
-            <DirectorySegments
-              value={tab} onChange={(value) => setTab(value)}
-              aria-label={t({ en: 'Library filter', zh: '资料库筛选' })}>
-              <DirectorySegments.Option value="all">
-                {t({ en: 'All', zh: '全部' })}
-                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.all}</span>}
-              </DirectorySegments.Option>
-              <DirectorySegments.Option value="files">
-                {t({ en: 'Files', zh: '文件' })}
-                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.files}</span>}
-              </DirectorySegments.Option>
-              <DirectorySegments.Option value="artifacts">
-                {t({ en: 'Artifacts', zh: '产物' })}
-                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.artifacts}</span>}
-              </DirectorySegments.Option>
-              <DirectorySegments.Option value="images">
-                {t({ en: 'Images', zh: '图片' })}
-                {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.images}</span>}
-              </DirectorySegments.Option>
+        {/* Filters are page chrome, not data: hiding them until entries
+            exist inserted the whole toolbar above the list the moment the
+            first page arrived, pushing content down at the worst instant. */}
+        <div className={directory.toolbar}>
+            <DirectorySearch label={t({ en: 'Search library', zh: '搜索资料库' })} value={query} onChange={setQuery} />
+            <DirectorySegments value={view} onChange={setView}
+              aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
+              <DirectorySegments.Option value="list">{t({ en: 'List', zh: '列表' })}</DirectorySegments.Option>
+              <DirectorySegments.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</DirectorySegments.Option>
             </DirectorySegments>
-          </>
-        )}
+          </div>
+          <DirectorySegments
+            value={tab} onChange={(value) => setTab(value)}
+            aria-label={t({ en: 'Library filter', zh: '资料库筛选' })}>
+            <DirectorySegments.Option value="all">
+              {t({ en: 'All', zh: '全部' })}
+              {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.all}</span>}
+            </DirectorySegments.Option>
+            <DirectorySegments.Option value="files">
+              {t({ en: 'Files', zh: '文件' })}
+              {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.files}</span>}
+            </DirectorySegments.Option>
+            <DirectorySegments.Option value="artifacts">
+              {t({ en: 'Artifacts', zh: '产物' })}
+              {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.artifacts}</span>}
+            </DirectorySegments.Option>
+            <DirectorySegments.Option value="images">
+              {t({ en: 'Images', zh: '图片' })}
+              {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.images}</span>}
+            </DirectorySegments.Option>
+          </DirectorySegments>
 
         {uploadMutation.isError ? (
           <Alert
