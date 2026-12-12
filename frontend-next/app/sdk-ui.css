@@ -36,3 +36,10 @@ a[data-color][data-variant][data-size] {
   color: var(--button-text-color, var(--sc-text));
   text-decoration: none;
 }
+
+/* No halo ring on focused inputs: the caret already carries the focus
+   affordance, and the bright inset ring reads as a glow on dark surfaces. */
+:root[data-theme] {
+  --input-soft-border-color-focus: transparent;
+  --input-outline-border-color-focus: var(--input-outline-border-color);
+}

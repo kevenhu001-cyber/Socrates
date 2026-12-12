@@ -1,0 +1,96 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 34rem;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vh, 2rem) var(--sc-view-gutter) 1rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.62;
+  padding: 14px 14px 12px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background: var(--sc-phone-card, var(--sc-soft));
+  color: var(--sc-text);
+  text-decoration: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.card:active { transform: scale(.975); background: var(--sc-active, var(--sc-soft)); }
+
+.cardTitle {
+  font-size: .95rem;
+  font-weight: var(--sc-weight-medium);
+  letter-spacing: -.01em;
+}
+
+.cardIcon {
+  align-self: flex-start;
+  display: flex;
+}
+
+.pinBadge {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sc-active, rgb(127 127 127 / 24%));
+  color: var(--sc-dimmed);
+}
+
+.hint {
+  margin: clamp(1.25rem, 4vh, 2.5rem) 0 0;
+  color: var(--sc-faint, var(--sc-dimmed));
+  font-size: .8rem;
+  text-align: center;
+}
+
+.searchDock {
+  margin-block-start: auto;
+  padding-block-start: 1rem;
+}
+
+.searchPill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding-inline: 1rem;
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-card, var(--sc-soft));
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: .95rem;
+  cursor: pointer;
+}
+
+.searchPill svg {
+  position: absolute;
+  inset-inline-start: 1.1rem;
+  color: var(--sc-text);
+}

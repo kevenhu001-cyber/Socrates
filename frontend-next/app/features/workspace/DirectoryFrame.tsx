@@ -23,7 +23,7 @@ export function DirectorySearch({ label, value, onChange }: {
 }
 
 export function DirectorySegments<T extends string>(props: Omit<SegmentedControlProps<T>, 'size' | 'pill' | 'block' | 'className'>) {
-  return <SegmentedControl {...props} className={styles.segmented} pill size="lg" />;
+  return <SegmentedControl {...props} className={styles.segmented} pill size="md" />;
 }
 
 DirectorySegments.Option = SegmentedControl.Option;

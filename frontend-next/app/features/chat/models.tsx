@@ -128,7 +128,7 @@ export function ChatModeSwitch({ className }: { className?: string }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const setMode = useChatOptions((state) => state.setMode);
-  return <SegmentedControl size="lg" pill block className={className} value={mode}
+  return <SegmentedControl size="md" pill block className={className} value={mode}
     onChange={setMode} aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
     <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
     <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>

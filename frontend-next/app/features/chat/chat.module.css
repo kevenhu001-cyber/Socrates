@@ -243,6 +243,23 @@
 
 .input { grid-area: input; min-width: 0; align-self: center; }
 
+/* Hidden measurement twin of the textarea: same font metrics and wrap
+   behavior, width driven from JS, so the single-row layout can tell whether
+   the draft wraps before committing to the stacked shape. */
+.inputMirror {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.625rem;
+}
+
 .input textarea {
   display: block;
   width: 100%;
@@ -563,35 +580,38 @@
   padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
 }
 
+/* Floating single-row pill in the browser-find mold: it rides the top edge
+   of the transcript without a full-width chrome strip. */
 .findBar {
   position: sticky;
   inset-block-start: 0;
   z-index: 12;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: .3rem .6rem;
-  padding: .35rem .5rem;
-  border-bottom: 1px solid var(--sc-line);
+  gap: .4rem;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin-inline-start: auto;
+  margin-block: .4rem 0;
+  padding: .25rem .3rem .25rem .7rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  box-shadow: var(--sc-shadow-float);
   --chat-glass-base: var(--sc-panel);
   background-color: var(--chat-glass-base);
 }
 
-.findField {
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  min-width: 0;
-  color: var(--sc-dimmed);
-}
+.findBar:focus-within { border-color: var(--sc-faint); }
+
+.findIcon { flex: none; color: var(--sc-dimmed); }
 
 .findInput {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
-  height: 34px;
+  width: 11rem;
+  height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
   outline: 0;
   background: transparent;
   color: var(--mantine-color-text);
@@ -600,22 +620,20 @@
 }
 
 .findInput::placeholder { color: var(--sc-faint); }
-.findInput:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 
 .findCount {
-  min-width: 3.5rem;
+  flex: none;
+  max-width: 9rem;
+  overflow: hidden;
   color: var(--sc-dimmed);
   text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
 }
 
-.findStatus {
-  grid-column: 1 / -1;
-  min-height: 1em;
-  color: var(--sc-dimmed);
-  font-size: .75rem;
-}
+.findCount:empty { display: none; }
 
 .findActions { display: flex; align-items: center; gap: 2px; }
 .findPrevious { transform: rotate(180deg); }
@@ -942,7 +960,7 @@
   line-height: 1.4;
 }
 .sourceTitle::before { content: '· '; color: var(--sc-faint); }
-.sourceHost, .sourceQuery { color: var(--sc-dimmed); }
+.sourceHost { color: var(--sc-dimmed); }
 .sourceHost {
   min-width: 0;
   overflow: hidden;
@@ -951,7 +969,6 @@
   font-size: .8125rem;
   line-height: 1.35;
 }
-.sourceQuery { margin: 0; font-size: .8125rem; }
 .earlierButton { align-self: center; margin-inline: auto; }
 @media (hover: hover) {
   .sourceLink:hover { background-color: var(--sc-active); color: var(--sc-text); }
@@ -967,7 +984,9 @@
   max-height: 22rem;
   margin: 0;
   overflow: auto;
-  padding: .125rem .25rem;
+  padding: .75rem .875rem;
+  border-radius: 12px;
+  background: var(--sc-soft);
   color: var(--sc-dimmed);
   font-family: var(--mantine-font-family-monospace);
   font-size: .8125rem;
@@ -1092,6 +1111,19 @@
   padding-block: 0;
 }
 
+@media (min-width: 48em) {
+  /* On the desktop home the composer is part of a vertically centered group,
+     so multi-line growth re-centers it in both directions and the bottom
+     edge walks downward. Pin the bottom edge instead: translate up by half
+     the excess over the single-line height (52px) — translateY percentages
+     resolve against the box itself, so growth beyond 52px lifts the top
+     while the bottom stays put. Mobile needs no help: its empty layout is
+     bottom-anchored already. */
+  .footer[data-empty] {
+    transform: translateY(calc((52px - 100%) / 2));
+  }
+}
+
 @media (forced-colors: none) {
   .footer:not([data-empty])::before {
     content: '';
@@ -1160,12 +1192,6 @@
     border-radius: 16px;
     border-color: var(--sc-phone-edge);
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .userMessage {
-    background: #022837;
-  }
-  :global([data-mantine-color-scheme='light']:not([data-theme-style='philosophy'])) .userMessage {
-    background: #dbe9f8;
-  }
   .viewport { scrollbar-gutter: auto; scrollbar-width: none; }
   .viewport[data-empty] {
     justify-content: flex-end;
@@ -1193,7 +1219,7 @@
   }
   .homeMode {
     margin: 4px auto;
-    --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter));
+    --segmented-control-size: 34px;
   }
   .guestHome { padding-block: 1rem; }
   .transcript {
@@ -1403,6 +1429,14 @@
   background: var(--sc-code);
   color: var(--sc-dimmed);
   font-size: .875rem;
+}
+.codeHeader > output {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .codeLanguage { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .codeLanguage svg { flex: none; }
@@ -1672,6 +1706,38 @@
 .dictationRecording { color: var(--sc-brand-text); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .dictationRecording { animation: breathe 1.4s ease-in-out infinite; }
+}
+
+/* Live dictation status next to the mic: a dot that pulses while speech is
+   detected, then the elapsed clock or the transcribing label. */
+.voiceTimer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  align-self: center;
+  min-height: 24px;
+  padding-inline: 8px;
+  border-radius: var(--sc-radius-pill, 999px);
+  background: var(--sc-hover, rgb(0 0 0 / 6%));
+  color: var(--sc-text);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.voiceDot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sc-brand-text, currentColor);
+  opacity: .45;
+  transition: opacity var(--sc-motion-fast, 140ms) ease-out;
+}
+.voiceTimer[data-speaking] .voiceDot { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .voiceTimer[data-speaking] .voiceDot { animation: breathe 1s ease-in-out infinite; }
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
@@ -2797,6 +2863,12 @@
   background: var(--sc-phone-card);
   border-radius: 16px;
   border: 1px solid var(--sc-phone-edge);
+}
+/* Desktop columns are wide enough that a full-width drawing becomes a wall
+   of chart; cap figures at a comfortable reading size. Phones never reach
+   the cap, so the mobile size is untouched. */
+@media (min-width: 48em) {
+  .drawing { max-width: 36rem; }
 }
 .simulation figure { margin: .5rem 0; }
 .simulation svg { display: block; width: 100%; }

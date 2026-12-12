@@ -6,7 +6,7 @@ import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
@@ -23,7 +23,7 @@ import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
   HomeIcon, MemoryIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
@@ -45,26 +45,6 @@ const phoneTabs = [
 ];
 const phoneMore = [...navigation, ...secondaryNavigation];
 
-function PhoneMore({ inDrawer = false, onNavigate }: { inDrawer?: boolean; onNavigate?: () => void }) {
-  const t = useLanguage();
-  const label = t({ en: 'More', zh: '更多' });
-  const { pathname } = useLocation();
-  return <Menu position={inDrawer ? 'bottom-start' : 'top-end'} width={210} withinPortal={!inDrawer}>
-    <Menu.Target>
-      <button type="button" className={inDrawer ? styles.navLink : styles.moreTab} aria-label={label}
-        aria-current={phoneMore.some(({ path }) => pathname.startsWith(path)) ? 'page' : undefined}>
-        <MoreAppsIcon size={26} />{inDrawer && <span>{label}</span>}
-      </button>
-    </Menu.Target>
-    <Menu.Dropdown>
-      {phoneMore.map(({ path, title, Icon }) => (
-        <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={20} />} onClick={onNavigate}>
-          {t(title)}
-        </Menu.Item>
-      ))}
-    </Menu.Dropdown>
-  </Menu>;
-}
 
 type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
 
@@ -93,6 +73,7 @@ function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
 
 export interface WorkspaceOutletContext {
   mobileHeaderSlot: HTMLDivElement | null;
+  openSearch?: () => void;
 }
 
 export default function Workspace() {
@@ -118,10 +99,19 @@ export default function Workspace() {
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = mobile && (homePage || activeThread);
+  const pinnedTabs = usePreferences((state) => state.pinnedTabs);
+  const pinnedNav = pinnedTabs
+    .map((path) => phoneMore.find((item) => item.path === path))
+    .filter((item): item is (typeof phoneMore)[number] => Boolean(item));
+  const moreTabItem = { path: '/more', title: { en: 'More', zh: '更多' } as const, Icon: MoreAppsIcon };
+  const allPhoneTabs = [...phoneTabs, ...pinnedNav, moreTabItem];
+  const moreTabIndex = allPhoneTabs.length - 1;
+  const exactTab = allPhoneTabs.findIndex(({ path }) => location.pathname === path
+    || (path !== '/' && location.pathname.startsWith(path + '/')));
   const phoneTab = activeThread ? 0
-    : navigation.some(({ path }) => location.pathname.startsWith(path)) ? phoneTabs.length
-    : phoneTabs.findIndex(({ path }) => location.pathname === path
-      || (path !== '/' && location.pathname.startsWith(path + '/')));
+    : exactTab >= 0 ? exactTab
+    : phoneMore.some(({ path }) => location.pathname.startsWith(path)) ? moreTabIndex
+    : -1;
   const tabbed = phoneTab >= 0 && Boolean(account.data);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
@@ -143,12 +133,21 @@ export default function Workspace() {
       if (visual.scale === 1 && visual.height + 1 < document.documentElement.clientHeight) {
         shell.style.setProperty('--sc-chat-screen', `${visual.height}px`);
       } else shell.style.removeProperty('--sc-chat-screen');
+      /* The tab bar folds away only while the keyboard is genuinely open
+         (a large visual-viewport shrink — browser chrome hiding never gets
+         near 25%). Collapsing it on mere focus used to stretch the main
+         area downward and drag the composer with it; focus growth belongs
+         upward, so the bar stays put until the keyboard needs the room. */
+      if (visual.scale === 1 && visual.height < document.documentElement.clientHeight * 0.75) {
+        shell.setAttribute('data-keyboard', '');
+      } else shell.removeAttribute('data-keyboard');
     };
     sync();
     visual.addEventListener('resize', sync);
     return () => {
       visual.removeEventListener('resize', sync);
       shell.style.removeProperty('--sc-chat-screen');
+      shell.removeAttribute('data-keyboard');
     };
   }, [keyboardAware]);
 
@@ -219,20 +218,20 @@ export default function Workspace() {
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
           </Alert></Center>
-        ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
+        ) : <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
       {mobile && tabbed && (
         <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
+          style={{ '--tab-count': allPhoneTabs.length } as CSSProperties}
           inert={drawerOpened || undefined} aria-hidden={drawerOpened || undefined}>
           <span aria-hidden className={styles.tabIndicator}
             style={{ transform: `translateX(${phoneTab * 100}%)` }} />
-          {phoneTabs.map(({ path, title, Icon }, i) => (
+          {allPhoneTabs.map(({ path, title, Icon }, i) => (
             <Link key={path} to={i === phoneTab && !activeThread ? location.pathname + location.search : path}
               aria-label={t(title)} aria-current={i === phoneTab ? 'page' : undefined}>
               <Icon size={26} />
             </Link>
           ))}
-          <PhoneMore />
         </nav>
       )}
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
@@ -341,7 +340,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
         <div className={styles.navHeaderActions}>
           {mobile ? (
             <SdkButton color="secondary" variant="ghost" uniform size="md"
-              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><XmarkIcon size={20} /></SdkButton>
+              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><ChevronLeftIcon size={20} /></SdkButton>
           ) : (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
@@ -368,15 +367,17 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       )}
       <div className={styles.navScroll}>
         {mobile && <div className={styles.phoneDirectory}>
-          {phoneTabs.map(({ path, title, Icon }) => (
-            <Link key={path} to={path} className={styles.navLink} onClick={onNavigate}>
-              <Icon size={26} /><span>{t(title)}</span>
-            </Link>
-          ))}
-          <PhoneMore inDrawer onNavigate={onNavigate} />
+          <NavLink to="/" className={styles.navLink} onClick={onNavigate}>
+            <HomeIcon size={26} /><span>{t({ en: 'Home', zh: '主页' })}</span>
+          </NavLink>
+          <NavLink to={tutorNavigation.path} className={styles.navLink} onClick={onNavigate}>
+            <MemoryIcon size={26} /><span>{t(tutorNavigation.title)}</span>
+          </NavLink>
+          <NavLink to="/more" className={styles.navLink} onClick={onNavigate}>
+            <MoreAppsIcon size={26} /><span>{t({ en: 'More', zh: '更多' })}</span>
+          </NavLink>
         </div>}
         {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
-        {mobile && <div className={styles.navDirectory}>{accountRows}</div>}
       </div>
       <div className={styles.navFooter}>
         {mobile ? <>
@@ -384,6 +385,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             <NewChatIcon size={24} />{t({ en: 'New', zh: '新建' })}
           </Link>
           <div className={styles.drawerTools}>
+            <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} avatarOnly />
             <button type="button" className={styles.drawerSearch} onClick={onOpenSearch} aria-label={search} data-autofocus>
               <SearchIcon size={24} />
             </button>
@@ -729,7 +731,7 @@ function RecentConversations({ user, close, mobile }: { user: string; close: () 
       : names.get(key) || t({ en: 'Project', zh: '项目' });
   };
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
-  const label = t({ en: 'Conversations', zh: '对话' });
+  const label = t({ en: 'Chats', zh: '聊天' });
   return (
     <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs">
@@ -759,7 +761,9 @@ function RecentConversations({ user, close, mobile }: { user: string; close: () 
       {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
         {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
       </SdkButton>}
-      {groupOrder.map((group) => {
+      {mobile ? (
+        visible.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)
+      ) : groupOrder.map((group) => {
         const items = groups.get(group);
         if (!items?.length) return null;
         return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
@@ -1017,12 +1021,15 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   </div>;
 }
 
-function AccountMenu({ account, close, settingsLinkState }: {
+function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: {
   account: Account | null | undefined; close: () => void; settingsLinkState: { settingsFrom: string };
+  avatarOnly?: boolean;
 }) {
   const t = useLanguage();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
   const language = usePreferences((state) => state.language);
@@ -1045,17 +1052,24 @@ function AccountMenu({ account, close, settingsLinkState }: {
     <Menu opened={opened} onChange={setOpened} position="top-start"
       width={232} offset={5} shadow="md" withinPortal={false}>
       <Menu.Target>
-        <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
-          {account ? <ProfileAvatar name={name} size={28} /> : <AccountIcon />}
-          <span className={styles.accountIdentity}>
-            <strong>{name}</strong>
-            {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
-          </span>
-          <ChevronDownIcon className={styles.accountChevron} size={12} />
+        <UnstyledButton className={avatarOnly ? styles.avatarTrigger : styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
+          {avatarOnly ? (
+            account ? <ProfileAvatar name={name} size={24} /> : <AccountIcon size={20} />
+          ) : <>
+            {account ? <ProfileAvatar name={name} size={28} /> : <AccountIcon />}
+            <span className={styles.accountIdentity}>
+              <strong>{name}</strong>
+              {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
+            </span>
+            <ChevronDownIcon className={styles.accountChevron} size={12} />
+          </>}
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>
         {account && <Menu.Label>{account.email}</Menu.Label>}
+        {!account && <Menu.Item component={Link} to={signIn} onClick={close} leftSection={<SignInIcon size={16} />}>
+          {t({ en: 'Sign in', zh: '登录' })}
+        </Menu.Item>}
         <Menu.Item component={Link} to="/settings" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
           {t({ en: 'Settings', zh: '设置' })}
         </Menu.Item>

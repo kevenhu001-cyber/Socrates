@@ -13,6 +13,7 @@ export default [
     route('learning/:section?', 'features/learning/LearningPage.tsx'),
     route('projects/:projectId?', 'features/projects/ProjectsPage.tsx'),
     route('plugins', 'features/plugins/PluginsPage.tsx'),
+    route('more', 'features/more/MorePage.tsx'),
     route('exam/:examId?', 'features/exam/ExamPage.tsx'),
     route('scheduled/:section?', 'features/tasks/TasksPage.tsx'),
     route('settings/:section?', 'features/settings/SettingsPage.tsx'),

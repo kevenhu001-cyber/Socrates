@@ -103,9 +103,12 @@
   max-height: 100dvh;
   border: none;
   border-radius: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 10%), transparent 62%),
-    color-mix(in srgb, var(--sc-phone-drawer) 90%, transparent);
-  backdrop-filter: blur(24px);
+  /* The drawer is a translucent mask over the page, not an opaque screen:
+     the content underneath stays faintly visible through the blur. */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 8%), transparent 62%),
+    color-mix(in srgb, var(--sc-phone-drawer) 76%, transparent);
+  backdrop-filter: blur(32px) saturate(140%);
+  -webkit-backdrop-filter: blur(32px) saturate(140%);
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .drawer.drawer { background: var(--sc-phone-drawer); backdrop-filter: none; }
@@ -220,6 +223,8 @@
 }
 
 .navScroll {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow-x: hidden;
@@ -227,16 +232,6 @@
   overscroll-behavior: contain;
   padding: 18px 10px 8px;
   scrollbar-width: thin;
-}
-
-/* Phone drawer only: directory + account rows sit inside the scroll area
-   below the recents, separated by a hairline. */
-.navDirectory {
-  display: grid;
-  gap: 1px;
-  margin-block-start: 14px;
-  padding-block-start: 14px;
-  border-block-start: 1px solid var(--sc-sidebar-line);
 }
 
 .recents {
@@ -477,28 +472,42 @@
   font-weight: 500;
 }
 .drawerNewChat:active, .drawerSearch:active { opacity: .75; }
-.phoneDirectory { margin-bottom: 10px; }
+.phoneDirectory { margin-bottom: 14px; }
 .nav .phoneDirectory .navLink {
   height: auto;
-  min-height: max(60px, 2.2em);
+  min-height: max(56px, 2.2em);
   line-height: 1.45;
-  gap: 18px;
-  padding-inline: 8px;
-  font-size: 1.4375rem;
+  gap: 16px;
+  padding-inline: 10px;
+  font-size: 1.3125rem;
   font-weight: 500;
   color: var(--sc-text);
 }
-.nav .phoneDirectory .navLink > span {
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.phoneDirectory .navLink > svg { width: 28px; height: 28px; }
+.phoneDirectory .navLink > svg { width: 26px; height: 26px; }
 
-.phoneTabs {
+/* Phone drawer footer: the account entry is just the avatar, third in the
+   capsule row beside search and settings. */
+.avatarTrigger {
   display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sc-text);
+  cursor: pointer;
+}
+
+.avatarTrigger:active { opacity: .75; }
+
+/* Tab count varies with user-pinned sections, so the bar is a flex row of
+   equal columns rather than a fixed three-column grid. The indicator reads
+   --tab-count for its width; translating by 100% steps exactly one column. */
+.phoneTabs {
+  display: flex;
   position: relative;
-  grid-template-columns: repeat(3, 1fr);
   align-items: start;
   padding-inline: 9.5%;
   flex: none;
@@ -512,7 +521,7 @@
 .tabIndicator {
   position: absolute;
   left: 9.5%;
-  width: 27%;
+  width: calc(81% / var(--tab-count, 3));
   top: 0;
   height: 46px;
   transition: transform var(--sc-motion-standard) var(--sc-ease-out);
@@ -529,6 +538,7 @@
 .phoneTabs > :is(a, button) {
   position: relative;
   display: grid;
+  flex: 1;
   place-items: center;
   height: 46px;
   border-radius: var(--sc-radius-pill);
@@ -547,7 +557,10 @@
 .phoneTabs > :is(a, button):active > svg {
   transform: scale(.88);
 }
-.shell:has([data-composer-root][data-editing]) .phoneTabs {
+/* The bar only folds while the keyboard is open (data-keyboard comes from
+   the visual-viewport probe). Folding on plain focus stretched the main
+   area downward and pulled the composer down with it. */
+.shell[data-keyboard] .phoneTabs {
   height: 0;
   opacity: 0;
   visibility: hidden;
@@ -766,7 +779,7 @@
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .navHeader { height: 50px; justify-content: flex-end; }
+  .navHeader { height: 44px; justify-content: flex-end; }
   .navHeaderActions > * { min-width: 44px; min-height: 44px; }
   .brand {
     font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
@@ -776,9 +789,8 @@
   .brand > svg { width: 24px; height: 24px; }
   .navLink,
   .newChat { font-size: 0.9375rem; }
-  .navScroll { padding: 10px 20px 24px; }
-  .nav .navScroll .recentLink { min-height: 48px; height: auto; line-height: 1.5; }
-  .navScroll .recentTitle { white-space: normal; overflow-wrap: anywhere; }
+  .navScroll { padding: 6px 16px 24px; }
+  .nav .navScroll .recentLink { min-height: 48px; }
   .recentLink, .recents .sectionLabel { font-size: 1rem; color: var(--sc-text); }
   .navFooter {
     gap: 10px;
@@ -838,13 +850,14 @@
     background: var(--sc-phone-control);
   }
   .shell[data-phone-chat] {
-    --sc-topbar-height: 68px;
+    --sc-topbar-height: 64px;
     --sc-phone-sheet: var(--sc-phone-chat);
   }
   .shell[data-phone-chat], .shell[data-phone-chat] .main { background: var(--sc-phone-chat); border-radius: 0; }
   .shell[data-phone-chat] .header:not([data-thread]) { backdrop-filter: none; }
   .shell[data-phone-chat] .header {
-    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
+      max(var(--sc-view-gutter), env(safe-area-inset-right));
     background: linear-gradient(var(--sc-phone-chat), transparent);
     pointer-events: none;
   }
@@ -852,7 +865,6 @@
     pointer-events: auto;
     color: var(--sc-text);
     background: var(--sc-phone-control);
-    box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
     border-radius: var(--sc-radius-pill);
   }
   .shell[data-phone-chat] .headerSlot {

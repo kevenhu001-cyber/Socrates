@@ -421,7 +421,6 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
             ? t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' })
             : t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' })}
       </Text>}
-      {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
       {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
       {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}

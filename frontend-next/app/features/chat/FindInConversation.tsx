@@ -282,26 +282,23 @@ export function FindInConversation({
         : '';
 
   return <div className={styles.findBar} data-find-control onKeyDown={handleKeyDown}>
-    <div className={styles.findField}>
-      <SearchIcon size={17} aria-hidden />
-      <input
-        ref={inputRef}
-        className={styles.findInput}
-        type="search"
-        value={draft}
-        placeholder={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-        aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={handleChange}
-        onCompositionStart={() => { composing.current = true; }}
-        onCompositionEnd={handleCompositionEnd}
-      />
-      <span className={styles.findCount} aria-live="polite">
-        {matchCount ? `${activeIndex + 1}/${matchCount}` : ''}
-      </span>
-    </div>
-    <span className={styles.findStatus} role="status">{status}</span>
+    <SearchIcon size={16} aria-hidden className={styles.findIcon} />
+    <input
+      ref={inputRef}
+      className={styles.findInput}
+      type="search"
+      value={draft}
+      placeholder={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+      aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+      autoComplete="off"
+      spellCheck={false}
+      onChange={handleChange}
+      onCompositionStart={() => { composing.current = true; }}
+      onCompositionEnd={handleCompositionEnd}
+    />
+    <span className={styles.findCount} aria-live="polite" role="status" title={status || undefined}>
+      {matchCount ? `${activeIndex + 1}/${matchCount}` : status}
+    </span>
     <div className={styles.findActions}>
       <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Previous match', zh: '上一处' })} title={t({ en: 'Previous match', zh: '上一处' })}

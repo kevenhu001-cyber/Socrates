@@ -475,6 +475,31 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
+  /* Multiline morphing: the single-row layout only fits one visual line, so
+     the draft is measured at that narrow width through a hidden mirror.
+     Measuring the live textarea would read the wider stacked width once
+     morphed and the two layouts would oscillate for band-width drafts. */
+  const [multiline, setMultiline] = useState(false);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rootEl = root.current;
+    const mirror = mirrorRef.current;
+    if (!rootEl || !mirror) return undefined;
+    const measure = () => {
+      const controls = [styles.addControl, styles.composerOptions, styles.sendControl]
+        .map((cls) => rootEl.getElementsByClassName(cls)[0]?.clientWidth ?? 0)
+        .reduce((total, width) => total + width, 0);
+      /* Composer padding, the three grid gaps and a rounding slack. */
+      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - 48)}px`;
+      /* A trailing zero-width space keeps a final newline visible to the wrap. */
+      mirror.textContent = draft + '​';
+      setMultiline(mirror.scrollHeight > 30);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(rootEl);
+    return () => observer.disconnect();
+  }, [draft]);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const headerSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
@@ -558,13 +583,14 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     {slash.menu}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
-      data-stacked={contextCount > 0 || draft.includes('\n') || undefined}
+      data-stacked={contextCount > 0 || multiline || undefined}
       data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
       data-editing={(mobile && editing) || undefined} data-draft={draft.length > 0 || undefined}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (!event.currentTarget.contains(next) && !(next instanceof Element && next.closest('[data-composer-popup]'))) setEditing(false);
       }}>
+      <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
         <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito} showIncognito={!followUp}

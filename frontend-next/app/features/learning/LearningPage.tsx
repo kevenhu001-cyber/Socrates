@@ -477,7 +477,7 @@ export default function LearningPage() {
   const loading = activeSection === 'mistakes' ? mistakes.isPending : knowledge.isPending;
   const actionError = markMistake.error || setMistakesFavorite.error || deleteMistakes.error;
 
-  return <div className={directory.page}>
+  return <div className={directory.page} data-phone-directory>
     <Modal opened={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} centered
       title={t({ en: 'Delete selected exercises?', zh: '删除所选习题？' })}>
       <Stack gap="md">
@@ -503,6 +503,7 @@ export default function LearningPage() {
         action={<Button radius="xl" leftSection={<LearningIcon size={16} />} onClick={startTutor}>
           {t({ en: 'Start tutoring', zh: '开始辅导' })}
         </Button>} />
+      <div className={directory.phoneSheet}>
       <Text c="dimmed" size="sm">
         {activeSection === 'mistakes'
           ? t({ en: 'Choose exercises to retry, keep favorites, and clear items you no longer need.', zh: '选择习题重新练习、收藏常用题目，或删除不再需要的内容。' })
@@ -681,6 +682,7 @@ export default function LearningPage() {
             : t({ en: 'Knowledge notes appear as you study topics with the tutor.', zh: '开始与导师学习后，知识点记录会显示在这里。' })}
         />}
       </>}
+      </div>
     </Stack>
   </div>;
 }

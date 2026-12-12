@@ -173,7 +173,6 @@
 @media (max-width: 47.999em) {
   .page { padding-block-start: 1.35rem; }
   .toolbar { align-items: stretch; }
-  .header button { min-height: var(--sc-control-touch); }
   .itemTable th:nth-child(2), .itemTable td:nth-child(2),
   .itemTable th:nth-child(3), .itemTable td:nth-child(3) { display: none; }
   .mobileMeta { display: inline; }
@@ -255,9 +254,9 @@
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  /* Options stretch to control height minus the track gutter, so size the
-     capsule past the 44px target to leave each option at 44px. */
-  .segmented.segmented { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+  /* Slim capsule in the ChatGPT mold: wide horizontal targets carry the
+     touch affordance, so the track itself stays lean instead of 44px tall. */
+  .segmented.segmented { --segmented-control-size: 34px; }
 }
 @media (max-width: 30em) {
   .segmented.segmented { --segmented-control-option-gutter: var(--control-gutter-2xs); }

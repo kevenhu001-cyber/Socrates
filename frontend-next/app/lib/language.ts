@@ -23,7 +23,9 @@ function readPersistedLanguage(): Language | null {
 
 export const usePreferences = create<{
   language: Language;
+  pinnedTabs: string[];
   setLanguage: (language: Language) => void;
+  togglePinnedTab: (path: string) => void;
 }>()(
   persist(
     (set) => ({
@@ -32,6 +34,14 @@ export const usePreferences = create<{
       language: readPersistedLanguage()
         ?? (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'),
       setLanguage: (language) => set({ language }),
+      /* Phone tab-bar pins, chosen by long-pressing a card on the More page.
+         Capped so the bar never outgrows the screen. */
+      pinnedTabs: [],
+      togglePinnedTab: (path) => set((state) => ({
+        pinnedTabs: state.pinnedTabs.includes(path)
+          ? state.pinnedTabs.filter((item) => item !== path)
+          : [...state.pinnedTabs, path].slice(-3),
+      })),
     }),
     { name: 'socrates-web-preferences', skipHydration: true },
   ),

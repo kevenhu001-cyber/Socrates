@@ -161,7 +161,9 @@
   --sc-phone-chat: #000;
   --sc-phone-new: #0aa5ed;
   --sc-phone-backdrop: #0b0b0b;
-  --sc-phone-sheet: #191919;
+  /* The sheet is pure black like the stage behind it; depth comes from the
+     raised cards and control wells, not from a gray fill. */
+  --sc-phone-sheet: #000;
   --sc-phone-control: #303030;
   --sc-phone-card: #202020;
   --sc-phone-drawer: #111;

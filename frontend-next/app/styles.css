@@ -99,6 +99,14 @@ mark[data-find-mark][data-find-active='1'] {
   box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
+/* Text-entry controls are exempt: the ring reads as a gray halo around the
+   field, and the caret already shows where input focus lives. Checkboxes,
+   radios, ranges and file pickers keep the ring — they have no caret. */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea, [contenteditable]):focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
 /* Mantine's stock press feedback translates the control 1px downward, which
    reads as the button jittering out from under the pointer. Press feedback
    stays on color alone. */

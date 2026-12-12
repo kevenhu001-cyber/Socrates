@@ -1,10 +1,9 @@
 import { PendingFigure } from './PendingFigure';
 import { memo, useEffect, useRef, useState } from 'react';
-import { Modal, useComputedColorScheme } from '@mantine/core';
+import { useComputedColorScheme } from '@mantine/core';
 import DOMPurify from 'dompurify';
 import katexStyles from 'katex/dist/katex.min.css?inline';
 import { useLanguage } from '../../lib/language';
-import { useCopyFeedback } from '../../lib/clipboard';
 import { typesetDrawing } from './viz/typesetMath';
 import styles from './chat.module.css';
 
@@ -97,20 +96,9 @@ export default memo(function LiveFigure({ source, title, streaming = false }: {
   source: string; title?: string; streaming?: boolean;
 }) {
   const t = useLanguage();
-  const [expanded, expand] = useState(false);
-  const [raw, showRaw] = useState(false);
-  const { copy, status } = useCopyFeedback();
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;
   return <div className={styles.inlineFigure}>
-    {raw ? <pre className={styles.vizFallback}>{source}</pre> : <Drawing source={source} title={name} streaming={streaming} />}
-    {!streaming && <div className={styles.figureActions}>
-      <button onClick={() => showRaw(!raw)}>{raw ? t({ en: 'Preview', zh: '预览' }) : 'SVG'}</button>
-      <button onClick={() => void copy(source)}>{status === 'copied' ? '✓' : t({ en: 'Copy', zh: '复制' })}</button>
-      <button onClick={() => expand(true)}>{t({ en: 'Expand', zh: '展开' })}</button>
-    </div>}
-    <Modal opened={expanded} onClose={() => expand(false)} title={name} size="95vw" centered>
-      <Drawing source={source} title={name} streaming={false} />
-    </Modal>
+    <Drawing source={source} title={name} streaming={streaming} />
   </div>;
 });
