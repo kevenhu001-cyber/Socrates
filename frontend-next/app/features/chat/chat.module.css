@@ -2841,7 +2841,10 @@
 }
 @media (max-width: 40em) {
   .figureActions button { min-height: 36px; }
-  .surfaceChartStage { height: 260px; }
+  /* No mobile height override for .surfaceChartStage: the base
+     clamp(21rem, 65vw, 29rem) floor is the chart-height contract the
+     workspace spec asserts (>320px at 390px). The 260px override shrank
+     phone charts below that floor. */
   .markdown :global(.katex) { font-size: 1.02em; }
 }
 .pendingFigure {

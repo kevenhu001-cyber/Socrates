@@ -11,7 +11,7 @@ import { and, count, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { artifacts, files, messages, mistakes, sessions } from '../../db/schema/index.js';
 import { getDb } from '../../db/index.js';
-import { BadRequest, Forbidden } from '../../lib/errors.js';
+import { BadRequest, Forbidden, NotFound } from '../../lib/errors.js';
 import { sanitizePlainText, sanitizeStoredHtml } from '../../lib/sanitize.js';
 import { getSessionLimit } from '../../lib/tiers.js';
 import { isUuid } from '../../lib/validate.js';
@@ -111,7 +111,17 @@ export async function saveSession(
             .where(eq(sessions.id, id))
             .for('update')
             .limit(1);
-          if (owner && owner.userId === req.userId) {
+          if (owner) {
+            /* IDOR fix — a UUID that already exists but belongs to another
+             * user must be rejected outright. The previous branch folded
+             * "foreign owner" into the "no row yet" path below, kept
+             * `sid = id` when no recent sibling matched, and the upsert
+             * then overwrote the victim's session metadata and attached
+             * the attacker's messages to it. The sibling fallback exists
+             * only for the genuinely fresh case: two racing saves of the
+             * same new client-draft UUID. Mirror the read routes and hide
+             * existence behind NotFound rather than leaking a 403. */
+            if (owner.userId !== req.userId) throw new NotFound('Session not found');
             sid = id;
           } else {
             // No row yet for this UUID — try to find a recent sibling.
@@ -246,6 +256,22 @@ export async function saveSession(
               updatedAt: sql`NOW()`,
             },
           });
+
+        /* IDOR race guard — the upfront owner check above cannot see a row
+         * inserted concurrently AFTER its SELECT. When a fresh client-draft
+         * UUID collides that way, ON CONFLICT DO UPDATE fires on the foreign
+         * row (the WHERE-less update has no owner predicate), so re-read the
+         * row this transaction just wrote and refuse to attach anything to a
+         * session owned by someone else. The throw rolls the whole
+         * transaction back, including the session update itself. */
+        const [writtenOwner] = await tx
+          .select({ userId: sessions.userId })
+          .from(sessions)
+          .where(eq(sessions.id, sid))
+          .limit(1);
+        if (writtenOwner && writtenOwner.userId !== req.userId) {
+          throw new NotFound('Session not found');
+        }
 
         // atomic upsert using the (sessionId, clientId)
         // unique constraint. Dedupe by clientId before the multi-row INSERT

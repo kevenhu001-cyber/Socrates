@@ -11,10 +11,7 @@
 import { MATH_LABEL_TRIGGER } from './latex';
 
 export function sandboxMathScript(): string {
-  /* The parent-side formatter also typesets Markdown emphasis/code labels;
-     the in-frame trigger must admit them or `**Voltage**` never reaches it. */
-  const trigger = `${MATH_LABEL_TRIGGER.source}|\\*\\*[^*]+\\*\\*|\x60[^\x60]+\x60`;
-  const pattern = JSON.stringify(trigger).replace(/</g, '\\u003c');
+  const pattern = JSON.stringify(MATH_LABEL_TRIGGER.source).replace(/</g, '\\u003c');
   return String.raw`<script>(function(mathPattern){
   var trigger = new RegExp(mathPattern);
   var skip = 'script,style,textarea,pre,code,option,title,desc,math,[data-viz-math]';
