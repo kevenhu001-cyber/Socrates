@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
-const frontend = resolve(app, '../../frontend-next');
+const frontend = resolve(app, '../../frontend');
 const require = createRequire(resolve(frontend, 'package.json'));
 const { createElement } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
