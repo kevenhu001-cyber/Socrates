@@ -153,7 +153,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   ] } }));
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to learn, Student?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind, Student?');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
@@ -206,6 +206,34 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(find).toBeFocused();
   await find.press('Escape');
   await expect(followUp).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('surfaces the response-speed fallback notice', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-web-chat-options', JSON.stringify({
+      state: { modelId: null, mode: 'chat', reasoning: 'medium', speed: 'fast', directive: null },
+      version: 0,
+    }));
+  });
+  await page.route('**/api/v2/chat/stream', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: [
+      `event: turn_bound\ndata: ${JSON.stringify({ turnId })}`,
+      'event: preference_fallback\ndata: {"preference":"response_speed","requested":"fast","applied":"standard"}',
+      `data: ${JSON.stringify({ delta: answer })}`,
+      'data: [DONE]',
+    ].join('\n\n') + '\n\n',
+  }));
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('How do I differentiate x²?');
+  await composer.press('Enter');
+  await expect(page.getByText('This model does not support Fast mode, so this reply is using Standard speed.')).toBeVisible();
+  await expect(page.getByText('The slope is')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -947,6 +975,9 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await slider.press('ArrowRight');
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  const fast = page.getByRole('radio', { name: 'Fast' });
+  await expect(fast).toBeVisible();
+  await fast.click();
   await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Model selection' }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
@@ -974,11 +1005,12 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Student');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Student! What’s on your mind?');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBe(56);
+  await expect(page.getByRole('button', { name: 'Incognito chat' })).toHaveCount(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   for (const control of [tools, page.getByRole('button', { name: 'Send message' })]) {
     const bounds = await control.boundingBox();
@@ -1005,6 +1037,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '56px');
   await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
@@ -1047,6 +1080,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('button', { name: 'Filter recent conversations' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Scheduled tasks' }).click();
   await expect(page).toHaveURL('/scheduled');

@@ -350,6 +350,7 @@
   min-width: 0;
 }
 .menuRowTitle { flex: none; }
+.menuRow svg { flex: none; }
 .menuRowSub {
   flex: 1;
   min-width: 0;
@@ -496,6 +497,16 @@
    padding absorbs that travel inside the component instead of letting the
    thumb cross the popover edge. */
 .effortSlider { margin-inline: .5rem; padding-block: .625rem; padding-inline: 12px; }
+.mobileSpeedSetting {
+  display: grid;
+  gap: .375rem;
+  padding: .75rem .5rem .375rem;
+}
+.mobileSpeedSetting > span {
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+  line-height: 1.25;
+}
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-thumb) {
   border-color: var(--sc-line);
@@ -664,14 +675,14 @@
   white-space: pre-wrap;
 }
 
-.assistantMessage { line-height: 1.7; }
+.assistantMessage { line-height: 1.75; }
 
 .markdown {
   font-size: inherit;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
-.assistantMessage .markdown:not([data-rich-text]) { font-size: 1.125rem; }
+.assistantMessage .markdown:not([data-rich-text]) { font-size: 1rem; }
 
 .markdown .citationLink {
   display: inline-block;
@@ -707,9 +718,9 @@
   letter-spacing: normal;
   text-wrap: pretty;
 }
-.markdown h1 { font-size: 1.5em; line-height: 1.35; }
-.markdown h2 { font-size: 1.25em; line-height: 1.35; }
-.markdown h3 { font-size: 1.125em; line-height: 1.45; }
+.markdown h1 { font-size: 1.4em; line-height: 1.35; }
+.markdown h2 { font-size: 1.2em; line-height: 1.35; }
+.markdown h3 { font-size: 1.1em; line-height: 1.45; }
 .markdown :where(h4, h5, h6) { font-size: 1em; line-height: 1.55; }
 .markdown :where(ol, ul) { padding-inline-start: 1.35em; }
 .markdown li + li { margin-top: .2em; }
@@ -762,7 +773,7 @@
 }
 .markdown :not(pre) > code { padding: 0 .3em; border-radius: 6px; background: var(--sc-soft); font-size: .875em; }
 .markdown table { width: 100%; border-collapse: collapse; }
-.markdown :where(th, td) { min-width: 72px; padding: .75em 1em .75em 0; border-block-end: 1px solid var(--sc-line-soft); text-align: start; }
+.markdown :where(th, td) { min-width: 64px; padding: .6em .9em .6em 0; border-block-end: 1px solid var(--sc-line-soft); text-align: start; }
 .markdown th { font-weight: var(--sc-weight-bold); }
 .markdown tbody tr:last-child td { border-block-end: 0; }
 .markdown img { max-width: 100%; height: auto; border-radius: 12px; vertical-align: middle; }
@@ -1177,9 +1188,8 @@
   .homeTitle {
     max-width: 100%;
     overflow-wrap: anywhere;
-    font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
   }
-  .homeMark { color: var(--sc-accent); }
+  .homeMark { color: var(--sc-dimmed); }
   .homeMode {
     inline-size: min(64vw, 11rem);
     margin-block-start: 12px;
@@ -1191,7 +1201,7 @@
     width: min(calc(100% - 40px), var(--sc-content-width));
   }
   .userMessage { line-height: 1.55; }
-  .assistantMessage .markdown { line-height: 1.6; }
+  .assistantMessage .markdown { line-height: 1.65; }
   .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
@@ -1361,7 +1371,7 @@
 
 @media (max-width: 47.999em) and (max-height: 36em) {
   .homeGreeting { gap: 8px; }
-  .homeMark { width: 34px; height: 34px; }
+  .homeMark { width: 28px; height: 28px; }
   .homeMode { margin-block-start: 6px; }
 }
 
@@ -2787,7 +2797,7 @@
 .expandedChart .surfaceChartStage { height: 68dvh; }
 .inlineFigure .tableScroll { overflow-x: auto; max-width: 100%; }
 .inlineFigure table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.inlineFigure td { border-bottom: 1px solid var(--sc-line-soft); padding: .6em .8em .6em 0; }
+.inlineFigure td { border-bottom: 1px solid var(--sc-line-soft); padding: .55em .75em .55em 0; }
 .figureActions {
   display: flex;
   gap: .25rem;

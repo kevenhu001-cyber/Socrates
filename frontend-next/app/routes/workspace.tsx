@@ -9,7 +9,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
-import { useIncognito } from '../features/chat/incognito';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
   conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
@@ -25,7 +24,7 @@ import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
-  IncognitoIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
+  LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
@@ -83,7 +82,6 @@ export default function Workspace() {
   const navigate = useNavigate();
   const shellRef = useRef<HTMLDivElement>(null);
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const incognito = useIncognito((state) => state.on);
   const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
@@ -176,12 +174,6 @@ export default function Workspace() {
               <IconButton className={styles.chromeButton} onClick={openSearch} aria-label={search}>
                 <SearchIcon size={20} />
               </IconButton>
-              <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
-                className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-                aria-pressed={incognito}
-                onClick={() => useIncognito.getState().setIncognito(!incognito)}>
-                <IncognitoIcon size={20} />
-              </ActionIcon>
             </div>
           ) : account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
@@ -359,7 +351,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
         </div>
       )}
       <div className={styles.navScroll}>
-        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} />}
+        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
         {mobile && <div className={styles.navDirectory}>{directoryRows}{accountRows}</div>}
       </div>
       <div className={styles.navFooter}>
@@ -676,7 +668,7 @@ function RecentLoading() {
   </div>;
 }
 
-function RecentConversations({ user, close }: { user: string; close: () => void }) {
+function RecentConversations({ user, close, mobile }: { user: string; close: () => void; mobile: boolean }) {
   const t = useLanguage();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
@@ -717,18 +709,18 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
         {user && <Group gap={2}>
-          <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+          {!mobile && <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
             onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
-          </SdkButton>
+          </SdkButton>}
           <ConversationListOptions user={user} organization={organization} organize={organize} />
         </Group>}
       </Group>
-      {filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
+      {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
         placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
-      {filterOpen && allTags.length > 0 && (
+      {!mobile && filterOpen && allTags.length > 0 && (
         <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
           {allTags.map((tag) => (
             <SdkButton key={tag} color="secondary" variant="ghost" size="sm" selected={tagFilter === tag}

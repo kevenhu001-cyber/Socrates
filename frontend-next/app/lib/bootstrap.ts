@@ -4,7 +4,7 @@
  *  resolves. Each entry is consumed at most once by the matching queryFn;
  *  entries nobody consumes are garbage-collected with the page. */
 
-export type BootstrapKey = 'me' | 'config' | 'sessions';
+export type BootstrapKey = 'me' | 'config' | 'sessions' | 'apiKeys';
 
 declare global {
   interface Window {
