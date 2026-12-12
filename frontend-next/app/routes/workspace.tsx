@@ -210,8 +210,15 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
 }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
-  const moreNavigation = mode === 'tutor' ? [...secondaryNavigation, tutorNavigation] : secondaryNavigation;
   const location = useLocation();
+  const moreNavigation = mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path)
+    ? [...secondaryNavigation, tutorNavigation]
+    : secondaryNavigation;
+  const activeSecondary = moreNavigation.find(({ path }) => location.pathname.startsWith(path));
+  const primaryNavigation = activeSecondary ? [...navigation, activeSecondary] : navigation;
+  const menuNavigation = activeSecondary
+    ? moreNavigation.filter((item) => item !== activeSecondary)
+    : moreNavigation;
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
@@ -258,7 +265,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             data-autofocus={mobile || undefined}>
             <SearchIcon size={20} /><span>{search}</span>
           </button>)}
-        {navigation.map(({ path, title, Icon }) => rowTip(t(title),
+        {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
           <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
             <Icon size={20} /><span>{t(title)}</span>
           </NavLink>))}
@@ -266,12 +273,12 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           <Menu.Target>
             <button type="button" className={styles.navLink}
               aria-label={t({ en: 'More', zh: '更多' })}
-              data-active={moreNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
+              data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
               <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
             </button>
           </Menu.Target>
           <Menu.Dropdown>
-            {moreNavigation.map(({ path, title, Icon }) => (
+            {menuNavigation.map(({ path, title, Icon }) => (
               <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
                 {t(title)}
               </Menu.Item>

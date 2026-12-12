@@ -340,14 +340,6 @@
 .recentAction::before,
 .recentAction::after { border-radius: 50%; will-change: auto; }
 
-.railEmpty {
-  margin: 0;
-  padding: 2px 8px;
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
-  font-size: 0.875rem;
-  line-height: 1.5rem;
-}
-
 .navFooter {
   display: flex;
   align-items: center;

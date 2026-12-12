@@ -667,7 +667,6 @@ export default function LearningPage() {
           description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
             : scope === 'favorite' ? t({ en: 'Star an exercise to keep it here for later.', zh: '点击星标收藏习题，之后可以在这里继续练习。' })
               : t({ en: 'Incorrect answers in tutor quizzes will appear here automatically.', zh: '导师测验中的错误答案会自动收录在这里。' })}
-          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
         />}
       </>}
 
@@ -689,7 +688,6 @@ export default function LearningPage() {
           title={query ? t({ en: 'No matching topics', zh: '没有匹配的知识点' }) : t({ en: 'No knowledge notes yet', zh: '暂无知识边界记录' })}
           description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
             : t({ en: 'Knowledge notes appear as you study topics with the tutor.', zh: '开始与导师学习后，知识点记录会显示在这里。' })}
-          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
         />}
       </>}
     </Stack>

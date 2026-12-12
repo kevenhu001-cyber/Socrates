@@ -106,7 +106,7 @@ export default function SettingsPage() {
         <h1 id="settings-heading" ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>
       </header>
       <nav ref={rail} className={styles.rail} aria-label={title}>
-        <Input className={styles.settingsSearch} type="search" variant="soft" pill size="lg" startAdornment={<SearchIcon size={16} />}
+        <Input type="search" variant="soft" pill size="lg" startAdornment={<SearchIcon size={16} />}
           aria-label={searchLabel} placeholder={searchLabel} value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
           onKeyDown={(event) => {

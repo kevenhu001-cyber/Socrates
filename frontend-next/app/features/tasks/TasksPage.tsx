@@ -226,7 +226,7 @@ export default function TasksPage() {
           </Alert>
         ) : !hasTasks ? (
           <Stack gap={0} maw={560} w="100%" mx="auto">
-            <div className={directory.empty} data-task-starter-heading>
+            <div className={directory.empty}>
               <span className={directory.emptyIcon} aria-hidden="true"><ScheduledIcon size={24} /></span>
               <Title order={2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
               <Text size="sm" c="dimmed" ta="center">

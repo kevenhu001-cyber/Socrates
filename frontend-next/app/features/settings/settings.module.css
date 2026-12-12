@@ -43,11 +43,11 @@
   grid-area: rail;
   min-height: 0;
   padding: .75rem .625rem 1.5rem;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--sc-sidebar);
   border-inline-end: 1px solid var(--sc-line-soft);
 }
-.settingsSearch { margin-inline: .125rem; }
 .category { margin-block-start: 1rem; }
 .category h2 {
   margin: 0;
@@ -87,7 +87,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 1.75rem max(var(--settings-inset), env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(var(--settings-inset), env(safe-area-inset-left));
+  padding: 1.75rem max(var(--settings-inset), env(safe-area-inset-right)) var(--sc-page-bottom) max(var(--settings-inset), env(safe-area-inset-left));
   overflow-wrap: anywhere;
 }
 .panelContent { width: min(100%, var(--settings-measure)); margin-inline: auto; }
