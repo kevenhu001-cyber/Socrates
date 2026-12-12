@@ -54,7 +54,11 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
     let Plotly: PlotlyLike | null = null;
 
     (async () => {
-      const module = await import('plotly.js-dist-min');
+      /* The contract caps paper_chart at line/bar/scatter series, which the
+         basic dist covers exactly (scatter traces carry both line and marker
+         modes). The full dist cost 4.6 MB raw / 1.4 MB gzip for GL, map and
+         finance traces the template never emits. */
+      const module = await import('plotly.js-basic-dist-min');
       const plotly = module.default as unknown as PlotlyLike;
       Plotly = plotly;
       if (cancelled || !host.current) return;

@@ -255,23 +255,31 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
     ? visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)))
       ?? (toolName === 'render_visualization' ? visualizationOf(input) : null)
     : null;
-  // Late tool output opens by default, but never overrides the reader's choice.
-  const [openOverride, setOpenOverride] = useState<boolean>();
-  const open = openOverride ?? Boolean(nodes?.length || visualization || execution?.artifacts.length);
-  const [openedOnce, setOpenedOnce] = useState(open);
-  const showDetails = open || openedOnce;
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
-  /* A visualization still streaming shows its drawing as it grows instead of
-     a skeleton; the committed card takes over once the turn settles. */
-  if (running && visualTool) {
-    const waiting = <PendingFigure exercise={input?.exercise === true} />;
-    return <Suspense fallback={waiting}>
-      {typeof input?.drawing === 'string' && input.drawing
-        ? <LiveFigure source={input.drawing} streaming /> : waiting}
-    </Suspense>;
-  }
+  /* A visualization still streaming shows its drawing as it grows INSIDE the
+     disclosure row, instead of replacing the row with a bare figure: the row
+     must exist while streaming so the reader can collapse the card before the
+     result lands, and a manual collapse must survive the commit. The drawing
+     itself auto-opens the row so the live progress stays visible; a tool
+     input without a drawing stays collapsed until content commits. */
+  const streamingVisual = running && visualTool && !nodes?.length && !visualization;
+  const streamingDrawing = streamingVisual
+    && typeof input?.drawing === 'string' && input.drawing.length > 0;
+  /* A draft tool record carries the `drawing` key (possibly still empty) the
+     moment its arguments start streaming in; a complete input without one
+     (e.g. a `tool_use` with `{}`) stays collapsed until content commits. The
+     draft case auto-opens so the reader sees the pending figure and then the
+     drawing as it grows. */
+  const streamingInput = streamingVisual && !!input && 'drawing' in input;
+  // Late tool output opens by default, but never overrides the reader's choice.
+  const [openOverride, setOpenOverride] = useState<boolean>();
+  const open = openOverride ?? Boolean(
+    nodes?.length || visualization || execution?.artifacts.length || streamingInput,
+  );
+  const [openedOnce, setOpenedOnce] = useState(open);
+  const showDetails = open || openedOnce;
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
   const title = knowledgeMapUpdate
@@ -348,6 +356,11 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />}>
         <Visualization {...visualization} showTitle />
       </Suspense>}
+      {streamingVisual && <Suspense fallback={<PendingFigure exercise={input?.exercise === true} />}>
+        {streamingDrawing
+          ? <LiveFigure source={input.drawing as string} streaming />
+          : <PendingFigure exercise={input?.exercise === true} />}
+      </Suspense>}
       {knowledgeMapUpdate && <Text size="sm" c="dimmed">
         {isError || stopped
           ? t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' })
@@ -365,7 +378,7 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
         <ExecutionArtifacts artifacts={execution.artifacts} />
       </Suspense> : null}
       {!showArgs && !showOutput && !sources.length && !nodes && !visualization && !knowledgeMapUpdate
-        && !execution?.message && !execution?.artifacts.length && (running
+        && !streamingVisual && !execution?.message && !execution?.artifacts.length && (running
           ? <ToolCardSkeleton compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />
           : <Text size="sm" c="dimmed">
             {searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })

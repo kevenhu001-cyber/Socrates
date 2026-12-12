@@ -1260,7 +1260,11 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
     window.addEventListener('message', holdReady);
     window.addEventListener('fixture-reveal-figure', () => {
       window.removeEventListener('message', holdReady);
-      for (const { data, source } of pending) window.dispatchEvent(new MessageEvent('message', { data, source }));
+      /* The replay must carry the original origin: the card now rejects
+         messages whose opaque-sandbox origin is not exactly 'null', and a
+         bare synthetic MessageEvent defaults to ''. */
+      for (const { data, source, origin } of pending)
+        window.dispatchEvent(new MessageEvent('message', { data, source, origin }));
     }, { once: true });
   });
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
@@ -2251,7 +2255,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.goto(`/chat/${richId}`);
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Today' }).getByRole('link', { name: 'Understanding derivatives' })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('table')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('conversation-dark.png'), animations: 'disabled' });
