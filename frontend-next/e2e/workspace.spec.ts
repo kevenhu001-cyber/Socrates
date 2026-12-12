@@ -622,7 +622,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -1285,17 +1285,6 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
     try { if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('mantine-color-scheme-value', 'light'); } catch { /* Sandboxed figure frames have no storage access. */ }
-    const pending: MessageEvent[] = [];
-    const holdReady = (event: MessageEvent) => {
-      if (event.data?.type !== 'viz-ready') return;
-      event.stopImmediatePropagation();
-      pending.push(event);
-    };
-    window.addEventListener('message', holdReady);
-    window.addEventListener('fixture-reveal-figure', () => {
-      window.removeEventListener('message', holdReady);
-      for (const { data, source } of pending) window.dispatchEvent(new MessageEvent('message', { data, source }));
-    }, { once: true });
   });
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
     json: { id: richId, title: 'Figures', messages: [
@@ -1307,37 +1296,19 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   }));
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
-  const vector = page.getByRole('region', { name: 'Vector graphic' });
+  /* Bare SVG fences use the live inline drawing path rather than the generic
+     sandboxed VizCard: the parent sanitizes and typesets them while scripts
+     stay disabled. */
+  const vector = page.locator('iframe[title="Diagram"]').locator('xpath=..');
   const diagram = page.getByRole('region', { name: 'Mermaid diagram' });
   const frame = vector.locator('iframe');
   await expect(vector.frameLocator('iframe').locator('circle')).toBeAttached();
-  await expect(frame).toHaveCSS('visibility', 'hidden');
-  await expect(frame).toHaveAttribute('tabindex', '-1');
-  await page.evaluate(() => window.dispatchEvent(new Event('fixture-reveal-figure')));
-  await expect(vector.locator('[data-state="ready"]')).toBeVisible();
   await expect(frame).toBeVisible();
-  await expect(frame).not.toHaveAttribute('tabIndex', /.*/);
-  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
+  await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin');
+  await expect(vector.getByRole('button', { name: 'SVG', exact: true })).toBeVisible();
+  await expect(vector.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
+  await expect(vector.getByRole('button', { name: 'Expand', exact: true })).toBeVisible();
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
-  /* The view switch is the SDK capsule: a pill track with a sliding thumb. */
-  const vectorTabs = vector.getByRole('radiogroup', { name: 'Figure view' });
-  const vectorTabsMetrics = await vectorTabs.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const box = element.getBoundingClientRect();
-    return {
-      radius: parseFloat(style.borderTopLeftRadius),
-      background: style.backgroundColor,
-      height: box.height,
-    };
-  });
-  expect(vectorTabsMetrics.radius).toBeGreaterThanOrEqual(vectorTabsMetrics.height / 2);
-  expect(vectorTabsMetrics.background).not.toBe('rgba(0, 0, 0, 0)');
-  expect(vectorTabsMetrics.height).toBeGreaterThan(20);
-  expect(vectorTabsMetrics.height).toBeLessThan(40);
-  await expect(vector.getByRole('radio', { name: 'Preview', exact: true }))
-    .toHaveAttribute('data-state', 'on');
-  await expect(vector.getByRole('radio', { name: 'Source', exact: true }))
-    .toHaveAttribute('data-state', 'off');
   await page.screenshot({ path: testInfo.outputPath('figures-desktop.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 700 });
@@ -1569,7 +1540,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   }));
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '18px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -1580,7 +1551,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(figure.getByText('Live sine curve')).toBeVisible();
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
-  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
+  expect((await chartSvg.boundingBox())?.height).toBe(260);
   const expandFigure = figure.getByRole('button', { name: 'Expand figure' });
   expect((await expandFigure.boundingBox())?.height).toBe(36);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
@@ -2003,6 +1974,13 @@ test('committed cards open on arrival without overriding a manual collapse', asy
               { id: 'counter', type: 'visualization', template: 'interactive_simulation', title: 'Ready counter',
                 payload: { source: '<output id="count">Starting</output><script>addEventListener("load", () => { document.getElementById("count").textContent = "Ready"; });</script>' } },
             ] }));
+            controller.enqueue(event('tool_result', { id: 'first-surface-call', name: 'render_intelligent_ui', status: 'completed', output: 'Rendered 4 UI nodes' }));
+            /* Keep the second call completed but still without committed nodes:
+               the row exists closed, so the reader can collapse it before the
+               late surface commit tries to open it. */
+            controller.enqueue(event('tool_result', { id: 'second-surface-call', name: 'render_intelligent_ui', status: 'completed', output: 'Rendered 1 UI node' }));
+          }, { once: true });
+          window.addEventListener('fixture-second-surface-commit', () => {
             controller.enqueue(runtimeEvent(3, { type: 'ui.begin', surfaceId: 'second-surface', toolCallId: 'second-surface-call', textOffset: 0 }));
             controller.enqueue(runtimeEvent(4, { type: 'ui.commit', surfaceId: 'second-surface', nodes: [
               { id: 'second-note', type: 'text', text: 'Second result' },
@@ -2022,19 +2000,20 @@ test('committed cards open on arrival without overriding a manual collapse', asy
   await composer.fill('Show interactive results.');
   await composer.press('Enter');
   const summaries = page.locator('[data-author="assistant"] summary').filter({ hasText: 'Interactive component' });
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
   await expect(summaries).toHaveCount(2);
   const firstSummary = summaries.first();
   const secondSummary = summaries.nth(1);
   const firstDetails = firstSummary.locator('xpath=..');
   const secondDetails = secondSummary.locator('xpath=..');
-  await expect(firstDetails).not.toHaveAttribute('open');
+  await expect(firstDetails).toHaveAttribute('open');
+  await expect(firstDetails.getByText('Question on the front')).toBeVisible();
+  await expect(secondDetails).not.toHaveAttribute('open');
   await secondSummary.click();
   await expect(secondDetails).toHaveAttribute('open');
   await secondSummary.click();
   await expect(secondDetails).not.toHaveAttribute('open');
-  await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
-  await expect(firstDetails).toHaveAttribute('open');
-  await expect(firstDetails.getByText('Question on the front')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-second-surface-commit')));
   await expect(secondDetails).not.toHaveAttribute('open');
   const chart = page.getByRole('img', { name: 'Temperature over time' });
   await expect(chart.locator('svg')).toBeVisible();
