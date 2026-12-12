@@ -1,7 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
 import { createLocalApiStubPlugin } from './dev-stub/localApiStub.mjs';
 
@@ -42,6 +43,35 @@ function brandAssets(): Plugin {
   };
 }
 
+/* maplibre ships one stylesheet for every control it supports. This app only
+   instantiates zoom controls, so drop the icon-heavy rules for controls that
+   can never appear instead of shipping their embedded SVG sprites. */
+function trimMaplibreCss(): Plugin {
+  const unusedControls = [
+    'maplibregl-ctrl-compass',
+    'maplibregl-ctrl-geolocate',
+    'maplibregl-ctrl-fullscreen',
+    'maplibregl-ctrl-scale',
+    'maplibregl-ctrl-terrain',
+    'maplibregl-ctrl-globe',
+  ];
+  return {
+    name: 'socrates-trim-maplibre-css',
+    transform(code, id) {
+      if (!id.endsWith('node_modules/maplibre-gl/dist/maplibre-gl.css')) return null;
+      const root = postcss.parse(code);
+      root.walkRules((rule) => {
+        const kept = rule.selectors.filter((selector) =>
+          !unusedControls.some((control) => selector.includes(control)),
+        );
+        if (kept.length === 0) rule.remove();
+        else if (kept.length !== rule.selectors.length) rule.selectors = kept;
+      });
+      return { code: root.toString(), map: null };
+    },
+  };
+}
+
 // PDF character maps, fonts, color profiles and decoders stay on this
 // origin. Copy them without pulling them into the app's entry chunks.
 function pdfRuntimeAssets(): Plugin {
@@ -69,12 +99,17 @@ function pdfRuntimeAssets(): Plugin {
       for (const dir of directories) {
         cpSync(resolve(source, dir), resolve(destination, dir), { recursive: true });
       }
+      // Every browser modern enough for this React/Mantine app already supports
+      // WebAssembly, so pdf.js never needs its no-WASM decoder fallbacks.
+      for (const file of ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js']) {
+        rmSync(resolve(destination, 'wasm', file), { force: true });
+      }
     },
   };
 }
 
 export default defineConfig({
-  plugins: [localApiStub(), tailwindcss(), reactRouter(), brandAssets(), pdfRuntimeAssets()],
+  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), brandAssets(), pdfRuntimeAssets()],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     // The pure OpenUI function catalog is shared with the legacy client.
@@ -102,7 +137,17 @@ export default defineConfig({
            KaTeX; without an explicit home the route split duplicated the
            ~260 kB parser into one chunk per route graph. */
         manualChunks(id) {
-          return id.includes('node_modules/katex/') ? 'katex' : undefined;
+          if (id.includes('node_modules/katex/')) return 'katex';
+          /* Rolldown otherwise emits one network chunk for each of these
+             two dozen–byte shared utilities. Keep them independent of the
+             Mantine component chunks so lazy Mantine surfaces stay lazy. */
+          if (
+            id.includes('/app/lib/motionPreference.ts') ||
+            id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
+            id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
+            id.includes('node_modules/react-merge-refs/')
+          ) return 'shared-motion-utils';
+          return undefined;
         },
       },
     },
