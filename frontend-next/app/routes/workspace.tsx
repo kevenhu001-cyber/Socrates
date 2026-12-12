@@ -31,16 +31,21 @@ import {
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
-const navigation = [
-  { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon },
-  { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon },
-];
+const libraryNavigation = { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon };
+const projectNavigation = { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon };
+const navigation = [libraryNavigation, projectNavigation];
 const secondaryNavigation = [
   { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon },
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
 const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
+const phoneTabs = [
+  { path: '/', title: { en: 'Chat', zh: '聊天' }, Icon: ChatIcon },
+  projectNavigation,
+  tutorNavigation,
+  libraryNavigation,
+];
 
 type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
 
@@ -81,16 +86,25 @@ export default function Workspace() {
   const incognito = useIncognito((state) => state.on);
   const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
+  const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
+  /* Shared with the drawer so only the topmost overlay consumes an Escape —
+     the same WeakSet mechanism Mantine's own ModalStack hands out. */
+  const [escapeHandled] = useState(() => new WeakSet<globalThis.KeyboardEvent>());
   const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
+  const mode = useChatOptions((state) => state.mode);
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = mobile && (homePage || activeThread);
+  const phoneTab = activeThread ? 0 : phoneTabs.findIndex(({ path }) => location.pathname === path
+    || (path !== '/' && location.pathname.startsWith(path + '/')));
+  const tabbed = phoneTab >= 0 && Boolean(account.data);
   const newChat = t({ en: 'New chat', zh: '新对话' });
+  const search = t({ en: 'Search chats', zh: '搜索对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
@@ -137,11 +151,12 @@ export default function Workspace() {
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
     <Navigation account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
-      loading={account.isPending} onToggle={toggleRail} onNavigate={close} />
+      loading={account.isPending} onToggle={toggleRail} onNavigate={close} onOpenSearch={openSearch} />
   );
 
   return (
     <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
+      data-tabbed={tabbed || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
@@ -153,21 +168,21 @@ export default function Workspace() {
           aria-haspopup="dialog">
           <SidebarIcon size={20} />
         </IconButton>
-        {activeThread ? <>
-          <ActionIcon component={Link} to="/" variant="subtle" color="gray" className={styles.chromeButton}
-            aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
-          <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
-        </> : pluginsPage ? <>
+        {activeThread || pluginsPage ? <>
           <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
         </> : <>
-          {homePage && account.data && <div className={styles.mobileMode} ref={setMobileHeaderSlot} />}
           {account.data && homePage ? (
-            <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
-              className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-              aria-pressed={incognito}
-              onClick={() => useIncognito.getState().setIncognito(!incognito)}>
-              <IncognitoIcon size={20} />
-            </ActionIcon>
+            <div className={styles.headerActions}>
+              <IconButton className={styles.chromeButton} onClick={openSearch} aria-label={search}>
+                <SearchIcon size={20} />
+              </IconButton>
+              <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
+                className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+                aria-pressed={incognito}
+                onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+                <IncognitoIcon size={20} />
+              </ActionIcon>
+            </div>
           ) : account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
               className={styles.chromeButton} aria-label={newChat}>
@@ -180,7 +195,8 @@ export default function Workspace() {
       </AppShell.Header>}
 
       {!settingsPage && (mobile ? (
-        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(85vw, 20rem)"
+        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(88vw, 24rem)"
+          closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
           transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
           <Drawer.Overlay className={styles.drawerOverlay} />
           <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
@@ -198,6 +214,21 @@ export default function Workspace() {
           </Alert></Center>
         ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
+      {mobile && tabbed && (
+        <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
+          inert={drawerOpened || undefined}>
+          <span aria-hidden className={styles.tabIndicator}
+            style={{ transform: `translateX(${phoneTab * 100}%)` }} />
+          {phoneTabs.map(({ path, title, Icon }, i) => (
+            <Link key={path} to={i === phoneTab ? location.pathname + location.search : path}
+              aria-label={t(title)} aria-current={i === phoneTab ? 'page' : undefined}>
+              <Icon size={22} />
+            </Link>
+          ))}
+        </nav>
+      )}
+      <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
+        account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
       <BootOverlay pending={account.isPending}
         label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} />
       <Toaster />
@@ -228,9 +259,9 @@ function BootOverlay({ pending, label }: { pending: boolean; label: string }) {
   </div>;
 }
 
-function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate }: {
+function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate, onOpenSearch }: {
   account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean; loading: boolean;
-  onToggle: () => void; onNavigate: () => void;
+  onToggle: () => void; onNavigate: () => void; onOpenSearch: () => void;
 }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
@@ -246,7 +277,6 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
-  const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
@@ -257,6 +287,42 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   const rowTip = (label: string, node: ReactElement) => (
     <Tooltip key={label} label={label} position="right" withArrow={false} disabled={!collapsed}
       events={{ hover: true, focus: true, touch: false }}>{node}</Tooltip>
+  );
+  const directoryRows = <>
+    {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
+      <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
+        <Icon size={20} /><span>{t(title)}</span>
+      </NavLink>))}
+    <Menu position="bottom-start" width={180} withinPortal={!mobile}>
+      <Menu.Target>
+        <button type="button" className={styles.navLink}
+          aria-label={t({ en: 'More', zh: '更多' })}
+          data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
+          <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
+        </button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {menuNavigation.map(({ path, title, Icon }) => (
+          <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
+            {t(title)}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  </>;
+  const accountRows = <>
+    {account === null && rowTip(signInLabel,
+      <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
+        <SignInIcon size={18} /><span>{signInLabel}</span>
+      </Link>)}
+    <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
+  </>;
+  const settingsAction = (
+    <Tooltip label={settings} position="top" withArrow={false}
+      events={{ hover: true, focus: true, touch: false }}>
+      <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
+        className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
+    </Tooltip>
   );
   return (
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
@@ -279,61 +345,44 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           )}
         </div>
       </div>
-      <div className={styles.navRows}>
-        {rowTip(newChat,
-          <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
-            <NewChatIcon size={20} /><span>{newChat}</span>
-          </Link>)}
-        {rowTip(search,
-          <button type="button" className={styles.navLink} onClick={openSearch} aria-label={search}
-            data-autofocus={mobile || undefined}>
-            <SearchIcon size={20} /><span>{search}</span>
-          </button>)}
-        {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
-          <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
-            <Icon size={20} /><span>{t(title)}</span>
-          </NavLink>))}
-        <Menu position="bottom-start" width={180} withinPortal={!mobile}>
-          <Menu.Target>
-            <button type="button" className={styles.navLink}
-              aria-label={t({ en: 'More', zh: '更多' })}
-              data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-              <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
-            </button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {menuNavigation.map(({ path, title, Icon }) => (
-              <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
-                {t(title)}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      </div>
+      {!mobile && (
+        <div className={styles.navRows}>
+          {rowTip(newChat,
+            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
+              <NewChatIcon size={20} /><span>{newChat}</span>
+            </Link>)}
+          {rowTip(search,
+            <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search}>
+              <SearchIcon size={20} /><span>{search}</span>
+            </button>)}
+          {directoryRows}
+        </div>
+      )}
       <div className={styles.navScroll}>
         {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} />}
+        {mobile && <div className={styles.navDirectory}>{directoryRows}{accountRows}</div>}
       </div>
       <div className={styles.navFooter}>
-        {account === null && rowTip(signInLabel,
-          <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
-            <SignInIcon size={18} /><span>{signInLabel}</span>
-          </Link>)}
-        <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
-        {!mobile && !collapsed && (
-          <IconButton compact className={styles.footerAction}
-            aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
-            onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
-            {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
-          </IconButton>
-        )}
-        <Tooltip label={settings} position="top" withArrow={false}
-          events={{ hover: true, focus: true, touch: false }}>
-          <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
-            className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
-        </Tooltip>
+        {mobile ? <>
+          {settingsAction}
+          <button type="button" className={styles.drawerSearch} onClick={onOpenSearch}
+            aria-label={search} data-autofocus>
+            <SearchIcon size={18} /><span>{search}</span>
+          </button>
+          <ActionIcon component={Link} to="/" onClick={onNavigate} variant="subtle" color="gray"
+            className={styles.drawerNewChat} aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
+        </> : <>
+          {accountRows}
+          {!collapsed && (
+            <IconButton compact className={styles.footerAction}
+              aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
+              onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
+              {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+            </IconButton>
+          )}
+          {settingsAction}
+        </>}
       </div>
-      <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={onNavigate}
-        account={account} showTutor={mode === 'tutor'} />
     </div>
   );
 }
@@ -356,9 +405,9 @@ function Highlighted({ snippet }: { snippet: string }) {
     : <span key={index}>{part}</span>)}</>;
 }
 
-function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
+function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escapeHandled }: {
   opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
-  showTutor: boolean;
+  showTutor: boolean; escapeHandled: WeakSet<globalThis.KeyboardEvent>;
 }) {
   const t = useLanguage();
   const navigate = useNavigate();
@@ -448,6 +497,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
   };
   return (
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
+      __handledEscapeEvents={escapeHandled}
       title={t({ en: 'Search', zh: '搜索' })}
       classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}>
       <div className={styles.paletteHeader}>

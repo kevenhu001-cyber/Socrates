@@ -112,6 +112,15 @@
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
   --sc-mask: rgb(0 0 0 / 44%);
+
+  /* Phone chrome roles (47.999em and under): the dark stage behind the
+     floating sheet, the sheet itself, inset control wells, raised cards and
+     the navigation drawer. */
+  --sc-phone-backdrop: var(--sc-sidebar);
+  --sc-phone-sheet: var(--sc-panel);
+  --sc-phone-control: var(--sc-group);
+  --sc-phone-card: var(--sc-float);
+  --sc-phone-drawer: var(--sc-panel);
 }
 
 :root[data-mantine-color-scheme='light'] {
@@ -139,6 +148,17 @@
   --sc-shadow-composer-focus: inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%), 0 10px 32px rgb(0 0 0 / 24%);
   --sc-weight-medium: 450;
   --sc-weight-bold: 600;
+}
+
+/* The default dark phone stage is pinned to the measured reference values —
+   deeper than the shared surface ladder so the sheet, wells and drawer read
+   as distinct planes. */
+:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
+  --sc-phone-backdrop: #0b0b0b;
+  --sc-phone-sheet: #191919;
+  --sc-phone-control: #303030;
+  --sc-phone-card: #202020;
+  --sc-phone-drawer: #111;
 }
 
 :root[data-theme-style='philosophy'] {
@@ -176,6 +196,7 @@
   --sc-line-soft: rgb(120 100 80 / 8%);
   --sc-line-strong: rgb(120 100 80 / 24%);
   --sc-brand-fill: #a85832;
+  --sc-phone-drawer: var(--sc-sidebar);
 }
 
 :root[data-theme-style='philosophy'][data-mantine-color-scheme='dark'] {
@@ -198,6 +219,9 @@
   --sc-line-strong: rgb(230 215 190 / 22%);
   --sc-brand-fill: #d48255;
   --sc-on-action: var(--sc-canvas);
+  --sc-phone-backdrop: var(--sc-canvas);
+  --sc-phone-control: var(--sc-soft);
+  --sc-phone-drawer: var(--sc-sidebar);
 }
 
 :root[data-mantine-color-scheme] {

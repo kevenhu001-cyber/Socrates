@@ -249,10 +249,10 @@ export function MobileModelControls() {
           if (!opened) setShowModels(false);
           setOpened(!opened);
         }}>
-        <span>{label}<ChevronDownIcon size={14} /></span>
+        <span><span className={styles.mobileSettingsValue}>{model?.label ?? 'Socrates'} · {label}</span><ChevronDownIcon size={14} /></span>
       </UnstyledButton>
     </Popover.Target>
-    <Popover.Dropdown className={styles.mobileSettingsPopover}>
+    <Popover.Dropdown className={styles.mobileSettingsPopover} data-composer-popup>
       {showModels ? <>
         <UnstyledButton type="button" ref={back} className={styles.mobileSettingsHeading}
           aria-label={t({ en: 'Back to reasoning effort', zh: '返回推理强度' })} onClick={() => setShowModels(false)}>

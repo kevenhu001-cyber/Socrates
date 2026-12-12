@@ -367,7 +367,17 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   }
 
   return (
-    <div className={directory.page}>
+    <div
+      className={directory.page}
+      data-phone-directory={!projectId || undefined}
+      data-phone-empty={
+        (!projectId &&
+          !projectsQuery.isPending &&
+          !projectsQuery.isError &&
+          projects.length === 0) ||
+        undefined
+      }
+    >
       <Stack gap="lg">
         {projectId ? (
           projectsQuery.isPending ? (
@@ -424,6 +434,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 {t({ en: 'Create project', zh: '创建项目' })}
               </SdkButton>}
             />
+            <div className={directory.phoneSheet}>
             {(projects.length > 0 || query) && <DirectorySearch
               label={t({ en: 'Search projects', zh: '搜索项目' })} value={query} onChange={setQuery} />}
 
@@ -482,6 +493,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                 ))}
               </Stack>
             )}
+            </div>
           </>
         )}
       </Stack>

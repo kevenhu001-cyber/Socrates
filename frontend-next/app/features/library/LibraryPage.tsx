@@ -278,12 +278,13 @@ export default function LibraryPage() {
   const uploadLabel = t({ en: 'Upload files', zh: '上传文件' });
 
   return (
-    <div className={directory.page}>
+    <div className={directory.page} data-phone-directory>
       <Stack gap="lg">
         <DirectoryHeader
           title={t({ en: 'Library', zh: '资料库' })}
           action={<UploadButton label={uploadLabel} loading={uploadMutation.isPending} onFiles={handleFiles} />}
         />
+        <div className={directory.phoneSheet}>
 
         {/* Filters are page chrome, not data: hiding them until entries
             exist inserted the whole toolbar above the list the moment the
@@ -529,6 +530,7 @@ export default function LibraryPage() {
             </Button>
           </Group>
         )}
+        </div>
       </Stack>
 
       <FilePreviewModal

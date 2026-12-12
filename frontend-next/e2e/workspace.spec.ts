@@ -569,22 +569,32 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(Math.abs(box.x - box.cx)).toBeLessThan(2);
     expect(Math.abs(box.y - box.cy)).toBeLessThan(2);
   };
+  /* The boot overlay is fixed to the viewport so it lands exactly where the
+     prerendered HydrateFallback marked it — not the pane's content box. */
+  const expectViewportCentered = async (name: string) => {
+    const loader = page.getByRole('status', { name });
+    await expect(loader).toBeVisible();
+    const mark = (await loader.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(mark.x + mark.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(mark.y + mark.height / 2 - viewport.height / 2)).toBeLessThan(2);
+  };
   try {
     await page.goto('/');
     const workspaceLoader = page.getByRole('status', { name: 'Loading workspace' });
     await expect(workspaceLoader).toBeVisible();
-    expect(await workspaceLoader.evaluate((element) => getComputedStyle(element).animationDelay)).toBe('0.16s');
+    expect(await workspaceLoader.evaluate((element) => getComputedStyle(element).animationDelay)).toBe('0s');
     const recentLoader = page.getByRole('status', { name: 'Loading conversations' });
     await expect(recentLoader).toBeVisible();
-    await expect(recentLoader.locator('span')).toHaveCount(3);
-    await expectCentered('Loading workspace');
+    await expect(recentLoader.locator('span')).toHaveCount(4);
+    await expectViewportCentered('Loading workspace');
     await recentLoader.evaluate((element) => element.setAttribute('data-test-continuous', ''));
 
     authGate.release();
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -638,7 +648,9 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     mobileDetailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Open navigation' }).click();
-    const libraryLink = page.getByRole('link', { name: 'Library' });
+    /* The dock also links to Library; the row metrics belong to the drawer. */
+    const drawerContent = page.locator('.mantine-Drawer-content');
+    const libraryLink = drawerContent.getByRole('link', { name: 'Library' });
     await expect(libraryLink).toBeVisible();
     const row = await libraryLink.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -925,6 +937,8 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
     json: { providers: [{ id: 'test-provider', label: 'Study model', model: 'study-v1', hasKey: true }] },
   }));
   await page.goto('/');
+  /* The settings trigger only mounts once the composer is expanded. */
+  await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
   await trigger.click();
   const slider = page.getByRole('slider');
@@ -942,6 +956,9 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await study.click();
   const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Medium' });
   await expect(mediumTrigger).toBeFocused();
+  /* Reopen under reduced motion: no transition, but the popover must still
+     return focus to the collapsed trigger. */
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
   await page.getByRole('button', { name: 'Model selection' }).click();
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
@@ -957,11 +974,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Student');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  expect(composer?.height).toBe(86);
+  expect(composer?.height).toBe(56);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   for (const control of [tools, page.getByRole('button', { name: 'Send message' })]) {
     const bounds = await control.boundingBox();
@@ -969,9 +986,27 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
+  /* Focusing the field grows the composer over the dock; blurring restores it. */
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const dock = page.getByRole('navigation', { name: 'Main sections' });
+  await input.click();
+  await expect(input).toBeFocused();
+  await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(90);
+  await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
+  await expect(dock).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 520 });
+  await page.screenshot({ path: testInfo.outputPath('mobile-home-editing.png'), animations: 'disabled' });
+  await input.blur();
+  await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
+    .toBe(56);
+  await expect(dock).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  /* Opening Tools from idle must not grow the composer behind the menu. */
+  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '56px');
   await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
   expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/\/ 0\.88\)|rgba\([^)]*, 0\.88\)/);
   await expect.poll(async () => {
@@ -1023,7 +1058,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   expect(narrowComposer?.x).toBe(16);
-  expect(narrowComposer?.height).toBe(86);
+  expect(narrowComposer?.height).toBe(56);
   for (const name of ['Tools and attachments', 'Send message']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -1074,6 +1109,68 @@ test('cookie consent overlays the mobile composer without moving it', async ({ p
   expect(settledBox!.y).toBeCloseTo(composerBox!.y, 1);
   expect(settledBox!.width).toBeCloseTo(composerBox!.width, 1);
   expect(settledBox!.height).toBeCloseTo(composerBox!.height, 1);
+  expect(errors).toEqual([]);
+});
+
+test('mobile sections dock reaches the project and library directories', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/projects*', (route) => route.fulfill({ json: { projects: [] } }));
+  await page.route('**/api/v2/files*', (route) => route.fulfill({
+    json: { files: [{ id: 'file-1', name: 'Calculus notes.pdf', mimeType: 'application/pdf', size: 184320, kind: 'document', uploadedAt: '2026-12-01T00:00:00.000Z' }] },
+  }));
+  const dock = page.getByRole('navigation', { name: 'Main sections' });
+  await page.goto('/');
+  await expect(dock).toBeVisible();
+  await dock.getByRole('link', { name: 'Projects' }).click();
+  await expect(page).toHaveURL('/projects');
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByText('No projects yet')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('mobile-projects-empty.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Create project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create project' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await dock.getByRole('link', { name: 'Library' }).click();
+  await expect(page).toHaveURL('/library');
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+  const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
+  await expect(row).toBeVisible();
+  /* The phone card row only keeps the name and menu cells on screen. */
+  await expect(row.locator('td').first()).toBeVisible();
+  await expect(row.locator('td').nth(1)).toBeHidden();
+  await expect(row.locator('td').nth(2)).toBeHidden();
+  await expect(row.locator('td').last()).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('mobile-library.png'), animations: 'disabled' });
+  await dock.getByRole('link', { name: 'Chat' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  /* The palette returns focus to the opener — the header control and the
+     drawer pill — and the drawer stays usable after it closes. */
+  const headerSearch = page.getByRole('button', { name: 'Search chats' });
+  await headerSearch.click();
+  const palette = page.getByRole('dialog', { name: 'Search' });
+  await expect(palette).toBeVisible();
+  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(headerSearch).toBeFocused();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const drawerContent = page.locator('.mantine-Drawer-content');
+  const drawerSearch = drawerContent.getByRole('button', { name: 'Search chats' });
+  await expect(drawerSearch).toBeVisible();
+  await drawerSearch.click();
+  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(drawerContent).toBeVisible();
+  await expect(drawerSearch).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'true');
+  await drawerContent.getByRole('link', { name: 'Library' }).click();
+  await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
 

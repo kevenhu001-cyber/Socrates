@@ -72,6 +72,9 @@
   from { opacity: 0; transform: translateY(5px); }
 }
 
+/* Desktop keeps the Stack layout; on the phone this becomes the rounded
+   sheet below the directory title (see the phone-directory rules below). */
+.phoneSheet { display: contents; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .search { width: 100%; min-width: 0; }
 .toolbar > .search { flex: 1 1 10rem; }
@@ -175,6 +178,81 @@
   .itemTable th:nth-child(3), .itemTable td:nth-child(3) { display: none; }
   .mobileMeta { display: inline; }
   .row { padding-block: .875rem; }
+
+  /* Phone directory index: the title rides the stage backdrop while the
+     rest of the page sits on the rounded sheet that reaches the dock. */
+  .page[data-phone-directory] {
+    display: flex;
+    padding: 0;
+  }
+  .page[data-phone-directory] > :global(.mantine-Stack-root) {
+    flex: 1;
+    gap: 0;
+    min-width: 0;
+  }
+  .page[data-phone-directory] .header {
+    margin-block-end: 0;
+    min-height: 50px;
+    padding: 0 var(--sc-view-gutter) 12px;
+  }
+  .page[data-phone-directory] .title {
+    font-size: 1.75rem;
+    font-weight: var(--sc-weight-bold);
+  }
+  .page[data-phone-directory] .phoneSheet {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    padding: 20px var(--sc-view-gutter) calc(20px + env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+    background: var(--sc-phone-sheet, var(--sc-canvas));
+  }
+  .page[data-phone-directory] .empty { flex: 1; min-height: 0; }
+  .page[data-phone-directory] .emptyIcon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--sc-phone-control, var(--sc-soft));
+  }
+  /* Empty index keeps the create affordance floating above the sheet tail. */
+  .page[data-phone-empty] { position: relative; }
+  .page[data-phone-empty] .phoneSheet { padding-block-end: 80px; }
+  .page[data-phone-empty] .header > :last-child:not(:first-child) {
+    position: absolute;
+    z-index: 6;
+    inset-inline-end: max(16px, env(safe-area-inset-right));
+    inset-block-end: 24px;
+  }
+  /* Library list rows read as separated soft cards on the sheet. */
+  .page[data-phone-directory] .itemTable { display: block; }
+  .page[data-phone-directory] .itemTable thead { display: none; }
+  .page[data-phone-directory] .itemTable tbody,
+  .page[data-phone-directory] .itemTable td:first-child,
+  .page[data-phone-directory] .itemTable td:last-child { display: block; }
+  .page[data-phone-directory] .itemTable tr {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-block-end: .625rem;
+    padding: .75rem .875rem;
+    border-radius: 18px;
+    background: var(--sc-phone-card, var(--sc-soft));
+  }
+  .page[data-phone-directory] .itemTable td { padding: 0; }
+  .page[data-phone-directory] .itemTable td:first-child {
+    flex: 1;
+    min-width: 0;
+    padding-inline-start: 0;
+  }
+  .page[data-phone-directory] .resultIcon {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 14px;
+  }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   /* Options stretch to control height minus the track gutter, so size the

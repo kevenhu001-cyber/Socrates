@@ -88,25 +88,40 @@
 .threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .mobileThreadHeader { width: 100%; }
 
+/* One aligned action group on the phone thread header: 44px wells with 2px
+   seams, 22px outer corners and 8px inner joins. */
 .mobileThreadActions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 2px;
   margin-inline-start: auto;
-  border-radius: 999px;
-  background: var(--sc-hover);
+  border-radius: 22px;
 }
 
-.mobileThreadActions :global(button) {
+.mobileThreadActions.mobileThreadActions :global(:is(button, a)) {
   width: var(--sc-control-touch);
   height: var(--sc-control-touch);
   min-width: var(--sc-control-touch);
   min-height: var(--sc-control-touch);
-  border-radius: 50%;
+  border-radius: 8px;
+  color: var(--sc-text);
+  background: var(--sc-phone-control, var(--sc-group));
 }
-
-.mobileThreadHeader .threadHeading { text-align: center; }
+.mobileThreadActions :global(:is(button, a):is([aria-expanded='true'], [aria-pressed='true'])) {
+  background: color-mix(in srgb, var(--sc-phone-control, var(--sc-group)), var(--sc-text) 16%);
+}
+.mobileThreadActions.mobileThreadActions > :global(:first-child:not(:only-child)) {
+  border-start-start-radius: 22px;
+  border-end-start-radius: 22px;
+}
+.mobileThreadActions.mobileThreadActions > :global(:last-child:not(:only-child)) {
+  border-start-end-radius: 22px;
+  border-end-end-radius: 22px;
+}
+.mobileThreadActions :global(:is(button, a)):active {
+  background: color-mix(in srgb, var(--sc-phone-control, var(--sc-group)), var(--sc-text) 16%);
+}
 
 .threadHeading {
   min-width: 0;
@@ -1130,9 +1145,13 @@
 @media (max-width: 47.999em) {
   .thread { --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top)); }
   .threadHeader { display: none; }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .composer { --sc-composer-bg: var(--sc-float); }
+  :global([data-tabbed]) .thread { --sc-canvas: var(--sc-phone-sheet); }
+  :global([data-tabbed]) .composer { --sc-composer-bg: var(--sc-phone-card); }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .userMessage {
-    background: color-mix(in srgb, var(--sc-action) 15%, var(--sc-bubble));
+    background: #1c2e40;
+  }
+  :global([data-mantine-color-scheme='light']:not([data-theme-style='philosophy'])) .userMessage {
+    background: #dbe9f8;
   }
   .viewport { scrollbar-gutter: auto; }
   .viewport[data-empty] {
@@ -1140,13 +1159,40 @@
     gap: 0;
     padding: 0;
   }
-  .home { flex: 1 0 auto; padding-block: .75rem min(6dvh, 3rem); }
-  .homeGreeting { --greeting-size: clamp(1.375rem, 5.8vw, 1.625rem); }
+  .home { flex: 1 0 auto; padding-block: .75rem 0; }
+  .homeGreeting {
+    --greeting-size: clamp(1.4375rem, 6vw, 1.5625rem);
+    flex-direction: column;
+    gap: 14px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .homeTitle {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
+  }
+  .homeMark { color: var(--sc-accent); }
+  .homeMode {
+    inline-size: min(64vw, 11rem);
+    margin-block-start: 12px;
+    --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter));
+  }
   .guestHome { padding-block: 1rem; }
-  .transcript { gap: .875rem; }
+  .transcript {
+    gap: .875rem;
+    width: min(calc(100% - 40px), var(--sc-content-width));
+  }
+  .userMessage { line-height: 1.55; }
+  .assistantMessage .markdown { line-height: 1.55; }
   .message[data-author='user'] { max-width: 88%; }
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
+  /* Collapsed: the field's 0-height track overlays the control band through a
+     -44px end margin and inline margins sized to the wells beside it (add 46;
+     options+send 92). Expanded states drop the overlap so the same grid reads
+     as a field over the control row — one set of grid lines, so the margins
+     animate the transition. */
   .composer, .composer[data-stacked] {
     grid-template-areas:
       "files files files files"
@@ -1154,7 +1200,8 @@
       "add context options send";
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0 2px;
-    padding: 7px 8px;
+    min-height: 56px;
+    padding: 5px 6px;
     border-radius: var(--sc-radius-composer);
   }
   .composer[data-many-contexts] {
@@ -1175,10 +1222,46 @@
   }
   :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-line-soft); }
   .composer:has(> .attachmentList:not(:empty)) { row-gap: 3px; }
+  .input {
+    display: grid;
+    align-items: center;
+    align-self: start;
+    min-height: var(--sc-control-touch);
+    margin-block-end: -44px;
+    margin-inline: 46px 92px;
+    transition: margin-block-end var(--sc-motion-standard) var(--sc-ease-out),
+      margin-inline-start var(--sc-motion-standard) var(--sc-ease-out),
+      margin-inline-end var(--sc-motion-standard) var(--sc-ease-out);
+  }
   .input textarea {
     padding: 0 6px;
-    max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
-    overflow-y: auto;
+    max-height: 1.625rem;
+    overflow: hidden;
+    white-space: pre;
+    transition: max-height var(--sc-motion-standard) var(--sc-ease-out);
+  }
+  /* Every surface that lifts the field over the control row shares one
+     predicate: typing, a filled draft, stacked rows, attached files, or an
+     open/focused model picker keeping its trigger mounted. */
+  .composer:is(
+      [data-editing], [data-draft], [data-stacked],
+      :has(> .attachmentList:not(:empty)),
+      :has(.mobileSettingsTrigger:is([aria-expanded='true'], :focus))) {
+    .input {
+      margin-block-end: 0;
+      margin-inline: 0;
+    }
+    .input textarea {
+      max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .mobileSettingsTrigger {
+      max-width: 10rem;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+    }
   }
   .bottom { --turn-action-size: var(--sc-control-touch); }
   .bottom button::before, .bottom button::after { inset: 4px; }
@@ -1192,7 +1275,21 @@
   .composerContext > button { max-width: 100%; }
   :is(.composer[data-many-contexts], .composer[data-has-context]) .composerContext { padding-inline-start: .125rem; }
   .composer .formatButton { display: none; }
-  .composerOptions { gap: 2px; flex-wrap: nowrap; overflow: visible; }
+  /* The band sits over the input track while collapsed — clicks must fall
+     through to the field except on the controls themselves. */
+  .composerOptions {
+    gap: 2px;
+    flex-wrap: nowrap;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .composerOptions > * { pointer-events: auto; }
+  /* With no context chip the band spans the middle cells so the model pill
+     sits beside the add well and the mic hugs the send side. */
+  .composer:not([data-has-context]) .composerOptions {
+    grid-column: 2 / 4;
+    justify-content: space-between;
+  }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   .composerIconButton { --button-icon-size: 22px; }
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
@@ -1202,7 +1299,19 @@
     inset: 4px;
     pointer-events: none;
   }
+  /* The SDK's ghost-variant surface is painted at opacity:0 — the phone
+     wells need it restored at the inset size. */
+  .composer .composerIconButton:not([aria-expanded='true'])::before,
+  .composer .dictationButton:not([aria-pressed='true'])::before {
+    background: var(--sc-phone-control);
+    opacity: 1;
+    transform: scale(1);
+  }
+  .mobileSettingsTrigger > span { background: var(--sc-phone-control); }
   .dictationButton:not([aria-pressed='true']) { --button-icon-size: 20px; }
+  /* Dictation leaves a fixed slot on desktop so options never reflow; on the
+     phone a missing control must not reserve space at all. */
+  .composer .dictationSlot { display: none; }
   .addControl, .sendControl { align-self: end; }
   .sendControl .sendButton,
   .sendControl .sendButton[data-generating] {
@@ -1211,31 +1320,51 @@
     --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
     --color-text-primary-solid: var(--sc-on-composer-action);
   }
-  @container compose (min-width: 22rem) {
-    .footer:not([data-empty]) .composer:not([data-stacked]) {
-      grid-template-areas:
-        "files files files files"
-        "add input options send";
-      grid-template-columns: auto minmax(0, 1fr) auto auto;
-      padding: 4px 6px;
-    }
-  }
+  /* The trigger must stay focusable while its popover closes: display:none
+     would swallow Mantine's returnFocus, so collapse with delayed
+     visibility and let a returned :focus keep it mounted. */
   .mobileSettingsTrigger {
-    max-width: 8rem;
+    max-width: 0;
+    min-width: 0;
     overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out),
+      visibility 0s var(--sc-motion-overlay),
+      max-width 0s var(--sc-motion-overlay);
   }
   .mobileSettingsTrigger > span {
+    min-height: 36px;
+    padding-inline: .7rem;
+    overflow: hidden;
+    font-size: .875rem;
+    color: var(--sc-text);
+  }
+  .mobileSettingsValue {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .footer { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
+  :global([data-tabbed]) .footer,
+  :global([data-tabbed]) .footer[data-empty] { padding-block-end: 10px; }
+}
+
+@media (max-width: 47.999em) and (max-height: 36em) {
+  .homeGreeting { gap: 8px; }
+  .homeMark { width: 34px; height: 34px; }
+  .homeMode { margin-block-start: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .activityBody, .scrollToBottom, .queueBanner { animation: none; }
-  .bottom, .composer, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
+  .bottom, .composer, .input, .input textarea, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
   .sourceLink, :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after { transition: none; }
+  /* No delayed collapse: the model pill keeps visibility so the popover can
+     return focus to it; the zero-width opacity fallback still hides it. */
+  .mobileSettingsTrigger { visibility: visible; }
   .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after { transition: none; }
 }
 
