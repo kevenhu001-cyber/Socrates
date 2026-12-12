@@ -25,7 +25,7 @@ import { toolMark } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
-import { savedVisualization, toolSurfaceIndex } from './surface/toolSurface';
+import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
 import { MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext } from './sessionContext';
@@ -683,6 +683,7 @@ function updateToolOpen(event: { currentTarget: HTMLDetailsElement }, open: bool
 function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
+  const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
   const currentMessageId = useAuiState((state) => state.message.id);
   const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? [];
   const execution = executionForTool(toolName, result);
@@ -698,9 +699,11 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = detailsAreShown(open, openedOnce);
   /* A visualization still streaming shows its drawing as it grows instead of
-     a skeleton; the committed card takes over once the turn settles. */
-  if (streamingSurfaceTool(running, visualTool, nodes)) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  if (streamingVisualTool(running, visualTool)) return <StreamingDrawing input={input} />;
+     a skeleton; the committed card takes over as soon as its surface commits. */
+  if (streamingSurface && streamingSurfaceTool(running, visualTool, nodes)) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
+  if (streamingVisualTool(running, visualTool) && (typeof input?.drawing === 'string' || input?.exercise === true)) {
+    return <StreamingDrawing input={input} />;
+  }
   // Keep static SVG in the same responsive, scriptless frame after streaming.
   // Rich embeds retain the dedicated visualization renderer.
   const staticSvg = staticSvgVisualization(visualization, stopped);
@@ -1108,6 +1111,7 @@ const sharedMessages = { Message: ReadOnlyMessage };
  *  produced them. `turn_runtime` is the durable record, so a reopened
  *  conversation renders the same panels the live turn showed. */
 const SurfaceIndexContext = createContext<Map<string, unknown[]>>(new Map());
+const StreamingSurfaceContext = createContext<ReadonlySet<string>>(new Set());
 
 /** In-session reply variants (legacy-authored sessions): the visible
  *  reply's position inside its sibling group plus the switch callback. */
@@ -1144,6 +1148,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const [findQuery, setFindQuery] = useState('');
   const steps = useMemo(() => publicSteps(storedMessages), [storedMessages]);
   const surfaces = useMemo(() => toolSurfaceIndex(storedMessages), [storedMessages]);
+  const streamingSurfaces = useMemo(() => streamingSurfaceIds(storedMessages), [storedMessages]);
   const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
   const variantContext = useMemo(() => ({
@@ -1162,6 +1167,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     <FreshMessagesContext.Provider value={freshMessages}>
     <StepContext.Provider value={steps}>
     <SurfaceIndexContext.Provider value={surfaces}>
+    <StreamingSurfaceContext.Provider value={streamingSurfaces}>
     <MessageToolRecordsContext.Provider value={toolRecords}>
     <div className={styles.transcript} ref={rootRef}>
     {findOpen && onFindClose && <FindInConversation
@@ -1186,6 +1192,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     )}
     </div>
     </MessageToolRecordsContext.Provider>
+    </StreamingSurfaceContext.Provider>
     </SurfaceIndexContext.Provider>
     </StepContext.Provider>
     </FreshMessagesContext.Provider>

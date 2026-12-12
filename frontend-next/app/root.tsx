@@ -1,6 +1,7 @@
 // Import only the Mantine component styles this app uses. The monolithic
 // styles.css entry costs ~19 kB gzip in the critical path; when adding a
 // Mantine component, add its matching style module here as well.
+import '@mantine/core/styles/baseline.css';
 import '@mantine/core/styles/global.css';
 import '@mantine/core/styles/default-css-variables.css';
 import '@mantine/core/styles/Typography.css';
