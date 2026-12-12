@@ -8,7 +8,8 @@ import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { IconButton } from '../../ui/IconButton';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
-import { installVisualizationMath } from './viz/typesetMath';
+import { installVisualizationMath, labelMathHtml } from './viz/typesetMath';
+import { sandboxMathScript } from './viz/sandboxMath';
 import { useFrameParking } from './viz/parking';
 import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
@@ -205,16 +206,22 @@ function plotDocument(spec: string, dark: boolean): string {
 }
 
 /** `html`, `viz` and `svg` fences render their own document; `svg` gets a
- *  flex shell so a bare root element fills the frame. */
+ *  flex shell so a bare root element fills the frame. The svg document also
+ *  carries the math bridge: the opaque sandbox cannot load KaTeX itself, so
+ *  labels post to the parent and the typeset HTML is painted back — the same
+ *  handshake the visualization surface uses. Without it, moving completed
+ *  svg fences onto this card would drop the label typesetting the streaming
+ *  LiveFigure renderer used to apply in the parent document. */
 function markupDocument(source: string, language: string, dark: boolean): string {
   const shell = language === 'svg'
     ? '<div style="display:flex;align-items:center;justify-content:center;min-height:120px;padding:8px">' + source + '</div>'
     : source;
+  const math = language === 'svg' ? sandboxMathScript() : '';
   return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>`
-    + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}</body></html>`;
+    + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}${math}</body></html>`;
 }
 
 export function vizDocument(language: string, source: string, dark: boolean): string {
@@ -252,7 +259,18 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
     if (parked) return;
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== 'null' || !frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { type?: string; height?: number } | null;
+      const data = event.data as { type?: string; height?: number; id?: unknown; source?: unknown } | null;
+      /* The svg math bridge: the frame posts a label, the parent typesets it
+         and posts the HTML back. Same contract as the visualization surface. */
+      if (data?.type === 'socrates-viz-math') {
+        if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
+        const html = labelMathHtml(data.source);
+        frame.current?.contentWindow?.postMessage(
+          { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
+          '*', // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
+        );
+        return;
+      }
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
       if (!expanded && language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
