@@ -295,14 +295,14 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
     ? visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)))
       ?? (toolName === 'render_visualization' ? visualizationOf(input) : null)
     : null;
+  const phase = useAuiState((state) => state.message.status?.type);
+  const running = result === undefined && !isError && phase === 'running';
+  const stopped = !isError && result === undefined && phase === 'incomplete';
   // Late tool output opens by default, but never overrides the reader's choice.
   const [openOverride, setOpenOverride] = useState<boolean>();
   const open = openOverride ?? Boolean(nodes?.length || visualization || execution?.artifacts.length);
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = open || openedOnce;
-  const phase = useAuiState((state) => state.message.status?.type);
-  const running = result === undefined && !isError && phase === 'running';
-  const stopped = !isError && result === undefined && phase === 'incomplete';
   /* A visualization still streaming shows its drawing as it grows instead of
      a skeleton; the committed card takes over once the turn settles. */
   if (running && visualTool && nodes?.length) {

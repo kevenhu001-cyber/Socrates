@@ -375,7 +375,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           ))}
           <PhoneMore inDrawer onNavigate={onNavigate} />
         </div>}
-        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} />}
+        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
         {mobile && <div className={styles.navDirectory}>{accountRows}</div>}
       </div>
       <div className={styles.navFooter}>
@@ -694,7 +694,7 @@ function RecentLoading() {
   </div>;
 }
 
-function RecentConversations({ user, close }: { user: string; close: () => void }) {
+function RecentConversations({ user, close, mobile }: { user: string; close: () => void; mobile: boolean }) {
   const t = useLanguage();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
@@ -735,18 +735,18 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
         {user && <Group gap={2}>
-          <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+          {!mobile && <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
             onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
-          </SdkButton>
+          </SdkButton>}
           <ConversationListOptions user={user} organization={organization} organize={organize} />
         </Group>}
       </Group>
-      {filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
+      {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
         placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
-      {filterOpen && allTags.length > 0 && (
+      {!mobile && filterOpen && allTags.length > 0 && (
         <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
           {allTags.map((tag) => (
             <SdkButton key={tag} color="secondary" variant="ghost" size="sm" selected={tagFilter === tag}

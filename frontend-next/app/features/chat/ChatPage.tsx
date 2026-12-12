@@ -378,6 +378,12 @@ function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConv
         zh: '有一个工具正在等待批准后才能运行。',
       })}
     </Alert>}
+    {conversation.speedFallback && <Alert color="gray" variant="light" role="status" mb="sm">
+      {t({
+        en: 'This model does not support Fast mode, so this reply is using Standard speed.',
+        zh: '当前模型不支持快速模式，本次回复已按标准速度生成。',
+      })}
+    </Alert>}
   </>;
 }
 
@@ -546,7 +552,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
-  const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续提问' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
     {slash.menu}
@@ -561,7 +567,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       }}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito}
+        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito} showIncognito={!followUp}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
@@ -738,18 +744,18 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
+function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   incognito: boolean;
+  showIncognito: boolean;
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onOpenCanvas: () => void;
 }) {
-  const speed = useChatOptions((state) => state.speed);
-  const setSpeed = useChatOptions((state) => state.setSpeed);
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
+  const setIncognito = useIncognito((state) => state.setIncognito);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
@@ -784,7 +790,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
     <Menu position={mobile ? 'top-start' : 'bottom-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
-      opened={toolsOpen} onChange={setToolsOpen}
+      alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={{
         transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
@@ -854,6 +860,14 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
             <span className={styles.menuRowSub}>{t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}</span>
           </span>
         </Menu.Item>}
+        {mobile && showIncognito && <Menu.CheckboxItem checked={incognito} closeMenuOnClick
+          onChange={(checked) => setIncognito(checked)}>
+          <span className={styles.menuRow}>
+            <IncognitoIcon size={20} />
+            <span className={styles.menuRowTitle}>{t({ en: 'Incognito chat', zh: '隐秘聊天' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Not saved on this device or account', zh: '不保存到本机或账户' })}</span>
+          </span>
+        </Menu.CheckboxItem>}
         <Menu.Divider />
         <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
           {t({ en: 'Connected apps', zh: '已连接的应用' })}
@@ -873,14 +887,6 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
             rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
             onClick={() => setDirective(active ? null : instruction)}>{t(preset.label)}</Menu.Item>;
         })}
-        {mobile && <>
-          <Menu.Divider />
-          <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
-          <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
-            <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
-            <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
-          </Menu.RadioGroup>
-        </>}
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>

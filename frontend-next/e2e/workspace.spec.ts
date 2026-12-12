@@ -209,6 +209,34 @@ test('desktop keeps the composer while docking and sends the selected context', 
   expect(errors).toEqual([]);
 });
 
+test('surfaces the response-speed fallback notice', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-web-chat-options', JSON.stringify({
+      state: { modelId: null, mode: 'chat', reasoning: 'medium', speed: 'fast', directive: null },
+      version: 0,
+    }));
+  });
+  await page.route('**/api/v2/chat/stream', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/event-stream',
+    body: [
+      `event: turn_bound\ndata: ${JSON.stringify({ turnId })}`,
+      'event: preference_fallback\ndata: {"preference":"response_speed","requested":"fast","applied":"standard"}',
+      `data: ${JSON.stringify({ delta: answer })}`,
+      'data: [DONE]',
+    ].join('\n\n') + '\n\n',
+  }));
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('How do I differentiate x²?');
+  await composer.press('Enter');
+  await expect(page.getByText('This model does not support Fast mode, so this reply is using Standard speed.')).toBeVisible();
+  await expect(page.getByText('The slope is')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('fast first reply keeps the focused editor and finishes docking', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let finishResponse = () => {};
@@ -594,7 +622,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -950,6 +978,9 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await slider.press('ArrowRight');
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  const fast = page.getByRole('radio', { name: 'Fast' });
+  await expect(fast).toBeVisible();
+  await fast.click();
   await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Model selection' }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
@@ -1010,6 +1041,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '48px');
   await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
@@ -1052,6 +1084,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('button', { name: 'Filter recent conversations' })).toHaveCount(0);
   await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Scheduled tasks' }).click();
   await expect(page).toHaveURL('/scheduled');
@@ -1261,7 +1294,11 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
     window.addEventListener('message', holdReady);
     window.addEventListener('fixture-reveal-figure', () => {
       window.removeEventListener('message', holdReady);
-      for (const { data, source } of pending) window.dispatchEvent(new MessageEvent('message', { data, source }));
+      /* The replay must carry the original origin: the card now rejects
+         messages whose opaque-sandbox origin is not exactly 'null', and a
+         bare synthetic MessageEvent defaults to ''. */
+      for (const { data, source, origin } of pending)
+        window.dispatchEvent(new MessageEvent('message', { data, source, origin }));
     }, { once: true });
   });
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
@@ -1536,7 +1573,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   }));
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '18px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();

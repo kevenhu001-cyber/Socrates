@@ -466,6 +466,16 @@
    padding absorbs that travel inside the component instead of letting the
    thumb cross the popover edge. */
 .effortSlider { margin-inline: .5rem; padding-block: .625rem; padding-inline: 12px; }
+.mobileSpeedSetting {
+  display: grid;
+  gap: .375rem;
+  padding: .75rem .5rem .375rem;
+}
+.mobileSpeedSetting > span {
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+  line-height: 1.25;
+}
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-thumb) {
   border-color: var(--sc-line);
@@ -2839,7 +2849,10 @@
 }
 @media (max-width: 40em) {
   .figureActions button { min-height: 36px; }
-  .surfaceChartStage { height: 260px; }
+  /* No mobile height override for .surfaceChartStage: the base
+     clamp(21rem, 65vw, 29rem) floor is the chart-height contract the
+     workspace spec asserts (>320px at 390px). The 260px override shrank
+     phone charts below that floor. */
   .markdown :global(.katex) { font-size: 1.02em; }
 }
 .pendingFigure {

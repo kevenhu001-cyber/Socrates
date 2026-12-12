@@ -170,6 +170,7 @@ export function useConversation({
     items.some((item) => item.id === connector.id) ? items.filter((item) => item.id !== connector.id) : [...items, connector]);
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(null);
   const [approvalWaiting, setApprovalWaiting] = useState(false);
+  const [speedFallback, setSpeedFallback] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const selectedMode = useChatOptions((store) => store.mode);
   const incognito = useIncognito((store) => store.on);
@@ -289,6 +290,13 @@ export function useConversation({
         setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
       },
       onToolApproval: () => setApprovalWaiting(true),
+      onPreferenceFallback: (payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        const detail = payload as { preference?: unknown; requested?: unknown; applied?: unknown };
+        if (detail.preference === 'response_speed' && detail.requested === 'fast' && detail.applied === 'standard') {
+          setSpeedFallback(true);
+        }
+      },
     };
     return { handlers, paint };
   }, [publish, queryClient]);
@@ -395,6 +403,7 @@ export function useConversation({
     setError('');
     setRetryNotice(null);
     setApprovalWaiting(false);
+    setSpeedFallback(false);
     const assistantId = options.assistantId || crypto.randomUUID();
     const lastUser = history.at(-1);
     let id = sessionId.current;
@@ -724,7 +733,7 @@ export function useConversation({
   return {
     runtime, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
-    retryNotice, approvalWaiting, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
+    retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
   };
 }
 

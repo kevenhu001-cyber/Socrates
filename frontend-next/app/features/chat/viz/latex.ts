@@ -11,7 +11,15 @@ const LABEL_DELIMITERS = /\$[^$]+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
 const BARE_LABEL_TEX = new RegExp(
   `(?:${LATEX_COMMANDS_RE.source}|\\\\(?:sin|cos|tan|log|ln|Delta|Gamma|Omega|mp|quad|qquad))\\b`,
 );
-export const MATH_LABEL_TRIGGER = new RegExp(`${LABEL_DELIMITERS.source}|${BARE_LABEL_TEX.source}`);
+/* The typesetting fallback in typesetMath's labelMathHtml also formats
+ * markdown emphasis (`**bold**`, `` `code` ``), so the trigger must admit it:
+ * a label the formatter supports but the trigger rejects is never typeset at
+ * all (e.g. `**Voltage**` in a sandboxed circuit diagram). Keep the two in
+ * sync — this is the trigger half of that contract. */
+const MARKDOWN_EMPHASIS = /\*\*[^*]+\*\*|`[^`]+`/;
+export const MATH_LABEL_TRIGGER = new RegExp(
+  `${LABEL_DELIMITERS.source}|${BARE_LABEL_TEX.source}|${MARKDOWN_EMPHASIS.source}`,
+);
 
 /** Recover bare TeX in display labels while leaving currency and code literal. */
 export function mathLabelSource(text: string): string | null {

@@ -99,7 +99,12 @@ export function useModels() {
   });
   const providers = useQuery({
     queryKey: ['settings', 'api-keys'],
-    queryFn: ({ signal }) => api<{ providers: Model[] }>('/api/v2/api-keys', { signal }),
+    queryFn: async ({ signal }) => {
+      const bootstrapped = consumeBootstrap('apiKeys');
+      const response = bootstrapped ? await bootstrapped : undefined;
+      if (response) return apiData<{ providers: Model[] }>(response);
+      return api<{ providers: Model[] }>('/api/v2/api-keys', { signal });
+    },
   });
   const custom = (providers.data?.providers ?? []).filter((provider) => provider.hasKey);
   const builtIn: Model[] = config.data?.hasBeagleKey
@@ -229,6 +234,8 @@ export function MobileModelControls() {
   const select = useChatOptions((state) => state.setModel);
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
+  const speed = useChatOptions((state) => state.speed);
+  const setSpeed = useChatOptions((state) => state.setSpeed);
   const [opened, setOpened] = useState(false);
   const [showModels, setShowModels] = useState(false);
   const forward = useRef<HTMLButtonElement>(null);
@@ -283,6 +290,15 @@ export function MobileModelControls() {
           color="var(--sc-accent)" size={6} thumbSize={24} thumbLabel={effortLabel}
           label={(value) => t(reasoningLevels[value]!.label)}
           thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
+        <div className={styles.mobileSpeedSetting}>
+          <span>{t({ en: 'Response speed', zh: '响应速度' })}</span>
+          <SegmentedControl pill size="sm" block value={speed}
+            onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}
+            aria-label={t({ en: 'Response speed', zh: '响应速度' })}>
+            <SegmentedControl.Option value="standard">{t({ en: 'Standard', zh: '标准' })}</SegmentedControl.Option>
+            <SegmentedControl.Option value="fast">{t({ en: 'Fast', zh: '快速' })}</SegmentedControl.Option>
+          </SegmentedControl>
+        </div>
       </>}
     </Popover.Dropdown>
   </Popover>;

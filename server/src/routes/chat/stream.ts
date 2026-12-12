@@ -119,6 +119,17 @@ export function registerStreamRoute(router: Router) {
          half-open connection. */
         const ssePrimed = writeSsePrime(res);
 
+        /* Connector snapshots and the deferred-tool registry do not depend on
+           session ownership. Start them before that DB/turn-binding prelude so
+           their reads overlap it instead of adding another serial wait before
+           preparation. */
+        const toolCtxPromise = createStreamToolContext(
+          req as typeof req & { userId?: string },
+          payload.mode,
+          payload.reasoning_effort,
+        );
+        toolCtxPromise.catch(() => {});
+
         const ownershipPromise: Promise<unknown> = sessionIdFromQuery
           ? requireOwnedSessionAfterSave(sessionIdFromQuery, req.userId!)
           : Promise.resolve(null);
@@ -129,12 +140,6 @@ export function registerStreamRoute(router: Router) {
         timing.mark('bound');
 
         const runPipeline = async (executionSignal?: AbortSignal) => {
-          const toolCtxPromise = createStreamToolContext(
-            req as typeof req & { userId?: string },
-            payload.mode,
-            payload.reasoning_effort,
-          );
-          toolCtxPromise.catch(() => {});
           const prep = await prepareChatRequest(req, {
             validatedPayload: payload,
             signal: executionSignal,

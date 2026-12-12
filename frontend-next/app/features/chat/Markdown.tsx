@@ -195,14 +195,16 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
 };
 
 /* Charts and diagrams own their card chrome. The source stays selectable
-   while the lazy card module loads. `svg` fences keep the incremental
-   streaming renderer: a half-written drawing is still worth watching grow. */
+   while the lazy card module loads. A half-written `svg` fence keeps the
+   incremental streaming renderer — a drawing is still worth watching grow —
+   but the moment the fence closes it joins every other figure language on
+   the shared VizCard chrome (preview/source, copy, reload, expand). */
 function vizSyntax(language: string) {
   return function FigureFence({ code }: { code: string }) {
     const pending = useAuiState(state => language === 'svg' && state.part.status.type === 'running'
       && !/<\/svg>\s*$/i.test(code));
     return <Suspense fallback={<PendingFigure />}>
-      {language === 'svg' ? <LiveFigure source={code} streaming={pending} /> : <VizCard language={language} source={code} />}
+      {language === 'svg' && pending ? <LiveFigure source={code} streaming /> : <VizCard language={language} source={code} />}
     </Suspense>;
   };
 }

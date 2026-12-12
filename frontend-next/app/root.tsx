@@ -51,6 +51,7 @@ const dataBootstrap = `(() => {
     me: get('/api/v2/auth/me'),
     config: get('/api/v2/config'),
     sessions: get('/api/v2/sessions?limit=40&cursorVersion=2'),
+    apiKeys: get('/api/v2/api-keys'),
   };
   const chatMatch = location.pathname.match(/^\\/chat\\/([^/]+)$/);
   if (chatMatch) {
