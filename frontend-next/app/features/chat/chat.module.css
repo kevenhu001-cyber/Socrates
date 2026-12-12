@@ -11,17 +11,13 @@
 .threadHeader {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
-}
-
-.threadHeader {
   position: relative;
   z-index: 13;
   flex: none;
   min-height: var(--sc-topbar-height);
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   padding-inline: 12px;
 }
 
@@ -603,6 +599,12 @@
 
 .findBar:focus-within { border-color: var(--sc-faint); }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .findBar { animation: find-in var(--sc-motion-fast) var(--sc-ease-out); }
+}
+
+@keyframes find-in { from { opacity: 0; translate: 0 -2px; } }
+
 .findIcon { flex: none; color: var(--sc-dimmed); }
 
 .findInput {
@@ -740,7 +742,7 @@
   border-radius: 50%;
   background: currentColor;
   opacity: 0;
-  transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 .message[data-author='assistant'] .markdown[data-status='running'] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
@@ -1161,14 +1163,16 @@
   transform: translate(-50%, -100%);
   background: var(--sc-panel);
   box-shadow: var(--sc-shadow-float);
-  animation: pill-in var(--sc-motion-fast) var(--sc-ease-out);
-}
-
-@keyframes pill-in {
-  from { opacity: 0; transform: translate(-50%, -100%) translateY(6px); }
 }
 
 .scrollToBottom:disabled { visibility: hidden; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scrollToBottom:not(:disabled) { animation: scroll-button-in var(--sc-motion-fast) var(--sc-ease-out); }
+}
+
+@keyframes scroll-button-in { from { opacity: 0; translate: 0 4px; } }
+
 .virtualTranscript { position: relative; width: 100%; }
 .virtualRow { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; }
 
@@ -1179,7 +1183,10 @@
   :global([data-tabbed]) .thread { --sc-canvas: var(--sc-phone-sheet); }
   :global([data-tabbed]) .composer { --sc-composer-bg: var(--sc-phone-control); }
   :global([data-mantine-color-scheme='light'] [data-tabbed]) .composer { --sc-composer-bg: var(--sc-float); }
-  .footer { width: min(90%, var(--sc-content-width)); }
+  .footer {
+    width: min(90%, var(--sc-content-width));
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  }
   .footer .scrollToBottom {
     width: 44px;
     height: 44px;
@@ -1275,9 +1282,6 @@
     min-height: var(--sc-control-touch);
     margin-block-end: -44px;
     margin-inline: 46px;
-    transition: margin-block-end var(--sc-motion-standard) var(--sc-ease-out),
-      margin-inline-start var(--sc-motion-standard) var(--sc-ease-out),
-      margin-inline-end var(--sc-motion-standard) var(--sc-ease-out);
   }
   .input textarea:placeholder-shown { text-align: center; }
   .input textarea {
@@ -1285,7 +1289,6 @@
     max-height: 1.625rem;
     overflow: hidden;
     white-space: pre;
-    transition: max-height var(--sc-motion-standard) var(--sc-ease-out);
   }
   .composer .sendControl { display: none; }
   .composer:has(.sendButton[data-generating]):not([data-editing], [data-draft], [data-stacked], :has(> .attachmentList:not(:empty))) {
@@ -1296,9 +1299,8 @@
       --color-text-primary-solid: white;
     }
   }
-  /* Every surface that lifts the field over the control row shares one
-     predicate: typing, a filled draft, stacked rows, attached files, or an
-     open/focused model picker keeping its trigger mounted. */
+  /* Commit the editor width and height together so text wraps once as the
+     field opens. The model pill can fade without moving the caret. */
   .composer:is(
       [data-editing], [data-draft], [data-stacked],
       :has(> .attachmentList:not(:empty)),
@@ -1400,15 +1402,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .footer { padding-block-end: max(1rem, env(safe-area-inset-bottom)); }
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
   :global([data-tabbed]) .footer,
   :global([data-tabbed]) .footer[data-empty] { padding-block-end: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .activityBody, .scrollToBottom, .queueBanner { animation: none; }
-  .bottom, .composer, .input, .input textarea, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
+  .activityBody, .queueBanner { animation: none; }
+  .bottom, .composer, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
   .sourceLink, :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after { transition: none; }
   /* No delayed collapse: the model pill keeps visibility so the popover can
      return focus to it; the zero-width opacity fallback still hides it. */
@@ -2859,7 +2860,6 @@
   display: block;
   width: 100%;
   max-height: 78dvh;
-  border: none;
   background: var(--sc-phone-card);
   border-radius: 16px;
   border: 1px solid var(--sc-phone-edge);

@@ -1,7 +1,7 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
@@ -98,17 +98,232 @@ interface Session {
   startedAt: number;
 }
 
-export function DictationButton({ header, composer }: {
+type StateSetter<T> = Dispatch<SetStateAction<T>>;
+type DictationCopy = {
+  requiresHttps: string;
+  unsupported: string;
+  denied: string;
+  serviceNotAllowed: string;
+  audioCapture: string;
+  network: string;
+  languageUnsupported: string;
+  noSpeech: string;
+  startFailed: string;
+};
+
+type FinishSession = (session: Session) => void;
+
+function dictationLanguage(voiceLanguage: string | undefined, language: string) {
+  if (voiceLanguage === 'zh-CN' || voiceLanguage === 'en-US') return voiceLanguage;
+  return language === 'zh' ? 'zh-CN' : 'en-US';
+}
+
+function errorMessage(code: string, copy: DictationCopy, stopRequested: boolean) {
+  if (code === 'mic-denied') return copy.denied;
+  if (code === 'service-not-allowed') return copy.serviceNotAllowed;
+  if (code === 'audio-capture') return copy.audioCapture;
+  if (code === 'network') return copy.network;
+  if (code === 'language-not-supported') return copy.languageUnsupported;
+  if (code === 'no-speech') return stopRequested ? '' : copy.noSpeech;
+  return copy.startFailed;
+}
+
+async function notifyError(session: Session, copy: DictationCopy, setDenied: StateSetter<boolean>) {
+  if (session.discard || !session.error || session.error === 'aborted') return;
+  let code = session.error;
+  if (code === 'not-allowed') {
+    /* Some engines raise not-allowed for OS speech settings rather than the
+       site microphone; only the permission probe can tell them apart. */
+    code = await microphoneIsDenied() ? 'mic-denied' : 'service-not-allowed';
+    if (code === 'mic-denied') setDenied(true);
+  }
+  const message = errorMessage(code, copy, session.stopRequested);
+  if (message) toast({ message, tone: 'error' });
+}
+
+function finishSession(session: Session, sessionRef: RefObject<Session | null>, setPhase: StateSetter<Phase>,
+  setSpeaking: StateSetter<boolean>, copy: DictationCopy, setDenied: StateSetter<boolean>) {
+  if (session.finished) return;
+  session.finished = true;
+  if (session.timerId) clearInterval(session.timerId);
+  if (session.stopFallbackId) clearTimeout(session.stopFallbackId);
+  if (sessionRef.current === session) sessionRef.current = null;
+  setPhase('idle');
+  setSpeaking(false);
+  void notifyError(session, copy, setDenied);
+}
+
+function transcriptParts(event: SpeechEventLike) {
+  /* Collect across the whole result list rather than the delta index:
+     engines re-report interim segments and an incremental read drops or
+     duplicates them. */
+  const finalParts: string[] = [];
+  const interimParts: string[] = [];
+  for (const result of Array.from(event.results)) {
+    const transcript = result?.[0]?.transcript ?? '';
+    if (!transcript) continue;
+    if (result.isFinal) finalParts.push(transcript);
+    else interimParts.push(transcript);
+  }
+  return { final: finalParts.join(' ').trim(), interim: interimParts.join(' ').trim() };
+}
+
+function wireRecognition(recognition: RecognitionLike, session: Session, root: ParentNode | null, actions: Readonly<{
+  setSeconds: StateSetter<number>;
+  setPhase: StateSetter<Phase>;
+  setSpeaking: StateSetter<boolean>;
+  setDenied: StateSetter<boolean>;
+  finish: FinishSession;
+}>) {
+  const { setSeconds, setPhase, setSpeaking, setDenied, finish } = actions;
+  recognition.onstart = () => {
+    if (session.finished || session.stopRequested) return;
+    session.startedAt = performance.now();
+    setSeconds(0);
+    session.timerId = setInterval(() => {
+      setSeconds(Math.max(0, Math.floor((performance.now() - session.startedAt) / 1000)));
+    }, 250);
+    setPhase('listening');
+  };
+  recognition.onresult = (event) => {
+    if (session.finished || session.discard) return;
+    const parts = transcriptParts(event);
+    session.final = parts.final;
+    const combined = `${session.final} ${parts.interim}`.trim();
+    setComposerText(root, (session.base + combined).trim());
+  };
+  recognition.onspeechstart = () => { if (!session.finished) setSpeaking(true); };
+  recognition.onspeechend = () => { if (!session.finished) setSpeaking(false); };
+  recognition.onerror = (event) => {
+    if (session.finished) return;
+    session.error = event?.error || 'unknown';
+    if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') setDenied(true);
+    /* WebViews may never dispatch end after refusing recognition. */
+    finish(session);
+  };
+  recognition.onend = () => finish(session);
+}
+
+function startDictation({ unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setSeconds, setSpeaking, setDenied, finish }: Readonly<{
+  unavailable: Unavailable;
+  denied: boolean;
+  copy: DictationCopy;
+  composer: RefObject<HTMLFormElement | null>;
+  recognitionLang: string;
+  sessionRef: RefObject<Session | null>;
+  setPhase: StateSetter<Phase>;
+  setSeconds: StateSetter<number>;
+  setSpeaking: StateSetter<boolean>;
+  setDenied: StateSetter<boolean>;
+  finish: FinishSession;
+}>) {
+  if (unavailable === 'https') {
+    toast({ message: copy.requiresHttps, tone: 'error' });
+    return;
+  }
+  if (unavailable === 'denied' || denied) {
+    toast({ message: copy.denied, tone: 'error' });
+    return;
+  }
+  const Ctor = recognitionConstructor();
+  if (!Ctor) {
+    toast({ message: copy.unsupported, tone: 'error' });
+    return;
+  }
+  const root = composer.current;
+  const base = composerText(root).trim();
+  const session: Session = {
+    recognition: null,
+    base: base ? `${base} ` : '',
+    final: '',
+    error: '',
+    discard: false,
+    finished: false,
+    stopRequested: false,
+    timerId: undefined,
+    stopFallbackId: undefined,
+    startedAt: 0,
+  };
+  sessionRef.current = session;
+
+  const recognition = new Ctor();
+  recognition.lang = recognitionLang;
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+  session.recognition = recognition;
+  wireRecognition(recognition, session, root, { setSeconds, setPhase, setSpeaking, setDenied, finish });
+
+  try {
+    /* Start inside the same click so the browser keeps user activation; a
+       deferred start can lose the microphone grant entirely. */
+    recognition.start();
+    setPhase('listening');
+  } catch {
+    session.error = 'unknown';
+    finish(session);
+  }
+}
+
+function stopDictation(sessionRef: RefObject<Session | null>, setPhase: StateSetter<Phase>, finish: FinishSession) {
+  const session = sessionRef.current;
+  if (!session) return;
+  session.stopRequested = true;
+  setPhase('processing');
+  if (!session.recognition) {
+    finish(session);
+    return;
+  }
+  try {
+    /* Some engines never fire end after stop; the fallback commits whatever
+       transcript is already in the composer instead of hanging the UI. */
+    session.stopFallbackId = setTimeout(() => {
+      try { session.recognition?.abort(); } catch { /* already closed */ }
+      finish(session);
+    }, 2500);
+    session.recognition.stop();
+  } catch {
+    finish(session);
+  }
+}
+
+/* Cancel discards the session and restores the composer text captured at
+   start, so nothing half-recognized leaks into the draft. */
+function cancelDictation(sessionRef: RefObject<Session | null>, composer: RefObject<HTMLFormElement | null>, finish: FinishSession) {
+  const session = sessionRef.current;
+  if (!session) return;
+  session.discard = true;
+  session.stopRequested = true;
+  if (session.stopFallbackId) clearTimeout(session.stopFallbackId);
+  setComposerText(composer.current, session.base.trim());
+  try { session.recognition?.abort(); } catch { /* already closed */ }
+  finish(session);
+}
+
+function controlLabel({ unavailable, denied, processing, recording, copy, t }: Readonly<{
+  unavailable: Unavailable;
+  denied: boolean;
+  processing: boolean;
+  recording: boolean;
+  copy: DictationCopy;
+  t: ReturnType<typeof useLanguage>;
+}>) {
+  if (unavailable === 'https') return copy.requiresHttps;
+  if (unavailable === 'denied' || denied) return copy.denied;
+  if (processing) return t({ en: 'Cancel voice input', zh: '取消语音输入' });
+  if (recording) return t({ en: 'Stop dictation', zh: '停止听写' });
+  return t({ en: 'Dictate', zh: '语音输入' });
+}
+
+export function DictationButton({ header, composer }: Readonly<{
   header?: HTMLDivElement | null;
   composer: RefObject<HTMLFormElement | null>;
-}) {
+}>) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   /* The saved voice-language preference wins; "auto" follows the UI language. */
   const voiceLanguage = useAccount().data?.preferences?.voiceLanguage;
-  const recognitionLang = voiceLanguage === 'zh-CN' || voiceLanguage === 'en-US'
-    ? voiceLanguage
-    : language === 'zh' ? 'zh-CN' : 'en-US';
+  const recognitionLang = dictationLanguage(voiceLanguage, language);
   const [phase, setPhase] = useState<Phase>('idle');
   const [seconds, setSeconds] = useState(0);
   const [speaking, setSpeaking] = useState(false);
@@ -123,7 +338,7 @@ export function DictationButton({ header, composer }: {
     session?.recognition?.abort();
   }, []);
 
-  const copy = {
+  const copy: DictationCopy = {
     requiresHttps: t({ en: 'Voice input requires a secure (HTTPS) connection.', zh: '语音输入需要安全的 HTTPS 连接。' }),
     unsupported: t({ en: 'This browser does not support dictation. Try the keyboard voice input instead.', zh: '当前浏览器不支持听写，请使用键盘语音输入。' }),
     denied: t({ en: 'Dictation unavailable. Allow microphone access for this site in the browser settings.', zh: '语音输入不可用，请在浏览器设置中允许此网站使用麦克风。' }),
@@ -137,156 +352,12 @@ export function DictationButton({ header, composer }: {
 
   if (unavailable === 'unsupported' && !header) return <span className={styles.dictationSlot} aria-hidden />;
 
-  function finishSession(session: Session) {
-    if (session.finished) return;
-    session.finished = true;
-    if (session.timerId) clearInterval(session.timerId);
-    if (session.stopFallbackId) clearTimeout(session.stopFallbackId);
-    if (sessionRef.current === session) sessionRef.current = null;
-    setPhase('idle');
-    setSpeaking(false);
-    void notifyError(session);
-  }
-
-  async function notifyError(session: Session) {
-    if (session.discard || !session.error || session.error === 'aborted') return;
-    let code = session.error;
-    if (code === 'not-allowed') {
-      /* Some engines raise not-allowed for OS speech settings rather than the
-         site microphone; only the permission probe can tell them apart. */
-      code = await microphoneIsDenied() ? 'mic-denied' : 'service-not-allowed';
-      if (code === 'mic-denied') setDenied(true);
-    }
-    const message = code === 'mic-denied' ? copy.denied
-      : code === 'service-not-allowed' ? copy.serviceNotAllowed
-      : code === 'audio-capture' ? copy.audioCapture
-      : code === 'network' ? copy.network
-      : code === 'language-not-supported' ? copy.languageUnsupported
-      : code === 'no-speech' ? (session.stopRequested ? '' : copy.noSpeech)
-      : copy.startFailed;
-    if (message) toast({ message, tone: 'error' });
-  }
-
-  function start() {
-    if (unavailable === 'https') {
-      toast({ message: copy.requiresHttps, tone: 'error' });
-      return;
-    }
-    if (unavailable === 'denied' || denied) {
-      toast({ message: copy.denied, tone: 'error' });
-      return;
-    }
-    const Ctor = recognitionConstructor();
-    if (!Ctor) {
-      toast({ message: copy.unsupported, tone: 'error' });
-      return;
-    }
-    const root = composer.current;
-    const base = composerText(root).trim();
-    const session: Session = {
-      recognition: null,
-      base: base ? `${base} ` : '',
-      final: '',
-      error: '',
-      discard: false,
-      finished: false,
-      stopRequested: false,
-      timerId: undefined,
-      stopFallbackId: undefined,
-      startedAt: 0,
-    };
-    sessionRef.current = session;
-
-    const recognition = new Ctor();
-    recognition.lang = recognitionLang;
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-    session.recognition = recognition;
-
-    recognition.onstart = () => {
-      if (session.finished || session.stopRequested) return;
-      session.startedAt = performance.now();
-      setSeconds(0);
-      session.timerId = setInterval(() => {
-        setSeconds(Math.max(0, Math.floor((performance.now() - session.startedAt) / 1000)));
-      }, 250);
-      setPhase('listening');
-    };
-    recognition.onresult = (event) => {
-      if (session.finished || session.discard) return;
-      /* Collect across the whole result list rather than the delta index:
-         engines re-report interim segments and an incremental read drops or
-         duplicates them. */
-      const finalParts: string[] = [];
-      const interimParts: string[] = [];
-      for (let index = 0; index < event.results.length; index++) {
-        const result = event.results[index];
-        const transcript = result?.[0]?.transcript ?? '';
-        if (!transcript) continue;
-        if (result.isFinal) finalParts.push(transcript);
-        else interimParts.push(transcript);
-      }
-      session.final = finalParts.join(' ').trim();
-      const combined = `${session.final} ${interimParts.join(' ').trim()}`.trim();
-      setComposerText(root, (session.base + combined).trim());
-    };
-    recognition.onspeechstart = () => { if (!session.finished) setSpeaking(true); };
-    recognition.onspeechend = () => { if (!session.finished) setSpeaking(false); };
-    recognition.onerror = (event) => {
-      if (session.finished) return;
-      session.error = event?.error || 'unknown';
-      if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') setDenied(true);
-      /* WebViews may never dispatch end after refusing recognition. */
-      finishSession(session);
-    };
-    recognition.onend = () => finishSession(session);
-
-    try {
-      /* Start inside the same click so the browser keeps user activation; a
-         deferred start can lose the microphone grant entirely. */
-      recognition.start();
-      setPhase('listening');
-    } catch {
-      session.error = 'unknown';
-      finishSession(session);
-    }
-  }
-
-  function stop() {
-    const session = sessionRef.current;
-    if (!session) return;
-    session.stopRequested = true;
-    setPhase('processing');
-    if (!session.recognition) {
-      finishSession(session);
-      return;
-    }
-    try {
-      /* Some engines never fire end after stop; the fallback commits whatever
-         transcript is already in the composer instead of hanging the UI. */
-      session.stopFallbackId = setTimeout(() => {
-        try { session.recognition?.abort(); } catch { /* already closed */ }
-        finishSession(session);
-      }, 2500);
-      session.recognition.stop();
-    } catch {
-      finishSession(session);
-    }
-  }
-
-  /* Cancel discards the session and restores the composer text captured at
-     start, so nothing half-recognized leaks into the draft. */
-  function cancel() {
-    const session = sessionRef.current;
-    if (!session) return;
-    session.discard = true;
-    session.stopRequested = true;
-    if (session.stopFallbackId) clearTimeout(session.stopFallbackId);
-    setComposerText(composer.current, session.base.trim());
-    try { session.recognition?.abort(); } catch { /* already closed */ }
-    finishSession(session);
-  }
+  const finish: FinishSession = (session) => finishSession(session, sessionRef, setPhase, setSpeaking, copy, setDenied);
+  const start = () => startDictation({
+    unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setSeconds, setSpeaking, setDenied, finish,
+  });
+  const stop = () => stopDictation(sessionRef, setPhase, finish);
+  const cancel = () => cancelDictation(sessionRef, composer, finish);
 
   function toggle() {
     if (phase === 'idle') start();
@@ -296,26 +367,27 @@ export function DictationButton({ header, composer }: {
 
   const recording = phase === 'listening';
   const processing = phase === 'processing';
-  const label = unavailable === 'https' ? copy.requiresHttps
-    : unavailable === 'denied' || denied ? copy.denied
-    : processing ? t({ en: 'Cancel voice input', zh: '取消语音输入' })
-    : recording ? t({ en: 'Stop dictation', zh: '停止听写' })
-    : t({ en: 'Dictate', zh: '语音输入' });
-  const glyph = processing ? <XmarkIcon /> : recording ? <StopIcon /> : <MicIcon />;
+  const label = controlLabel({ unavailable, denied, processing, recording, copy, t });
+  let glyph = <MicIcon />;
+  if (processing) glyph = <XmarkIcon />;
+  else if (recording) glyph = <StopIcon />;
+  let headerGlyph = <StopIcon />;
+  if (phase === 'idle') headerGlyph = <VoiceIcon size={24} data-no-autosize />;
+  else if (processing) headerGlyph = <XmarkIcon />;
   return <>
     {header && createPortal(
       <Button data-voice variant="ghost" color="secondary" size="lg" uniform pill
         aria-pressed={phase !== 'idle'}
         aria-label={phase === 'idle' ? t({ en: 'Voice input', zh: '语音听写' }) : label} onClick={toggle}>
-        {phase === 'idle' ? <VoiceIcon size={24} data-no-autosize /> : processing ? <XmarkIcon /> : <StopIcon />}
+        {headerGlyph}
       </Button>, header)}
-    {phase !== 'idle' && <span className={styles.voiceTimer} data-speaking={speaking || undefined} role="status"
+    {phase !== 'idle' && <output className={styles.voiceTimer} data-speaking={speaking || undefined}
       aria-label={processing
         ? t({ en: 'Processing voice input', zh: '正在处理语音' })
         : t({ en: `Recording ${seconds} seconds`, zh: `已录音 ${seconds} 秒` })}>
       <span aria-hidden className={styles.voiceDot} />
       {processing ? t({ en: 'Transcribing…', zh: '识别中…' }) : formatClock(seconds)}
-    </span>}
+    </output>}
     {/* Unavailable states stay clickable: the toast explains what is wrong,
         which a disabled control never can. */}
     <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill

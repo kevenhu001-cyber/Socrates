@@ -20,19 +20,19 @@ function artwork(source: string) {
   });
   const svg = fragment?.querySelector('svg');
   if (!svg) return null;
-  for (const element of svg.querySelectorAll('[href], [xlink\\:href]')) {
+  for (const element of svg.querySelectorAll(String.raw`[href], [xlink\:href]`)) {
     const link = element.getAttribute('href') ?? element.getAttribute('xlink:href') ?? '';
     if (!link.startsWith('#') && !(element.localName === 'image' && /^data:image\/(png|jpeg|webp|gif);/i.test(link))) element.remove();
   }
   if (!svg.hasAttribute('viewBox')) {
-    const w = parseFloat(svg.getAttribute('width') || '') || 640;
-    const h = parseFloat(svg.getAttribute('height') || '') || 360;
+    const w = Number.parseFloat(svg.getAttribute('width') || '') || 640;
+    const h = Number.parseFloat(svg.getAttribute('height') || '') || 360;
     svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
   }
   return svg;
 }
 
-function Drawing({ source, title, streaming }: { source: string; title: string; streaming: boolean }) {
+function Drawing({ source, title, streaming }: Readonly<{ source: string; title: string; streaming: boolean }>) {
   const dark = useComputedColorScheme('light') === 'dark';
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -64,7 +64,7 @@ function Drawing({ source, title, streaming }: { source: string; title: string; 
       // Preserve finished layers on append-only snapshots. Never move
       // untrusted nodes from the source string into the parent document.
       const current = host.querySelector('svg');
-      if (streaming && current && current.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
+      if (streaming && current?.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
         const old = [...current.children];
         const next = [...svg.children];
         let i = 0;
@@ -92,9 +92,9 @@ function Drawing({ source, title, streaming }: { source: string; title: string; 
     }} />;
 }
 
-export default memo(function LiveFigure({ source, title, streaming = false }: {
+export default memo(function LiveFigure({ source, title, streaming = false }: Readonly<{
   source: string; title?: string; streaming?: boolean;
-}) {
+}>) {
   const t = useLanguage();
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;

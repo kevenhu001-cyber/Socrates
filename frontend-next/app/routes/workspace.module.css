@@ -103,15 +103,26 @@
   max-height: 100dvh;
   border: none;
   border-radius: 0;
-  /* The drawer is a translucent mask over the page, not an opaque screen:
-     the content underneath stays faintly visible through the blur. */
-  background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 8%), transparent 62%),
-    color-mix(in srgb, var(--sc-phone-drawer) 76%, transparent);
-  backdrop-filter: blur(32px) saturate(140%);
-  -webkit-backdrop-filter: blur(32px) saturate(140%);
+  background: var(--sc-phone-drawer);
 }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .drawer.drawer { background: var(--sc-phone-drawer); backdrop-filter: none; }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background-color: color-mix(in srgb, black, transparent)) {
+  @media (forced-colors: none) {
+    /* The fixed scrim fades in place while the navigation slides over it. */
+    .drawerOverlay {
+      -webkit-backdrop-filter: blur(32px) saturate(140%);
+      backdrop-filter: blur(32px) saturate(140%);
+    }
+    .drawer.drawer {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 8%), transparent 62%),
+        color-mix(in srgb, var(--sc-phone-drawer) 76%, transparent);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .drawerOverlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .drawer.drawer { background: var(--sc-phone-drawer); }
 }
 
 .drawerBody {
@@ -514,9 +525,6 @@
   height: var(--sc-tab-space, 72px);
   background: var(--sc-phone-sheet);
   overflow: hidden;
-  transition: height var(--sc-motion-standard) var(--sc-ease-out),
-    opacity var(--sc-motion-standard) var(--sc-ease-out),
-    visibility var(--sc-motion-standard) var(--sc-ease-out);
 }
 .tabIndicator {
   position: absolute;
@@ -557,14 +565,10 @@
 .phoneTabs > :is(a, button):active > svg {
   transform: scale(.88);
 }
-/* The bar only folds while the keyboard is open (data-keyboard comes from
-   the visual-viewport probe). Folding on plain focus stretched the main
-   area downward and pulled the composer down with it. */
+/* Release the dock's space in the same layout as the visual viewport resize. */
 .shell[data-keyboard] .phoneTabs {
   height: 0;
-  opacity: 0;
   visibility: hidden;
-  pointer-events: none;
 }
 
 /* The wordmark and recent list fold away in the compact rail, and the footer
@@ -628,6 +632,7 @@
 .paletteResult > svg { flex: none; }
 
 .paletteEmpty {
+  display: block;
   margin: 0;
   padding: 10px 8px;
   color: var(--sc-dimmed);
@@ -891,9 +896,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .rail, .navLink, .newChat, .recentLink, .recentAction, .accountTrigger, .accountChevron,
-  .phoneTabs, .tabIndicator, .phoneTabs > :is(a, button) > svg {
+  .tabIndicator, .phoneTabs > :is(a, button) > svg {
     transition: none;
   }
 }

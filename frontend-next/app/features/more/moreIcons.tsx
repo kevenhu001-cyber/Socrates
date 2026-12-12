@@ -2,7 +2,7 @@
    render identically on every platform (emoji do not). Two-tone shapes give
    the depth the reference design gets from its 3D icons. */
 
-function FolderIcon({ back, front }: { back: string; front: string }) {
+function FolderIcon({ back, front }: Readonly<{ back: string; front: string }>) {
   return (
     <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden>
       <path d="M7 11a4 4 0 0 1 4-4h8.6c1 0 2 .4 2.7 1.1l3 3.3c.7.7 1.7 1.1 2.7 1.1h9a4 4 0 0 1 4 4v18.5a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4Z" fill={back} />

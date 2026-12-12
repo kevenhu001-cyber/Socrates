@@ -6,7 +6,7 @@ import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
@@ -71,6 +71,165 @@ function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
   });
 }
 
+function composingKey(event: globalThis.KeyboardEvent) {
+  return event.isComposing || event.key === 'Process';
+}
+
+function phoneTabIndex(pathname: string, activeThread: boolean, tabs: readonly { path: string }[], moreIndex: number) {
+  if (activeThread) return 0;
+  const exact = tabs.findIndex(({ path }) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)));
+  if (exact >= 0) return exact;
+  return phoneMore.some(({ path }) => pathname.startsWith(path)) ? moreIndex : -1;
+}
+
+function prefetchConversation(client: QueryClient, user: string, id: string) {
+  client.query(conversationQuery(user, id)).catch(() => undefined);
+}
+
+function useVisualViewportKeyboard(shellRef: RefObject<HTMLDivElement | null>, keyboardAware: boolean) {
+  useEffect(() => {
+    const shell = shellRef.current;
+    const visual = window.visualViewport;
+    if (!keyboardAware || !shell || !visual) return;
+    // Some mobile browsers resize only the visual viewport for the keyboard.
+    const sync = () => {
+      if (visual.scale === 1 && visual.height + 1 < document.documentElement.clientHeight) {
+        shell.style.setProperty('--sc-chat-screen', `${visual.height}px`);
+      } else shell.style.removeProperty('--sc-chat-screen');
+      /* The tab bar folds away only while the keyboard is genuinely open
+         (a large visual-viewport shrink — browser chrome hiding never gets
+         near 25%). Collapsing it on mere focus used to stretch the main
+         area downward and drag the composer with it; focus growth belongs
+         upward, so the bar stays put until the keyboard needs the room. */
+      if (visual.scale === 1 && visual.height < document.documentElement.clientHeight * 0.75) {
+        shell.setAttribute('data-keyboard', '');
+      } else shell.removeAttribute('data-keyboard');
+    };
+    sync();
+    visual.addEventListener('resize', sync);
+    return () => {
+      visual.removeEventListener('resize', sync);
+      shell.style.removeProperty('--sc-chat-screen');
+      shell.removeAttribute('data-keyboard');
+    };
+  }, [keyboardAware, shellRef]);
+}
+
+function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHeaderSlot }: Readonly<{
+  showSlot: boolean;
+  account: Account | null | undefined;
+  pending: boolean;
+  signIn: string;
+  setMobileHeaderSlot: (node: HTMLDivElement | null) => void;
+}>) {
+  const t = useLanguage();
+  if (showSlot) return <div className={styles.headerSlot} ref={setMobileHeaderSlot} />;
+  if (account) {
+    return <ActionIcon component={Link} to="/" variant="subtle" color="gray"
+      className={styles.chromeButton} aria-label={t({ en: 'New chat', zh: '新对话' })}>
+      <NewChatIcon size={20} />
+    </ActionIcon>;
+  }
+  if (pending) return null;
+  return <Button component={Link} to={signIn} size="compact-sm" radius="xl">
+    {t({ en: 'Sign in', zh: '登录' })}
+  </Button>;
+}
+
+function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, escapeHandled, reduceMotion, navLabel, rail }: Readonly<{
+  mobile: boolean;
+  drawerOpened: boolean;
+  close: () => void;
+  searchOpened: boolean;
+  escapeHandled: WeakSet<globalThis.KeyboardEvent>;
+  reduceMotion: boolean;
+  navLabel: string;
+  rail: ReactElement;
+}>) {
+  if (!mobile) {
+    return <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>;
+  }
+  return <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="100%"
+    closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
+    transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
+    <Drawer.Overlay className={styles.drawerOverlay} />
+    <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
+      <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
+    </Drawer.Content>
+  </Drawer.Root>;
+}
+
+function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonly<{
+  account: ReturnType<typeof useAccount>;
+  mobileHeaderSlot: HTMLDivElement | null;
+  openSearch: () => void;
+}>) {
+  const t = useLanguage();
+  if (account.isPending) return null;
+  if (account.error) {
+    return <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
+      <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
+    </Alert></Center>;
+  }
+  return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
+}
+
+function PhoneTabBar({ tabs, phoneTab, activeThread, pathname, search, drawerOpened }: Readonly<{
+  tabs: readonly { path: string; title: { en: string; zh: string }; Icon: typeof HomeIcon }[];
+  phoneTab: number;
+  activeThread: boolean;
+  pathname: string;
+  search: string;
+  drawerOpened: boolean;
+}>) {
+  const t = useLanguage();
+  return <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
+    style={{ '--tab-count': tabs.length } as CSSProperties}
+    inert={drawerOpened || undefined} aria-hidden={drawerOpened || undefined}>
+    <span aria-hidden className={styles.tabIndicator}
+      style={{ transform: `translateX(${phoneTab * 100}%)` }} />
+    {tabs.map(({ path, title, Icon }, index) => {
+      const href = index === phoneTab && !activeThread ? pathname + search : path;
+      return <Link key={path} to={href} aria-label={t(title)} aria-current={index === phoneTab ? 'page' : undefined}>
+        <Icon size={26} />
+      </Link>;
+    })}
+  </nav>;
+}
+
+function useAccountColorScheme(accountTheme: string | undefined, setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void) {
+  useEffect(() => {
+    if (hasLocalColorScheme()) return;
+    if (accountTheme === 'light' || accountTheme === 'dark') setColorScheme(accountTheme);
+    if (accountTheme === 'system') setColorScheme('auto');
+  }, [accountTheme, setColorScheme]);
+}
+
+function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, toggleRail, signedIn, navigate }: Readonly<{
+  settingsPage: boolean;
+  mobile: boolean;
+  drawerOpened: boolean;
+  close: () => void;
+  open: () => void;
+  toggleRail: () => void;
+  signedIn: boolean;
+  navigate: ReturnType<typeof useNavigate>;
+}>) {
+  useHotkeys([
+    ['mod+\\', (event) => {
+      if (settingsPage || composingKey(event)) return;
+      event.preventDefault();
+      if (mobile) { if (drawerOpened) close(); else open(); }
+      else toggleRail();
+    }, { preventDefault: false }],
+    ['mod+shift+O', (event) => {
+      if (!signedIn || composingKey(event)) return;
+      event.preventDefault();
+      void navigate('/');
+    }, { preventDefault: false }],
+  ], []);
+}
+
 export interface WorkspaceOutletContext {
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch?: () => void;
@@ -98,7 +257,7 @@ export default function Workspace() {
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
-  const keyboardAware = mobile && (homePage || activeThread);
+  const keyboardAware = Boolean(mobile && (homePage || activeThread));
   const pinnedTabs = usePreferences((state) => state.pinnedTabs);
   const pinnedNav = pinnedTabs
     .map((path) => phoneMore.find((item) => item.path === path))
@@ -106,65 +265,21 @@ export default function Workspace() {
   const moreTabItem = { path: '/more', title: { en: 'More', zh: '更多' } as const, Icon: MoreAppsIcon };
   const allPhoneTabs = [...phoneTabs, ...pinnedNav, moreTabItem];
   const moreTabIndex = allPhoneTabs.length - 1;
-  const exactTab = allPhoneTabs.findIndex(({ path }) => location.pathname === path
-    || (path !== '/' && location.pathname.startsWith(path + '/')));
-  const phoneTab = activeThread ? 0
-    : exactTab >= 0 ? exactTab
-    : phoneMore.some(({ path }) => location.pathname.startsWith(path)) ? moreTabIndex
-    : -1;
+  const phoneTab = phoneTabIndex(location.pathname, activeThread, allPhoneTabs, moreTabIndex);
   const tabbed = phoneTab >= 0 && Boolean(account.data);
-  const newChat = t({ en: 'New chat', zh: '新对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
   useEffect(() => { void useChatOptions.persist.rehydrate(); }, []);
-  useEffect(() => {
-    if (hasLocalColorScheme()) return;
-    if (accountTheme === 'light' || accountTheme === 'dark') setColorScheme(accountTheme);
-    if (accountTheme === 'system') setColorScheme('auto');
-  }, [accountTheme, setColorScheme]);
+  useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
-  useEffect(() => {
-    const shell = shellRef.current;
-    const visual = window.visualViewport;
-    if (!keyboardAware || !shell || !visual) return;
-    // Some mobile browsers resize only the visual viewport for the keyboard.
-    const sync = () => {
-      if (visual.scale === 1 && visual.height + 1 < document.documentElement.clientHeight) {
-        shell.style.setProperty('--sc-chat-screen', `${visual.height}px`);
-      } else shell.style.removeProperty('--sc-chat-screen');
-      /* The tab bar folds away only while the keyboard is genuinely open
-         (a large visual-viewport shrink — browser chrome hiding never gets
-         near 25%). Collapsing it on mere focus used to stretch the main
-         area downward and drag the composer with it; focus growth belongs
-         upward, so the bar stays put until the keyboard needs the room. */
-      if (visual.scale === 1 && visual.height < document.documentElement.clientHeight * 0.75) {
-        shell.setAttribute('data-keyboard', '');
-      } else shell.removeAttribute('data-keyboard');
-    };
-    sync();
-    visual.addEventListener('resize', sync);
-    return () => {
-      visual.removeEventListener('resize', sync);
-      shell.style.removeProperty('--sc-chat-screen');
-      shell.removeAttribute('data-keyboard');
-    };
-  }, [keyboardAware]);
+  useVisualViewportKeyboard(shellRef, keyboardAware);
 
   const toggleRail = () => setRailCollapsed((previous) => !previous);
-  useHotkeys([
-    ['mod+\\', (event) => {
-      if (settingsPage || event.isComposing || event.keyCode === 229) return;
-      event.preventDefault();
-      if (mobile) { if (drawerOpened) close(); else open(); }
-      else toggleRail();
-    }, { preventDefault: false }],
-    ['mod+shift+O', (event) => {
-      if (!account.data || event.isComposing || event.keyCode === 229) return;
-      event.preventDefault();
-      void navigate('/');
-    }, { preventDefault: false }],
-  ], []);
+  useWorkspaceHotkeys({
+    settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, toggleRail,
+    signedIn: Boolean(account.data), navigate,
+  });
 
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
@@ -186,54 +301,18 @@ export default function Workspace() {
           aria-haspopup="dialog">
           <MobileMenuIcon size={24} />
         </IconButton>
-        {activeThread || pluginsPage || (account.data && homePage) ? <>
-          <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
-        </> : <>
-          {account.data ? (
-            <ActionIcon component={Link} to="/" variant="subtle" color="gray"
-              className={styles.chromeButton} aria-label={newChat}>
-              <NewChatIcon size={20} />
-            </ActionIcon>
-          ) : !account.isPending && <Button component={Link} to={signIn} size="compact-sm" radius="xl">
-            {t({ en: 'Sign in', zh: '登录' })}
-          </Button>}
-        </>}
+        <MobileHeaderContent showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
+          account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />
       </AppShell.Header>}
 
-      {!settingsPage && (mobile ? (
-        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="100%"
-          closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
-          transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
-          <Drawer.Overlay className={styles.drawerOverlay} />
-          <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
-            <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
-          </Drawer.Content>
-        </Drawer.Root>
-      ) : (
-        <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>
-      ))}
+      {!settingsPage && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
+        searchOpened={searchOpened} escapeHandled={escapeHandled} reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        {account.isPending ? null : account.error ? (
-          <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
-            <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
-          </Alert></Center>
-        ) : <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />}
+        <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
       </AppShell.Main>
-      {mobile && tabbed && (
-        <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
-          style={{ '--tab-count': allPhoneTabs.length } as CSSProperties}
-          inert={drawerOpened || undefined} aria-hidden={drawerOpened || undefined}>
-          <span aria-hidden className={styles.tabIndicator}
-            style={{ transform: `translateX(${phoneTab * 100}%)` }} />
-          {allPhoneTabs.map(({ path, title, Icon }, i) => (
-            <Link key={path} to={i === phoneTab && !activeThread ? location.pathname + location.search : path}
-              aria-label={t(title)} aria-current={i === phoneTab ? 'page' : undefined}>
-              <Icon size={26} />
-            </Link>
-          ))}
-        </nav>
-      )}
+      {mobile && tabbed && <PhoneTabBar tabs={allPhoneTabs} phoneTab={phoneTab} activeThread={activeThread}
+        pathname={location.pathname} search={location.search} drawerOpened={drawerOpened} />}
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
         account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
       <BootOverlay pending={account.isPending}
@@ -250,7 +329,7 @@ export default function Workspace() {
  *  account resolves, one shared fade-out reveals whatever the shell already
  *  has — cached content or route-shaped skeletons — instead of a second round
  *  of independent spinners. */
-function BootOverlay({ pending, label }: { pending: boolean; label: string }) {
+function BootOverlay({ pending, label }: Readonly<{ pending: boolean; label: string }>) {
   const [state, setState] = useState<'waiting' | 'leaving' | 'gone'>(pending ? 'waiting' : 'gone');
   useEffect(() => {
     if (!pending && state === 'waiting') setState('leaving');
@@ -266,10 +345,10 @@ function BootOverlay({ pending, label }: { pending: boolean; label: string }) {
   </div>;
 }
 
-function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate, onOpenSearch }: {
+function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate, onOpenSearch }: Readonly<{
   account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean; loading: boolean;
   onToggle: () => void; onNavigate: () => void; onOpenSearch: () => void;
-}) {
+}>) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const location = useLocation();
@@ -331,6 +410,8 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
         className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
     </Tooltip>
   );
+  const toggleColorScheme = () => changeColorScheme(dark ? 'light' : 'dark');
+  const themeGlyph = dark ? <MoonIcon size={18} /> : <SunIcon size={18} />;
   return (
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
@@ -396,8 +477,8 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           {!collapsed && (
             <IconButton compact className={styles.footerAction}
               aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
-              onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
-              {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+              onClick={toggleColorScheme}>
+              {themeGlyph}
             </IconButton>
           )}
           {settingsAction}
@@ -418,17 +499,21 @@ interface SearchHit {
 
 /** The endpoint wraps matches in <mark>; rebuild it as plain React children
  * so the snippet can highlight without ever parsing HTML. */
-function Highlighted({ snippet }: { snippet: string }) {
+function Highlighted({ snippet }: Readonly<{ snippet: string }>) {
   const parts = snippet.split(/<\/?mark>/);
-  return <>{parts.map((part, index) => index % 2
-    ? <mark key={index}>{part}</mark>
-    : <span key={index}>{part}</span>)}</>;
+  const seen = new Map<string, number>();
+  return <>{parts.map((part, index) => {
+    const occurrence = seen.get(part) ?? 0;
+    seen.set(part, occurrence + 1);
+    const key = `${part}:${occurrence}`;
+    return index % 2 ? <mark key={key}>{part}</mark> : <span key={key}>{part}</span>;
+  })}</>;
 }
 
-function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escapeHandled }: {
+function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escapeHandled }: Readonly<{
   opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
   showTutor: boolean; escapeHandled: WeakSet<globalThis.KeyboardEvent>;
-}) {
+}>) {
   const t = useLanguage();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -471,12 +556,12 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
     void navigate(href);
   };
   const prefetch = (href: string) => {
-    const id = href.match(/^\/chat\/([^/?#]+)/)?.[1];
+    const id = /^\/chat\/([^/?#]+)/.exec(href)?.[1];
     if (!id || !account?.id) return;
     try {
-      void client.prefetchQuery(conversationQuery(account.id, decodeURIComponent(id)));
+      prefetchConversation(client, account.id, decodeURIComponent(id));
     } catch {
-      void client.prefetchQuery(conversationQuery(account.id, id));
+      prefetchConversation(client, account.id, id);
     }
   };
   const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
@@ -504,11 +589,12 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
     if (opened && activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
   }, [opened, activeId]);
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!options.length || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!options.length || event.defaultPrevented || composingKey(event.nativeEvent) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = activeIndex < 0 ? (event.key === 'ArrowDown' ? 0 : options.length - 1)
-        : (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      let next: number;
+      if (activeIndex < 0) next = event.key === 'ArrowDown' ? 0 : options.length - 1;
+      else next = (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
       setActiveKey(options[next]!.key);
     } else if (event.key === 'Enter' && (activeIndex >= 0 || needle)) {
       event.preventDefault();
@@ -537,7 +623,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
           {options.map((option, index) => (
             <Fragment key={option.key}>
               {option.remote && !options[index - 1]?.remote && (
-                <p className={styles.paletteSection} role="presentation" aria-hidden="true">
+                <p className={styles.paletteSection} aria-hidden="true">
                   {t({ en: 'In messages', zh: '消息内容' })}
                 </p>
               )}
@@ -553,13 +639,13 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
           ))}
         </Stack>
         {searching && !hits.length && (
-          <p className={styles.paletteEmpty} role="status">{t({ en: 'Searching…', zh: '正在搜索…' })}</p>
+          <output className={styles.paletteEmpty}>{t({ en: 'Searching…', zh: '正在搜索…' })}</output>
         )}
         {searchFailed && <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
           {t({ en: 'Retry message search', zh: '重新搜索消息' })}
         </SdkButton>}
         {!matchingSections.length && !conversations.length && !hits.length && !searching && !searchFailed && (
-          <p className={styles.paletteEmpty} role="status">{t({ en: 'No matches', zh: '没有匹配项' })}</p>
+          <output className={styles.paletteEmpty}>{t({ en: 'No matches', zh: '没有匹配项' })}</output>
         )}
       </div>
     </Modal>
@@ -568,9 +654,9 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
 
 type Organization = 'list' | 'projects';
 
-function ConversationListOptions({ user, organization, organize }: {
+function ConversationListOptions({ user, organization, organize }: Readonly<{
   user: string; organization: Organization; organize: (value: Organization) => void;
-}) {
+}>) {
   const t = useLanguage();
   const client = useQueryClient();
   const [opened, { open, close }] = useDisclosure(false);
@@ -691,12 +777,12 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
 
 function RecentLoading() {
   const t = useLanguage();
-  return <div className={styles.recentSkeleton} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
+  return <output className={styles.recentSkeleton} aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
     <span aria-hidden /><span aria-hidden /><span aria-hidden /><span aria-hidden />
-  </div>;
+  </output>;
 }
 
-function RecentConversations({ user, close, mobile }: { user: string; close: () => void; mobile: boolean }) {
+function RecentConversations({ user, close, mobile }: Readonly<{ user: string; close: () => void; mobile: boolean }>) {
   const t = useLanguage();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
@@ -730,7 +816,7 @@ function RecentConversations({ user, close, mobile }: { user: string; close: () 
     return key === 'unsorted' ? t({ en: 'No project', zh: '未归入项目' })
       : names.get(key) || t({ en: 'Project', zh: '项目' });
   };
-  const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort();
+  const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort((left, right) => left.localeCompare(right));
   const label = t({ en: 'Chats', zh: '聊天' });
   return (
     <nav className={styles.recents} aria-label={label}>
@@ -792,7 +878,7 @@ function sessionHref(row: SessionRow) {
   return `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
 }
 
-function RecentLink({ row, user, close }: { row: SessionRow; user: string; close: () => void }) {
+function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: string; close: () => void }>) {
   const t = useLanguage();
   const clipboard = useClipboard({ timeout: 1600 });
   const client = useQueryClient();
@@ -813,7 +899,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   const sessionsKey = ['sessions', user] as const;
   const invalidate = () => void client.invalidateQueries({ queryKey: ['sessions', user] });
   const prefetch = () => {
-    if (row.kind !== 'exam') void client.prefetchQuery(conversationQuery(user, row.id));
+    if (row.kind !== 'exam') prefetchConversation(client, user, row.id);
   };
   useEffect(() => {
     if (renaming) {
@@ -851,7 +937,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
     onSettled: invalidate,
   });
   const undoArchive = () => {
-    void (async () => {
+    (async () => {
       await client.cancelQueries({ queryKey: sessionsKey });
       client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, row));
       try {
@@ -1017,14 +1103,34 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
         </Button>
       </Group>
     </Modal>
-    <span className={styles.srOnly} role="status">{clipboard.copied ? copyLabel : null}</span>
+    <output className={styles.srOnly}>{clipboard.copied ? copyLabel : null}</output>
   </div>;
 }
 
-function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: {
+function AccountTriggerContent({ account, name, avatarOnly }: Readonly<{
+  account: Account | null | undefined;
+  name: string;
+  avatarOnly: boolean;
+}>) {
+  const avatarSize = avatarOnly ? 24 : 28;
+  const accountIconSize = avatarOnly ? 20 : undefined;
+  let avatar = <AccountIcon size={accountIconSize} />;
+  if (account) avatar = <ProfileAvatar name={name} size={avatarSize} />;
+  if (avatarOnly) return avatar;
+  return <>
+    {avatar}
+    <span className={styles.accountIdentity}>
+      <strong>{name}</strong>
+      {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
+    </span>
+    <ChevronDownIcon className={styles.accountChevron} size={12} />
+  </>;
+}
+
+function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: Readonly<{
   account: Account | null | undefined; close: () => void; settingsLinkState: { settingsFrom: string };
   avatarOnly?: boolean;
-}) {
+}>) {
   const t = useLanguage();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -1053,16 +1159,7 @@ function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: 
       width={232} offset={5} shadow="md" withinPortal={false}>
       <Menu.Target>
         <UnstyledButton className={avatarOnly ? styles.avatarTrigger : styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
-          {avatarOnly ? (
-            account ? <ProfileAvatar name={name} size={24} /> : <AccountIcon size={20} />
-          ) : <>
-            {account ? <ProfileAvatar name={name} size={28} /> : <AccountIcon />}
-            <span className={styles.accountIdentity}>
-              <strong>{name}</strong>
-              {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
-            </span>
-            <ChevronDownIcon className={styles.accountChevron} size={12} />
-          </>}
+          <AccountTriggerContent account={account} name={name} avatarOnly={avatarOnly} />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown>

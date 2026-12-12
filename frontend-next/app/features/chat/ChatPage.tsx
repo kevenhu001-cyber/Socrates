@@ -91,29 +91,32 @@ export default function ChatPage() {
     initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
 }
 
-function HomeTitle({ name }: { name?: string }) {
+function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const greeting = mobile
-    ? name
+  let greeting: string;
+  if (mobile) {
+    greeting = name
       ? t({ en: `Welcome, ${name}`, zh: `${name}，欢迎！` })
-      : t({ en: 'Welcome!', zh: '欢迎！' })
-    : name
+      : t({ en: 'Welcome!', zh: '欢迎！' });
+  } else {
+    greeting = name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
+  }
   return <div className={styles.homeGreeting}>
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
     {mobile && <p>{t({ en: 'What’s on your mind?', zh: '有什么想聊的吗？' })}</p>}
   </div>;
 }
 
-function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: {
+function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: Readonly<{
   session?: SessionDetail;
   modeLocked: boolean;
   findOpen: boolean;
   onFind: () => void;
   setFindButton: (node: HTMLButtonElement | null) => void;
-}) {
+}>) {
   const t = useLanguage();
   const incognito = useIncognito((state) => state.on);
   const showShare = useContext(ShareConversationContext);
@@ -183,7 +186,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   </header>;
 }
 
-function Conversation({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversationKey }: {
+function Conversation({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversationKey }: Readonly<{
   session?: SessionDetail;
   userId: string;
   userName?: string;
@@ -191,7 +194,7 @@ function Conversation({ session, userId, userName, projectId, initialPrompt, ini
   initialPrompt?: string;
   initialAutoSend?: boolean;
   conversationKey: string;
-}) {
+}>) {
   const { model, pending } = useModels();
   const conversation = useConversation({ session, userId, model, projectId, conversationKey });
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
@@ -201,7 +204,7 @@ function Conversation({ session, userId, userName, projectId, initialPrompt, ini
   </AssistantRuntimeProvider>;
 }
 
-function ConversationBody({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversation, noModel }: {
+function ConversationBody({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversation, noModel }: Readonly<{
   session?: SessionDetail;
   userId: string;
   userName?: string;
@@ -210,7 +213,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   initialAutoSend?: boolean;
   conversation: ReturnType<typeof useConversation>;
   noModel: boolean;
-}) {
+}>) {
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -274,7 +277,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     });
   };
   useHotkeys([['mod+F', (event) => {
-    if (isEmpty || !session || event.isComposing || event.keyCode === 229 || document.querySelector('[aria-modal="true"]')) return;
+    if (isEmpty || !session || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
     event.preventDefault();
     if (findOpen) viewport.current?.querySelector<HTMLInputElement>('[data-find-control] input')?.focus();
     else openFind();
@@ -312,7 +315,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   </>;
 }
 
-function ConversationDraft({ storageKey, persistent = true }: { storageKey: string; persistent?: boolean }) {
+function ConversationDraft({ storageKey, persistent = true }: Readonly<{ storageKey: string; persistent?: boolean }>) {
   const aui = useAui();
   const activeKey = useRef(storageKey);
   const pending = useRef<{ key: string; text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -336,7 +339,7 @@ function ConversationDraft({ storageKey, persistent = true }: { storageKey: stri
   useEffect(() => {
     if (persistent) {
       try {
-        const composer = aui.composer();
+        const composer = aui.composer;
         const current = composer.getState().text;
         if (current) {
           /* A first send turns the home/project draft into that conversation's
@@ -360,13 +363,13 @@ function ConversationDraft({ storageKey, persistent = true }: { storageKey: stri
   return null;
 }
 
-function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConversation> }) {
+function TurnNotices({ conversation }: Readonly<{ conversation: ReturnType<typeof useConversation> }>) {
   const t = useLanguage();
   return <>
     {conversation.offline && <Alert color="yellow" variant="light" role="alert" mb="sm">
       {t({ en: 'You are offline. Sending is paused; your draft is kept on this device.', zh: '当前离线，发送已暂停；草稿会保存在本机。' })}
     </Alert>}
-    {conversation.retryNotice && <Alert color="gray" variant="light" role="status" mb="sm">
+    {conversation.retryNotice && <Alert component="output" color="gray" variant="light" mb="sm">
       {t({
         en: `Connection hiccup — retrying (${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts})…`,
         zh: `连接波动，正在重试（${conversation.retryNotice.attempt}/${conversation.retryNotice.maxAttempts}）…`,
@@ -378,7 +381,7 @@ function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConv
         zh: '有一个工具正在等待批准后才能运行。',
       })}
     </Alert>}
-    {conversation.speedFallback && <Alert color="gray" variant="light" role="status" mb="sm">
+    {conversation.speedFallback && <Alert component="output" color="gray" variant="light" mb="sm">
       {t({
         en: 'This model does not support Fast mode, so this reply is using Standard speed.',
         zh: '当前模型不支持快速模式，本次回复已按标准速度生成。',
@@ -387,14 +390,14 @@ function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConv
   </>;
 }
 
-function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; onCancel: () => void }) {
+function QueueBanner({ queued, onCancel }: Readonly<{ queued: { text: string } | null; onCancel: () => void }>) {
   const t = useLanguage();
   if (!queued) return null;
   return <div className={styles.queueBanner}>
-    <span className={styles.queueLabel} role="status">
+    <output className={styles.queueLabel}>
       {t({ en: 'Queued', zh: '已排队' })}
       <strong>{queued.text}</strong>
-    </span>
+    </output>
     <IconButton compact onClick={onCancel}
       aria-label={t({ en: 'Cancel queued message', zh: '取消排队消息' })}>
       <XmarkIcon size={14} />
@@ -402,7 +405,7 @@ function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; on
   </div>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -413,7 +416,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   userId?: string;
   sessionId?: string;
   projectId?: string;
-}) {
+}>) {
   const t = useLanguage();
   const aui = useAui();
   const { mode, learningMode, setLearningMode, addLibraryFile, selectedConnectors, toggleConnector } = conversation;
@@ -438,7 +441,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       handoffPreviousDraft.current = null;
       return;
     }
-    const composer = aui.composer();
+    const composer = aui.composer;
     /* Capture the existing draft once before the handoff overwrites it. The
        draft sibling may not have rehydrated the composer yet on the first pass,
        so fall back to the same storage key it owns. */
@@ -579,6 +582,11 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续提问' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
+  let composerPlaceholder = placeholder;
+  if (!incognito) {
+    if (mobile && conversation.running) composerPlaceholder = t({ en: 'Follow up', zh: '继续跟进' });
+    else if (!mobile && followUp) composerPlaceholder = inputLabel;
+  }
   return <div className={styles.composeArea}>
     {slash.menu}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
@@ -603,14 +611,13 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={incognito ? placeholder : mobile && conversation.running
-            ? t({ en: 'Follow up', zh: '继续跟进' }) : mobile || !followUp ? placeholder : inputLabel} aria-label={inputLabel}
-          submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu} unstable_focusOnScrollToBottom={false}
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
+          submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
           onKeyDown={(event) => {
             slash.inputProps.onKeyDown(event);
-            if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229 || event.key !== 'ArrowUp'
+            if (event.defaultPrevented || event.nativeEvent.isComposing || event.key !== 'ArrowUp'
               || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || draft || !followUp) return;
             const last = conversation.messages.slice().reverse().find((message) => message.role === 'user');
             if (!last) return;
@@ -680,7 +687,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onChange={(e) => changeCanvas(e.currentTarget.value)} />
         {saveCanvasToLibrary.error && <Alert color="red">{saveCanvasToLibrary.error.message}</Alert>}
         {canvasSaved && (
-          <Text size="sm" c="teal" role="status">{t({ en: 'Saved to your library.', zh: '已存入资料库。' })}</Text>
+          <Text component="output" size="sm" c="teal">{t({ en: 'Saved to your library.', zh: '已存入资料库。' })}</Text>
         )}
         <Group grow>
           <Button variant="light" disabled={!canvasText.trim()} onClick={askAboutCanvas}>
@@ -699,10 +706,10 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   </div>;
 }
 
-function LearningModeChip({ value, onChange }: {
+function LearningModeChip({ value, onChange }: Readonly<{
   value: string | null;
   onChange: (value: string | null) => void;
-}) {
+}>) {
   const t = useLanguage();
   const items = [
     { id: null, label: { en: 'Learning mode', zh: '学习模式' } },
@@ -770,7 +777,7 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
+function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   incognito: boolean;
   showIncognito: boolean;
@@ -778,7 +785,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onOpenCanvas: () => void;
-}) {
+}>) {
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const setIncognito = useIncognito((state) => state.setIncognito);
@@ -806,7 +813,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     const selected = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
     setAttachmentError(false);
-    const results = await Promise.allSettled(selected.map((file) => aui.composer().addAttachment(file)));
+    const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
     setAttachmentError(results.some(({ status }) => status === 'rejected'));
   };
   return <>
@@ -830,7 +837,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
         }
       }}
       middlewares={{
-        flip: mobile ? false : true,
+        flip: !mobile,
         shift: { padding: 16 },
         size: {
           padding: mobile ? { top: 52, bottom: 12 } : 12,
@@ -934,7 +941,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
 
 type ShareVisibility = 'unlisted' | 'private';
 
-function ShareConversation({ id, open, close }: { id: string; open: boolean; close: () => void }) {
+function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boolean; close: () => void }>) {
   const t = useLanguage();
   const [visibility, setVisibility] = useState<ShareVisibility>('unlisted');
   const { copy, status } = useCopyFeedback();
@@ -959,15 +966,20 @@ function ShareConversation({ id, open, close }: { id: string; open: boolean; clo
   const title = t({ en: 'Share conversation', zh: '分享对话' });
   const token = share.data?.token;
   const href = token ? `/a/${encodeURIComponent(token)}` : null;
+  const accessDescription = share.data?.visibility === 'private'
+    ? t({ en: 'Only you can use this link.', zh: '只有你可以使用这个链接。' })
+    : t({ en: 'Anyone with the link can view this conversation.', zh: '任何拥有链接的人都可以查看此对话。' });
+  let copyLabel = t({ en: 'Copy link', zh: '复制链接' });
+  if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
+  else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
+  const chooseVisibility = (value: string) => setVisibility(value === 'private' ? 'private' : 'unlisted');
   return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
         {share.isPending && <Loader size="sm" />}
         {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
         {href ? <>
-          <Text size="sm">{share.data?.visibility === 'private'
-            ? t({ en: 'Only you can use this link.', zh: '只有你可以使用这个链接。' })
-            : t({ en: 'Anyone with the link can view this conversation.', zh: '任何拥有链接的人都可以查看此对话。' })}</Text>
+          <Text size="sm">{accessDescription}</Text>
           <Anchor href={href} target="_blank" rel="noopener noreferrer">
             {t({ en: 'Open share link', zh: '打开分享链接' })}
           </Anchor>
@@ -975,14 +987,12 @@ function ShareConversation({ id, open, close }: { id: string; open: boolean; clo
             <Button color="red" variant="subtle" size="compact-sm" loading={change.isPending}
               onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Button>
             <Button size="compact-sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
-              {status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
-                : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
-                  : t({ en: 'Copy link', zh: '复制链接' })}
+              {copyLabel}
             </Button>
           </Group>
         </> : share.data && <>
           <Radio.Group className={styles.shareVisibility} label={t({ en: 'Link access', zh: '链接访问权限' })} value={visibility}
-            onChange={(value) => setVisibility(value === 'private' ? 'private' : 'unlisted')}>
+            onChange={(value) => chooseVisibility(value)}>
             <Stack gap="lg" mt="sm">
               <Radio size="xs" value="unlisted" label={t({ en: 'Anyone with the link', zh: '任何拥有链接的人' })}
                 description={t({ en: 'No sign-in required. Anyone who has the link can view this conversation.',

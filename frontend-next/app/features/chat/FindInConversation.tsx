@@ -25,7 +25,7 @@ function clearHighlights() {
 }
 
 function matchesFor(root: HTMLElement, query: string): FindMatch[] {
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   const matcher = new RegExp(escaped, 'giu');
   const matches: FindMatch[] = [];
   const ordinals = new Map<string, number>();
@@ -110,7 +110,7 @@ export function FindInConversation({
   messages,
   hasEarlier,
   loadAllEarlier,
-}: {
+}: Readonly<{
   open: boolean;
   query: string;
   onQueryChange: (query: string) => void;
@@ -119,7 +119,7 @@ export function FindInConversation({
   messages: StoredMessage[];
   hasEarlier: boolean;
   loadAllEarlier: () => Promise<void>;
-}) {
+}>) {
   const t = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
@@ -205,9 +205,9 @@ export function FindInConversation({
       clearHighlights();
       const found = root ? matchesFor(root, needle) : [];
       const existing = previous ? found.findIndex(({ key }) => key === previous) : -1;
-      const index = firstScan ? 0 : existing < 0
-        ? Math.max(0, Math.min(selected.current, found.length - 1))
-        : existing;
+      let index = existing;
+      if (firstScan) index = 0;
+      else if (existing < 0) index = Math.max(0, Math.min(selected.current, found.length - 1));
       scannedQuery.current = needle;
       matches.current = found;
       selected.current = index;
@@ -248,7 +248,7 @@ export function FindInConversation({
     commitQuery(value);
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing || composing.current) return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -271,17 +271,14 @@ export function FindInConversation({
 
   if (!open) return null;
 
-  const status = !query.trim()
-    ? ''
-    : historyStatus === 'loading'
-    ? t({ en: 'Searching earlier messages…', zh: '正在搜索较早的消息…' })
-    : historyStatus === 'partial'
-      ? t({ en: 'Some earlier messages could not be searched.', zh: '部分较早消息无法搜索。' })
-      : query.trim() && !matchCount
-        ? t({ en: 'No matches', zh: '没有匹配项' })
-        : '';
+  let status = '';
+  if (query.trim()) {
+    if (historyStatus === 'loading') status = t({ en: 'Searching earlier messages…', zh: '正在搜索较早的消息…' });
+    else if (historyStatus === 'partial') status = t({ en: 'Some earlier messages could not be searched.', zh: '部分较早消息无法搜索。' });
+    else if (!matchCount) status = t({ en: 'No matches', zh: '没有匹配项' });
+  }
 
-  return <div className={styles.findBar} data-find-control onKeyDown={handleKeyDown}>
+  return <div className={styles.findBar} data-find-control>
     <SearchIcon size={16} aria-hidden className={styles.findIcon} />
     <input
       ref={inputRef}
@@ -295,24 +292,25 @@ export function FindInConversation({
       onChange={handleChange}
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={handleCompositionEnd}
+      onKeyDown={handleKeyDown}
     />
-    <span className={styles.findCount} aria-live="polite" role="status" title={status || undefined}>
+    <output className={styles.findCount} title={status || undefined}>
       {matchCount ? `${activeIndex + 1}/${matchCount}` : status}
-    </span>
+    </output>
     <div className={styles.findActions}>
       <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Previous match', zh: '上一处' })} title={t({ en: 'Previous match', zh: '上一处' })}
-        onClick={() => moveMatch(-1)}>
+        onKeyDown={handleKeyDown} onClick={() => moveMatch(-1)}>
         <ChevronDownIcon size={16} className={styles.findPrevious} />
       </IconButton>
       <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
         aria-label={t({ en: 'Next match', zh: '下一处' })} title={t({ en: 'Next match', zh: '下一处' })}
-        onClick={() => moveMatch(1)}>
+        onKeyDown={handleKeyDown} onClick={() => moveMatch(1)}>
         <ChevronDownIcon size={16} />
       </IconButton>
       <IconButton compact
         aria-label={t({ en: 'Close find', zh: '关闭查找' })} title={t({ en: 'Close find', zh: '关闭查找' })}
-        onClick={onClose}>
+        onKeyDown={handleKeyDown} onClick={onClose}>
         <XmarkIcon size={15} />
       </IconButton>
     </div>

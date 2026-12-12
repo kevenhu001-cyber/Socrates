@@ -124,6 +124,34 @@
   --sc-phone-control: var(--sc-group);
   --sc-phone-card: var(--sc-float);
   --sc-phone-drawer: var(--sc-panel);
+
+  --sc-rail: var(--sc-sidebar);
+  /* The rail separates by tone; its edge is a whisper of the hairline. */
+  --sc-sidebar-line: color-mix(in srgb, var(--sc-line) 30%, transparent);
+  --sc-sidebar-fill: var(--sc-active);
+  --sc-sidebar-hover: var(--sc-hover);
+  --sc-sidebar-muted: var(--sc-dimmed);
+  --sc-nav-text: var(--sc-text);
+  --sc-nav-hover: var(--sc-hover);
+  --sc-nav-active: var(--sc-active);
+  --sc-nav-active-text: var(--sc-text);
+  --sc-composer-icon: var(--sc-text);
+  --sc-bubble-text: var(--sc-text);
+  --sc-brand: var(--sc-text);
+  --sc-brand-hover: var(--color-background-primary-solid-hover);
+  --sc-pill: var(--sc-panel);
+  --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
+  --sc-pill-shadow-hover: var(--sc-shadow-float);
+
+  --mantine-color-body: var(--sc-canvas);
+  --mantine-color-text: var(--sc-text);
+  --mantine-color-dimmed: var(--sc-dimmed);
+  --mantine-color-placeholder: var(--sc-placeholder);
+  --mantine-color-default: var(--sc-panel);
+  --mantine-color-default-color: var(--sc-text);
+  --mantine-color-default-border: var(--sc-line);
+  --mantine-color-default-hover: var(--sc-hover);
+  --mantine-color-anchor: var(--sc-link);
 }
 
 :root[data-mantine-color-scheme='light'] {
@@ -230,36 +258,6 @@
   --sc-phone-backdrop: var(--sc-canvas);
   --sc-phone-control: var(--sc-soft);
   --sc-phone-drawer: var(--sc-sidebar);
-}
-
-:root[data-mantine-color-scheme] {
-  --sc-rail: var(--sc-sidebar);
-  /* The rail separates by tone; its edge is a whisper of the hairline. */
-  --sc-sidebar-line: color-mix(in srgb, var(--sc-line) 30%, transparent);
-  --sc-sidebar-fill: var(--sc-active);
-  --sc-sidebar-hover: var(--sc-hover);
-  --sc-sidebar-muted: var(--sc-dimmed);
-  --sc-nav-text: var(--sc-text);
-  --sc-nav-hover: var(--sc-hover);
-  --sc-nav-active: var(--sc-active);
-  --sc-nav-active-text: var(--sc-text);
-  --sc-composer-icon: var(--sc-text);
-  --sc-bubble-text: var(--sc-text);
-  --sc-brand: var(--sc-text);
-  --sc-brand-hover: var(--color-background-primary-solid-hover);
-  --sc-pill: var(--sc-panel);
-  --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
-  --sc-pill-shadow-hover: var(--sc-shadow-float);
-
-  --mantine-color-body: var(--sc-canvas);
-  --mantine-color-text: var(--sc-text);
-  --mantine-color-dimmed: var(--sc-dimmed);
-  --mantine-color-placeholder: var(--sc-placeholder);
-  --mantine-color-default: var(--sc-panel);
-  --mantine-color-default-color: var(--sc-text);
-  --mantine-color-default-border: var(--sc-line);
-  --mantine-color-default-hover: var(--sc-hover);
-  --mantine-color-anchor: var(--sc-link);
 }
 
 @media (max-width: 47.999em) {

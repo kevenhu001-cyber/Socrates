@@ -1,4 +1,24 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
+  return locator.evaluate((element, options) => new Promise<string | null>((resolve, reject) => {
+    let value = element.getAttribute(options.name);
+    let unchangedSince = performance.now();
+    const deadline = performance.now() + 2500;
+    const sample = () => {
+      const current = element.getAttribute(options.name);
+      const now = performance.now();
+      if (current !== value) {
+        value = current;
+        unchangedSince = now;
+      }
+      if (now - unchangedSince >= options.settleMs) resolve(value);
+      else if (now >= deadline) reject(new Error(`${options.name} did not settle`));
+      else window.setTimeout(sample, 25);
+    };
+    sample();
+  }), { name, settleMs });
+}
 
 const chatId = 'dafff464-9e4e-4dd8-b9fd-7f5f17ce764d';
 const newId = '0a1bfc9d-6511-452d-abee-b7327f45ed7a';
@@ -465,6 +485,70 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   expect(errors).toEqual([]);
 });
 
+test('chat motion follows control visibility and keeps the mobile editor stable', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Motion review', messages: history(0, 30),
+  } }));
+  await page.goto(`/chat/${richId}`);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(page.getByText('History entry 29', { exact: true })).toBeInViewport();
+  const latest = page.getByLabel('Jump to latest message');
+  await expect(latest).toHaveCSS('animation-name', 'none');
+  const viewport = page.locator('[data-chat-viewport]');
+  await viewport.evaluate((element) => { element.scrollTop = 0; });
+  await expect(latest).toBeEnabled();
+  await expect(latest).toHaveCSS('animation-name', /scroll-button-in/);
+  await latest.click();
+  await expect(latest).toBeHidden();
+
+  const find = page.getByRole('searchbox', { name: 'Find in conversation' });
+  await page.getByRole('button', { name: 'Find in conversation' }).click();
+  await expect(find).toBeFocused();
+  await expect(page.locator('[data-find-control]')).toHaveCSS('animation-name', /find-in/);
+  await find.fill('History entry 12');
+  await expect(page.getByText('1/1', { exact: true })).toBeVisible();
+  await expect(page.getByText('History entry 12', { exact: true })).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('desktop-light-chat-find.png'), animations: 'disabled' });
+  await find.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  const editor = page.getByRole('textbox', { name: 'Follow up' });
+  await editor.focus();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveCSS('transition-duration', '0s');
+  const tabs = page.getByRole('navigation', { name: 'Main sections' });
+  await expect(tabs).toBeVisible();
+  const heightWithKeyboard = await tabs.evaluate((element) => {
+    const visual = window.visualViewport!;
+    Object.defineProperty(visual, 'height', { configurable: true, value: 520 });
+    visual.dispatchEvent(new Event('resize'));
+    const height = element.getBoundingClientRect().height;
+    Reflect.deleteProperty(visual, 'height');
+    visual.dispatchEvent(new Event('resize'));
+    return height;
+  });
+  expect(heightWithKeyboard).toBe(0);
+  await expect(editor).toBeFocused();
+  await expect(tabs).toBeVisible();
+
+  const openNav = page.getByRole('button', { name: 'Open navigation' });
+  await openNav.click();
+  const drawer = page.getByRole('dialog', { name: 'Navigation' });
+  const scrim = page.locator('.mantine-Drawer-overlay');
+  await expect(drawer).toHaveCSS('backdrop-filter', 'none');
+  await expect(scrim).toHaveCSS('backdrop-filter', 'blur(32px) saturate(1.4)');
+  await page.screenshot({ path: testInfo.outputPath('mobile-dark-navigation.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(openNav).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('find keeps its match and scroll position during streamed updates in forced colors', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
@@ -514,6 +598,7 @@ test('find keeps its match and scroll position during streamed updates in forced
   const findTrigger = page.getByRole('button', { name: 'Find in conversation' });
   await findTrigger.click();
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
+  await expect(page.locator('[data-find-control]')).toHaveCSS('animation-name', 'none');
   await find.fill('needle');
   await expect(page.getByText('1/2', { exact: true })).toBeVisible();
   const scrolls = () => page.evaluate(
@@ -543,6 +628,7 @@ test('find keeps its match and scroll position during streamed updates in forced
   const drawerContent = page.locator('.mantine-Drawer-content');
   await expect(drawerContent).toBeVisible();
   await expect(drawerContent).toHaveCSS('transition-duration', '0s');
+  await expect(page.locator('.mantine-Drawer-overlay')).toHaveCSS('backdrop-filter', 'none');
   await page.keyboard.press('Escape');
   await expect(openNav).toBeFocused();
   expect(errors).toEqual([]);
@@ -1911,10 +1997,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(demoTime).not.toHaveAttribute('aria-valuenow', '0');
   await demoCard.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.waitForTimeout(150);
-  const paused = await demoTime.getAttribute('aria-valuenow');
-  await page.waitForTimeout(350);
-  expect(await demoTime.getAttribute('aria-valuenow')).toBe(paused);
+  const paused = await stableAttribute(demoTime, 'aria-valuenow');
   expect(Number(paused)).toBeGreaterThan(0);
   await demoCard.screenshot({ path: testInfo.outputPath('simulation-desktop-light.png'), animations: 'disabled' });
 
