@@ -41,11 +41,11 @@ test('production chat and tutor instructions agree on native learning output and
     );
     assert.match(prompt, /complete requested derivations/);
     assert.match(prompt, /important equations on their own display lines/i);
-    assert.match(prompt, /sharp, witty, plainspoken colleague rather than a textbook outline/);
+    assert.match(prompt, /Lead with the answer or requested result in a plainspoken voice/);
     assert.match(prompt, /never wrap ordinary words, metaphors, or abstract nouns in scare quotes/);
     assert.match(
       prompt,
-      /Do not add a visual, card, or artifact merely because a tool is available/,
+      /choose it proactively when a figure makes the key relationship easier to see/,
     );
     assert.doesNotMatch(prompt, /detailed, rich, self-contained explanation/);
     // Actual composed instructions must never teach the retired output format.

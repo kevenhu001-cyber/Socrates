@@ -1,6 +1,6 @@
 import { Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
@@ -95,21 +95,22 @@ a{color:${dark ? '#7cb7ff' : '#2563eb'}}
 /** Reports readiness and content height so the parent can size the frame. */
 const FRAME_RUNTIME = `<script>(function(){
   function send(type,height){try{parent.postMessage({type:type,height:height},'*')}catch(e){}}
-  function report(){
+  function report(type){
     var body=document.body;
     var height=Math.max(
       document.documentElement?document.documentElement.scrollHeight:0,
       body?body.scrollHeight:0
     );
-    send('viz-size',height);
+    send(type,height);
   }
-  function ready(){send('viz-ready');report();}
+  function resized(){report('viz-size');}
+  function ready(){report('viz-ready');}
   if(document.readyState==='complete'){setTimeout(ready,0)}
   else{window.addEventListener('load',function(){ready()})}
   if(window.ResizeObserver){
-    try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}
+    try{new ResizeObserver(resized).observe(document.documentElement)}catch(e){}
   }
-  window.addEventListener('resize',report);
+  window.addEventListener('resize',resized);
 })();</script>`;
 
 const PLOT_RUNTIME = `<script>(function(){
@@ -265,45 +266,43 @@ function VizPending({ inline = false }: { inline?: boolean }) {
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
 
-function SandboxedPreview({ doc, language, title, onShowSource, onRepair }: {
-  doc: string; language: string; title: string; onShowSource: () => void; onRepair: () => void;
+function SandboxedPreview({ doc, language, title, expanded = false, onShowSource, onRepair }: {
+  doc: string; language: string; title: string; expanded?: boolean; onShowSource: () => void; onRepair: () => void;
 }) {
   const t = useLanguage();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [height, setHeight] = useState(language === 'plot' ? 380 : MIN_HEIGHT);
-  const { frame, parked } = useFrameParking(state === 'ready');
-  /* While parked the frame is blank; show the pending state again until the
-     restored document reports readiness. */
-  useEffect(() => {
-    if (parked) setState('loading');
-  }, [parked]);
-
-  // Preserve the readiness fallback for frames that do not send a message.
-  useEffect(() => {
+  const { frame, parked } = useFrameParking(!expanded && state === 'ready');
+  useLayoutEffect(() => {
+    setState('loading');
+    if (parked) return;
     const onMessage = (event: MessageEvent) => {
       if (!frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
       const data = event.data as { type?: string; height?: number } | null;
-      if (data?.type === 'viz-ready') setState('ready');
-      else if (data?.type === 'viz-size' && typeof data.height === 'number' && Number.isFinite(data.height) && language !== 'plot') {
+      if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
+      if (!expanded && language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
         setHeight((current) => Math.abs(current - next) > 2 ? next : current);
       }
+      if (data.type === 'viz-ready') setState('ready');
     };
     window.addEventListener('message', onMessage);
-    const timer = setTimeout(() => setState((current) => current === 'loading' ? 'ready' : current), 2500);
+    const timer = setTimeout(() => setState((current) => current === 'loading' ? 'error' : current), 10_000);
     return () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
     };
-  }, [frame, language]);
+  }, [expanded, frame, language, parked]);
 
-  return <div className={styles.vizBody} data-state={state} style={{ height }}>
-    <iframe ref={frame} className={styles.vizFrame} title={title} sandbox="allow-scripts"
+  const frameState = parked ? 'loading' : state;
+  return <div className={styles.vizBody} data-state={frameState} aria-busy={frameState === 'loading' || undefined}>
+    <iframe ref={frame} className={expanded ? `${styles.vizFrame} ${styles.vizExpandedFrame}` : styles.vizFrame}
+      title={title} sandbox="allow-scripts"
       srcDoc={parked ? undefined : doc}
-      tabIndex={state !== 'ready' ? -1 : undefined} aria-hidden={state !== 'ready' || undefined}
-      onError={() => setState('error')} style={{ height }} />
-    {state === 'loading' && <VizPending />}
-    {state === 'error' && <div className={styles.vizFail}>
+      tabIndex={frameState !== 'ready' ? -1 : undefined} aria-hidden={frameState !== 'ready' || undefined}
+      onError={() => setState('error')} style={expanded ? undefined : { height }} />
+    {frameState === 'loading' && <VizPending />}
+    {frameState === 'error' && <div className={styles.vizFail}>
       <span role="alert">{t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}</span>
       <button type="button" className={styles.vizTab} onClick={onShowSource}>
         {t({ en: 'View source', zh: '查看源码' })}
@@ -339,11 +338,12 @@ export default function VizCard({ language, source }: { language: string; source
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
       : t({ en: 'Copy source', zh: '复制源码' });
   const CopyGlyph = status === 'copied' ? CheckIcon : status === 'failed' ? AlertIcon : CopyIcon;
-  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} /></Suspense>;
+  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} fill /></Suspense>;
   const repair = () => dispatchPrompt(t({
     en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
     zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
   }));
+  const showPreviewSource = () => { setExpanded(false); setShowSource(true); };
 
   return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
     <SegmentedControl pill size="sm" className={styles.vizTabs}
@@ -368,8 +368,9 @@ export default function VizCard({ language, source }: { language: string; source
   </div>}>
     <VisuallyHidden role="status">{status !== 'idle' ? copyLabel : ''}</VisuallyHidden>
     <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0} title={title}>
-      {diagram ? renderDiagram() : <iframe className={styles.vizExpandedFrame} title={title}
-        sandbox="allow-scripts" srcDoc={doc} />}
+      {diagram ? <div className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
+        : <SandboxedPreview key={doc} expanded doc={doc} language={language} title={title}
+          onShowSource={showPreviewSource} onRepair={repair} />}
     </Modal>
     {showSource ? <pre className={styles.vizSource} tabIndex={0}><code>{source}</code></pre>
       : diagram ? <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>

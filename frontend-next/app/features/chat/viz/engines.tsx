@@ -1,7 +1,9 @@
 import { useComputedColorScheme } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import { VIZ_FONT_FAMILY } from './options';
+import { FigureStatus } from './FigureCard';
 import styles from '../chat.module.css';
 
 /* Minimal Plotly surface: only the calls the paper_chart renderer makes.
@@ -40,11 +42,14 @@ function textOf(value: unknown): string {
  *  a native Plotly {data, layout} payload. */
 export function PlotlyChart({ spec }: { spec: VizSpec }) {
   const host = useRef<HTMLDivElement>(null);
+  const t = useLanguage();
+  const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const dark = useComputedColorScheme('light') === 'dark';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
+    setPhase('loading');
     let cancelled = false;
     let Plotly: PlotlyLike | null = null;
 
@@ -110,9 +115,9 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         scrollZoom: true,
         modeBarButtonsToRemove: ['sendDataToCloud', 'lasso2d', 'select2d'],
       });
+      if (!cancelled) setPhase('ready');
     })().catch(() => {
-      // The card keeps its title/caption; a failed engine load degrades to
-      // the figure frame instead of an unhandled rejection in the turn.
+      if (!cancelled) setPhase('error');
     });
 
     return () => {
@@ -121,8 +126,15 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
     };
   }, [dark, spec]);
 
-  return <div ref={host} className={styles.surfaceVizPlotly} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined} />;
+  return <div className={styles.chartViewport}>
+    <div ref={host} className={styles.surfaceVizPlotly} role="img"
+      data-render-pending={phase !== 'ready' || undefined}
+      aria-label={spec.accessibilitySummary || spec.title || undefined} />
+    {phase !== 'ready' && <FigureStatus pending={phase === 'loading'} className={styles.chartStageStatus}>
+      {phase === 'loading' ? t({ en: 'Drawing chart…', zh: '正在绘制图表…' })
+        : t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+    </FigureStatus>}
+  </div>;
 }
 
 /** `geometry_3d`: orbitable Three.js scene built from payload objects
@@ -153,7 +165,6 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       renderer.setSize(width, height, false);
       renderer.setClearColor(0x000000, 0);
       renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
-      element.appendChild(renderer.domElement);
 
       scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x273149 : 0xdbe2ea, dark ? 2.1 : 1.7));
       const key = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -211,7 +222,8 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         invalidate();
       });
       resize.observe(element);
-      invalidate();
+      draw();
+      element.appendChild(renderer.domElement);
 
       cleanup = () => {
         resize.disconnect();
@@ -231,7 +243,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         renderer.domElement.remove();
       };
     })().catch(() => {
-      // Same degradation contract as PlotlyChart above.
+      // Keep the figure frame when WebGL is unavailable.
     });
 
     return () => {
@@ -243,4 +255,3 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
   return <div ref={host} className={styles.surfaceVizThree} role="img"
     aria-label={spec.accessibilitySummary || spec.title || undefined} />;
 }
-

@@ -1,10 +1,11 @@
 import { Button, Group, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { useAppearance, type ThemeStyle } from '../../../lib/display';
+import { IconButton } from '../../../ui/IconButton';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
@@ -139,11 +140,12 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
   useEffect(() => {
     if (!chart || chart.isDisposed()) return;
     try {
-      /* Live simulation frames re-derive their series on every tick; like the
+      /* Paint the first frame in full before revealing the stage.
+         Live simulation frames re-derive their series on every tick; like the
          function figure they merge series+legend and skip animation so the
          svg root, camera and zoom survive each update. */
       const isSimulation = spec.template === 'demonstrationPlot';
-      const option = optionForChart(spec, chartPalette(dark, themeStyle), !staticMotion && !isSimulation);
+      const option = optionForChart(spec, chartPalette(dark, themeStyle), painted.current && !staticMotion && !isSimulation);
       series.current = Array.isArray(option.series) ? option.series : [];
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
       chart.setOption(option, updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
@@ -197,6 +199,7 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
 
   return <div className={styles.chartViewport}>
     <div ref={host} className={styles.surfaceChartStage} role="img"
+      data-render-pending={phase !== 'ready' || undefined}
       style={height == null ? undefined : { height }}
       aria-label={spec.accessibilitySummary || spec.title || undefined}
       tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
@@ -225,7 +228,7 @@ function Diagram({ spec }: { spec: VizSpec }) {
   }, [code]);
   return <div ref={host} className={styles.surfaceDiagram}>
     <Suspense fallback={<FigureStatus>{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</FigureStatus>}>
-      <MermaidDiagram code={code} />
+      <MermaidDiagram code={code} fill />
     </Suspense>
   </div>;
 }
@@ -290,7 +293,8 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}' +
     'body{padding:12px;box-sizing:border-box}' +
     (template === 'svg_illustration'
-      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}'
+      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}'
+        + 'body>svg{max-width:100%;max-height:100%}body>svg[viewBox]{width:100%;height:100%}'
       : 'body{overflow:auto}') +
     '</style>';
   /* A simulation whose script throws would otherwise stay silent and look
@@ -303,10 +307,19 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
      centers in a fixed stage and does not report. */
   const sizer = template === 'svg_illustration'
     ? ''
-    : '<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);try{parent.postMessage({type:"socrates-viz-size",height:h},"*")}catch(e){}}window.addEventListener("load",function(){setTimeout(report,0)});if(window.ResizeObserver){try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}}})()</script>';
+    : `<script>(function(){
+      function report(type) {
+        var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        parent.postMessage({type:type,height:height},"*");
+      }
+      addEventListener("load", function(){report("socrates-viz-ready")});
+      if (window.ResizeObserver) {
+        new ResizeObserver(function(){report("socrates-viz-size")}).observe(document.documentElement);
+      }
+    })()</script>`;
   /* The frame cannot load KaTeX itself, so labels are typeset by the parent.
      Appended after the body so the initial labels are already parsed. */
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${sizer}${body}${sandboxMathScript()}`;
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${body}${sizer}${sandboxMathScript()}`;
 }
 
 function escapeHtml(value: unknown) {
@@ -327,13 +340,11 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     () => sandboxDocument(source, spec.template, spec.title || '', dark),
     [source, spec.template, spec.title, dark],
   );
-  useEffect(() => {
-    /* The frame reloads on unpark; an old error no longer describes it. */
-    if (!parked) setError('');
-  }, [parked]);
-  useEffect(() => {
+  useLayoutEffect(() => { setHeight(null); }, [doc]);
+  useLayoutEffect(() => {
     setLoaded(false);
-    setHeight(null);
+    setError('');
+    if (parked) return;
     const onMessage = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       const data = event.data as {
@@ -349,14 +360,16 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
         return;
       }
       if (data?.type === 'socrates-viz-error') setError(String(data.message || '').slice(0, 300));
-      else if (data?.type === 'socrates-viz-size' && typeof data.height === 'number' && Number.isFinite(data.height)) {
+      else if ((data?.type === 'socrates-viz-size' || data?.type === 'socrates-viz-ready') &&
+        typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
         setHeight((current) => (current == null || Math.abs(current - next) > 2 ? next : current));
+        if (data.type === 'socrates-viz-ready') setLoaded(true);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [doc, frame]);
+  }, [doc, frame, parked]);
   const repair = () => dispatchPrompt(t({
     en: `The visualization "${spec.title || spec.template}" (${spec.template}) could not be displayed. Regenerate it with a complete, self-contained payload.`,
     zh: `可视化「${spec.title || spec.template}」（${spec.template}）无法显示。请用完整、自包含的数据重新生成它。`,
@@ -369,11 +382,19 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
       </Button>
     </>;
   }
+  const pending = parked || !loaded;
   return <>
-    <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
-      sandbox="allow-scripts" title={spec.title || spec.template}
-      srcDoc={parked ? undefined : doc} onLoad={() => setLoaded(true)}
-      style={height && !isSvg ? { height } : undefined} />
+    <div className={styles.chartViewport} aria-busy={pending && !error || undefined}>
+      <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
+        sandbox="allow-scripts" title={spec.title || spec.template}
+        srcDoc={parked ? undefined : doc} onLoad={isSvg && !parked ? () => setLoaded(true) : undefined}
+        data-render-pending={pending || undefined} aria-hidden={pending || undefined}
+        tabIndex={pending ? -1 : undefined}
+        style={height && !isSvg ? { height } : undefined} />
+      {pending && !error && <FigureStatus className={styles.chartStageStatus}>
+        {t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}
+      </FigureStatus>}
+    </div>
     {error && <Group gap={6}>
       <Text size="xs" c="dimmed">
         {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
@@ -546,7 +567,7 @@ export default function Visualization({ template, title, payload, caption, acces
   const canShowData = hasChartData(spec) || Boolean(spec.payload.items?.length);
   const canExport = kind === 'echarts' || kind === 'mermaid' || kind === 'three' || kind === 'geogebra' || spec.template === 'geometry';
   const useActions = kind !== 'extension' && kind !== 'tldraw';
-  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? 440 : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
+  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
@@ -595,20 +616,23 @@ export default function Visualization({ template, title, payload, caption, acces
   }));
   return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
     label={spec.title} caption={spec.caption}
-    actions={useActions && <Group gap={4} className={styles.figureUtilities}>
+    actions={(useActions || spec.template === 'svg_illustration') && <div className={styles.figureUtilities}>
       {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
-        leftSection={<DataIcon size={13} />} onClick={() => setShowData((value) => !value)}>
+        className={styles.figureDataButton} leftSection={<DataIcon size={15} aria-hidden />}
+        onClick={() => setShowData((value) => !value)}>
         {t({ en: 'Data', zh: '数据' })}
       </Button>}
-      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
-        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={14} /></Button>
-      {canExport && <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Download figure', zh: '下载图形' })}
-        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={14} /></Button>}
-      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
-        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={14} /></Button>
-    </Group>}>
+      {useActions && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
+        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={16} aria-hidden /></IconButton>}
+      {canExport && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Download figure', zh: '下载图形' })}
+        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={16} aria-hidden /></IconButton>}
+      <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
+        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
+    </div>}>
     <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
-    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>{body(true)}</Modal>}
+    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>
+      <div className={styles.figureExpanded}>{body(true)}</div>
+    </Modal>}
     {exportFailed && <Text role="status" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>}
     {chartFailed && <Group gap={6} role="status">
       <Text size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>
