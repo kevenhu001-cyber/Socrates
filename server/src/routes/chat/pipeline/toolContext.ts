@@ -216,6 +216,13 @@ export async function createStreamToolContext(
      clears a sub-threshold streak, while a suppressed tool only returns once its
      window expires, because it cannot be called to prove it recovered. */
   const unavailableTools = new Set(recentlyUnavailableTools(req.userId));
+  if (req.body?.ephemeral === true) {
+    unavailableTools.add(TOOL_NAMES.saveMemory);
+    unavailableTools.add(TOOL_NAMES.updateKnowledgeMap);
+    unavailableTools.add(TOOL_NAMES.createSite);
+    unavailableTools.add(TOOL_NAMES.scheduleTask);
+    unavailableTools.add(TOOL_NAMES.codeInterpreter);
+  }
   if (req.body?.webSearch === false) {
     // Suppress them in both model tool definitions and execution lookup. The
     // connector catalog below uses the same set, so discovery cannot re-enable them.

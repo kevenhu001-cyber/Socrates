@@ -10,8 +10,8 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
-  PencilIcon, ReadAloudIcon, ReloadIcon, SpinnerIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
+  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
   WrenchIcon, XmarkIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
@@ -20,11 +20,17 @@ import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { useMotionSuppressed } from '../../lib/motionPreference';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
-import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
+import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
+import { savedVisualization, toolSurfaceIndex } from './surface/toolSurface';
+import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
-import { SessionIdContext } from './sessionContext';
+import { MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext } from './sessionContext';
+import { useIncognito } from './incognito';
+import { MATH_HINT, preloadKatexPlugins } from './mathHint';
+import { BrandLoading } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
@@ -34,9 +40,27 @@ const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
+const ExecutionArtifacts = lazy(() => import('./ExecutionArtifacts'));
 
 function MarkdownPart({ text }: { text: string }) {
   const role = useAuiState((state) => state.message.role);
+  /* A formatted-HTML answer carries its rendered document in `custom.html`
+     and the VizCard below shows it; replaying the markdown source as well
+     would print the same answer twice (legacy rendered `html` instead). */
+  const formattedHtml = useAuiState((state) => {
+    if (state.message.role !== 'assistant') return null;
+    const value = state.message.metadata?.custom?.html;
+    return typeof value === 'string' && value ? value : null;
+  });
+  /* Start the KaTeX fetch from here rather than from inside the lazy Markdown
+     chunk: while the verbatim fallback is still showing, both chunks download
+     in parallel, and math then typesets with the very first formatted pass
+     instead of morphing a beat later. The scan is a cheap regex over text
+     that is being rendered anyway. */
+  useEffect(() => {
+    if (MATH_HINT.test(text)) void preloadKatexPlugins();
+  }, [text]);
+  if (formattedHtml) return null;
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
@@ -46,7 +70,7 @@ function MarkdownPart({ text }: { text: string }) {
 function Reasoning({ text }: { text: string }) {
   const t = useLanguage();
   const thinking = useAuiState((state) => state.message.status?.type === 'running'
-    && !state.message.content.some((part) => part.type === 'text' && part.text));
+    && !state.message.content.some((part) => part.type === 'tool-call' || (part.type === 'text' && part.text.trim())));
   const finished = useAuiState((state) => state.message.status?.type === 'complete');
   const seconds = useAuiState((state) => state.message.metadata.custom?.reasoningDurationSec);
   const settledSeconds = typeof seconds === 'number' && Number.isFinite(seconds)
@@ -60,7 +84,7 @@ function Reasoning({ text }: { text: string }) {
   return <>
     <details className={styles.activity}>
       <summary className={styles.activityToggle}>
-        <span className={thinking ? styles.thinking : undefined}>
+        <span>
           {thinking
             ? t({ en: 'Thinking', zh: '正在思考' })
             : settledSeconds
@@ -108,7 +132,7 @@ function inputOf(args: unknown): Record<string, JsonValue> | undefined {
 /** The direct `render_visualization` tool carries its spec as its arguments,
  *  so a stored call still draws the figure it produced. Later sessions route
  *  the same spec through `render_intelligent_ui` and `turn_runtime`. */
-function visualizationOf(input: Record<string, JsonValue> | undefined) {
+function visualizationOf(input: Record<string, unknown> | undefined) {
   if (!input) return null;
   const template = typeof input.template === 'string' ? input.template.trim() : '';
   const payload = input.payload;
@@ -168,16 +192,23 @@ function uniqueHosts(sources: LinkedSource[]) {
 }
 
 function SourceList({ sources }: { sources: LinkedSource[] }) {
+  const counts = new Map<string, number>();
+  for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
   return <ul className={styles.sourceList}>
-    {sources.map((source) => <li key={source.url}>
-      <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}>
-        <SiteMark source={source} />
-        <span className={styles.sourceCopy}>
-          <span className={styles.sourceTitle}>{source.title}</span>
-          <span className={styles.sourceHost}>{source.host}</span>
-        </span>
-      </a>
-    </li>)}
+    {sources.map((source) => {
+      const fullLabel = `${source.title} — ${source.host}`;
+      const repeatedHost = (counts.get(source.host) ?? 0) > 1;
+      return <li key={source.url}>
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
+          title={fullLabel} aria-label={fullLabel}>
+          <SiteMark source={source} />
+          <span className={styles.sourceCopy}>
+            <span className={styles.sourceHost}>{source.host}</span>
+            {repeatedHost && <span className={styles.sourceTitle}>{source.title}</span>}
+          </span>
+        </a>
+      </li>;
+    })}
   </ul>;
 }
 
@@ -198,26 +229,47 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
   return argsText && argsText !== '{}' ? argsText : '';
 }
 
+function ToolCardSkeleton({ label, chart = false, compact = false }: {
+  label: string;
+  chart?: boolean;
+  compact?: boolean;
+}) {
+  return <div className={styles.toolSkeleton} data-compact={compact || undefined} role="status" aria-label={label}>
+    <VisuallyHidden>{label}</VisuallyHidden>
+    <span className={`scSkeletonLine ${styles.toolSkeletonTitle}`} aria-hidden />
+    {chart ? <span className={`scSkeletonLine ${styles.toolSkeletonStage}`} aria-hidden /> : null}
+    <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="86" aria-hidden />
+    {!compact && <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="64" aria-hidden />}
+  </div>;
+}
+
 function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
-  const surface = useContext(SurfaceIndexContext).get(toolCallId);
+  const nodes = useContext(SurfaceIndexContext).get(toolCallId);
+  const currentMessageId = useAuiState((state) => state.message.id);
+  const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? [];
+  const execution = toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
-  const visualization = toolName === 'render_visualization' && !isError ? visualizationOf(input) : null;
-  const [open, setOpen] = useState(Boolean(surface?.nodes.length || visualization));
+  const visualTool = toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  const visualization = !nodes?.length && !isError && visualTool
+    ? visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)))
+      ?? (toolName === 'render_visualization' ? visualizationOf(input) : null)
+    : null;
+  // Late tool output opens by default, but never overrides the reader's choice.
+  const [openOverride, setOpenOverride] = useState<boolean>();
+  const open = openOverride ?? Boolean(nodes?.length || visualization || execution?.artifacts.length);
   const [openedOnce, setOpenedOnce] = useState(open);
+  const showDetails = open || openedOnce;
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
-  const owner = useAuiState((state) => state.message.id);
-  if (!isError && !stopped && (surface?.nodes.length || visualization ||
-    (running && (toolName === 'render_intelligent_ui' || toolName === 'render_visualization')))) {
+  /* A visualization still streaming shows its drawing as it grows instead of
+     a skeleton; the committed card takes over once the turn settles. */
+  if (running && visualTool) {
     const waiting = <PendingFigure exercise={input?.exercise === true} />;
     return <Suspense fallback={waiting}>
-      {surface?.nodes.length
-        ? <Surface storageKey={owner + '/' + toolCallId} source={JSON.stringify({ version: 1, nodes: surface.nodes })} />
-        : visualization ? <Visualization {...visualization} />
-          : typeof input?.drawing === 'string' && input.drawing
-            ? <LiveFigure source={input.drawing} streaming /> : waiting}
+      {typeof input?.drawing === 'string' && input.drawing
+        ? <LiveFigure source={input.drawing} streaming /> : waiting}
     </Suspense>;
   }
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
@@ -238,24 +290,23 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      says what it ran instead of only "Run code". A name with no preview rule
      serialises its arguments instead, and that is a document, not a header. */
   const preview = toolInputPreview(toolName, input);
-  const target = knowledgeMapUpdate ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
-  const Glyph = web ? GlobeIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
+  const target = knowledgeMapUpdate || visualTool ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
+  const Glyph = web ? GlobeIcon : visualTool ? DiagramIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
-  const output = openedOnce && result !== undefined && (!searching || (isError && typeof result === 'string'))
+  const output = !execution && showDetails && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
-  /* A web row reports the sites it leaned on, not the verb again: while
-     running the favicon stack fills in as results land, and the count is the
-     headline either way. */
+  /* A web row reports the sites it leaned on, not the verb again; the count
+     is the headline once the search settles. */
   const count = sites.length;
   const searchLabel = isError ? t({ en: 'Search failed', zh: '搜索失败' })
     : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
     : running ? t({ en: 'Searching the web', zh: '正在搜索网页' })
     : count ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
     : t({ en: 'Search finished', zh: '搜索完成' });
-  const marks = sites.slice(0, 3);
+  const mark = sites[0];
   /* A code row shows the code that ran, not the JSON envelope around it:
      the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
      Other tools keep their arguments as plain mono text. A search row's
@@ -264,24 +315,19 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !surface && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
-  const showOutput = Boolean(output) && (!searching || isError) && !surface && !visualization && !knowledgeMapUpdate;
-  return <details className={styles.activity} open={open}
+  const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate
+    && (!visualTool || !running) && (!searching || (!target && !sources.length));
+  const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !nodes && !visualization && !knowledgeMapUpdate;
+  return <details className={styles.activity} open={open} data-running={running || undefined} data-visual-tool={visualTool || undefined}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
-      setOpen(expanded);
+      if (expanded !== open) setOpenOverride(expanded);
       if (expanded) setOpenedOnce(true);
     }}>
     <summary className={styles.activityToggle}>
-      {isError ? <AlertIcon size={18} aria-hidden /> : web
-        ? marks.length
-          ? <span className={styles.sourceStack} aria-hidden>
-            {marks.map((source) => <SiteMark key={source.key} source={source} />)}
-          </span>
-          : <Glyph size={18} aria-hidden />
-        : running
-          ? <SpinnerIcon size={18} className={styles.spin} />
-          : <Glyph size={18} aria-hidden />}
+      {isError ? <AlertIcon size={18} aria-hidden /> : !running && mark
+        ? <SiteMark source={mark} />
+        : <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />}
       <span className={styles.toolLabel}>
         {searching ? searchLabel : title}
         {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
@@ -289,7 +335,19 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {caption && !searching && <span className={styles.toolStatus} role="status">{caption}</span>}
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
-    {openedOnce && <div className={styles.toolBody} inert={!open}>
+    {showDetails && <div className={styles.toolBody} inert={!open}>
+      {nodes && <Suspense fallback={<ToolCardSkeleton
+        chart={nodes.some((node) => {
+          const type = inputOf(node)?.type;
+          return type === 'visualization' || type === 'chart' || type === 'demonstration';
+        })}
+        label={t({ en: 'Rendering component…', zh: '正在渲染组件…' })} />}>
+        <Surface source={JSON.stringify({ version: 1, nodes })} tools={toolRecords} />
+      </Suspense>}
+      {visualization && <Suspense fallback={<ToolCardSkeleton chart
+        label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />}>
+        <Visualization {...visualization} showTitle />
+      </Suspense>}
       {knowledgeMapUpdate && <Text size="sm" c="dimmed">
         {isError || stopped
           ? t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' })
@@ -300,12 +358,19 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       {searching && target && <p className={styles.sourceQuery}>{typeof input?.query === 'string' ? input.query : target}</p>}
       {sources.length > 0 && <SourceList sources={sources} />}
       {showArgs && <pre className={`${styles.toolJson}${codeText ? ` ${styles.toolCodeSheet}` : ''}`}>{codeText || argsJson}</pre>}
-      {showOutput && <pre className={styles.toolJson}>{output}</pre>}
-      {!showArgs && !showOutput && !sources.length && !surface && !visualization && !knowledgeMapUpdate && <Text size="sm" c="dimmed">
-        {running ? t({ en: 'Waiting for a result…', zh: '正在等待结果…' })
-          : searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
-            : t({ en: 'No further details.', zh: '没有更多详情。' })}
-      </Text>}
+      {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
+      {showOutput && <pre className={styles.toolJson}>{execution?.text || output}</pre>}
+      {open && execution?.artifacts.length ? <Suspense fallback={<ToolCardSkeleton compact
+        label={t({ en: 'Loading files…', zh: '正在加载文件…' })} />}>
+        <ExecutionArtifacts artifacts={execution.artifacts} />
+      </Suspense> : null}
+      {!showArgs && !showOutput && !sources.length && !nodes && !visualization && !knowledgeMapUpdate
+        && !execution?.message && !execution?.artifacts.length && (running
+          ? <ToolCardSkeleton compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />
+          : <Text size="sm" c="dimmed">
+            {searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
+              : t({ en: 'No further details.', zh: '没有更多详情。' })}
+          </Text>)}
     </div>}
   </details>;
 }
@@ -447,11 +512,13 @@ function TurnRecovery({ readOnly }: { readOnly?: boolean }) {
 /* Touch history has no hover. Keep a discoverable More target instead of a
    permanent toolbar under every bubble; its actions use the same handlers. */
 const TouchActions = createContext(false);
+const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
 
 function MessageActions({ text, variant, switchVariant }: {
   text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
 }) {
   const t = useLanguage();
+  const showShare = useContext(ShareConversationContext);
   const touch = useContext(TouchActions);
   const id = useAuiState((s) => s.message.id);
   const assistant = useAuiState((s) => s.message.role === 'assistant');
@@ -469,52 +536,52 @@ function MessageActions({ text, variant, switchVariant }: {
   const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
   const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
   const speech = useReadAloud(text);
+  const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id);
   const { copy, status } = useCopyFeedback();
   const copyLabel = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy message', zh: '复制消息' });
-  const copyGlyph = status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />;
-  const speechGlyph = speech.playing ? <StopReadingIcon size={16} /> : <ReadAloudIcon size={16} />;
+  const copyGlyph = status === 'copied' ? <CheckIcon size={20} data-no-autosize /> : <CopyIcon size={20} data-no-autosize />;
+  const speechGlyph = speech.playing ? <StopReadingIcon size={20} data-no-autosize /> : <ReadAloudIcon size={20} data-no-autosize />;
   const reading = assistant && speech.available;
-  const history = touch && !latest;
-  const showSpeech = reading && (!touch || speech.playing);
+  const history = !assistant && touch && !latest;
+  const hasMenu = assistant ? !recovery || Boolean(variant) : touch;
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const retry = t({ en: 'Regenerate', zh: '重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
   const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
+  const more = t({ en: 'More actions', zh: '更多操作' });
+  const share = t({ en: 'Share conversation', zh: '分享对话' });
   const bar = { className: styles.bottom, 'data-turn-actions': true };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
     {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
-    {showSpeech && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
+    {assistant && !incognito && <>
+      <Button {...turnAction} aria-label={up} title={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => rating.vote('up')}><ThumbsUpIcon size={20} data-no-autosize /></Button>
+      <Button {...turnAction} aria-label={down} title={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => rating.vote('down')}><ThumbsDownIcon size={20} data-no-autosize /></Button>
+    </>}
+    {reading && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
-    {!touch && (assistant ? <>
-      <Button {...turnAction} aria-label={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} /></Button>
-      <Button {...turnAction} aria-label={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} /></Button>
-      {!recovery && <ActionBarPrimitive.Reload asChild><Button {...turnAction} aria-label={retry}><ReloadIcon size={16} /></Button></ActionBarPrimitive.Reload>}
-    </> : <ActionBarPrimitive.Edit asChild><Button {...turnAction} aria-label={edit}><PencilIcon size={16} /></Button></ActionBarPrimitive.Edit>)}
-    {assistant && variant && <Group gap={2} wrap="nowrap" role="group" aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-      {!touch && <Button {...turnAction} aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}><ChevronLeftIcon size={16} /></Button>}
-      <Text size="xs" c="dimmed">{variant.index}/{variant.total}</Text>
-      {!touch && <Button {...turnAction} aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}><ChevronRightIcon size={16} aria-hidden /></Button>}
-    </Group>}
-    {touch && <Menu position="bottom-end" shadow="md" withinPortal>
-      <Menu.Target><Button {...turnAction} aria-label={t({ en: 'More actions', zh: '更多操作' })}><EllipsisIcon size={16} /></Button></Menu.Target>
+    {assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
+      <ShareIcon size={20} data-no-autosize />
+    </Button>}
+    {!assistant && !touch && <ActionBarPrimitive.Edit asChild>
+      <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={20} data-no-autosize /></Button>
+    </ActionBarPrimitive.Edit>}
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
+      <Menu.Target><Button {...turnAction} aria-label={more} title={more}><EllipsisIcon size={20} data-no-autosize /></Button></Menu.Target>
       <Menu.Dropdown>
-        {timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
-        {history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
-        {reading && !showSpeech && <Menu.Item leftSection={speechGlyph} onClick={speech.toggle}>{speech.label}</Menu.Item>}
-        {assistant ? <>
-          <Menu.Item leftSection={<ThumbsUpIcon size={16} />} onClick={() => rating.vote('up')}>{up}</Menu.Item>
-          <Menu.Item leftSection={<ThumbsDownIcon size={16} />} onClick={() => rating.vote('down')}>{down}</Menu.Item>
-          {!recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
-        </> : <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
+        {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
+        {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {assistant && !recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         {assistant && variant && <>
           <Menu.Divider />
+          <Menu.Label>{t({ en: 'Reply versions', zh: '回复版本' })} · {variant.index}/{variant.total}</Menu.Label>
           <Menu.Item leftSection={<ChevronLeftIcon size={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
           <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
         </>}
@@ -606,6 +673,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const pending = useAuiState((state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()));
   const id = useAuiState((state) => state.message.id);
+  const fresh = useContext(FreshMessagesContext).has(id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
   const text = useAuiState((state) => state.message.content
@@ -615,20 +683,19 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
     return typeof value === 'string' && value ? value : null;
   });
   return (
-    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined}>
+    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
         {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
-        {html && role === 'assistant' && <Suspense fallback={<Text size="sm" c="dimmed">
-          {t({ en: 'Rendering…', zh: '正在渲染…' })}
-        </Text>}>
+        {html && role === 'assistant' && <Suspense fallback={<ToolCardSkeleton
+          label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
           <VizCard language="html" source={html} />
         </Suspense>}
         {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && !html && <div className={styles.waiting} role="status">
-          <VisuallyHidden>{t({ en: 'Waiting for a response', zh: '正在等待回复' })}</VisuallyHidden>
+        {pending && running && !html && <div className={styles.waiting}>
+          <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
         </div>}
       </div>
       {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
@@ -647,7 +714,7 @@ const sharedMessages = { Message: ReadOnlyMessage };
 /** The surfaces a message's turn committed, keyed by the tool call that
  *  produced them. `turn_runtime` is the durable record, so a reopened
  *  conversation renders the same panels the live turn showed. */
-const SurfaceIndexContext = createContext<Map<string, UiSurface>>(new Map());
+const SurfaceIndexContext = createContext<Map<string, unknown[]>>(new Map());
 
 /** In-session reply variants (legacy-authored sessions): the visible
  *  reply's position inside its sibling group plus the switch callback. */
@@ -656,24 +723,20 @@ const VariantContext = createContext<{
   onSwitch: (parentKey: string, direction: 1 | -1) => void;
 }>({ info: new Map(), onSwitch: () => {} });
 
-function surfaceIndex(messages: StoredMessage[] | undefined): Map<string, UiSurface> {
-  const index = new Map<string, UiSurface>();
+function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, unknown[]> {
+  const index = new Map<string, unknown[]>();
   for (const message of messages ?? []) {
-    const surfaces = message.turnRuntime?.uiSurfaces;
-    if (!Array.isArray(surfaces)) continue;
-    for (const surface of surfaces) {
-      if (!surface || surface.phase !== 'committed' || !Array.isArray(surface.nodes)) continue;
-      if (!surface.nodes.length || !surface.toolCallId) continue;
-      index.set(surface.toolCallId, surface);
-    }
+    if (message.role !== 'assistant' || !Array.isArray(message.toolCalls)) continue;
+    index.set(messageId(message), message.toolCalls);
   }
   return index;
 }
 
-export function Transcript({ readOnly, viewport, sessionId, storedMessages, findOpen = false,
+export function Transcript({ readOnly, viewport, sessionId, storedMessages, freshIds, findOpen = false,
   onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant }: {
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
+  freshIds?: ReadonlySet<string>;
   findOpen?: boolean;
   onFindClose?: () => void;
   hasEarlier?: boolean;
@@ -686,15 +749,19 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
-  const surfaces = useMemo(() => surfaceIndex(storedMessages), [storedMessages]);
+  const surfaces = useMemo(() => toolSurfaceIndex(storedMessages), [storedMessages]);
+  const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
   useEffect(() => {
     if (!findOpen) setFindQuery('');
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
+    <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
+    <FreshMessagesContext.Provider value={freshIds ?? new Set()}>
     <SurfaceIndexContext.Provider value={surfaces}>
+    <MessageToolRecordsContext.Provider value={toolRecords}>
     <div className={styles.transcript} ref={rootRef}>
     {findOpen && onFindClose && <FindInConversation
       open={findOpen}
@@ -717,9 +784,12 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, find
       <ThreadPrimitive.Messages components={readOnly ? sharedMessages : messages} />
     )}
     </div>
+    </MessageToolRecordsContext.Provider>
     </SurfaceIndexContext.Provider>
+    </FreshMessagesContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>
+    </TranscriptReadOnlyContext.Provider>
   </SessionIdContext.Provider>;
 }
 
@@ -748,7 +818,7 @@ function VirtualTranscript({ viewport, readOnly }: { viewport: RefObject<HTMLDiv
 
 export function ScrollToBottom() {
   const t = useLanguage();
-  const allowMotion = useMediaQuery('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+  const allowMotion = !useMotionSuppressed();
   return <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
     <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
       aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>

@@ -7,6 +7,35 @@ svg.lucide {
   stroke-width: 1.7;
 }
 
+:root {
+  --sc-skeleton-image: linear-gradient(90deg,
+    var(--sc-soft) 25%,
+    color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
+    var(--sc-soft) 75%);
+  --sc-loading-delay: 160ms;
+}
+.scSkeletonGroup { opacity: 1; }
+.scSkeletonLine {
+  display: block;
+  border-radius: 999px;
+}
+.scSkeletonLine, .scSkeleton[data-visible][data-animate]::after {
+  background: var(--sc-skeleton-image);
+  background-size: 220% 100%;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .scSkeletonGroup {
+    opacity: 0;
+    animation: sc-skeleton-visible 1ms linear 140ms forwards;
+  }
+  .scSkeletonLine,
+  .scSkeleton[data-visible][data-animate]::after {
+    animation: sc-skeleton-shimmer var(--sc-motion-shimmer) linear infinite;
+  }
+}
+@keyframes sc-skeleton-visible { to { opacity: 1; } }
+@keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
+
 html, body {
   margin: 0;
   min-width: 0;
@@ -114,27 +143,66 @@ samp {
 
 .cookieConsent {
   position: fixed;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(400px, calc(100vw - 32px));
-  padding: 16px 18px;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
   border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-dialog);
+  border-radius: 20px;
   background: var(--sc-dialog);
-  box-shadow: var(--sc-shadow-dialog);
+  box-shadow: var(--sc-shadow-float);
   font-size: .875rem;
+  animation: cookie-consent-in var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
-.cookieConsent > strong { font-weight: var(--sc-weight-medium); }
+.cookieConsent[data-leaving] {
+  animation: cookie-consent-out 160ms ease-in both;
+}
+
+.cookieConsent > strong {
+  font-size: .9375rem;
+  font-weight: var(--sc-weight-medium);
+}
+
+.cookieConsent p {
+  margin: 0;
+  font-size: .8125rem;
+  line-height: 1.55;
+}
 
 .cookieConsentActions {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+  margin-block-start: 2px;
+}
+
+@keyframes cookie-consent-in {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+}
+
+@keyframes cookie-consent-out {
+  to { opacity: 0; transform: translateY(8px) scale(.985); }
+}
+
+@media (max-width: 47.999em) {
+  .cookieConsent {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    width: auto;
+  }
+
+  .cookieConsentActions > * { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .cookieConsent, .cookieConsent[data-leaving] { animation: none; }
 }
 
 
@@ -335,4 +403,30 @@ samp {
   top: 0;
   background: var(--sc-soft, var(--mantine-color-gray-1));
   font-weight: 500;
+}
+
+/* Chat chrome is a short gradient sheet: the top stays opaque enough for
+   legibility while answer text can pass underneath the blurred lower edge. */
+html [data-chat-header] {
+  background: var(--sc-canvas);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, red, transparent)) {
+  @media (forced-colors: none) {
+    html [data-chat-header] {
+      background: linear-gradient(to bottom,
+        color-mix(in srgb, var(--sc-canvas) 89%, transparent),
+        color-mix(in srgb, var(--sc-canvas) 70%, transparent));
+      -webkit-backdrop-filter: blur(14px) saturate(120%);
+      backdrop-filter: blur(14px) saturate(120%);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html [data-chat-header] {
+    background: var(--sc-canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

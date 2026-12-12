@@ -11,7 +11,7 @@
  *     (`messages`, `temperature`, `max_tokens`, `mode`, `response_speed`,
  *     `providerId`, `sessionId`, `ragSessionId`, `assistantId`,
  *     `reasoning_effort`, `extra_body`, `learningMode`, `learningFocus`,
- *     `clientTimeZone`, plus `turnId` / `clientTurn`);
+ *     `clientTimeZone`, `ephemeral`, plus `turnId` / `clientTurn`);
  *   - the named SSE events (`tool_use`, `tool_result`, `tool_progress`,
  *     `tool_call_delta`, `execution_start`, `turn_activity`, `turn_event`,
  *     `turn_summary`, `turn_bound`, `preference_fallback`, `error`) and the
@@ -95,6 +95,7 @@ export interface ChatStreamRequest {
   learningFocus?: string;
   clientTimeZone?: string;
   webSearch?: boolean;
+  ephemeral?: boolean;
   turnId?: string;
   clientTurn?: ChatClientTurn;
   [key: string]: unknown;
@@ -586,7 +587,8 @@ function buildRequestBody(context: StreamContext): Record<string, unknown> {
   }
 
   delete body.turnId;
-  body.clientTurn = { ...context.clientTurn };
+  if (body.ephemeral === true) delete body.clientTurn;
+  else body.clientTurn = { ...context.clientTurn };
   return body;
 }
 

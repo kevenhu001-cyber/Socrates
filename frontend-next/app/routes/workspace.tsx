@@ -1,24 +1,28 @@
 import {
-  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Loader, Menu, Modal,
+  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
   Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import logo from '../../../frontend/public/logo.png?url';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { useIncognito } from '../features/chat/incognito';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
-import { recentSessions, type SessionRow } from '../features/chat/sessionQueries';
+import {
+  conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
+} from '../features/chat/sessionQueries';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
+import { useMotionSuppressed } from '../lib/motionPreference';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
+import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
   IncognitoIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
@@ -27,16 +31,46 @@ import {
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
-const navigation = [
-  { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon },
-  { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon },
-];
+const libraryNavigation = { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon };
+const projectNavigation = { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon };
+const navigation = [libraryNavigation, projectNavigation];
 const secondaryNavigation = [
   { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon },
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
 const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
+const phoneTabs = [
+  { path: '/', title: { en: 'Chat', zh: '聊天' }, Icon: ChatIcon },
+  projectNavigation,
+  tutorNavigation,
+  libraryNavigation,
+];
+
+type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
+
+async function optimisticSessionUpdate(
+  client: QueryClient,
+  key: SessionListKey,
+  update: (data: SessionsInfiniteData | undefined) => SessionsInfiniteData | undefined,
+) {
+  await client.cancelQueries({ queryKey: key });
+  const previous = client.getQueryData<SessionsInfiniteData>(key);
+  client.setQueryData<SessionsInfiniteData | undefined>(key, update);
+  return { previous };
+}
+
+function restoreSessionSnapshot(client: QueryClient, key: SessionListKey, previous: SessionsInfiniteData | undefined) {
+  if (previous === undefined) client.removeQueries({ queryKey: key, exact: true });
+  else client.setQueryData(key, previous);
+}
+
+function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
+  toast({
+    message: `${t({ en: 'Could not update the conversation', zh: '无法更新对话' })}: ${error instanceof Error ? error.message : String(error)}`,
+    tone: 'error',
+  });
+}
 
 export interface WorkspaceOutletContext {
   mobileHeaderSlot: HTMLDivElement | null;
@@ -50,18 +84,27 @@ export default function Workspace() {
   const shellRef = useRef<HTMLDivElement>(null);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const incognito = useIncognito((state) => state.on);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
+  const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
+  /* Shared with the drawer so only the topmost overlay consumes an Escape —
+     the same WeakSet mechanism Mantine's own ModalStack hands out. */
+  const [escapeHandled] = useState(() => new WeakSet<globalThis.KeyboardEvent>());
   const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
+  const mode = useChatOptions((state) => state.mode);
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = mobile && (homePage || activeThread);
+  const phoneTab = activeThread ? 0 : phoneTabs.findIndex(({ path }) => location.pathname === path
+    || (path !== '/' && location.pathname.startsWith(path + '/')));
+  const tabbed = phoneTab >= 0 && Boolean(account.data);
   const newChat = t({ en: 'New chat', zh: '新对话' });
+  const search = t({ en: 'Search chats', zh: '搜索对话' });
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
@@ -108,36 +151,38 @@ export default function Workspace() {
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
     <Navigation account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
-      onToggle={toggleRail} onNavigate={close} />
+      loading={account.isPending} onToggle={toggleRail} onNavigate={close} onOpenSearch={openSearch} />
   );
 
   return (
     <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
+      data-tabbed={tabbed || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
-      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm">
+      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
+        data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
         <IconButton className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
           <SidebarIcon size={20} />
         </IconButton>
-        {activeThread ? <>
-          <ActionIcon component={Link} to="/" variant="subtle" color="gray" className={styles.chromeButton}
-            aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
-          <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
-        </> : pluginsPage ? <>
+        {activeThread || pluginsPage ? <>
           <div className={styles.headerSlot} ref={setMobileHeaderSlot} />
         </> : <>
-          {homePage && account.data && <div className={styles.mobileMode} ref={setMobileHeaderSlot} />}
           {account.data && homePage ? (
-            <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
-              className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-              aria-pressed={incognito}
-              onClick={() => useIncognito.getState().setIncognito(!incognito)}>
-              <IncognitoIcon size={20} />
-            </ActionIcon>
+            <div className={styles.headerActions}>
+              <IconButton className={styles.chromeButton} onClick={openSearch} aria-label={search}>
+                <SearchIcon size={20} />
+              </IconButton>
+              <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray"
+                className={styles.chromeButton} aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+                aria-pressed={incognito}
+                onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+                <IncognitoIcon size={20} />
+              </ActionIcon>
+            </div>
           ) : account.data ? (
             <ActionIcon component={Link} to="/" variant="subtle" color="gray"
               className={styles.chromeButton} aria-label={newChat}>
@@ -150,7 +195,8 @@ export default function Workspace() {
       </AppShell.Header>}
 
       {!settingsPage && (mobile ? (
-        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(85vw, 20rem)"
+        <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="min(88vw, 24rem)"
+          closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
           transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
           <Drawer.Overlay className={styles.drawerOverlay} />
           <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
@@ -162,30 +208,75 @@ export default function Workspace() {
       ))}
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        {account.isPending ? (
-          <Center h="100%"><Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} /></Center>
-        ) : account.error ? (
+        {account.isPending ? null : account.error ? (
           <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
             <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
           </Alert></Center>
         ) : <Outlet context={{ mobileHeaderSlot } satisfies WorkspaceOutletContext} />}
       </AppShell.Main>
+      {mobile && tabbed && (
+        <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
+          inert={drawerOpened || undefined}>
+          <span aria-hidden className={styles.tabIndicator}
+            style={{ transform: `translateX(${phoneTab * 100}%)` }} />
+          {phoneTabs.map(({ path, title, Icon }, i) => (
+            <Link key={path} to={i === phoneTab ? location.pathname + location.search : path}
+              aria-label={t(title)} aria-current={i === phoneTab ? 'page' : undefined}>
+              <Icon size={22} />
+            </Link>
+          ))}
+        </nav>
+      )}
+      <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
+        account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
+      <BootOverlay pending={account.isPending}
+        label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} />
+      <Toaster />
     </AppShell>
   );
 }
 
-function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }: {
-  account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean;
-  onToggle: () => void; onNavigate: () => void;
+/** Boot loading is a single full-viewport overlay rather than a loader inside
+ *  `AppShell.Main`: the prerendered `HydrateFallback` centers its mark on the
+ *  viewport, so a same-sized mark at the same position replaces it in the very
+ *  first commit with no horizontal jump and no blank-main gap. Once the
+ *  account resolves, one shared fade-out reveals whatever the shell already
+ *  has — cached content or route-shaped skeletons — instead of a second round
+ *  of independent spinners. */
+function BootOverlay({ pending, label }: { pending: boolean; label: string }) {
+  const [state, setState] = useState<'waiting' | 'leaving' | 'gone'>(pending ? 'waiting' : 'gone');
+  useEffect(() => {
+    if (!pending && state === 'waiting') setState('leaving');
+  }, [pending, state]);
+  useEffect(() => {
+    if (state !== 'leaving') return undefined;
+    const timer = window.setTimeout(() => setState('gone'), 240);
+    return () => window.clearTimeout(timer);
+  }, [state]);
+  if (state === 'gone') return null;
+  return <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
+    <BrandLoading size={32} label={label} />
+  </div>;
+}
+
+function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate, onOpenSearch }: {
+  account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean; loading: boolean;
+  onToggle: () => void; onNavigate: () => void; onOpenSearch: () => void;
 }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
-  const moreNavigation = mode === 'tutor' ? [...secondaryNavigation, tutorNavigation] : secondaryNavigation;
   const location = useLocation();
+  const moreNavigation = mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path)
+    ? [...secondaryNavigation, tutorNavigation]
+    : secondaryNavigation;
+  const activeSecondary = moreNavigation.find(({ path }) => location.pathname.startsWith(path));
+  const primaryNavigation = activeSecondary ? [...navigation, activeSecondary] : navigation;
+  const menuNavigation = activeSecondary
+    ? moreNavigation.filter((item) => item !== activeSecondary)
+    : moreNavigation;
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
   const { changeColorScheme } = useAppearance();
-  const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
@@ -197,11 +288,47 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
     <Tooltip key={label} label={label} position="right" withArrow={false} disabled={!collapsed}
       events={{ hover: true, focus: true, touch: false }}>{node}</Tooltip>
   );
+  const directoryRows = <>
+    {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
+      <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
+        <Icon size={20} /><span>{t(title)}</span>
+      </NavLink>))}
+    <Menu position="bottom-start" width={180} withinPortal={!mobile}>
+      <Menu.Target>
+        <button type="button" className={styles.navLink}
+          aria-label={t({ en: 'More', zh: '更多' })}
+          data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
+          <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
+        </button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        {menuNavigation.map(({ path, title, Icon }) => (
+          <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
+            {t(title)}
+          </Menu.Item>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  </>;
+  const accountRows = <>
+    {account === null && rowTip(signInLabel,
+      <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
+        <SignInIcon size={18} /><span>{signInLabel}</span>
+      </Link>)}
+    <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
+  </>;
+  const settingsAction = (
+    <Tooltip label={settings} position="top" withArrow={false}
+      events={{ hover: true, focus: true, touch: false }}>
+      <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
+        className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
+    </Tooltip>
+  );
   return (
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
         <Link className={styles.brand} to="/" onClick={onNavigate}>
-          <img src={logo} width={20} height={20} alt="" /><span>Socrates</span>
+          <BrandMark size={20} /><span>Socrates</span>
         </Link>
         <div className={styles.navHeaderActions}>
           {mobile ? (
@@ -218,61 +345,44 @@ function Navigation({ account, signIn, mobile, collapsed, onToggle, onNavigate }
           )}
         </div>
       </div>
-      <div className={styles.navRows}>
-        {rowTip(newChat,
-          <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
-            <NewChatIcon size={20} /><span>{newChat}</span>
-          </Link>)}
-        {rowTip(search,
-          <button type="button" className={styles.navLink} onClick={openSearch} aria-label={search}
-            data-autofocus={mobile || undefined}>
-            <SearchIcon size={20} /><span>{search}</span>
-          </button>)}
-        {navigation.map(({ path, title, Icon }) => rowTip(t(title),
-          <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
-            <Icon size={20} /><span>{t(title)}</span>
-          </NavLink>))}
-        <Menu position="bottom-start" width={180} withinPortal={!mobile}>
-          <Menu.Target>
-            <button type="button" className={styles.navLink}
-              aria-label={t({ en: 'More', zh: '更多' })}
-              data-active={moreNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-              <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
-            </button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            {moreNavigation.map(({ path, title, Icon }) => (
-              <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
-                {t(title)}
-              </Menu.Item>
-            ))}
-          </Menu.Dropdown>
-        </Menu>
-      </div>
+      {!mobile && (
+        <div className={styles.navRows}>
+          {rowTip(newChat,
+            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
+              <NewChatIcon size={20} /><span>{newChat}</span>
+            </Link>)}
+          {rowTip(search,
+            <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search}>
+              <SearchIcon size={20} /><span>{search}</span>
+            </button>)}
+          {directoryRows}
+        </div>
+      )}
       <div className={styles.navScroll}>
-        {account && <RecentConversations user={account.id} close={onNavigate} />}
+        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} />}
+        {mobile && <div className={styles.navDirectory}>{directoryRows}{accountRows}</div>}
       </div>
       <div className={styles.navFooter}>
-        {account === null && rowTip(signInLabel,
-          <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
-            <SignInIcon size={18} /><span>{signInLabel}</span>
-          </Link>)}
-        <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
-        {!mobile && !collapsed && (
-          <IconButton compact className={styles.footerAction}
-            aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
-            onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
-            {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
-          </IconButton>
-        )}
-        <Tooltip label={settings} position="top" withArrow={false}
-          events={{ hover: true, focus: true, touch: false }}>
-          <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
-            className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
-        </Tooltip>
+        {mobile ? <>
+          {settingsAction}
+          <button type="button" className={styles.drawerSearch} onClick={onOpenSearch}
+            aria-label={search} data-autofocus>
+            <SearchIcon size={18} /><span>{search}</span>
+          </button>
+          <ActionIcon component={Link} to="/" onClick={onNavigate} variant="subtle" color="gray"
+            className={styles.drawerNewChat} aria-label={newChat}><NewChatIcon size={20} /></ActionIcon>
+        </> : <>
+          {accountRows}
+          {!collapsed && (
+            <IconButton compact className={styles.footerAction}
+              aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
+              onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
+              {dark ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+            </IconButton>
+          )}
+          {settingsAction}
+        </>}
       </div>
-      <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={onNavigate}
-        account={account} showTutor={mode === 'tutor'} />
     </div>
   );
 }
@@ -295,12 +405,13 @@ function Highlighted({ snippet }: { snippet: string }) {
     : <span key={index}>{part}</span>)}</>;
 }
 
-function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
+function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escapeHandled }: {
   opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
-  showTutor: boolean;
+  showTutor: boolean; escapeHandled: WeakSet<globalThis.KeyboardEvent>;
 }) {
   const t = useLanguage();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const [query, setQuery] = useState('');
   const [remoteQuery, setRemoteQuery] = useState('');
   const sessions = useInfiniteQuery({
@@ -338,6 +449,15 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
     onClose();
     onNavigate();
     void navigate(href);
+  };
+  const prefetch = (href: string) => {
+    const id = href.match(/^\/chat\/([^/?#]+)/)?.[1];
+    if (!id || !account?.id) return;
+    try {
+      void client.prefetchQuery(conversationQuery(account.id, decodeURIComponent(id)));
+    } catch {
+      void client.prefetchQuery(conversationQuery(account.id, id));
+    }
   };
   const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
     ...matchingSections.map(({ path, title, Icon }) => ({
@@ -377,6 +497,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
   };
   return (
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
+      __handledEscapeEvents={escapeHandled}
       title={t({ en: 'Search', zh: '搜索' })}
       classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}>
       <div className={styles.paletteHeader}>
@@ -404,6 +525,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: {
                 id={`${resultsId}-${index}`}
                 aria-selected={index === activeIndex}
                 className={option.remote ? `${styles.paletteResult} ${styles.paletteHit}` : styles.paletteResult}
+                onPointerEnter={() => prefetch(option.href)} onPointerDown={() => prefetch(option.href)} onFocus={() => prefetch(option.href)}
                 onClick={() => go(option.href)}>
                 {option.content}
               </button>
@@ -444,7 +566,26 @@ function ConversationListOptions({ user, organization, organize }: {
   const archivedRows = archived.data?.pages.flatMap((page) => page.sessions);
   const restore = useMutation({
     mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
-    onSuccess: () => {
+    onMutate: async (id) => {
+      const archivedKey = ['sessions-archived', user] as const;
+      const activeKey = ['sessions', user] as const;
+      await Promise.all([
+        client.cancelQueries({ queryKey: archivedKey }),
+        client.cancelQueries({ queryKey: activeKey }),
+      ]);
+      const previousArchived = client.getQueryData<SessionsInfiniteData>(archivedKey);
+      const previousActive = client.getQueryData<SessionsInfiniteData>(activeKey);
+      const row = previousArchived?.pages.flatMap((page) => page.sessions).find((item) => item.id === id);
+      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) => removeRow(old, id));
+      if (row) client.setQueryData<SessionsInfiniteData | undefined>(activeKey, (old) => insertRow(old, row));
+      return { previousArchived, previousActive };
+    },
+    onError: (error, _id, context) => {
+      restoreSessionSnapshot(client, ['sessions-archived', user], context?.previousArchived);
+      restoreSessionSnapshot(client, ['sessions', user], context?.previousActive);
+      mutationErrorToast(error, t);
+    },
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: ['sessions-archived', user] });
       void client.invalidateQueries({ queryKey: ['sessions', user] });
     },
@@ -479,7 +620,7 @@ function ConversationListOptions({ user, organization, organize }: {
     <Modal opened={opened} onClose={close} title={t({ en: 'Archived conversations', zh: '已归档的对话' })} size="md">
       <Stack gap="xs">
         {restore.error && <Alert color="red" role="alert">{restore.error.message}</Alert>}
-        {archived.isPending && <Loader size="sm" aria-label={t({ en: 'Loading', zh: '加载中' })} />}
+        {archived.isPending && <BrandLoading size={18} label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })} />}
         {archived.error && <Alert color="red">{archived.error.message}</Alert>}
         {archivedRows?.length === 0 && (
           <Text size="sm" c="dimmed">{t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}</Text>
@@ -528,9 +669,16 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
   return 'older';
 }
 
+function RecentLoading() {
+  const t = useLanguage();
+  return <div className={styles.recentSkeleton} role="status" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
+    <span aria-hidden /><span aria-hidden /><span aria-hidden /><span aria-hidden />
+  </div>;
+}
+
 function RecentConversations({ user, close }: { user: string; close: () => void }) {
   const t = useLanguage();
-  const sessions = useInfiniteQuery(recentSessions(user));
+  const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [filterOpen, filter] = useDisclosure(false);
@@ -544,7 +692,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
     serialize: (value) => value, deserialize: (value) => value === 'projects' ? 'projects' : 'list',
   });
   const byProject = organization === 'projects';
-  const projects = useQuery({ ...sidebarProjects(user), enabled: byProject && rows.some((row) => row.projectId) });
+  const projects = useQuery({ ...sidebarProjects(user), enabled: Boolean(user) && byProject && rows.some((row) => row.projectId) });
   const names = new Map(projects.data?.projects.map((project) => [project.id, project.name]));
   const today = calendarDay(new Date());
   const groups = new Map<string, SessionRow[]>();
@@ -568,14 +716,14 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
     <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs">
         <p className={styles.sectionLabel}>{label}</p>
-        <Group gap={2}>
+        {user && <Group gap={2}>
           <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
             onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
           </SdkButton>
           <ConversationListOptions user={user} organization={organization} organize={organize} />
-        </Group>
+        </Group>}
       </Group>
       {filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
         aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
@@ -589,7 +737,7 @@ function RecentConversations({ user, close }: { user: string; close: () => void 
           ))}
         </Group>
       )}
-      {sessions.isPending && <Loader size="xs" mx="sm" aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })} />}
+      {sessions.isPending && <RecentLoading />}
       {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
         {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
       </SdkButton>}
@@ -628,39 +776,88 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
   const client = useQueryClient();
   const navigate = useNavigate();
   const [menuOpened, setMenuOpened] = useState(false);
-  const [renaming, setRenaming] = useDisclosure(false);
+  const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useDisclosure(false);
   const [moving, setMoving] = useDisclosure(false);
   const [title, setTitle] = useState(row.title || row.topic || '');
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const wasRenaming = useRef(false);
+  const renameDone = useRef(false);
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
   const copyLabel = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
     : t({ en: 'Copy conversation link', zh: '复制对话链接' });
+  const sessionsKey = ['sessions', user] as const;
   const invalidate = () => void client.invalidateQueries({ queryKey: ['sessions', user] });
+  const prefetch = () => {
+    if (row.kind !== 'exam') void client.prefetchQuery(conversationQuery(user, row.id));
+  };
+  useEffect(() => {
+    if (renaming) {
+      wasRenaming.current = true;
+      renameDone.current = false;
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    } else if (wasRenaming.current) {
+      wasRenaming.current = false;
+      linkRef.current?.focus({ preventScroll: true });
+    }
+  }, [renaming]);
+  const rollback = (error: unknown, previous: SessionsInfiniteData | undefined) => {
+    restoreSessionSnapshot(client, sessionsKey, previous);
+    mutationErrorToast(error, t);
+  };
   const rename = useMutation({
     mutationFn: (next: string) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
       method: 'PATCH', body: JSON.stringify({ title: next }),
     }),
-    onSuccess: () => {
+    onMutate: (next) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { title: next })),
+    onError: (error, _next, context) => rollback(error, context?.previous),
+    onSettled: () => {
       invalidate();
       void client.invalidateQueries({ queryKey: ['sessions', 'recent'] });
       void client.invalidateQueries({ queryKey: ['conversation', user, row.id] });
-      setRenaming.close();
     },
   });
   const pin = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
       method: 'PATCH', body: JSON.stringify({ pinned: !row.pinned }),
     }),
-    onSuccess: invalidate,
+    onMutate: () => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { pinned: !row.pinned })),
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSettled: invalidate,
   });
+  const undoArchive = () => {
+    void (async () => {
+      await client.cancelQueries({ queryKey: sessionsKey });
+      client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, row));
+      try {
+        await api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'DELETE' });
+      } catch (error) {
+        client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, row.id));
+        mutationErrorToast(error, t);
+      } finally {
+        invalidate();
+        void client.invalidateQueries({ queryKey: ['sessions-archived', user] });
+      }
+    })();
+  };
   const archive = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'POST' }),
-    onSuccess: () => {
-      invalidate();
+    onMutate: async () => {
       setMenuOpened(false);
       if (window.location.pathname === href) void navigate('/', { replace: true });
+      return optimisticSessionUpdate(client, sessionsKey, (old) => removeRow(old, row.id));
     },
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSuccess: () => {
+      toast({
+        message: t({ en: 'Conversation archived', zh: '对话已归档' }),
+        action: { label: t({ en: 'Undo', zh: '撤销' }), onClick: undoArchive },
+      });
+    },
+    onSettled: invalidate,
   });
   const [tagging, { open: openTagging, close: closeTagging }] = useDisclosure(false);
   const [tagDraft, setTagDraft] = useState('');
@@ -669,22 +866,55 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
     mutationFn: (tags: string[]) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/tags`, {
       method: 'PUT', body: JSON.stringify({ tags }),
     }),
-    onSuccess: () => { invalidate(); closeTagging(); setMenuOpened(false); },
+    onMutate: (tags) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { tags })),
+    onError: (error, _tags, context) => rollback(error, context?.previous),
+    onSettled: invalidate,
   });
   const remove = useMutation({
     mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['sessions', user] });
-      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+    onMutate: async () => {
+      setConfirming.close();
       setMenuOpened(false);
       if (window.location.pathname === href) void navigate('/', { replace: true });
+      return optimisticSessionUpdate(client, sessionsKey, (old) => removeRow(old, row.id));
     },
+    onError: (error, _input, context) => rollback(error, context?.previous),
+    onSuccess: () => {
+      void client.removeQueries({ queryKey: ['conversation', user, row.id] });
+    },
+    onSettled: invalidate,
   });
-  return <div className={styles.recentRow} data-menu-open={menuOpened || undefined}>
-    <NavLink to={href} onClick={close} className={styles.recentLink} title={baseTitle}>
-      {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
-      <span className={styles.recentTitle}>{baseTitle}</span>
-    </NavLink>
+  const finishRename = (save: boolean) => {
+    if (!renaming || renameDone.current) return;
+    renameDone.current = true;
+    const next = title.trim();
+    setRenaming(false);
+    if (save && next && next !== (row.title || row.topic || '')) rename.mutate(next);
+  };
+  return <div className={styles.recentRow}>
+    {renaming ? (
+      <form className={styles.recentRename} onSubmit={(event) => {
+        event.preventDefault();
+        finishRename(true);
+      }}>
+        <input ref={renameInputRef} value={title} maxLength={200}
+          aria-label={t({ en: 'Conversation name', zh: '对话名称' })}
+          onChange={(event) => setTitle(event.currentTarget.value)}
+          onBlur={() => finishRename(true)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              finishRename(false);
+            }
+          }} />
+      </form>
+    ) : (
+      <NavLink ref={linkRef} to={href} onClick={close} className={styles.recentLink} title={baseTitle}
+        onPointerEnter={prefetch} onPointerDown={prefetch} onFocus={prefetch}>
+        {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
+        <span key={baseTitle} className={styles.recentTitle}>{baseTitle}</span>
+      </NavLink>
+    )}
     <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
       <Menu.Target>
         <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
@@ -695,14 +925,20 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
-          setTitle(row.title || row.topic || ''); rename.reset(); setRenaming.open();
+          setTitle(row.title || row.topic || '');
+          rename.reset();
+          setRenaming(true);
+          setMenuOpened(false);
         }}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
         <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} onClick={() => pin.mutate()}>
           {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
         </Menu.Item>
-        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => clipboard.copy(`${window.location.origin}${href}`)}>
+        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => {
+          clipboard.copy(`${window.location.origin}${href}`);
+          toast({ message: t({ en: 'Link copied', zh: '链接已复制' }) });
+        }}>
           {copyLabel}
         </Menu.Item>
         <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
@@ -712,7 +948,7 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
           {t({ en: 'Tags', zh: '标签' })}
           {row.tags?.length ? ` · ${row.tags.join(', ')}` : ''}
         </Menu.Item>
-        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} disabled={archive.isPending} onClick={() => archive.mutate()}>
+        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={() => archive.mutate()}>
           {t({ en: 'Archive', zh: '归档' })}
         </Menu.Item>
         <Menu.Divider />
@@ -722,31 +958,12 @@ function RecentLink({ row, user, close }: { row: SessionRow; user: string; close
       </Menu.Dropdown>
     </Menu>
     {moving && <MoveConversation row={row} user={user} close={setMoving.close} />}
-    <Modal opened={renaming} onClose={setRenaming.close} title={t({ en: 'Rename conversation', zh: '重命名对话' })} size="sm">
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const next = title.trim();
-        if (next && !rename.isPending) rename.mutate(next);
-      }}>
-        <Stack gap="sm">
-          <SdkInput size="lg" value={title} onChange={(event) => setTitle(event.currentTarget.value)}
-            data-autofocus maxLength={200} aria-label={t({ en: 'Conversation name', zh: '对话名称' })} />
-          {rename.error && <Alert color="red" role="alert">{rename.error.message}</Alert>}
-          <Group justify="flex-end" gap="xs">
-            <SdkButton color="secondary" variant="ghost" onClick={setRenaming.close}>
-              {t({ en: 'Cancel', zh: '取消' })}
-            </SdkButton>
-            <SdkButton color="primary" type="submit" disabled={!title.trim()} loading={rename.isPending}>
-              {t({ en: 'Save', zh: '保存' })}
-            </SdkButton>
-          </Group>
-        </Stack>
-      </form>
-    </Modal>
     <Modal opened={tagging} onClose={closeTagging} title={t({ en: 'Conversation tags', zh: '对话标签' })} size="sm">
       <form onSubmit={(event) => {
         event.preventDefault();
         const tags = [...new Set(tagDraft.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 12);
+        closeTagging();
+        setMenuOpened(false);
         saveTags.mutate(tags);
       }}>
         <TextInput value={tagDraft} onChange={(event) => setTagDraft(event.currentTarget.value)}

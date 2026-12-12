@@ -68,6 +68,8 @@ export interface LibraryEntry {
   language?: string | null;
   sourceText?: string;
   version?: number;
+  visibility?: string;
+  shareToken?: string | null;
 }
 
 export type Translate = (text: { en: string; zh: string }) => string;

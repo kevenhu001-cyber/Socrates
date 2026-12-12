@@ -5,7 +5,7 @@ import type {
   DemonstrationDiagnostics,
 } from '@socrates/core/demonstration';
 import { connectDemonstration } from './demonstrationClient';
-import { errorMessage } from './fieldCommon';
+import { errorMessage } from '@socrates/core/demonstrationFields/fieldCommon';
 import type { Problem, ViewSample } from './demonstrationProtocol';
 
 export function useDemonstrationVisibility(host: RefObject<HTMLElement | null>) {

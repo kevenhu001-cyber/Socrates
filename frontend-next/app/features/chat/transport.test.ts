@@ -139,6 +139,32 @@ describe('chat transport', () => {
     expect(onTurnSummary).toHaveBeenCalledWith({ summary: 'A short answer' });
   });
 
+  it('omits the durable client-turn binding for ephemeral streams', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock: ChatFetch = async (url, init) => {
+      calls.push({ url, init });
+      return sseResponse([
+        sseData({ choices: [{ delta: { content: 'private answer' } }] }),
+        'data: [DONE]\n\n',
+      ]);
+    };
+
+    const result = await streamChat(
+      {
+        messages: [{ role: 'user', content: 'do not retain this' }],
+        ephemeral: true,
+        clientTurn: { id: 'client-turn-must-not-send', input: { text: 'do not retain this' } },
+      },
+      { fetch: fetchMock, clientTurnId: 'client-turn-must-not-send', maxRetries: 0 },
+    );
+
+    expect(result.status).toBe('completed');
+    const body = readBody(calls[0]!.init);
+    expect(body.ephemeral).toBe(true);
+    expect(body.clientTurn).toBeUndefined();
+    expect(body.turnId).toBeUndefined();
+  });
+
   it('fills the legacy wire defaults when the caller omits preferences', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const fetchMock: ChatFetch = async (url, init) => {

@@ -18,6 +18,8 @@ export interface RenderContext {
   state: IntelligentUiState;
   setState: (updater: (previous: IntelligentUiState) => IntelligentUiState) => void;
   children: Map<string, IntelligentUiNode[]>;
+  nodesById: ReadonlyMap<string, IntelligentUiNode>;
+  tools: ReadonlyArray<unknown>;
   readOnly: boolean;
   surfaceRootId?: string;
 }
@@ -71,7 +73,14 @@ export function mergeDefaults(
 }
 
 export function resolve(value: unknown, context: RenderContext): unknown {
-  return resolveIntelligentUiValue(value, { state: context.state, tools: [] });
+  return resolveIntelligentUiValue(value, { state: context.state, tools: context.tools });
+}
+
+/** `when` is part of the node contract: hidden nodes are absent from the
+ *  rendered tree, but their state bindings remain available to siblings. */
+export function resolveVisible(node: IntelligentUiNode, context: RenderContext): boolean {
+  if (!('when' in node)) return true;
+  return Boolean(resolve(node.when, context));
 }
 
 export function setBoundValue(context: RenderContext, key: string, value: unknown): void {
@@ -81,13 +90,13 @@ export function setBoundValue(context: RenderContext, key: string, value: unknow
 
 /** A `prompt` action hands the text to the composer the same way dictation
  *  does, so the reader can edit before sending. */
-function dispatchPrompt(prompt: string): void {
+export function dispatchPrompt(prompt: string): void {
   const text = prompt.trim();
   if (!text) return;
   document.dispatchEvent(new CustomEvent('socrates:compose-prompt', { detail: { prompt: text } }));
 }
 
-function openSafeUrl(rawUrl: string): void {
+export function openSafeUrl(rawUrl: string): void {
   try {
     const url = new URL(rawUrl, window.location.href);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;

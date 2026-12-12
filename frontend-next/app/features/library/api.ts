@@ -12,36 +12,42 @@ import type {
 const FILES_PATH = '/api/v2/files';
 const ARTIFACTS_PATH = '/api/v2/artifacts';
 
+/** Shared by the list query and the share action so a publish/revoke refreshes
+ *  the row that opened the dialog. */
+export const LIBRARY_QUERY_KEY = ['library', 'entries'] as const;
+
 export interface LibraryPageData extends LibraryData {
   filesCursor: string | null;
   artifactsCursor: string | null;
 }
 
-export async function fetchLibraryPage({
-  filesCursor,
-  artifactsCursor,
-}: {
-  filesCursor: string | null;
-  artifactsCursor: string | null;
-}): Promise<LibraryPageData> {
+// Undefined starts a source; null means that source has no more pages.
+interface LibraryPageParam {
+  filesCursor: string | null | undefined;
+  artifactsCursor: string | null | undefined;
+}
+
+export const FIRST_LIBRARY_PAGE: LibraryPageParam = { filesCursor: undefined, artifactsCursor: undefined };
+
+export async function fetchLibraryPage({ filesCursor, artifactsCursor }: LibraryPageParam, signal?: AbortSignal): Promise<LibraryPageData> {
   const filesQuery = new URLSearchParams({ limit: '200' });
   if (filesCursor) filesQuery.set('cursor', filesCursor);
   const artifactsQuery = new URLSearchParams({ limit: '200' });
   if (artifactsCursor) artifactsQuery.set('cursor', artifactsCursor);
   const [filesResponse, artifactsResponse] = await Promise.all([
-    api<FilesResponse>(`${FILES_PATH}?${filesQuery}`),
-    api<ArtifactsResponse>(`${ARTIFACTS_PATH}?${artifactsQuery}`),
+    filesCursor === null ? null : api<FilesResponse>(`${FILES_PATH}?${filesQuery}`, { signal }),
+    artifactsCursor === null ? null : api<ArtifactsResponse>(`${ARTIFACTS_PATH}?${artifactsQuery}`, { signal }),
   ]);
   return {
-    files: Array.isArray(filesResponse.files) ? filesResponse.files : [],
-    artifacts: Array.isArray(artifactsResponse.artifacts) ? artifactsResponse.artifacts : [],
-    filesCursor: filesResponse.nextCursor ?? null,
-    artifactsCursor: artifactsResponse.nextCursor ?? null,
+    files: Array.isArray(filesResponse?.files) ? filesResponse.files : [],
+    artifacts: Array.isArray(artifactsResponse?.artifacts) ? artifactsResponse.artifacts : [],
+    filesCursor: filesResponse?.nextCursor ?? null,
+    artifactsCursor: artifactsResponse?.nextCursor ?? null,
   };
 }
 
 export async function fetchLibrary(): Promise<LibraryData> {
-  const page = await fetchLibraryPage({ filesCursor: null, artifactsCursor: null });
+  const page = await fetchLibraryPage(FIRST_LIBRARY_PAGE);
   return { files: page.files, artifacts: page.artifacts };
 }
 

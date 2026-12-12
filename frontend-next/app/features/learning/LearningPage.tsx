@@ -1,17 +1,17 @@
 import {
-  Alert, Badge, Button, Center, Checkbox, Group, Loader, Modal, NumberInput, Paper, SegmentedControl,
+  Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper,
   Stack, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, CheckCircleIcon, HelpIcon, LearningIcon, SearchIcon, StarFilledIcon, StarIcon, TrashIcon, UndoIcon } from '../../ui/icons';
+import { AlertIcon, CheckCircleIcon, HelpIcon, LearningIcon, StarFilledIcon, StarIcon, TrashIcon, UndoIcon } from '../../ui/icons';
 import { Link, useNavigate, useParams } from 'react-router';
 import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { useChatOptions } from '../chat/models';
-import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
 
@@ -33,6 +33,29 @@ type KnowledgeList = {
   items: KnowledgeNode[];
   summary: { total: number; fuzzy: number; internalized: number; blank: number };
 };
+
+function countOr(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+function normalizeMistakeList(data: Partial<MistakeList> | null | undefined): MistakeList {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  return { items, total: countOr(data?.total, items.length) };
+}
+
+function normalizeKnowledgeList(data: Partial<KnowledgeList> | null | undefined): KnowledgeList {
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const summary = data?.summary;
+  return {
+    items,
+    summary: {
+      total: countOr(summary?.total, items.length),
+      fuzzy: countOr(summary?.fuzzy),
+      internalized: countOr(summary?.internalized),
+      blank: countOr(summary?.blank),
+    },
+  };
+}
 
 const mistakeKey = ['learning', 'mistakes'] as const;
 const knowledgeKey = ['learning', 'knowledge'] as const;
@@ -293,12 +316,16 @@ export default function LearningPage() {
 
   const mistakes = useQuery({
     queryKey: mistakeKey,
-    queryFn: ({ signal }) => apiLegacy<MistakeList>('/api/mistakes?limit=200', { signal }),
+    queryFn: async ({ signal }) => normalizeMistakeList(
+      await apiLegacy<Partial<MistakeList>>('/api/mistakes?limit=200', { signal }),
+    ),
     enabled: Boolean(account.data),
   });
   const knowledge = useQuery({
     queryKey: knowledgeKey,
-    queryFn: ({ signal }) => apiLegacy<KnowledgeList>('/api/knowledge-boundary', { signal }),
+    queryFn: async ({ signal }) => normalizeKnowledgeList(
+      await apiLegacy<Partial<KnowledgeList>>('/api/knowledge-boundary', { signal }),
+    ),
     enabled: Boolean(account.data),
   });
   const markMistake = useMutation({
@@ -482,14 +509,19 @@ export default function LearningPage() {
           : t({ en: 'Track confidence and the evidence behind what you understand from tutor sessions.', zh: '跟踪知识点掌握程度，以及导师对话中的理解依据。' })}
       </Text>
       <Group justify="space-between" align="center" wrap="wrap">
-        <SegmentedControl value={activeSection} onChange={(value) => {
-          setQuery('');
-          void navigate(`/learning/${value}`);
-        }} aria-label={t({ en: 'Learning section', zh: '学习分区' })} data={[
-          { value: 'mistakes', label: t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` }) },
-          { value: 'knowledge', label: t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` }) },
-        ]} />
-        {activeSection === 'knowledge' && knowledge.data && <Group gap="xs">
+        <DirectorySegments
+          value={activeSection} onChange={(value) => {
+            setQuery('');
+            void navigate(`/learning/${value}`);
+          }} aria-label={t({ en: 'Learning section', zh: '学习分区' })}>
+          <DirectorySegments.Option value="mistakes">
+            {t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` })}
+          </DirectorySegments.Option>
+          <DirectorySegments.Option value="knowledge">
+            {t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` })}
+          </DirectorySegments.Option>
+        </DirectorySegments>
+        {activeSection === 'knowledge' && knowledge.data && knowledge.data.summary.total > 0 && <Group gap="xs">
           <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}</Badge>
           <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}</Badge>
           <Badge color="gray" variant="light">{t({ en: 'Not assessed', zh: '未评估' })} {knowledge.data.summary.blank}</Badge>
@@ -521,24 +553,19 @@ export default function LearningPage() {
       {activeSection === 'mistakes' && actionError && <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
         {actionError instanceof Error ? actionError.message : t({ en: 'Could not update exercises.', zh: '无法更新习题。' })}
       </Alert>}
-      {loading && <Center py="xl"><Stack align="center" gap="xs">
-        <Loader size="sm" />
-        <Text size="sm" c="dimmed">{t({ en: 'Loading learning data', zh: '正在加载学习数据' })}</Text>
-      </Stack></Center>}
+      {loading && <DirectoryRowsSkeleton rows={5} label={t({ en: 'Loading learning data', zh: '正在加载学习数据' })} />}
 
       {!loading && !loadError && activeSection === 'mistakes' && <>
         {(mistakes.data?.total ?? 0) > 0 && <Group className={directory.toolbar}>
-          <TextInput aria-label={t({ en: 'Search exercises', zh: '搜索习题' })}
-            placeholder={t({ en: 'Search exercises', zh: '搜索习题' })}
-            leftSection={<SearchIcon size={16} />} value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            className={directory.search} type="search" radius="xl" />
-          <SegmentedControl value={scope} onChange={(value) => setScope(value as typeof scope)} data={[
-            { value: 'open', label: t({ en: 'To practice', zh: '待练习' }) },
-            { value: 'favorite', label: t({ en: 'Favorites', zh: '收藏' }) },
-            { value: 'resolved', label: t({ en: 'Reviewed', zh: '已复习' }) },
-            { value: 'all', label: t({ en: 'All', zh: '全部' }) },
-          ]} />
+          <DirectorySearch label={t({ en: 'Search exercises', zh: '搜索习题' })} value={query} onChange={setQuery} />
+          <DirectorySegments
+            value={scope} onChange={(value) => setScope(value)}
+            aria-label={t({ en: 'Exercise filter', zh: '习题筛选' })}>
+            <DirectorySegments.Option value="open">{t({ en: 'To practice', zh: '待练习' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="favorite">{t({ en: 'Favorites', zh: '收藏' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="resolved">{t({ en: 'Reviewed', zh: '已复习' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="all">{t({ en: 'All', zh: '全部' })}</DirectorySegments.Option>
+          </DirectorySegments>
         </Group>}
         {visibleMistakes.length > 0 && <Stack gap="sm">
           <Checkbox checked={allVisibleSelected}
@@ -635,17 +662,12 @@ export default function LearningPage() {
           description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
             : scope === 'favorite' ? t({ en: 'Star an exercise to keep it here for later.', zh: '点击星标收藏习题，之后可以在这里继续练习。' })
               : t({ en: 'Incorrect answers in tutor quizzes will appear here automatically.', zh: '导师测验中的错误答案会自动收录在这里。' })}
-          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
         />}
       </>}
 
       {!loading && !loadError && activeSection === 'knowledge' && <>
-        {(knowledge.data?.summary.total ?? 0) > 0 && <TextInput
-          aria-label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-          placeholder={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-          leftSection={<SearchIcon size={16} />} value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          className={directory.search} type="search" radius="xl" />}
+        {(knowledge.data?.summary.total ?? 0) > 0 &&
+          <DirectorySearch label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })} value={query} onChange={setQuery} />}
         {visibleKnowledge.length > 0 && <KnowledgeNetwork items={visibleKnowledge} onPractice={practiceKnowledgeNode} />}
         {visibleKnowledge.length ? <Stack gap={0}>
           {visibleKnowledge.map((item) => <KnowledgeCard key={`${item.sessionId}:${item.nodeIndex}`}
@@ -657,7 +679,6 @@ export default function LearningPage() {
           title={query ? t({ en: 'No matching topics', zh: '没有匹配的知识点' }) : t({ en: 'No knowledge notes yet', zh: '暂无知识边界记录' })}
           description={query ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
             : t({ en: 'Knowledge notes appear as you study topics with the tutor.', zh: '开始与导师学习后，知识点记录会显示在这里。' })}
-          action={!query ? <Button radius="xl" onClick={startTutor}>{t({ en: 'Start tutoring', zh: '开始辅导' })}</Button> : undefined}
         />}
       </>}
     </Stack>

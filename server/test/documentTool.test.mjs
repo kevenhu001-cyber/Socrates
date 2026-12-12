@@ -43,14 +43,14 @@ test('one document capability exposes two strictly discriminated content contrac
   }
 });
 
-test('routing injection follows the offered tool and uses the unified envelope', () => {
+test('routing injection follows the offered tool and uses the unified envelope', async () => {
   const messages = [{ role: 'system', content: 'Tutor' }];
-  const routed = appendToolRoutingHints(messages, ['create_document', 'render_intelligent_ui']);
+  const routed = await appendToolRoutingHints(messages, ['create_document', 'render_intelligent_ui']);
   assert.match(routed[0].content, /create_document with \{kind:/);
   assert.doesNotMatch(routed[0].content, /When `create_plan`|When `create_spec`|one openui node/);
   assert.match(routed[0].content, /reader-facing mathematical expressions/);
   assert.deepEqual(
-    appendToolRoutingHints(routed, ['create_document', 'render_intelligent_ui']),
+    await appendToolRoutingHints(routed, ['create_document', 'render_intelligent_ui']),
     routed,
   );
 });

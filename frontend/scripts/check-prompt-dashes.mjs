@@ -46,6 +46,7 @@ const PROMPT_FILES = [
   'prompts/teacher-mode.md',
   'prompts/beagle.md',
   'prompts/code-interpreter.md',
+  'prompts/visualization.md',
   'prompts/learning-modes.md',
   'prompts/research.md',
   /* client-loaded prompts and the modules that compose them */

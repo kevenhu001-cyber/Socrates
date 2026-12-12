@@ -1,8 +1,8 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
 /* The latin and CJK faces relay through unicode-range: Inter covers latin
-   (with accents, cyrillic and greek), while OpenAI Sans SC is the primary
-   CJK face and deliberately contains no Latin at all. Noto Sans SC stays
-   as the fallback for rare glyphs outside the SC coverage. */
+   (with accents, cyrillic and greek). Platform CJK fonts stay ahead of the
+   self-hosted Noto Sans SC fallback so macOS, Windows and Android do not
+   download a webfont for text they can already render well. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -22,14 +22,6 @@
 }
 
 @font-face {
-  font-family: 'OpenAI Sans SC';
-  src: url('../../assets/font/OpenAISansSC-Variable-Full-VF.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 300 700;
-  unicode-range: U+3000-30FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FA1F;
-}
-
-@font-face {
   font-family: 'Noto Sans SC';
   src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
   font-display: swap;
@@ -45,14 +37,15 @@
 }
 
 :root {
-  --sc-font-ui: 'Inter', 'OpenAI Sans SC', 'Noto Sans SC', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-  --sc-font-mono: 'JetBrains Mono', 'OpenAI Sans SC', 'Noto Sans SC', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sc-font-ui: 'Inter', ui-sans-serif, -apple-system, system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', Helvetica, Arial, sans-serif;
+  --sc-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   --sc-weight-medium: 500;
   --sc-weight-bold: 700;
 
   --sc-content-width: 48rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
+  --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
   --sc-topbar-height: 52px;
   --sc-control-small: 32px;
   --sc-control: 36px;
@@ -63,6 +56,7 @@
   --sc-radius-menu: 16px;
   --sc-radius-dialog: 24px;
   --sc-radius-composer: 28px;
+  --sc-radius-figure: 20px;
   --sc-radius-bubble: 24px;
   --sc-radius-pill: 999px;
   --sc-motion-fast: 150ms;
@@ -70,14 +64,17 @@
   --sc-motion-overlay: 180ms;
   --sc-motion-drawer: 240ms;
   --sc-motion-reveal: 350ms;
+  --sc-motion-dock: 340ms;
+  --sc-motion-shimmer: 1.45s;
   --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
   --sc-ease-panel: var(--sc-ease-out);
+  --sc-ease-dock: cubic-bezier(.4, 0, .2, 1);
 }
 
 /* Use the pinned Apps SDK UI palette for the default theme. Mantine still
    owns mode selection and mirrors it to the SDK's data-theme attribute. */
 :root[data-mantine-color-scheme] {
-  --sc-canvas: var(--gray-0);
+  --sc-canvas: var(--gray-25);
   --sc-sidebar: var(--color-surface-secondary);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
@@ -115,6 +112,15 @@
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
   --sc-mask: rgb(0 0 0 / 44%);
+
+  /* Phone chrome roles (47.999em and under): the dark stage behind the
+     floating sheet, the sheet itself, inset control wells, raised cards and
+     the navigation drawer. */
+  --sc-phone-backdrop: var(--sc-sidebar);
+  --sc-phone-sheet: var(--sc-panel);
+  --sc-phone-control: var(--sc-group);
+  --sc-phone-card: var(--sc-float);
+  --sc-phone-drawer: var(--sc-panel);
 }
 
 :root[data-mantine-color-scheme='light'] {
@@ -127,6 +133,7 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer: 0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
+  --sc-shadow-composer-focus: 0 0 0 1px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -138,15 +145,27 @@
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
+  --sc-shadow-composer-focus: inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%), 0 10px 32px rgb(0 0 0 / 24%);
   --sc-weight-medium: 450;
   --sc-weight-bold: 600;
+}
+
+/* The default dark phone stage is pinned to the measured reference values —
+   deeper than the shared surface ladder so the sheet, wells and drawer read
+   as distinct planes. */
+:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
+  --sc-phone-backdrop: #0b0b0b;
+  --sc-phone-sheet: #191919;
+  --sc-phone-control: #303030;
+  --sc-phone-card: #202020;
+  --sc-phone-drawer: #111;
 }
 
 :root[data-theme-style='philosophy'] {
   --sc-action: var(--sc-brand-fill);
   --sc-action-hover: var(--sc-brand-hover);
   --sc-action-text: var(--sc-on-action);
-  --sc-font-display: 'Noto Sans SC', Newsreader, 'PingFang SC', 'Microsoft YaHei', serif;
+  --sc-font-display: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
   --sc-composer-line: var(--sc-line);
   --sc-composer-focus: var(--sc-line-strong);
   --sc-composer-action: var(--sc-brand-fill);
@@ -177,6 +196,7 @@
   --sc-line-soft: rgb(120 100 80 / 8%);
   --sc-line-strong: rgb(120 100 80 / 24%);
   --sc-brand-fill: #a85832;
+  --sc-phone-drawer: var(--sc-sidebar);
 }
 
 :root[data-theme-style='philosophy'][data-mantine-color-scheme='dark'] {
@@ -199,6 +219,9 @@
   --sc-line-strong: rgb(230 215 190 / 22%);
   --sc-brand-fill: #d48255;
   --sc-on-action: var(--sc-canvas);
+  --sc-phone-backdrop: var(--sc-canvas);
+  --sc-phone-control: var(--sc-soft);
+  --sc-phone-drawer: var(--sc-sidebar);
 }
 
 :root[data-mantine-color-scheme] {
@@ -242,6 +265,8 @@
     --sc-motion-overlay: 0ms;
     --sc-motion-drawer: 0ms;
     --sc-motion-reveal: 0ms;
+    --sc-motion-dock: 0ms;
+    --sc-motion-shimmer: 0ms;
   }
 }
 

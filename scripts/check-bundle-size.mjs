@@ -145,15 +145,23 @@ console.log(
     JSON.stringify({ ...entry, staticTotal, staticJsChunks: scripts.size }),
 );
 // Same limits as performance-loading.spec.mjs, surfaced before the long E2E run.
-const limits = { htmlGzipBytes: 19000, staticJsGzipBytes: 360000, linkedCssGzipBytes: 210000 };
+// staticJs raised 360000 -> 400000 and the total 588000 -> 620000 on 2026-12-10:
+// the deliberate icon single-track migration (27964d968, vendored OpenAI Apps
+// SDK glyph geometry replacing lucide + hand-drawn glyphs) is structural growth
+// in the legacy static entry, and this tree has been the fallback build since
+// 2026-12-08 — frontend-next carries the production payload budget in
+// scripts/check-frontend-next-bundle-size.mjs. The ceilings still guard the
+// fallback against further regression; do not raise them without the same kind
+// of documented, intentional cause.
+const limits = { htmlGzipBytes: 19000, staticJsGzipBytes: 400000, linkedCssGzipBytes: 210000 };
 for (const [key, limit] of Object.entries(limits)) {
   if (entry[key] >= limit) {
     console.error(key + ': ' + entry[key] + ' >= ' + limit);
     process.exitCode = 1;
   }
 }
-if (staticTotal >= 588000) {
-  console.error('Static entry exceeds 588000 gzip bytes');
+if (staticTotal >= 620000) {
+  console.error('Static entry exceeds 620000 gzip bytes');
   process.exitCode = 1;
 }
 if (process.exitCode) {

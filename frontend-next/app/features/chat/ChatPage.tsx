@@ -1,18 +1,20 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
-  Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
+  ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
   Menu, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
+import { BrandLoading, BrandMark } from '../../ui/BrandMark';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
@@ -25,28 +27,43 @@ import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTo
 import { ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import { useIncognito } from './incognito';
+import { conversationQuery } from './sessionQueries';
+import { ShareConversationContext } from './sessionContext';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon, LibraryIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon, NewChatIcon,
   PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
+/* The transcript lazily imports the Markdown pipeline (plus KaTeX) on the
+   first message render. Kicking off that fetch with the route chunk lets it
+   overlap the session/config requests instead of chaining after them, so a
+   conversation rarely paints raw markdown source and then re-typesets it. */
+void import('./Markdown');
+
 export default function ChatPage() {
-  const { chatId } = useParams();
+  const chatId = useMatch('/chat/:chatId')?.params.chatId;
   const [search] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeState = location.state as { composePrompt?: unknown } | null;
+  const routeState = location.state as { composePrompt?: unknown; composeSend?: unknown; adoptedFrom?: unknown } | null;
   const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
+  const initialAutoSend = routeState?.composeSend === true;
+  const adoptedFrom = typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
   const t = useLanguage();
   /* Toggling incognito re-keys the conversation: both directions reset to a
      fresh ephemeral (or fresh standard) draft, never carrying content across. */
   const incognito = useIncognito((state) => state.on);
+  const [draftGen, setDraftGen] = useState(0);
+  const [prevPath, setPrevPath] = useState(location.pathname);
+  if (prevPath !== location.pathname) {
+    setPrevPath(location.pathname);
+    if (!chatId) setDraftGen((generation) => generation + 1);
+  }
   const session = useQuery({
-    queryKey: ['conversation', account.data?.id, chatId],
-    queryFn: ({ signal }) => api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId ?? '')}?tail=40`, { signal }),
+    ...conversationQuery(account.data?.id ?? '', chatId ?? ''),
     enabled: Boolean(chatId && account.data),
   });
 
@@ -63,24 +80,31 @@ export default function ChatPage() {
       </Button>
     </div>;
   }
-  if (chatId && session.isPending) return <Center h="100%"><Loader aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
+  if (chatId && session.isPending) return <Center h="100%"><BrandLoading delayed size={30} label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
-  return <Conversation key={`${account.data.id}:${chatId ?? search.get('project') ?? 'new'}:${incognito ? 'incognito' : 'standard'}`}
-    session={session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
-    projectId={session.data?.projectId ?? search.get('project') ?? undefined}
-    initialPrompt={initialPrompt} />;
+  const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
+  const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
+  const conversationKey = chatId && adoptedFrom && !incognito ? adoptedFrom : baseKey;
+  return <Conversation key={conversationKey} conversationKey={conversationKey}
+    session={incognito ? undefined : session.data} userId={account.data.id} userName={account.data.displayName?.split(/\s+/)[0] || undefined}
+    projectId={incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)}
+    initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
 }
 
-function HomeTitle({ name }: { name?: string }) {
+function HomeTitle({ name, showMode }: { name?: string; showMode?: boolean }) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const greeting = mobile
-    ? t({ en: 'What’s on your mind?', zh: '今天想聊点什么？' })
+    ? name
+      ? t({ en: `Welcome, ${name}`, zh: `欢迎，${name}` })
+      : t({ en: 'What’s on your mind?', zh: '今天想聊点什么？' })
     : name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return <div className={styles.homeGreeting}>
+    {mobile && <BrandMark size={42} className={styles.homeMark} />}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
+    {mobile && showMode && <ChatModeSwitch className={styles.homeMode} />}
   </div>;
 }
 
@@ -92,9 +116,19 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   setFindButton: (node: HTMLButtonElement | null) => void;
 }) {
   const t = useLanguage();
+  const incognito = useIncognito((state) => state.on);
+  const showShare = useContext(ShareConversationContext);
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
+  const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
+  const newChatLabel = t({ en: 'New chat', zh: '新对话' });
+  const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
+  const findButton = <IconButton ref={setFindButton}
+    aria-label={findLabel} title={findLabel}
+    aria-expanded={findOpen} onClick={onFind}>
+    <SearchIcon size={20} />
+  </IconButton>;
   const original = session?.branchedFrom?.sessionId && (
     <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
       {t({ en: 'Original conversation', zh: '原始对话' })}
@@ -102,65 +136,90 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   );
   if (mobile) {
     if (!mobileHeaderSlot) return null;
-    if (!session) return modeLocked ? null : createPortal(<ChatModeSwitch />, mobileHeaderSlot);
+    if (!session) return null;
     return createPortal(<div className={styles.mobileThreadHeader}>
       <div className={styles.threadHeading}><Title order={1} className={styles.threadTitle}>{title}</Title>{original}</div>
-      <ShareConversation id={session.id} onFind={onFind} setFindButton={setFindButton} />
+      <div className={styles.mobileThreadActions}>
+        <ActionIcon component={Link} to="/" variant="subtle" color="gray"
+          aria-label={newChatLabel} title={newChatLabel}><NewChatIcon size={20} /></ActionIcon>
+        {findButton}
+        {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
+          <ShareIcon size={20} />
+        </IconButton>}
+      </div>
     </div>, mobileHeaderSlot);
   }
-  return <header className={styles.threadHeader}>
-    <ModelSelector chatHeader />
+  return <header className={styles.threadHeader} data-chat-header>
+    <div className={styles.headerLead}>
+      {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
+        aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+        aria-pressed={incognito}
+        onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+        <IncognitoIcon size={20} />
+      </ActionIcon>}
+      <ModelSelector chatHeader />
+    </div>
     {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
     {session && <>
       <Title order={1} className={styles.threadTitle}>{title}</Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {original}
-        <IconButton ref={setFindButton}
-          aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-          aria-expanded={findOpen} onClick={onFind}>
-          <SearchIcon size={18} />
-        </IconButton>
-        <ShareConversation id={session.id} />
+        {findButton}
+        {showShare && <Button onClick={showShare} size="compact-sm" variant="subtle" color="gray"
+          className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
+          aria-label={shareLabel} title={shareLabel}>
+          {t({ en: 'Share', zh: '分享' })}
+        </Button>}
       </Group>
     </>}
   </header>;
 }
 
-function Conversation({ session, userId, userName, projectId, initialPrompt }: {
+function Conversation({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversationKey }: {
   session?: SessionDetail;
   userId: string;
   userName?: string;
   projectId?: string;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
+  conversationKey: string;
 }) {
   const { model, pending } = useModels();
-  const conversation = useConversation({ session, userId, model, projectId });
+  const conversation = useConversation({ session, userId, model, projectId, conversationKey });
   if (session?.kind === 'exam') return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return <AssistantRuntimeProvider runtime={conversation.runtime}>
     <ConversationBody session={session} userId={userId} userName={userName} projectId={projectId}
-      initialPrompt={initialPrompt} conversation={conversation} noModel={!model && !pending} />
+      initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} conversation={conversation} noModel={!model && !pending} />
   </AssistantRuntimeProvider>;
 }
 
-function ConversationBody({ session, userId, userName, projectId, initialPrompt, conversation, noModel }: {
+function ConversationBody({ session, userId, userName, projectId, initialPrompt, initialAutoSend = false, conversation, noModel }: {
   session?: SessionDetail;
   userId: string;
   userName?: string;
   projectId?: string;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
   conversation: ReturnType<typeof useConversation>;
   noModel: boolean;
 }) {
+  const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
-  const draftKey = session?.id ?? (projectId ? `project:${projectId}` : 'new');
+  const draftKey = session?.id ?? conversation.activeSessionId ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
-  const [pendingInitialPrompt, setPendingInitialPrompt] = useState(initialPrompt);
+  const [shareOpen, { open: showShare, close: closeShare }] = useDisclosure(false);
+  const shareId = !incognito ? session?.id : undefined;
+  const [pendingInitialPrompt, setPendingInitialPrompt] = useState<{ text: string; autoSend: boolean }>();
+  useEffect(() => {
+    if (initialPrompt) setPendingInitialPrompt({ text: initialPrompt, autoSend: initialAutoSend });
+  }, [initialPrompt, initialAutoSend]);
+  const consumeInitialPrompt = useCallback(() => setPendingInitialPrompt(undefined), []);
   useLayoutEffect(() => {
     const element = dock.current;
     const scrollport = viewport.current;
@@ -177,11 +236,18 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     // editor, focus and open UI to a second independently mounted composer.
     const previous = homeDockTop.current;
     homeDockTop.current = null;
-    if (previous == null || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
+    if (previous == null || shouldReduceMotion()) return;
     const delta = previous - element.getBoundingClientRect().top;
     if (Math.abs(delta) < 12) return;
-    const flight = element.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
-      duration: motion.panel, easing: getComputedStyle(element).getPropertyValue('--sc-ease-panel').trim() || 'ease-out',
+    // Move the whole footer, not just the composer: the glass backdrop and
+    // bottom treatment travel with the control instead of the input appearing
+    // to detach and fly across an already-docked footer. Long-distance travel
+    // uses an ease-in-out curve; the small-control ease-out curve covers most
+    // of the distance in its first frames and reads as a jump here.
+    const target = element.parentElement ?? element;
+    const flight = target.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], {
+      duration: motion.dock,
+      easing: getComputedStyle(target).getPropertyValue('--sc-ease-dock').trim() || 'cubic-bezier(.4, 0, .2, 1)',
     });
     return () => flight.cancel();
   }, [isEmpty]);
@@ -207,63 +273,82 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   }, { preventDefault: false }]], []);
 
   return <>
-    <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} />
-    <ThreadPrimitive.Root className={styles.thread}>
-      <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
-        setFindButton={(node) => { findButtonRef.current = node; }} />
-      <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-empty={isEmpty || undefined}>
-        {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
-          : <Transcript viewport={viewport} sessionId={sessionId}
-            storedMessages={conversation.messages}
-            variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
-            findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
-            loadAllEarlier={conversation.loadAllEarlier} />}
-        <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
-          {!isEmpty && <ScrollToBottom />}
-          <div ref={dock}>
-            {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
-            <TurnNotices conversation={conversation} />
-            <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
-            <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
-              draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
-              initialPrompt={pendingInitialPrompt} onInitialPromptConsumed={() => setPendingInitialPrompt(undefined)} />
-          </div>
-        </ThreadPrimitive.ViewportFooter>
-      </ThreadPrimitive.Viewport>
-    </ThreadPrimitive.Root>
+    <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} persistent={!incognito} />
+    <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
+      <ThreadPrimitive.Root className={styles.thread}>
+        <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
+          setFindButton={(node) => { findButtonRef.current = node; }} />
+        <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={isEmpty || undefined}>
+          {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} showMode={!sessionId} />}</div>
+            : <Transcript viewport={viewport} sessionId={sessionId}
+              storedMessages={conversation.messages} freshIds={conversation.freshIds}
+              variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
+              findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
+              loadAllEarlier={conversation.loadAllEarlier} />}
+          <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
+            {!isEmpty && <ScrollToBottom />}
+            <div ref={dock}>
+              {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
+              <TurnNotices conversation={conversation} />
+              <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
+              <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
+                draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
+                initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
+                onInitialPromptConsumed={consumeInitialPrompt} />
+            </div>
+          </ThreadPrimitive.ViewportFooter>
+        </ThreadPrimitive.Viewport>
+      </ThreadPrimitive.Root>
+      {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
+    </ShareConversationContext.Provider>
   </>;
 }
 
-function ConversationDraft({ storageKey }: { storageKey: string }) {
+function ConversationDraft({ storageKey, persistent = true }: { storageKey: string; persistent?: boolean }) {
   const aui = useAui();
+  const activeKey = useRef(storageKey);
   const pending = useRef<{ key: string; text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const flush = useCallback(() => {
     const draft = pending.current;
     if (!draft) return;
     clearTimeout(draft.timer);
     pending.current = null;
-    try {
-      if (draft.text) localStorage.setItem(draft.key, draft.text);
-      else localStorage.removeItem(draft.key);
-    } catch { /* Storage is best-effort. */ }
-  }, []);
+    if (persistent) {
+      try {
+        if (draft.text) localStorage.setItem(draft.key, draft.text);
+        else localStorage.removeItem(draft.key);
+      } catch { /* Storage is best-effort. */ }
+    }
+  }, [persistent]);
   useAuiEvent('composer.textChange', ({ messageId, text }) => {
-    if (messageId) return;
+    if (messageId || !persistent) return;
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { key: storageKey, text, timer: setTimeout(flush, 300) };
   });
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      const composer = aui.composer();
-      if (saved && !composer.getState().text) composer.setText(saved);
-    } catch { /* Storage is best-effort. */ }
+    if (persistent) {
+      try {
+        const composer = aui.composer();
+        const current = composer.getState().text;
+        if (current) {
+          /* A first send turns the home/project draft into that conversation's
+             draft. Carry the text into the new key without resetting the live
+             editor while the address switches to the conversation. */
+          localStorage.setItem(storageKey, current);
+          if (activeKey.current !== storageKey) localStorage.removeItem(activeKey.current);
+        } else {
+          const saved = localStorage.getItem(storageKey);
+          if (saved) composer.setText(saved);
+        }
+      } catch { /* Storage is best-effort. */ }
+    }
+    activeKey.current = storageKey;
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, [aui, storageKey, flush]);
+  }, [aui, storageKey, persistent, flush]);
   return null;
 }
 
@@ -303,11 +388,12 @@ function QueueBanner({ queued, onCancel }: { queued: { text: string } | null; on
   </div>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: {
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
+  initialAutoSend?: boolean;
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
@@ -315,8 +401,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   projectId?: string;
 }) {
   const t = useLanguage();
+  const aui = useAui();
   const { mode, learningMode, setLearningMode, addLibraryFile, selectedConnectors, toggleConnector } = conversation;
   const root = useRef<HTMLFormElement | null>(null);
+  const incognito = useIncognito((state) => state.on);
+  const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
+  const handoffPreviousDraft = useRef<string | null>(null);
   /* A surface's `prompt` button hands its text to the composer instead of
      sending immediately, so the reader can edit before it goes out. */
   useEffect(() => {
@@ -330,17 +420,50 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
   }, []);
   useEffect(() => {
-    if (!initialPrompt) return;
-    setComposerText(root.current, initialPrompt);
+    if (!initialPrompt) {
+      handoffPreviousDraft.current = null;
+      return;
+    }
+    const composer = aui.composer();
+    /* Capture the existing draft once before the handoff overwrites it. The
+       draft sibling may not have rehydrated the composer yet on the first pass,
+       so fall back to the same storage key it owns. */
+    if (handoffPreviousDraft.current == null) {
+      handoffPreviousDraft.current = composer.getState().text;
+      if (!handoffPreviousDraft.current && !incognito && userId && draftKey) {
+        try { handoffPreviousDraft.current = localStorage.getItem(`socrates-next-draft:${userId}:${draftKey}`) ?? ''; } catch { /* Best-effort. */ }
+      }
+    }
+    const previousDraft = handoffPreviousDraft.current;
+    const handoffText = !initialAutoSend && previousDraft.trim() && previousDraft !== initialPrompt
+      ? `${previousDraft}\n\n${initialPrompt}`
+      : initialPrompt;
+    composer.setText(handoffText);
     root.current?.querySelector('textarea')?.focus();
-    onInitialPromptConsumed?.();
-  }, [initialPrompt, onInitialPromptConsumed]);
+    if (!initialAutoSend) {
+      onInitialPromptConsumed?.();
+      return undefined;
+    }
+    if (disabled || sendBlocked) return undefined;
+    /* Let the controlled textarea paint the handed-off prompt before the
+       programmatic send, then consume the route state exactly once. A draft
+       that was already waiting in the composer belongs to the user, so put it
+       back after the handoff instead of silently discarding it. */
+    const frame = requestAnimationFrame(() => {
+      composer.setText(initialPrompt);
+      composer.send();
+      if (previousDraft.trim() && previousDraft !== initialPrompt) composer.setText(previousDraft);
+      onInitialPromptConsumed?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [aui, disabled, draftKey, incognito, initialAutoSend, initialPrompt, onInitialPromptConsumed, sendBlocked, userId]);
 
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const [editing, setEditing] = useState(false);
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
@@ -362,7 +485,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
   const [canvasText, setCanvasText] = useState('');
   const [canvasSaved, setCanvasSaved] = useState(false);
-  const canvasKey = userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
+  const canvasKey = !incognito && userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
   const openCanvas = () => {
     if (canvasKey) {
       try { setCanvasText(localStorage.getItem(canvasKey) ?? ''); } catch { setCanvasText(''); }
@@ -405,7 +528,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     textarea.focus();
     textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
   };
-  const incognito = useIncognito((state) => state.on);
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
@@ -413,13 +535,18 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
     {slash.menu}
-    <ComposerPrimitive.AttachmentDropzone asChild>
+    <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
       data-stacked={contextCount > 0 || draft.includes('\n') || undefined}
-      data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}>
+      data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
+      data-editing={(mobile && editing) || undefined} data-draft={draft.length > 0 || undefined}
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (!event.currentTarget.contains(next) && !(next instanceof Element && next.closest('[data-composer-popup]'))) setEditing(false);
+      }}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile}
+        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
@@ -429,8 +556,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={placeholder} aria-label={inputLabel}
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={incognito || !followUp ? placeholder : inputLabel} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu} unstable_focusOnScrollToBottom={false}
+          onFocus={() => setEditing(true)}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
           onKeyDown={(event) => {
             slash.inputProps.onKeyDown(event);
@@ -510,7 +638,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           <Button variant="light" disabled={!canvasText.trim()} onClick={askAboutCanvas}>
             {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
           </Button>
-          <Button disabled={!canvasText.trim()} loading={saveCanvasToLibrary.isPending}
+          <Button disabled={!canvasText.trim() || incognito} loading={saveCanvasToLibrary.isPending}
             onClick={() => saveCanvasToLibrary.mutate()}>
             {t({ en: 'Save to library', zh: '存入资料库' })}
           </Button>
@@ -560,7 +688,7 @@ const MODE_PRESETS = [
     id: 'explore',
     Icon: GlobeIcon,
     label: { en: 'Explore', zh: '探索' },
-    sub: { en: 'Survey broadly before going deep', zh: '先全面survey再深入' },
+    sub: { en: 'Survey broadly before going deep', zh: '先全面梳理再深入' },
     instruction: {
       en: 'Explore this topic broadly first: map the main schools, key terms and open questions, then go deep on the most important thread and note what remains uncertain.',
       zh: '先广度探索这个主题：梳理主要流派、关键概念与未决问题，再深入最重要的线索，并指出仍不确定的部分。',
@@ -594,8 +722,9 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
+function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
+  incognito: boolean;
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
@@ -616,7 +745,7 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
   });
   const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const mobile = useMediaQuery('(max-width: 47.999em)');
-  const forcedColors = useMediaQuery('(forced-colors: active)');
+  const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -641,7 +770,7 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
       opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={{
-        transition: toolsTransition, duration: forcedColors ? 0 : motion.overlay, exitDuration: forcedColors ? 0 : 120,
+        transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
       }}
       onOpen={() => {
@@ -663,24 +792,25 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
       }}
       width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 320}
       classNames={{ dropdown: styles.composerMenu }}
-      styles={{ dropdown: { backgroundColor: 'var(--sc-composer-bg)', borderColor: 'var(--sc-composer-line)' } }}>
+      styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
-      <Menu.Dropdown inert={!toolsOpen}>
-        {mobile && <Menu.Item leftSection={<PhotosIcon />} onClick={() => images.current?.click()}>
+      <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
+        {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
+        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
-        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />}>
+        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
           {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<StackIcon />}>
+        <Menu.Item onClick={show} leftSection={<StackIcon />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料库添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
-        <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />}>
+        <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
             {mobile && <span className={styles.menuRowSub}>
@@ -688,13 +818,13 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
             </span>}
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<CameraIcon />} onClick={() => camera.current?.click()}>
+        {mobile && <Menu.Item leftSection={<CameraIcon />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
         {mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
@@ -717,7 +847,7 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
         {MODE_PRESETS.map((preset) => {
           const instruction = t(preset.instruction);
           const active = directive === instruction;
-          return <Menu.Item key={preset.id} aria-checked={active}
+          return <Menu.Item key={preset.id} role="menuitemradio" aria-checked={active}
             leftSection={<preset.Icon size={18} />}
             rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
             onClick={() => setDirective(active ? null : instruction)}>{t(preset.label)}</Menu.Item>;
@@ -751,13 +881,8 @@ function AttachmentMenu({ addLibraryFile, onOpenResearch, onOpenTemplates, onOpe
 
 type ShareVisibility = 'unlisted' | 'private';
 
-function ShareConversation({ id, onFind, setFindButton }: {
-  id: string;
-  onFind?: () => void;
-  setFindButton?: (node: HTMLButtonElement | null) => void;
-}) {
+function ShareConversation({ id, open, close }: { id: string; open: boolean; close: () => void }) {
   const t = useLanguage();
-  const [open, { open: show, close }] = useDisclosure(false);
   const [visibility, setVisibility] = useState<ShareVisibility>('unlisted');
   const { copy, status } = useCopyFeedback();
   const client = useQueryClient();
@@ -781,30 +906,7 @@ function ShareConversation({ id, onFind, setFindButton }: {
   const title = t({ en: 'Share conversation', zh: '分享对话' });
   const token = share.data?.token;
   const href = token ? `/a/${encodeURIComponent(token)}` : null;
-  return <>
-    {onFind ? (
-      <Menu position="bottom-end">
-        <Menu.Target>
-          <IconButton ref={setFindButton}
-            aria-label={t({ en: 'More conversation actions', zh: '更多对话操作' })}>
-            <EllipsisIcon />
-          </IconButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item leftSection={<SearchIcon size={18} />} onClick={onFind}>
-            {t({ en: 'Find in conversation', zh: '查找对话内容' })}
-          </Menu.Item>
-          <Menu.Item leftSection={<ShareIcon size={18} />} onClick={show}>{title}</Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-    ) : (
-      <Button onClick={show} size="compact-sm" variant="subtle" color="gray"
-        className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
-        aria-label={t({ en: 'Share this conversation', zh: '分享此对话' })}>
-        {t({ en: 'Share', zh: '分享' })}
-      </Button>
-    )}
-    <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
+  return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
         {share.isPending && <Loader size="sm" />}
@@ -844,6 +946,5 @@ function ShareConversation({ id, onFind, setFindButton }: {
           </Group>
         </>}
       </Stack>
-    </Modal>
-  </>;
+    </Modal>;
 }

@@ -7,9 +7,9 @@ import { compileDemonstrationRuntime } from '@socrates/core/demonstration';
 import { compileDemonstrationRuntimeAsync } from '@socrates/core/demonstrationAsync';
 import { inspectCompilation } from '../../packages/core/src/simulation/compiler/factory.js';
 import { requiredAlgorithms } from '../../packages/core/src/simulation/compiler/lazy.js';
-import { sampleField } from '../src/react/intelligent-ui/demonstration/sampleField.ts';
+import { sampleField } from '@socrates/core/demonstrationFields/sampleField';
 import { samplePlot } from '../src/react/intelligent-ui/demonstration/samplePlot.ts';
-import { extractIsosurface } from '../src/react/intelligent-ui/demonstration/geometry/marchingTetrahedra.ts';
+import { extractIsosurface } from '@socrates/core/demonstrationFields/geometry/marchingTetrahedra';
 import {
   createProjection,
   projectIsoFaces,
@@ -17,7 +17,7 @@ import {
   surfacePath,
   spaceCurvePath,
   spaceArrow,
-} from '../src/react/intelligent-ui/demonstration/geometry/projection.ts';
+} from '@socrates/core/demonstrationFields/geometry/projection';
 import {
   plotProjection,
   pathFor,

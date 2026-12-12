@@ -1,4 +1,5 @@
-import { DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { Button as SdkButton, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import directory from '../workspace/directory.module.css';
 import {
   detectExamLanguage, EXAM_DIFFICULTIES, EXAM_QUESTION_TYPES, examGenerationPrompt,
@@ -6,18 +7,21 @@ import {
 } from '@socrates/core/examModel';
 import type { ExamData } from '@socrates/contracts';
 import {
-  Alert, Button, Center, Checkbox, Group, Loader, NumberInput,
+  Alert, Button, Center, Checkbox, Group, NumberInput,
   Progress, Select, Stack, Text, TextInput, Textarea,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, apiResponse } from '../../lib/api';
+import { ApiError, api, apiResponse } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { ModelSelector, useModels } from '../chat/models';
 import { createChatStream, type ChatStreamController } from '../chat/transport';
 import { ExamSheet } from './ExamSheet';
+import { AlertIcon, ExamsIcon } from '../../ui/icons';
+import { BrandLoading } from '../../ui/BrandMark';
+import styles from './exam.module.css';
 
 type ExamRun = { abort: AbortController; stream?: ChatStreamController };
 
@@ -35,6 +39,7 @@ export default function ExamPage() {
   const { examId } = useParams();
   const t = useLanguage();
   const account = useAccount();
+  if (account.isPending) return <Center p="xl"><BrandLoading size={28} label={t({ en: 'Loading account', zh: '正在加载账户' })} /></Center>;
   if (!account.data) return <Center p="xl">
     <Button component={Link} to={`/sign-in?next=${encodeURIComponent(examId ? `/exam/${examId}` : '/exam')}`}>
       {t({ en: 'Sign in to open exams', zh: '登录后访问考试' })}
@@ -69,8 +74,29 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
       void client.invalidateQueries({ queryKey: ['sessions', userId] });
     },
   });
-  if (query.isPending) return <Center p="xl"><Loader /></Center>;
-  if (!query.data?.examData) return <Center p="xl"><Alert color="red">{query.error?.message ?? t({ en: 'Exam does not exist', zh: '考试不存在' })}</Alert></Center>;
+  if (query.isPending) return <Center p="xl"><BrandLoading size={28} label={t({ en: 'Loading exam', zh: '正在加载考试' })} /></Center>;
+  if (!query.data?.examData) {
+    const failed = query.isError && !(query.error instanceof ApiError && query.error.status === 404);
+    return <div className={directory.page}>
+      <DirectoryHeader title={t({ en: 'Exam', zh: '考试' })} />
+      {failed ? <Alert color="red" role="alert" icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load the exam', zh: '无法加载考试' })}>
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">{t({ en: 'Please try loading the exam again.', zh: '请重新加载考试。' })}</Text>
+          <SdkButton size="sm" color="secondary" variant="soft" loading={query.isFetching} onClick={() => void query.refetch()}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </SdkButton>
+        </Stack>
+      </Alert> : <DirectoryEmpty
+        icon={<ExamsIcon size={24} />}
+        title={t({ en: 'Exam not found', zh: '未找到考试' })}
+        description={t({ en: 'This exam may have been deleted, or the link may no longer work.', zh: '考试可能已删除，或链接已失效。' })}
+        action={<ButtonLink as={Link} to="/exam" color="secondary" variant="outline" size="lg">
+          {t({ en: 'Back to exams', zh: '返回考试' })}
+        </ButtonLink>}
+      />}
+    </div>;
+  }
   return <ExamSheet exam={query.data.examData} onSave={save.mutate} saving={save.isPending} error={save.error?.message} />;
 }
 
@@ -178,47 +204,61 @@ function ExamSetup({ userId }: { userId: string }) {
   }
 
   return <div className={directory.page}>
-    <Stack>
+    <Stack gap="lg">
       <DirectoryHeader title={t({ en: 'Create an exam', zh: '创建考试' })} action={<ModelSelector />} />
-      {error && <Alert color="red" role="alert">{error}</Alert>}
-      {!generating && partial && partial.length > 0 && (
-        <Alert color="yellow" variant="light" role="status" title={t({ en: 'Partial exam ready', zh: '已有部分题目' })}>
-          <Stack gap="xs" align="flex-start">
-            <Text size="sm">
-              {t({ en: `${partial.length} question${partial.length === 1 ? '' : 's'} were generated before generation stopped.`,
-                zh: `生成停止前已生成 ${partial.length} 道题。` })}
-            </Text>
-            <Group>
-              <Button size="compact-sm" loading={savingPartial} onClick={() => void savePartialExam()}>
-                {t({ en: 'Save as draft exam', zh: '保存为草稿考卷' })}
-              </Button>
-              <Button size="compact-sm" variant="subtle" onClick={() => setPartial(null)}>
-                {t({ en: 'Discard', zh: '放弃' })}
-              </Button>
+      <div className={styles.setup}>
+        <p className={styles.intro}>
+          {t({
+            en: 'Choose the material and format. Socrates generates one question at a time and saves the finished exam to your account.',
+            zh: '选择考试内容与题型。Socrates 会逐题生成，并把完成的考卷保存到你的账户。',
+          })}
+        </p>
+        {error && <Alert color="red" role="alert">{error}</Alert>}
+        {!generating && partial && partial.length > 0 && (
+          <Alert color="yellow" variant="light" role="status" title={t({ en: 'Partial exam ready', zh: '已有部分题目' })}>
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">
+                {t({ en: `${partial.length} question${partial.length === 1 ? '' : 's'} were generated before generation stopped.`,
+                  zh: `生成停止前已生成 ${partial.length} 道题。` })}
+              </Text>
+              <Group>
+                <Button size="compact-sm" loading={savingPartial} onClick={() => void savePartialExam()}>
+                  {t({ en: 'Save as draft exam', zh: '保存为草稿考卷' })}
+                </Button>
+                <Button size="compact-sm" variant="subtle" onClick={() => setPartial(null)}>
+                  {t({ en: 'Discard', zh: '放弃' })}
+                </Button>
+              </Group>
+            </Stack>
+          </Alert>
+        )}
+        <form className={styles.form} onSubmit={generate}>
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>{t({ en: 'Exam content', zh: '考试内容' })}</h2>
+            <TextInput placeholder={t({ en: 'For example, Fourier series', zh: '例如：傅里叶级数' })} label={t({ en: 'Topic', zh: '主题' })} required value={topic}
+              maxLength={500} disabled={generating} onChange={(event) => setTopic(event.currentTarget.value)} />
+            <Textarea label={t({ en: 'Instructions', zh: '要求' })} value={instructions}
+              maxLength={2000} disabled={generating} onChange={(event) => setInstructions(event.currentTarget.value)} />
+          </section>
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>{t({ en: 'Format', zh: '考卷格式' })}</h2>
+            <Group grow>
+              <NumberInput label={t({ en: 'Questions', zh: '题目数量' })} min={1} max={20} allowDecimal={false}
+                value={count} onChange={setCount} disabled={generating} />
+              <Select label={t({ en: 'Difficulty', zh: '难度' })} data={EXAM_DIFFICULTIES.map((id) => ({ value: id, label: t(labels[id]) }))}
+                value={difficulty} allowDeselect={false} onChange={(value) => value && setDifficulty(value)} disabled={generating} />
             </Group>
-          </Stack>
-        </Alert>
-      )}
-      <form onSubmit={generate}>
-        <Stack>
-          <TextInput placeholder={t({ en: 'For example, Fourier series', zh: '例如：傅里叶级数' })} label={t({ en: 'Topic', zh: '主题' })} required value={topic}
-            maxLength={500} disabled={generating} onChange={(event) => setTopic(event.currentTarget.value)} />
-          <Textarea label={t({ en: 'Instructions', zh: '要求' })} value={instructions}
-            maxLength={2000} disabled={generating} onChange={(event) => setInstructions(event.currentTarget.value)} />
-          <Group grow>
-            <NumberInput label={t({ en: 'Questions', zh: '题目数量' })} min={1} max={20} allowDecimal={false}
-              value={count} onChange={setCount} disabled={generating} />
-            <Select label={t({ en: 'Difficulty', zh: '难度' })} data={EXAM_DIFFICULTIES.map((id) => ({ value: id, label: t(labels[id]) }))}
-              value={difficulty} allowDeselect={false} onChange={(value) => value && setDifficulty(value)} disabled={generating} />
-          </Group>
-          <Checkbox.Group label={t({ en: 'Question types', zh: '题型' })} value={types} onChange={setTypes}>
-            <Group gap="md" mt="sm">
-              {EXAM_QUESTION_TYPES.map((type) => <Checkbox key={type} value={type} label={t(labels[type])} disabled={generating} />)}
-            </Group>
-          </Checkbox.Group>
-          {generating && <Progress value={progress} aria-label={t({ en: 'Generation progress', zh: '生成进度' })} />}
-          {!model && <Text size="sm" c="dimmed">{t({ en: 'Choose a model to generate questions.', zh: '请选择用于生成题目的模型。' })}</Text>}
-          <Group justify="flex-end">
+            <Checkbox.Group label={t({ en: 'Question types', zh: '题型' })} value={types} onChange={setTypes}>
+              <Group gap="md">
+                {EXAM_QUESTION_TYPES.map((type) => <Checkbox key={type} value={type} label={t(labels[type])} disabled={generating} />)}
+              </Group>
+            </Checkbox.Group>
+          </section>
+          {generating && <div className={styles.progress}>
+            <Progress value={progress} aria-label={t({ en: 'Generation progress', zh: '生成进度' })} />
+          </div>}
+          {!model && <Text size="sm" c="dimmed" pt="sm">{t({ en: 'Choose a model to generate questions.', zh: '请选择用于生成题目的模型。' })}</Text>}
+          <div className={styles.actions}>
             {generating && <Button variant="default" onClick={() => {
               run.current?.stream?.stop();
               run.current?.abort.abort();
@@ -226,9 +266,9 @@ function ExamSetup({ userId }: { userId: string }) {
             <Button type="submit" loading={generating} disabled={!model || !types.length || typeof count !== 'number' || count < 1 || count > 20}>
               {t({ en: 'Generate exam', zh: '生成考卷' })}
             </Button>
-          </Group>
-        </Stack>
-      </form>
+          </div>
+        </form>
+      </div>
     </Stack>
   </div>;
 }

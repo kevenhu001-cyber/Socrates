@@ -4,6 +4,26 @@
   position: relative;
 }
 
+/* Full-viewport boot veil. Its center and mark size match the prerendered
+   HydrateFallback exactly, so hydration swaps one for the other without any
+   positional jump; the single fade-out is the only transition the user sees. */
+.bootOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-body);
+  transition: opacity var(--sc-motion-standard, 240ms) var(--sc-ease-out, ease-out);
+}
+.bootOverlay[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .bootOverlay { transition: none; }
+}
+
 .main {
   height: 100%;
   min-height: 0;
@@ -39,12 +59,12 @@
   color: var(--mantine-color-text);
 }
 
-.mobileMode {
-  position: absolute;
-  inset-inline-start: 50%;
-  transform: translateX(-50%);
-  width: min(48vw, 12rem);
-  --segmented-control-background: var(--sc-group);
+/* Header controls hang on the right in one joined group: 2px gutters, full
+   22px outer corners and 8px inner seams so the pair reads as one pill. */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .headerSlot {
@@ -61,7 +81,7 @@
   flex: none;
   width: var(--sc-control-small);
   height: var(--sc-control-small);
-  border-radius: var(--sc-radius-row);
+  border-radius: 50%;
 }
 
 /* The docked rail and phone drawer share the navigation geometry. */
@@ -72,8 +92,6 @@
 
 .drawerOverlay {
   background: rgb(0 0 0 / 22%);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 
 .rail {
@@ -86,12 +104,15 @@
   transition: width var(--sc-motion-standard, 220ms) var(--sc-ease-panel, ease-out);
 }
 
-.drawer {
-  background: var(--sc-float);
+/* Doubled to outrank Mantine's own drawer surface (#212121 in dark). */
+.drawer.drawer {
+  background: var(--sc-phone-drawer, var(--sc-float));
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
   border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
+  border-start-end-radius: 24px;
+  border-end-end-radius: 24px;
 }
 
 .drawerBody {
@@ -109,6 +130,7 @@
   width: 100%;
   min-width: 0;
   color: var(--sc-nav-text, rgb(0 0 0 / 90%));
+  --sc-nav-outline-offset: -2px;
 }
 
 .navHeader {
@@ -147,7 +169,7 @@
   display: grid;
   gap: 1px;
   flex: none;
-  padding: 2px 8px 0;
+  padding: 2px 10px 0;
 }
 
 .navLink,
@@ -159,9 +181,10 @@
   min-width: 0;
   padding-block: 0;
   padding-inline: 8px 4px;
-  border: 0;
-  border-radius: var(--sc-radius-row);
+  border: 0 solid transparent;
+  border-radius: var(--sc-radius-pill);
   background: transparent;
+  background-clip: padding-box;
   color: inherit;
   text-decoration: none;
   text-align: start;
@@ -206,8 +229,18 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px 8px 8px;
+  padding: 18px 10px 8px;
   scrollbar-width: thin;
+}
+
+/* Phone drawer only: directory + account rows sit inside the scroll area
+   below the recents, separated by a hairline. */
+.navDirectory {
+  display: grid;
+  gap: 1px;
+  margin-block-start: 14px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--sc-sidebar-line);
 }
 
 .recents {
@@ -218,11 +251,45 @@
 .recentFilter { border-radius: 10px; }
 .recentFilter input { border-radius: inherit; }
 .recents .chromeButton {
+  --button-ring-offset: -1px;
   border-radius: 50%;
 }
 .recents .chromeButton::before,
 .recents .chromeButton::after {
   border-radius: 50%;
+  will-change: auto;
+}
+
+/* Rows mirror the real conversation list: one short group label, then
+   pill-shaped 26px rows at the same rhythm as `.recentLink`. A skeleton
+   that matches the final geometry is filled in place instead of replaced. */
+.recentSkeleton {
+  display: grid;
+  gap: 6px;
+  padding: 6px 8px 12px;
+}
+.recentSkeleton span {
+  height: 26px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-line-strong);
+}
+.recentSkeleton span:nth-child(1) { width: 26%; height: 8px; margin-block: 4px 8px; }
+.recentSkeleton span:nth-child(2) { width: 92%; }
+.recentSkeleton span:nth-child(3) { width: 74%; }
+.recentSkeleton span:nth-child(4) { width: 84%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .recentSkeleton {
+    animation: recent-loading-in 120ms var(--sc-ease-out) var(--sc-loading-delay) both,
+      recent-loading-pulse 1.65s ease-in-out calc(var(--sc-loading-delay) + 120ms) infinite;
+  }
+}
+@keyframes recent-loading-in {
+  from { opacity: 0; }
+  to { opacity: .85; }
+}
+@keyframes recent-loading-pulse {
+  0%, 100% { opacity: .85; }
+  50% { opacity: .45; }
 }
 .recentGroup > p {
   margin: 6px 8px 2px;
@@ -257,8 +324,6 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  border-radius: var(--sc-radius-row);
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
 .recentLink {
@@ -267,32 +332,50 @@
   gap: 5px;
   flex: 1;
   min-width: 0;
+  min-height: var(--sc-control-small);
   padding-inline: 8px 3px;
-  border-radius: inherit;
+  border: 0 solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--sc-radius-pill);
   color: inherit;
   text-decoration: none;
   font-size: 0.875rem;
-  line-height: 35px;
+  line-height: 1.25rem;
+  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
 }
 
 .recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.recentRename {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px 3px;
+}
+.recentRename input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 33px;
+  padding-inline: 4px;
+  border: 1px solid var(--sc-focus);
+  border-radius: 6px;
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+
 .recentAction {
   --color-text-secondary-ghost: var(--sc-sidebar-muted);
+  --button-ring-offset: -1px;
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: var(--sc-radius-row);
+  border-radius: 50%;
   transition: opacity var(--sc-motion-fast, 140ms) ease-out;
 }
-
-.railEmpty {
-  margin: 0;
-  padding: 2px 8px;
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
-  font-size: 0.875rem;
-  line-height: 1.5rem;
-}
+.recentAction::before,
+.recentAction::after { border-radius: 50%; will-change: auto; }
 
 .navFooter {
   display: flex;
@@ -313,7 +396,7 @@
   min-height: var(--sc-control);
   padding-inline: 8px 6px;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-pill);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -365,7 +448,111 @@
   flex: none;
   width: var(--sc-control-small);
   height: var(--sc-control-small);
-  border-radius: var(--sc-radius-row);
+  border-radius: 50%;
+}
+
+/* Phone drawer footer: settings circle, a wide search pill and a contrasting
+   new-chat disc — all rendered only under the mobile layout. */
+.drawerSearch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--sc-control-touch);
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-control, var(--sc-group));
+  color: var(--sc-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.drawerSearch > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawerNewChat {
+  flex: none;
+  width: var(--sc-control-touch);
+  height: var(--sc-control-touch);
+  min-width: var(--sc-control-touch);
+  min-height: var(--sc-control-touch);
+  border-radius: 50%;
+}
+/* Mantine paints its subtle variant inline via --ai-bg, so reach past it. */
+.drawerNewChat.drawerNewChat {
+  background: var(--sc-brand-fill);
+  color: var(--sc-on-action);
+}
+@media (hover: hover) {
+  .drawerNewChat.drawerNewChat:hover { background: var(--sc-brand-hover, var(--sc-brand-fill)); }
+}
+
+/* Bottom section dock on the phone: four icon tabs on the sheet tail, the
+   current page carries a sliding control well behind its glyph. */
+.phoneTabs {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: start;
+  padding-inline: 10%;
+  flex: none;
+  height: var(--sc-tab-space, 72px);
+  background: var(--sc-phone-sheet);
+  overflow: hidden;
+  transition: height var(--sc-motion-standard) var(--sc-ease-out),
+    opacity var(--sc-motion-standard) var(--sc-ease-out),
+    visibility var(--sc-motion-standard) var(--sc-ease-out);
+}
+.tabIndicator {
+  position: absolute;
+  left: 10%;
+  width: 20%;
+  top: 8px;
+  height: 44px;
+  transition: transform var(--sc-motion-standard) var(--sc-ease-out);
+}
+.tabIndicator::before {
+  content: '';
+  display: block;
+  margin: auto;
+  width: min(86%, 68px);
+  height: 100%;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-control);
+}
+.phoneTabs > a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  margin-block-start: 8px;
+  border-radius: var(--sc-radius-pill);
+  color: var(--sc-dimmed);
+  text-decoration: none;
+}
+.phoneTabs > a > svg {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+.phoneTabs > a[aria-current='page'] {
+  color: var(--sc-text);
+}
+.phoneTabs > a:active {
+  color: var(--sc-text);
+}
+.phoneTabs > a:active > svg {
+  transform: scale(.88);
+}
+.shell:has([data-composer-root][data-editing]) .phoneTabs {
+  height: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* The wordmark and recent list fold away in the compact rail, and the footer
@@ -498,9 +685,9 @@
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
   .newChat:hover,
-  .recentRow:hover,
+  .recentLink:hover,
   .accountTrigger:hover,
-  .paletteResult:hover { background: var(--sc-nav-hover); }
+  .paletteResult:hover { background-color: var(--sc-nav-hover); }
 
   .recentAction { opacity: 0; }
   .recentRow:hover .recentAction,
@@ -512,21 +699,35 @@
 
 /* A portalled menu moves focus off its row; keep its origin visible. */
 .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
-.recentRow:has([aria-current='page']),
-.recentRow[data-menu-open],
+.recentLink[aria-current='page'],
 .accountTrigger[aria-expanded='true'] {
-  background: var(--sc-nav-active);
+  background-color: var(--sc-nav-active);
   color: var(--sc-nav-active-text);
 }
+.recentAction[aria-expanded='true']::before { background: var(--sc-nav-active); }
 
 :is(.navLink, .newChat, .recentLink, .accountTrigger, .paletteResult):focus-visible {
   outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
+  outline-offset: var(--sc-nav-outline-offset, -2px);
 }
 
 @media (hover: none) {
   :is(.navLink, .newChat, .accountTrigger, .paletteResult):active,
-  .recentRow:has(.recentLink:active) { background: var(--sc-nav-active); }
+  .recentLink:active { background-color: var(--sc-nav-active); }
+}
+
+/* Touch rows get a 44px target with a 36px painted surface: the 4px
+   transparent border stays inside the hit area while padding-box clips the
+   highlight. The collapsed rail keeps its 36px circles. */
+@media (max-width: 47.999em), (pointer: coarse) {
+  .nav { --sc-nav-outline-offset: -5px; }
+  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink) {
+    min-height: var(--sc-control-touch);
+    border-block-width: 4px;
+  }
+  .recentAction { min-width: 44px; min-height: 44px; }
+  .recentAction::before,
+  .recentAction::after { inset: 6px; }
 }
 
 @media (max-width: 47.999em) {
@@ -535,8 +736,22 @@
   }
 
   .shell[data-reference-chrome] { --sc-topbar-height: 52px; }
-  .shell[data-reference-chrome] .header {
+  .shell[data-reference-chrome] .header,
+  .header[data-chat-header] {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
+
+  .header[data-chat-header] {
+    gap: 4px;
+    border-block-end: 0;
+  }
+
+  .header[data-chat-header] .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    border-radius: 50%;
   }
 
   .header .chromeButton {
@@ -552,29 +767,100 @@
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .navHeader { height: 52px; }
+  .navHeader { height: 56px; }
+  .navHeaderActions > * { min-width: 44px; min-height: 44px; }
+  .brand {
+    font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
+    font-size: 1.625rem;
+    font-weight: 400;
+  }
+  .brand > svg { width: 24px; height: 24px; }
   .navLink,
-  .newChat { height: 36px; font-size: 0.9375rem; }
-  .recentLink { font-size: 0.9375rem; line-height: 40px; }
+  .newChat { font-size: 0.9375rem; }
+  .navScroll { padding: 12px 16px 8px; }
+  .nav .navScroll .recentLink { min-height: 48px; }
+  .recentLink { font-size: 0.9375rem; }
   .navFooter {
-    min-height: calc(56px + env(safe-area-inset-bottom));
-    padding-block-end: calc(6px + env(safe-area-inset-bottom));
+    gap: 10px;
+    min-height: 0;
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    border-block-start: 0;
   }
   .accountTrigger { min-height: 44px; font-size: 0.9375rem; }
-  .recentAction,
   .recents .chromeButton { min-width: 44px; min-height: 44px; }
   .recents .chromeButton::before,
   .recents .chromeButton::after { inset: 6px; }
   .footerAction,
   .paletteClose { min-width: 44px; min-height: 44px; }
+  .navFooter .footerAction {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    background: var(--sc-phone-control, var(--sc-group));
+  }
   .paletteSheet { margin-block-start: 0; }
   .paletteResult { min-height: 44px; }
+
+  /* Tabbed phone chrome: the shell becomes a column of dark stage, floating
+     sheet and section dock. The header rides the stage; the main surface
+     scrolls inside its rounded sheet. */
+  .shell[data-tabbed] {
+    --sc-topbar-height: 64px;
+    --sc-tab-space: calc(72px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    background: var(--sc-phone-backdrop);
+  }
+  .shell[data-tabbed] .main {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    padding-block-start: 0;
+    margin-block-start: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
+    background: var(--sc-phone-sheet);
+    border-radius: 28px 28px 0 0;
+  }
+  .shell[data-tabbed] .main:has([data-phone-directory]) {
+    background: var(--sc-phone-backdrop);
+    border-radius: 0;
+  }
+  .shell[data-tabbed] .header {
+    gap: 12px;
+    background: var(--sc-phone-backdrop);
+    padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
+      max(var(--sc-view-gutter), env(safe-area-inset-right));
+  }
+  .shell[data-tabbed] .header .headerActions > .chromeButton:first-child {
+    border-radius: 22px 8px 8px 22px;
+  }
+  .shell[data-tabbed] .header .headerActions > .chromeButton:last-child {
+    border-radius: 8px 22px 22px 8px;
+  }
+  .shell[data-tabbed] .header .chromeButton {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    background: var(--sc-phone-control);
+  }
+  .shell[data-tabbed] .header .chromeButton:active {
+    background: color-mix(in srgb, var(--sc-phone-control), var(--sc-text) 16%);
+  }
+  .shell[data-tabbed] .header .chromeButton[aria-pressed='true'] {
+    --ai-color: var(--sc-phone-backdrop);
+    background: var(--sc-text);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rail, .navLink, .newChat, .recentRow, .recentAction, .accountTrigger, .accountChevron {
+  .rail, .navLink, .newChat, .recentLink, .recentAction, .accountTrigger, .accountChevron,
+  .phoneTabs, .tabIndicator, .phoneTabs > a > svg {
     transition: none;
   }
+}
+
+@media (forced-colors: active) {
+  .tabIndicator::before { border: 1px solid ButtonText; }
+  .phoneTabs > a[aria-current='page'] { color: Highlight; }
 }
 
 .srOnly {

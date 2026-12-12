@@ -1883,6 +1883,71 @@ paths:
       responses:
         '204': { description: Deleted }
 
+  /api/mistakes/bulk:
+    patch:
+      tags: [mistakes]
+      operationId: bulkUpdateMistakes
+      description: >-
+        Update up to 200 caller-owned exercises in one statement. At least one
+        of `isFavorite`/`isResolved` is required; resolving stamps `resolvedAt`
+        server-side and unresolving clears it. Ids must be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              additionalProperties: false
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                isFavorite: { type: boolean }
+                isResolved: { type: boolean }
+      responses:
+        '200':
+          description: Number of rows updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
+    delete:
+      tags: [mistakes]
+      operationId: bulkDeleteMistakes
+      description: >-
+        Delete up to 200 caller-owned exercises in one statement. Rows outside
+        the caller's ownership are not matched and therefore not deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              additionalProperties: false
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Number of rows deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted: { type: integer }
+
   # ========================================================================
   # P2.3 — Tags & pinning
   # ========================================================================
@@ -2430,6 +2495,23 @@ paths:
   # ========================================================================
   # P5.2 — Notifications
   # ========================================================================
+  /api/notifications/public-key:
+    get:
+      tags: [notifications]
+      operationId: getPushPublicKey
+      description: >-
+        VAPID public key the browser uses to subscribe to web push, or null
+        when push delivery is not configured on this deployment.
+      responses:
+        '200':
+          description: Public key or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  publicKey: { type: string, nullable: true }
+
   /api/notifications/register:
     post:
       tags: [notifications]
@@ -3169,6 +3251,39 @@ paths:
     get:
       tags: [archive]
       summary: EXISTING — public read-only view
+  /api/public/artifacts/{token}:
+    get:
+      tags: [artifacts]
+      operationId: getPublicArtifact
+      summary: Public read-only view of a published artifact
+      description: >-
+        Resolves an artifact share token (`/a/:token`). Private, revoked and
+        unknown tokens all return 404 so the owner's library cannot be
+        enumerated from the reader.
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The public projection of the artifact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind: { type: string, enum: [artifact] }
+                  id: { type: string, format: uuid }
+                  type: { type: string }
+                  title: { type: string }
+                  source: { type: string }
+                  language: { type: string, nullable: true }
+                  version: { type: integer }
+                  visibility: { type: string, enum: [unlisted, public] }
+                  updatedAt: { type: string, format: date-time }
+        '404':
+          description: Unknown, revoked or private token
   /api/api-key:
     get:
       tags: [users]
@@ -3276,6 +3391,16 @@ paths:
         wrapper. The stream shares the authenticated chat rate-limit bucket.
         Clients may send an optional IANA `clientTimeZone` to resolve local
         times when a user requests a scheduled task in chat.
+        `ephemeral: true` requests an incognito live stream: the server does
+        not create a chat turn, mirror turn events, checkpoint content, or write
+        session message rows for the stream. The answer exists only while the
+        socket lives and cannot be resumed after a disconnect. Ephemeral
+        requests are rejected when combined with a session, project, RAG or
+        turn binding. Saved memory and tutor knowledge-map context are neither
+        recalled nor updated, and durable memory, knowledge-map, site,
+        scheduled-task or code-execution write tools are unavailable for the
+        turn. The field is optional and additive; omitting it preserves the
+        durable-turn contract.
         Instant uses the same provider-specific no-thinking controls as `/api/chat`.
         A successful priority-service fallback emits `preference_fallback`
         before content frames.

@@ -20,7 +20,7 @@ import {
   MEMORY_CONTEXT_MARKER,
   type splitPromptContext,
 } from '../../../lib/chatPromptContext.js';
-import { getCodeInterpreterPrompt } from '../../../lib/prompts.js';
+import { getCodeInterpreterPrompt, getVisualizationPrompt } from '../../../lib/prompts.js';
 import {
   classifyClientSystemMessages,
   hasClientSystemPrefix,
@@ -263,28 +263,9 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   return appendAppendix(messages, NATIVE_TOOL_CONTRACT_MARKER, sections.join('\n'));
 }
 
-/* append concise per-tool routing guidance only
- * when the matching tool is actually present in this turn's tool set.
- * The previous client-side implementation prepended visual and planning
- * routing prompts unconditionally, even on turns that had no matching
- * visualization or document tool — wasting tokens
- * and inviting weaker models to fabricate unsupported calls. The server
- * now gates these appendices on the live tool list, so a turn without
- * visualization capability gets zero visualization prompt and vice
- * versa. Each block is gated by its own marker so calling this twice
- * with overlapping tool sets is idempotent. */
+/* Build the routing appendix for the current hop from its live tool list.
+ * The shared marker prevents appending the same guidance twice. */
 const TOOL_ROUTING_HINTS_MARKER = '[Server policy: tool-routing-hints]';
-
-const INTELLIGENT_UI_VISUALIZATION_HINT = `## Unified visual tool
-Use \`render_intelligent_ui\` for every explicitly requested static or interactive chart, function graph, diagram, timeline, comparison, simulation, illustration, or learning card. If supplied, use \`code_interpreter\` first only when data must be calculated, read from files, transformed, or exported. Call with {"nodes":[{"type":"visualization","template":"bar","payload":{"categories":["A"],"series":[{"data":[1]}]}}]}. The server deterministically adds version=1 and stable IDs; both may be omitted. Advanced contracts are retrieved only when the get_ui_contract tool is available.
-
-Use a native visualization node with template "function" for ordinary Cartesian graphs. Put every related curve in the same payload.functions array. For "function" templates, expression must be pure ASCII math using lowercase x (e.g. "sin(x)", "x^2 - 2*x + 1"), NEVER an equation ("y = ...") and NEVER LaTeX commands ("\\frac", "\\sin"); put display labels in LaTeX instead (label: "$\\sin(x)$"). For category charts ("line", "bar", "area"), ensure each series.data length exactly matches the categories count. Use a demonstration node when changing parameters or time should recompute the curves, and "math_construction" when the reader needs editable GeoGebra objects. Intelligence UI can present read-only content or act like a regular UI with tabs, sliders, choices and other controls. A display-only panel or chart needs zero buttons.
-
-For an interactive explainer, compose ONE panel card instead of separate widgets: a {"type":"panel","title":...} (with "state":{...} initial values on that root node) containing one visualization, slider/choice controls bound to those state keys, and metric or badge readouts bound with {state:key} / {op,args} expressions (ops include sqrt, pow, abs), so the curve, its annotations and the numbers update together. Annotate key points on the chart itself via payload.annotations (point/line/band) rather than only describing them in prose, and keep axis names, units and legends in the payload.
-
-Prefer native nodes (including native controls and demonstration nodes) over OpenUI source strings. Use OpenUI only when native nodes cannot express the needed interaction; consult its exact contract first when available. Do not mix native node JSON with OpenUI function syntax. Keep essential results visible and bound to state.
-
-Common payload rules live in the render_intelligent_ui schema. Use LaTeX for reader-facing mathematical expressions ($...$ inline, $$...$$ display), including chart and diagram labels when appropriate. Keep executable expressions, construction commands and numeric data in their required machine syntax. Each series stays at or below ${MAX_VISUALIZATION_POINTS} points; downsample longer data first. Static rows of facts belong in Markdown tables; use interactive tables for local sorting or data bound to declared local state. If validation fails, keep the requested content, fix the indicated fields in one compact native JSON call, and retry if permitted. If truncated, reduce the payload before retrying. Do not emit the invalid UI as Markdown or raw code; fall back to accurate prose if the tool budget is exhausted.`;
 
 const GET_UI_CONTRACT_ROUTING_HINT =
   'Use get_ui_contract only for uncommon template payloads or advanced OpenUI, physics, learning and demonstration contracts. For simulations use get_ui_contract({kind:"demonstration",section:"index"}) or a known section (expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d); fetch only required sections. For OpenUI signatures and examples, start with get_ui_contract({kind:"openui",page:1}) and read further pages as needed.';
@@ -304,11 +285,11 @@ When \`web_fetch\` is supplied, call it to read the content of specific URLs dis
 const CONNECTOR_DISCOVERY_ROUTING_HINT = `## Connected app connectors
 When a request needs connected apps or a native capability not currently listed (computation, visuals, images, documents, sites, papers), call \`search_connectors\` with a short English query. Then call \`get_connector_spec\` with the exact tool name to read its arguments; that tool becomes callable on the next step. Never guess a connector tool name or call a deferred tool before reading its spec. If no match appears, use the connected services list in the result to refine the query.`;
 
-export function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
+export async function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
   toolNames: string[],
   clientTimeZone?: unknown,
-): T[] {
+): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
   if (nameSet.has('web_search')) blocks.push(WEB_SEARCH_ROUTING_HINT);
@@ -318,7 +299,10 @@ export function appendToolRoutingHints<T extends { role: string; content?: unkno
     blocks.push(CONNECTOR_DISCOVERY_ROUTING_HINT);
   }
   if (nameSet.has('render_intelligent_ui')) {
-    blocks.push(INTELLIGENT_UI_VISUALIZATION_HINT);
+    const visual = (await getVisualizationPrompt())?.trim();
+    if (visual) {
+      blocks.push(visual.replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS)));
+    }
     if (nameSet.has('get_ui_contract')) blocks.push(GET_UI_CONTRACT_ROUTING_HINT);
   }
   if (nameSet.has('create_document')) {

@@ -1,0 +1,21 @@
+import { Box, Group, Slider, Text, type SliderProps } from '@mantine/core';
+import { useLanguage } from '../../../lib/language';
+import { RichText } from '../Markdown';
+import styles from '../chat.module.css';
+
+export default function SurfaceSlider({ label, readout, min, max, step, value, onChange, marks }: {
+  label: string; readout: string; min: number; max: number; step: number; value: number;
+  onChange: (value: number) => void; marks?: SliderProps['marks'];
+}) {
+  const t = useLanguage();
+  const tick = (entry: number) => String(Math.round(entry * 100) / 100);
+  return <Box className={styles.surfaceControl}>
+    <Group justify="space-between" gap={8} align="baseline">
+      <Text className={styles.surfaceControlLabel}><RichText inline text={label} /></Text>
+      <Text className={styles.surfaceControlValue}><RichText inline text={readout} /></Text>
+    </Group>
+    <Slider min={min} max={max} step={step} value={value} radius="xl" label={null}
+      marks={marks ?? [{ value: min, label: tick(min) }, { value: min + (max - min) / 2, label: tick(min + (max - min) / 2) }, { value: max, label: tick(max) }]}
+      thumbLabel={label || t({ en: 'Value', zh: '数值' })} onChange={onChange} />
+  </Box>;
+}

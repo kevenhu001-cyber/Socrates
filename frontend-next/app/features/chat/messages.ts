@@ -5,6 +5,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { api } from '../../lib/api';
+import { executionResultOf } from './executionResult';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
 
@@ -135,10 +136,11 @@ export function toAttachment(file: StoredAttachment): CompleteAttachment {
   };
 }
 
-export function createAttachmentAdapter(files: Map<string, StoredAttachment>, sessionId: string | undefined): AttachmentAdapter {
+export function createAttachmentAdapter(files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral = false): AttachmentAdapter {
   return {
     accept: '*/*',
     add: async ({ file }) => {
+      if (ephemeral) throw new Error('Attachments are unavailable in incognito chats.');
       if (file.size > 25 * 1024 * 1024) throw new Error('The maximum attachment size is 25 MB.');
       return {
         id: crypto.randomUUID(),
@@ -210,8 +212,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
   }
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
-  if (message.summary) {
-    content.push({ type: 'reasoning', text: message.summary });
+  const reasoning = message.summary || message.reasoningContent;
+  if (reasoning) {
+    content.push({ type: 'reasoning', text: reasoning });
   }
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
@@ -252,6 +255,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     }
     const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
     let result = tool.output ?? tool.result;
+    if (name === 'code_interpreter') result = executionResultOf(tool, result, isError);
     // Both the server's SSE and saved sessions put public page data in
     // results, alongside the long provider-facing output string.
     if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {
@@ -285,11 +289,36 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
-  if (typeof message.html === 'string' && message.html) custom.html = message.html;
+  if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, textOf(message))) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,
     ...(Object.keys(custom).length ? { metadata: { custom } } : {}),
   };
+}
+
+/** The `html` column stores sanitized plain text for ordinary turns, so a
+ *  non-empty value is not proof of a formatted-HTML answer — treating it as
+ *  one rendered every markdown reply inside a sandboxed frame. A real HTML
+ *  answer is a serialized document: after dropping code fences/spans (an
+ *  ```html example inside prose is still prose), it opens with a block-level
+ *  tag rather than text. */
+const FORMATTED_HTML_OPEN = /^<(?:!doctype|html|head|body|header|footer|main|nav|section|article|aside|div|p|h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|blockquote|pre|figure|figcaption|details|summary|form|fieldset|legend|label|input|button|select|textarea|option|svg|canvas|video|audio|source|track|picture|template|dialog|menu)\b/i;
+
+function isFormattedHtmlAnswer(html: string, plainText: string) {
+  const head = html
+    .replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .trimStart();
+  if (!FORMATTED_HTML_OPEN.test(head)) return false;
+  /* Some producers wrap an ordinary reply in a single <p>. When the tag-
+     stripped payload is byte-identical to the text part, the markdown
+     already shows the same words — a card would only duplicate it. Real
+     formatted answers always differ (KaTeX, quiz slots, rendered markup). */
+  const visible = htmlToText(html)
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+  return !visible || visible !== plainText.replace(/\s+/g, ' ').trim();
 }
 
 /** Plain-text stand-in for an HTML-only row when history is replayed to the

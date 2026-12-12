@@ -1,0 +1,41 @@
+.mark {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.125em;
+}
+
+.loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sc-text);
+}
+
+.animated {
+  animation: brand-orbit 2.6s linear infinite;
+  transform-origin: center;
+}
+
+@keyframes brand-orbit {
+  to { transform: rotate(1turn); }
+}
+
+/* Loaders stay invisible for a beat so a fast response never flashes the
+   mark; the delay is visual only and does not hold ready content. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .loading[data-delayed] {
+    animation: brand-loading-in 140ms var(--sc-ease-out) var(--sc-loading-delay) both;
+  }
+  .loading[data-delayed] .animated {
+    animation-delay: var(--sc-loading-delay);
+  }
+}
+
+@keyframes brand-loading-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .animated { animation: none; }
+}

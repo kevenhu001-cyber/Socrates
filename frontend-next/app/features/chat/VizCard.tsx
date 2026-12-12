@@ -1,9 +1,16 @@
 import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
-import { Group, Modal, Text, useComputedColorScheme } from '@mantine/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckIcon, CopyIcon, ExpandIcon, ReloadIcon } from '../../ui/icons';
+import { Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
+import { useCopyFeedback } from '../../lib/clipboard';
+import { IconButton } from '../../ui/IconButton';
+import { FigureCard, FigureStatus } from './viz/FigureCard';
+import { installVisualizationMath } from './viz/typesetMath';
+import { useFrameParking } from './viz/parking';
+import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
 
 /**
@@ -48,7 +55,7 @@ export function parsePlotSpec(spec: string): PlotSpec {
   let xMin = -10;
   let xMax = 10;
   if (!source) return { expr: '', xMin, xMax, color, width, error: 'empty plot spec' };
-  const colorMatch = /\scolor\s*=\s*([a-zA-Z#][a-zA-Z0-9#(),.%\-]*)/i.exec(source);
+  const colorMatch = /\scolor\s*=\s*([a-zA-Z#][a-zA-Z0-9#(),.%-]*)/i.exec(source);
   if (colorMatch) {
     color = colorMatch[1].trim();
     source = source.replace(colorMatch[0], '');
@@ -90,21 +97,22 @@ a{color:${dark ? '#7cb7ff' : '#2563eb'}}
 /** Reports readiness and content height so the parent can size the frame. */
 const FRAME_RUNTIME = `<script>(function(){
   function send(type,height){try{parent.postMessage({type:type,height:height},'*')}catch(e){}}
-  function report(){
+  function report(type){
     var body=document.body;
     var height=Math.max(
       document.documentElement?document.documentElement.scrollHeight:0,
       body?body.scrollHeight:0
     );
-    send('viz-size',height);
+    send(type,height);
   }
-  function ready(){send('viz-ready');report();}
+  function resized(){report('viz-size');}
+  function ready(){report('viz-ready');}
   if(document.readyState==='complete'){setTimeout(ready,0)}
   else{window.addEventListener('load',function(){ready()})}
   if(window.ResizeObserver){
-    try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}
+    try{new ResizeObserver(resized).observe(document.documentElement)}catch(e){}
   }
-  window.addEventListener('resize',report);
+  window.addEventListener('resize',resized);
 })();</script>`;
 
 const PLOT_RUNTIME = `<script>(function(){
@@ -209,126 +217,134 @@ export function vizDocument(language: string, source: string, dark: boolean): st
   return language === 'plot' ? plotDocument(source, dark) : markupDocument(source, language, dark);
 }
 
-export const VIZ_LANGUAGES = ['plot', 'html', 'viz', 'svg'] as const;
+export const VIZ_LANGUAGES = ['plot', 'html', 'viz', 'svg', 'mermaid'] as const;
 
 const LABELS: Record<string, { en: string; zh: string }> = {
   plot: { en: 'Function plot', zh: '函数图像' },
   html: { en: 'Visualization', zh: '可视化' },
   viz: { en: 'Visualization', zh: '可视化' },
   svg: { en: 'Vector graphic', zh: '矢量图' },
+  mermaid: { en: 'Mermaid diagram', zh: 'Mermaid 图表' },
 };
 
-export default function VizCard({ language, source }: { language: string; source: string }) {
+function VizPending({ inline = false }: { inline?: boolean }) {
   const t = useLanguage();
-  const dark = useComputedColorScheme('light') === 'dark';
-  const frame = useRef<HTMLIFrameElement | null>(null);
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  return <FigureStatus className={inline ? undefined : styles.vizPending}>
+    {t({ en: 'Rendering…', zh: '正在渲染…' })}
+  </FigureStatus>;
+}
+
+const MermaidDiagram = lazy(() => import('./Mermaid'));
+
+function SandboxedPreview({ doc, language, title, expanded = false, onShowSource, onRepair }: {
+  doc: string; language: string; title: string; expanded?: boolean; onShowSource: () => void; onRepair: () => void;
+}) {
+  const t = useLanguage();
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [height, setHeight] = useState(language === 'plot' ? 380 : MIN_HEIGHT);
-  const [tick, setTick] = useState(0);
-  const [showSource, setShowSource] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const doc = useMemo(() => vizDocument(language, source, dark), [language, source, dark]);
-
-  useEffect(() => {
-    setReady(false);
-    setFailed(false);
-    setHeight(language === 'plot' ? 380 : MIN_HEIGHT);
-  }, [doc, language, tick]);
-
-  /* The frame cannot be read from this origin, so readiness is a protocol:
-     the child posts `viz-ready`, the height rides along, and a timer keeps a
-     frame that never reports from hanging in the loading state. */
-  useEffect(() => {
+  const { frame, parked } = useFrameParking(!expanded && state === 'ready');
+  useLayoutEffect(() => {
+    setState('loading');
+    if (parked) return;
     const onMessage = (event: MessageEvent) => {
-      const target = frame.current?.contentWindow;
-      if (!target || event.source !== target) return;
+      if (!frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
       const data = event.data as { type?: string; height?: number } | null;
-      if (!data || typeof data.type !== 'string') return;
-      if (data.type === 'viz-ready') {
-        clearTimeout(timer);
-        setReady(true);
-        setFailed(false);
-      } else if (data.type === 'viz-size' && typeof data.height === 'number' && language !== 'plot') {
+      if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
+      if (!expanded && language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
-        setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
+        setHeight((current) => Math.abs(current - next) > 2 ? next : current);
       }
+      if (data.type === 'viz-ready') setState('ready');
     };
     window.addEventListener('message', onMessage);
-    const timer = setTimeout(() => setFailed(true), 10000);
+    const timer = setTimeout(() => setState((current) => current === 'loading' ? 'error' : current), 10_000);
     return () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
     };
-  }, [doc, language, tick]);
+  }, [expanded, frame, language, parked]);
 
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(source).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    }).catch(() => {
-      // Clipboard denial leaves the source selectable in the 源码 view.
-    });
-  }, [source]);
-
-  const label = LABELS[language] ?? LABELS.viz;
-  const reload = t({ en: 'Reload', zh: '重新加载' });
-  return <div className={styles.vizCard} data-viz-language={language} data-state={failed ? 'error' : ready ? 'ready' : 'loading'}>
-    <div className={styles.vizHead}>
-      <Group gap={6} wrap="nowrap" className={styles.vizTitle}>
-        <Text size="sm" fw={500}>{t(label)}</Text>
-      </Group>
-      <div className={styles.vizActions}>
-        <span className={styles.vizTabs}>
-          <button type="button" className={styles.vizTab} data-active={!showSource || undefined}
-            aria-pressed={!showSource} onClick={() => setShowSource(false)}>
-            {t({ en: 'Preview', zh: '预览' })}
-          </button>
-          <button type="button" className={styles.vizTab} data-active={showSource || undefined}
-            aria-pressed={showSource} onClick={() => setShowSource(true)}>
-            {t({ en: 'Source', zh: '源码' })}
-          </button>
-        </span>
-        <button type="button" className={styles.vizIconButton} onClick={copy}
-          aria-label={t({ en: 'Copy source', zh: '复制源码' })}
-          title={t({ en: 'Copy source', zh: '复制源码' })}>
-          {copied ? <CheckIcon size={14} aria-hidden /> : <CopyIcon size={14} aria-hidden />}
-        </button>
-        <button type="button" className={styles.vizIconButton} onClick={() => setTick((value) => value + 1)}
-          aria-label={reload} title={reload}>
-          <ReloadIcon size={14} aria-hidden />
-        </button>
-        <button type="button" className={styles.vizIconButton} onClick={() => setExpanded(true)}
-          aria-label={t({ en: 'Expand', zh: '展开' })} title={t({ en: 'Expand', zh: '展开' })}>
-          <ExpandIcon size={16} />
-        </button>
-      </div>
-    </div>
-    <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0}
-      title={t(label)} centered>
-      <iframe title={t(label)} sandbox="allow-scripts" srcDoc={doc}
-        style={{ width: '100%', height: '72vh', border: 0, display: 'block' }} />
-    </Modal>
-    {showSource ? <pre className={styles.vizSource}>{source}</pre> : <div className={styles.vizBody} style={{ height }}>
-      {!ready && !failed && <div className={styles.vizPending} role="status">{t({ en: 'Rendering…', zh: '正在渲染…' })}</div>}
-      {failed && <div className={styles.vizFail} role="alert">
-        {t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}
-        <button type="button" className={styles.vizTab} onClick={() => setShowSource(true)}>
-          {t({ en: 'View source', zh: '查看源码' })}
-        </button>
-      </div>}
-      <iframe
-        key={`${language}:${tick}:${dark ? 'd' : 'l'}`}
-        ref={frame}
-        className={styles.vizFrame}
-        title={t(label)}
-        sandbox="allow-scripts"
-        srcDoc={doc}
-        tabIndex={-1}
-        onError={() => setFailed(true)}
-        style={{ height }}
-      />
+  const frameState = parked ? 'loading' : state;
+  return <div className={styles.vizBody} data-state={frameState} aria-busy={frameState === 'loading' || undefined}>
+    <iframe ref={frame} className={expanded ? `${styles.vizFrame} ${styles.vizExpandedFrame}` : styles.vizFrame}
+      title={title} sandbox="allow-scripts"
+      srcDoc={parked ? undefined : doc}
+      tabIndex={frameState !== 'ready' ? -1 : undefined} aria-hidden={frameState !== 'ready' || undefined}
+      onError={() => setState('error')} style={expanded ? undefined : { height }} />
+    {frameState === 'loading' && <VizPending />}
+    {frameState === 'error' && <div className={styles.vizFail}>
+      <span role="alert">{t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}</span>
+      <button type="button" className={styles.vizTab} onClick={onShowSource}>
+        {t({ en: 'View source', zh: '查看源码' })}
+      </button>
+      <button type="button" className={styles.vizTab} onClick={onRepair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </button>
     </div>}
   </div>;
+}
+
+export default function VizCard({ language, source }: { language: string; source: string }) {
+  const t = useLanguage();
+  const dark = useComputedColorScheme('light') === 'dark';
+  const [tick, setTick] = useState(0);
+  const [showSource, setShowSource] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const diagramHost = useRef<HTMLDivElement | null>(null);
+  const { status, copy } = useCopyFeedback();
+  const diagram = language === 'mermaid';
+  const doc = useMemo(() => diagram ? '' : vizDocument(language, source, dark), [dark, diagram, language, source]);
+  useEffect(() => {
+    const element = diagramHost.current;
+    if (!element || !diagram || showSource) return;
+    return installVisualizationMath(element);
+  }, [diagram, showSource, source, tick]);
+  const title = t(LABELS[language] ?? LABELS.viz);
+  const previewLabel = t({ en: 'Preview', zh: '预览' });
+  const sourceLabel = t({ en: 'Source', zh: '源码' });
+  const reload = t({ en: 'Reload', zh: '重新加载' });
+  const expand = t({ en: 'Expand', zh: '展开' });
+  const copyLabel = status === 'copied' ? t({ en: 'Source copied', zh: '已复制源码' })
+    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
+      : t({ en: 'Copy source', zh: '复制源码' });
+  const CopyGlyph = status === 'copied' ? CheckIcon : status === 'failed' ? AlertIcon : CopyIcon;
+  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} fill /></Suspense>;
+  const repair = () => dispatchPrompt(t({
+    en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+    zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+  }));
+  const showPreviewSource = () => { setExpanded(false); setShowSource(true); };
+
+  return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
+    <SegmentedControl pill size="sm" className={styles.vizTabs}
+      value={showSource ? 'source' : 'preview'}
+      onChange={(value) => setShowSource(value === 'source')}
+      aria-label={t({ en: 'Figure view', zh: '图形视图' })}>
+      <SegmentedControl.Option value="preview" aria-label={previewLabel}>
+        <PreviewIcon size={15} aria-hidden /><span>{previewLabel}</span>
+      </SegmentedControl.Option>
+      <SegmentedControl.Option value="source" aria-label={sourceLabel}>
+        <CodeIcon size={15} aria-hidden /><span>{sourceLabel}</span>
+      </SegmentedControl.Option>
+    </SegmentedControl>
+    <div className={styles.vizUtilities}>
+      <IconButton compact className={styles.vizIconButton} aria-label={copyLabel} title={copyLabel}
+        onClick={() => void copy(source)}><CopyGlyph size={16} aria-hidden /></IconButton>
+      <IconButton compact className={styles.vizIconButton} aria-label={reload} title={reload} disabled={showSource}
+        onClick={() => setTick((value) => value + 1)}><ReloadIcon size={16} aria-hidden /></IconButton>
+      <IconButton compact className={styles.vizIconButton} aria-label={expand} title={expand}
+        onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
+    </div>
+  </div>}>
+    <VisuallyHidden role="status">{status !== 'idle' ? copyLabel : ''}</VisuallyHidden>
+    <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0} title={title}>
+      {diagram ? <div className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
+        : <SandboxedPreview key={doc} expanded doc={doc} language={language} title={title}
+          onShowSource={showPreviewSource} onRepair={repair} />}
+    </Modal>
+    {showSource ? <pre className={styles.vizSource} tabIndex={0}><code>{source}</code></pre>
+      : diagram ? <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>
+        : <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
+          title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />}
+  </FigureCard>;
 }

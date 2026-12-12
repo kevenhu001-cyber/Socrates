@@ -32,24 +32,6 @@
   font-weight: var(--sc-weight-medium);
 }
 
-.tabs { gap: .375rem; }
-
-.tab {
-  min-height: var(--sc-control-touch);
-  padding-inline: 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-control);
-  color: var(--sc-dimmed);
-  font-size: .9375rem;
-}
-
-.tab[data-active], .tab[data-active]:hover {
-  border-color: var(--sc-line-soft);
-  background: var(--sc-soft);
-  color: var(--sc-text);
-}
-
-.tab:not([data-active]):hover { background: var(--sc-hover); }
 .results { margin-block-start: .875rem; }
 
 .list {
@@ -139,14 +121,7 @@
   .header { padding-inline: 2px 12px; }
   .title { font-size: 1.125rem; }
   .results { margin-block-start: 1.625rem; }
-  .tab { border: 0; border-radius: var(--sc-radius-pill); }
-  .tab[data-active], .tab[data-active]:hover { background: var(--sc-active); }
   .row { padding-block: .25rem; border: 0; gap: .5rem; }
   .rowDetails { gap: .75rem; min-height: 64px; }
   .mark { flex-basis: var(--sc-control); height: var(--sc-control); background: transparent; }
-}
-
-@media (forced-colors: active) {
-  .tab[data-active] { outline: 1px solid Highlight; outline-offset: -1px; }
-  .tab:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }

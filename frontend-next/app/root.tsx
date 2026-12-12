@@ -6,7 +6,6 @@ import './styles.css';
 import {
   Center,
   ColorSchemeScript,
-  Loader,
   MantineProvider,
   Stack,
   Text,
@@ -22,6 +21,7 @@ import { ApiError } from './lib/api';
 import { applyDisplayPrefs, appearanceBootstrap, colorSchemeStorageKey, useDisplayPrefs } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
 import { theme } from './lib/theme';
+import { BrandLoading } from './ui/BrandMark';
 
 // Mantine stays the single color-scheme owner. The SDK reads the same
 // resolved value on the document, including for overlays portaled to body.
@@ -30,6 +30,50 @@ const sdkThemeBootstrap = `(() => {
   const sync = () => { root.dataset.theme = root.getAttribute('data-mantine-color-scheme') === 'light' ? 'light' : 'dark'; };
   sync();
   new MutationObserver(sync).observe(root, { attributeFilter: ['data-mantine-color-scheme'] });
+})();`;
+
+/* Cold-boot data prefetch. These are exactly the GETs the workspace fires
+   after hydration; starting them while the HTML is still parsing overlaps
+   them with the JS bundle download instead of chaining them behind the
+   auth waterfall. Each response is consumed at most once by the matching
+   queryFn through `lib/bootstrap.ts`. The promises never reject — a failed
+   network read resolves undefined and the queryFn refetches normally. */
+const dataBootstrap = `(() => {
+  if (location.pathname.startsWith('/a/')) return;
+  let headers = {};
+  try {
+    const prefs = JSON.parse(localStorage.getItem('socrates-web-preferences') || '{}');
+    const lang = prefs && prefs.state && prefs.state.language;
+    if (lang === 'zh' || lang === 'en') headers = { 'X-Socrates-Locale': lang };
+  } catch (error) { /* storage blocked — the server default applies */ }
+  const get = (path) => fetch(path, { credentials: 'include', headers }).then((r) => r, () => undefined);
+  window.__socratesBootstrap = {
+    me: get('/api/v2/auth/me'),
+    config: get('/api/v2/config'),
+    sessions: get('/api/v2/sessions?limit=40&cursorVersion=2'),
+  };
+  const chatMatch = location.pathname.match(/^\\/chat\\/([^/]+)$/);
+  if (chatMatch) {
+    window.__socratesBootstrapChat = {
+      id: decodeURIComponent(chatMatch[1]),
+      response: get('/api/v2/sessions/' + chatMatch[1] + '?tail=40'),
+    };
+  }
+  /* Font scale and content width size the whole interface; applying them
+     before the first paint keeps a returning visitor from watching the
+     root font-size (and therefore every rem) reflow a beat after mount.
+     The tables mirror FONT_SIZE/COLUMN_WIDTH in lib/display.ts — keep the
+     two in sync; the React effect re-applies the authoritative values. */
+  try {
+    const display = JSON.parse(localStorage.getItem('socrates-web-display') || '{}');
+    const prefs = display && display.state;
+    if (prefs) {
+      const fontSizes = { s: '87.5%', m: '100%', l: '112.5%' };
+      const widths = { narrow: '40rem', normal: '48rem', wide: '60rem' };
+      if (fontSizes[prefs.fontScale]) document.documentElement.style.fontSize = fontSizes[prefs.fontScale];
+      if (widths[prefs.contentWidth]) document.documentElement.style.setProperty('--sc-content-width', widths[prefs.contentWidth]);
+    }
+  } catch (error) { /* storage blocked — the defaults apply */ }
 })();`;
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -58,7 +102,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [fontScale, contentWidth]);
 
   return (
-    <html data-theme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'} {...mantineHtmlProps}>
+    <html {...mantineHtmlProps} data-theme="dark" data-mantine-color-scheme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
@@ -67,6 +111,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
         <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
         <script dangerouslySetInnerHTML={{ __html: sdkThemeBootstrap }} />
+        <script dangerouslySetInnerHTML={{ __html: dataBootstrap }} />
         <Meta />
         <Links />
       </head>
@@ -92,6 +137,7 @@ const COOKIE_CONSENT_KEY = 'socrates-cookie-consent';
 function CookieConsent() {
   const t = useLanguage();
   const [visible, setVisible] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     try {
       setVisible(!localStorage.getItem(COOKIE_CONSENT_KEY));
@@ -102,10 +148,12 @@ function CookieConsent() {
   if (!visible) return null;
   const choose = (value: 'all' | 'essential') => {
     try { localStorage.setItem(COOKIE_CONSENT_KEY, value); } catch { /* best-effort */ }
-    setVisible(false);
+    setLeaving(true);
+    window.setTimeout(() => setVisible(false), 180);
   };
   return (
-    <div className="cookieConsent" role="region" aria-labelledby="cookie-consent-title">
+    <div className="cookieConsent" data-leaving={leaving || undefined}
+      role="region" aria-labelledby="cookie-consent-title">
       <strong id="cookie-consent-title">{t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}</strong>
       <Text size="sm" c="dimmed">
         {t({
@@ -122,10 +170,10 @@ function CookieConsent() {
         {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
-        <SdkButton color="secondary" variant="outline" size="lg" onClick={() => choose('essential')}>
+        <SdkButton color="secondary" variant="outline" size="md" onClick={() => choose('essential')}>
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
         </SdkButton>
-        <SdkButton color="primary" size="lg" onClick={() => choose('all')}>
+        <SdkButton color="primary" size="md" onClick={() => choose('all')}>
           {t({ en: 'Accept all', zh: '全部接受' })}
         </SdkButton>
       </div>
@@ -134,7 +182,16 @@ function CookieConsent() {
 }
 
 export function HydrateFallback() {
-  return <Center mih="100dvh"><Loader aria-label="Socrates" size="sm" /></Center>;
+  const t = useLanguage();
+  /* Centering is inline on purpose: this markup is the prerendered boot
+     document, and the external stylesheet has not necessarily loaded when it
+     first paints. Class-based centering flashed the mark at the top-left. */
+  return <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    {/* No `delayed` here: unlike in-app loaders, the boot document always
+        stays up for hundreds of milliseconds while the bundles load, so the
+        anti-flash delay only ever produced a blank first paint. */}
+    <BrandLoading size={32} label={t({ en: 'Loading Socrates', zh: '正在加载 Socrates' })} />
+  </div>;
 }
 
 export function ErrorBoundary() {

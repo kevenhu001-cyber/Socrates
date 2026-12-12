@@ -20,7 +20,7 @@ import { requireAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { parseChatSessionId, requireOwnedSession } from '../../lib/sessionOwnership.js';
 import { isUuid } from '../../lib/validate.js';
-import { Conflict, NotFound } from '../../lib/errors.js';
+import { BadRequest, Conflict, NotFound } from '../../lib/errors.js';
 import { getDb } from '../../db/index.js';
 import { chatTurns } from '../../db/schema/index.js';
 import { and, eq } from 'drizzle-orm';
@@ -98,6 +98,14 @@ export function registerStreamRoute(router: Router) {
           return;
         }
         const payload = validated.data;
+        const ephemeral = payload.ephemeral === true;
+        if (
+          ephemeral &&
+          (sessionIdFromQuery || projectIdFromBody || payload.ragSessionId ||
+            req.query.turnId || req.body?.turnId || req.body?.clientTurn)
+        ) {
+          throw new BadRequest('Ephemeral chat cannot use a persisted session, project or turn binding');
+        }
 
         /* write SSE status + headers + 32 KB
          prime NOW, before the session-ownership DB round-trip and
@@ -114,48 +122,58 @@ export function registerStreamRoute(router: Router) {
         const ownershipPromise: Promise<unknown> = sessionIdFromQuery
           ? requireOwnedSessionAfterSave(sessionIdFromQuery, req.userId!)
           : Promise.resolve(null);
-        const turnPromise = resolveTurnBinding(req, sessionIdFromQuery, ownershipPromise);
+        const turnPromise = ephemeral
+          ? Promise.resolve(null)
+          : resolveTurnBinding(req, sessionIdFromQuery, ownershipPromise);
         const [, turnId] = await Promise.all([ownershipPromise, turnPromise]);
         timing.mark('bound');
 
-        // Claim before preparation: RAG/provider prelude can itself call an
-        // upstream model. Losing retries must not perform that work either.
-        try {
-          await withChatTurnExecution(req.userId!, turnId, async (executionSignal) => {
-            timing.mark('claimed');
-            const toolCtxPromise = createStreamToolContext(
-              req as typeof req & { userId?: string },
-              payload.mode,
-              payload.reasoning_effort,
-            );
-            toolCtxPromise.catch(() => {});
-            const prep = await prepareChatRequest(req, {
-              validatedPayload: payload,
-              signal: executionSignal,
-              toolCtxPromise,
-            });
-            timing.mark('prepared');
-            if (executionSignal.aborted)
-              throw new Error('Turn execution interrupted during preparation');
-            await runChatStreamPipeline({
-              req: req as typeof req & { userId?: string },
-              res,
-              prep,
-              sessionIdFromQuery,
-              projectIdFromBody,
-              turnId,
-              toolCtxPromise,
-              ssePrimed,
-              executionSignal,
-              executionClaimed: true,
-              timing,
-            });
+        const runPipeline = async (executionSignal?: AbortSignal) => {
+          const toolCtxPromise = createStreamToolContext(
+            req as typeof req & { userId?: string },
+            payload.mode,
+            payload.reasoning_effort,
+          );
+          toolCtxPromise.catch(() => {});
+          const prep = await prepareChatRequest(req, {
+            validatedPayload: payload,
+            signal: executionSignal,
+            toolCtxPromise,
           });
-        } catch (err) {
-          // A retry that only supplied clientTurn.id still needs the durable
-          // server ID to reconnect after losing its execution claim.
-          if (err instanceof Conflict) writeSseEvent(res, 'turn_bound', { turnId });
-          throw err;
+          timing.mark('prepared');
+          if (executionSignal?.aborted)
+            throw new Error('Turn execution interrupted during preparation');
+          await runChatStreamPipeline({
+            req: req as typeof req & { userId?: string },
+            res,
+            prep,
+            sessionIdFromQuery,
+            projectIdFromBody,
+            turnId,
+            toolCtxPromise,
+            ssePrimed,
+            executionSignal,
+            executionClaimed: turnId != null,
+            timing,
+          });
+        };
+
+        if (!turnId) {
+          await runPipeline();
+        } else {
+          // Claim before preparation: RAG/provider prelude can itself call an
+          // upstream model. Losing retries must not perform that work either.
+          try {
+            await withChatTurnExecution(req.userId!, turnId, async (executionSignal) => {
+              timing.mark('claimed');
+              await runPipeline(executionSignal);
+            });
+          } catch (err) {
+            // A retry that only supplied clientTurn.id still needs the durable
+            // server ID to reconnect after losing its execution claim.
+            if (err instanceof Conflict) writeSseEvent(res, 'turn_bound', { turnId });
+            throw err;
+          }
         }
       } catch (err) {
         if (res.headersSent) endSseWithError(res, err, resolveErrorLocale(req.headers));

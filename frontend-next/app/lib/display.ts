@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { shouldReduceMotion } from './motionPreference';
 
 export type ThemeStyle = 'socrates' | 'philosophy';
 const themeStyleStorageKey = 'socrates-theme-style';
@@ -60,7 +61,7 @@ function transitionPalette(update: () => void) {
   pendingPaletteChange?.apply();
   pendingPaletteChange?.transition?.skipTransition();
   pendingPaletteChange = undefined;
-  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) {
+  if (!document.startViewTransition || shouldReduceMotion()) {
     update();
     return;
   }
@@ -107,6 +108,9 @@ export function useAppearance() {
 export type FontScale = 's' | 'm' | 'l';
 export type ContentWidth = 'narrow' | 'normal' | 'wide';
 
+/* These tables are duplicated inside the head bootstrap script in
+   root.tsx, which applies them before the first paint; keep the two
+   in sync. */
 const FONT_SIZE: Record<FontScale, string> = {
   s: '87.5%',
   m: '100%',
@@ -126,6 +130,32 @@ export function applyDisplayPrefs(fontScale: FontScale, contentWidth: ContentWid
   root.style.setProperty('--sc-content-width', COLUMN_WIDTH[contentWidth]);
 }
 
+/* Persist rehydration happens in an effect — one paint too late for values
+   that size the entire interface. Reading the same key synchronously here
+   means a returning visitor's first render already uses their font scale,
+   column width and math preference; the later rehydration is a no-op
+   rewrite of identical values. */
+function readPersistedDisplayPrefs(): { fontScale: FontScale; contentWidth: ContentWidth; showMath: boolean } {
+  const fallback = { fontScale: 'm' as FontScale, contentWidth: 'normal' as ContentWidth, showMath: true };
+  try {
+    const raw = localStorage.getItem('socrates-web-display');
+    if (!raw) return fallback;
+    const state = (JSON.parse(raw) as {
+      state?: { fontScale?: unknown; contentWidth?: unknown; showMath?: unknown };
+    })?.state;
+    if (!state || typeof state !== 'object') return fallback;
+    const fontScale: FontScale = state.fontScale === 's' || state.fontScale === 'l' ? state.fontScale : 'm';
+    const contentWidth: ContentWidth = state.contentWidth === 'narrow' || state.contentWidth === 'wide' ? state.contentWidth : 'normal';
+    return {
+      fontScale,
+      contentWidth,
+      showMath: typeof state.showMath === 'boolean' ? state.showMath : true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export const useDisplayPrefs = create<{
   fontScale: FontScale;
   contentWidth: ContentWidth;
@@ -136,9 +166,7 @@ export const useDisplayPrefs = create<{
 }>()(
   persist(
     (set) => ({
-      fontScale: 'm',
-      contentWidth: 'normal',
-      showMath: true,
+      ...readPersistedDisplayPrefs(),
       setFontScale: (fontScale) => set({ fontScale }),
       setContentWidth: (contentWidth) => set({ contentWidth }),
       setShowMath: (showMath) => set({ showMath }),

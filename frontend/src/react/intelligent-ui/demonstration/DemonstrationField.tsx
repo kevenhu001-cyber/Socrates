@@ -4,8 +4,12 @@ import { i18n } from '../../../ui/legacyI18n.ts';
 import { MathText } from '../../rn/useInlineMath';
 import { DemoIssue } from './DemonstrationIssue';
 import { BlockSkeleton } from '../BlockSkeleton';
-import type { FieldSample } from './sampleField';
-import { FIELD_WIDTH, fieldHeight, isSpatialField } from './fieldCommon';
+import type { FieldSample } from '@socrates/core/demonstrationFields/sampleField';
+import {
+  FIELD_WIDTH,
+  fieldHeight,
+  isSpatialField,
+} from '@socrates/core/demonstrationFields/fieldCommon';
 import { paintField } from './renderers/fieldCanvas';
 
 const DemoSurface = lazy(() =>

@@ -4,6 +4,14 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .root {
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
+      color var(--sc-motion-fast) var(--sc-ease-out),
+      transform var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .root:not(:disabled):active { transform: scale(.96); }
+}
 .root[data-compact] { --sc-icon-target: var(--sc-control-small); }
 .root:not(:disabled):is([aria-expanded='true'], [aria-pressed='true']) { background-color: var(--sc-active); }
 

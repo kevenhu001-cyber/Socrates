@@ -28,6 +28,7 @@ function brandAssets(): Plugin {
     closeBundle() {
       const sourceRoot = resolve(import.meta.dirname, '../frontend/public');
       const destRoot = resolve(import.meta.dirname, 'build/client');
+      mkdirSync(destRoot, { recursive: true });
       for (const file of ['favicon.png', 'logo.png', 'logo-256.png', 'logo-tray.png']) {
         const source = resolve(sourceRoot, file);
         if (existsSync(source)) copyFileSync(source, resolve(destRoot, file));
@@ -76,7 +77,8 @@ export default defineConfig({
   plugins: [localApiStub(), tailwindcss(), reactRouter(), brandAssets(), pdfRuntimeAssets()],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
-    dedupe: ['react', 'react-dom'],
+    // The pure OpenUI function catalog is shared with the legacy client.
+    dedupe: ['react', 'react-dom', '@openuidev/react-lang', '@openuidev/lang-core', 'zod', 'maplibre-gl'],
     alias: { '@socrates/core': resolve(import.meta.dirname, '../packages/core/src') },
   },
   server: {

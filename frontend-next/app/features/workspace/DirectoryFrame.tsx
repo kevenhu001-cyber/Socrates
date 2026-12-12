@@ -1,5 +1,6 @@
 import { Text, Title } from '@mantine/core';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { SegmentedControl, type SegmentedControlProps } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import type { ReactNode } from 'react';
 import { SearchIcon } from '../../ui/icons';
 import styles from './directory.module.css';
@@ -13,12 +14,32 @@ export function DirectoryHeader({ title, action }: { title: string; action?: Rea
   );
 }
 
-export function DirectorySearch({ label, value, onChange, compact }: {
-  label: string; value: string; onChange: (value: string) => void; compact?: boolean;
+export function DirectorySearch({ label, value, onChange }: {
+  label: string; value: string; onChange: (value: string) => void;
 }) {
   return <Input className={styles.search} type="search" autoComplete="off" variant="soft" pill
-    size={compact ? 'lg' : '2xl'} aria-label={label} placeholder={label} value={value}
+    size="2xl" aria-label={label} placeholder={label} value={value}
     startAdornment={<SearchIcon size={16} />} onChange={(event) => onChange(event.currentTarget.value)} />;
+}
+
+export function DirectorySegments<T extends string>(props: Omit<SegmentedControlProps<T>, 'size' | 'pill' | 'block' | 'className'>) {
+  return <SegmentedControl {...props} className={styles.segmented} pill size="lg" />;
+}
+
+DirectorySegments.Option = SegmentedControl.Option;
+
+export function DirectoryRowsSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
+  return (
+    <div className={`scSkeletonGroup ${styles.loadingList}`} role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div className={styles.loadingRow} aria-hidden="true" key={index}>
+          <span className={`scSkeletonLine ${styles.loadingTitle}`} />
+          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="86" />
+          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="58" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function DirectoryEmpty({ icon, title, description, action }: {

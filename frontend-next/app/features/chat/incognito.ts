@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 
 /* Incognito is ephemeral by design: never persisted, so a reload always
-   starts outside it. While on, new conversations stream without a session
-   binding — the server writes no session row and nothing enters Recents,
-   matching the legacy client's contract. */
+   starts outside it. While on, conversations stream without a session or
+   durable-turn binding, drafts stay unpersisted, and attachment/project/
+   deep-research features that would create durable rows are disabled. */
 export const useIncognito = create<{
   on: boolean;
   setIncognito: (on: boolean) => void;

@@ -1,6 +1,7 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
 import { robustExtent, sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
+import type { SampledView } from '../surface/simulation/protocol';
 import type { VizSpec } from './spec';
 
 /** Concrete colours resolved from CSS variables at mount time. */
@@ -47,6 +48,27 @@ function escapeTooltip(value: unknown): string {
       >
     )[char];
   });
+}
+
+/* Declarative chart inputs (OpenUI `Chart`, surface payloads) may ask for a
+   currency or percent readout. Everything else keeps the engine default. */
+function chartValueFormatter(payload: VizSpec['payload']) {
+  if (payload.valueFormat === 'percent')
+    return (value: unknown) =>
+      typeof value === 'number' && Number.isFinite(value) ? `${Number(value.toFixed(2))}%` : '-';
+  if (payload.valueFormat !== 'currency') return undefined;
+  const currency =
+    typeof payload.currency === 'string' && /^[a-z]{3}$/i.test(payload.currency)
+      ? payload.currency.toUpperCase()
+      : 'USD';
+  const format = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  });
+  return (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? format.format(value) : '-';
 }
 
 function normalizeFunction(spec: VizSpec): {
@@ -124,8 +146,8 @@ function formatNumericTick(value: number): string {
 }
 
 /* Canvas/SVG renderers need a concrete family list. Keep it aligned with
-   themes.css so chart labels use the same Geist and Noto faces as the UI. */
-export const VIZ_FONT_FAMILY = "'Noto Sans SC','Inter','PingFang SC','Microsoft YaHei',sans-serif";
+   themes.css so chart labels use the same Inter, platform-CJK and Noto faces as the UI. */
+export const VIZ_FONT_FAMILY = "'Inter','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif";
 
 function legendOptions(
   series: readonly unknown[],
@@ -186,17 +208,16 @@ function functionChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: normalized.series.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'axis',
       valueFormatter: (value: number) => Number(value).toPrecision(5),
       ...tooltipBase,
     },
-    legend: legendOptions(normalized.series, colors, fontFamily),
+    legend: legendOptions(normalized.series, colors, fontFamily) ?? [],
     grid: {
       left: 48,
       right: 14,
-      top: normalized.series.length > 1 ? 42 : 32,
+      top: normalized.series.length > 1 || spec.payload.yLabel ? 38 : 14,
       bottom: 42,
       containLabel: true,
     },
@@ -232,11 +253,14 @@ function functionChartOption(
       axisLabel: { color: colors.muted, fontFamily, formatter: formatNumericTick },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: [{ type: 'inside', zoomOnMouseWheel: true, moveOnMouseMove: true }],
+    dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift', moveOnMouseMove: true }],
     series: normalized.series.map((item, index) => {
       const series: ChartOption = {
+        /* Stable ids let replaceMerge re-key the series list on bound-state
+           updates; the empty marks clear stale callouts the merge would
+           otherwise keep from the previous option. */
+        id: `function-${index}`,
         type: 'line',
-        id: 'curve-' + index,
         name: item.name,
         data: item.data,
         showSymbol: false,
@@ -244,6 +268,9 @@ function functionChartOption(
         smooth: false,
         lineStyle: { width: 2, color: colorFor(item.role, index, colors) },
         emphasis: { focus: 'series' },
+        markPoint: { data: [] },
+        markLine: { data: [] },
+        markArea: { data: [] },
       };
       /* Model-supplied callouts replace the automatic ln marker: both would
          fight over the same corner of the plot. */
@@ -287,12 +314,12 @@ function shareChartOption(
       : [],
   );
   const funnel = spec.template === 'funnel';
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: [colors.primary, colors.secondary, colors.comparison, colors.highlight, colors.baseline],
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
-    tooltip: { trigger: 'item', ...tooltipBase },
+    tooltip: { trigger: 'item', valueFormatter, ...tooltipBase },
     legend: {
       type: categories.length > 6 ? 'scroll' : 'plain',
       bottom: 0,
@@ -360,7 +387,6 @@ function heatmapChartOption(
   return {
     backgroundColor: 'transparent',
     textStyle,
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'item',
       formatter: (params: { value: number[] }) =>
@@ -458,7 +484,6 @@ function radarChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: radarSeries.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: { trigger: 'item', ...tooltipBase },
     legend: legendOptions(radarSeries, colors, fontFamily, 'bottom'),
     radar: {
@@ -495,11 +520,11 @@ function scatterChartOption(
 ): ChartOption {
   const payload = spec.payload;
   const scatterSeries = payload.series || [];
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: scatterSeries.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'item',
       formatter: (params: { seriesName?: string; value: number[] }) =>
@@ -511,7 +536,7 @@ function scatterChartOption(
         '<br>' +
         escapeTooltip(payload.yLabel || 'y') +
         ': ' +
-        escapeTooltip(params.value[1]),
+        escapeTooltip(valueFormatter ? valueFormatter(params.value[1]) : params.value[1]),
       ...tooltipBase,
     },
     legend: legendOptions(scatterSeries, colors, fontFamily),
@@ -541,11 +566,15 @@ function scatterChartOption(
       nameLocation: 'end',
       nameGap: 12,
       nameTextStyle: { color: colors.muted, fontFamily },
-      axisLabel: { color: colors.muted, fontFamily },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
+      },
       axisLine: { lineStyle: { color: colors.line } },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: [{ type: 'inside' }],
+    dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift' }],
     series: scatterSeries.map((series, index) => ({
       ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
       name: series.name || 'Series ' + (index + 1),
@@ -592,13 +621,13 @@ function cartesianChartOption(
     categories = Array.from({ length: categoryCount }, (_, index) => String(index + 1));
     axisLayout = categoryAxisLayout(categories);
   }
-  const isStacked = chartType === 'stacked_bar';
+  const isStacked = chartType === 'stacked_bar' || payload.stacked === true;
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
-    tooltip: { trigger: 'axis', ...tooltipBase },
+    tooltip: { trigger: 'axis', valueFormatter, ...tooltipBase },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
       left: 10,
@@ -636,11 +665,15 @@ function cartesianChartOption(
       nameLocation: 'end',
       nameGap: 12,
       nameTextStyle: { color: colors.muted, fontFamily },
-      axisLabel: { color: colors.muted, fontFamily },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
+      },
       axisLine: { lineStyle: { color: colors.line } },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside' }] : undefined,
+    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }] : undefined,
     series: seriesInput.map((series, index) => {
       const kind = chartType === 'combo' ? series.kind : spec.template;
       const type = (kind && SERIES_TYPE_BY_CHART[kind]) || 'line';
@@ -735,26 +768,88 @@ function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string):
   return out;
 }
 
-function chartAnimationOptions(): ChartOption {
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-  if (prefersReduced) {
-    return {
-      animation: false,
-    };
-  }
+function chartAnimationOptions(animate: boolean): ChartOption {
+  return animate
+    ? {
+        animation: true,
+        animationDuration: 220,
+        animationDurationUpdate: 120,
+        animationEasing: 'cubicOut',
+        animationEasingUpdate: 'cubicOut',
+        animationThreshold: 2000,
+      }
+    : { animation: false };
+}
+
+/* A sampled simulation plot arrives with evaluated points, declared axis
+   domains and optional log scales; it reuses the scatter card's frame but
+   pins the axes to the authored bounds and maps the demonstration colour
+   enum onto the shared palette. */
+function demonstrationPlotOption(
+  spec: VizSpec,
+  colors: VizColors,
+  fontFamily: string,
+  textStyle: ChartOption,
+  tooltipBase: ChartOption,
+): ChartOption {
+  const plot = spec.payload as unknown as Extract<SampledView, { kind: 'plot' }>;
+  const curveSeries = plot.curves.map((curve, i) => ({
+    name: curve.label || String(i + 1),
+    data: curve.points,
+  }));
+  const base = scatterChartOption(
+    { ...spec, payload: { ...spec.payload, series: curveSeries } },
+    colors,
+    fontFamily,
+    textStyle,
+    tooltipBase,
+  );
+  const bounds = (scale: 'linear' | 'log' | undefined, limits: [number, number]): ChartOption => ({
+    type: scale === 'log' ? 'log' : 'value',
+    min: limits[0],
+    max: limits[1],
+  });
+  const roles: Record<string, string> = {
+    blue: 'primary',
+    green: 'success',
+    red: 'danger',
+    orange: 'highlight',
+    violet: 'comparison',
+    muted: 'baseline',
+  };
+  const color = (key: string | undefined, i: number) =>
+    key === 'ink' ? colors.text : colorFor(key ? roles[key] : undefined, i, colors);
   return {
-    animation: true,
-    animationDuration: 450,
-    animationDurationUpdate: 75,
-    animationEasing: 'cubicOut',
-    animationEasingUpdate: 'cubicOut',
-    animationThreshold: 2000,
+    ...base,
+    xAxis: { ...(base.xAxis as ChartOption), ...bounds(plot.xScale, plot.x) },
+    yAxis: { ...(base.yAxis as ChartOption), ...bounds(plot.yScale, plot.y) },
+    color: plot.curves.map((curve, i) => color(curve.color, i)),
+    series: [
+      ...plot.curves.map((curve, i) => ({
+        id: `curve-${i}`,
+        name: curveSeries[i]?.name ?? String(i + 1),
+        type: curve.interpolation === 'points' ? 'scatter' : 'line',
+        data: curve.points,
+        connectNulls: false,
+        showSymbol: curve.points.length <= 1,
+        symbolSize: 5,
+        step: curve.interpolation === 'step' ? 'end' : false,
+        lineStyle: { type: curve.dashed ? 'dashed' : 'solid', width: 2 },
+        emphasis: { disabled: true },
+      })),
+      ...plot.markers.map((marker, i) => ({
+        id: `marker-${i}`,
+        name: marker.label || String(i + 1),
+        type: 'scatter',
+        data: [marker.at],
+        symbolSize: 7,
+        itemStyle: { color: color(marker.color, i) },
+      })),
+    ],
   };
 }
 
-export function optionForChart(spec: VizSpec, colors: VizColors): ChartOption {
+export function optionForChart(spec: VizSpec, colors: VizColors, animate: boolean): ChartOption {
   const chartType = spec.template === 'area' ? 'line' : spec.template;
   const fontFamily = VIZ_FONT_FAMILY;
   const textStyle = { fontFamily };
@@ -770,8 +865,10 @@ export function optionForChart(spec: VizSpec, colors: VizColors): ChartOption {
     baseOption = radarChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else if (chartType === 'scatter')
     baseOption = scatterChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
+  else if (spec.template === 'demonstrationPlot')
+    baseOption = demonstrationPlotOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else
     baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
 
-  return { ...chartAnimationOptions(), ...baseOption };
+  return { ...chartAnimationOptions(animate), ...baseOption, aria: { enabled: true, label: { description: spec.accessibilitySummary || spec.title || undefined } } };
 }

@@ -13,6 +13,11 @@ import { mathOptions } from '../mathText';
  * loader is gone because the chat bundle already ships KaTeX.
  */
 import katex from 'katex';
+/* The overlay markup is only meaningful with KaTeX's own metrics stylesheet.
+   It used to ride on Markdown's global import; that import is lazy now, so
+   the viz path declares the dependency itself — Vite dedupes the CSS across
+   the two async chunks. */
+import 'katex/dist/katex.min.css';
 import { MATH_LABEL_TRIGGER, mathLabelSource } from './latex';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -49,7 +54,7 @@ export function labelMathHtml(value: string): string | null {
     if (match.index > last) parts.push(prose(source.slice(last, match.index)));
     const tex = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
     try {
-      parts.push(katex.renderToString(tex.trim(), { ...mathOptions(), throwOnError: false }));
+      parts.push(katex.renderToString(tex.trim(), { strict: 'ignore', ...mathOptions(), throwOnError: false }));
       rendered += 1;
     } catch {
       parts.push(escapeHtml(match[0]));

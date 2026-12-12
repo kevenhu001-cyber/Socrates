@@ -2,7 +2,7 @@ import {
   createTheme, defaultVariantColorsResolver, type VariantColorsResolver,
 } from '@mantine/core';
 
-export const motion = { overlay: 180, panel: 220, drawer: 240 } as const;
+export const motion = { overlay: 180, panel: 220, drawer: 240, dock: 340 } as const;
 
 const primaryVariants: VariantColorsResolver = (input) => {
   const colors = defaultVariantColorsResolver(input);
@@ -102,14 +102,9 @@ export const theme = createTheme({
       defaultProps: { transitionProps: { duration: motion.drawer, timingFunction: 'var(--sc-ease-panel)' } },
       styles: { content: { backgroundColor: 'var(--sc-panel)' }, header: { backgroundColor: 'var(--sc-panel)' } },
     },
-    SegmentedControl: {
-      styles: {
-        root: { backgroundColor: 'var(--sc-soft)' },
-        indicator: { backgroundColor: 'var(--sc-panel)', boxShadow: 'var(--sc-pill-shadow)' },
-        label: { fontWeight: 'var(--sc-weight-medium)' },
-      },
-    },
     Radio: { defaultProps: { iconColor: 'var(--sc-on-action)' } },
+    Checkbox: { defaultProps: { iconColor: 'var(--sc-on-action)' } },
+    Skeleton: { classNames: { root: 'scSkeleton' } },
     Switch: { defaultProps: { color: 'var(--sc-accent)' } },
     Tooltip: {
       defaultProps: { openDelay: 400, radius: 'sm', transitionProps: overlayTransition },

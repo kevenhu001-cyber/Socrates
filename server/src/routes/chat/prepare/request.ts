@@ -114,13 +114,15 @@ export async function prepareChatRequest(
       : Promise.resolve(null);
   // Freeze only the base profile and context; refresh mutable instructions and
   // memories on the outbound request, never by rewriting the snapshot.
-  const memoryPromise = resolveMemoryContext(
-    req.userId ?? undefined,
-    projectId,
-    undefined,
-    context.conversation,
-  );
-  const tutorMapPromise = mode === 'tutor'
+  const memoryPromise = parsed.ephemeral === true
+    ? Promise.resolve(null)
+    : resolveMemoryContext(
+        req.userId ?? undefined,
+        projectId,
+        undefined,
+        context.conversation,
+      );
+  const tutorMapPromise = mode === 'tutor' && parsed.ephemeral !== true
     ? resolveTutorKnowledgeMapContext(sessionId, req.userId ?? undefined)
     : Promise.resolve(null);
   const teacherPromise = mode === 'tutor' ? getTeacherModePrompt() : Promise.resolve(null);

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { validateIntelligentUi, INTELLIGENT_UI_TOOL } from '../src/services/intelligentUi.js';
 import { normalizeIntelligentUiArgs } from '../src/services/intelligentUiNormalize.js';
 import { executeIntelligentUi } from '../src/routes/chat/pipeline/executors/intelligentUi.js';
+import { appendToolRoutingHints } from '../src/routes/chat/prepare/prompts.js';
 import { SERVER_SYSTEM_POLICY } from '../src/lib/chatPolicy.js';
 import { OPENUI_SCHEMA, OPENUI_TOOL_GUIDANCE } from '../src/services/openUiPrompt.generated.js';
 
@@ -251,13 +252,14 @@ test('the Visualization envelope misuse is reported as the argument shape it is'
   }
 });
 
-test('the server policy routes static and interactive visuals through Intelligent UI', () => {
-  assert.match(
-    SERVER_SYSTEM_POLICY,
-    /render_intelligent_ui` for both static and interactive visuals/,
-  );
+test('the assembled server prompt routes static and interactive visuals through Intelligent UI', async () => {
+  const base = [{ role: 'system', content: SERVER_SYSTEM_POLICY }];
+  const [system] = await appendToolRoutingHints(base, ['render_intelligent_ui']);
+  assert.match(system.content, /render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards/);
+  assert.match(system.content, /"type":"visualization"/);
+  assert.match(system.content, /native node of type "learning"/);
   assert.match(OPENUI_TOOL_GUIDANCE, /render_intelligent_ui for every reader-facing visual/);
-  assert.doesNotMatch(SERVER_SYSTEM_POLICY, /render_visualization` for a static chart/);
+  assert.doesNotMatch(system.content, /render_visualization` for a static chart/);
 });
 
 test('OpenUI dashboards can bind metrics and meters to local input', () => {
@@ -532,7 +534,6 @@ test('learning cards normalize aliases and return located grading errors with th
   assert.match(feedback.correction, /type:"learning"/);
   assert.match(feedback.correction, /never invent an answer/i);
   assert.equal(feedback.detail.stage, 'learning');
-  assert.ok(SERVER_SYSTEM_POLICY.includes('native learning nodes'));
   /* Advanced learning guidance is available on demand rather than embedded
      into every tool definition. */
   const kindDescription =
@@ -642,7 +643,6 @@ test('native visualization nodes validate and extract normalized specs without O
 
   const feedback = intelligentUiFeedback(badResult.error, badResult.failure);
   assert.match(feedback.correction, /type:"visualization"/);
-  assert.ok(SERVER_SYSTEM_POLICY.includes('type: "visualization"'));
 });
 
 test('static tables in intelligent_ui trigger telemetry warning, while interactive tables pass clean', () => {

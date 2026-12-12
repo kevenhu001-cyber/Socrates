@@ -354,6 +354,17 @@ async function doConnect() {
   }
   pgListenerReady = true;
   reconnectAttempt = 0;
+
+  /* The listener socket must not keep a process alive on its own — the
+     reconnect timer is unref'd for the same reason. Production always has
+     the HTTP listener ref'd, so this changes nothing there; but a test or
+     one-shot script that merely imports the module chain would otherwise
+     hang at exit (node --test only finishes when the loop empties). The
+     stream is node-pg internals, so probe defensively. */
+  const stream = (pgClient as unknown as { connection?: { stream?: { unref?: unknown } } })
+    ?.connection?.stream;
+  if (typeof stream?.unref === 'function') (stream.unref as () => void).call(stream);
+
   logger.child({ module: 'pubsub' }).info('pg_listener_ready', {
     subscribedTopics: handlers.size,
   });

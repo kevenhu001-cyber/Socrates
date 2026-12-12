@@ -4,7 +4,7 @@
   max-width: 68rem;
   min-height: 100%;
   margin-inline: auto;
-  padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter) max(3rem, env(safe-area-inset-bottom));
+  padding: clamp(1.5rem, 4vh, 3rem) var(--sc-view-gutter) var(--sc-page-bottom);
 }
 .header {
   display: flex;
@@ -47,15 +47,34 @@
   background: var(--sc-soft);
   color: var(--sc-dimmed);
 }
-.empty[data-task-starter-heading] .emptyIcon {
-  border-color: transparent;
-  background: transparent;
-  color: var(--sc-dimmed);
-}
 .emptyTitle { font-size: 1.125rem; font-weight: var(--sc-weight-bold); letter-spacing: -.018em; }
 .emptyHint { max-inline-size: 38ch; color: var(--sc-dimmed); font-size: .875rem; line-height: 1.55; text-wrap: pretty; }
 .empty > :is(button, a) { margin-block-start: .375rem; }
 
+.loadingList {
+  display: grid;
+}
+.loadingRow {
+  display: grid;
+  gap: 9px;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--sc-line);
+}
+.loadingRow:last-child { border-bottom: 0; }
+.loadingTitle, .loadingLine { height: 11px; }
+.loadingTitle { width: 34%; height: 12px; }
+.loadingLine[data-width='86'] { width: 86%; }
+.loadingLine[data-width='58'] { width: 58%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .page { animation: directory-page-in var(--sc-motion-standard) var(--sc-ease-out) both; }
+}
+@keyframes directory-page-in {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+/* Desktop keeps the Stack layout; on the phone this becomes the rounded
+   sheet below the directory title (see the phone-directory rules below). */
+.phoneSheet { display: contents; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .search { width: 100%; min-width: 0; }
 .toolbar > .search { flex: 1 1 10rem; }
@@ -77,6 +96,28 @@
   border-radius: var(--mantine-radius-xs);
 }
 .interactive:hover { text-decoration: underline; text-underline-offset: .15em; }
+.inlineDisclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-block-start: 2px;
+  padding: 2px 4px;
+  margin-inline-start: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: .8125rem;
+  cursor: pointer;
+  transition: color var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.inlineDisclosure svg { transition: transform var(--sc-motion-fast) var(--sc-ease-out); }
+.inlineDisclosure[aria-expanded='true'] svg { transform: rotate(180deg); }
+@media (hover: hover) {
+  .inlineDisclosure:hover { background: var(--sc-soft); color: var(--sc-text); }
+}
 .rowMark {
   display: grid;
   place-items: center;
@@ -87,9 +128,8 @@
   background: var(--sc-soft);
 }
 .resultIcon { flex: 0 0 auto; }
-.filterTabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-.filterTabs > * { flex-shrink: 0; }
 .filterCount { color: var(--sc-dimmed); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.segmented { inline-size: fit-content; min-inline-size: 0; max-inline-size: 100%; }
 .itemTable { table-layout: fixed; }
 .itemTable th { font-size: .75rem; color: var(--sc-dimmed); font-weight: var(--sc-weight-medium); }
 .itemTable th:first-child, .itemTable td:first-child { padding-inline-start: 0; }
@@ -104,7 +144,7 @@
 .previewCaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; font-size: .8125rem; color: var(--sc-dimmed); }
 .sheet { border-block-start: 1px solid var(--sc-line); background: transparent; border-radius: 0; padding: 1.5rem 0 .25rem; }
 /* Starter cards read like the reference's suggestion list: separate
-   dashed-border cards with an emoji leading the title. */
+   dashed-border cards with a quiet line icon leading the title. */
 .starter {
   width: 100%;
   text-align: start;
@@ -116,7 +156,14 @@
   cursor: pointer;
 }
 .starter + .starter { margin-block-start: 1rem; }
-.starterEmoji { font-size: 1.375rem; line-height: 1; }
+.starterIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  color: var(--sc-dimmed);
+}
 .starterText { min-width: 0; }
 .starter:focus-visible { border-color: var(--sc-line-strong); }
 @media (hover: hover) {
@@ -131,9 +178,100 @@
   .itemTable th:nth-child(3), .itemTable td:nth-child(3) { display: none; }
   .mobileMeta { display: inline; }
   .row { padding-block: .875rem; }
+
+  /* Phone directory index: the title rides the stage backdrop while the
+     rest of the page sits on the rounded sheet that reaches the dock. */
+  .page[data-phone-directory] {
+    display: flex;
+    padding: 0;
+  }
+  .page[data-phone-directory] > :global(.mantine-Stack-root) {
+    flex: 1;
+    gap: 0;
+    min-width: 0;
+  }
+  .page[data-phone-directory] .header {
+    margin-block-end: 0;
+    min-height: 50px;
+    padding: 0 var(--sc-view-gutter) 12px;
+  }
+  .page[data-phone-directory] .title {
+    font-size: 1.75rem;
+    font-weight: var(--sc-weight-bold);
+  }
+  .page[data-phone-directory] .phoneSheet {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    padding: 20px var(--sc-view-gutter) calc(20px + env(safe-area-inset-bottom));
+    border-radius: 28px 28px 0 0;
+    background: var(--sc-phone-sheet, var(--sc-canvas));
+  }
+  .page[data-phone-directory] .empty { flex: 1; min-height: 0; }
+  .page[data-phone-directory] .emptyIcon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--sc-phone-control, var(--sc-soft));
+  }
+  /* Empty index keeps the create affordance floating above the sheet tail. */
+  .page[data-phone-empty] { position: relative; }
+  .page[data-phone-empty] .phoneSheet { padding-block-end: 80px; }
+  .page[data-phone-empty] .header > :last-child:not(:first-child) {
+    position: absolute;
+    z-index: 6;
+    inset-inline-end: max(16px, env(safe-area-inset-right));
+    inset-block-end: 24px;
+  }
+  /* Library list rows read as separated soft cards on the sheet. */
+  .page[data-phone-directory] .itemTable { display: block; }
+  .page[data-phone-directory] .itemTable thead { display: none; }
+  .page[data-phone-directory] .itemTable tbody,
+  .page[data-phone-directory] .itemTable td:first-child,
+  .page[data-phone-directory] .itemTable td:last-child { display: block; }
+  .page[data-phone-directory] .itemTable tr {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-block-end: .625rem;
+    padding: .75rem .875rem;
+    border-radius: 18px;
+    background: var(--sc-phone-card, var(--sc-soft));
+  }
+  .page[data-phone-directory] .itemTable td { padding: 0; }
+  .page[data-phone-directory] .itemTable td:first-child {
+    flex: 1;
+    min-width: 0;
+    padding-inline-start: 0;
+  }
+  .page[data-phone-directory] .resultIcon {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 14px;
+  }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  /* Options stretch to control height minus the track gutter, so size the
+     capsule past the 44px target to leave each option at 44px. */
+  .segmented.segmented { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+}
+@media (max-width: 30em) {
+  .segmented.segmented { --segmented-control-option-gutter: var(--control-gutter-2xs); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .row, .starter { transition: background-color var(--sc-motion-fast) var(--sc-ease-out); }
+  .row, .starter {
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out),
+      opacity var(--sc-motion-standard) var(--sc-ease-out),
+      transform var(--sc-motion-standard) var(--sc-ease-out);
+  }
+
+  @starting-style {
+    .row, .starter { opacity: 0; transform: translateY(4px); }
+  }
 }
 
 @media (forced-colors: active) {

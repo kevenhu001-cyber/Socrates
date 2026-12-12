@@ -11,6 +11,7 @@ import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messag
 import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
+import { insertRow, rekeyRow, removeRow, type SessionsInfiniteData } from './sessionQueries';
 
 type Pending = { turnId: string; assistantId: string };
 
@@ -42,8 +43,55 @@ function savePendingTurn(sessionId: string, value?: Pending) {
   }
 }
 
+function hasScheduleTaskResult(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasScheduleTaskResult);
+  if (!value || typeof value !== 'object') return false;
+  const record = value as Record<string, unknown>;
+  return record.name === 'schedule_task' && (record.ok === true || record.status === 'completed');
+}
+
 function makeAssistant(id: string): StoredMessage {
   return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
+}
+
+function patchMessages(rows: StoredMessage[], id: string, change: Partial<StoredMessage>) {
+  return rows.map((message) => messageId(message) === id ? { ...message, ...change } : message);
+}
+
+type StreamText = Pick<Partial<StoredMessage>, 'rawText' | 'reasoningContent'>;
+
+function createStreamPaint(paint: (change: StreamText) => void) {
+  let pending: StreamText = {};
+  let frame: number | undefined;
+  let disposed = false;
+  const seen = new Set<keyof StreamText>();
+  const drain = () => {
+    if (pending.rawText === undefined && pending.reasoningContent === undefined) return;
+    const change = pending;
+    pending = {};
+    paint(change);
+  };
+  const cancelFrame = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  };
+  return {
+    queue(key: keyof StreamText, value: string) {
+      if (disposed) return;
+      pending[key] = value;
+      // Show the start of thinking and of the answer immediately; subsequent deltas share a paint.
+      if (!seen.has(key)) {
+        seen.add(key);
+        drain();
+      }
+      if (frame === undefined) frame = requestAnimationFrame(() => {
+        frame = undefined;
+        drain();
+      });
+    },
+    flush() { cancelFrame(); drain(); },
+    dispose() { disposed = true; cancelFrame(); pending = {}; },
+  };
 }
 
 function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>): Partial<StoredMessage> {
@@ -91,18 +139,22 @@ export const learningModes = [
 ];
 
 export function useConversation({
-  session, userId, model, projectId,
+  session, userId, model, projectId, conversationKey,
 }: {
   session?: SessionDetail;
   userId: string;
   model?: Model;
   projectId?: string;
+  conversationKey: string;
 }) {
   const t = useLanguage();
   const customInstructions = useAccount().data?.customInstructions;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState(() => session?.messages.filter(isVisibleMessage) ?? []);
+  const messagesRef = useRef(messages);
+  const freshIdsRef = useRef(new Set<string>());
+  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
   const [cursor, setCursor] = useState(session?.messagesPage?.cursor ?? null);
   const cursorRef = useRef(cursor);
   const earlierPageRequest = useRef<Promise<boolean> | null>(null);
@@ -126,18 +178,31 @@ export function useConversation({
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
   const preparing = useRef<AbortController | null>(null);
-  const recovery = useRef<{ abort: AbortController; pending: Pending } | null>(null);
+  const recovery = useRef<{ abort: AbortController; pending: Pending; paint: ReturnType<typeof createStreamPaint> } | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
   const uploadedFiles = useRef(new Map<string, StoredAttachment>());
-  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id), [session?.id]);
+  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito), [incognito, session?.id]);
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
-    setMessages((previous) => previous.map((message) =>
-      messageId(message) === id ? { ...message, ...change } : message,
-    ));
+    setMessages((previous) => patchMessages(previous, id, change));
   }, []);
+
+  const markFresh = useCallback((ids: readonly string[]) => {
+    let changed = false;
+    for (const id of ids) {
+      if (!freshIdsRef.current.has(id)) {
+        freshIdsRef.current.add(id);
+        changed = true;
+      }
+    }
+    if (changed) setFreshIds(new Set(freshIdsRef.current));
+  }, []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     const sync = () => setOffline(!navigator.onLine);
@@ -149,7 +214,7 @@ export function useConversation({
     };
   }, []);
 
-  const streamHandlers = useCallback((id: string): ChatStreamHandlers => {
+  const streamHandlers = useCallback((id: string) => {
     let offset = 0;
     const tools = new Map<string, Record<string, unknown>>();
     /* Calls without any stable id used to merge by tool name, collapsing
@@ -185,9 +250,14 @@ export function useConversation({
         publish(id, { toolCalls: [...tools.values()] });
       };
     }
-    return {
-      onDelta: (_delta, rawText) => { offset = rawText.length; setRetryNotice(null); publish(id, { rawText }); },
-      onReasoning: (_delta, reasoningContent) => publish(id, { reasoningContent }),
+    const paint = createStreamPaint((change) => {
+      if (!mounted.current) return;
+      if (change.rawText !== undefined) setRetryNotice(null);
+      publish(id, change);
+    });
+    const handlers: ChatStreamHandlers = {
+      onDelta: (_delta, rawText) => { offset = rawText.length; paint.queue('rawText', rawText); },
+      onReasoning: (_delta, reasoningContent) => paint.queue('reasoningContent', reasoningContent),
       onTurnSummary: ({ summary }) => publish(id, { summary }),
       onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
       onToolCallDelta: (value) => {
@@ -205,11 +275,18 @@ export function useConversation({
       },
       onToolUse: tool(true),
       onToolProgress: tool(false),
-      onToolResult: tool(false),
-      onRetry: (notice) => setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts }),
+      onToolResult: (value) => {
+        if (hasScheduleTaskResult(value)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+        tool(false)(value);
+      },
+      onRetry: (notice) => {
+        paint.flush();
+        setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
+      },
       onToolApproval: () => setApprovalWaiting(true),
     };
-  }, [publish]);
+    return { handlers, paint };
+  }, [publish, queryClient]);
 
   useEffect(() => {
     mounted.current = true;
@@ -221,23 +298,27 @@ export function useConversation({
     const pending = id ? pendingTurn(id) : null;
     if (id && pending) {
       const abort = new AbortController();
-      recovery.current = { abort, pending };
+      const { handlers, paint } = streamHandlers(pending.assistantId);
+      recovery.current = { abort, pending, paint };
       busy.current = true;
       setRunning(true);
       setMessages((previous) => previous.some((message) => messageId(message) === pending.assistantId)
         ? previous : [...previous, makeAssistant(pending.assistantId)]);
       void resumeChatTurn(pending.turnId, {
-        ...streamHandlers(pending.assistantId), signal: abort.signal, fetch: apiResponse,
+        ...handlers, signal: abort.signal, fetch: apiResponse,
       }).then((result) => {
+        paint.dispose();
         if (abort.signal.aborted) return;
         publish(pending.assistantId, resultPatch(result, t));
         savePendingTurn(id);
       }).catch((err: unknown) => {
         if (!abort.signal.aborted) {
+          paint.flush();
           publish(pending.assistantId, { state: 'failed', failure: err instanceof Error ? err.message : String(err) });
           savePendingTurn(id);
         }
       }).finally(() => {
+        paint.dispose();
         if (recovery.current?.abort !== abort) return;
         recovery.current = null;
         busy.current = false;
@@ -251,6 +332,7 @@ export function useConversation({
       preparing.current?.abort();
       const previousRecovery = recovery.current;
       recovery.current = null;
+      previousRecovery?.paint.dispose();
       previousRecovery?.abort.abort();
     };
   }, [session?.id, publish, streamHandlers, t]);
@@ -313,21 +395,52 @@ export function useConversation({
     let id = sessionId.current;
     const newId = crypto.randomUUID();
     const opening = !id || options.fork;
+    const optimisticTranscript = Boolean(opening && !incognito);
+    const previousMessages = messagesRef.current;
+    const sessionsKey = ['sessions', userId] as const;
+    let openingTitle = session?.title;
+    let optimisticList = false;
     let controller: ChatStreamController | undefined;
+    let stream: ReturnType<typeof streamHandlers> | undefined;
     let hasAssistant = false;
+    let accepted = false;
     const preparation = new AbortController();
     preparing.current = preparation;
+    const showAssistant = () => {
+      const next = [...history, makeAssistant(assistantId)];
+      messagesRef.current = next;
+      setMessages(next);
+      hasAssistant = true;
+      if (!options.assistantId) markFresh([assistantId]);
+    };
+    const rollbackOpening = () => {
+      if (!optimisticTranscript) return;
+      messagesRef.current = previousMessages;
+      setMessages(previousMessages);
+      if (optimisticList) {
+        queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, newId));
+      }
+    };
     try {
       if (opening) {
+        if (optimisticTranscript) showAssistant();
         if (incognito) {
-          /* No session row: the stream below goes out unbound, so nothing
-             about this conversation is ever persisted server-side. */
+          /* No session or durable-turn row: the live transcript is not written
+             to chat/session persistence. Attachments are disabled for the same
+             reason; explicit external tool side effects can still exist. */
           id = newId;
         } else {
           // The server's session fork is durable and uses the same contract as
           // the existing app. Only persist rows explicitly included in the fork.
           const title = session?.title || textOf(lastUser!).trim().slice(0, 100) ||
             lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
+          openingTitle = title;
+          const now = new Date().toISOString();
+          await queryClient.cancelQueries({ queryKey: sessionsKey });
+          queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, {
+            id: newId, title, mode, kind: mode, projectId, createdAt: now, updatedAt: now,
+          }));
+          optimisticList = true;
           const saved = await api<{ id: string }>('/api/v2/sessions', {
             method: 'POST',
             signal: preparation.signal,
@@ -346,21 +459,29 @@ export function useConversation({
             }),
           });
           id = saved.id;
+          if (saved.id !== newId) {
+            queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => rekeyRow(old, newId, saved.id));
+          }
         }
         sessionId.current = id;
         setActiveSessionId(id);
         if (!incognito) void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
       }
       if (!mounted.current) return;
-      if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
-      if (!id || preparation.signal.aborted) return;
+      if (!id || preparation.signal.aborted) {
+        rollbackOpening();
+        if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
+        return;
+      }
       const currentId = id;
-      setMessages([...history, makeAssistant(assistantId)]);
-      hasAssistant = true;
+      if (!hasAssistant) showAssistant();
+      accepted = true;
       options.onAccepted?.();
+      stream = streamHandlers(assistantId);
       controller = createChatStream({
         messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
         webSearch: true,
+        ...(incognito ? { ephemeral: true } : {}),
         response_speed: speed,
         sessionId: incognito ? undefined : currentId,
         ragSessionId: incognito ? undefined : currentId,
@@ -378,42 +499,66 @@ export function useConversation({
           userClientId: lastUser && messageId(lastUser),
           input: { text: lastUser ? textOf(lastUser) : '' },
         },
-        ...streamHandlers(assistantId),
+        ...stream.handlers,
         onTurnBound: (turnId) => savePendingTurn(currentId, { turnId, assistantId }),
       });
       active.current = controller;
       const result = await controller.result;
+      /* The settled result already carries the full text, including for an
+         error or a cancel; a queued frame must not paint over it. */
+      stream.paint.dispose();
       if (!mounted.current || active.current !== controller) return;
       if (!result.error?.retryable) savePendingTurn(currentId);
-      publish(assistantId, resultPatch(result, t));
+      const completionPatch = resultPatch(result, t);
+      publish(assistantId, completionPatch);
       setRetryNotice(null);
+      const adoptsRoute = !incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current;
       if (!incognito) {
+        if (adoptsRoute) {
+          const detail: SessionDetail = {
+            id: currentId,
+            title: openingTitle,
+            mode,
+            kind: mode,
+            ...(projectId ? { projectId } : {}),
+            ...(options.fork && session?.id ? { branchedFrom: { sessionId: session.id } } : {}),
+            messages: patchMessages([...history, makeAssistant(assistantId)], assistantId, completionPatch),
+          };
+          queryClient.setQueryData(['conversation', userId, currentId], detail);
+        }
         void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
         void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
         if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
       }
-      if (!incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current) {
-        void navigate(`/chat/${encodeURIComponent(currentId)}`);
+      if (adoptsRoute) {
+        void navigate(`/chat/${encodeURIComponent(currentId)}`, { state: { adoptedFrom: conversationKey } });
       }
     } catch (err) {
       if (!mounted.current) return;
       if (preparation.signal.aborted) {
-        if (options.restoreDraft && !hasAssistant) throw new MessageNotSentError();
+        if (!accepted) rollbackOpening();
+        if (options.restoreDraft && !accepted) throw new MessageNotSentError();
         return;
       }
+      stream?.paint.flush();
       const failure = err instanceof Error ? err.message : String(err);
-      if (hasAssistant) publish(assistantId, { state: 'failed', failure });
+      if (!accepted) {
+        rollbackOpening();
+        setError(failure);
+        if (options.restoreDraft) throw new MessageNotSentError(failure);
+      } else if (hasAssistant) publish(assistantId, { state: 'failed', failure });
       else {
         setError(failure);
         if (options.restoreDraft) throw new MessageNotSentError(failure);
       }
     } finally {
+      stream?.paint.dispose();
       busy.current = false;
       if (preparing.current === preparation) preparing.current = null;
       if (active.current === controller) active.current = null;
       if (mounted.current) setRunning(false);
     }
-  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId]);
+  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId, conversationKey, markFresh]);
 
   /* Variant groups: assistant replies sharing one parent (explicit
      parentId, else the preceding user row). Editing/regenerating in this
@@ -485,13 +630,14 @@ export function useConversation({
       return;
     }
     const id = crypto.randomUUID();
+    markFresh([id]);
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
       restoreDraft: true,
       connectors,
       onAccepted: clearSelection,
     });
-  }, [visibleMessages, running, start, selectedConnectors]);
+  }, [visibleMessages, running, start, selectedConnectors, markFresh]);
 
   const cancelQueued = useCallback(() => {
     queuedRef.current = null;
@@ -508,8 +654,9 @@ export function useConversation({
     queuedRef.current = null;
     setQueued(null);
     const id = crypto.randomUUID();
+    markFresh([id]);
     void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors });
-  }, [running, visibleMessages, start]);
+  }, [running, visibleMessages, start, markFresh]);
 
   const reload = useCallback(async (parentId: string | null) => {
     const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
@@ -530,6 +677,8 @@ export function useConversation({
     else preparing.current?.abort();
     const current = recovery.current;
     if (current && session?.id) {
+      current.paint.flush();
+      current.paint.dispose();
       current.abort.abort();
       savePendingTurn(session.id);
       publish(current.pending.assistantId, { state: 'cancelled' });
@@ -566,7 +715,7 @@ export function useConversation({
 
   return {
     runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
-    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId,
+    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
   };
 }

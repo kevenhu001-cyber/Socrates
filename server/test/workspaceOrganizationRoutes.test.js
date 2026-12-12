@@ -211,5 +211,9 @@ test('share management is owner-bound and public share projection excludes priva
   const blocked = await f.request(`/api/shares/${changed.body.token}`, { as: null });
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.code, 'PRIVATE');
-  assert.equal((await f.request(`/api/shares/${changed.body.token}`, { as: f.owner })).status, 403);
+  /* A private share is owner-readable (documented in publicShares.ts so the
+     owner can preview it) but must stay closed to every other principal:
+     anonymous above, and a different signed-in user here. */
+  assert.equal((await f.request(`/api/shares/${changed.body.token}`, { as: f.other })).status, 403);
+  assert.equal((await f.request(`/api/shares/${changed.body.token}`, { as: f.owner })).status, 200);
 });

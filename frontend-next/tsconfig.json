@@ -7,6 +7,11 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
+      "@openuidev/react-lang": ["./node_modules/@openuidev/react-lang/dist/index.d.mts"],
+      "zod/v4": ["./node_modules/zod/v4/index.d.ts"],
+      "maplibre-gl": ["./node_modules/maplibre-gl"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
       "@socrates/core/*": ["../packages/core/src/*"],
       "@socrates/contracts": ["../packages/contracts/src/index.ts"]
     },
