@@ -6,6 +6,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -57,8 +58,15 @@ internal fun completedToolCount(wire: JSONObject?): Int {
 }
 
 @Composable
-fun ToolActivityCard(call: JSONObject) {
-    var expanded by remember(call.optString("id")) { mutableStateOf(false) }
+fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}) {
+    // Match frontend-next: visual results and generated artifacts are product output,
+    // not implementation details hidden behind a collapsed activity row.
+    val defaultOpen = remember(call.toString()) {
+        surfaceNodes.isNotEmpty() ||
+            toolOutputs(call).any { it.optString("kind") in setOf("visualization", "artifact") } ||
+            (call.optJSONArray("artifacts")?.length() ?: 0) > 0
+    }
+    var expanded by remember(call.optString("id")) { mutableStateOf(defaultOpen) }
     val phase = toolActivityPhase(call)
     val failed = phase in setOf("failed", "error", "timed_out")
     val state = when {
@@ -111,9 +119,14 @@ fun ToolActivityCard(call: JSONObject) {
             if (expanded) {
                 Spacer(Modifier.height(6.dp))
                 if (name.isNotBlank()) DetailValue("工具", name)
+                val inputNodes = if (surfaceNodes.isNotEmpty()) surfaceNodes else if (name == "render_intelligent_ui") intelligentUiInputNodes(call) else emptyList()
+                if (inputNodes.isNotEmpty()) {
+                    val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
+                    IntelligentUiDocument(document, onPrompt)
+                }
                 val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
                     ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
-                arguments?.let { DetailValue("输入", displayJson(it)) }
+                if (inputNodes.isEmpty()) arguments?.let { DetailValue("输入", displayJson(it)) }
                 call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", displayJson(it)) }
                 val preview = call.optString("_liveOutput")
                 if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
@@ -122,7 +135,7 @@ fun ToolActivityCard(call: JSONObject) {
                     when (output.optString("kind")) {
                         "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template")) }
                         "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
-                        "text" -> output.optString("text").takeIf(String::isNotBlank)?.let {
+                        "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
                             val stderr = output.optString("stream") == "stderr"
                             ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
                         }
@@ -265,14 +278,16 @@ private fun ArtifactResult(fileId: String, mimeType: String, name: String) {
 private data class ArtifactPayload(val encoding: String, val value: String)
 
 @Composable
-internal fun RichResultView(payload: JSONObject, heightTemplate: String) {
+internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false) {
     val context = LocalContext.current
-    val encoded = remember(payload.toString()) {
-        android.util.Base64.encodeToString(payload.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
+    val dark = isSystemInDarkTheme()
+    val encoded = remember(payload.toString(), dark) {
+        val themed = JSONObject(payload.toString()).put("dark", dark)
+        android.util.Base64.encodeToString(themed.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
     }
     val webView = remember(context) { createRestrictedResultWebView(context) }
     DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy() } }
-    val height = when (heightTemplate) { "geometry_3d", "whiteboard" -> 460.dp; "flowchart", "sequence", "state", "tree", "mindmap", "network", "concept_map" -> 360.dp; else -> 320.dp }
+    val height = if (expanded) 640.dp else when (heightTemplate) { "geometry_3d", "whiteboard" -> 460.dp; "flowchart", "sequence", "state", "tree", "mindmap", "network", "concept_map" -> 360.dp; else -> 320.dp }
     AndroidView(
         factory = { webView },
         modifier = Modifier.fillMaxWidth().height(height).testTag("socrates-rich-result"),
@@ -296,6 +311,7 @@ internal fun createRestrictedResultWebView(context: android.content.Context): We
     fun intercept(uri: Uri) = if (localAsset(uri)) loader.shouldInterceptRequest(uri) ?: blockedResponse() else blockedResponse()
 
     return WebView(context).apply {
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false

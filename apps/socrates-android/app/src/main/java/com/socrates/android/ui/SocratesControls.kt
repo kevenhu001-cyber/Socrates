@@ -5,6 +5,8 @@ import androidx.compose.animation.core.*
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
@@ -31,6 +33,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -38,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
+import kotlin.math.roundToInt
 
 /** Native reference geometry, normalized from 701 px captures to a 390 dp viewport.
  * System bars and the user's keyboard belong to Android, not the application.
@@ -364,6 +370,61 @@ fun SocratesProgress(progress: () -> Float, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(3.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) }) {
         drawLine(SocratesDesign.Line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, StrokeCap.Round)
         drawLine(SocratesDesign.Accent, Offset(0f, size.height / 2), Offset(size.width * value, size.height / 2), size.height, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun SocratesSlider(value: Float, onValueChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, step: Float = 0f, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val min = range.start
+    val max = range.endInclusive
+    val width = (max - min).takeIf { it > 0f } ?: 1f
+    val normalized = ((value - min) / width).coerceIn(0f, 1f)
+    fun snapped(raw: Float): Float {
+        val clamped = raw.coerceIn(min, max)
+        if (step <= 0f) return clamped
+        val count = ((clamped - min) / step).roundToInt()
+        return (min + count * step).coerceIn(min, max)
+    }
+    val currentValue = rememberUpdatedState(value)
+    val haptic = LocalHapticFeedback.current
+    BoxWithConstraints(modifier.fillMaxWidth().height(44.dp).semantics {
+        progressBarRangeInfo = ProgressBarRangeInfo(normalized, 0f..1f)
+        if (enabled) setProgress { target ->
+            onValueChange(snapped(min + target.coerceIn(0f, 1f) * width))
+            true
+        }
+    }) {
+        val density = LocalDensity.current
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+        fun update(x: Float) {
+            if (!enabled) return
+            val fraction = (x / widthPx).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
+            val next = snapped(min + fraction * width)
+            if (next != currentValue.value) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onValueChange(next)
+        }
+        Box(Modifier.matchParentSize().pointerInput(enabled, widthPx, min, max, step) {
+            detectTapGestures { offset -> update(offset.x) }
+        }.pointerInput(enabled, widthPx, min, max, step) {
+            detectDragGestures(onDragStart = { offset -> update(offset.x) }) { change, _ ->
+                change.consume()
+                update(change.position.x)
+            }
+        })
+        Canvas(Modifier.fillMaxSize()) {
+            val centerY = size.height / 2f
+            val thumbRadius = 9.dp.toPx()
+            val trackStart = thumbRadius
+            val trackEnd = (size.width - thumbRadius).coerceAtLeast(trackStart)
+            val usable = trackEnd - trackStart
+            val thumbX = if (rtl) trackEnd - usable * normalized else trackStart + usable * normalized
+            drawLine(SocratesDesign.LineStrong, Offset(trackStart, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
+            if (rtl) drawLine(SocratesDesign.Accent, Offset(thumbX, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
+            else drawLine(SocratesDesign.Accent, Offset(trackStart, centerY), Offset(thumbX, centerY), 4.dp.toPx(), StrokeCap.Round)
+            drawCircle(SocratesDesign.Accent, thumbRadius, Offset(thumbX, centerY))
+            drawCircle(Color.White, thumbRadius * .45f, Offset(thumbX, centerY))
+        }
     }
 }
 

@@ -5,8 +5,8 @@ package com.socrates.android.ui
  */
 internal object MarkdownFences {
     data class Opening(val marker: Char, val length: Int, val indent: Int, val info: String)
-    data class Part(val source: String, val language: String? = null)
-    data class Block(val end: Int, val content: String, val opening: Opening)
+    data class Part(val source: String, val language: String? = null, val closed: Boolean = true)
+    data class Block(val end: Int, val content: String, val opening: Opening, val closed: Boolean)
 
     fun opening(line: String): Opening? {
         val indent = line.takeWhile { it == ' ' }.length
@@ -50,12 +50,12 @@ internal object MarkdownFences {
         while (cursor < source.length) {
             val line = lineAt(source, cursor)
             val text = source.substring(cursor, line.textEnd)
-            if (closes(text, opening)) return Block(line.end, code.toString(), opening)
+            if (closes(text, opening)) return Block(line.end, code.toString(), opening, true)
             code.append(removeIndent(text, opening.indent))
             code.append(source, line.textEnd, line.end)
             cursor = line.end
         }
-        return Block(source.length, code.toString(), opening)
+        return Block(source.length, code.toString(), opening, false)
     }
 
     private fun removeIndent(line: String, indent: Int): String {
@@ -79,7 +79,7 @@ internal object MarkdownFences {
             } else {
                 val prose = source.substring(proseStart, cursor)
                 if (prose.isNotEmpty()) parts += Part(prose)
-                parts += Part(block.content, block.opening.info)
+                parts += Part(block.content, block.opening.info, block.closed)
                 cursor = block.end
                 proseStart = cursor
             }
